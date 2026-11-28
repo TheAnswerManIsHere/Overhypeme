@@ -30,6 +30,7 @@ import { liveContent } from "../lib/contentVisibility";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { setNoStore } from "../lib/cacheHeaders";
+import { can, principalFromRequest } from "../lib/featureAccess";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -57,6 +58,13 @@ const commandBody = z.object({
     // The member chose this caption, rather than leaving it to follow the subject.
     chosen: z.literal(true).optional(),
   }).nullable().optional(),
+  // The Overhype's visibility (plan PLAN_PHASE7_OVERHYPES.md §2). Omitted is private.
+  isPublic: z.boolean().optional(),
+  // The name and pronouns drawn in the bubbles, for a person and a gag that names them (§4).
+  imageName: z.object({
+    name: z.string().trim().min(1).max(40),
+    pronouns: z.string().regex(/^\s*[a-z]+\/[a-z]+\s*$/i).nullable().optional(),
+  }).nullable().optional(),
 });
 
 const photoCheckBody = z.object({ uploadKey: z.string().regex(/^\/objects\//).max(500) });
@@ -82,7 +90,16 @@ export interface MemberPictureState {
    * when the member chose them; null for a picture made before it was recorded.
    */
   caption: { name: string; pronouns: string | null; chosen?: true } | null;
+  /** The name and pronouns it was drawn with (its frozen identity): what the meme hand-off carries (plan PLAN_PHASE7_OVERHYPES.md §4). */
+  drawnAs: { name: string; pronouns: string | null } | null;
+  /** The finished Overhype's own page slug (`/o/:slug`), when done and live. */
+  slug: string | null;
   createdAt: string;
+}
+
+function drawnAsOf(renderControls: unknown): MemberPictureState["drawnAs"] {
+  const id = (renderControls as { promptIdentity?: { name?: unknown; pronouns?: unknown } } | null)?.promptIdentity;
+  return typeof id?.name === "string" ? { name: id.name, pronouns: typeof id.pronouns === "string" ? id.pronouns : null } : null;
 }
 
 function shapeOf(renderControls: unknown): Shape {
@@ -124,7 +141,7 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const [delivered, submitted, returned] = await Promise.all([
-    db.select({ id: userAiImagesTable.id, attemptId: userAiImagesTable.attemptId, storagePath: userAiImagesTable.storagePath, isLive: liveContent(userAiImagesTable) })
+    db.select({ id: userAiImagesTable.id, attemptId: userAiImagesTable.attemptId, storagePath: userAiImagesTable.storagePath, slug: userAiImagesTable.permalinkSlug, isLive: liveContent(userAiImagesTable) })
       .from(userAiImagesTable).where(inArray(userAiImagesTable.attemptId, ids)),
     db.select({ attemptId: imageGenerationRequestsTable.attemptId })
       .from(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.attemptId, ids)),
@@ -137,10 +154,10 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
     const d = deliveredBy.get(r.id);
     const base = {
       attemptId: r.id, factId: r.factId, createdAt: r.createdAt.toISOString(), aiImageId: null, imageUrl: null, reason: null, creditReturned: false,
-      aspectRatio: shapeOf(r.renderControls), caption: r.memberCaption ?? null,
+      aspectRatio: shapeOf(r.renderControls), caption: r.memberCaption ?? null, drawnAs: drawnAsOf(r.renderControls), slug: null,
     };
     if (d) {
-      out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/memes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null });
+      out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/memes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null, slug: d.isLive ? d.slug : null });
     } else if (r.generatedImageObjectPath) {
       // Delivered, and the member's copy since removed (deleted and purged):
       // still finished, with nothing to show. Delivery is the attempt's record,
@@ -244,6 +261,11 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
           // Recorded only when true, so a caption without it fingerprints and stores as before.
           ...(body.data.caption.chosen ? { chosen: true as const } : {}),
         }
+        : null,
+      ...(body.data.isPublic !== undefined ? { isPublic: body.data.isPublic } : {}),
+      mayBePrivate: body.data.isPublic === false ? await can(principalFromRequest(req), "meme_private_visibility") : false,
+      imageName: body.data.imageName
+        ? { name: body.data.imageName.name, pronouns: body.data.imageName.pronouns?.trim().toLowerCase() ?? null }
         : null,
     });
     const [state] = await statesFor(req.user.id, [handle.attemptId]);

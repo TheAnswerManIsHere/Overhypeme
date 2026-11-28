@@ -8,6 +8,7 @@
  * same personalisation and prompt-name reduction every render uses.
  */
 import { verdictOf } from "../photoSubjectCheck";
+import { gagNamesSubjectInImage } from "@workspace/api-zod";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, factsTable, imagePromptAttemptsTable, usersTable } from "@workspace/db";
@@ -36,6 +37,8 @@ type MemberPictureErrorCode =
   | "photo_unusable"
   | "photo_subject_mismatch"
   | "photo_check_failed"
+  | "private_not_allowed"
+  | "image_name_unavailable"
   | "no_credit"
   | "too_many_in_progress"
   | "temporarily_unavailable";
@@ -75,6 +78,21 @@ export interface MemberPictureCommand {
    * nothing here (Codex, PR #1340, round 2).
    */
   caption?: { name: string; pronouns: string | null; chosen?: true } | null;
+  /**
+   * The Overhype's visibility, chosen by the request (plan
+   * PLAN_PHASE7_OVERHYPES.md §2): frozen on the attempt and applied at
+   * delivery. Omitted stays private, for any client still sending none.
+   */
+  isPublic?: boolean;
+  /** Whether this member may make a private Overhype (`meme_private_visibility`), as the route resolved it. */
+  mayBePrivate?: boolean;
+  /**
+   * The name and pronouns drawn in the picture's bubbles, for a person and a
+   * gag whose bubbles name the subject (`namedInImage`, plan §4). Replaces the
+   * account's name and pronouns in the frozen identity. Absent draws the
+   * account's, custom pronoun sets included.
+   */
+  imageName?: { name: string; pronouns: string | null } | null;
 }
 
 export interface MemberPictureHandle {
@@ -91,11 +109,13 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
-  const { userId: _u, requestId: _r, ...asked } = cmd;
+  const { userId: _u, requestId: _r, mayBePrivate: _m, ...asked } = cmd;
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
-  // Appended only when sent, so a command from a client that predates the
-  // caption keeps the fingerprint it had.
+  // Appended only when sent, so a command from a client that predates them
+  // keeps the fingerprint it had. Each is tagged, so one cannot stand in for another.
   if (asked.caption) parts.push(asked.caption);
+  if (asked.isPublic !== undefined) parts.push({ isPublic: asked.isPublic });
+  if (asked.imageName) parts.push({ imageName: asked.imageName });
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 
@@ -117,8 +137,9 @@ async function existingHandle(cmd: MemberPictureCommand): Promise<MemberPictureH
 const noCredit = (balance: number) => new MemberPictureError("no_credit", new NoCreditError(balance).message, 402);
 
 function identityFor(cmd: MemberPictureCommand, member: { displayName: string | null; pronouns: string | null }): PromptIdentitySnapshot {
-  const name = cmd.subject.kind === "pet" ? cmd.subject.name : (member.displayName ?? "");
-  const pronouns = cmd.subject.kind === "pet" ? cmd.subject.pronouns : member.pronouns;
+  const person = cmd.imageName ?? { name: member.displayName ?? "", pronouns: member.pronouns };
+  const name = cmd.subject.kind === "pet" ? cmd.subject.name : person.name;
+  const pronouns = cmd.subject.kind === "pet" ? cmd.subject.pronouns : person.pronouns;
   return {
     version: PROMPT_IDENTITY_SNAPSHOT_VERSION,
     name: reducePromptName({ displayName: name.trim() || "Alex" }),
@@ -149,6 +170,15 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
         : new MemberPictureError("gag_unavailable", "That gag is no longer available on this fact. Pick another.", 409);
     }
     throw err;
+  }
+
+  if (cmd.isPublic === false && !cmd.mayBePrivate) {
+    throw new MemberPictureError("private_not_allowed", "Private Overhypes are a Legendary feature.", 403);
+  }
+  // A name in the image only where something in the image shows it: a
+  // person's picture whose gag's bubbles name the subject (plan §4).
+  if (cmd.imageName && (cmd.subject.kind !== "me" || !gagNamesSubjectInImage(gag.content))) {
+    throw new MemberPictureError("image_name_unavailable", "This picture has no name in it to set. Pick a picture with a speech or thought bubble about you.", 422);
   }
 
   // Cheap refusals before any paid call: no credit, nothing to pay with. The
@@ -202,7 +232,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       renderControls: { ...resolved.renderControls, promptIdentity: identity } as never,
       requestId: `member-picture:${cmd.userId}:${cmd.requestId}`,
       gagId: gag.gagId,
-      memberPicture: { requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null },
+      memberPicture: { requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: cmd.isPublic ?? null },
     });
     return { attemptId, renderJobId, created: true };
   } catch (err) {
