@@ -289,11 +289,12 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   const name = o.drawnAs?.name ?? o.ownerName;
   res.status(200).send(renderOgShell({
     title: name ? `${name}, Overhyped — ${factLine || SITE_NAME}` : (factLine || SITE_NAME),
-    description: factLine ? `${factLine} · ${SITE_TAGLINE}` : SITE_TAGLINE,
+    // The visible AI label (plan PLAN_OVERHYPE_WHO.md, Q34: 1).
+    description: factLine ? `Made with AI. ${factLine} · ${SITE_TAGLINE}` : `Made with AI. ${SITE_TAGLINE}`,
     imageUrl: `${baseUrl}/api/overhypes/${o.slug}/image`,
     imageWidth: dims.width,
     imageHeight: dims.height,
-    imageAlt: factLine || `An Overhype on ${SITE_NAME}`,
+    imageAlt: factLine ? `Made with AI: ${factLine}` : `An Overhype made with AI on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/o/${o.slug}`,
     noRedirect,

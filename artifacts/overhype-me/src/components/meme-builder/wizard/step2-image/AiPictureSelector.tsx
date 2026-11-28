@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -97,9 +98,10 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
                   aria-pressed={used}
                   aria-label={used ? "Used as your background" : "Use this Overhype"}
                   onClick={() => onPicture({ aiImageId: f.id, imageUrl: url })}
-                  className={`rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
+                  className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >
                   <img src={url} alt="" className="h-20 w-16 rounded object-cover" loading="lazy" />
+                  <MadeWithAiLabel className="absolute bottom-0.5 left-0.5 scale-75 origin-bottom-left" />
                 </button>
               );
             })}

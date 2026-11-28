@@ -1,5 +1,5 @@
 /**
- * @purpose The Overhype page (launch Phase 7; plan docs/plans/PLAN_PHASE7_OVERHYPES.md §6), reached from the fact page's "Overhype me": photo (its stored check, read, never re-run) → Fact Visual Interpretations → Stylize it → shape → the name in the image → who can see it → cost → Make it, then the Overhype's progress and, once it is done, its own page.
+ * @purpose The Overhype page (launch Phase 7; plans docs/plans/PLAN_PHASE7_OVERHYPES.md §6 and PLAN_OVERHYPE_WHO.md), reached from the fact page's "Overhype me": who we're Overhyping (Me, or Someone Else with their name, pronouns, a new photo and the member's confirmation) → the photo's stored check, read, never re-run → Fact Visual Interpretations → Stylize it → shape → who can see it → cost → Make it, then the drawing screen and, once it is done, its own page.
  * @subsystem visual-pipeline
  *
  * The server decides everything that costs or binds: the photo's stored check
@@ -20,6 +20,8 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { GagOptions } from "./GagOptions";
+import { DrawingProgress } from "./DrawingProgress";
+import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
 import {
   fetchLookStyles,
@@ -41,7 +43,7 @@ export interface AiPictureFlowProps {
   factId: string;
   /** Token-laden fact text, shown in the subject's name for context. */
   factText: string;
-  /** The member's own name and pronouns: the name in the image's default for an Overhype of them. */
+  /** The member's own name and pronouns: who an Overhype of them is drawn as. */
   memberName: string;
   memberPronouns: string;
   signedIn: boolean;
@@ -67,6 +69,11 @@ const POLL_MS = 2500;
 const PHOTO_POLL_MS = 3000;
 const PRONOUN_DEFAULT = "they/them";
 const PET_LINE = "Pet detected! So cute - Now tell us their name so we can Overhype them.";
+/** The confirmation Someone Else asks for, by what the photo shows (Q30, Q33). */
+const CONSENT_WORDS = {
+  person: "I have their permission, and they're 18 or older.",
+  pet: "I have permission from their owner to use this photo.",
+} as const;
 
 function newRequestId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -128,7 +135,13 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
 function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
 
+  // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
+  const [who, setWho] = useState<"me" | "someone">("me");
   const [photo, setPhoto] = useState<MyImageSource | null>(null);
+  const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(null);
+  const [friendName, setFriendName] = useState("");
+  const [friendPronouns, setFriendPronouns] = useState(PRONOUN_DEFAULT);
+  const [consent, setConsent] = useState(false);
   const [petName, setPetName] = useState("");
   const [petPronouns, setPetPronouns] = useState(PRONOUN_DEFAULT);
   const [gagId, setGagId] = useState<number | null>(initialGagId);
@@ -136,9 +149,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [shape, setShape] = useState<AspectRatio>("portrait");
   const [isPublic, setIsPublic] = useState(true);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  // The name in the image as typed. It survives a switch to a gag without a
-  // name in it, and is shown again on the way back (plan §6).
-  const [imageName, setImageName] = useState({ name: memberName, pronouns: memberPronouns });
   const [activeId, setActiveId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -153,7 +163,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // ── The photo's stored check: read when it is chosen and while it is still
   // checking (docs/ai-context/async-ui-status.md). Reading never starts a
   // check; only Check again asks for one (plan §1).
-  const uploadKey = photo?.objectPath ?? null;
+  const uploadKey = (who === "me" ? photo?.objectPath : friendPhoto?.objectPath) ?? null;
+  // A confirmation is for one person and one photo: changing either clears it.
+  useEffect(() => { setConsent(false); }, [who, uploadKey]);
   const photoCheck = useQuery({
     queryKey: pictureKeys.photoCheck(uploadKey ?? ""),
     queryFn: () => readPhotoCheck(uploadKey!),
@@ -246,18 +258,16 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     onFinished(finishedSlug);
   }, [finishedSlug, onFinished]);
 
-  // ── Who it is drawn as. A pet is always named; a person is drawn with their
-  // own name, or the name in the image when the gag shows one (plan §4).
-  const isPet = subject === "pet";
-  const asksName = subject === "person" && gag?.namedInImage === true;
-  const drawn = isPet
-    ? { name: petName.trim(), pronouns: petPronouns }
-    : asksName ? { name: imageName.name.trim(), pronouns: imageName.pronouns } : { name: memberName, pronouns: memberPronouns };
-  const fallbackName = isPet && !drawn.name;
-  const shownName = fallbackName ? "your pet" : drawn.name;
-  // Sent only when it differs from the account's, so the account's own
-  // pronouns, a custom set included, are drawn unless the member changed them.
-  const changedName = asksName && (drawn.name !== memberName.trim() || drawn.pronouns !== memberPronouns);
+  // ── Who it is drawn as. Someone Else is the name and pronouns the member
+  // gives; the member's own pet is named; the member is themselves. The picker
+  // follows that choice, never a token in a gag (plan PLAN_OVERHYPE_WHO.md).
+  const someone = who === "someone";
+  const isPet = !someone && subject === "pet";
+  const drawn = someone
+    ? { name: friendName.trim(), pronouns: friendPronouns }
+    : isPet ? { name: petName.trim(), pronouns: petPronouns } : { name: memberName, pronouns: memberPronouns };
+  const fallbackName = (someone || isPet) && !drawn.name;
+  const shownName = fallbackName ? (someone ? "your friend" : "your pet") : drawn.name;
 
   const credits = active.data?.credits ?? options.data?.credits ?? 0;
   const canAfford = credits >= 1;
@@ -265,7 +275,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   // Why Make it cannot be pressed yet, in words (#1315: no silent disabled form).
   const blocker = (() => {
-    if (!uploadKey) return "Choose a photo of you or your pet first.";
+    if (someone && !drawn.name) return "Give their name.";
+    if (someone && !simplePronouns(drawn.pronouns)) return "Pick their pronouns.";
+    if (!uploadKey) return someone ? "Upload a photo of them first." : "Choose a photo of you or your pet first.";
     if (photoCheck.isPending || check?.state === "pending") return "Checking your photo…";
     if (photoUnusable) return photoUnusable;
     if (!subject) return "We couldn't check this photo. Check it again.";
@@ -275,8 +287,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
     if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
     if (!canAfford) return "You have no credits left for an Overhype.";
-    if (asksName && !drawn.name) return "Put a name in the image.";
-    if (changedName && !simplePronouns(drawn.pronouns)) return "Pick pronouns for the name in the image.";
+    if (someone && !consent) return "Tick the box to confirm you have permission.";
     return null;
   })();
 
@@ -291,10 +302,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         gagId: options.data?.choice ? gagId : null,
         uploadKey,
         lookStyleId,
-        subject: isPet ? { kind: "pet", name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } : { kind: "me" },
+        subject: someone
+          ? { kind: "someone", name: drawn.name, pronouns: simplePronouns(drawn.pronouns), consent: subject }
+          : isPet ? { kind: "pet", name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } : { kind: "me" },
         aspectRatio: shape,
         isPublic: isPublic || !canSetPrivate,
-        ...(changedName ? { imageName: { name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } } : {}),
       },
     };
     const unsure = "We couldn't tell whether this Overhype started. Try again; you won't be charged twice.";
@@ -364,7 +376,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         </div>
       ))}
 
-      {picture && (
+      {picture && isInFlight(picture) && (
+        <DrawingProgress
+          picture={picture}
+          exampleUrl={gags?.find((g) => g.gagId === picture.gagId)?.examples.male ?? null}
+          readFailed={active.isError}
+        />
+      )}
+
+      {picture && !isInFlight(picture) && (
         <section className="space-y-3 rounded-md border border-white/10 p-4" role="status" aria-live="polite" data-testid="ai-picture-status">
           <p className="text-sm">{STATUS_WORDS[picture.status]}</p>
           {picture.status === "failed" && (
@@ -376,23 +396,64 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           {picture.status === "done" && !picture.slug && (
             <p className="text-sm text-muted-foreground">This Overhype was deleted, so there is nothing to show.</p>
           )}
-          {!isInFlight(picture) && (
-            <button type="button" onClick={makeAnother} className="rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-make-another">
-              Make another
-            </button>
-          )}
+          <button type="button" onClick={makeAnother} className="rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-make-another">
+            Make another
+          </button>
         </section>
       )}
 
       {!picture && (
         <>
-          <section className="space-y-2">
-            <h2 className="text-sm font-medium">Your photo</h2>
-            <p className="text-xs text-muted-foreground">A photo of you or your pet. The Overhype stars whoever is in it.</p>
-            <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} />
+          <section className="space-y-3">
+            <h2 className="text-sm font-medium" id="ai-picture-who-label">Who are we Overhyping?</h2>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="ai-picture-who-label" data-testid="ai-picture-who">
+              {(["me", "someone"] as const).map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  role="radio"
+                  aria-checked={who === w}
+                  onClick={() => setWho(w)}
+                  className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
+                  data-testid={`ai-picture-who-${w}`}
+                >
+                  {w === "me" ? "Me" : "Someone Else"}
+                </button>
+              ))}
+            </div>
+            {someone ? (
+              <>
+                <div className="space-y-2" data-testid="ai-picture-someone">
+                  <p className="text-sm">What name and pronoun should we use?</p>
+                  <div className="flex gap-2">
+                    <input
+                      value={friendName}
+                      onChange={(e) => setFriendName(e.target.value)}
+                      maxLength={40}
+                      placeholder="Their name"
+                      aria-label="Their name"
+                      className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
+                      data-testid="ai-picture-someone-name"
+                    />
+                    <select
+                      value={friendPronouns}
+                      onChange={(e) => setFriendPronouns(e.target.value)}
+                      aria-label="Their pronouns"
+                      className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
+                      data-testid="ai-picture-someone-pronouns"
+                    >
+                      {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <FriendPhotoUpload photo={friendPhoto} onUploaded={setFriendPhoto} />
+              </>
+            ) : (
+              <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} />
+            )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground">Checking your photo…</p>}
-              {subject === "pet" && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
+              {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
               {uploadKey && couldNotCheck && (
                 <p role="alert" className="text-sm text-destructive">
@@ -446,33 +507,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             <p className="text-xs text-muted-foreground">The shape your Overhype is drawn in.</p>
           </section>
 
-          {asksName && (
-            <section className="space-y-2" data-testid="ai-picture-image-name">
-              <h2 className="text-sm font-medium">Name in the image</h2>
-              <div className="flex gap-2">
-                <input
-                  value={imageName.name}
-                  onChange={(e) => setImageName({ ...imageName, name: e.target.value })}
-                  maxLength={40}
-                  aria-label="Name in the image"
-                  className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
-                  data-testid="ai-picture-image-name-input"
-                />
-                <select
-                  value={imageName.pronouns}
-                  onChange={(e) => setImageName({ ...imageName, pronouns: e.target.value })}
-                  aria-label="Pronouns in the image"
-                  className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
-                  data-testid="ai-picture-image-name-pronouns"
-                >
-                  {!PRONOUN_PRESETS.includes(imageName.pronouns as typeof PRONOUN_PRESETS[number]) && <option value={imageName.pronouns}>{imageName.pronouns}</option>}
-                  {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-              </div>
-              <p className="text-xs text-muted-foreground">This picture has words about you in it. This is the name they use.</p>
-            </section>
-          )}
-
           <section className="space-y-2">
             <VisibilityToggle
               isPublic={isPublic}
@@ -489,6 +523,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 <>Costs {cost}. {canAfford ? `${credits - 1} ${credits - 1 === 1 ? "credit" : "credits"} left after.` : ""}</>
               ) : null}
             </p>
+            {someone && subject && (
+              <label className="flex items-start gap-2 text-sm" data-testid="ai-picture-consent">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" data-testid="ai-picture-consent-box" />
+                <span>{CONSENT_WORDS[subject]}</span>
+              </label>
+            )}
             {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
             <PausedWhenReadOnly className="w-full">
               <button
