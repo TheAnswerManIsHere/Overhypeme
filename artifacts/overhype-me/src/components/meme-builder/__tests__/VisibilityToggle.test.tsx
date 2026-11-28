@@ -90,6 +90,30 @@ describe("VisibilityToggle", () => {
     expect(screen.queryByText(/only you/i)).toBeNull();
   });
 
+  it("stored: a saved private item shows as private whatever the entitlement, and Private does nothing; Public still publishes (PR #1349 round 2)", () => {
+    const onChange = vi.fn();
+    const onRequestUpgrade = vi.fn();
+    render(
+      <VisibilityToggle isPublic={false} stored onChange={onChange} canSetPrivate={false} onRequestUpgrade={onRequestUpgrade} />,
+    );
+    const privateBtn = screen.getByTestId("meme-visibility-private");
+    expect(privateBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(privateBtn.getAttribute("aria-disabled")).toBe("false");
+    expect(screen.getByText(/only you/i)).toBeTruthy();
+    fireEvent.click(privateBtn);
+    expect(onRequestUpgrade).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("meme-visibility-public"));
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("stored: a saved public item keeps the lock for an unentitled owner", () => {
+    const onRequestUpgrade = vi.fn();
+    render(<VisibilityToggle isPublic stored onChange={() => {}} canSetPrivate={false} onRequestUpgrade={onRequestUpgrade} />);
+    fireEvent.click(screen.getByTestId("meme-visibility-private"));
+    expect(onRequestUpgrade).toHaveBeenCalledTimes(1);
+  });
+
   it("renders the locked Private pill with the opacity-60 dimming class when canSetPrivate is false", () => {
     const { rerender } = render(
       <VisibilityToggle isPublic onChange={() => {}} canSetPrivate={false} onRequestUpgrade={() => {}} />,

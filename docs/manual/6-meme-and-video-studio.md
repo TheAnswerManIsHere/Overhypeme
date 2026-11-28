@@ -30,7 +30,7 @@ backgrounds and the [stock images](../ai-context/glossary.md#stock-image) from P
 before launch (the record is in [`docs/retired/`](../retired/README.md)),
 so there is nothing a signed-out visitor can build on, and the plan is to
 keep it that way: a fact's example pictures show its gag but are never meme
-backgrounds, and the one free AI picture needs a verified account
+backgrounds, and the one free Overhype (an AI picture of you or your pet) needs a verified account
 ([product strategy](../ai-context/product-strategy.md#what-is-free)).
 
 There are no AI-generated memes and no video memes. Both were deleted before

@@ -229,6 +229,14 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     const stranger = await member();
     const theirs = await request(buildTestApp({ kind: "authenticated", userId: stranger }, usersRouter)).post("/api/users/me/uploads/subject-check").send({ path: objectPath });
     assert.equal(theirs.status, 404);
+
+    // The read-only twin answers the stored state and never queues anything.
+    const read = await request(app).get("/api/users/me/uploads/subject-check").query({ path: objectPath });
+    assert.equal(read.status, 200);
+    assert.deepEqual(read.body.subjectCheck, { state: "pending" });
+    assert.equal((await jobsFor(objectPath)).length, 2, "reading queued nothing");
+    const theirRead = await request(buildTestApp({ kind: "authenticated", userId: stranger }, usersRouter)).get("/api/users/me/uploads/subject-check").query({ path: objectPath });
+    assert.equal(theirRead.status, 404);
   });
 
   it("a pending check too old to finish reads as failed, and the job's abandonment records it", async () => {

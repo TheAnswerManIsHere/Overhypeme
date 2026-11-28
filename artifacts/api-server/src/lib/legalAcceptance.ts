@@ -4,26 +4,35 @@
  */
 import { db } from "@workspace/db";
 import { legalAcceptancesTable, LEGAL_ACCEPTANCE_DOCUMENTS, usersTable, type LegalAcceptanceDocument } from "@workspace/db/schema";
-import { CURRENT_LEGAL_VERSIONS } from "@workspace/db/legal-versions";
+import { ACCEPTED_LEGAL_VERSIONS, CURRENT_LEGAL_VERSIONS } from "@workspace/db/legal-versions";
 import { sql, type SQL } from "drizzle-orm";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** The version of each document an account must hold an acceptance at now. Read from the generated module, so it is the version the page shows. */
+/** The version of each document the page shows now: what a client must name, and a new acceptance records. Read from the generated module. */
 export function requiredLegalVersions(): Readonly<Record<LegalAcceptanceDocument, string>> {
   return { terms: CURRENT_LEGAL_VERSIONS.terms, privacy: CURRENT_LEGAL_VERSIONS.privacy };
 }
 
 /**
+ * The versions of each document whose acceptance counts now: the current one,
+ * and, after an editorial version, the substantive one it follows and any
+ * editorial ones between (docs/legal/README.md; Q24: 2).
+ */
+export function acceptedLegalVersions(): Readonly<Record<LegalAcceptanceDocument, readonly string[]>> {
+  return { terms: ACCEPTED_LEGAL_VERSIONS.terms, privacy: ACCEPTED_LEGAL_VERSIONS.privacy };
+}
+
+/**
  * True for a `usersTable` row that holds an acceptance of every required
- * document at its current version. One EXISTS per document, each on the
- * (user, document, version) index.
+ * document at a version that still counts. One EXISTS per document, each on
+ * the (user, document, version) index.
  */
 export function legalAcceptedExpr(): SQL<boolean> {
-  const required = requiredLegalVersions();
+  const accepted = acceptedLegalVersions();
   const clauses = LEGAL_ACCEPTANCE_DOCUMENTS.map(
     (doc) => sql`EXISTS (SELECT 1 FROM ${legalAcceptancesTable} la
-      WHERE la.user_id = ${usersTable.id} AND la.document = ${doc} AND la.version = ${required[doc]})`,
+      WHERE la.user_id = ${usersTable.id} AND la.document = ${doc} AND la.version IN (${sql.join(accepted[doc].map((v) => sql`${v}`), sql`, `)}))`,
   );
   return sql<boolean>`(${sql.join(clauses, sql` AND `)})`;
 }

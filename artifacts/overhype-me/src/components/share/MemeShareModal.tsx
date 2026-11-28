@@ -40,14 +40,14 @@ type LoadedCopy = { [P in ShareIntentPlatform]?: Extract<ShareCopyResponse, { pl
 const PLATFORMS: ShareIntentPlatform[] = ["web_share", "twitter", "copy_link", "email"];
 
 /** Fetch every platform's copy while the sheet is open; a later slug starts over. */
-function useShareCopy(open: boolean, slug: string): LoadedCopy {
+function useShareCopy(open: boolean, slug: string, kind: "meme" | "overhype"): LoadedCopy {
   const [loaded, setLoaded] = useState<{ slug: string; copy: LoadedCopy }>({ slug, copy: {} });
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setLoaded({ slug, copy: {} });
     for (const platform of PLATFORMS) {
-      void fetchShareCopy(slug, platform).then((copy) => {
+      void fetchShareCopy(slug, platform, kind).then((copy) => {
         if (cancelled) return;
         setLoaded((prev) => (prev.slug === slug ? { slug, copy: { ...prev.copy, [platform]: copy } } : prev));
       });
@@ -55,7 +55,7 @@ function useShareCopy(open: boolean, slug: string): LoadedCopy {
     return () => {
       cancelled = true;
     };
-  }, [open, slug]);
+  }, [open, slug, kind]);
   return loaded.slug === slug ? loaded.copy : {};
 }
 
@@ -80,6 +80,8 @@ export interface MemeShareModalProps {
    * rendered / preview environments can override.
    */
   fallbackPermalink: string;
+  /** What is shared: a meme, or an Overhype (its share copy and its words). */
+  kind?: "meme" | "overhype";
 }
 
 interface ShareButtonProps {
@@ -112,11 +114,11 @@ function ShareButton({ testId, label, icon, onClick }: ShareButtonProps) {
   );
 }
 
-export function MemeShareModal({ open, onClose, slug, fallbackPermalink }: MemeShareModalProps) {
+export function MemeShareModal({ open, onClose, slug, fallbackPermalink, kind = "meme" }: MemeShareModalProps) {
   const { toast } = useToast();
   const webShareSupported = useWebShareSupport();
 
-  const copy = useShareCopy(open, slug);
+  const copy = useShareCopy(open, slug, kind);
 
   // Every handler calls its browser API before any await (#854): the tap's
   // user activation does not survive a network round trip.
@@ -215,7 +217,7 @@ export function MemeShareModal({ open, onClose, slug, fallbackPermalink }: MemeS
       >
         <DialogHeader>
           <DialogTitle className="font-display text-3xl uppercase tracking-wide text-primary">
-            Share this meme
+            {kind === "overhype" ? "Share this Overhype" : "Share this meme"}
           </DialogTitle>
         </DialogHeader>
 

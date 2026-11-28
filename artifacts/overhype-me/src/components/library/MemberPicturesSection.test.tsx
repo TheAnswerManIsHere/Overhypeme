@@ -16,7 +16,7 @@ describe("MemberPicturesSection", () => {
       </MemberPicturesSection>,
     );
     expect(screen.getByText("Drawing…")).toBeTruthy();
-    expect(screen.getByTestId("my-ai-pictures-error").textContent).toContain("Could not load your pictures");
+    expect(screen.getByTestId("my-ai-pictures-error").textContent).toContain("Could not load your Overhypes");
     expect(screen.queryByText("grid")).toBeNull();
   });
 

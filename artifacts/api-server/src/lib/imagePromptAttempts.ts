@@ -119,7 +119,7 @@ export interface BuildImagePromptAttemptArgs {
    * credit spend commit together, under a lock on the account, or not at all
    * (plan PLAN_PHASE7_IMAGE_OFFERING.md §2). Requires `userId`.
    */
-  memberPicture?: { requestId: string; fingerprint: string; maxInProgress: number; caption?: { name: string; pronouns: string | null; chosen?: true } | null };
+  memberPicture?: { requestId: string; fingerprint: string; maxInProgress: number; caption?: { name: string; pronouns: string | null; chosen?: true } | null; isPublic?: boolean | null };
 }
 
 /** The render's two queues. */
@@ -258,6 +258,7 @@ export async function buildAndEnqueueImagePromptAttempt(
       memberRequestId: member?.requestId ?? null,
       memberRequestFingerprint: member?.fingerprint ?? null,
       memberCaption: member?.caption ?? null,
+      memberIsPublic: member?.isPublic ?? null,
     })
     .returning({ id: imagePromptAttemptsTable.id });
 

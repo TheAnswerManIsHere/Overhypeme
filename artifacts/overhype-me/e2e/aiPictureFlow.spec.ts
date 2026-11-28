@@ -1,21 +1,25 @@
 /**
- * Phase 7 amendment (plan docs/plans/PLAN_PHASE7_AI_PICTURE_FLOW.md): making
- * an AI picture is its own flow, reached from the meme builder's button.
- * The journey: builder → picture page → builder. Back leaves the half-made
- * meme exactly as it was; a pet picture made in another shape arrives in the
- * builder in that shape with the pet's name on the caption.
+ * Overhypes (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §5–§8): the journey
+ * fact page → "Overhype me" → the Overhype page → its own page → "Turn this
+ * into a meme" → the builder, with the Overhype, its shape and the pet's name.
+ * Also: the pet line and no person-or-pet question; one gag hides the
+ * interpretations; the builder's picker tabs and the empty Overhypes link; a
+ * visitor's view of a public Overhype; the private page; a signed-out visitor
+ * reaching the sign-up panel from "Overhype me".
  *
  * What a screen shows for a given API answer is asserted here, against typed
- * stubs of the member-picture routes (the CI dev stack has no facts, gags or
- * AI doubles); whether the API gives that answer is held by the API suite
- * (`phase7.aiPictureFlow.test.ts`, `phase7.memberPictures.test.ts`).
+ * stubs (the CI dev stack has no facts, gags or AI doubles); whether the API
+ * gives that answer is held by the API suite (`phase7.memberPictures.test.ts`,
+ * `phase7.overhypes.*.test.ts`).
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { seedIdentity } from "./helpers/identity";
 
 const FACT_ID = 1331;
 const FACT_TEXT = "{NAME} out-lifted the forklift.";
+const SLUG = "rexlift01";
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -26,35 +30,49 @@ const upload = (objectPath: string) => ({
   transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false,
 });
 
-/** The picture's state as the server returns it: its shape and caption are the ones the command sent. */
+/** The Overhype's state as the server returns it: its shape and drawn identity are the command's. */
 const picture = (status: "drawing" | "done", sent: Record<string, unknown>) => ({
   attemptId: 5, factId: FACT_ID, status, reason: null, creditReturned: false,
   aiImageId: status === "done" ? 77 : null,
   imageUrl: status === "done" ? "/api/memes/ai-user/image?storagePath=pic.png" : null,
-  aspectRatio: sent["aspectRatio"], caption: sent["caption"] ?? null, createdAt: "2026-11-27T00:00:00Z",
+  aspectRatio: sent["aspectRatio"], caption: null,
+  drawnAs: { name: (sent["subject"] as { name?: string }).name ?? "Alex", pronouns: (sent["subject"] as { pronouns?: string }).pronouns ?? null },
+  slug: status === "done" ? SLUG : null, createdAt: "2026-11-27T00:00:00Z",
 });
 
-/** Stubs every member-picture route the flow and the builder read; the picture draws until `finish()`. */
-async function stubPictures(page: Page): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
+/** The Overhype's own page, as its owner or a visitor reads it. */
+const overhypePage = (owner: boolean) => ({
+  slug: SLUG, factId: FACT_ID, factText: "Rex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,
+  aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
+  ...(owner ? { aiImageId: 77, drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false } : {}),
+});
+
+/** Stubs every route the Overhype page, its own page and the builder read; the Overhype draws until `finish()`. */
+async function stubOverhypes(page: Page, opts: { finished?: boolean } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
   const commands: Array<Record<string, unknown>> = [];
   let done = false;
   const state = () => picture(done ? "done" : "drawing", commands[0]!);
-  await page.route(/\/api\/users\/me\/uploads/, (r) => json(r, { uploads: [upload("/objects/uploads/rex.jpg")], nextCursor: null }));
+  await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/rex.jpg", subjectCheck: { state: "checked", subject: "pet" } }));
+  await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, { uploads: [upload("/objects/uploads/rex.jpg")], nextCursor: null }));
   await page.route(/\/api\/storage\/objects\//, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   await page.route(/\/api\/memes\/ai-user\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, { images: [], nextCursor: null }));
+  await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, {
+    images: opts.finished ? [{ id: 77, storagePath: "pic.png", permalinkSlug: SLUG }] : [], nextCursor: null,
+  }));
   await page.route(/\/api\/look-styles$/, (r) => json(r, []));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
-    gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", examples: { male: null, female: null, pet: null } }],
+    gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", namedInImage: false, examples: { male: null, female: null, pet: null } }],
     choice: false, credits: 3, nextIsFree: false,
   }));
-  await page.route(/\/api\/member-pictures\/photo-check$/, (r) => json(r, { uploadKey: "/objects/uploads/rex.jpg", subject: "pet" }));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/member-pictures$`), (r) => {
     commands.push(r.request().postDataJSON() as Record<string, unknown>);
     return json(r, { picture: state(), credits: 2 }, 202);
   });
   await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: commands.length ? [state()] : [], credits: 2 }));
   await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: state(), credits: 2 }));
+  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
+  await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
   return { commands, finish: () => { done = true; } };
 }
 
@@ -62,79 +80,90 @@ async function wizardDraft(page: Page): Promise<Record<string, unknown>> {
   return page.evaluate((id) => JSON.parse(window.sessionStorage.getItem(`pending_meme_wizard_v2::${id}`) ?? "{}"), String(FACT_ID));
 }
 
-test("builder → picture page → builder: Back keeps the meme as it was, a reload on the picture page included, and a pet picture arrives in its shape with the pet's name", async ({ page }) => {
+test("fact page → Overhype me → its own page → Turn this into a meme: the builder opens with the Overhype, its shape and the pet's name", async ({ page }) => {
   await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT })] });
-  const { commands, finish } = await stubPictures(page);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  const { commands, finish } = await stubOverhypes(page);
 
-  await page.goto(`/facts/${FACT_ID}/meme`);
-  await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
-  await page.getByTestId("aspect-square").click();
-  await page.getByTestId("meme-visibility-private").click();
-  // The draft is saved after each change: read it once both have landed.
-  await expect.poll(async () => { const d = await wizardDraft(page); return [d["aspectRatio"], d["isPublic"]]; }).toEqual(["square", false]);
-  const before = await wizardDraft(page);
+  await page.goto(`/facts/${FACT_ID}`);
+  await expect(page.getByTestId("fact-make-meme")).toBeVisible();
+  await page.getByTestId("fact-overhype-me").click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`));
+  await expect(page.getByRole("heading", { name: "Overhype Me" })).toBeVisible();
+  await expect(page.getByText(/back to your meme/i)).toHaveCount(0);
 
-  // The builder's button opens the flow with the builder's shape.
-  await page.getByTestId("ai-picture-open").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/picture\\?from=builder$`));
-  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByText("Your meme uses this shape. You can change it in the builder, but the picture will be cropped to fit.")).toBeVisible();
-
-  // Back: the half-made meme is exactly as it was.
-  await page.getByTestId("ai-picture-back").click();
-  await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
-  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
-  const after = await wizardDraft(page);
-  expect({ ...after, capturedAt: 0 }).toEqual({ ...before, capturedAt: 0 });
-
-  // A real page load on the picture page (a refresh, a phone restoring the
-  // tab) is not a sign-in: Back still finds the half-made meme.
-  await page.getByTestId("ai-picture-open").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/picture\\?from=builder$`));
-  await page.reload();
-  await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
-  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
-  await page.getByTestId("ai-picture-back").click();
-  await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
-  const afterReload = await wizardDraft(page);
-  expect({ ...afterReload, capturedAt: 0 }).toEqual({ ...before, capturedAt: 0 });
-
-  // A pet picture, in another shape, again after a reload while on the page.
-  await page.getByTestId("ai-picture-open").click();
-  await page.reload();
-  await expect(page.getByText("A picture of your pet.")).toBeVisible();
+  // The photo's stored check: a pet. No person-or-pet question; one gag, so no interpretations to pick.
+  await expect(page.getByText("Pet detected! So cute - Now tell us their name so we can Overhype them.")).toBeVisible();
   await expect(page.getByText(/who's in the picture/i)).toHaveCount(0);
+  await expect(page.getByText("Fact Visual Interpretations")).toHaveCount(0);
+  await expect(page.getByTestId("ai-picture-fact")).toHaveText("Your pet out-lifted the forklift.");
   await page.getByTestId("ai-picture-pet-name").fill("Rex");
-  await page.getByTestId("ai-picture-caption-pronouns").selectOption("he/him");
+  await expect(page.getByTestId("ai-picture-image-name")).toHaveCount(0);
   await page.getByTestId("aspect-landscape").click();
   await page.getByTestId("ai-picture-confirm").click();
-  await expect(page.getByText(/Drawing your picture/)).toBeVisible();
-  // The page reloads while it draws: a fresh form, which never saw the pronouns chosen.
-  await page.reload();
-  await expect(page.getByText(/Drawing your picture/)).toBeVisible();
+  await expect(page.getByText(/Drawing your Overhype/)).toBeVisible();
   finish();
-  await page.getByTestId("ai-picture-make-meme").click();
 
+  // Done, it opens its own page.
+  await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
   expect(commands).toHaveLength(1);
-  expect(commands[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, aspectRatio: "landscape", caption: { name: "Rex", pronouns: "he/him", chosen: true } });
+  expect(commands[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, aspectRatio: "landscape", isPublic: true });
+  expect(commands[0]!["caption"]).toBeUndefined();
+  await expect(page.getByTestId("overhype-image")).toBeVisible();
+  await expect(page.getByTestId("overhype-share")).toBeVisible();
 
+  await page.getByTestId("overhype-turn-into-meme").click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
   await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
   await expect(page.getByTestId("aspect-landscape")).toHaveAttribute("aria-checked", "true");
-  const handedOff = await wizardDraft(page);
-  expect(handedOff).toMatchObject({
-    source: { kind: "ai-picture", aiImageId: 77 },
-    aspectRatio: "landscape",
-    name: "Rex",
-    pronouns: "he/him",
-    captionChosen: true,
-    isPublic: before["isPublic"],
-    splitIndex: before["splitIndex"],
-  });
+  await expect(page.getByTestId("picker-tab-overhypes")).toHaveAttribute("aria-selected", "true");
+  await expect.poll(async () => (await wizardDraft(page))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  expect(await wizardDraft(page)).toMatchObject({ aspectRatio: "landscape", name: "Rex", pronouns: "he/him", captionChosen: true });
+  await expect(page.getByTestId("ai-picture-open")).toHaveCount(0);
+});
 
-  // The next picture for this meme starts from the caption the member chose, not the pet's own.
-  await page.getByTestId("ai-picture-open").click();
-  await expect(page.getByText("A picture of your pet.")).toBeVisible();
-  await expect(page.getByTestId("ai-picture-caption-pronouns")).toHaveValue("he/him");
-  await expect(page.getByTestId("ai-picture-pet-name")).toHaveValue("");
+test("the builder's picker has Photos and Overhypes tabs; an empty Overhypes tab links to the Overhype page", async ({ page }) => {
+  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await stubOverhypes(page);
+  await page.goto(`/facts/${FACT_ID}/meme`);
+  await expect(page.getByTestId("picker-tab-photos")).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId("picker-tab-overhypes").click();
+  await expect(page.getByTestId("overhypes-empty")).toHaveText(/You haven't Overhyped this fact yet\./);
+  await page.getByTestId("overhypes-empty-link").click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`));
+});
+
+test("a visitor sees a public Overhype and its share options, nothing of the owner's; someone else's private one says only that it is private", async ({ page }) => {
+  await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(false)));
+  await page.route(/\/api\/overhypes\/secret01$/, (r) => json(r, { private: true, error: "This Overhype is private" }, 403));
+  await page.goto(`/o/${SLUG}`);
+  await expect(page.getByTestId("overhype-image")).toBeVisible();
+  await expect(page.getByTestId("overhype-share")).toBeVisible();
+  await expect(page.getByText("Overhyped by Pat")).toBeVisible();
+  await expect(page.getByTestId("overhype-owner")).toHaveCount(0);
+
+  await page.goto("/o/secret01");
+  await expect(page.getByTestId("overhype-private")).toBeVisible();
+  // Signed out, its Sign in returns here afterwards.
+  await expect(page.getByTestId("overhype-private-sign-in")).toHaveAttribute("href", "/login?from=%2Fo%2Fsecret01");
+  await expect(page.getByText("This Overhype is private")).toBeVisible();
+  await expect(page.getByTestId("overhype-image")).toHaveCount(0);
+});
+
+test("a signed-out visitor's Overhype me reaches the sign-up panel; a fact with nothing to draw has no Overhype me", async ({ page }) => {
+  await seedIdentity(page);
+  await stubPublicFacts(page, { facts: [
+    factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true }),
+    factDetail({ id: FACT_ID + 1, text: "{NAME} has nothing to draw yet.", canOverhype: false }),
+  ] });
+  await page.goto(`/facts/${FACT_ID + 1}`);
+  await expect(page.getByTestId("fact-make-meme")).toBeVisible();
+  await expect(page.getByTestId("fact-overhype-me")).toHaveCount(0);
+
+  await page.goto(`/facts/${FACT_ID}`);
+  await page.getByTestId("fact-overhype-me").click();
+  await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
+  await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);
 });

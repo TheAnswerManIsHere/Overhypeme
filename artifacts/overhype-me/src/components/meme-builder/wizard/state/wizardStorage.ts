@@ -82,10 +82,9 @@ export interface PictureHandoff {
 
 const KEY_PREFIX = "pending_meme_wizard_v2::";
 const TTL_MS = 60 * 60 * 1000;
-// The draft as the member left it for the picture flow: it outlives the
-// ordinary draft's hour, for a day, and is cleared when they return or save.
+// The draft a member left for PR #1340's picture flow, a path since removed
+// (plan PLAN_PHASE7_OVERHYPES.md §8). Only swept away at sign-out now.
 const RETURN_PREFIX = "pending_meme_wizard_return::";
-const RETURN_TTL_MS = 24 * 60 * 60 * 1000;
 const HANDOFF_PREFIX = "pending_meme_wizard_handoff::";
 const HANDOFF_TTL_MS = 60 * 60 * 1000;
 
@@ -150,41 +149,11 @@ export function restoreWizardState(factId: string): PendingWizardState | null {
   return readDraft(key(factId), factId, TTL_MS);
 }
 
-/** Keep the draft as the member leaves for the picture flow (plan, *The draft is complete*). */
-export function captureReturnSnapshot(state: PendingWizardState): void {
-  writeItem(`${RETURN_PREFIX}${state.factId}`, { ...state, capturedAt: Date.now() });
-}
-
-/** The draft as the member left it for the picture flow, if they did within the day. Read-only. */
-export function readReturnSnapshot(factId: string): PendingWizardState | null {
-  return readDraft(`${RETURN_PREFIX}${factId}`, factId, RETURN_TTL_MS);
-}
-
-/**
- * What the picture flow takes from the builder it was opened from: the
- * meme's shape, and the caption identity when the member chose it. Only this
- * module reads the draft's fields.
- */
-export function readBuilderDefaults(factId: string): {
-  aspectRatio: AspectRatio | null;
-  chosenCaption: { name: string; pronouns: string | null } | null;
-} {
-  const d = readReturnSnapshot(factId);
-  return {
-    aspectRatio: d?.aspectRatio ?? null,
-    chosenCaption: d?.captionChosen && d.name ? { name: d.name, pronouns: d.pronouns ?? null } : null,
-  };
-}
-
-export function clearReturnSnapshot(factId: string): void {
-  removeItem(`${RETURN_PREFIX}${factId}`);
-}
-
 export function writePictureHandoff(handoff: Omit<PictureHandoff, "writtenAt">): void {
   writeItem(`${HANDOFF_PREFIX}${handoff.factId}`, { ...handoff, writtenAt: Date.now() });
 }
 
-/** The picture the flow handed to this fact's builder, if one is waiting. Read-only. */
+/** The Overhype handed to this fact's builder by "Turn this into a meme", if one is waiting. Read-only. */
 export function readPictureHandoff(factId: string): PictureHandoff | null {
   const storageKey = `${HANDOFF_PREFIX}${factId}`;
   const h = readItem(storageKey) as Partial<PictureHandoff> | null;

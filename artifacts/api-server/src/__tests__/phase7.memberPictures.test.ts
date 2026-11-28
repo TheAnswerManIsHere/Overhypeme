@@ -783,3 +783,102 @@ describe("Phase 7 inc 2: the member's routes", () => {
     assert.match(mine.imageUrl, /^\/api\/memes\/ai-user\/image\?storagePath=/);
   });
 });
+
+describe("Overhypes Phase 2: the command's visibility and name in the image (plan PLAN_PHASE7_OVERHYPES.md §2, §4)", () => {
+  /** A live fact whose one gag's thought bubble names the subject, so it is `namedInImage`. */
+  async function namedFact(): Promise<number> {
+    const f = await insertLiveFact(
+      { text: `{NAME} signs to the crowd ${RUN} ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment() },
+      withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} signs to the crowd.",
+        bubbles: [{ type: "thought", text: "What is {SUBJ} thinking?", entity: "the subject" }] as never }),
+    );
+    factIds.push(f.id);
+    return f.id;
+  }
+  async function deliver(attemptId: number) {
+    assert.equal((await prompt(attemptId)).ok, true);
+    assert.equal((await draw(attemptId)).out.ok, true);
+    return (await delivered(attemptId))[0]!;
+  }
+
+  it("a chosen visibility is frozen on the attempt and applied at delivery; omitted is private", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const pub = await requestMemberPicture(await command(userId, factId, { isPublic: true }));
+    assert.equal((await attempt(pub.attemptId)).memberIsPublic, true);
+    assert.equal((await deliver(pub.attemptId)).isPublic, true);
+    const plain = await requestMemberPicture(await command(userId, factId));
+    assert.equal((await attempt(plain.attemptId)).memberIsPublic, null);
+    assert.equal((await deliver(plain.attemptId)).isPublic, false, "an omitted choice stays private");
+  });
+
+  it("an unchanged retry with a visibility spends no second credit; a changed visibility under the same id is refused", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const cmd = await command(userId, factId, { isPublic: true });
+    const first = await requestMemberPicture(cmd);
+    const again = await requestMemberPicture({ ...cmd });
+    assert.equal(again.created, false);
+    assert.equal(again.attemptId, first.attemptId);
+    assert.equal(await creditBalance(userId), 1);
+    await assert.rejects(requestMemberPicture({ ...cmd, isPublic: false, mayBePrivate: true }), (e: unknown) => e instanceof MemberPictureError && e.code === "request_reused");
+  });
+
+  it("a private request needs the private-visibility entitlement, and is refused before anything is spent", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { isPublic: false })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "private_not_allowed" && e.status === 403);
+    assert.equal(await creditBalance(userId), 1);
+    const ok = await requestMemberPicture(await command(userId, factId, { isPublic: false, mayBePrivate: true }));
+    assert.equal((await attempt(ok.attemptId)).memberIsPublic, false);
+  });
+
+  it("a name in the image replaces the account's in the frozen identity, only for a person and a gag that names them", async () => {
+    const userId = await newMember(3);
+    const named = await namedFact();
+    const { attemptId } = await requestMemberPicture(await command(userId, named, { imageName: { name: "Sam", pronouns: "they/them" } }));
+    const identity = ((await attempt(attemptId)).renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
+    assert.equal(identity.name, "Sam");
+    assert.equal(identity.pronouns, "they/them");
+
+    const { factId: plain } = await liveFact();
+    await assert.rejects(requestMemberPicture(await command(userId, plain, { imageName: { name: "Sam", pronouns: null } })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "image_name_unavailable");
+    await assert.rejects(requestMemberPicture(await command(userId, named, { subject: { kind: "pet", name: "Rex", pronouns: "he/him" }, imageName: { name: "Sam", pronouns: null } })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "image_name_unavailable");
+    assert.equal(await creditBalance(userId), 2, "only the accepted request spent");
+
+    // Without one, the account's name and its stored pronouns are drawn.
+    const plainName = await requestMemberPicture(await command(userId, named));
+    const own = ((await attempt(plainName.attemptId)).renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
+    assert.equal(own.name, "Jordan", "the account name, through the same prompt-name reduction");
+    assert.equal(own.pronouns, "she/her");
+  });
+
+  it("the route takes both inputs, freezes the name in the image, and the state carries the Overhype's slug once delivered", async () => {
+    const userId = await newMember(1);
+    const named = await namedFact();
+    const app = buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
+    const uploadKey = await photos.seed(userId);
+    const res = await request(app).post(`/api/facts/${named}/member-pictures`).send({
+      requestId: `req-${randomUUID()}`, uploadKey, subject: { kind: "me" }, aspectRatio: "square",
+      isPublic: true, imageName: { name: "Sam", pronouns: "They/Them" },
+    });
+    assert.equal(res.status, 202, JSON.stringify(res.body));
+    const frozen = ((await attempt(res.body.picture.attemptId)).renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
+    assert.deepEqual({ name: frozen.name, pronouns: frozen.pronouns }, { name: "Sam", pronouns: "they/them" });
+    assert.equal(res.body.picture.slug, null);
+    const pic = await deliver(res.body.picture.attemptId);
+    const state = await request(app).get(`/api/member-pictures/${res.body.picture.attemptId}`);
+    assert.equal(state.body.picture.status, "done");
+    assert.equal(state.body.picture.slug, pic.permalinkSlug);
+    assert.equal(pic.isPublic, true);
+
+    const refused = await request(app).post(`/api/facts/${named}/member-pictures`).send({
+      requestId: `req-${randomUUID()}`, uploadKey, subject: { kind: "me" }, isPublic: false,
+    });
+    assert.equal(refused.status, 403, "the route resolves the entitlement: an ordinary member cannot ask for private");
+    assert.equal(refused.body.error, "private_not_allowed");
+  });
+});

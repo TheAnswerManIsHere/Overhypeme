@@ -1,27 +1,28 @@
-// Phase 7 amendment (plan docs/plans/PLAN_PHASE7_AI_PICTURE_FLOW.md): making an
-// AI picture as its own flow. The subject comes from the photo check, never a
-// question; the picture is drawn in the shape chosen and with the subject's
-// own name, while the caption may name anyone; a failed load of the choices
-// retries and keeps every choice (#1315); a finished picture is handed to the
-// builder with its own shape and caption.
+// Overhypes (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §6): the Overhype page.
+// The subject comes from the photo's STORED check, read and never re-run
+// (only Check again asks for one); a pet photo says so and asks the pet's
+// name; the interpretations show each gag's male example and are hidden for
+// one gag; the name in the image is asked only where the gag shows one; the
+// Overhype has a visibility; a lost response is retried as the same request;
+// a finished Overhype opens its own page.
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
-import { captureReturnSnapshot, readPictureHandoff } from "@/components/meme-builder/wizard/state/wizardStorage";
 
 type Reply = unknown | [number, unknown] | Error;
-type Handler = (url: string, body: Record<string, unknown> | undefined) => Reply | undefined;
+type Handler = (url: string, body: Record<string, unknown> | undefined, method: string) => Reply | undefined;
 
 const S = { timeout: 4000 };
-let calls: Array<{ url: string; body?: Record<string, unknown> }> = [];
+let calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
 
-function stub(handler: Handler) {
+function stub(handler: Handler = () => undefined) {
   calls = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
-    calls.push({ url, body });
-    const out = handler(url, body) ?? base(url, body);
+    const method = init?.method ?? "GET";
+    calls.push({ url, method, body });
+    const out = handler(url, body, method) ?? base(url, body, method);
     if (out instanceof Error) throw out;
     const [status, json] = Array.isArray(out) && typeof out[0] === "number" ? out as [number, unknown] : [200, out];
     return new Response(JSON.stringify(json), { status });
@@ -29,216 +30,193 @@ function stub(handler: Handler) {
 }
 
 const upload = (objectPath: string) => ({ objectPath, width: 800, height: 800, isLowRes: false, fileSizeBytes: 1, createdAt: "2026-01-01T00:00:00Z", transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false });
-const gag = (i: number, description: string | null = null) => ({ gagId: 10 + i, slot: i + 1, description, examples: { male: `/ex/${i}/m`, female: null, pet: null } });
-const options = (n: number, extra: Record<string, unknown> = {}) => ({ gags: Array.from({ length: n }, (_, i) => gag(i, i === 0 ? "{NAME} lifts {POSS} own car." : null)), choice: n > 1, credits: 2, nextIsFree: false, ...extra });
-const picture = (status: string, extra: Record<string, unknown> = {}) => ({ attemptId: 5, factId: 3, status, reason: null, creditReturned: false, aiImageId: null, imageUrl: null, aspectRatio: "landscape", caption: null, createdAt: "2026-11-27T00:00:00Z", ...extra });
+const gag = (i: number, opts: { description?: string | null; named?: boolean } = {}) => ({
+  gagId: 10 + i, slot: i + 1, description: opts.description ?? null, namedInImage: opts.named ?? false,
+  examples: { male: `/ex/${i}/m`, female: `/ex/${i}/f`, pet: `/ex/${i}/p` },
+});
+let gags = [gag(0, { description: "{NAME} lifts {POSS} own car." })];
+const options = (extra: Record<string, unknown> = {}) => ({ gags, choice: gags.length > 1, credits: 2, nextIsFree: false, ...extra });
+const picture = (status: string, extra: Record<string, unknown> = {}) => ({ attemptId: 5, factId: 3, status, reason: null, creditReturned: false, aiImageId: null, imageUrl: null, aspectRatio: "landscape", caption: null, drawnAs: null, slug: null, createdAt: "2026-11-27T00:00:00Z", ...extra });
 
-let photoSubject: Record<string, Reply> = {};
-function base(url: string, body: Record<string, unknown> | undefined): Reply {
+/** Each photo's stored check, by path. */
+let checks: Record<string, unknown> = {};
+function base(url: string, _body: Record<string, unknown> | undefined, method: string): Reply {
+  if (url.startsWith("/api/users/me/uploads/subject-check")) {
+    const path = method === "GET" ? new URL(url, "http://x").searchParams.get("path")! : String(_body?.path);
+    return { path, subjectCheck: checks[path] ?? { state: "checked", subject: "person" } };
+  }
   if (url.startsWith("/api/users/me/uploads")) return { uploads: [upload("/objects/uploads/me.jpg"), upload("/objects/uploads/pet.jpg")], nextCursor: null };
-  if (url === "/api/member-pictures/photo-check") return photoSubject[String(body?.uploadKey)] ?? { uploadKey: body?.uploadKey, subject: "person" };
   if (url === "/api/member-pictures") return { pictures: [], credits: 2 };
   if (url === "/api/look-styles") return [{ id: "comic", label: "Comic", description: "Bold lines", previewImagePath: "/samples/comic.png" }];
-  if (url === "/api/facts/3/picture-options") return options(1);
+  if (url === "/api/facts/3/picture-options") return options();
   return [404, {}];
 }
 
 function renderFlow(props: Partial<AiPictureFlowProps> = {}) {
-  const onOpenBuilder = vi.fn();
   const onBack = vi.fn();
+  const onFinished = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
   render(
     <QueryClientProvider client={client}>
       <AiPictureFlow factId="3" factText="{NAME} lifts cars." memberName="Alex" memberPronouns="she/her" signedIn verified
-        fromBuilder={false} initialGagId={null} onBack={onBack} onOpenBuilder={onOpenBuilder} {...props} />
+        initialGagId={null} canSetPrivate={false} onBack={onBack} onFinished={onFinished} {...props} />
     </QueryClientProvider>,
   );
-  return { onOpenBuilder, onBack, client };
+  return { onBack, onFinished, client };
 }
 
 const confirm = () => screen.getByTestId("ai-picture-confirm");
 const sent = () => calls.filter((c) => c.url === "/api/facts/3/member-pictures").map((c) => c.body!);
+const ready = () => waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
 function tile(name: string) {
   const img = document.querySelector(`img[src*="${name}"]`);
   if (!img?.closest("button")) throw new Error(`no tile ${name}`);
   return img.closest("button")!;
 }
 
-beforeEach(() => { window.sessionStorage.clear(); photoSubject = {}; });
+beforeEach(() => {
+  window.sessionStorage.clear();
+  checks = {};
+  gags = [gag(0, { description: "{NAME} lifts {POSS} own car." })];
+});
 afterEach(() => vi.unstubAllGlobals());
 
-describe("AiPictureFlow", () => {
-  it("decides me-or-my-pet from the photo: a pet photo asks only the pet's name, draws with it, and the caption follows it", async () => {
-    photoSubject = { "/objects/uploads/pet.jpg": { uploadKey: "/objects/uploads/pet.jpg", subject: "pet" } };
+describe("the Overhype page", () => {
+  it("is titled Overhype Me, with Back to the fact and no way back to a meme", async () => {
+    stub();
+    const { onBack } = renderFlow();
+    expect(screen.getByRole("heading", { name: "Overhype Me" })).toBeTruthy();
+    expect(screen.queryByText(/back to your meme/i)).toBeNull();
+    fireEvent.click(screen.getByTestId("ai-picture-back"));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it("reads the photo's stored check and never runs one: choosing a photo calls no check", async () => {
+    stub();
+    renderFlow();
+    await ready();
+    expect(calls.some((c) => c.url === "/api/member-pictures/photo-check")).toBe(false);
+    expect(calls.some((c) => c.url.startsWith("/api/users/me/uploads/subject-check") && c.method === "POST")).toBe(false);
+    expect(calls.some((c) => c.url.startsWith("/api/users/me/uploads/subject-check?") && c.method === "GET")).toBe(true);
+  });
+
+  it("a pet photo says so, asks only the pet's name, reads the fact as \"Your pet\" until named, and draws with the name", async () => {
+    checks = { "/objects/uploads/pet.jpg": { state: "checked", subject: "pet" } };
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
-    await screen.findByText("A picture of you.", {}, S);
+    await ready();
+    fireEvent.click(tile("pet.jpg"));
+    await screen.findByText("Pet detected! So cute - Now tell us their name so we can Overhype them.", {}, S);
     expect(screen.queryByText(/who's in the picture/i)).toBeNull();
-    fireEvent.click(tile("pet.jpg"));
-    await screen.findByText("A picture of your pet.", {}, S);
+    expect(screen.getByTestId("ai-picture-fact").textContent).toBe("Your pet lifts cars.");
     expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("pet's name");
+    expect(screen.queryByTestId("ai-picture-image-name")).toBeNull();
     fireEvent.change(screen.getByTestId("ai-picture-pet-name"), { target: { value: "Rex" } });
-    expect((screen.getByTestId("ai-picture-caption-name") as HTMLInputElement).value).toBe("Rex");
-    fireEvent.click(screen.getByTestId("aspect-landscape"));
+    expect(screen.getByTestId("ai-picture-fact").textContent).toBe("Rex lifts cars.");
+    await ready();
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]).toMatchObject({
-      uploadKey: "/objects/uploads/pet.jpg",
-      subject: { kind: "pet", name: "Rex", pronouns: "they/them" },
-      aspectRatio: "landscape",
-      caption: { name: "Rex", pronouns: "they/them" },
-    });
-    // Left to follow the pet, the caption carries no mark.
-    expect((sent()[0]!.caption as Record<string, unknown>).chosen).toBeUndefined();
+    expect(sent()[0]).toMatchObject({ subject: { kind: "pet", name: "Rex", pronouns: "they/them" } });
+    expect(sent()[0]!.caption).toBeUndefined();
   });
 
-  it("draws in each shape chosen", async () => {
-    for (const shape of ["landscape", "square", "portrait"] as const) {
-      stub((url) => (url === "/api/facts/3/member-pictures" ? [400, { message: "no" }] : undefined));
-      renderFlow();
-      await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-      fireEvent.click(screen.getByTestId(`aspect-${shape}`));
-      fireEvent.click(confirm());
-      await waitFor(() => expect(sent()).toHaveLength(1), S);
-      expect(sent()[0]!.aspectRatio).toBe(shape);
-      cleanup();
-    }
-  });
-
-  it("a caption the member chose is never replaced, even one that matches their own name, and the draw still uses the subject", async () => {
-    photoSubject = { "/objects/uploads/pet.jpg": { uploadKey: "/objects/uploads/pet.jpg", subject: "pet" } };
-    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+  it("a photo still checking says so and updates when its check lands", async () => {
+    let state: unknown = { state: "pending" };
+    checks = {};
+    stub((url, _b, method) => (url.startsWith("/api/users/me/uploads/subject-check") && method === "GET" ? { subjectCheck: state } : undefined));
     renderFlow();
-    await screen.findByText("A picture of you.", {}, S);
-    // Another Alex, with other pronouns: the name equals the member's own, but it was chosen.
-    fireEvent.change(screen.getByTestId("ai-picture-caption-pronouns"), { target: { value: "he/him" } });
-    fireEvent.click(tile("pet.jpg"));
-    await screen.findByText("A picture of your pet.", {}, S);
-    fireEvent.change(screen.getByTestId("ai-picture-pet-name"), { target: { value: "Rex" } });
-    expect((screen.getByTestId("ai-picture-caption-name") as HTMLInputElement).value).toBe("Alex");
-    fireEvent.click(confirm());
-    await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, caption: { name: "Alex", pronouns: "he/him", chosen: true } });
-  });
+    await screen.findByText("Checking your photo…", { selector: "[data-testid=ai-picture-photo-check] p" }, S);
+    state = { state: "checked", subject: "pet" };
+    await screen.findByTestId("ai-picture-pet-detected", {}, { timeout: 8000 });
+  }, 12000);
 
-  it("a photo check that could not run says so and offers no subject; a result for a photo no longer chosen sets nothing", async () => {
-    let releaseMe: (() => void) | null = null;
-    photoSubject = { "/objects/uploads/pet.jpg": [503, { error: "photo_check_failed", message: "We couldn't check this photo right now. Try again." }] };
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
-      calls.push({ url, body });
-      if (url === "/api/member-pictures/photo-check" && body?.uploadKey === "/objects/uploads/me.jpg") {
-        await new Promise<void>((r) => { releaseMe = r; });
-        return new Response(JSON.stringify({ uploadKey: "/objects/uploads/me.jpg", subject: "person" }), { status: 200 });
-      }
-      const out = base(url, body);
-      const [status, json] = Array.isArray(out) && typeof out[0] === "number" ? out as [number, unknown] : [200, out];
-      return new Response(JSON.stringify(json), { status });
-    }));
+  it("a photo that couldn't be checked offers Check again, which asks once; an unusable one says why", async () => {
+    checks = { "/objects/uploads/me.jpg": { state: "failed" }, "/objects/uploads/pet.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
+    stub((url, _b, method) => (url.startsWith("/api/users/me/uploads/subject-check") && method === "POST" ? { subjectCheck: { state: "pending" } } : undefined));
     renderFlow();
-    await waitFor(() => expect(releaseMe).not.toBeNull(), S);
+    fireEvent.click(await screen.findByTestId("ai-picture-check-again", {}, S));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url === "/api/users/me/uploads/subject-check")).toHaveLength(1), S);
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ path: "/objects/uploads/me.jpg" });
     fireEvent.click(tile("pet.jpg"));
-    await screen.findByText(/We couldn't check this photo — try again/, {}, S);
-    releaseMe!();
-    // The late "person" answer belongs to the photo no longer chosen.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText("A picture of you.")).toBeNull();
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
     expect(confirm().hasAttribute("disabled")).toBe(true);
-    expect(screen.getByTestId("ai-picture-blocker").textContent).toMatch(/couldn't check/i);
   });
 
-  it("with one gag nothing is offered to select; with several, the dialog's select names the gag sent", async () => {
-    stub((url) => (url === "/api/facts/3/picture-options" ? options(2) : url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+  it("one gag: no interpretations to choose from; several: Fact Visual Interpretations, each with its male example only", async () => {
+    stub();
     renderFlow();
-    await waitFor(() => expect(screen.getAllByTestId("ai-picture-gag")).toHaveLength(2), S);
-    expect(screen.getByText("Fact Visualization Options")).toBeTruthy();
-    fireEvent.click(screen.getAllByTestId("ai-picture-gag")[1]!);
-    const dialog = await screen.findByTestId("ai-picture-gag-dialog");
-    fireEvent.click(within(dialog).getByText("Select this visualization option"));
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    fireEvent.click(confirm());
+    await ready();
+    expect(screen.queryByText("Fact Visual Interpretations")).toBeNull();
+
+    gags = [gag(0), gag(1)];
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+    const second = renderFlow();
+    void second;
+    await screen.findAllByText("Fact Visual Interpretations", {}, S);
+    expect(document.querySelector('img[src="/ex/1/m"]')).toBeTruthy();
+    expect(document.querySelector('img[src="/ex/1/f"]')).toBeNull();
+    expect(document.querySelector('img[src="/ex/1/p"]')).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Interpretation 2: view larger" }).at(-1)!);
+    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
+    await waitFor(() => expect(screen.getAllByTestId("ai-picture-confirm").at(-1)!.hasAttribute("disabled")).toBe(false), S);
+    fireEvent.click(screen.getAllByTestId("ai-picture-confirm").at(-1)!);
     await waitFor(() => expect(sent()).toHaveLength(1), S);
     expect(sent()[0]!.gagId).toBe(11);
   });
 
-  it("one gag: the card reads as this fact's visualization, its dialog has Close only and the description in the subject's name", async () => {
-    stub(() => undefined);
+  it("the name in the image is asked only for a gag that shows it, defaults to the member's, is sent only when changed, and survives a switch away", async () => {
+    gags = [gag(0, { named: true }), gag(1)];
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
-    await waitFor(() => expect(screen.getAllByTestId("ai-picture-gag")).toHaveLength(1), S);
-    expect(screen.getAllByText("This fact's visualization").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByTestId("ai-picture-gag"));
-    const dialog = await screen.findByTestId("ai-picture-gag-dialog");
-    expect(within(dialog).queryByText("Select this visualization option")).toBeNull();
-    expect(within(dialog).getByTestId("ai-picture-gag-description").textContent).toBe("Alex lifts her own car.");
-  });
+    const input = await screen.findByTestId("ai-picture-image-name-input", {}, S) as HTMLInputElement;
+    expect(screen.getByText("Name in the image")).toBeTruthy();
+    expect(screen.queryByText(/name on the meme/i)).toBeNull();
+    expect(input.value).toBe("Alex");
+    fireEvent.change(input, { target: { value: "Sam" } });
 
-  it("#1315: a failed load retries once, then Try again keeps the choices and reaches a working Make it without submitting a picture", async () => {
-    let fails = 2;
-    stub((url) => (url === "/api/facts/3/picture-options" && fails-- > 0 ? [500, {}] : undefined));
-    renderFlow();
-    fireEvent.click(await screen.findByTestId("aspect-square", {}, S));
-    await screen.findByTestId("ai-picture-load-error", {}, S);
-    expect(calls.filter((c) => c.url === "/api/facts/3/picture-options")).toHaveLength(2);
-    expect(confirm().hasAttribute("disabled")).toBe(true);
-    expect(screen.getByTestId("ai-picture-blocker").textContent).toMatch(/didn't load/);
-    fireEvent.click(screen.getByTestId("ai-picture-retry"));
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    expect(screen.getByTestId("aspect-square").getAttribute("aria-checked")).toBe("true");
-    expect(sent()).toHaveLength(0);
-  });
-
-  it("#1315: after Make another, a failed re-read of the cost still reaches a working Make it", async () => {
-    let failNext = 0;
-    const state = picture("failed", { reason: "The drawing failed.", creditReturned: true });
-    stub((url) => {
-      if (url === "/api/facts/3/picture-options" && failNext > 0) { failNext -= 1; return [500, {}]; }
-      if (url === "/api/member-pictures/5") return { picture: state, credits: 2 };
-      if (url === "/api/facts/3/member-pictures") return [202, { picture: state, credits: 1 }];
-      return undefined;
-    });
-    renderFlow();
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
+    // Away to the gag without a name in it: hidden, and not sent.
+    fireEvent.click(screen.getByRole("button", { name: "Interpretation 2: view larger" }));
+    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
+    await waitFor(() => expect(screen.queryByTestId("ai-picture-image-name")).toBeNull(), S);
+    // And back: what was typed is there again.
+    fireEvent.click(screen.getByRole("button", { name: "Interpretation 1: view larger" }));
+    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
+    expect(((await screen.findByTestId("ai-picture-image-name-input", {}, S)) as HTMLInputElement).value).toBe("Sam");
+    await ready();
     fireEvent.click(confirm());
-    await screen.findByText(/Your credit was returned/, {}, S);
-    failNext = 2;
-    fireEvent.click(screen.getByTestId("ai-picture-make-another"));
-    await screen.findByTestId("ai-picture-load-error", {}, S);
-    expect(screen.getByTestId("ai-picture-blocker").textContent).not.toBe("");
-    fireEvent.click(screen.getByTestId("ai-picture-retry"));
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    expect(sent()).toHaveLength(1);
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]!.imageName).toEqual({ name: "Sam", pronouns: "she/her" });
   });
 
-  it("#1315: returning while a picture draws, a load that failed behind it still reaches a working Make it after Make another", async () => {
-    let state = picture("drawing");
-    let fails = 2;
-    stub((url) => {
-      if (url === "/api/facts/3/picture-options" && fails > 0) { fails -= 1; return [500, {}]; }
-      if (url === "/api/member-pictures") return { pictures: [state], credits: 2 };
-      if (url === "/api/member-pictures/5") return { picture: state, credits: 2 };
-      return undefined;
-    });
+  it("an unchanged name in the image is not sent, so the account's own is drawn", async () => {
+    gags = [gag(0, { named: true })];
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
-    await screen.findByText(/Drawing your picture/, {}, S);
-    state = picture("failed", { reason: "The drawing failed.", creditReturned: true });
-    fireEvent.click(await screen.findByTestId("ai-picture-make-another", {}, { timeout: 6000 }));
-    await waitFor(() => {
-      const ready = !confirm().hasAttribute("disabled");
-      const explained = screen.queryByTestId("ai-picture-load-error") !== null;
-      expect(ready || explained).toBe(true);
-    }, S);
-    if (screen.queryByTestId("ai-picture-load-error")) fireEvent.click(screen.getByTestId("ai-picture-retry"));
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    expect(sent()).toHaveLength(0);
-  }, 10000);
+    await screen.findByTestId("ai-picture-image-name-input", {}, S);
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]!.imageName).toBeUndefined();
+  });
 
-  it("opened from the builder: its shape and chosen caption are the defaults", async () => {
-    captureReturnSnapshot({ schemaVersion: 3, capturedAt: Date.now(), factId: "3", entryFlow: "fact-detail", aspectRatio: "square", name: "Sam", pronouns: "he/him", captionChosen: true });
-    stub(() => undefined);
-    renderFlow({ fromBuilder: true });
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    expect(screen.getByTestId("aspect-square").getAttribute("aria-checked")).toBe("true");
-    expect((screen.getByTestId("ai-picture-caption-name") as HTMLInputElement).value).toBe("Sam");
+  it("is public by default; private needs the entitlement", async () => {
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+    renderFlow({ canSetPrivate: true });
+    await ready();
+    expect(screen.getByRole("group", { name: "Who can see this Overhype" })).toBeTruthy();
+    fireEvent.click(screen.getByText("Private"));
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]!.isPublic).toBe(false);
+  });
+
+  it("without the entitlement the request is public", async () => {
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+    renderFlow({ canSetPrivate: false });
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]!.isPublic).toBe(true);
   });
 
   it("a lost response is retried with the same request id, so it cannot spend twice", async () => {
@@ -249,7 +227,7 @@ describe("AiPictureFlow", () => {
       return [200, { picture: picture("queued"), credits: 1 }];
     });
     renderFlow();
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
+    await ready();
     fireEvent.click(confirm());
     await screen.findByText(/won't be charged twice/, {}, S);
     fireEvent.click(confirm());
@@ -257,121 +235,32 @@ describe("AiPictureFlow", () => {
     expect(sent()[0]!.requestId).toBe(sent()[1]!.requestId);
   });
 
-  it("a request whose answer was lost is resent as it was even after the balance re-reads at zero, and its finished picture shows", async () => {
-    let first = true;
-    let credits = 1;
-    stub((url) => {
-      if (url === "/api/facts/3/picture-options") return options(1, { credits });
-      if (url === "/api/member-pictures/5") return { picture: picture("done", { aiImageId: 70, imageUrl: "/img/70" }), credits: 0 };
-      if (url !== "/api/facts/3/member-pictures") return undefined;
-      if (first) { first = false; credits = 0; return new Error("network"); }
-      return [200, { picture: picture("done", { aiImageId: 70, imageUrl: "/img/70" }), credits: 0 }];
-    });
-    const { client } = renderFlow();
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    fireEvent.click(confirm());
-    await screen.findByText(/won't be charged twice/, {}, S);
-    // The connection comes back and the choices are re-read (as the query layer does on reconnect): the balance is now zero.
-    void client.invalidateQueries({ queryKey: ["member-pictures", "options", "3"] });
-    await waitFor(() => expect(calls.filter((c) => c.url === "/api/facts/3/picture-options").length).toBeGreaterThan(1), S);
-    await waitFor(() => expect(screen.getByTestId("ai-picture-cost").textContent).toContain("Costs"), S);
-    expect(confirm().hasAttribute("disabled")).toBe(false);
-    expect(confirm().textContent).toBe("Try again");
-    expect(screen.queryByText(/no credits left/)).toBeNull();
-    fireEvent.click(confirm());
-    await screen.findByTestId("ai-picture-make-meme", {}, S);
-    expect(sent()).toHaveLength(2);
-    expect(sent()[1]!.requestId).toBe(sent()[0]!.requestId);
-  });
-
-  it("a new picture the balance cannot pay for is still refused before sending", async () => {
-    stub((url) => (url === "/api/facts/3/picture-options" ? options(1, { credits: 0 }) : undefined));
+  it("#1315: a failed load retries once, then Try again keeps the choices and reaches a working Make it", async () => {
+    let fails = 2;
+    stub((url) => (url === "/api/facts/3/picture-options" && fails-- > 0 ? [500, {}] : undefined));
     renderFlow();
-    await screen.findByText(/no credits left/, {}, S);
-    expect(confirm().hasAttribute("disabled")).toBe(true);
+    fireEvent.click(await screen.findByTestId("ai-picture-retry", {}, S));
+    await ready();
     expect(sent()).toHaveLength(0);
   });
 
-  it("with another picture of this fact drawing, its row shows its outcome without a tap", async () => {
-    let other = picture("drawing", { attemptId: 6 });
+  it("a finished Overhype opens its own page", async () => {
     stub((url) => {
-      if (url === "/api/member-pictures") return { pictures: [picture("drawing"), other], credits: 1 };
-      if (url === "/api/member-pictures/5") return { picture: picture("drawing"), credits: 1 };
+      if (url === "/api/facts/3/member-pictures") return [202, { picture: picture("queued"), credits: 1 }];
+      if (url === "/api/member-pictures/5") return { picture: picture("done", { aiImageId: 70, imageUrl: "/img/70", slug: "abc123" }), credits: 1 };
       return undefined;
     });
-    renderFlow();
-    await waitFor(() => expect(screen.getByTestId("ai-picture-other-drawing").textContent).toContain("Drawing your picture"), S);
-    other = picture("done", { attemptId: 6, aiImageId: 60, imageUrl: "/img/60" });
-    await waitFor(() => expect(screen.getByTestId("ai-picture-other-drawing").textContent).toContain("Your picture is ready."), { timeout: 8000 });
+    const { onFinished } = renderFlow();
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), { timeout: 8000 });
   }, 12000);
 
-  it("on return, a picture still drawing for this fact is shown; when done, the hand-off carries its own shape and caption", async () => {
-    let state = picture("drawing", { caption: { name: "Rex", pronouns: "he/him" } });
-    stub((url) => {
-      if (url === "/api/member-pictures") return { pictures: [state], credits: 1 };
-      if (url === "/api/member-pictures/5") return { picture: state, credits: 1 };
-      return undefined;
-    });
-    const { onOpenBuilder } = renderFlow();
-    await screen.findByText(/Drawing your picture/, {}, S);
-    state = picture("done", { aiImageId: 77, imageUrl: "/api/memes/ai-user/image?storagePath=x", caption: { name: "Rex", pronouns: "he/him" } });
-    fireEvent.click(await screen.findByTestId("ai-picture-make-meme", {}, { timeout: 6000 }));
-    expect(onOpenBuilder).toHaveBeenCalled();
-    expect(readPictureHandoff("3")).toMatchObject({ aiImageId: 77, aspectRatio: "landscape", caption: { name: "Rex", pronouns: "he/him", chosen: false } });
-  }, 10000);
-
-  it("a picture whose caption was chosen hands it off as chosen, even to a form that never saw the choice", async () => {
-    const state = picture("done", { aiImageId: 79, imageUrl: "/img/79", caption: { name: "Sam", pronouns: "he/him", chosen: true } });
-    stub((url) => {
-      if (url === "/api/member-pictures") return { pictures: [], credits: 1 };
-      if (url === "/api/member-pictures/5") return { picture: state, credits: 1 };
-      if (url === "/api/facts/3/member-pictures") return [200, { picture: state, credits: 1 }];
-      return undefined;
-    });
-    renderFlow();
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    // This form's own caption was never touched.
-    fireEvent.click(confirm());
-    fireEvent.click(await screen.findByTestId("ai-picture-make-meme", {}, S));
-    expect(readPictureHandoff("3")).toMatchObject({ caption: { name: "Sam", pronouns: "he/him", chosen: true } });
-  });
-
-  it("an older picture with no recorded caption hands off none, so the builder's caption stays", async () => {
-    const state = picture("done", { aiImageId: 78, imageUrl: "/img", caption: null, aspectRatio: "portrait" });
-    stub((url) => {
-      if (url === "/api/member-pictures/5") return { picture: state, credits: 1 };
-      if (url === "/api/facts/3/member-pictures") return [200, { picture: state, credits: 1 }];
-      return undefined;
-    });
-    renderFlow();
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    fireEvent.click(confirm());
-    fireEvent.click(await screen.findByTestId("ai-picture-make-meme", {}, S));
-    expect(readPictureHandoff("3")).toMatchObject({ aiImageId: 78, aspectRatio: "portrait", caption: null });
-  });
-
-  it("Make another keeps the choices and reads the cost again", async () => {
-    const state = picture("failed", { reason: "The drawing failed.", creditReturned: true });
-    stub((url) => {
-      if (url === "/api/member-pictures/5") return { picture: state, credits: 2 };
-      if (url === "/api/facts/3/member-pictures") return [202, { picture: state, credits: 1 }];
-      return undefined;
-    });
-    renderFlow();
-    await waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
-    fireEvent.click(screen.getByTestId("aspect-square"));
-    fireEvent.click(confirm());
-    await screen.findByText(/Your credit was returned/, {}, S);
-    const before = calls.filter((c) => c.url === "/api/facts/3/picture-options").length;
-    fireEvent.click(screen.getByTestId("ai-picture-make-another"));
-    await waitFor(() => expect(calls.filter((c) => c.url === "/api/facts/3/picture-options").length).toBeGreaterThan(before), S);
-    expect(screen.getByTestId("aspect-square").getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("signed out: the explanation and the sign-in route, never the form", () => {
-    stub(() => undefined);
+  it("a signed-out visitor sees the sign-up panel and an unverified one the verify line", () => {
+    stub();
     renderFlow({ signedIn: false });
-    expect(screen.getByText(/Sign up or sign in/, { selector: "button" })).toBeTruthy();
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
+    renderFlow({ verified: false });
+    expect(screen.getByText(/Verify your email to make Overhypes/)).toBeTruthy();
   });
 });

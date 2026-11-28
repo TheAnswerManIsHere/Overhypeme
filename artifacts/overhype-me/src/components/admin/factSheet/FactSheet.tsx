@@ -220,7 +220,7 @@ function OverviewTab({ fact, hashtags }: { fact: FactSheetView; hashtags: Hashta
           <Field label="All comments, any status" mono>{fact.usage.comments}</Field>
           <Field label="Shares" mono>{fact.shareCount}</Field>
           <Field label="Member memes" mono>{fact.usage.memes}</Field>
-          <Field label="Member AI pictures" mono>{fact.usage.aiPictures}</Field>
+          <Field label="Member Overhypes" mono>{fact.usage.aiPictures}</Field>
         </Fields>
       </Group>
 
@@ -467,7 +467,7 @@ export function attachedWords(fact: Pick<FactSheetView, "usage">): string | null
   const { memes, aiPictures, comments } = fact.usage;
   const parts = [
     memes ? `${memes} meme${memes === 1 ? "" : "s"}` : null,
-    aiPictures ? `${aiPictures} AI picture${aiPictures === 1 ? "" : "s"}` : null,
+    aiPictures ? `${aiPictures} Overhype${aiPictures === 1 ? "" : "s"}` : null,
     comments ? `${comments} comment${comments === 1 ? "" : "s"}` : null,
   ].filter((p): p is string => p != null);
   return parts.length ? joinWithAnd(parts) : null;

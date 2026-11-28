@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import {
   LEGAL_SLUGS,
   LegalGenerationError,
+  acceptedVersions,
   bodyHash,
   checkVersionRule,
   parseLegalDoc,
@@ -37,6 +38,21 @@ describe("legal document versions", () => {
   it("refuses a version older than the published one", () => {
     const lock = { terms: { version: "2026-11-17", sha256: "x" } };
     expect(() => checkVersionRule(doc("2026-11-01", "Any."), lock)).toThrow(LegalGenerationError);
+  });
+
+  it("an editorial version keeps every acceptance of the version it follows; a substantive one resets them (Q24: 2)", () => {
+    const editorial = (version: string, body: string) =>
+      parseLegalDoc("terms", `---\ntitle: Terms\nversion: ${version}\neditorial: true\nsummary: s\n---\n${body}`);
+    const lock = { terms: { version: "2026-11-17", sha256: "x" } };
+    expect(acceptedVersions(editorial("2026-11-20", "Reworded."), lock)).toEqual(["2026-11-17", "2026-11-20"]);
+    const afterEditorial = { terms: { version: "2026-11-20", sha256: "y", accepted: ["2026-11-17", "2026-11-20"] } };
+    expect(acceptedVersions(editorial("2026-11-21", "Again."), afterEditorial)).toEqual(["2026-11-17", "2026-11-20", "2026-11-21"]);
+    expect(acceptedVersions(doc("2026-11-22", "New terms."), afterEditorial)).toEqual(["2026-11-22"]);
+    // Unchanged, it keeps what it had: regenerating is stable.
+    expect(acceptedVersions(editorial("2026-11-20", "Reworded."), afterEditorial)).toEqual(["2026-11-17", "2026-11-20"]);
+    // An editorial version needs a published one before it, and "editorial" is only ever true.
+    expect(() => acceptedVersions(editorial("2026-11-20", "x"), {})).toThrow(LegalGenerationError);
+    expect(() => parseLegalDoc("terms", "---\ntitle: T\nversion: 2026-11-20\neditorial: yes\nsummary: s\n---\nx")).toThrow(LegalGenerationError);
   });
 
   it("requires front matter with a date version", () => {

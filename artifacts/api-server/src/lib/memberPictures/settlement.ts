@@ -29,7 +29,7 @@ const STRANDED_AFTER_MS = 5 * 60_000;
 /** A picture still undelivered this long after it was asked for is ended, whatever its jobs say. */
 export const PICTURE_DEADLINE_MS = 2 * 60 * 60_000;
 
-type LockedAttempt = Pick<ImagePromptAttempt, "id" | "userId" | "factId" | "gagId" | "memberRequestId" | "renderControls" | "generatedImageObjectPath" | "error">;
+type LockedAttempt = Pick<ImagePromptAttempt, "id" | "userId" | "factId" | "gagId" | "memberRequestId" | "renderControls" | "memberIsPublic" | "generatedImageObjectPath" | "error">;
 
 async function lockAttempt(attemptId: number, tx: Executor): Promise<LockedAttempt | null> {
   const [row] = await tx.select({
@@ -39,6 +39,7 @@ async function lockAttempt(attemptId: number, tx: Executor): Promise<LockedAttem
     gagId: imagePromptAttemptsTable.gagId,
     memberRequestId: imagePromptAttemptsTable.memberRequestId,
     renderControls: imagePromptAttemptsTable.renderControls,
+    memberIsPublic: imagePromptAttemptsTable.memberIsPublic,
     generatedImageObjectPath: imagePromptAttemptsTable.generatedImageObjectPath,
     error: imagePromptAttemptsTable.error,
   }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId)).for("update").limit(1);
@@ -124,8 +125,8 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     .where(eq(imagePromptAttemptsTable.id, attemptId));
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
   // Every delivered picture is an Overhype with its own link (plan
-  // PLAN_PHASE7_OVERHYPES.md §2), private by the column's default until a
-  // request chooses otherwise. A slug collision is retried under a savepoint,
+  // PLAN_PHASE7_OVERHYPES.md §2), with the visibility its request chose,
+  // frozen on the attempt; private when it chose none. A slug collision is retried under a savepoint,
   // so it never fails the completion transaction.
   for (let tries = 1; ; tries++) {
     try {
@@ -140,6 +141,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
           gagId: attempt.gagId ?? null,
           lookStyleId: rc.styleId ?? null,
           permalinkSlug: generatePermalinkSlug(),
+          isPublic: attempt.memberIsPublic ?? false,
         }));
       break;
     } catch (err) {

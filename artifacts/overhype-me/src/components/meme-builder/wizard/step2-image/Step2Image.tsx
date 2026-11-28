@@ -13,7 +13,6 @@ import { LockedPreview } from "./LockedPreview";
 import { AspectRatioToggle } from "./AspectRatioToggle";
 import { SelfUploadSourcePanel } from "./SelfUploadSourcePanel";
 import { AiPictureSelector } from "./AiPictureSelector";
-import { pictureFlowPath } from "@/components/ai-picture/pictureApi";
 import { GuestPhotoSignupPanel } from "./GuestPhotoSignupPanel";
 import { AdjustTextSheet } from "./AdjustTextSheet";
 import { useCaptionLayout } from "../../captionLayout";
@@ -38,8 +37,6 @@ interface Props {
   onSaved: (result: { memeId: string; permalinkUrl: string }) => void;
   /** Notify parent when the user requests signup (anonymous taps "Your photo"). */
   onRequestSignup: (pending: Partial<PendingWizardState>) => void;
-  /** Keeps the draft, with these latest values, as the member leaves for the picture flow. */
-  onKeepForPictureFlow?: (latest: Partial<WizardRuntimeState>) => void;
 }
 
 interface SaveMemeResponse {
@@ -69,7 +66,6 @@ export function Step2Image({
   dispatch,
   onSaved,
   onRequestSignup,
-  onKeepForPictureFlow,
 }: Props) {
   const [, navigate] = useLocation();
   const tier = viewerContext.tier;
@@ -100,6 +96,8 @@ export function Step2Image({
   const [aiPicture, setAiPicture] = useState<{ aiImageId: number; imageUrl: string } | null>(
     state.source?.kind === "ai-picture" ? { aiImageId: state.source.aiImageId, imageUrl: state.source.imageUrl } : null,
   );
+  // A builder opened on an Overhype ("Turn this into a meme") opens on that tab.
+  const [pickerTab, setPickerTab] = useState<"photos" | "overhypes">(state.source?.kind === "ai-picture" ? "overhypes" : "photos");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -198,13 +196,6 @@ export function Step2Image({
     setSelfUploadImage(next);
   };
 
-  // "Make an AI picture" opens its own flow with the builder's shape and
-  // caption; the draft is kept exactly as it stands for the way back.
-  const openPictureFlow = () => {
-    onKeepForPictureFlow?.({ aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, splitIndex });
-    navigate(pictureFlowPath(factId, { fromBuilder: true }));
-  };
-
   const save = async () => {
     // The create request carries the visitor's name and pronouns, so it goes
     // only from a resolved, signed-in session (#724). A selected photo is not
@@ -296,17 +287,39 @@ export function Step2Image({
         <GuestPhotoSignupPanel />
       ) : (
         <>
-          <SelfUploadSourcePanel
-            selected={selfUploadImage}
-            onSelect={handleSelfUploadImageSelect}
-            onAutoSelect={handleSelfUploadImageAutoSelect}
-          />
-          <AiPictureSelector
-            factId={factId}
-            selectedAiImageId={aiPicture?.aiImageId ?? null}
-            onPicture={setAiPicture}
-            onMakePicture={openPictureFlow}
-          />
+          {/* The picker's two tabs (plan PLAN_PHASE7_OVERHYPES.md §8): your
+              photos, or the Overhypes you made of this fact. */}
+          <div role="tablist" aria-label="Background" className="flex gap-1 rounded-xl border border-border/60 bg-secondary p-1">
+            {(["photos", "overhypes"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={pickerTab === t}
+                onClick={() => setPickerTab(t)}
+                className={`h-9 flex-1 rounded-[10px] font-display text-xs font-bold uppercase tracking-widest ${pickerTab === t ? "border border-border/40 bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                data-testid={`picker-tab-${t}`}
+              >
+                {t === "photos" ? "Photos" : "Overhypes"}
+              </button>
+            ))}
+          </div>
+          <div hidden={pickerTab !== "photos"} role="tabpanel">
+            <SelfUploadSourcePanel
+              selected={selfUploadImage}
+              onSelect={handleSelfUploadImageSelect}
+              onAutoSelect={handleSelfUploadImageAutoSelect}
+            />
+          </div>
+          {pickerTab === "overhypes" && (
+            <div role="tabpanel">
+              <AiPictureSelector
+                factId={factId}
+                selectedAiImageId={aiPicture?.aiImageId ?? null}
+                onPicture={setAiPicture}
+              />
+            </div>
+          )}
         </>
       )}
 

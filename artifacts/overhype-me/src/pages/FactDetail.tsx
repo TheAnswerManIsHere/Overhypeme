@@ -20,6 +20,7 @@ import { useAskBefore, useIdentityGate } from "@/hooks/use-identity-gate";
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
 import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
+import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 
@@ -65,12 +66,11 @@ export default function FactDetail() {
   const [, params] = useRoute("/facts/:id/:sub?");
   const factId = parseInt(params?.id || "0", 10);
   const isMemeRoute = params?.sub === "meme";
-  // Making an AI picture is its own flow (Phase 7 amendment): /facts/:id/picture,
-  // optionally ?gag=<id> to start on a gag, and ?from=builder when the meme
-  // builder opened it.
-  const isPictureRoute = params?.sub === "picture";
+  // The Overhype page (plan PLAN_PHASE7_OVERHYPES.md §6): /facts/:id/overhype,
+  // optionally ?gag=<id> to start on a gag. The old /picture address redirects.
+  const isPictureRoute = params?.sub === "overhype";
+  const isOldPictureRoute = params?.sub === "picture";
   const search = new URLSearchParams(useSearch());
-  const pictureFromBuilder = search.get("from") === "builder";
   const pictureGag = Number(search.get("gag")) || null;
   const [, setLocation] = useLocation();
   const { isAuthenticated, user, role, entitlements } = useAuth();
@@ -188,7 +188,10 @@ export default function FactDetail() {
   };
 
   const showPictureFlow = isPictureRoute && builderReady;
-  const closePictureFlow = () => setLocation(pictureFromBuilder ? `/facts/${factId}/meme` : `/facts/${factId}`);
+  const closePictureFlow = () => setLocation(`/facts/${factId}`);
+  useEffect(() => {
+    if (isOldPictureRoute) setLocation(overhypePagePath(factId, { gagId: pictureGag ?? undefined }), { replace: true });
+  }, [isOldPictureRoute, factId, pictureGag, setLocation]);
 
   async function handleDeleteMeme(slug: string) {
     const res = await fetch(`/api/memes/${slug}`, { method: "DELETE", credentials: "include" });
@@ -218,10 +221,10 @@ export default function FactDetail() {
             memberPronouns={builderSeed.pronouns || (user as { pronouns?: string } | undefined)?.pronouns || pronouns || "they/them"}
             signedIn={roleToIdentity(role) !== "unregistered"}
             verified={(user as { eligibility?: string } | undefined)?.eligibility !== "unverified"}
-            fromBuilder={pictureFromBuilder}
             initialGagId={pictureGag}
+            canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
             onBack={closePictureFlow}
-            onOpenBuilder={() => setLocation(`/facts/${factId}/meme`)}
+            onFinished={(slug) => setLocation(`/o/${slug}`)}
           />
         </Suspense>
       )}
@@ -274,17 +277,34 @@ export default function FactDetail() {
           />
         </div>
 
-        {/* PRIMARY CTA — Make a meme, full-width, prominent */}
-        <div className="mb-4">
-          <PausedWhenReadOnly>
+        {/* PRIMARY CTAs (plan PLAN_PHASE7_OVERHYPES.md §5, Q22: 1): "Overhype me",
+            the big button, on a fact that can be Overhyped, and "Make a meme"
+            beside it. The fact has loaded by here, so the button never shows
+            and is then pulled away. */}
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+          {fact.canOverhype && (
+            <PausedWhenReadOnly className="sm:flex-[2]">
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => setLocation(overhypePagePath(factId))}
+              className="w-full h-14 gap-3 shadow-[0_8px_20px_rgba(255,101,0,0.22)] tracking-widest"
+              data-testid="fact-overhype-me"
+            >
+              <Flame className="w-5 h-5" />
+              OVERHYPE ME
+            </Button>
+            </PausedWhenReadOnly>
+          )}
+          <PausedWhenReadOnly className="sm:flex-1">
           <Button
-            variant="primary"
+            variant={fact.canOverhype ? "secondary" : "primary"}
             size="lg"
             onClick={() => openMemeStudio()}
-            className="w-full h-14 gap-3 shadow-[0_8px_20px_rgba(255,101,0,0.22)] tracking-widest"
+            className="w-full h-14 gap-3 tracking-widest"
+            data-testid="fact-make-meme"
           >
-            <Flame className="w-5 h-5" />
-            MAKE A MEME OF THIS
+            MAKE A MEME
           </Button>
           </PausedWhenReadOnly>
         </div>

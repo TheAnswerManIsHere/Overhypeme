@@ -1,5 +1,5 @@
 import {
-  pgTable, bigserial, integer, varchar, text, jsonb, timestamp, index, smallint, bigint,
+  pgTable, bigserial, integer, varchar, text, jsonb, timestamp, index, smallint, bigint, boolean,
 } from "drizzle-orm/pg-core";
 import { factsTable } from "./facts";
 import { usersTable } from "./auth";
@@ -48,6 +48,12 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    * name. NULL on every other attempt and on member pictures made before it.
    */
   memberCaption: jsonb("member_caption").$type<{ name: string; pronouns: string | null; chosen?: true }>(),
+  /**
+   * The visibility a member's picture request chose, frozen here and applied
+   * to its Overhype at delivery (migration 0178, plan PLAN_PHASE7_OVERHYPES.md
+   * §2). NULL when it chose none: delivered private.
+   */
+  memberIsPublic: boolean("member_is_public"),
   /** Parent client-poll handle (UUID). Set by /generate-v2 before enqueueing the prompt job. */
   renderJobId: varchar("render_job_id", { length: 64 }),
   /** "i2i" | "t2i" — derived from `subjectRenderMode`. */

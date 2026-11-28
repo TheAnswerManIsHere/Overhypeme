@@ -1,72 +1,71 @@
 /**
- * @purpose Making an AI picture as its own flow (launch Phase 7; plan docs/plans/PLAN_PHASE7_AI_PICTURE_FLOW.md): photo → Fact Visualization Options → Stylize it → shape → the name on the meme → cost → Make it, then the picture's progress and the hand-off to the meme builder.
+ * @purpose The Overhype page (launch Phase 7; plan docs/plans/PLAN_PHASE7_OVERHYPES.md §6), reached from the fact page's "Overhype me": photo (its stored check, read, never re-run) → Fact Visual Interpretations → Stylize it → shape → the name in the image → who can see it → cost → Make it, then the Overhype's progress and, once it is done, its own page.
  * @subsystem visual-pipeline
  *
- * The server decides everything that costs or binds: the photo check says
- * whether the photo shows a person or a pet, and the command re-checks it, the
- * gag, the credit and the spend limit. The picture is drawn with the subject's
- * own name (the member's, or the pet's); the caption may name anyone (Q5: 2).
+ * The server decides everything that costs or binds: the photo's stored check
+ * says whether it shows a person or a pet, and the command re-checks it, the
+ * gag, the name in the image, the visibility, the credit and the spend limit.
  * Loading goes through the query layer, with one automatic retry and a Try
  * again that keeps every choice (Issue #1315).
  */
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
 import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
+import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import { AspectRatioToggle } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
-import { readBuilderDefaults, writePictureHandoff } from "@/components/meme-builder/wizard/state/wizardStorage";
+import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { GagOptions } from "./GagOptions";
 import { StylePicker } from "./StylePicker";
 import {
-  checkPhoto,
   fetchLookStyles,
   fetchMemberPicture,
   fetchMemberPictures,
   fetchPictureOptions,
   isInFlight,
+  OVERHYPE_VISIBILITY_COPY,
   pictureKeys,
-  PictureRequestError,
+  readPhotoCheck,
+  requestPhotoCheck,
   simplePronouns,
   STATUS_WORDS,
   type MemberPictureState,
+  type StoredSubjectCheck,
 } from "./pictureApi";
 
 export interface AiPictureFlowProps {
   factId: string;
   /** Token-laden fact text, shown in the subject's name for context. */
   factText: string;
-  /** The member's own name and pronouns: the caption's default for a picture of them. */
+  /** The member's own name and pronouns: the name in the image's default for an Overhype of them. */
   memberName: string;
   memberPronouns: string;
   signedIn: boolean;
   /** An unverified account gets the explanation, never the form. */
   verified: boolean;
-  /** Opened from the meme builder: its shape and caption are the defaults, and Back returns to it. */
-  fromBuilder: boolean;
   /** A gag to start on (the fact page's examples lead here with one). */
   initialGagId: number | null;
-  /** Back, or cancel: to the builder when opened from it, else the fact. */
+  /** The server's answer for `meme_private_visibility`. */
+  canSetPrivate: boolean;
+  /** Leaving: back to the fact. */
   onBack: () => void;
-  /** Opens the builder for the fact, where the hand-off just written is applied. */
-  onOpenBuilder: () => void;
+  /** A finished Overhype: its own page. */
+  onFinished: (slug: string) => void;
 }
 
 const POLL_MS = 2500;
+const PHOTO_POLL_MS = 3000;
 const PRONOUN_DEFAULT = "they/them";
+const PET_LINE = "Pet detected! So cute - Now tell us their name so we can Overhype them.";
 
 function newRequestId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
-interface CaptionIdentity {
-  name: string;
-  pronouns: string;
 }
 
 export function AiPictureFlow(props: AiPictureFlowProps) {
@@ -76,14 +75,12 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
       className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 overflow-y-auto bg-[#111] text-white"
       role="dialog"
       aria-modal="true"
-      aria-label="Make an AI picture"
+      aria-label="Overhype Me"
       data-testid="ai-picture-flow"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#111] px-4 py-3">
-        <button type="button" onClick={onBack} className="text-sm underline" data-testid="ai-picture-back">
-          {props.fromBuilder ? "Back to your meme" : "Back"}
-        </button>
-        <h1 className="font-display text-lg tracking-wide">Make an AI picture</h1>
+        <button type="button" onClick={onBack} className="text-sm underline" data-testid="ai-picture-back">Back</button>
+        <h1 className="font-display text-lg tracking-wide">Overhype Me</h1>
         <span className="w-12" aria-hidden />
       </div>
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
@@ -91,7 +88,7 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
           <GuestPhotoSignupPanel />
         ) : !verified ? (
           <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
-            Verify your email to make AI pictures. <a href="/check-email" className="underline">Resend the email</a>
+            Verify your email to make Overhypes. <a href="/check-email" className="underline">Resend the email</a>
           </p>
         ) : (
           <FlowForm {...props} />
@@ -101,50 +98,58 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, initialGagId, onOpenBuilder }: AiPictureFlowProps) {
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
-  // Opened from the builder: its shape and caption identity are the defaults.
-  const [builder] = useState(() => (fromBuilder ? readBuilderDefaults(factId) : null));
 
   const [photo, setPhoto] = useState<MyImageSource | null>(null);
   const [petName, setPetName] = useState("");
   const [petPronouns, setPetPronouns] = useState(PRONOUN_DEFAULT);
   const [gagId, setGagId] = useState<number | null>(initialGagId);
   const [lookStyleId, setLookStyleId] = useState<string | null>(null);
-  const [shape, setShape] = useState<AspectRatio>(builder?.aspectRatio ?? "portrait");
-  // The caption identity the member chose, here or in the builder; null while
-  // it follows the picture's subject. A chosen identity is never replaced.
-  const [chosenCaption, setChosenCaption] = useState<CaptionIdentity | null>(() =>
-    builder?.chosenCaption ? { name: builder.chosenCaption.name, pronouns: builder.chosenCaption.pronouns ?? memberPronouns } : null,
-  );
+  const [shape, setShape] = useState<AspectRatio>("portrait");
+  const [isPublic, setIsPublic] = useState(true);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  // The name in the image as typed. It survives a switch to a gag without a
+  // name in it, and is shown again on the way back (plan §6).
+  const [imageName, setImageName] = useState({ name: memberName, pronouns: memberPronouns });
   const [activeId, setActiveId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // One request per confirmation, id and parameters together: a retried
-  // request is the same picture, never a second credit, until the server answers.
+  // request is the same Overhype, never a second credit, until the server answers.
   const pending = useRef<{ requestId: string; body: Record<string, unknown> } | null>(null);
   // A request was sent and its answer never came: it is resent exactly as it
   // was, whatever has changed since (the balance included), until the server
-  // answers. The server decides credit, and returns the earlier picture.
+  // answers. The server decides credit, and returns the earlier Overhype.
   const [unconfirmed, setUnconfirmed] = useState(false);
 
-  // ── The photo check: keyed by the chosen photo, so a result for a photo no
-  // longer chosen can never set the subject.
+  // ── The photo's stored check: read when it is chosen and while it is still
+  // checking (docs/ai-context/async-ui-status.md). Reading never starts a
+  // check; only Check again asks for one (plan §1).
   const uploadKey = photo?.objectPath ?? null;
   const photoCheck = useQuery({
     queryKey: pictureKeys.photoCheck(uploadKey ?? ""),
-    queryFn: () => checkPhoto(uploadKey!),
+    queryFn: () => readPhotoCheck(uploadKey!),
     enabled: !!uploadKey,
-    // A check can cost money: it runs once per photo chosen, and again only
-    // when the member asks (Try again), never on focus or remount.
-    retry: false,
+    retry: 1,
+    // A stored answer does not change on its own: only a pending one is read
+    // again, and the server reads a pending too old to finish as failed, so
+    // the polling ends (plan §1).
     staleTime: Infinity,
-    gcTime: Infinity,
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchInterval: (q) => (q.state.data?.state === "pending" ? PHOTO_POLL_MS : false),
   });
-  const subject = photoCheck.data && photoCheck.data.uploadKey === uploadKey ? photoCheck.data.subject : null;
-  const photoUnusable = photoCheck.error instanceof PictureRequestError && photoCheck.error.status === 422 ? photoCheck.error.message : null;
+  const check: StoredSubjectCheck | null = photoCheck.data ?? null;
+  const checkAgainMutation = useMutation({
+    mutationFn: (key: string) => requestPhotoCheck(key),
+    onSuccess: (state, key) => queryClient.setQueryData(pictureKeys.photoCheck(key), state),
+    onError: () => void photoCheck.refetch(),
+  });
+  const checkingAgain = checkAgainMutation.isPending;
+  const checkAgain = () => { if (uploadKey) checkAgainMutation.mutate(uploadKey); };
+  const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
+  const photoUnusable = check?.state === "checked" && check.subject === "unusable" ? check.reason : null;
+  const couldNotCheck = photoCheck.isError || check?.state === "failed" || check?.state === "unchecked";
 
   // ── The choices: one automatic retry, then a Try again that keeps every selection.
   const options = useQuery({ queryKey: pictureKeys.options(factId), queryFn: () => fetchPictureOptions(factId), retry: 1 });
@@ -159,11 +164,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
     if (options.isError) void options.refetch();
     if (looks.isError) void looks.refetch();
   };
+  const gag = gags?.find((g) => g.gagId === gagId) ?? null;
 
-  // ── The member's pictures of this fact still drawing, shown on return. A
-  // row stays once seen, so a picture that finishes shows its outcome; the
-  // list is re-read while any of them other than the one followed (which is
-  // polled on its own) is still in flight (docs/ai-context/async-ui-status.md).
+  // ── The member's Overhypes of this fact still drawing, shown on return. A
+  // row stays once seen, so one that finishes shows its outcome; the list is
+  // re-read while any of them other than the one followed (which is polled
+  // on its own) is still in flight (docs/ai-context/async-ui-status.md).
   const [seenIds, setSeenIds] = useState<number[]>([]);
   const list = useQuery({
     queryKey: pictureKeys.list,
@@ -187,7 +193,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
     setActiveId((prev) => prev ?? firstDrawing);
   }, [firstDrawing]);
 
-  // ── The picture being followed.
+  // ── The Overhype being followed. Done, it opens its own page.
   const active = useQuery({
     queryKey: pictureKeys.one(activeId),
     queryFn: () => fetchMemberPicture(activeId!),
@@ -198,38 +204,52 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
   const picture = active.data?.picture ?? null;
   const finishedStatus = picture && !isInFlight(picture) ? picture.status : null;
   useEffect(() => {
-    // A finished picture changes the balance and the "next one is free" line.
+    // A finished Overhype changes the balance and the "next one is free" line.
     if (!finishedStatus) return;
     void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
     void queryClient.invalidateQueries({ queryKey: pictureKeys.list });
     void queryClient.invalidateQueries({ queryKey: pictureKeys.finished(factId) });
   }, [finishedStatus, factId, queryClient]);
+  const finishedSlug = picture?.status === "done" ? picture.slug ?? null : null;
+  // Opened once per finished Overhype, however often the parent re-renders.
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!finishedSlug || opened.current === finishedSlug) return;
+    opened.current = finishedSlug;
+    onFinished(finishedSlug);
+  }, [finishedSlug, onFinished]);
 
-  // ── The caption: chosen, or the subject's own.
-  // The picture is drawn with the subject's own name, and the description is
-  // read in it; the caption defaults to it unless the member chose another.
+  // ── Who it is drawn as. A pet is always named; a person is drawn with their
+  // own name, or the name in the image when the gag shows one (plan §4).
   const isPet = subject === "pet";
-  const drawn: CaptionIdentity = isPet ? { name: petName.trim(), pronouns: petPronouns } : { name: memberName, pronouns: memberPronouns };
-  const caption = chosenCaption ?? drawn;
-  const drawnName = drawn.name || "your pet";
+  const asksName = subject === "person" && gag?.namedInImage === true;
+  const drawn = isPet
+    ? { name: petName.trim(), pronouns: petPronouns }
+    : asksName ? { name: imageName.name.trim(), pronouns: imageName.pronouns } : { name: memberName, pronouns: memberPronouns };
+  const fallbackName = isPet && !drawn.name;
+  const shownName = fallbackName ? "your pet" : drawn.name;
+  // Sent only when it differs from the account's, so the account's own
+  // pronouns, a custom set included, are drawn unless the member changed them.
+  const changedName = asksName && (drawn.name !== memberName.trim() || drawn.pronouns !== memberPronouns);
 
   const credits = active.data?.credits ?? options.data?.credits ?? 0;
   const canAfford = credits >= 1;
-  const cost = options.data?.nextIsFree ? "your free picture" : "1 credit";
+  const cost = options.data?.nextIsFree ? "your free Overhype" : "1 credit";
 
   // Why Make it cannot be pressed yet, in words (#1315: no silent disabled form).
   const blocker = (() => {
     if (!uploadKey) return "Choose a photo of you or your pet first.";
-    if (photoCheck.isPending) return "Checking your photo…";
+    if (photoCheck.isPending || check?.state === "pending") return "Checking your photo…";
     if (photoUnusable) return photoUnusable;
-    if (!subject) return "We couldn't check this photo. Try again.";
-    if (isPet && !drawn.name) return "Give your pet's name, for the picture.";
-    if (options.isPending) return "Loading this fact's pictures…";
+    if (!subject) return "We couldn't check this photo. Check it again.";
+    if (isPet && !drawn.name) return "Give your pet's name, for the Overhype.";
+    if (options.isPending) return "Loading this fact's Overhypes…";
     // A failed re-read leaves the last answer cached; its cost line may be stale, so it waits for Try again.
-    if (!options.data || options.isError) return "This fact's pictures didn't load. Try again above.";
-    if (options.data.gags.length === 0) return "This fact has no picture to draw yet.";
-    if (!canAfford) return "You have no credits left for a picture.";
-    if (!caption.name.trim()) return "Put a name on the meme.";
+    if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
+    if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
+    if (!canAfford) return "You have no credits left for an Overhype.";
+    if (asksName && !drawn.name) return "Put a name in the image.";
+    if (changedName && !simplePronouns(drawn.pronouns)) return "Pick pronouns for the name in the image.";
     return null;
   })();
 
@@ -244,15 +264,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
         gagId: options.data?.choice ? gagId : null,
         uploadKey,
         lookStyleId,
-        // Drawn with the subject's own name: the member's, or the pet's (Q5: 2).
         subject: isPet ? { kind: "pet", name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } : { kind: "me" },
         aspectRatio: shape,
-        // `chosen` travels with the picture, so a hand-off made later, by a form
-        // that never saw the choice, still knows it (Codex, PR #1340, round 2).
-        caption: { name: caption.name.trim(), pronouns: simplePronouns(caption.pronouns), ...(chosenCaption ? { chosen: true } : {}) },
+        isPublic: isPublic || !canSetPrivate,
+        ...(changedName ? { imageName: { name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } } : {}),
       },
     };
-    const unsure = "We couldn't tell whether this picture started. Try again; you won't be charged twice.";
+    const unsure = "We couldn't tell whether this Overhype started. Try again; you won't be charged twice.";
     try {
       const res = await fetch(`/api/facts/${encodeURIComponent(factId)}/member-pictures`, {
         method: "POST",
@@ -265,11 +283,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
         setUnconfirmed(false);
-        setSubmitError(body?.message ?? "We couldn't start this picture. Try again.");
+        setSubmitError(body?.message ?? "We couldn't start this Overhype. Try again.");
         return;
       }
       if (!res.ok || !body?.picture) {
-        // A server error or an unreadable answer may still have started the picture: keep the request.
+        // A server error or an unreadable answer may still have started it: keep the request.
         setSubmitError(unsure);
         setUnconfirmed(true);
         return;
@@ -288,22 +306,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
     }
   };
 
-  const makeMeme = (p: MemberPictureState) => {
-    if (!p.aiImageId || !p.imageUrl) return;
-    writePictureHandoff({
-      factId,
-      aiImageId: p.aiImageId,
-      imageUrl: p.imageUrl,
-      aspectRatio: p.aspectRatio ?? shape,
-      // The caption the picture was made for, read from its own state; an
-      // older picture has none, and the builder's caption stays as it is.
-      caption: p.caption
-        ? { name: p.caption.name, pronouns: p.caption.pronouns, chosen: p.caption.chosen === true }
-        : null,
-    });
-    onOpenBuilder();
-  };
-
   const makeAnother = () => {
     // The choices stay; the cost and the balance are read again.
     setActiveId(null);
@@ -317,7 +319,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
 
   return (
     <>
-      <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact"><HighlightedFactText template={factText} name={drawnName} pronouns={drawn.pronouns} /></p>
+      <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact">
+        <HighlightedFactText template={factText} name={shownName} pronouns={drawn.pronouns} nameIsFallback={fallbackName} />
+      </p>
 
       {otherRows.map((p) => (
         <div key={p.attemptId} className="flex items-center justify-between rounded-md border border-white/10 px-3 py-2 text-sm" data-testid="ai-picture-other-drawing">
@@ -335,25 +339,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
               {picture.creditReturned ? " Your credit was returned." : " Your credit will be returned shortly."}
             </p>
           )}
-          {picture.status === "done" && picture.imageUrl && (
-            <img src={picture.imageUrl} alt="Your AI picture" className="max-h-80 rounded object-contain" />
-          )}
-          {picture.status === "done" && !picture.imageUrl && (
-            <p className="text-sm text-muted-foreground">This picture was deleted, so there is nothing to show.</p>
+          {picture.status === "done" && !picture.slug && (
+            <p className="text-sm text-muted-foreground">This Overhype was deleted, so there is nothing to show.</p>
           )}
           {!isInFlight(picture) && (
-            <div className="flex flex-wrap gap-2">
-              {picture.status === "done" && picture.imageUrl && (
-                <button type="button" onClick={() => makeMeme(picture)} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground" data-testid="ai-picture-make-meme">
-                  Make a meme with it
-                </button>
-              )}
-              <button type="button" onClick={makeAnother} className="rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-make-another">
-                Make another
-              </button>
-            </div>
+            <button type="button" onClick={makeAnother} className="rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-make-another">
+              Make another
+            </button>
           )}
-          {picture.status === "done" && picture.imageUrl && <p className="text-xs text-muted-foreground">It's also in My content.</p>}
         </section>
       )}
 
@@ -361,23 +354,22 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
         <>
           <section className="space-y-2">
             <h2 className="text-sm font-medium">Your photo</h2>
-            <p className="text-xs text-muted-foreground">A photo of you or your pet. The picture stars whoever is in it.</p>
+            <p className="text-xs text-muted-foreground">A photo of you or your pet. The Overhype stars whoever is in it.</p>
             <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} />
             <div aria-live="polite" data-testid="ai-picture-photo-check">
-              {uploadKey && photoCheck.isPending && <p className="text-sm text-muted-foreground">Checking your photo…</p>}
-              {subject === "person" && <p className="text-sm text-muted-foreground">A picture of you.</p>}
-              {subject === "pet" && <p className="text-sm text-muted-foreground">A picture of your pet.</p>}
+              {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground">Checking your photo…</p>}
+              {subject === "pet" && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
-              {photoCheck.isError && !photoUnusable && (
+              {uploadKey && couldNotCheck && (
                 <p role="alert" className="text-sm text-destructive">
-                  We couldn't check this photo — try again.{" "}
-                  <button type="button" className="underline" onClick={() => void photoCheck.refetch()}>Try again</button>
+                  We couldn't check this photo.{" "}
+                  <button type="button" className="underline" onClick={checkAgain} disabled={checkingAgain} data-testid="ai-picture-check-again">
+                    {checkingAgain ? "Asking…" : "Check again"}
+                  </button>
                 </p>
               )}
             </div>
             {isPet && (
-              <>
-              <p className="text-xs text-muted-foreground">Your pet's name and pronouns, for the picture:</p>
               <div className="flex gap-2">
                 <input
                   value={petName}
@@ -397,21 +389,20 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
                   {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
               </div>
-              </>
             )}
           </section>
 
           {loadFailed && (
             <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" data-testid="ai-picture-load-error">
-              We couldn't load this fact's picture choices.{" "}
+              We couldn't load this fact's Overhype choices.{" "}
               <button type="button" className="underline" onClick={retryLoad} data-testid="ai-picture-retry">Try again</button>
             </div>
           )}
-          {options.isPending && <p className="text-sm text-muted-foreground">Loading this fact's pictures…</p>}
+          {options.isPending && <p className="text-sm text-muted-foreground">Loading this fact's Overhypes…</p>}
 
-          {gags && gags.length === 0 && <p className="text-sm text-muted-foreground">This fact has no picture to draw yet.</p>}
-          {gags && gags.length > 0 && (
-            <GagOptions gags={gags} selectedGagId={gagId} onSelect={setGagId} subjectName={drawnName} subjectPronouns={drawn.pronouns} />
+          {gags && gags.length === 0 && <p className="text-sm text-muted-foreground">This fact has nothing to Overhype yet.</p>}
+          {gags && gags.length > 1 && (
+            <GagOptions gags={gags} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
           )}
 
           {looks.data && <StylePicker looks={looks.data} value={lookStyleId} onChange={setLookStyleId} />}
@@ -419,32 +410,44 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
           <section className="space-y-2">
             <h2 className="text-sm font-medium">Shape</h2>
             <AspectRatioToggle value={shape} onChange={setShape} />
-            <p className="text-xs text-muted-foreground">Your meme uses this shape. You can change it in the builder, but the picture will be cropped to fit.</p>
+            <p className="text-xs text-muted-foreground">The shape your Overhype is drawn in.</p>
           </section>
 
+          {asksName && (
+            <section className="space-y-2" data-testid="ai-picture-image-name">
+              <h2 className="text-sm font-medium">Name in the image</h2>
+              <div className="flex gap-2">
+                <input
+                  value={imageName.name}
+                  onChange={(e) => setImageName({ ...imageName, name: e.target.value })}
+                  maxLength={40}
+                  aria-label="Name in the image"
+                  className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
+                  data-testid="ai-picture-image-name-input"
+                />
+                <select
+                  value={imageName.pronouns}
+                  onChange={(e) => setImageName({ ...imageName, pronouns: e.target.value })}
+                  aria-label="Pronouns in the image"
+                  className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
+                  data-testid="ai-picture-image-name-pronouns"
+                >
+                  {!PRONOUN_PRESETS.includes(imageName.pronouns as typeof PRONOUN_PRESETS[number]) && <option value={imageName.pronouns}>{imageName.pronouns}</option>}
+                  {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+              <p className="text-xs text-muted-foreground">This picture has words about you in it. This is the name they use.</p>
+            </section>
+          )}
+
           <section className="space-y-2">
-            <h2 className="text-sm font-medium">Name on the meme</h2>
-            <div className="flex gap-2">
-              <input
-                value={caption.name}
-                onChange={(e) => setChosenCaption({ name: e.target.value, pronouns: caption.pronouns })}
-                maxLength={40}
-                aria-label="Name on the meme"
-                className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
-                data-testid="ai-picture-caption-name"
-              />
-              <select
-                value={simplePronouns(caption.pronouns) ?? caption.pronouns}
-                onChange={(e) => setChosenCaption({ name: caption.name, pronouns: e.target.value })}
-                aria-label="Pronouns on the meme"
-                className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
-                data-testid="ai-picture-caption-pronouns"
-              >
-                {!PRONOUN_PRESETS.includes(caption.pronouns as typeof PRONOUN_PRESETS[number]) && <option value={caption.pronouns}>{caption.pronouns}</option>}
-                {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </div>
-            <p className="text-xs text-muted-foreground">Making this for a friend? Put their name here. The picture still stars you or your pet.</p>
+            <VisibilityToggle
+              isPublic={isPublic}
+              onChange={setIsPublic}
+              canSetPrivate={canSetPrivate}
+              onRequestUpgrade={() => setUpgradeOpen(true)}
+              copy={OVERHYPE_VISIBILITY_COPY}
+            />
           </section>
 
           <section className="space-y-2">
@@ -469,6 +472,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, fromBuilder, i
           </section>
         </>
       )}
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-meme" />
     </>
   );
 }
