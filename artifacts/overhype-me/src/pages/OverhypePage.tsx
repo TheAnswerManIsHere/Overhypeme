@@ -148,6 +148,7 @@ function OverhypeView({ overhype: o }: { overhype: OverhypeView }) {
                   canSetPrivate={o.canMakePrivate === true}
                   onRequestUpgrade={() => setUpgradeOpen(true)}
                   copy={OVERHYPE_VISIBILITY_COPY}
+                  stored
                 />
               </PausedWhenReadOnly>
               <PausedWhenReadOnly className="w-full">

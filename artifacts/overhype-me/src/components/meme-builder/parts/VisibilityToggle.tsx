@@ -15,6 +15,15 @@ interface Props {
   className?: string;
   /** What is being shared, for the group's label and the private line: a meme unless told otherwise. */
   copy?: { groupLabel: string; privateHelper: string };
+  /**
+   * `isPublic` is a saved item's audience, not a choice being made (an
+   * Overhype's own page; PR #1349 round 2). A saved private item shows as
+   * private whatever the entitlement, as the meme page's owner bar does, and
+   * pressing Private on it does nothing; only becoming private again is
+   * entitlement-gated. The builders, which hold a choice, never set this: their
+   * lock is the PR #402 fix above.
+   */
+  stored?: boolean;
 }
 
 /**
@@ -47,9 +56,11 @@ export function VisibilityToggle({
   onRequestUpgrade,
   className,
   copy = VISIBILITY_COPY,
+  stored = false,
 }: Props) {
-  const privateLocked = !canSetPrivate;
-  const privateSelected = !isPublic && !privateLocked;
+  const storedPrivate = stored && !isPublic;
+  const privateLocked = !canSetPrivate && !storedPrivate;
+  const privateSelected = !isPublic && (storedPrivate || !privateLocked);
 
   const pill = (selected: boolean) =>
     [
@@ -81,7 +92,7 @@ export function VisibilityToggle({
           type="button"
           aria-pressed={privateSelected}
           aria-disabled={privateLocked}
-          onClick={() => (privateLocked ? onRequestUpgrade() : onChange(false))}
+          onClick={() => (storedPrivate ? undefined : privateLocked ? onRequestUpgrade() : onChange(false))}
           data-testid="meme-visibility-private"
           className={`${pill(privateSelected)} ${privateLocked ? "opacity-60" : ""}`}
         >

@@ -54,6 +54,33 @@ describe("an Overhype's own page", () => {
     ]));
   });
 
+  it.each([
+    { isPublic: false, canMakePrivate: false, privatePressed: "true", helper: true },
+    { isPublic: false, canMakePrivate: true, privatePressed: "true", helper: true },
+    { isPublic: true, canMakePrivate: false, privatePressed: "false", helper: false },
+    { isPublic: true, canMakePrivate: true, privatePressed: "false", helper: false },
+  ])("the owner's switch shows the stored audience (public $isPublic, entitled $canMakePrivate)", async ({ isPublic, canMakePrivate, privatePressed, helper }) => {
+    const { invalidated } = renderAt("/o/rex01", (url, init) =>
+      init?.method === "PATCH" ? ok({ isPublic: JSON.parse(String(init.body)).isPublic }) : ok({ ...owned, isPublic, canMakePrivate }));
+    void invalidated;
+    const privateBtn = await screen.findByTestId("meme-visibility-private");
+    expect(privateBtn.getAttribute("aria-pressed")).toBe(privatePressed);
+    expect(!!screen.queryByText(/only you/i)).toBe(helper);
+  });
+
+  it("a private Overhype's owner without the entitlement: Private sends nothing and opens no upgrade; Public publishes", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    renderAt("/o/rex01", (url, init) => {
+      calls.push({ url, init });
+      return init?.method === "PATCH" ? ok({ isPublic: true }) : ok({ ...owned, isPublic: false, canMakePrivate: false });
+    });
+    fireEvent.click(await screen.findByTestId("meme-visibility-private"));
+    expect(screen.queryByTestId("unified-upgrade-modal")).toBeNull();
+    expect(calls.some((c) => c.init?.method === "PATCH")).toBe(false);
+    fireEvent.click(screen.getByTestId("meme-visibility-public"));
+    await waitFor(() => expect(calls.find((c) => c.init?.method === "PATCH")?.init?.body).toBe(JSON.stringify({ isPublic: true })));
+  });
+
   it("a private one's Sign in shows to a signed-out visitor and returns to the Overhype; a signed-in stranger is not asked", async () => {
     user = null;
     renderAt("/o/secret01", () => ok({ private: true }, 403));
