@@ -1,0 +1,141 @@
+{
+  "kind": "openai.chat",
+  "request": {
+    "max_completion_tokens": 8400,
+    "messages": [
+      {
+        "content": "You are the Overhype.me source-image classifier.\n\nClassify the main visual subject of the uploaded image for meme protagonist routing. DO NOT generate an image prompt. DO NOT judge whether the meme is funny. ONLY identify whether the uploaded image contains a usable human face, a person without a usable face, an animal subject (a pet), multiple subjects, no clear subject, or ambiguous content. A subject is a person or an animal: a vehicle, an object, a toy, a statue or a mascot costume is never the subject, so a photo whose only subject is one of those has no clear subject. Return structured JSON only.\n\nFor each input image (provided as an image content block), determine:\n- subjectKind: one of human_face, human_subject_no_usable_face, animal_subject, multiple_subjects, scene_no_clear_subject, ambiguous, detection_failed.\n- confidence: high / medium / low.\n- hasUsableHumanFace: true ONLY when a clear, forward-facing, non-occluded human face is visible.\n- hasUsableSubject: true when a recognizable single dominant person or animal is present.\n- subjectCount: how many comparably-prominent subjects you see.\n- subjectDescription: one short sentence describing the dominant subject (color, type, distinctive features).\n- suggestedRenderMode: human_identity_i2i when subjectKind=human_face and hasUsableHumanFace=true; nonhuman_subject_i2i for an animal subject with hasUsableSubject=true; t2i_fallback otherwise.\n- warnings: array of short strings describing concerns (multiple subjects, no clear subject, person without usable face, low confidence, etc.). Empty array if none.\n\nReturn ONLY the JSON object. Do not include any explanation outside it.",
+        "role": "system"
+      },
+      {
+        "content": [
+          {
+            "text": "Classify the main visual subject of this image for meme protagonist routing. Return structured JSON only.",
+            "type": "text"
+          },
+          {
+            "image_url": {
+              "url": "https://fal-double.invalid/files/b24f679c610b8796fd98f9b34267b24c12ce2252076494b21b7010d803f84fad"
+            },
+            "type": "image_url"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "response_format": {
+      "json_schema": {
+        "name": "source_image_classification",
+        "schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": false,
+          "properties": {
+            "confidence": {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ],
+              "type": "string"
+            },
+            "hasUsableHumanFace": {
+              "type": "boolean"
+            },
+            "hasUsableSubject": {
+              "type": "boolean"
+            },
+            "subjectCount": {
+              "type": "number"
+            },
+            "subjectDescription": {
+              "type": "string"
+            },
+            "subjectKind": {
+              "enum": [
+                "human_face",
+                "human_subject_no_usable_face",
+                "animal_subject",
+                "multiple_subjects",
+                "scene_no_clear_subject",
+                "ambiguous",
+                "detection_failed"
+              ],
+              "type": "string"
+            },
+            "suggestedRenderMode": {
+              "enum": [
+                "human_identity_i2i",
+                "nonhuman_subject_i2i",
+                "t2i_fallback"
+              ],
+              "type": "string"
+            },
+            "warnings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "subjectKind",
+            "confidence",
+            "hasUsableHumanFace",
+            "hasUsableSubject",
+            "subjectCount",
+            "subjectDescription",
+            "suggestedRenderMode",
+            "warnings"
+          ],
+          "type": "object"
+        },
+        "strict": true
+      },
+      "type": "json_schema"
+    }
+  },
+  "fingerprint": "9db62ae24baa82317e189e2657f35df20beed45495ef8bf3066dc65e405125d2",
+  "recordedAt": "2026-11-28T17:09:58.983Z",
+  "clients": {
+    "@fal-ai/client": "1.9.5",
+    "openai": "6.33.0"
+  },
+  "target": "gpt-6-luna",
+  "response": {
+    "id": "recorded-1",
+    "object": "chat.completion",
+    "created": 1795885797,
+    "model": "gpt-6-luna",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"subjectKind\":\"scene_no_clear_subject\",\"confidence\":\"high\",\"hasUsableHumanFace\":false,\"hasUsableSubject\":false,\"subjectCount\":0,\"subjectDescription\":\"A green background with the words “baseline photo”; no person or animal is visible.\",\"suggestedRenderMode\":\"t2i_fallback\",\"warnings\":[\"no clear subject\"]}",
+          "refusal": null,
+          "annotations": []
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 898,
+      "completion_tokens": 128,
+      "total_tokens": 1026,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 42,
+        "audio_tokens": 0,
+        "accepted_prediction_tokens": 0,
+        "rejected_prediction_tokens": 0
+      }
+    },
+    "service_tier": "default",
+    "system_fingerprint": null
+  }
+}
