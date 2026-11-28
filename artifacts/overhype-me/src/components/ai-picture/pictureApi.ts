@@ -45,8 +45,6 @@ export interface MemberPictureState {
   aspectRatio?: AspectRatio;
   /** The name its meme caption was meant to carry, and `chosen` when the member chose it; null for a picture made before it was recorded. */
   caption?: { name: string; pronouns: string | null; chosen?: true } | null;
-  /** The name and pronouns it was drawn with: what "Turn this into a meme" carries. */
-  drawnAs?: { name: string; pronouns: string | null } | null;
   /** Its own page's slug (`/o/:slug`), once done and live. */
   slug?: string | null;
   createdAt: string;
@@ -135,6 +133,12 @@ export function requestPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck
   }).then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r, "We couldn't check this photo — try again."))
     .then((b) => b.subjectCheck);
 }
+
+/** The words of an Overhype's public/private switch, on the Overhype page and its own page. */
+export const OVERHYPE_VISIBILITY_COPY = {
+  groupLabel: "Who can see this Overhype",
+  privateHelper: "Only you. The link won't open for anyone else.",
+};
 
 /** The Overhype page for a fact (`/facts/:id/overhype`), optionally starting on a gag. */
 export function overhypePagePath(factId: string | number, opts: { gagId?: number } = {}): string {

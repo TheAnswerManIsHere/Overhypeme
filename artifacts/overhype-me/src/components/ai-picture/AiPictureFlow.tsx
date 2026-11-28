@@ -9,7 +9,7 @@
  * again that keeps every choice (Issue #1315).
  */
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
 import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
@@ -27,6 +27,7 @@ import {
   fetchMemberPictures,
   fetchPictureOptions,
   isInFlight,
+  OVERHYPE_VISIBILITY_COPY,
   pictureKeys,
   readPhotoCheck,
   requestPhotoCheck,
@@ -131,21 +132,21 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     queryFn: () => readPhotoCheck(uploadKey!),
     enabled: !!uploadKey,
     retry: 1,
+    // A stored answer does not change on its own: only a pending one is read
+    // again, and the server reads a pending too old to finish as failed, so
+    // the polling ends (plan §1).
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
     refetchInterval: (q) => (q.state.data?.state === "pending" ? PHOTO_POLL_MS : false),
   });
   const check: StoredSubjectCheck | null = photoCheck.data ?? null;
-  const [checkingAgain, setCheckingAgain] = useState(false);
-  const checkAgain = async () => {
-    if (!uploadKey) return;
-    setCheckingAgain(true);
-    try {
-      queryClient.setQueryData(pictureKeys.photoCheck(uploadKey), await requestPhotoCheck(uploadKey));
-    } catch {
-      void photoCheck.refetch();
-    } finally {
-      setCheckingAgain(false);
-    }
-  };
+  const checkAgainMutation = useMutation({
+    mutationFn: (key: string) => requestPhotoCheck(key),
+    onSuccess: (state, key) => queryClient.setQueryData(pictureKeys.photoCheck(key), state),
+    onError: () => void photoCheck.refetch(),
+  });
+  const checkingAgain = checkAgainMutation.isPending;
+  const checkAgain = () => { if (uploadKey) checkAgainMutation.mutate(uploadKey); };
   const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
   const photoUnusable = check?.state === "checked" && check.subject === "unusable" ? check.reason : null;
   const couldNotCheck = photoCheck.isError || check?.state === "failed" || check?.state === "unchecked";
@@ -210,8 +211,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     void queryClient.invalidateQueries({ queryKey: pictureKeys.finished(factId) });
   }, [finishedStatus, factId, queryClient]);
   const finishedSlug = picture?.status === "done" ? picture.slug ?? null : null;
+  // Opened once per finished Overhype, however often the parent re-renders.
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (finishedSlug) onFinished(finishedSlug);
+    if (!finishedSlug || opened.current === finishedSlug) return;
+    opened.current = finishedSlug;
+    onFinished(finishedSlug);
   }, [finishedSlug, onFinished]);
 
   // ── Who it is drawn as. A pet is always named; a person is drawn with their
@@ -358,7 +363,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               {uploadKey && couldNotCheck && (
                 <p role="alert" className="text-sm text-destructive">
                   We couldn't check this photo.{" "}
-                  <button type="button" className="underline" onClick={() => void checkAgain()} disabled={checkingAgain} data-testid="ai-picture-check-again">
+                  <button type="button" className="underline" onClick={checkAgain} disabled={checkingAgain} data-testid="ai-picture-check-again">
                     {checkingAgain ? "Asking…" : "Check again"}
                   </button>
                 </p>
@@ -441,7 +446,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               onChange={setIsPublic}
               canSetPrivate={canSetPrivate}
               onRequestUpgrade={() => setUpgradeOpen(true)}
-              copy={{ groupLabel: "Who can see this Overhype", privateHelper: "Only you. The link won't open for anyone else." }}
+              copy={OVERHYPE_VISIBILITY_COPY}
             />
           </section>
 

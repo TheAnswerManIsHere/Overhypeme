@@ -37,6 +37,9 @@ const storage = new ObjectStorageService();
 
 const idParam = z.coerce.number().int().positive();
 
+/** The simple pronoun pair the server accepts for a pet's, a caption's or a name in the image's pronouns (`she/her`). */
+const simplePronounPair = z.string().regex(/^\s*[a-z]+\/[a-z]+\s*$/i);
+
 const commandBody = z.object({
   requestId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
   gagId: z.number().int().positive().nullable().optional(),
@@ -47,14 +50,14 @@ const commandBody = z.object({
     z.object({
       kind: z.literal("pet"),
       name: z.string().trim().min(1).max(40),
-      pronouns: z.string().regex(/^\s*[a-z]+\/[a-z]+\s*$/i).nullable().optional(),
+      pronouns: simplePronounPair.nullable().optional(),
     }),
   ]),
   aspectRatio: z.enum(["landscape", "square", "portrait"]).optional(),
   // The name the meme's caption carries; never used to draw (plan PLAN_PHASE7_AI_PICTURE_FLOW.md).
   caption: z.object({
     name: z.string().trim().min(1).max(40),
-    pronouns: z.string().regex(/^\s*[a-z]+\/[a-z]+\s*$/i).nullable().optional(),
+    pronouns: simplePronounPair.nullable().optional(),
     // The member chose this caption, rather than leaving it to follow the subject.
     chosen: z.literal(true).optional(),
   }).nullable().optional(),
@@ -63,7 +66,7 @@ const commandBody = z.object({
   // The name and pronouns drawn in the bubbles, for a person and a gag that names them (§4).
   imageName: z.object({
     name: z.string().trim().min(1).max(40),
-    pronouns: z.string().regex(/^\s*[a-z]+\/[a-z]+\s*$/i).nullable().optional(),
+    pronouns: simplePronounPair.nullable().optional(),
   }).nullable().optional(),
 });
 
@@ -90,16 +93,9 @@ export interface MemberPictureState {
    * when the member chose them; null for a picture made before it was recorded.
    */
   caption: { name: string; pronouns: string | null; chosen?: true } | null;
-  /** The name and pronouns it was drawn with (its frozen identity): what the meme hand-off carries (plan PLAN_PHASE7_OVERHYPES.md §4). */
-  drawnAs: { name: string; pronouns: string | null } | null;
   /** The finished Overhype's own page slug (`/o/:slug`), when done and live. */
   slug: string | null;
   createdAt: string;
-}
-
-function drawnAsOf(renderControls: unknown): MemberPictureState["drawnAs"] {
-  const id = (renderControls as { promptIdentity?: { name?: unknown; pronouns?: unknown } } | null)?.promptIdentity;
-  return typeof id?.name === "string" ? { name: id.name, pronouns: typeof id.pronouns === "string" ? id.pronouns : null } : null;
 }
 
 function shapeOf(renderControls: unknown): Shape {
@@ -154,7 +150,7 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
     const d = deliveredBy.get(r.id);
     const base = {
       attemptId: r.id, factId: r.factId, createdAt: r.createdAt.toISOString(), aiImageId: null, imageUrl: null, reason: null, creditReturned: false,
-      aspectRatio: shapeOf(r.renderControls), caption: r.memberCaption ?? null, drawnAs: drawnAsOf(r.renderControls), slug: null,
+      aspectRatio: shapeOf(r.renderControls), caption: r.memberCaption ?? null, slug: null,
     };
     if (d) {
       out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/memes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null, slug: d.isLive ? d.slug : null });

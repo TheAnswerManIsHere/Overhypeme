@@ -856,7 +856,7 @@ describe("Overhypes Phase 2: the command's visibility and name in the image (pla
     assert.equal(own.pronouns, "she/her");
   });
 
-  it("the picture's state carries what it was drawn as and, once delivered, its Overhype's slug", async () => {
+  it("the route takes both inputs, freezes the name in the image, and the state carries the Overhype's slug once delivered", async () => {
     const userId = await newMember(1);
     const named = await namedFact();
     const app = buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
@@ -866,7 +866,8 @@ describe("Overhypes Phase 2: the command's visibility and name in the image (pla
       isPublic: true, imageName: { name: "Sam", pronouns: "They/Them" },
     });
     assert.equal(res.status, 202, JSON.stringify(res.body));
-    assert.deepEqual(res.body.picture.drawnAs, { name: "Sam", pronouns: "they/them" });
+    const frozen = ((await attempt(res.body.picture.attemptId)).renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
+    assert.deepEqual({ name: frozen.name, pronouns: frozen.pronouns }, { name: "Sam", pronouns: "they/them" });
     assert.equal(res.body.picture.slug, null);
     const pic = await deliver(res.body.picture.attemptId);
     const state = await request(app).get(`/api/member-pictures/${res.body.picture.attemptId}`);

@@ -133,6 +133,19 @@ const ARTICLE_BEFORE_NAME_RE = /\b([Aa]n?)(\s+)\{NAME\}/g;
  */
 const SENTENCE_START_NAME_RE = /(^\s*["'“‘(\[]?|[.!?]["'”’)\]]*\s+["'“‘(\[]?)\{NAME(_POSSESSIVE)?\}/g;
 
+/**
+ * The stand-in name a sentence starts with, capitalised, and the text with
+ * each such {NAME} / {NAME_POSSESSIVE} replaced by `mark(possessive)`; the
+ * text unchanged when the name is not a stand-in (one pass for both renderers).
+ */
+function markLeadingFallback(
+  text: string, name: string, options: RenderFactOptions, mark: (leading: string, possessive: boolean) => string,
+): { text: string; leading: string | null } {
+  if (!options.nameIsFallback || !name) return { text, leading: null };
+  const leading = cap(name);
+  return { text: text.replace(SENTENCE_START_NAME_RE, (_m, lead: string, poss?: string) => lead + mark(leading, !!poss)), leading };
+}
+
 /** How `renderFact` treats the name it is given. */
 export interface RenderFactOptions {
   /**
@@ -229,11 +242,9 @@ export function renderFact(
   const p = resolveMap(pronouns);
   const isSingular = p.plurality === "singular";
   const resolvedName = name || "___";
-  const leading = options.nameIsFallback && name ? cap(resolvedName) : null;
+  const { text: marked } = markLeadingFallback(text, name, options, (leading, poss) => (poss ? possessiveName(leading) : leading));
 
-  return (leading
-    ? text.replace(SENTENCE_START_NAME_RE, (_m, lead: string, poss?: string) => lead + (poss ? possessiveName(leading) : leading))
-    : text)
+  return marked
     // Name — when no name is set (cold visitor) we render an underscored
     // placeholder so the sentence still scans and signals "fill me in".
     // Fix indefinite-article agreement ("a {NAME}" → "an Alex") before filling
@@ -337,7 +348,7 @@ export function renderFactSegments(
   const p = resolveMap(pronouns);
   const isSingular = p.plurality === "singular";
   const resolvedName = name || "___";
-  const leading = options.nameIsFallback && name ? cap(resolvedName) : null;
+
 
   // Distinct NUL-prefixed placeholders — survive the pronoun substitution
   // passes intact, then we split on them to identify which text segments are
@@ -349,9 +360,8 @@ export function renderFactSegments(
   const LEADING_PLACEHOLDER = "\u0000\u0003\u0000";
   const LEADING_POSSESSIVE_PLACEHOLDER = "\u0000\u0004\u0000";
 
-  const processed = (leading
-    ? text.replace(SENTENCE_START_NAME_RE, (_m, lead: string, poss?: string) => lead + (poss ? LEADING_POSSESSIVE_PLACEHOLDER : LEADING_PLACEHOLDER))
-    : text)
+  const { text: marked, leading } = markLeadingFallback(text, name, options, (_l, poss) => (poss ? LEADING_POSSESSIVE_PLACEHOLDER : LEADING_PLACEHOLDER));
+  const processed = marked
     // Fix indefinite-article agreement against the resolved name before swapping
     // {NAME} for the placeholder (e.g. "a {NAME}" → "an " + placeholder).
     .replace(ARTICLE_BEFORE_NAME_RE, (_m, art: string, sp: string) =>

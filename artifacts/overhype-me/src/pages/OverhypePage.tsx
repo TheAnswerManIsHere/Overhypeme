@@ -21,15 +21,11 @@ import { writePictureHandoff, clearWizardState } from "@/components/meme-builder
 import {
   deleteOverhype,
   fetchOverhype,
+  OVERHYPE_VISIBILITY_COPY,
   pictureKeys,
   setOverhypeVisibility,
   type OverhypeView,
 } from "@/components/ai-picture/pictureApi";
-
-const OVERHYPE_VISIBILITY_COPY = {
-  groupLabel: "Who can see this Overhype",
-  privateHelper: "Only you. The link won't open for anyone else.",
-};
 
 export default function OverhypePage() {
   const [, params] = useRoute("/o/:slug");
