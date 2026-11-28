@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-11-28
+version: 2026-11-28.2
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -28,6 +28,7 @@ Overhype.me is offered only in the places listed in our [Terms](/terms) and only
 
 - **Content you create**: facts, comments, votes, reactions, the memes and pictures you make, and searches you run.
 - **Photos you upload.** A photo is a picture of your face. We use it only to make the pictures and memes you ask for, and to show it as your profile photo if you choose.
+- **A photo of someone else.** When you make an Overhype of someone else, you upload their photo and give their name and pronouns, and confirm that they agreed. We use that photo only for that Overhype: it is never kept with your photos or used for anything else, and it is deleted soon after, as the table below says. We keep the name and pronouns with the Overhype, because they are part of it.
 - **Payments**: if you buy a membership, Stripe collects your card details directly; we receive your Stripe customer reference, what you bought and its status, never your full card number.
 - **Messages you send us**, and records of reports and safety reviews.
 
@@ -47,7 +48,7 @@ We share personal information only with the providers that run parts of the Serv
 |---|---|---|
 | Replit (with Google Cloud) | Hosts the site, database and stored files | Everything the Service stores |
 | Cloudflare | Network, security, bot checks, and forwarding email sent to our addresses | Your IP address and requests, and the email you send us |
-| fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you or your pet | Your photo, for the safety check at upload; the prompt for each picture it makes |
+| fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you, your pet or someone else you choose | Your photo, for the safety check at upload; the prompt for each picture it makes |
 | OpenAI | Writing aids and content checks | Fact and comment text, a first name when suggesting pronouns, and in some checks a photo |
 | Project Arachnid (Canadian Centre for Child Protection) | Detects known child sexual abuse material | Uploaded images |
 | Stripe | Payments | Your email, account reference and purchases |

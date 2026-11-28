@@ -8,7 +8,6 @@
  * same personalisation and prompt-name reduction every render uses.
  */
 import { verdictOf } from "../photoSubjectCheck";
-import { gagNamesSubjectInImage } from "@workspace/api-zod";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, factsTable, imagePromptAttemptsTable, usersTable } from "@workspace/db";
@@ -26,6 +25,7 @@ import { getConfigInt } from "../adminConfig";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
 import { recordCost } from "../budgetGate";
 import { uploadMemberReference } from "./reference";
+import { admitFriendPhoto, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
 import { logger } from "../logger";
 
 type MemberPictureErrorCode =
@@ -38,7 +38,10 @@ type MemberPictureErrorCode =
   | "photo_subject_mismatch"
   | "photo_check_failed"
   | "private_not_allowed"
-  | "image_name_unavailable"
+  | "consent_required"
+  | "consent_mismatch"
+  | "friend_photo_required"
+  | "friend_photo_closed"
   | "no_credit"
   | "too_many_in_progress"
   | "temporarily_unavailable";
@@ -65,8 +68,18 @@ export interface MemberPictureCommand {
   uploadKey: string;
   /** A look style id; null is photoreal. */
   lookStyleId: string | null;
-  /** Who the picture stars: the member, or their pet (named by the member). */
-  subject: { kind: "me" } | { kind: "pet"; name: string; pronouns: string | null };
+  /**
+   * Who the picture stars: the member, their pet (named by the member), or
+   * someone else (plan PLAN_OVERHYPE_WHO.md): a person or a pet in a friend's
+   * photo, named by the member, with the member's attestation. `consent` is
+   * the wording the member confirmed: "person" (their permission, and 18 or
+   * older) or "pet" (the owner's permission). It must match what the photo
+   * shows.
+   */
+  subject:
+    | { kind: "me" }
+    | { kind: "pet"; name: string; pronouns: string | null }
+    | { kind: "someone"; name: string; pronouns: string | null; consent: "person" | "pet" | null };
   aspectRatio: MemberPictureShape;
   /**
    * The name and pronouns the meme's caption is meant to carry (plan
@@ -86,13 +99,6 @@ export interface MemberPictureCommand {
   isPublic?: boolean;
   /** Whether this member may make a private Overhype (`meme_private_visibility`), as the route resolved it. */
   mayBePrivate?: boolean;
-  /**
-   * The name and pronouns drawn in the picture's bubbles, for a person and a
-   * gag whose bubbles name the subject (`namedInImage`, plan §4). Replaces the
-   * account's name and pronouns in the frozen identity. Absent draws the
-   * account's, custom pronoun sets included.
-   */
-  imageName?: { name: string; pronouns: string | null } | null;
 }
 
 export interface MemberPictureHandle {
@@ -115,7 +121,6 @@ function fingerprintOf(cmd: MemberPictureCommand): string {
   // keeps the fingerprint it had. Each is tagged, so one cannot stand in for another.
   if (asked.caption) parts.push(asked.caption);
   if (asked.isPublic !== undefined) parts.push({ isPublic: asked.isPublic });
-  if (asked.imageName) parts.push({ imageName: asked.imageName });
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 
@@ -134,16 +139,27 @@ async function existingHandle(cmd: MemberPictureCommand): Promise<MemberPictureH
   return { attemptId: row.id, renderJobId: row.renderJobId ?? "", created: false };
 }
 
+/** A friend's photo that cannot be used, as the refusal a member reads. */
+const friendPhotoRefusal = (reason: FriendPhotoUnavailableError["reason"]) => reason === "closed"
+  ? new MemberPictureError("friend_photo_closed", new FriendPhotoUnavailableError("closed").message, 409)
+  : new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
+
 const noCredit = (balance: number) => new MemberPictureError("no_credit", new NoCreditError(balance).message, 402);
 
-function identityFor(cmd: MemberPictureCommand, member: { displayName: string | null; pronouns: string | null }): PromptIdentitySnapshot {
-  const person = cmd.imageName ?? { name: member.displayName ?? "", pronouns: member.pronouns };
-  const name = cmd.subject.kind === "pet" ? cmd.subject.name : person.name;
-  const pronouns = cmd.subject.kind === "pet" ? cmd.subject.pronouns : person.pronouns;
+/** Who is drawn, in full (plan PLAN_OVERHYPE_WHO.md, C2): the server's snapshot, frozen on the attempt. */
+export interface MemberSubjectSnapshot { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null }
+
+function subjectFor(cmd: MemberPictureCommand, member: { displayName: string | null; pronouns: string | null }): MemberSubjectSnapshot {
+  if (cmd.subject.kind === "me") return { kind: "me", name: (member.displayName ?? "").trim(), pronouns: member.pronouns };
+  return { kind: cmd.subject.kind, name: cmd.subject.name.trim(), pronouns: cmd.subject.pronouns };
+}
+
+/** The drawing identity, reduced from the subject snapshot by the same rule every render uses. */
+function identityFor(subject: MemberSubjectSnapshot): PromptIdentitySnapshot {
   return {
     version: PROMPT_IDENTITY_SNAPSHOT_VERSION,
-    name: reducePromptName({ displayName: name.trim() || "Alex" }),
-    pronouns: clampPronouns(pronouns),
+    name: reducePromptName({ displayName: subject.name || "Alex" }),
+    pronouns: clampPronouns(subject.pronouns),
     source: "user",
   };
 }
@@ -152,7 +168,15 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   const again = await existingHandle(cmd);
   if (again) return again;
 
-  if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) {
+  // Someone Else draws only from a friend's photo uploaded for it, and only
+  // while that photo is open; the member's own photos never stand in for one,
+  // and a friend's photo is never anyone's own (plan PLAN_OVERHYPE_WHO.md, C1, C5).
+  const someone = cmd.subject.kind === "someone" ? cmd.subject : null;
+  if (someone) {
+    if (!someone.consent) throw new MemberPictureError("consent_required", "Confirm you have permission to use this photo.", 422);
+    const state = await friendPhotoState(cmd.uploadKey, cmd.userId);
+    if (state !== "open") throw friendPhotoRefusal(state === null ? "not_friend_photo" : "closed");
+  } else if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) {
     throw new MemberPictureError("upload_not_owned", "Choose one of your own photos.", 403);
   }
 
@@ -175,11 +199,6 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   if (cmd.isPublic === false && !cmd.mayBePrivate) {
     throw new MemberPictureError("private_not_allowed", "Private Overhypes are a Legendary feature.", 403);
   }
-  // A name in the image only where something in the image shows it: a
-  // person's picture whose gag's bubbles name the subject (plan §4).
-  if (cmd.imageName && (cmd.subject.kind !== "me" || !gagNamesSubjectInImage(gag.content))) {
-    throw new MemberPictureError("image_name_unavailable", "This picture has no name in it to set. Pick a picture with a speech or thought bubble about you.", 422);
-  }
 
   // Cheap refusals before any paid call: no credit, nothing to pay with. The
   // credit may be gone because this same command's first copy just spent it,
@@ -194,14 +213,23 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   const [member] = await db.select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns })
     .from(usersTable).where(eq(usersTable.id, cmd.userId)).limit(1);
 
-  const { referenceImageUrl, analysis, subject: photoSubject } = await checkMemberPhoto(cmd.userId, cmd.uploadKey);
-  if ((cmd.subject.kind === "pet") !== (photoSubject === "pet")) {
+  const { referenceImageUrl, analysis, subject: photoSubject } = await checkMemberPhoto(cmd.userId, cmd.uploadKey, { friend: !!someone });
+  if (someone) {
+    // The confirmation must be the one for what the photo shows (Q33): a person's
+    // permission and age, or a pet owner's permission.
+    if (someone.consent !== photoSubject) {
+      throw new MemberPictureError("consent_mismatch", photoSubject === "pet"
+        ? "This photo looks like a pet. Confirm you have their owner's permission."
+        : "This photo looks like a person. Confirm you have their permission and that they're 18 or older.", 422);
+    }
+  } else if ((cmd.subject.kind === "pet") !== (photoSubject === "pet")) {
     throw new MemberPictureError("photo_subject_mismatch", cmd.subject.kind === "pet"
       ? "This photo looks like a person, not a pet. Choose a photo of your pet."
       : "This photo looks like a pet, not a person. Choose a photo of yourself, or pick \"My pet\".", 422);
   }
 
-  const identity = identityFor(cmd, member ?? { displayName: null, pronouns: null });
+  const subject = subjectFor(cmd, member ?? { displayName: null, pronouns: null });
+  const identity = identityFor(subject);
   const enrichment = gagRenderInput(fact.enrichment as never, gag.content) as GagRenderInput;
   let resolved;
   try {
@@ -220,6 +248,16 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   }
 
   const maxInProgress = await getConfigInt("member_pictures_max_in_progress", DEFAULT_MAX_IN_PROGRESS);
+  // Admission: the friend's photo must still be open, and the stamp keeps
+  // cleanup from racing this request's attempt (plan PLAN_OVERHYPE_WHO.md, C3).
+  if (someone) {
+    try {
+      await admitFriendPhoto(cmd.uploadKey, cmd.userId);
+    } catch (err) {
+      if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
+      throw err;
+    }
+  }
   try {
     const { attemptId, renderJobId } = await buildAndEnqueueImagePromptAttempt({
       factId: fact.id,
@@ -232,7 +270,12 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       renderControls: { ...resolved.renderControls, promptIdentity: identity } as never,
       requestId: `member-picture:${cmd.userId}:${cmd.requestId}`,
       gagId: gag.gagId,
-      memberPicture: { requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: cmd.isPublic ?? null },
+      memberPicture: {
+        requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: cmd.isPublic ?? null,
+        subject,
+        consent: someone?.consent ? { wording: someone.consent, at: new Date().toISOString() } : null,
+        friendUpload: someone ? cmd.uploadKey : null,
+      },
     });
     return { attemptId, renderJobId, created: true };
   } catch (err) {
@@ -271,12 +314,12 @@ export type MemberPhotoSubject = "person" | "pet";
  * (`classificationMethod: "not_analyzed"`): that is a reason to try again,
  * never a verdict on the photo.
  */
-export async function checkMemberPhoto(userId: string, uploadKey: string): Promise<{
+export async function checkMemberPhoto(userId: string, uploadKey: string, opts: { friend?: boolean } = {}): Promise<{
   subject: MemberPhotoSubject;
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
 }> {
-  const { analysis, referenceImageUrl } = await analyzeMemberPhoto(userId, uploadKey);
+  const { analysis, referenceImageUrl } = await analyzeMemberPhoto(userId, uploadKey, opts);
   const verdict = verdictOf(analysis);
   if (!verdict) {
     throw new MemberPictureError("photo_check_failed", "We couldn't check this photo right now. Try again.", 503);
@@ -291,16 +334,18 @@ export async function checkMemberPhoto(userId: string, uploadKey: string): Promi
  * budget gate. Shared by the live check above and the upload-time check job
  * (lib/memberPictures/photoCheckJob.ts).
  */
-export async function analyzeMemberPhoto(userId: string, uploadKey: string): Promise<{
+export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts: { friend?: boolean } = {}): Promise<{
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
 }> {
   // The member's photo, at the size the engines are priced for, where the
-  // photo check and the engine can fetch it.
+  // photo check and the engine can fetch it. A friend's photo has one tracked
+  // copy on its own short lifetime, and none once it closes (plan PLAN_OVERHYPE_WHO.md, C3).
   let referenceImageUrl: string;
   try {
-    referenceImageUrl = await uploadMemberReference(uploadKey);
+    referenceImageUrl = opts.friend ? await friendReferenceUrl(uploadKey, userId) : await uploadMemberReference(uploadKey);
   } catch (err) {
+    if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
     logger.warn({ err, userId }, "[memberPictures] the photo could not be prepared for drawing");
     throw new MemberPictureError("temporarily_unavailable", "Your photo could not be prepared right now. Try again shortly.", 503);
   }

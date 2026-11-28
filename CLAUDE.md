@@ -78,6 +78,10 @@ adds a private security repo, and the check comes back on (David, 2026-10-12;
 [`decisions.md`](docs/ai-context/decisions.md)). `AGENTS.md` carries the
 same rule for every other agent.
 
+Likewise until the seed, a legal page change ships as an editorial version
+that no account re-accepts, and nobody asks David whether accounts should
+re-accept (David, 2026-11-28; `decisions.md`).
+
 ## Environment
 
 - **The Repl tracks `main`**; how its git pane, checkpoints and direct push

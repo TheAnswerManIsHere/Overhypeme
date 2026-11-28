@@ -34,6 +34,13 @@ import {
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
 import { requestMemberPicture, MemberPictureError, type MemberPictureCommand } from "../lib/memberPictures/command.js";
+import { runFriendPhotoCleanup, __setFriendVendorDeleteForTest, FRIEND_REFERENCE_LIFETIME_SECONDS } from "../lib/memberPictures/friendPhoto.js";
+import { userOwnsUpload } from "../lib/uploadOwnership.js";
+import { makeProfilePhoto, PhotoNotAvailableError } from "../lib/profilePhoto.js";
+import { loadOverhype } from "../lib/overhypes.js";
+import { listUploadsPage } from "../lib/myContent.js";
+import { uploadImageMetadataTable } from "@workspace/db/schema";
+import { sql } from "drizzle-orm";
 import { runMemberPictureSettlementPass, PICTURE_DEADLINE_MS, returnUndeliveredPicture } from "../lib/memberPictures/settlement.js";
 import { __setOutputClassifierForTest } from "../lib/memberPictures/outputCheck.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
@@ -784,8 +791,8 @@ describe("Phase 7 inc 2: the member's routes", () => {
   });
 });
 
-describe("Overhypes Phase 2: the command's visibility and name in the image (plan PLAN_PHASE7_OVERHYPES.md §2, §4)", () => {
-  /** A live fact whose one gag's thought bubble names the subject, so it is `namedInImage`. */
+describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPES.md §2)", () => {
+  /** A live fact whose one gag's thought bubble names the subject: such a gag no longer changes what is asked (PLAN_OVERHYPE_WHO.md). */
   async function namedFact(): Promise<number> {
     const f = await insertLiveFact(
       { text: `{NAME} signs to the crowd ${RUN} ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment() },
@@ -834,40 +841,28 @@ describe("Overhypes Phase 2: the command's visibility and name in the image (pla
     assert.equal((await attempt(ok.attemptId)).memberIsPublic, false);
   });
 
-  it("a name in the image replaces the account's in the frozen identity, only for a person and a gag that names them", async () => {
-    const userId = await newMember(3);
+  it("a Me request draws the account's name and stored pronouns; no separate image name is taken (plan PLAN_OVERHYPE_WHO.md, C1)", async () => {
+    const userId = await newMember(1);
     const named = await namedFact();
-    const { attemptId } = await requestMemberPicture(await command(userId, named, { imageName: { name: "Sam", pronouns: "they/them" } }));
-    const identity = ((await attempt(attemptId)).renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
-    assert.equal(identity.name, "Sam");
-    assert.equal(identity.pronouns, "they/them");
-
-    const { factId: plain } = await liveFact();
-    await assert.rejects(requestMemberPicture(await command(userId, plain, { imageName: { name: "Sam", pronouns: null } })),
-      (e: unknown) => e instanceof MemberPictureError && e.code === "image_name_unavailable");
-    await assert.rejects(requestMemberPicture(await command(userId, named, { subject: { kind: "pet", name: "Rex", pronouns: "he/him" }, imageName: { name: "Sam", pronouns: null } })),
-      (e: unknown) => e instanceof MemberPictureError && e.code === "image_name_unavailable");
-    assert.equal(await creditBalance(userId), 2, "only the accepted request spent");
-
-    // Without one, the account's name and its stored pronouns are drawn.
-    const plainName = await requestMemberPicture(await command(userId, named));
-    const own = ((await attempt(plainName.attemptId)).renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
+    const { attemptId } = await requestMemberPicture(await command(userId, named));
+    const row = await attempt(attemptId);
+    const own = (row.renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
     assert.equal(own.name, "Jordan", "the account name, through the same prompt-name reduction");
     assert.equal(own.pronouns, "she/her");
+    assert.deepEqual(row.memberSubject, { kind: "me", name: "Jordan Tester", pronouns: "she/her" }, "who was drawn, in full");
   });
 
-  it("the route takes both inputs, freezes the name in the image, and the state carries the Overhype's slug once delivered", async () => {
+  it("the route takes the visibility, the state carries the Overhype's slug once delivered, its gag and who it draws", async () => {
     const userId = await newMember(1);
     const named = await namedFact();
     const app = buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
     const uploadKey = await photos.seed(userId);
     const res = await request(app).post(`/api/facts/${named}/member-pictures`).send({
-      requestId: `req-${randomUUID()}`, uploadKey, subject: { kind: "me" }, aspectRatio: "square",
-      isPublic: true, imageName: { name: "Sam", pronouns: "They/Them" },
+      requestId: `req-${randomUUID()}`, uploadKey, subject: { kind: "me" }, aspectRatio: "square", isPublic: true,
     });
     assert.equal(res.status, 202, JSON.stringify(res.body));
-    const frozen = ((await attempt(res.body.picture.attemptId)).renderControls as { promptIdentity: { name: string; pronouns: string | null } }).promptIdentity;
-    assert.deepEqual({ name: frozen.name, pronouns: frozen.pronouns }, { name: "Sam", pronouns: "they/them" });
+    assert.ok(res.body.picture.gagId, "the drawing screen shows this attempt's own gag (C6)");
+    assert.deepEqual(res.body.picture.subject, { kind: "me", name: "Jordan Tester", pronouns: "she/her" });
     assert.equal(res.body.picture.slug, null);
     const pic = await deliver(res.body.picture.attemptId);
     const state = await request(app).get(`/api/member-pictures/${res.body.picture.attemptId}`);
@@ -880,5 +875,175 @@ describe("Overhypes Phase 2: the command's visibility and name in the image (pla
     });
     assert.equal(refused.status, 403, "the route resolves the entitlement: an ordinary member cannot ask for private");
     assert.equal(refused.body.error, "private_not_allowed");
+  });
+});
+
+describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_OVERHYPE_WHO.md)", () => {
+  /** One of the member's uploads, made a friend's photo open for 24 hours, as `?purpose=friend` records it. */
+  async function friendPhoto(userId: string): Promise<string> {
+    const key = await photos.seed(userId);
+    await db.update(uploadImageMetadataTable).set({ purpose: "friend", friendDeadline: sql`now() + interval '24 hours'` })
+      .where(eq(uploadImageMetadataTable.objectPath, key));
+    return key;
+  }
+  async function upload(key: string) {
+    const [row] = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, key));
+    return row!;
+  }
+  function someone(name = "Mary Jane", consent: "person" | "pet" | null = "person") {
+    return { kind: "someone" as const, name, pronouns: "she/her", consent };
+  }
+  async function deliverIt(attemptId: number) {
+    assert.equal((await prompt(attemptId)).ok, true);
+    assert.equal((await draw(attemptId)).out.ok, true);
+  }
+  let vendorDeletes: string[] = [];
+  let lifecycles: unknown[] = [];
+  beforeEach(() => {
+    vendorDeletes = [];
+    lifecycles = [];
+    __setFriendVendorDeleteForTest(async (url) => { vendorDeletes.push(url); });
+    __setReferenceFalUploadForTest(async (_b, _t, opts) => { lifecycles.push(opts.lifecycle); return `https://example.test/friend-${randomUUID()}.jpg`; });
+  });
+  afterEach(() => __setFriendVendorDeleteForTest(null));
+
+  it("Someone Else needs the confirmation and a friend's photo; with both it draws the full name, reduced for the prompt, and records the confirmation", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const key = await friendPhoto(userId);
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone("Mary Jane", null) })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "consent_required");
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { subject: someone() })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "friend_photo_required", "a library photo is never a friend's");
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone("Mary Jane", "pet") })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "consent_mismatch", "the confirmation must match what the photo shows");
+    assert.equal(await creditBalance(userId), 2, "nothing spent on a refusal");
+
+    const { attemptId } = await requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone() }));
+    const row = await attempt(attemptId);
+    assert.deepEqual(row.memberSubject, { kind: "someone", name: "Mary Jane", pronouns: "she/her" });
+    assert.equal((row.renderControls as { promptIdentity: { name: string } }).promptIdentity.name, "Mary", "drawn as the reduced name");
+    assert.equal(row.memberConsent?.wording, "person");
+    assert.equal(row.memberFriendUpload, key);
+    const u = await upload(key);
+    assert.ok(u.friendReferenceUrl, "one engine copy, recorded");
+    assert.ok(u.friendLastAdmittedAt, "admission stamped");
+    assert.deepEqual(lifecycles, [{ expiresIn: FRIEND_REFERENCE_LIFETIME_SECONDS }], "made once, on the friend's-photo lifetime");
+  });
+
+  it("a friend's photo is refused everywhere else: a Me request, the upload check behind memes, and a profile photo", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    const key = await friendPhoto(userId);
+    const listed = await listUploadsPage(userId, { transform: "raw", factId: null, limit: 50 });
+    assert.equal(listed.items.some((u) => u.objectPath === key), false, "never listed with the member's photos");
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "upload_not_owned");
+    assert.equal(await userOwnsUpload(key, userId), false);
+    await assert.rejects(makeProfilePhoto(userId, key), (e: unknown) => e instanceof PhotoNotAvailableError);
+    assert.equal(await userOwnsUpload(await photos.seed(userId), userId), true, "own photos still work");
+  });
+
+  it("delivery closes the photo: a new request is refused, the original request's replay still answers, and cleanup deletes it once and only once", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const key = await friendPhoto(userId);
+    const cmd = await command(userId, factId, { uploadKey: key, subject: someone() });
+    const first = await requestMemberPicture(cmd);
+    await deliverIt(first.attemptId);
+    assert.ok((await upload(key)).friendClosedAt, "closed at delivery");
+    await assert.rejects(requestMemberPicture({ ...cmd, requestId: `req-${randomUUID()}` }),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "friend_photo_closed");
+
+    const ref = (await upload(key)).friendReferenceUrl!;
+    // A recent admission holds it a few minutes; move the stamp back past that.
+    await db.update(uploadImageMetadataTable).set({ friendLastAdmittedAt: sql`now() - interval '1 hour'` }).where(eq(uploadImageMetadataTable.objectPath, key));
+    const run = await runFriendPhotoCleanup();
+    assert.ok(run.cleaned >= 1);
+    assert.ok((await upload(key)).friendCleanedAt);
+    assert.ok(vendorDeletes.includes(ref), "the engine copy is deleted too");
+    const before = vendorDeletes.length;
+    await runFriendPhotoCleanup();
+    assert.equal(vendorDeletes.length, before, "a second run is a no-op");
+
+    const replay = await requestMemberPicture(cmd);
+    assert.equal(replay.created, false);
+    assert.equal(replay.attemptId, first.attemptId, "a replay answers after cleanup");
+    assert.equal(await creditBalance(userId), 1, "spent once");
+  });
+
+  it("past its 24 hours an unused photo closes and is cleaned; one an unfinished Overhype draws from waits for it", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    const unused = await friendPhoto(userId);
+    const busy = await friendPhoto(userId);
+    await requestMemberPicture(await command(userId, factId, { uploadKey: busy, subject: someone() }));
+    await db.update(uploadImageMetadataTable).set({ friendDeadline: sql`now() - interval '1 minute'`, friendLastAdmittedAt: sql`now() - interval '1 hour'` })
+      .where(inArray(uploadImageMetadataTable.objectPath, [unused, busy]));
+    await runFriendPhotoCleanup();
+    assert.ok((await upload(unused)).friendCleanedAt, "unused: closed and cleaned");
+    const held = await upload(busy);
+    assert.ok(held.friendClosedAt, "closed to new uses");
+    assert.equal(held.friendCleanedAt, null, "its admitted Overhype keeps its input until it settles");
+  });
+
+  it("a failed cleanup step is recorded and retried next run", async () => {
+    const userId = await newMember(1);
+    const key = await friendPhoto(userId);
+    await db.update(uploadImageMetadataTable).set({ friendDeadline: sql`now() - interval '1 minute'`, friendReferenceUrl: "https://example.test/stuck.jpg" })
+      .where(eq(uploadImageMetadataTable.objectPath, key));
+    __setFriendVendorDeleteForTest(async () => { throw new Error("vendor down"); });
+    const failed = await runFriendPhotoCleanup();
+    assert.ok(failed.failed >= 1);
+    assert.match((await upload(key)).friendCleanupError ?? "", /vendor down/);
+    assert.equal((await upload(key)).friendCleanedAt, null);
+    __setFriendVendorDeleteForTest(async (url) => { vendorDeletes.push(url); });
+    await runFriendPhotoCleanup();
+    const done = await upload(key);
+    assert.ok(done.friendCleanedAt);
+    assert.equal(done.friendCleanupError, null);
+  });
+
+  it("held or failing photos never starve a ready one: held ones take no batch place, and failing ones go after it (PR #1363, round 1)", async () => {
+    const userId = await newMember(4);
+    const { factId } = await liveFact();
+    const past = { friendDeadline: sql`now() - interval '1 minute'`, friendLastAdmittedAt: sql`now() - interval '1 hour'` };
+    // Two held by unfinished Overhypes, older than the ready one.
+    const heldKeys = [await friendPhoto(userId), await friendPhoto(userId)];
+    for (const k of heldKeys) await requestMemberPicture(await command(userId, factId, { uploadKey: k, subject: someone() }));
+    await db.update(uploadImageMetadataTable).set({ ...past, friendClosedAt: sql`now() - interval '2 hours'` }).where(inArray(uploadImageMetadataTable.objectPath, heldKeys));
+    const ready = await friendPhoto(userId);
+    await db.update(uploadImageMetadataTable).set(past).where(eq(uploadImageMetadataTable.objectPath, ready));
+    const heldRun = await runFriendPhotoCleanup(1);
+    assert.ok((await upload(ready)).friendCleanedAt, "the ready photo is cleaned past a full batch of held ones");
+    assert.ok(heldRun.waiting >= 2);
+    for (const k of heldKeys) assert.equal((await upload(k)).friendCleanedAt, null, "held inputs stay");
+
+    // Three failing, older than a second ready one, with a batch of one.
+    const failing = [await friendPhoto(userId), await friendPhoto(userId), await friendPhoto(userId)];
+    await db.update(uploadImageMetadataTable).set({ ...past, friendClosedAt: sql`now() - interval '2 hours'`, friendReferenceUrl: "https://example.test/stuck.jpg", friendCleanupError: "fal refused the delete: 403" })
+      .where(inArray(uploadImageMetadataTable.objectPath, failing));
+    const ready2 = await friendPhoto(userId);
+    await db.update(uploadImageMetadataTable).set(past).where(eq(uploadImageMetadataTable.objectPath, ready2));
+    __setFriendVendorDeleteForTest(async (url) => { if (url.includes("stuck")) throw new Error("fal refused the delete: 403"); vendorDeletes.push(url); });
+    await runFriendPhotoCleanup(1);
+    assert.ok((await upload(ready2)).friendCleanedAt, "the ready photo is cleaned before failing ones are retried");
+    for (const k of failing) assert.equal((await upload(k)).friendCleanedAt, null, "failing ones stay for retry");
+  });
+
+  it("an Overhype shows who was drawn: the full snapshot where recorded; an older one keeps its frozen name, never its caption", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const key = await friendPhoto(userId);
+    const fresh = await requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone(), caption: { name: "Riley", pronouns: null } }));
+    await deliverIt(fresh.attemptId);
+    const [pic] = await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, fresh.attemptId));
+    assert.equal((await loadOverhype(pic!.permalinkSlug!))?.drawnAs?.name, "Mary Jane");
+
+    const old = await requestMemberPicture(await command(userId, factId, { caption: { name: "Riley", pronouns: null } }));
+    await deliverIt(old.attemptId);
+    await db.update(imagePromptAttemptsTable).set({ memberSubject: null }).where(eq(imagePromptAttemptsTable.id, old.attemptId));
+    const [oldPic] = await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, old.attemptId));
+    assert.equal((await loadOverhype(oldPic!.permalinkSlug!))?.drawnAs?.name, "Jordan", "the frozen prompt identity, not the caption");
   });
 });

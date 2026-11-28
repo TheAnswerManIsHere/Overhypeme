@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { MessageSquare, ThumbsUp, ThumbsDown, Flame } from "lucide-react";
+import { MessageSquare, ThumbsUp, ThumbsDown, Flame, Wand2 } from "lucide-react";
+import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { FactSummary } from "@workspace/api-client-react";
 import { useAppMutations } from "@/hooks/use-mutations";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -19,8 +20,10 @@ type Props = {
       inline expansion below the cluster. */
   commentAriaExpanded?: boolean;
   commentAriaControls?: string;
-  /** The small "Make a Meme" pill at the row's end. The fact page leaves it
-      out: its own full-width buttons are the page's way in (#1350). */
+  /** The fact's two actions at the row's end, "Overhype me" first and "Make a
+      meme" second, as on the fact page (#1360, plan PLAN_OVERHYPE_WHO.md). The
+      fact page leaves them out: its own full-width buttons are the page's way
+      in (#1350). */
   showMakeMeme?: boolean;
 };
 
@@ -123,8 +126,15 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
     setLocation(`/facts/${fact.id}/meme`);
   };
 
+  // Every fact offers "Overhype me": a fact with nothing to draw yet says so
+  // there and offers a meme instead (Q26: 1).
+  const handleOverhype = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setLocation(overhypePagePath(fact.id));
+  };
+
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
         {/* Vote pill (up + down combined) — grayed out while the site is read-only (#1109) */}
         <PausedWhenReadOnly>
@@ -187,22 +197,39 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
         </button>
       </div>
 
-      {/* Make a Meme — primary CTA, right-aligned; grayed out while read-only (#1109, Q29) */}
+      {/* The fact's two actions, as on the fact page: "Overhype me" the main
+          one, "Make a meme" the second; grayed out while read-only (#1109, #1360). */}
       {showMakeMeme && (
-      <PausedWhenReadOnly className="flex-shrink-0">
-      <button
-        onClick={handleMakeMeme}
-        data-testid="fact-card-make-meme"
-        className={cn(
-          "flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)]",
-          s.ctaPad,
-          s.ctaText,
-        )}
-      >
-        <Flame className={s.ctaIcon} />
-        Make a Meme
-      </button>
-      </PausedWhenReadOnly>
+      <div className="flex flex-shrink-0 items-center gap-2" data-testid="fact-card-actions">
+        <PausedWhenReadOnly className="flex-shrink-0">
+        <button
+          onClick={handleOverhype}
+          data-testid="fact-card-overhype"
+          className={cn(
+            "flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)]",
+            s.ctaPad,
+            s.ctaText,
+          )}
+        >
+          <Flame className={s.ctaIcon} />
+          Overhype me
+        </button>
+        </PausedWhenReadOnly>
+        <PausedWhenReadOnly className="flex-shrink-0">
+        <button
+          onClick={handleMakeMeme}
+          data-testid="fact-card-make-meme"
+          className={cn(
+            "flex-shrink-0 flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary text-foreground font-display font-bold uppercase tracking-[0.1em] hover:bg-secondary/80 active:scale-95 transition-all",
+            s.ctaPad,
+            s.ctaText,
+          )}
+        >
+          <Wand2 className={s.ctaIcon} />
+          Make a meme
+        </button>
+        </PausedWhenReadOnly>
+      </div>
       )}
 
       <ShareModal

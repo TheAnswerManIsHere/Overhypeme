@@ -61,6 +61,7 @@ interface HealthPayload {
   lanes: LaneRow[];
   /** Picture files on the durable cleanup list, still to delete (Issue #1304). */
   storedFileDeletions?: { outstanding: number; failing: number; oldestQueuedAt: string | null };
+  friendPhotos?: { open: number; awaitingCleanup: number; failing: number };
 }
 
 interface JobRow {
@@ -299,6 +300,18 @@ export default function AdminQueueHealth() {
                   : "."}
               </p>
             )}
+          </section>
+        )}
+
+        {/* Friend's photos (plan PLAN_OVERHYPE_WHO.md, C3): each is used for one
+            Overhype and then deleted. Said in words, failures included. */}
+        {data.friendPhotos && (
+          <section className="flex flex-col gap-1" data-testid="friend-photos">
+            <h2 className="text-sm font-semibold">Friend's photos</h2>
+            <p className={`text-xs ${data.friendPhotos.failing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
+              {data.friendPhotos.open} still open for their Overhype; {data.friendPhotos.awaitingCleanup} closed and waiting to be deleted
+              {data.friendPhotos.failing > 0 ? `; ${data.friendPhotos.failing} failed to delete at least once and ${data.friendPhotos.failing === 1 ? "is" : "are"} retried every minute` : ""}.
+            </p>
           </section>
         )}
 

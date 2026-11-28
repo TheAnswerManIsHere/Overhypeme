@@ -14,7 +14,6 @@
  * only: `requireEligibleActor` refuses a state-changing request from anyone
  * else, and every route here checks the session itself.
  */
-import { gagNamesSubjectInImage } from "@workspace/api-zod";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -37,7 +36,7 @@ const storage = new ObjectStorageService();
 
 const idParam = z.coerce.number().int().positive();
 
-/** The simple pronoun pair the server accepts for a pet's, a caption's or a name in the image's pronouns (`she/her`). */
+/** The simple pronoun pair the server accepts for a pet's, a caption's or someone else's pronouns (`she/her`). */
 const simplePronounPair = z.string().regex(/^\s*[a-z]+\/[a-z]+\s*$/i);
 
 const commandBody = z.object({
@@ -52,6 +51,14 @@ const commandBody = z.object({
       name: z.string().trim().min(1).max(40),
       pronouns: simplePronounPair.nullable().optional(),
     }),
+    // Someone Else (plan PLAN_OVERHYPE_WHO.md): a friend's photo, their name and
+    // pronouns, and the confirmation the member ticked for this request.
+    z.object({
+      kind: z.literal("someone"),
+      name: z.string().trim().min(1).max(40),
+      pronouns: simplePronounPair.nullable().optional(),
+      consent: z.enum(["person", "pet"]).nullable().optional(),
+    }),
   ]),
   aspectRatio: z.enum(["landscape", "square", "portrait"]).optional(),
   // The name the meme's caption carries; never used to draw (plan PLAN_PHASE7_AI_PICTURE_FLOW.md).
@@ -63,11 +70,6 @@ const commandBody = z.object({
   }).nullable().optional(),
   // The Overhype's visibility (plan PLAN_PHASE7_OVERHYPES.md §2). Omitted is private.
   isPublic: z.boolean().optional(),
-  // The name and pronouns drawn in the bubbles, for a person and a gag that names them (§4).
-  imageName: z.object({
-    name: z.string().trim().min(1).max(40),
-    pronouns: simplePronounPair.nullable().optional(),
-  }).nullable().optional(),
 });
 
 const photoCheckBody = z.object({ uploadKey: z.string().regex(/^\/objects\//).max(500) });
@@ -95,7 +97,12 @@ export interface MemberPictureState {
   caption: { name: string; pronouns: string | null; chosen?: true } | null;
   /** The finished Overhype's own page slug (`/o/:slug`), when done and live. */
   slug: string | null;
+  /** When it was asked for: the drawing screen's timer counts from here (plan PLAN_OVERHYPE_WHO.md, C6). */
   createdAt: string;
+  /** The gag it draws, so the drawing screen shows that gag's example and never the form's current one (C6). */
+  gagId: number | null;
+  /** Who it draws, in full, when recorded (C2); null on older pictures. */
+  subject: { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null } | null;
 }
 
 function shapeOf(renderControls: unknown): Shape {
@@ -113,6 +120,8 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
     generatedImageObjectPath: imagePromptAttemptsTable.generatedImageObjectPath,
     renderControls: imagePromptAttemptsTable.renderControls,
     memberCaption: imagePromptAttemptsTable.memberCaption,
+    memberSubject: imagePromptAttemptsTable.memberSubject,
+    gagId: imagePromptAttemptsTable.gagId,
     createdAt: imagePromptAttemptsTable.createdAt,
   };
   const mine = and(eq(imagePromptAttemptsTable.userId, userId), isNotNull(imagePromptAttemptsTable.memberRequestId));
@@ -151,6 +160,7 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
     const base = {
       attemptId: r.id, factId: r.factId, createdAt: r.createdAt.toISOString(), aiImageId: null, imageUrl: null, reason: null, creditReturned: false,
       aspectRatio: shapeOf(r.renderControls), caption: r.memberCaption ?? null, slug: null,
+      gagId: r.gagId ?? null, subject: r.memberSubject ?? null,
     };
     if (d) {
       out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/memes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null, slug: d.isLive ? d.slug : null });
@@ -189,9 +199,6 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
       // The reviewed one-line description, tokens unrendered: the flow renders
       // it with the picture subject's name and pronouns.
       description: g.description,
-      // Whether its bubbles draw the subject's name or pronouns, so the page
-      // asks for the "Name in the image" (plan PLAN_PHASE7_OVERHYPES.md §4).
-      namedInImage: gagNamesSubjectInImage(g.content),
       examples: {
         male: g.examples.male != null ? `/api/member-pictures/examples/${g.examples.male}/image` : null,
         female: g.examples.female != null ? `/api/member-pictures/examples/${g.examples.female}/image` : null,
@@ -248,7 +255,9 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
       lookStyleId: body.data.lookStyleId ?? null,
       subject: body.data.subject.kind === "pet"
         ? { kind: "pet", name: body.data.subject.name, pronouns: body.data.subject.pronouns?.trim().toLowerCase() ?? null }
-        : { kind: "me" },
+        : body.data.subject.kind === "someone"
+          ? { kind: "someone", name: body.data.subject.name, pronouns: body.data.subject.pronouns?.trim().toLowerCase() ?? null, consent: body.data.subject.consent ?? null }
+          : { kind: "me" },
       aspectRatio: body.data.aspectRatio ?? "portrait",
       caption: body.data.caption
         ? {
@@ -260,9 +269,6 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
         : null,
       ...(body.data.isPublic !== undefined ? { isPublic: body.data.isPublic } : {}),
       mayBePrivate: body.data.isPublic === false ? await can(principalFromRequest(req), "meme_private_visibility") : false,
-      imageName: body.data.imageName
-        ? { name: body.data.imageName.name, pronouns: body.data.imageName.pronouns?.trim().toLowerCase() ?? null }
-        : null,
     });
     const [state] = await statesFor(req.user.id, [handle.attemptId]);
     res.status(handle.created ? 202 : 200).json({ picture: state, credits: await creditBalance(req.user.id) });

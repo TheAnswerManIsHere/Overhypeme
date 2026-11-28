@@ -98,6 +98,7 @@ import bcrypt from "bcryptjs";
 import { exportUserData, runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/promptBudget";
 import { logger } from "../lib/logger";
+import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
 
@@ -2178,11 +2179,14 @@ router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Respon
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
 
-    const [queues, lanes, storedFileDeletions] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db)]);
+    const [queues, lanes, storedFileDeletions, friendPhotos] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts()]);
     const now = Date.now();
     res.json({
       ts: new Date(now).toISOString(),
       queues,
+      // Friend's photos (plan PLAN_OVERHYPE_WHO.md, C3): still open, closed and
+      // awaiting cleanup, and failing it, so a cleanup that stalls is seen.
+      friendPhotos,
       // Picture files still to delete (lib/storedFileDeletions.ts): the
       // durable cleanup list's outstanding count, so nothing waits unseen.
       storedFileDeletions,

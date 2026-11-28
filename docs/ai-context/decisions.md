@@ -13,6 +13,20 @@
 
 ---
 
+### 2026-11-28 · Pre-launch, a legal page change asks no account to re-accept, and the question is not asked again before seed
+- **Decision:** David, answering Q32 at approval of `docs/plans/PLAN_OVERHYPE_WHO.md`: *"q32 no. We're pre-launch. This is all fake data. Stop asking until we get to seed."* Until the seed, every change to a legal page (Terms, Privacy, Community Guidelines) ships as an **editorial** version (the `editorial: true` mark, PR #1349), so no account is asked to re-accept, and no agent asks David whether accounts should re-accept.
+- **Why:** pre-launch every account is a test account and all data is fake; re-acceptance protects nobody and costs his testing time.
+- **Revisit at:** the seed. From then on, a substantive legal change takes a new version that accounts accept again, and the question is his again.
+
+### 2026-11-28 · "Who are we Overhyping?": a friend's photo, with fewer guardrails (Issues #1356, #1360)
+- **Decision:** David, at the UAT of PR #1349 and in answers Q28, Q30, Q33–Q35; plan `docs/plans/PLAN_OVERHYPE_WHO.md`, approved 2026-11-28.
+  - The Overhype Me page asks **"Who are we Overhyping?"** — Me (default) or Someone Else. The name and pronoun picker follows that choice, not a token in a gag; the full chosen name is stored with the Overhype and seeds the meme.
+  - A friend's photo (Someone Else) keeps: permission confirmed each time, now also attesting **18 or older** for a person (Q30: 1) or the owner's permission for a pet (Q33: 1); photos used for that Overhype only and deleted soon after; a visible **"Made with AI" label now** (Q34: 1); a fast takedown route; never in our marketing.
+  - **Removed** (Q28): the friend sees it privately first, fixed gags only, styled looks by default, and adults-only as a rule beyond the checkbox — *"That's impractical"*, *"That's not real protection of any kind."*
+  - **US-only** is deferred to launch (Q35: 1), and the feature stays **switched off at launch until counsel answers**; both are on the launch checklist.
+- **Supersedes:** the corresponding guardrails in `product-strategy.md`, *A friend's photo* (amended in the same PR), and the "Name in the image" token rule of `PLAN_PHASE7_OVERHYPES.md`.
+- **Dissent recorded:** I recommended keeping adults-only; David kept it as an attestation in the permission checkbox (Q30: 1).
+
 ### 2026-11-28 · Overhypes: an AI picture is made from the fact page, has its own shareable page, and a gag needs only its male example (Issues #1345, #1346)
 - **Decision:** David, at UAT T1 of PR #1340 — Phase 7 amendment (screens): the AI picture flow, the builder button and hand-off, and then in answers to Q20–Q24. Plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`, approved 2026-11-28 (sha256 `c0d20a12…dc7f`).
   - **Naming.** A member's AI picture is an **Overhype**. "AI picture" leaves every member-facing surface.

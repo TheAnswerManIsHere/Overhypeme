@@ -305,3 +305,19 @@ export function falSubmitErrorMessage(err: unknown, engineLabel: string): string
   }
   return `the image service could not draw this picture (${err instanceof Error ? err.message : String(err)})`;
 }
+
+/**
+ * Delete one file from fal's CDN (fal, *fal CDN — Deleting Files*: POST
+ * rest.fal.ai/storage/files/delete; the key needs the `assets:write`
+ * permission). A file already gone counts as deleted.
+ */
+export async function deleteFalFile(fileUrl: string): Promise<void> {
+  const key = getFalApiKey();
+  if (!key) throw new Error("no fal key to delete the file with");
+  const res = await fetch("https://rest.fal.ai/storage/files/delete", {
+    method: "POST",
+    headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ file_url: fileUrl }),
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`fal refused the delete: ${res.status}`);
+}

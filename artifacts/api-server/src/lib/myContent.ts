@@ -28,8 +28,12 @@ function idPage<T extends { id: number }>(rows: T[], limit: number): Page<T> {
   return { items, nextCursor: rows.length > limit ? String(items[items.length - 1]!.id) : null };
 }
 
-/** A photo is never listed when a moderation scan matched it, live or deleted. */
-const uploadNotQuarantined = isNull(uploadImageMetadataTable.arachnidMatchType);
+/**
+ * A photo is never listed when a moderation scan matched it, live or deleted,
+ * nor when it is a friend's photo, used for one Overhype only and never part of
+ * the member's library (plan PLAN_OVERHYPE_WHO.md).
+ */
+const uploadNotQuarantined = and(isNull(uploadImageMetadataTable.arachnidMatchType), isNull(uploadImageMetadataTable.purpose))!;
 
 // ── Photos ─────────────────────────────────────────────────────────
 

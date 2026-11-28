@@ -158,6 +158,19 @@ export const uploadImageMetadataTable = pgTable("upload_image_metadata", {
   subjectCheckState: varchar("subject_check_state", { length: 16 }),
   /** When the current check was asked: a `pending` older than the queue's limit reads as failed. */
   subjectCheckRequestedAt: timestamp("subject_check_requested_at", { withTimezone: true }),
+  /**
+   * A friend's photo, uploaded for Someone Else (migration 0179, plan
+   * PLAN_OVERHYPE_WHO.md): 'friend', or NULL for every other upload. A friend's
+   * photo is used for that Overhype only, never listed, and cleaned up once it
+   * closes. Written only by `lib/memberPictures/friendPhoto.ts`.
+   */
+  purpose: varchar("purpose", { length: 16 }).$type<"friend">(),
+  friendDeadline: timestamp("friend_deadline", { withTimezone: true }),
+  friendClosedAt: timestamp("friend_closed_at", { withTimezone: true }),
+  friendLastAdmittedAt: timestamp("friend_last_admitted_at", { withTimezone: true }),
+  friendReferenceUrl: text("friend_reference_url"),
+  friendCleanedAt: timestamp("friend_cleaned_at", { withTimezone: true }),
+  friendCleanupError: text("friend_cleanup_error"),
 }, (t) => [
   index("IDX_uim_user_id").on(t.userId),
   index("IDX_uim_user_live").on(t.userId).where(isNull(t.deletedAt)),
@@ -167,6 +180,8 @@ export const uploadImageMetadataTable = pgTable("upload_image_metadata", {
   index("IDX_uim_pulid_dedup")
     .on(t.userId, t.factId, t.sourceObjectPath, t.transformParamsHash)
     .where(sql`${t.transform} = 'pulid'`),
+  index("IDX_uim_friend_open").on(t.friendDeadline).where(sql`${t.purpose} = 'friend' AND ${t.friendCleanedAt} IS NULL`),
+  check("uim_purpose_chk", sql`${t.purpose} IS NULL OR ${t.purpose} IN ('friend')`),
   check("uim_subject_check_state_chk", sql`${t.subjectCheckState} IS NULL OR ${t.subjectCheckState} IN ('pending','checked','failed')`),
   check(
     "uim_transform_chk",

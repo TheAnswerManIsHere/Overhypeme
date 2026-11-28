@@ -2,6 +2,7 @@
  * @purpose The /users/me routes: profile read and update, notification settings, search history, uploads, own memes and AI images, upload deletion, setting the profile image, onboarding captcha completion, and spend.
  * @subsystem accounts-auth
  */
+import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { readSubjectCheck, requestSubjectCheck } from "../lib/photoSubjectCheck";
 import { isRealAdminRequest } from "../lib/adminIdentity";
@@ -577,7 +578,11 @@ router.get("/users/me/uploads/subject-check", async (req: Request, res: Response
   res.setHeader("Cache-Control", "no-store");
   const objectPath = typeof req.query["path"] === "string" ? req.query["path"].trim() : "";
   if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
-  if (!(await userOwnsUpload(objectPath, req.user.id))) { res.status(404).json({ error: "Photo not found" }); return; }
+  // One of the member's own photos, or a friend's photo they uploaded for Someone Else (plan PLAN_OVERHYPE_WHO.md).
+  const [own, friend] = await Promise.all([userOwnsUpload(objectPath, req.user.id), friendPhotoState(objectPath, req.user.id)]);
+  if (!own && friend === null) {
+    res.status(404).json({ error: "Photo not found" }); return;
+  }
   res.json({ path: objectPath, subjectCheck: await readSubjectCheck(objectPath, req.user.id) });
 });
 
@@ -590,7 +595,11 @@ router.post("/users/me/uploads/subject-check", async (req: Request, res: Respons
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const objectPath = typeof req.body?.path === "string" ? req.body.path.trim() : "";
   if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
-  if (!(await userOwnsUpload(objectPath, req.user.id))) { res.status(404).json({ error: "Photo not found" }); return; }
+  // A friend's photo is checked again only while it is still open (plan PLAN_OVERHYPE_WHO.md, C3).
+  const [own, friend] = await Promise.all([userOwnsUpload(objectPath, req.user.id), friendPhotoState(objectPath, req.user.id)]);
+  if (!own && friend !== "open") {
+    res.status(404).json({ error: "Photo not found" }); return;
+  }
   res.json({ path: objectPath, subjectCheck: await requestSubjectCheck(objectPath, req.user.id) });
 });
 

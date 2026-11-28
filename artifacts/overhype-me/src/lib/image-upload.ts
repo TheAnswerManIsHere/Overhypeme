@@ -106,6 +106,8 @@ export interface UploadUserImageOptions {
   maxDimension?: number;
   jpegQuality?: number;
   maxUploadBytes?: number;
+  /** A photo of someone else for one Overhype (plan PLAN_OVERHYPE_WHO.md): never kept in the member's photos. Meme uploads only. */
+  purpose?: "friend";
 }
 
 export interface UploadUserImageResult {
@@ -147,7 +149,8 @@ export async function uploadUserImage(
     contentType = file.type || "application/octet-stream";
   }
 
-  const res = await fetch(ENDPOINTS[options.kind], {
+  const url = options.purpose === "friend" && options.kind === "meme" ? `${ENDPOINTS.meme}?purpose=friend` : ENDPOINTS[options.kind];
+  const res = await fetch(url, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": contentType },

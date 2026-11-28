@@ -307,6 +307,10 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     // 0176: the caption a member's picture was meant to carry (a person's name).
     memberCaption: "drop",
     memberIsPublic: "drop", // 0178: the requested visibility; the fixture predates it.
+    // 0179: who was drawn, the Someone Else attestation and its friend's photo; the fixture predates them.
+    memberSubject: "drop",
+    memberConsent: "drop",
+    memberFriendUpload: "drop",
     renderJobId: "synthetic:opaque-id",
     generationMode: "keep",
     subjectRenderMode: "keep",
@@ -466,6 +470,14 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       // 0177: the photo's subject check; the fixture predates it.
       subjectCheckState: "drop",
       subjectCheckRequestedAt: "drop",
+      // 0179: a friend's photo and its lifecycle; the fixture predates them.
+      purpose: "drop",
+      friendDeadline: "drop",
+      friendClosedAt: "drop",
+      friendLastAdmittedAt: "drop",
+      friendReferenceUrl: "drop",
+      friendCleanedAt: "drop",
+      friendCleanupError: "drop",
     },
     {
       rowFilter: "t.arachnid_match_type IS NULL",

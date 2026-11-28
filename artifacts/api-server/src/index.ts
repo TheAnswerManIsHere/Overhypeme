@@ -11,6 +11,7 @@ import "./lib/bootChecks.js";
 import * as Sentry from "@sentry/node";
 import { createApp } from "./app";
 import { logger } from "./lib/logger";
+import { runFriendPhotoCleanup } from "./lib/memberPictures/friendPhoto";
 import { stripeDriver } from "./lib/stripeDriver.js";
 import { absorbFatalStreamError } from "./lib/stdioGuard";
 import { backfillWilsonScores, ensureSchema } from "./lib/seed";
@@ -206,6 +207,22 @@ function scheduleMemberPictureSettlement() {
           await runMemberPictureSettlementPass();
         },
         failureMessage: "member picture settlement pass failed",
+      },
+    ],
+  });
+  // Every five minutes: friend's photos (plan PLAN_OVERHYPE_WHO.md, C3). Close
+  // those past their 24 hours, then clean every closed one no attempt still
+  // needs, from live storage and the image engine. A failed step is retried.
+  scheduleRecurringTask({
+    cadenceMs: 5 * 60_000,
+    steps: [
+      {
+        id: "friend_photo_cleanup",
+        run: async () => {
+          const r = await runFriendPhotoCleanup();
+          if (r.closed || r.cleaned || r.failed) logger.info(r, "[friendPhoto] cleanup run");
+        },
+        failureMessage: "friend photo cleanup failed",
       },
     ],
   });

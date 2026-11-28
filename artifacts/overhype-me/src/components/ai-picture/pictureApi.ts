@@ -14,8 +14,6 @@ export interface GagOption {
   slot: number;
   /** The reviewed one-line description, tokens unrendered; null while there is none. */
   description: string | null;
-  /** Its bubbles name the subject, so the page asks for the "Name in the image". */
-  namedInImage: boolean;
   examples: { male: string | null; female: string | null; pet: string | null };
 }
 
@@ -47,7 +45,12 @@ export interface MemberPictureState {
   caption?: { name: string; pronouns: string | null; chosen?: true } | null;
   /** Its own page's slug (`/o/:slug`), once done and live. */
   slug?: string | null;
+  /** When it was asked for: the drawing screen's timer counts from here (plan PLAN_OVERHYPE_WHO.md, C6). */
   createdAt: string;
+  /** The gag it draws, so the drawing screen shows that gag's example. Absent on a state from an older server. */
+  gagId?: number | null;
+  /** Who it draws, in full; null on a picture made before it was recorded. */
+  subject?: { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null } | null;
 }
 
 /** A picture still on its way: queued or drawing. */
@@ -57,7 +60,7 @@ export function isInFlight(p: Pick<MemberPictureState, "status">): boolean {
 
 export const STATUS_WORDS: Record<MemberPictureState["status"], string> = {
   queued: "Waiting to start drawing…",
-  drawing: "Drawing your Overhype… this usually takes under a minute.",
+  drawing: "Drawing your Overhype…",
   done: "Your Overhype is ready.",
   failed: "This Overhype couldn't be made.",
 };

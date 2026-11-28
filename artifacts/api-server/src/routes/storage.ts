@@ -70,7 +70,8 @@ router.post(
       res,
       req.body as Buffer,
       req.headers["content-type"] ?? "",
-      { variant: "meme" },
+      // `?purpose=friend`: a photo of someone else, for one Overhype (plan PLAN_OVERHYPE_WHO.md).
+      { variant: "meme", purpose: req.query["purpose"] === "friend" ? "friend" : undefined },
     );
     if (!result) return;
     res.json({

@@ -2,13 +2,20 @@
 // The subject comes from the photo's STORED check, read and never re-run
 // (only Check again asks for one); a pet photo says so and asks the pet's
 // name; the interpretations show each gag's male example and are hidden for
-// one gag; the name in the image is asked only where the gag shows one; the
+// one gag; Who are we Overhyping? asks Someone Else's name and pronouns, takes
+// a new friend's photo and the confirmation that matches it (plan
+// PLAN_OVERHYPE_WHO.md); the drawing screen counts from the attempt; the
 // Overhype has a visibility; a lost response is retried as the same request;
 // a finished Overhype opens its own page.
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
+
+const uploadUserImage = vi.fn(async () => ({ objectPath: "/objects/uploads/friend.jpg", width: 800, height: 800, isLowRes: false, fileSizeBytes: 1 }));
+vi.mock("@/lib/image-upload", async (orig) => ({ ...(await orig<object>()), uploadUserImage: (...a: unknown[]) => (uploadUserImage as (...b: unknown[]) => unknown)(...a) }));
+if (!URL.createObjectURL) URL.createObjectURL = () => "blob:friend";
+if (!URL.revokeObjectURL) URL.revokeObjectURL = () => undefined;
 
 type Reply = unknown | [number, unknown] | Error;
 type Handler = (url: string, body: Record<string, unknown> | undefined, method: string) => Reply | undefined;
@@ -31,7 +38,7 @@ function stub(handler: Handler = () => undefined) {
 
 const upload = (objectPath: string) => ({ objectPath, width: 800, height: 800, isLowRes: false, fileSizeBytes: 1, createdAt: "2026-01-01T00:00:00Z", transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false });
 const gag = (i: number, opts: { description?: string | null; named?: boolean } = {}) => ({
-  gagId: 10 + i, slot: i + 1, description: opts.description ?? null, namedInImage: opts.named ?? false,
+  gagId: 10 + i, slot: i + 1, description: opts.description ?? null,
   examples: { male: `/ex/${i}/m`, female: `/ex/${i}/f`, pet: `/ex/${i}/p` },
 });
 let gags = [gag(0, { description: "{NAME} lifts {POSS} own car." })];
@@ -165,39 +172,92 @@ describe("the Overhype page", () => {
     expect(sent()[0]!.gagId).toBe(11);
   });
 
-  it("the name in the image is asked only for a gag that shows it, defaults to the member's, is sent only when changed, and survives a switch away", async () => {
-    gags = [gag(0, { named: true }), gag(1)];
-    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+  it("Me is the default, with no \"A photo of you or your pet\" line, and asks no name for a gag that names the subject", async () => {
+    gags = [gag(0, { named: true })];
+    stub();
     renderFlow();
-    const input = await screen.findByTestId("ai-picture-image-name-input", {}, S) as HTMLInputElement;
-    expect(screen.getByText("Name in the image")).toBeTruthy();
-    expect(screen.queryByText(/name on the meme/i)).toBeNull();
-    expect(input.value).toBe("Alex");
-    fireEvent.change(input, { target: { value: "Sam" } });
-
-    // Away to the gag without a name in it: hidden, and not sent.
-    fireEvent.click(screen.getByRole("button", { name: "Interpretation 2: view larger" }));
-    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
-    await waitFor(() => expect(screen.queryByTestId("ai-picture-image-name")).toBeNull(), S);
-    // And back: what was typed is there again.
-    fireEvent.click(screen.getByRole("button", { name: "Interpretation 1: view larger" }));
-    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
-    expect(((await screen.findByTestId("ai-picture-image-name-input", {}, S)) as HTMLInputElement).value).toBe("Sam");
     await ready();
-    fireEvent.click(confirm());
-    await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]!.imageName).toEqual({ name: "Sam", pronouns: "she/her" });
+    expect(screen.getByTestId("ai-picture-who-me").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByText(/A photo of you or your pet/)).toBeNull();
+    expect(screen.queryByText("Name in the image")).toBeNull();
   });
 
-  it("an unchanged name in the image is not sent, so the account's own is drawn", async () => {
-    gags = [gag(0, { named: true })];
+  it("Someone Else asks their name and pronouns, takes a new friend's photo only, and needs the confirmation that matches the photo", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
-    await screen.findByTestId("ai-picture-image-name-input", {}, S);
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    expect(screen.getByText("What name and pronoun should we use?")).toBeTruthy();
+    expect(document.querySelector('img[src*="me.jpg"]')).toBeNull();
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Give their name");
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    fireEvent.change(screen.getByTestId("ai-picture-someone-pronouns"), { target: { value: "she/her" } });
+    expect(screen.getByTestId("ai-picture-fact").textContent).toBe("Mary Jane lifts cars.");
+    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(uploadUserImage).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ kind: "meme", purpose: "friend" })), S);
+    const box = await screen.findByTestId("ai-picture-consent-box", {}, S);
+    expect(screen.getByTestId("ai-picture-consent").textContent).toContain("I have their permission, and they're 18 or older.");
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+    fireEvent.click(box);
     await ready();
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]!.imageName).toBeUndefined();
+    expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person" } });
+  });
+
+  it("a friend's pet asks the owner's permission, and switching back to Me clears the confirmation", async () => {
+    checks = { "/objects/uploads/friend.jpg": { state: "checked", subject: "pet" } };
+    stub();
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Biscuit" } });
+    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+    expect((await screen.findByTestId("ai-picture-consent", {}, S)).textContent).toContain("I have permission from their owner to use this photo.");
+    expect(screen.queryByTestId("ai-picture-pet-detected")).toBeNull();
+    fireEvent.click(screen.getByTestId("ai-picture-consent-box"));
+    fireEvent.click(screen.getByTestId("ai-picture-who-me"));
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    expect((await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("a new Overhype needs a new tick: Make another after a failed draw, or a changed name, clears it (PR #1363, round 1)", async () => {
+    let drawn = false;
+    stub((url) => {
+      if (url === "/api/facts/3/member-pictures") { drawn = true; return [202, { picture: picture("queued"), credits: 1 }]; }
+      if (url === "/api/member-pictures/5") return { picture: picture(drawn ? "failed" : "queued", { reason: "It didn't work." }), credits: 1 };
+      return undefined;
+    });
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+    const box = () => screen.getByTestId("ai-picture-consent-box") as HTMLInputElement;
+    await screen.findByTestId("ai-picture-consent-box", {}, S);
+    fireEvent.click(box());
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary" } });
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    await ready();
+    fireEvent.click(confirm());
+    fireEvent.click(await screen.findByTestId("ai-picture-make-another", {}, S));
+    expect((await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement).checked).toBe(false);
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+  });
+
+  it("the drawing screen shows Queued → Drawing → Ready, the attempt's own example, and a timer from when it was asked for", async () => {
+    gags = [gag(0), gag(1)];
+    const createdAt = new Date(Date.now() - 95_000).toISOString();
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [picture("drawing", { gagId: 11, createdAt })], credits: 1 }
+      : url === "/api/member-pictures/5" ? { picture: picture("drawing", { gagId: 11, createdAt }), credits: 1 } : undefined));
+    renderFlow();
+    await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    expect(screen.getByTestId("ai-picture-stage-drawing").getAttribute("aria-current")).toBe("step");
+    expect((screen.getByTestId("ai-picture-drawing-example") as HTMLImageElement).getAttribute("src")).toBe("/ex/1/m");
+    expect(screen.getByTestId("ai-picture-elapsed").textContent).toMatch(/^1:3\d$/);
+    expect(screen.getByTestId("ai-picture-long-wait")).toBeTruthy();
+    expect(screen.queryByText(/usually takes under a minute/)).toBeNull();
   });
 
   it("is public by default; private needs the entitlement", async () => {

@@ -30,10 +30,12 @@ async function settle(c: AdmittedSubjectCheck, set: Partial<typeof t.$inferInser
 
 export async function runPhotoSubjectCheck(check: AdmittedSubjectCheck): Promise<"person" | "pet" | "unusable" | "failed" | "skipped"> {
   const { objectPath, userId } = check;
-  const [row] = await db.select({ userId: t.userId, match: t.arachnidMatchType }).from(t).where(waitingFor(check)).limit(1);
+  const [row] = await db.select({ userId: t.userId, match: t.arachnidMatchType, purpose: t.purpose }).from(t).where(waitingFor(check)).limit(1);
   if (!row || row.match || row.userId !== userId) return "skipped";
   try {
-    const { analysis } = await analyzeMemberPhoto(userId, objectPath);
+    // A friend's photo is checked through its one tracked engine copy, and not
+    // at all once it has closed (plan PLAN_OVERHYPE_WHO.md, C3).
+    const { analysis } = await analyzeMemberPhoto(userId, objectPath, { friend: row.purpose === "friend" });
     const verdict = verdictOf(analysis);
     if (!verdict) {
       await settle(check, { subjectCheckState: "failed" });

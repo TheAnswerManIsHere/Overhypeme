@@ -62,7 +62,7 @@ async function stubOverhypes(page: Page, opts: { finished?: boolean } = {}): Pro
   }));
   await page.route(/\/api\/look-styles$/, (r) => json(r, []));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
-    gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", namedInImage: false, examples: { male: null, female: null, pet: null } }],
+    gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", examples: { male: null, female: null, pet: null } }],
     choice: false, credits: 3, nextIsFree: false,
   }));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/member-pictures$`), (r) => {
@@ -188,8 +188,8 @@ test("Fact Visual Interpretations show each example image whole, whatever its sh
   await page.route(/\/ex\/wide$/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: svg(1000, 400) }));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
     gags: [
-      { gagId: 9, slot: 1, description: "{NAME} lifts the forklift.", namedInImage: false, examples: { male: "/ex/tall", female: null, pet: null } },
-      { gagId: 10, slot: 2, description: "{NAME} lifts the warehouse.", namedInImage: false, examples: { male: "/ex/wide", female: null, pet: null } },
+      { gagId: 9, slot: 1, description: "{NAME} lifts the forklift.", examples: { male: "/ex/tall", female: null, pet: null } },
+      { gagId: 10, slot: 2, description: "{NAME} lifts the warehouse.", examples: { male: "/ex/wide", female: null, pet: null } },
     ],
     choice: true, credits: 3, nextIsFree: false,
   }));
@@ -208,4 +208,45 @@ test("Fact Visual Interpretations show each example image whole, whatever its sh
     }));
     expect(Math.abs(shown - natural) / natural).toBeLessThan(0.03);
   }
+});
+
+test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a new friend's photo and the confirmation, carried into the meme", async ({ page }) => {
+  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  const { commands, finish } = await stubOverhypes(page);
+  // Registered after the shared stubs, so these answer first: the friend's photo shows a person.
+  const uploads: string[] = [];
+  await page.route(/\/api\/storage\/upload-meme/, (r) => {
+    uploads.push(r.request().url());
+    return json(r, { objectPath: "/objects/uploads/friend.jpg", width: 800, height: 800, isLowRes: false, fileSizeBytes: 1 });
+  });
+  await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/friend.jpg", subjectCheck: { state: "checked", subject: "person" } }));
+  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, {
+    ...overhypePage(true), factText: "Mary Jane out-lifted the forklift.", drawnAs: { name: "Mary Jane", pronouns: "she/her" },
+  }));
+
+  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await expect(page.getByText("Who are we Overhyping?")).toBeVisible();
+  await expect(page.getByTestId("ai-picture-who-me")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText(/A photo of you or your pet/)).toHaveCount(0);
+  await page.getByTestId("ai-picture-who-someone").click();
+  await expect(page.getByText("What name and pronoun should we use?")).toBeVisible();
+  await page.getByTestId("ai-picture-someone-name").fill("Mary Jane");
+  await page.getByTestId("ai-picture-someone-pronouns").selectOption("she/her");
+  await expect(page.getByTestId("ai-picture-fact")).toHaveText("Mary Jane out-lifted the forklift.");
+  await page.getByTestId("ai-picture-friend-input").setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: PIXEL });
+  await expect(page.getByTestId("ai-picture-consent")).toContainText("I have their permission, and they're 18 or older.");
+  expect(uploads.some((u) => u.includes("purpose=friend"))).toBe(true);
+  await expect(page.getByTestId("ai-picture-confirm")).toBeDisabled();
+  await page.getByTestId("ai-picture-consent-box").check();
+  await page.getByTestId("ai-picture-confirm").click();
+  await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
+  finish();
+
+  await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
+  expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person" } });
+  await expect(page.getByTestId("made-with-ai")).toBeVisible();
+  await page.getByTestId("overhype-turn-into-meme").click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect.poll(async () => (await wizardDraft(page))["name"]).toBe("Mary Jane");
 });

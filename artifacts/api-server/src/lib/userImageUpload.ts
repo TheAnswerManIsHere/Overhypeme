@@ -18,6 +18,7 @@ import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { finishAndStore } from "./provenance/records";
 import { requestSubjectCheck } from "./photoSubjectCheck";
+import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
 
 /**
  * Unified user-image upload pipeline.
@@ -61,6 +62,12 @@ export type UploadVariant = "meme" | "avatar";
 
 export interface ProcessAndStoreUploadOptions {
   variant: UploadVariant;
+  /**
+   * 'friend' for a photo of someone else, uploaded for one Overhype (plan
+   * PLAN_OVERHYPE_WHO.md): recorded with its 24-hour deadline, never listed,
+   * and cleaned up once it closes.
+   */
+  purpose?: "friend";
 }
 
 export interface UploadImageMetadata {
@@ -296,19 +303,22 @@ async function persistUploadMetadata(
   userId: string,
   arachnid: ArachnidScanColumns | undefined,
   isNsfw: boolean,
+  purpose: "friend" | undefined,
 ): Promise<void> {
   await db.execute(sql`
     INSERT INTO upload_image_metadata (
       object_path, width, height, is_low_res, file_size_bytes, user_id,
       arachnid_classification, arachnid_match_type, arachnid_sha1_base32,
-      arachnid_sha256_hex, arachnid_scanned_at, is_nsfw
+      arachnid_sha256_hex, arachnid_scanned_at, is_nsfw, purpose, friend_deadline
     )
     VALUES (
       ${objectPath}, ${meta.width}, ${meta.height}, ${meta.isLowRes}, ${meta.fileSizeBytes}, ${userId},
       ${arachnid?.arachnidClassification ?? null}, ${arachnid?.arachnidMatchType ?? null},
       ${arachnid?.arachnidSha1Base32 ?? null}, ${arachnid?.arachnidSha256Hex ?? null},
       ${arachnid ? sql`now()` : sql`NULL`},
-      ${isNsfw}
+      ${isNsfw},
+      ${purpose ?? null},
+      ${purpose === "friend" ? sql`now() + ${FRIEND_PHOTO_OPEN_FOR}::interval` : sql`NULL`}
     )
     ON CONFLICT (object_path) DO NOTHING
   `);
@@ -394,7 +404,7 @@ export async function processAndStoreUserUpload(
       snapshot: { variant: options.variant, declaredContentType: normalizedContentType },
     });
 
-    await persistUploadMetadata(objectPath, probed, req.user.id, layer1.arachnid, layer2.isNsfw);
+    await persistUploadMetadata(objectPath, probed, req.user.id, layer1.arachnid, layer2.isNsfw, options.purpose);
     // Every photo the picker can offer gets its subject check now, in the
     // background: the upload never waits for it (plan PLAN_PHASE7_OVERHYPES.md §1).
     void requestSubjectCheck(objectPath, req.user.id);

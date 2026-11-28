@@ -119,7 +119,15 @@ export interface BuildImagePromptAttemptArgs {
    * credit spend commit together, under a lock on the account, or not at all
    * (plan PLAN_PHASE7_IMAGE_OFFERING.md §2). Requires `userId`.
    */
-  memberPicture?: { requestId: string; fingerprint: string; maxInProgress: number; caption?: { name: string; pronouns: string | null; chosen?: true } | null; isPublic?: boolean | null };
+  memberPicture?: {
+    requestId: string; fingerprint: string; maxInProgress: number;
+    caption?: { name: string; pronouns: string | null; chosen?: true } | null; isPublic?: boolean | null;
+    /** Who is drawn, in full (plan PLAN_OVERHYPE_WHO.md, C2). */
+    subject?: { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null } | null;
+    /** The Someone Else attestation, and the friend's photo it draws from (C1, C3). */
+    consent?: { wording: "person" | "pet"; at: string } | null;
+    friendUpload?: string | null;
+  };
 }
 
 /** The render's two queues. */
@@ -259,6 +267,9 @@ export async function buildAndEnqueueImagePromptAttempt(
       memberRequestFingerprint: member?.fingerprint ?? null,
       memberCaption: member?.caption ?? null,
       memberIsPublic: member?.isPublic ?? null,
+      memberSubject: member?.subject ?? null,
+      memberConsent: member?.consent ?? null,
+      memberFriendUpload: member?.friendUpload ?? null,
     })
     .returning({ id: imagePromptAttemptsTable.id });
 
