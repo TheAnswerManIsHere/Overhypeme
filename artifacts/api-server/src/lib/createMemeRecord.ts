@@ -334,7 +334,7 @@ export async function createMemeRecord(
   } catch (err) {
     if (err instanceof MemeRenderError) {
       logger.warn({ err: err.cause, userId }, "[createMemeRecord] could not render the meme from its photo");
-      throw new CreateMemeError(422, { error: "render_failed", message: "That photo could not be used for a meme." });
+      throw new CreateMemeError(422, { error: "render_failed", message: "This picture couldn't be made into a meme. Try another photo or Overhype." });
     }
     logger.error({ err, slug }, "[createMemeRecord] could not record the baked meme");
     throw new CreateMemeError(503, { error: "storage_unavailable", message: "The meme could not be saved. Try again." });

@@ -1,4 +1,5 @@
-import { createCanvas, loadImage, GlobalFonts, type Canvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage, GlobalFonts, type Canvas, type Image } from "@napi-rs/canvas";
+import sharp from "sharp";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -264,6 +265,33 @@ export function captionPlainText(caption: MemeCaption): string {
  * provenance layer passes it (lib/provenance/meme.ts), never a caller that
  * would then send the picture without its record.
  */
+/**
+ * Decodes a meme's background. The canvas decoder's answer is used whenever it
+ * succeeds, so a photo it reads is drawn exactly as before. Some valid images
+ * it refuses: an Overhype drawn by GPT Image carries a C2PA `caBX` manifest
+ * that makes it fail with "Invalid SVG image" though sharp reads the file
+ * (#1357). A refused file is decoded by sharp and re-encoded as a plain PNG of
+ * the same pixels, which the canvas decoder then reads. Bytes sharp cannot read
+ * either fail with the decoder's own error.
+ */
+export async function loadBackgroundImage(
+  data: string | Buffer,
+  decode: (data: string | Buffer) => Promise<Image> = loadImage,
+): Promise<Image> {
+  try {
+    return await decode(data);
+  } catch (err) {
+    if (!Buffer.isBuffer(data)) throw err;
+    let plain: Buffer;
+    try {
+      plain = await sharp(data).png().toBuffer();
+    } catch {
+      throw err;
+    }
+    return decode(plain);
+  }
+}
+
 export async function generateMemeBuffer(
   background: BackgroundSource,
   factText: string,
@@ -275,7 +303,7 @@ export async function generateMemeBuffer(
 ): Promise<Buffer> {
   ensureFontsRegistered();
   const { w: logicalW, h: logicalH } = MEME_CANVAS_DIMS[aspectRatio];
-  const img = await loadImage(background.imageData);
+  const img = await loadBackgroundImage(background.imageData);
   const framingOffset = framingTransform
     ? { x: Number(framingTransform.offsetX ?? 0), y: Number(framingTransform.offsetY ?? 0) }
     : null;

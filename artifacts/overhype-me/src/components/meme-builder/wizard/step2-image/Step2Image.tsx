@@ -18,6 +18,7 @@ import { AdjustTextSheet } from "./AdjustTextSheet";
 import { useCaptionLayout } from "../../captionLayout";
 import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
+import { saveErrorText } from "../util/saveErrorText";
 import { buildSaveMemePayload } from "../util/saveMemePayload";
 import { captionFontOf } from "../../captionFont";
 import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
@@ -236,8 +237,8 @@ export function Step2Image({
           onRequestSignup({});
           return;
         }
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.error ?? `HTTP ${res.status}`);
+        const errBody: unknown = await res.json().catch(() => null);
+        throw new Error(saveErrorText(errBody, res.status));
       }
       const body = (await res.json()) as SaveMemeResponse;
       track("meme_made");
