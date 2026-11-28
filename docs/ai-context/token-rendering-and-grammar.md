@@ -156,11 +156,15 @@ canonical grammar-only cleanup, run in this exact order:
    a model that ignores the prompt's capitalization rule ships "his pin…" or
    "What is He…" into every preview. Name tokens are untouched.
 
-   **Gag text uses it too, at compile time only.** Gag scenes and bubbles never
-   pass this sequence at write (the moderator's text is stored as written),
-   so the image compiler (`compileDirect`'s `renderIdentityTokens`) normalizes
-   a pronoun token's case before filling the tokens. A bubble written
-   `What {is|are} {Subj} listening to?` is drawn "What is he listening to?".
+   **Gag text uses it at compile time as well.** Generator-written gag text
+   and the admin gag-field tokenize pass `postProcessTokenizedTemplate` at
+   write, but a gag stored before this rule, or edited by hand after its
+   tokenize step, reaches the compiler as written. So the image compiler
+   (`compileDirect`'s `renderIdentityTokens`) normalizes a pronoun token's case
+   before filling the tokens, without rewriting the stored text. A bubble
+   written `What {is|are} {Subj} listening to?` is drawn "What is he
+   listening to?". The rule's lead is a lookbehind, so a run of adjacent
+   tokens (`Give {Obj} {Poss} hat.`) is lowered in one call.
 
 The tokenizer prompt also keeps a **possessive name as the name**: "David's
 pin…" is `{NAME_POSSESSIVE} pin…`, never `{Poss} pin…`. A pronoun token is

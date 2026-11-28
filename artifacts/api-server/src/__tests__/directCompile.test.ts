@@ -46,6 +46,11 @@ describe("compileDirect: a pronoun token's case follows the sentence (#1358)", (
     assert.ok(bubbleOf("What {is|are} {Subj} listening to?", "they/them").includes("What are they listening to?"));
   });
 
+  it("two adjacent mid-sentence tokens both draw lower-case", () => {
+    assert.ok(bubbleOf("Should we tell {Obj} {Subj} {is|are} on mute?", "he/him").includes("Should we tell him he is on mute?"));
+    assert.ok(bubbleOf("Give {Obj} {Poss} hat.", "she/her").includes("Give her her hat."));
+  });
+
   it("a token starting the bubble's sentence stays capitalized", () => {
     assert.ok(bubbleOf("{Subj} heard that!", "she/her").includes("She heard that!"));
     assert.ok(bubbleOf("Wow. {SUBJ} heard that!", "she/her").includes("Wow. She heard that!"));

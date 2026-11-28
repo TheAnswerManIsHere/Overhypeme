@@ -503,6 +503,20 @@ describe("lowercaseMidSentencePronounTokens (#1358)", () => {
     const once = lowercaseMidSentencePronounTokens("Is {Subj} ok? Ask {Obj}.");
     assert.equal(lowercaseMidSentencePronounTokens(once), once);
   });
+
+  it("lowercases every token in a run of adjacent ones, in one call (round 1, finding 4729080453)", () => {
+    assert.equal(lowercaseMidSentencePronounTokens("Give {Obj} {Poss} hat."), "Give {OBJ} {POSS} hat.");
+    assert.equal(lowercaseMidSentencePronounTokens("I told {Obj} {Subj} {was|were} late."), "I told {OBJ} {SUBJ} {was|were} late.");
+    assert.equal(lowercaseMidSentencePronounTokens("Ask {Obj} {Refl} {Poss} {Poss_Pro} now."), "Ask {OBJ} {REFL} {POSS} {POSS_PRO} now.");
+    for (const t of ["Give {Obj} {Poss} hat.", "I told {Obj} {Subj} {was|were} late.", "Ask {Obj} {Refl} {Poss} {Poss_Pro} now."]) {
+      const once = lowercaseMidSentencePronounTokens(t);
+      assert.equal(lowercaseMidSentencePronounTokens(once), once);
+      assert.equal(normalizePronounTokenCase(normalizePronounTokenCase(t)), normalizePronounTokenCase(t));
+      assert.equal(applyDeterministicGrammar(applyDeterministicGrammar(t)), applyDeterministicGrammar(t));
+    }
+    // A sentence-initial token before the run keeps its capital.
+    assert.equal(normalizePronounTokenCase("{Subj} told {Obj} {Subj} {was|were} late."), "{Subj} told {OBJ} {SUBJ} {was|were} late.");
+  });
 });
 
 describe("normalizePronounTokenCase (#1358)", () => {

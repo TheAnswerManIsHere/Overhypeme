@@ -47,8 +47,10 @@ const MAX_PROMPT_CHARS = 10150;
  * identity this render draws — a template token must NEVER reach the image
  * engine. No-op when no subject is supplied. A pronoun token's case follows
  * its place in the sentence first, so a gag written "What {is|are} {Subj}
- * listening to?" draws "What is he listening to?" (#1358). Gag text never
- * passes the fact grammar, and the moderator's stored text is left as written.
+ * listening to?" draws "What is he listening to?" (#1358). Generator-written
+ * gag text passes the tokenizer's grammar at write, but a gag stored before
+ * that rule, or edited by hand afterwards, reaches here as written; the stored
+ * text itself is never rewritten.
  */
 function renderIdentityTokens(text: string, subject?: { name: string; pronouns: string | null }): string {
   if (!subject || !text) return text;
