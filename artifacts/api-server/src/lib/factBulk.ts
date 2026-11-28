@@ -72,11 +72,23 @@ export const FACT_BULK_QUEUE = "fact_bulk";
  */
 export const TAXONOMY_RUN_WORST_CASE_USD = 0.10;
 
+/**
+ * What Start accepted for one fact, from the same read that produced the cost
+ * the admin accepted: the reason it was left out, or (a redraw) the gag kinds
+ * counted. A job does at most this, narrowed by what is still needed when it
+ * runs, so a run never does paid work it was not priced for (PR #1364 round 1).
+ */
+interface AcceptedScope {
+  skip?: FactBulkSkipReason;
+  targets?: Array<{ gagId: number; kind: GagExampleKind }>;
+}
+
 interface BulkJobPayload {
   batchId: string;
   action: FactBulkAction;
   factId: number;
   adminId: string;
+  accepted: AcceptedScope;
 }
 
 interface BulkJobResult {
@@ -166,14 +178,13 @@ export async function pictureWorstCaseUsd(): Promise<number> {
 
 const roundUsd = (usd: number): number => Math.round(usd * 100) / 100;
 
-/** What the action would do over these facts and the most it could cost. Reads only. */
-export async function estimateBulkAction(action: FactBulkAction, factIds: readonly number[]): Promise<FactBulkEstimate> {
-  const ids = [...new Set(factIds)];
+/** One read of what the action would do: the estimate, and the per-fact scope it was worked out from. */
+async function planBulkAction(action: FactBulkAction, ids: readonly number[]): Promise<{ estimate: FactBulkEstimate; skip: Map<number, FactBulkSkipReason>; targets: RedrawTarget[] }> {
   const { skip, targets } = await eligibility(action, ids);
   const eligible = ids.length - skip.size;
   const paidCalls = action === "rerun_taxonomy" ? eligible : targets.length;
   const each = action === "rerun_taxonomy" ? TAXONOMY_RUN_WORST_CASE_USD : (paidCalls ? await pictureWorstCaseUsd() : 0);
-  return {
+  const estimate: FactBulkEstimate = {
     action,
     selected: ids.length,
     eligible,
@@ -181,10 +192,18 @@ export async function estimateBulkAction(action: FactBulkAction, factIds: readon
     paidCalls,
     worstCaseUsd: roundUsd(paidCalls * each),
   };
+  return { estimate, skip, targets };
+}
+
+/** What the action would do over these facts and the most it could cost. Reads only. */
+export async function estimateBulkAction(action: FactBulkAction, factIds: readonly number[]): Promise<FactBulkEstimate> {
+  return (await planBulkAction(action, [...new Set(factIds)])).estimate;
 }
 
 export type StartBulkResult =
   | { kind: "started"; batchId: string; queued: number; alreadyQueued: number[]; estimate: FactBulkEstimate }
+  /** Every fact is still queued or running in an earlier run of the action: no run was made. */
+  | { kind: "nothing_new"; alreadyQueued: number[]; estimate: FactBulkEstimate }
   | { kind: "cost_changed"; estimate: FactBulkEstimate }
   | { kind: "too_many" };
 
@@ -193,7 +212,9 @@ export type StartBulkResult =
  * them. Refused when the cost, worked out again now, exceeds what the admin
  * accepted: the selection's work can grow between the estimate and the click.
  * A fact whose job from an earlier run of the same action is still queued or
- * running stays with that run (`alreadyQueued`), so nothing is done twice.
+ * running stays with that run (`alreadyQueued`), so nothing is done twice;
+ * when that is every fact, no run is made and none is named (`nothing_new`).
+ * Each job carries the scope this one read accepted (`AcceptedScope`).
  */
 export async function startBulkAction(
   action: FactBulkAction,
@@ -203,18 +224,23 @@ export async function startBulkAction(
 ): Promise<StartBulkResult> {
   const ids = [...new Set(factIds)];
   if (ids.length === 0 || ids.length > FACT_BULK_MAX_FACTS) return { kind: "too_many" };
-  const estimate = await estimateBulkAction(action, ids);
+  const { estimate, skip, targets } = await planBulkAction(action, ids);
   if (estimate.worstCaseUsd > acceptedUsd + 1e-9) return { kind: "cost_changed", estimate };
   const batchId = randomUUID();
   let queued = 0;
   const alreadyQueued: number[] = [];
   for (const factId of ids) {
-    const payload: BulkJobPayload = { batchId, action, factId, adminId };
+    const reason = skip.get(factId);
+    const accepted: AcceptedScope = reason ? { skip: reason }
+      : action === "redraw_examples" ? { targets: targets.filter((t) => t.factId === factId).map(({ gagId, kind }) => ({ gagId, kind })) }
+      : {};
+    const payload: BulkJobPayload = { batchId, action, factId, adminId, accepted };
     // One attempt: a run's cost is stated for one try of each fact; a failure
     // shows as failed and is run again by choice.
     const r = await enqueueJob({ queue: FACT_BULK_QUEUE, payload: payload as never, dedupeKey: `fact-bulk:${action}:${factId}`, maxAttempts: 1 });
     if (r.inserted) queued++; else alreadyQueued.push(factId);
   }
+  if (queued === 0) return { kind: "nothing_new", alreadyQueued, estimate };
   logger.info({ batchId, action, queued, alreadyQueued: alreadyQueued.length, worstCaseUsd: estimate.worstCaseUsd }, "[fact-bulk] run started");
   return { kind: "started", batchId, queued, alreadyQueued, estimate };
 }
@@ -282,6 +308,7 @@ export function __setBulkClassifierForTest(fn: typeof enrichFact | null): void {
 const skipped = (reason: FactBulkSkipReason): HandlerResult => ({ ok: true, result: { skipped: reason } satisfies BulkJobResult });
 
 async function runTaxonomyJob(p: BulkJobPayload): Promise<HandlerResult> {
+  if (p.accepted.skip) return skipped(p.accepted.skip);
   const { skip } = await eligibility("rerun_taxonomy", [p.factId]);
   const reason = skip.get(p.factId);
   if (reason) return skipped(reason);
@@ -291,11 +318,17 @@ async function runTaxonomyJob(p: BulkJobPayload): Promise<HandlerResult> {
 }
 
 async function runRedrawJob(p: BulkJobPayload): Promise<HandlerResult> {
+  if (p.accepted.skip) return skipped(p.accepted.skip);
   const { skip, targets } = await eligibility("redraw_examples", [p.factId]);
   const reason = skip.get(p.factId);
   if (reason) return skipped(reason);
+  // Only what Start counted, and of that only what is still needed now.
+  const acceptedKinds = new Set((p.accepted.targets ?? []).map((t) => `${t.gagId}:${t.kind}`));
   const byGag = new Map<number, GagExampleKind[]>();
-  for (const t of targets) byGag.set(t.gagId, [...(byGag.get(t.gagId) ?? []), t.kind]);
+  for (const t of targets) {
+    if (acceptedKinds.has(`${t.gagId}:${t.kind}`)) byGag.set(t.gagId, [...(byGag.get(t.gagId) ?? []), t.kind]);
+  }
+  if (byGag.size === 0) return skipped("nothing_to_redraw");
   let renders = 0;
   const errors: string[] = [];
   for (const [gagId, kinds] of byGag) {
@@ -319,6 +352,12 @@ export const factBulkJobHandler: JobHandler = {
     const p = payload as Partial<BulkJobPayload>;
     if (typeof p.factId !== "number" || typeof p.batchId !== "string" || typeof p.adminId !== "string") {
       return terminalFailure("BAD_PAYLOAD", "fact_bulk payload is missing its fact, run or admin");
+    }
+    // No fallback for a job without the accepted scope: working the scope out
+    // again here is the gap the scope closes (startBulkAction is the only producer).
+    const a = p.accepted;
+    if (!a || typeof a !== "object" || (p.action === "redraw_examples" && !a.skip && !Array.isArray(a.targets))) {
+      return terminalFailure("BAD_PAYLOAD", "fact_bulk payload is missing the scope its run accepted");
     }
     if (p.action === "rerun_taxonomy") return runTaxonomyJob(p as BulkJobPayload);
     if (p.action === "redraw_examples") return runRedrawJob(p as BulkJobPayload);

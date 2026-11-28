@@ -931,6 +931,10 @@ router.post("/admin/facts/bulk", requireAdmin, async (req: AuthenticatedRequest,
     case "cost_changed":
       res.status(409).json({ error: "The cost went up since it was shown. Check the new figure and start again.", code: "COST_CHANGED", estimate: result.estimate });
       return;
+    case "nothing_new":
+      // Every fact is still in an earlier run: no run is made, and none is named.
+      res.status(200).json({ batchId: null, queued: 0, alreadyQueued: result.alreadyQueued, estimate: result.estimate });
+      return;
     case "started":
       res.status(202).json({ batchId: result.batchId, queued: result.queued, alreadyQueued: result.alreadyQueued, estimate: result.estimate });
   }

@@ -285,15 +285,64 @@ describe("bulk actions on the Facts page (3D)", () => {
       "the stale published render is not reused; a current one of the same content is, and costs nothing");
   });
 
-  it("a fact still queued by an earlier run of the action stays with that run", async () => {
+  it("a fact still queued by an earlier run of the action stays with that run; all of them, and no run is named", async () => {
     const f = await liveFact();
+    const g = await liveFact();
     const first = await start("rerun_taxonomy", [f.factId], TAXONOMY_RUN_WORST_CASE_USD);
     assert.equal(first.status, 202);
-    const second = await start("rerun_taxonomy", [f.factId], TAXONOMY_RUN_WORST_CASE_USD);
-    assert.equal(second.status, 202);
-    assert.equal(second.body.queued, 0);
-    assert.deepEqual(second.body.alreadyQueued, [f.factId]);
+    const again = await start("rerun_taxonomy", [f.factId], TAXONOMY_RUN_WORST_CASE_USD);
+    assert.equal(again.status, 200, "nothing new was started");
+    assert.equal(again.body.batchId, null, "no run is named, so the page follows none");
+    assert.equal(again.body.queued, 0);
+    assert.deepEqual(again.body.alreadyQueued, [f.factId]);
+    const mixed = await start("rerun_taxonomy", [f.factId, g.factId], 2 * TAXONOMY_RUN_WORST_CASE_USD);
+    assert.equal(mixed.status, 202);
+    assert.deepEqual(mixed.body.alreadyQueued, [f.factId]);
+    assert.deepEqual((await bulkRunStatus(mixed.body.batchId))!.items.map((i) => i.factId), [g.factId], "the new run holds only the newly queued fact");
     await runBatch(first.body.batchId);
+    await runBatch(mixed.body.batchId);
+  });
+
+  describe("a job does at most what Start accepted", () => {
+    it("a fact left out at Start stays left out when it is reactivated before its job runs", async () => {
+      const f = await liveFact();
+      await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, f.factId));
+      let calls = 0;
+      __setBulkClassifierForTest(async () => { calls++; return buildPlaceholderFactEnrichment() as never; });
+      const taxonomy = await start("rerun_taxonomy", [f.factId], 0);
+      const redraw = await start("redraw_examples", [f.factId], 0);
+      await db.update(factsTable).set({ isActive: true }).where(eq(factsTable.id, f.factId));
+      await runBatch(taxonomy.body.batchId);
+      await runBatch(redraw.body.batchId);
+      assert.equal(calls, 0, "no taxonomy call");
+      assert.deepEqual((await bulkRunStatus(taxonomy.body.batchId))!.items[0], { factId: f.factId, state: "skipped", reason: "deactivated", error: null });
+      assert.deepEqual((await bulkRunStatus(redraw.body.batchId))!.items[0], { factId: f.factId, state: "skipped", reason: "deactivated", error: null });
+      const drawn = await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.reviewRenderBatchId, redraw.body.batchId));
+      assert.equal(drawn.length, 0, "no render");
+    });
+
+    it("a redraw that gains a stale kind after Start draws only the kinds Start counted", async () => {
+      const f = await liveFact();
+      await publishSet(f.factId, f.gagId, "female");
+      const est = await request(app).post("/api/admin/facts/bulk/estimate").send({ action: "redraw_examples", factIds: [f.factId] });
+      assert.equal(est.body.paidCalls, 1, "only the stale female is counted");
+      const started = await start("redraw_examples", [f.factId], est.body.worstCaseUsd);
+      // After Start, the male example goes stale too (an older engine's picture takes its place).
+      const old = await render(f.factId, f.gagId, "male", "nano-banana-2-edit");
+      await db.update(factGagExamplesTable).set({ attemptId: old })
+        .where(and(eq(factGagExamplesTable.gagId, f.gagId), eq(factGagExamplesTable.subjectKind, "male"), eq(factGagExamplesTable.stage, "approved")));
+      assert.equal((await redrawTargets([f.factId])).length, 2, "two kinds are stale now");
+      await runBatch(started.body.batchId);
+      const drawn = await db.select({ key: imagePromptAttemptsTable.reviewRenderScenarioKey })
+        .from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.reviewRenderBatchId, started.body.batchId));
+      assert.deepEqual(drawn.map((d) => d.key), [SCENARIO_FOR_KIND.female], "the male stays under needs attention for a run priced on its own");
+    });
+
+    it("a job without the scope its run accepted fails rather than working it out again", async () => {
+      const result = await factBulkJobHandler.run({ batchId: randomUUID(), action: "redraw_examples", factId: 1, adminId }, {} as never);
+      assert.equal(result.ok, false);
+      assert.equal((result as { code?: string }).code, "BAD_PAYLOAD");
+    });
   });
 
   it("a taxonomy re-run stores the new taxonomy and records who asked; a failed one reads as failed", async () => {

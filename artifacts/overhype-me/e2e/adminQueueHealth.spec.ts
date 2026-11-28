@@ -32,6 +32,7 @@ const REGISTERED_QUEUES = [
   "comparison_render",
   "email",
   "enrichment",
+  "fact_bulk",
   "fact_reading",
   "fact_visual_concepts",
   "gag_fold",

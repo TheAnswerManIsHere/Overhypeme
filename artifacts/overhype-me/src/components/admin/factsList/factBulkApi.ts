@@ -54,6 +54,8 @@ export async function estimateBulk(action: FactBulkAction, factIds: number[]): P
 
 export type StartBulkAnswer =
   | { kind: "started"; batchId: string; alreadyQueued: number[] }
+  /** Every fact is still in an earlier run of the action: no new run, nothing to follow. */
+  | { kind: "nothing_new"; alreadyQueued: number[] }
   | { kind: "cost_changed"; estimate: FactBulkEstimate; message: string };
 
 export async function startBulk(action: FactBulkAction, factIds: number[], acceptedUsd: number): Promise<StartBulkAnswer> {
@@ -65,7 +67,8 @@ export async function startBulk(action: FactBulkAction, factIds: number[], accep
     const body = (await r.json().catch(() => ({}))) as { code?: string; estimate?: FactBulkEstimate; error?: string };
     if (body.code === "COST_CHANGED" && body.estimate) return { kind: "cost_changed", estimate: body.estimate, message: body.error ?? "The cost went up." };
   }
-  const data = await readJson<{ batchId: string; alreadyQueued: number[] }>(r, "start the run");
+  const data = await readJson<{ batchId: string | null; alreadyQueued: number[] }>(r, "start the run");
+  if (!data.batchId) return { kind: "nothing_new", alreadyQueued: data.alreadyQueued ?? [] };
   return { kind: "started", batchId: data.batchId, alreadyQueued: data.alreadyQueued ?? [] };
 }
 

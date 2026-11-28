@@ -49,6 +49,16 @@ describe("BulkBar", () => {
     expect(onStarted).not.toHaveBeenCalled();
   });
 
+  it("a start every fact of which is still in an earlier run names no run", async () => {
+    stubFetch((url) => url.endsWith("/estimate") ? { body: EST } : { status: 200, body: { batchId: null, queued: 0, alreadyQueued: [1, 2, 3] } });
+    const onStarted = vi.fn();
+    render(<BulkBar selected={[1, 2, 3]} onClear={vi.fn()} onStarted={onStarted} />);
+    fireEvent.click(screen.getByTestId("bulk-action-rerun_taxonomy"));
+    await screen.findByTestId("bulk-cost");
+    fireEvent.click(screen.getByTestId("bulk-start"));
+    await waitFor(() => expect(onStarted).toHaveBeenCalledWith(null, [1, 2, 3]));
+  });
+
   it("with nothing to do, Start is held", async () => {
     stubFetch(() => ({ body: { ...EST, action: "redraw_examples", eligible: 0, paidCalls: 0, worstCaseUsd: 0, skipped: [{ factId: 1, reason: "nothing_to_redraw" }] } }));
     render(<BulkBar selected={[1]} onClear={vi.fn()} onStarted={vi.fn()} />);

@@ -30,7 +30,8 @@ export function BulkBar({
 }: {
   selected: number[];
   onClear: () => void;
-  onStarted: (batchId: string, alreadyQueued: number[]) => void;
+  /** A run started (its id), or none was needed because every fact is still in an earlier run (null). */
+  onStarted: (batchId: string | null, alreadyQueued: number[]) => void;
 }) {
   const [action, setAction] = useState<FactBulkAction | null>(null);
   const [estimate, setEstimate] = useState<FactBulkEstimate | null>(null);
@@ -53,7 +54,7 @@ export function BulkBar({
     try {
       const answer = await startBulk(action, selected, estimate.worstCaseUsd);
       if (answer.kind === "cost_changed") { setEstimate(answer.estimate); setNote(answer.message); return; }
-      onStarted(answer.batchId, answer.alreadyQueued);
+      onStarted(answer.kind === "started" ? answer.batchId : null, answer.alreadyQueued);
       setAction(null); setEstimate(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start the run. Nothing was started.");

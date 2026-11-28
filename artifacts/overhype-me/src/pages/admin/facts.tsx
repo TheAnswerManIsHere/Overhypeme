@@ -183,6 +183,10 @@ export default function AdminFacts() {
     return idsCache.current.ids;
   }, [filterParams, refreshNonce]);
 
+  // The filter as it stands now, so an answer asked under an earlier one is dropped (PR #1364 round 1).
+  const currentFilter = useRef(filterParams);
+  currentFilter.current = filterParams;
+
   const reload = useCallback(() => setRefreshNonce((n) => n + 1), []);
   const closeSheet = useCallback(() => { setOpenFactId(null); setStepIds(null); setOpenTab("overview"); }, []);
 
@@ -191,8 +195,11 @@ export default function AdminFacts() {
     setOpenTab("overview");
     setOpenFactId(factId);
     setStepIds(null);
-    filterIds().then(({ ids }) => setStepIds(ids.includes(factId) ? ids : null)).catch(() => setStepIds(null));
-  }, [filterIds]);
+    const askedUnder = filterParams;
+    filterIds()
+      .then(({ ids }) => { if (currentFilter.current === askedUnder) setStepIds(ids.includes(factId) ? ids : null); })
+      .catch(() => { if (currentFilter.current === askedUnder) setStepIds(null); });
+  }, [filterIds, filterParams]);
 
   const stepIndex = openFactId != null && stepIds ? stepIds.indexOf(openFactId) : -1;
   const step = stepIds && stepIndex >= 0 ? {
@@ -225,20 +232,26 @@ export default function AdminFacts() {
   };
   const selectAllMatching = async () => {
     setSelectError("");
+    const askedUnder = filterParams;
     try {
       const { ids, truncated } = await filterIds();
+      if (currentFilter.current !== askedUnder) return; // the filter changed while it was asked
       setSelected(new Set(ids));
       if (truncated) setSelectError(`Only the newest ${ids.length} facts could be selected.`);
     } catch (e) {
+      if (currentFilter.current !== askedUnder) return;
       setSelectError(e instanceof Error ? e.message : "Could not select them.");
     }
   };
-  const onRunStarted = useCallback((batchId: string, alreadyQueued: number[]) => {
-    setStartedRun(batchId);
+  const onRunStarted = useCallback((batchId: string | null, alreadyQueued: number[]) => {
+    // No new run (every fact is still in an earlier one): keep following what is shown.
+    if (batchId) setStartedRun(batchId);
     setSelected(new Set());
-    setRunNote(alreadyQueued.length
-      ? `${alreadyQueued.length} of the facts were already queued by an earlier run, which carries on with them.`
-      : "");
+    setRunNote(!batchId
+      ? `All ${alreadyQueued.length} facts are already queued by an earlier run, which carries on with them. Nothing new was started.`
+      : alreadyQueued.length
+        ? `${alreadyQueued.length} of the facts were already queued by an earlier run, which carries on with them.`
+        : "");
   }, []);
 
   const totalPages = Math.ceil(total / LIMIT);
