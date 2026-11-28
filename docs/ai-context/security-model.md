@@ -227,7 +227,7 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   [`docs/retired/README.md`](../retired/README.md).)
 - **Overhype visibility is meme visibility** (plan
   `docs/plans/PLAN_PHASE7_OVERHYPES.md` §2; Q21: 2). One lookup and one rule,
-  `lib/overhypes.ts` (`loadOverhype`, `accessOf`, which calls `canViewMeme`):
+  `artifacts/api-server/src/lib/overhypes.ts` (`loadOverhype`, `accessOf`, which calls `canViewMeme`):
   a public Overhype is open to everyone; a live private one to its owner and
   admins, with `GET /overhypes/:slug` answering anyone else **403
   `{ private: true }`** and nothing more, and its image, share copy

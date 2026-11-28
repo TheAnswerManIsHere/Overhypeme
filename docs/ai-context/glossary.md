@@ -1,4 +1,4 @@
-The examples are the three subject-kind [render scenarios](#render-scenario); members are shown the male one ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).# Glossary
+# Glossary
 
 > Fast lookup for Overhype.me's product-specific terms — what each one means
 > here, with a pointer to the deep doc. When a term's meaning changes, fix it
@@ -376,8 +376,8 @@ styled ones are optional, and they
 are never offered as meme backgrounds or re-rendered across the catalogue.
 Decided 2026-10-06 as a **hard gate on going live**: a fact cannot be active
 without its required examples, and there is no "no-hero fallback". The
-examples are the three subject-kind [render scenarios](#render-scenario); which
-of them public pages show is #628 Phase 7's decision. Distinct from the home-page billboard
+examples are the three subject-kind [render scenarios](#render-scenario);
+members are shown the male one ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)). Distinct from the home-page billboard
 fact (`GET /api/facts/hero`), the one other live use of "hero". (The meme
 builder's example media, `hero_examples`, went in launch Phase 4.)
 → [launch-definition](./launch-definition.md)
