@@ -104,25 +104,32 @@ one picture it would send; and flags any picture that is broken (David,
 
 ## A friend's photo
 
-The design lets a user upload a friend's photo for an AI picture. It stays
-**switched off at launch until counsel answers**. When on:
+The Overhype Me page asks **"Who are we Overhyping?"** — Me, or **Someone
+Else**, whose photo the member uploads with their name and pronouns (David,
+2026-11-28; plan `PLAN_OVERHYPE_WHO.md`). It is built and works before launch,
+and stays **switched off at launch until counsel answers**. The rules it keeps:
 
-- The picture goes to the friend **privately first**; it becomes public only if
-  they agree, and they can remove it in one click without an account.
-- The uploader confirms permission each time, and warrants it in the terms.
-- Fixed gags only for friend pictures; no free-typed prompts.
-- Styled looks by default for friends.
-- Adults only; never a friend's picture in Overhype.me's own marketing.
-- No face recognition or stored face templates; source photos are deleted soon
-  after the picture is made.
-- A visible AI label and a fast takedown route.
-- United States only at first.
+- The uploader confirms permission each time — for a person, that they agreed
+  and are 18 or older; for a pet, that its owner agreed — and warrants it in
+  the Terms.
+- No face recognition or stored face templates; the friend's photo is used for
+  that Overhype only and deleted soon after (once it is ready, or 24 hours
+  after upload), and the engine's copy with it.
+- A visible "Made with AI" label on every Overhype, and a fast takedown route.
+- United States only at first: built with launch's geography work before the
+  feature is switched on (Q35: 1).
+- Never a friend's picture in Overhype.me's own marketing.
+
+Removed by David on 2026-11-28 (Q28): the friend seeing it privately first
+(*"That's impractical"*), fixed gags only, styled looks by default, and
+adults-only as a rule beyond the checkbox (*"That's not real protection of any
+kind"*). See `decisions.md`.
 
 A friend's **name** on a fact needs no such gate.
 
 Questions for counsel: whether sending a friend's photo to an image engine is
 biometric collection under Illinois, Texas or Washington law; whether the
-uploader's warranty plus the friend-approves-first flow is sufficient; what
+uploader's warranty is sufficient without a friend-approves-first flow; what
 changes for printed cards and merch; insurance.
 
 ## After launch, in order of intent

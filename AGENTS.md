@@ -134,6 +134,10 @@ effort keeping them private. Actual secrets and private customer data are
 still never public (David, 2026-10-12;
 [`decisions.md`](docs/ai-context/decisions.md)).
 
+Likewise until the seed, a legal page change ships as an editorial version
+that no account re-accepts, and no agent asks David whether accounts should
+re-accept (David, 2026-11-28; `decisions.md`).
+
 ## What the shared rules ask this repo
 
 Answered in [`docs/ai-context/overlay-declarations.md`](docs/ai-context/overlay-declarations.md)

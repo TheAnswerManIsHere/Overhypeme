@@ -113,8 +113,10 @@ fact has more than one available gag the user picks which one their AI picture
 uses** — launch Phase 7 builds that picker with the user AI-picture flow, and
 anything that draws without a picker uses the fact's default gag (David,
 2026-11-14).
-A friend's photo in an AI picture is designed for and switched off until
-counsel answers ([product strategy](./product-strategy.md#a-friends-photo)). Photo upload accepts PNG and HEIC; caption and split
+A friend's photo in an AI picture (Someone Else, `PLAN_OVERHYPE_WHO.md`) is
+built and working before launch, and **must be switched off for launch until
+counsel answers**, and limited to the United States before it is switched on
+(Q35: 1) ([product strategy](./product-strategy.md#a-friends-photo)). Photo upload accepts PNG and HEIC; caption and split
 caption; speech bubbles **finished** on the moderation side; style presets
 reviewed against the engines chosen by look; private memes read from the entitlement
 grid (#395 fixed); hearts respect visibility (#375 fixed); only a user's own
