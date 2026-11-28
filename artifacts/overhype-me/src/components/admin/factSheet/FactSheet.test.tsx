@@ -512,7 +512,7 @@ describe("FactSheet", () => {
     stub({ ...SHEET, isActive: false });
     open();
     expect(((await screen.findByTestId("delete-fact-button")) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("sheet-delete-held").textContent).toBe("Members have 5 memes, 1 AI picture and 3 comments on it, so it can't be deleted.");
+    expect(screen.getByTestId("sheet-delete-held").textContent).toBe("Members have 5 memes, 1 Overhype and 3 comments on it, so it can't be deleted.");
   });
 
   it("a comment not yet approved holds the delete: the sheet counts every comment, as the server does", async () => {

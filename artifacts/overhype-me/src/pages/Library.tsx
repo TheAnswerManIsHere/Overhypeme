@@ -52,6 +52,8 @@ interface AiImageItem {
   storagePath: string;
   imageType: string;
   createdAt: string;
+  /** An Overhype's own page slug; null for other image types. */
+  permalinkSlug?: string | null;
 }
 
 type DeletedItem =
@@ -166,7 +168,7 @@ export default function Library() {
     "my-uploads", `${BASE_URL}api/users/me/uploads`,
     (page) => page.uploads as UploadItem[], isAuthenticated && activeTab === "images",
   );
-  // The member's own AI pictures (launch Phase 7, increment 2), and the ones still drawing.
+  // The member's own Overhypes (launch Phase 7), and the ones still drawing.
   const memberPictures = usePagedList<AiImageItem>(
     "my-member-pictures", `${BASE_URL}api/users/me/ai-images?imageType=member_picture`,
     (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "images",
@@ -175,7 +177,7 @@ export default function Library() {
     queryKey: ["my-member-pictures-drawing"],
     queryFn: async () => {
       const res = await fetch(`${BASE_URL}api/member-pictures`, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to load your pictures");
+      if (!res.ok) throw new Error("Failed to load your Overhypes");
       return res.json();
     },
     enabled: isAuthenticated && activeTab === "images",
@@ -432,12 +434,13 @@ export default function Library() {
                       <ImageCard
                         key={img.id}
                         src={imgUrl}
-                        alt="Your AI picture"
+                        alt="Your Overhype"
                         isAuthProtected
                         aspectRatio="aspect-[3/4]"
+                        href={img.permalinkSlug ? `/o/${img.permalinkSlug}` : undefined}
                         actions={["delete", "openFull"]}
                         onDelete={() => deleteAiImage(img.id)}
-                        deleteConfirmMessage={`Delete this picture? It moves to Recently deleted, where you can restore it for ${windowDays} days. Its credit is not returned.`}
+                        deleteConfirmMessage={`Delete this Overhype? It moves to Recently deleted, where you can restore it for ${windowDays} days. Its credit is not returned.`}
                         footer={<AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />}
                       />
                     );

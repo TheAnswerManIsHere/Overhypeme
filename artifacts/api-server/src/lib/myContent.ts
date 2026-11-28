@@ -191,6 +191,8 @@ export interface AiImageRow {
   storagePath: string;
   imageType: string;
   createdAt: string;
+  /** An Overhype's own page slug (`/o/:slug`); null for every other image type. */
+  permalinkSlug: string | null;
 }
 
 /**
@@ -207,7 +209,7 @@ export async function listAiImagesPage(
   const rows = await db
     .select({
       id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
-      imageType: t.imageType, createdAt: t.createdAt,
+      imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug,
     })
     .from(t)
     .where(and(
