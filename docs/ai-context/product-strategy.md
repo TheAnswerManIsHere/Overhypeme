@@ -27,7 +27,8 @@ about a friend, sends it, and the friend arrives and makes one.
 - Your own uploaded photo behind a fact.
 - One AI picture per verified account, from the best engine.
 - Example pictures for every approved gag on every fact, showing its visual
-  gag: a male, a female and a pet one (2026-11-15, [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)).
+  gag: a male one, with female and pet ones optional and not shown to members
+  (2026-11-28, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 
 ## What is paid
 
@@ -95,9 +96,8 @@ one picture it would send; and flags any picture that is broken (David,
   more than one, the user picks. Built before launch at David's direction (Claude
   recommended after launch).
 - **Examples are stored per gag and per look.** Each approved gag requires
-  three unstyled examples, male, female and pet (David, 2026-11-15, amending
-  "only one unstyled example per approved gag";
-  [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)); styled examples are optional.
+  its unstyled **male** example; female and pet examples are optional
+  (2026-11-28, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), superseding the three required on 2026-11-15); styled examples are optional.
 - **One site-wide sample per style** shows what each style looks like.
 - Examples are not re-rendered across the catalogue and are not meme
   backgrounds.

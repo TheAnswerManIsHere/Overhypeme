@@ -168,7 +168,7 @@ describe("gag routes: every write is to the draft, from a review", () => {
     assert.equal(view.state, "new");
     assert.equal(view.availableToUsers, false);
     assert.equal(res.body.draftReady.ok, false);
-    assert.match(res.body.draftReady.reason, /Visual gag 1 needs male, female and pet renders approved/);
+    assert.match(res.body.draftReady.reason, /Visual gag 1 needs male render approved/);
     assert.equal((await gagRow(gagId)).approvedContent, null, "nothing is published");
     assert.equal(await jobsForGag(gagId), jobsBefore, "saving queues no render job (Issue #1282)");
     assert.equal(await attemptsFor(factId), attemptsBefore, "saving starts no render");

@@ -338,14 +338,30 @@ describe("the rules the database enforces at commit (7a)", () => {
     const e = err as { message?: string; cause?: { message?: string } };
     return re.test(`${e.message ?? ""} ${e.cause?.message ?? ""}`);
   };
-  const refused = refusedBy(/without its male, female and pet examples/);
+  const refused = refusedBy(/without its male example/);
 
-  it("refuses deleting an approved example", async () => {
+  it("refuses deleting an approved male example (0177: the one required kind)", async () => {
     const { gagId } = await completeGag();
     await assert.rejects(db.transaction(async (tx) => {
-      await tx.delete(factGagExamplesTable).where(and(eq(factGagExamplesTable.gagId, gagId), eq(factGagExamplesTable.subjectKind, "pet")));
+      await tx.delete(factGagExamplesTable).where(and(eq(factGagExamplesTable.gagId, gagId), eq(factGagExamplesTable.subjectKind, "male")));
     }), refused);
     assert.equal((await examples(gagId, "approved")).length, 3);
+  });
+
+  it("accepts removing the optional female and pet examples (0177)", async () => {
+    const { gagId } = await completeGag();
+    await db.transaction(async (tx) => {
+      await tx.delete(factGagExamplesTable).where(and(eq(factGagExamplesTable.gagId, gagId), inArray(factGagExamplesTable.subjectKind, ["female", "pet"])));
+    });
+    assert.deepEqual((await examples(gagId, "approved")).map((e) => e.subjectKind), ["male"]);
+  });
+
+  it("publishes a gag with only its male example approved (plan PLAN_PHASE7_OVERHYPES.md §3)", async () => {
+    const { factId, gagId } = await liveFact();
+    await approve(factId, gagId, await render(factId, gagId, A, "male"));
+    await db.transaction((tx) => publishDraft(tx, factId, adminId));
+    assert.equal((await gagRow(gagId)).approvedCarriedOver, false);
+    assert.deepEqual((await examples(gagId, "approved")).map((e) => e.subjectKind), ["male"]);
   });
 
   it("refuses moving an approved example out of the approved set", async () => {
@@ -353,7 +369,7 @@ describe("the rules the database enforces at commit (7a)", () => {
     await assert.rejects(db.transaction(async (tx) => {
       await tx.update(factGagExamplesTable).set({ stage: "pending" })
         .where(and(eq(factGagExamplesTable.gagId, gagId), eq(factGagExamplesTable.subjectKind, "male")));
-    }), refusedBy(/without its male, female and pet examples|pending examples without pending content/));
+    }), refusedBy(/without its male example|pending examples without pending content/));
   });
 
   it("refuses clearing the grandfathered marker before the set is complete", async () => {

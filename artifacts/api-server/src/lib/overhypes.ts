@@ -1,0 +1,91 @@
+/**
+ * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`canViewMeme`): public to everyone; a private one to its owner and admins. A deleted one, or one whose fact is not live, is not found. The one lookup the page, image, share-copy and preview routes share.
+ * @subsystem studio
+ */
+import type { Request } from "express";
+import { and, eq } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
+import { liveContent } from "./contentVisibility";
+import { canViewMeme } from "./memeVisibility";
+import { renderPersonalized } from "./renderCanonical";
+import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+
+export type OverhypeShape = "portrait" | "landscape" | "square";
+
+export interface OverhypeRecord {
+  id: number;
+  slug: string;
+  ownerId: string;
+  ownerName: string | null;
+  isPublic: boolean;
+  isLive: boolean;
+  factId: number;
+  factIsActive: boolean;
+  storagePath: string;
+  createdAt: Date;
+  shape: OverhypeShape;
+  /** The name and pronouns it was drawn with: its frozen prompt identity. Null when the attempt recorded none. */
+  drawnAs: { name: string; pronouns: string | null } | null;
+  /** The fact, rendered with the name it was drawn with (else its neutral text). */
+  factText: string;
+}
+
+function shapeOf(renderControls: unknown): OverhypeShape {
+  const a = (renderControls as { aspectRatio?: unknown } | null)?.aspectRatio;
+  return a === "landscape" || a === "square" || a === "portrait" ? a : "portrait";
+}
+
+function drawnAsOf(renderControls: unknown): OverhypeRecord["drawnAs"] {
+  const id = (renderControls as { promptIdentity?: { name?: unknown; pronouns?: unknown } } | null)?.promptIdentity;
+  if (!id || typeof id.name !== "string" || !id.name.trim()) return null;
+  return { name: id.name, pronouns: typeof id.pronouns === "string" ? id.pronouns : null };
+}
+
+/** The Overhype with this slug, whatever its state, or null when no member picture has it. */
+export async function loadOverhype(slug: string): Promise<OverhypeRecord | null> {
+  const a = userAiImagesTable;
+  const [row] = await db
+    .select({
+      id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a),
+      factId: a.factId, storagePath: a.storagePath, createdAt: a.createdAt,
+      factIsActive: factsTable.isActive, factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
+      renderControls: imagePromptAttemptsTable.renderControls,
+      ownerName: usersTable.displayName,
+    })
+    .from(a)
+    .innerJoin(factsTable, eq(factsTable.id, a.factId))
+    .leftJoin(imagePromptAttemptsTable, eq(imagePromptAttemptsTable.id, a.attemptId))
+    .leftJoin(usersTable, eq(usersTable.id, a.userId))
+    .where(and(eq(a.permalinkSlug, slug), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE)))
+    .limit(1);
+  if (!row || !row.slug) return null;
+  const drawnAs = drawnAsOf(row.renderControls);
+  const template = row.factTemplate ?? row.factCanonical ?? "";
+  return {
+    id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null,
+    isPublic: row.isPublic, isLive: row.isLive, factId: row.factId, factIsActive: row.factIsActive,
+    storagePath: row.storagePath, createdAt: row.createdAt, shape: shapeOf(row.renderControls), drawnAs,
+    factText: drawnAs && template ? renderPersonalized(template, drawnAs.name, drawnAs.pronouns) : (row.factCanonical ?? template),
+  };
+}
+
+/**
+ * What the caller may know of an Overhype:
+ *   - `viewable` — public, or private and the caller is its owner or an admin;
+ *   - `private`  — live and private, and the caller may not see it: only that it is private;
+ *   - `not_found` — missing, deleted, or its fact not live (to everyone, owner included).
+ */
+export type OverhypeAccess = { status: "viewable"; overhype: OverhypeRecord } | { status: "private" } | { status: "not_found" };
+
+export function accessOf(overhype: OverhypeRecord | null, req: Request): OverhypeAccess {
+  if (!overhype || !overhype.isLive || !overhype.factIsActive) return { status: "not_found" };
+  if (!canViewMeme({ isPublic: overhype.isPublic, createdById: overhype.ownerId }, req)) return { status: "private" };
+  return { status: "viewable", overhype };
+}
+
+/** The Overhype a route's `:slug` names, as the caller may know it. */
+export async function overhypeForRequest(slugParam: unknown, req: Request): Promise<OverhypeAccess> {
+  const slug = String(slugParam ?? "").trim();
+  return accessOf(slug ? await loadOverhype(slug) : null, req);
+}

@@ -18,6 +18,20 @@ export const ALLOWED_SIMPLE_TOKENS: ReadonlySet<string> = new Set([
 ]);
 
 const CONJUGATION_PAIR_RE = /^[^|]+\|[^|]+$/;
+
+/**
+ * True when `text` carries a personalisation token the grammar accepts: a
+ * name or pronoun token, or a conjugation pair (which reads by the pronouns).
+ * The Overhype page's "Name in the image" is shown exactly for a gag whose
+ * bubble text does (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §4).
+ */
+export function hasPersonalizationToken(text: string): boolean {
+  for (const m of text.matchAll(/\{([^{}]+)\}/g)) {
+    const inner = m[1]!;
+    if (ALLOWED_SIMPLE_TOKENS.has(inner) || CONJUGATION_PAIR_RE.test(inner)) return true;
+  }
+  return false;
+}
 // "n't" (or "n’t") joined directly after a pair, as in `{does|do}n't`: both
 // branches plus the ending are real words, so it is a legitimate join (the
 // build report on PR #1145 found the glued-suffix rules refused it).

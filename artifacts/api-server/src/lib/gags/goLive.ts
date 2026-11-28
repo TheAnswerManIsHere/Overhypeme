@@ -22,7 +22,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, factGagsTable, imagePromptAttemptsTable, type FactGag } from "@workspace/db";
-import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, joinWithAnd, type GagExampleKind } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, REQUIRED_GAG_EXAMPLE_KINDS, joinWithAnd, type GagExampleKind } from "@workspace/api-zod";
 import { examplesFor, loadExamples, type GagExamples } from "./examples";
 import { sameRenderedGag } from "./gagStore";
 import { missingDescriptionsForPublish } from "./descriptions";
@@ -96,7 +96,9 @@ export async function checkGoLive(factId: number, set: GagSet, executor: Executo
   for (const { gag, inSet } of members) {
     const missing: GagExampleKind[] = [];
     const outdated: GagExampleKind[] = [];
-    for (const kind of GAG_EXAMPLE_KINDS) {
+    // Only the required kinds hold a gag back (0177): an optional example,
+    // missing or drawn from an older version, is never shown to members.
+    for (const kind of REQUIRED_GAG_EXAMPLE_KINDS) {
       const ex = inSet.examples[kind];
       if (!ex) { missing.push(kind); continue; }
       const drew = snapshots.get(ex.attemptId);
@@ -121,7 +123,7 @@ export function describeGoLive(check: GoLiveCheck): string {
     if (g.needsDescription) words.push("needs its description reviewed");
     return `Visual gag ${g.slot} ${words.join(" and ")}.`;
   });
-  return parts.join(" ") || "Every visual gag needs its male, female and pet renders approved.";
+  return parts.join(" ") || "Every visual gag needs its male render approved.";
 }
 
 /** The go-live rule was not met. */

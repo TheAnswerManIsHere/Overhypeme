@@ -17,6 +17,7 @@ import { checkUploadRateLimit } from "./moderation/uploadRateLimit";
 import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from "./moderation/nsfwClassifier";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { finishAndStore } from "./provenance/records";
+import { requestSubjectCheck } from "./photoSubjectCheck";
 
 /**
  * Unified user-image upload pipeline.
@@ -394,6 +395,9 @@ export async function processAndStoreUserUpload(
     });
 
     await persistUploadMetadata(objectPath, probed, req.user.id, layer1.arachnid, layer2.isNsfw);
+    // Every photo the picker can offer gets its subject check now, in the
+    // background: the upload never waits for it (plan PLAN_PHASE7_OVERHYPES.md §1).
+    void requestSubjectCheck(objectPath, req.user.id);
 
     return { objectPath, ...probed };
   } catch (err) {

@@ -34,6 +34,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { canViewMeme } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
+import { overhypeForRequest } from "../lib/overhypes";
 
 const router: IRouter = Router();
 
@@ -235,48 +236,89 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
     fact_text: meme.factText,
     permalink: meme.permalink,
   };
+  await respondShareCopy(res, platform as ShareIntentPlatform, vars, "meme");
+});
 
-  switch (platform as ShareIntentPlatform) {
+/**
+ * An Overhype's share copy (plan PLAN_PHASE7_OVERHYPES.md §2): the same four
+ * buttons and templates, keyed by its `/o/:slug`. `{name}` is the name it was
+ * drawn with and `{fact_text}` the fact rendered with it. Seen by the same
+ * rule as its page: a private one is not found to anyone but its owner and
+ * admins, and a deleted one is not found.
+ */
+router.get("/share-copy/o/:slug/:platform", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Authentication required" }); return; }
+  if (!takeBucket(`share-copy:${req.user.id}`)) { res.status(429).json({ error: "Too many requests" }); return; }
+  const slug = String(req.params["slug"] ?? "").trim();
+  const platform = String(req.params["platform"] ?? "").trim();
+  if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
+    res.status(400).json({ error: `Invalid platform. Expected one of: ${VALID_PLATFORMS.join(", ")}` });
+    return;
+  }
+  const access = await overhypeForRequest(slug, req);
+  if (access.status !== "viewable") { res.status(404).json({ error: "Overhype not found" }); return; }
+  const o = access.overhype;
+  const permalink = `${getSiteBaseUrl()}/o/${o.slug}`;
+  await respondShareCopy(res, platform as ShareIntentPlatform, {
+    name: o.drawnAs?.name || o.ownerName || "Someone",
+    fact_text: o.factText,
+    permalink,
+  }, "overhype");
+});
+
+/**
+ * The two templates that name what is shared, per kind: a meme's are the
+ * admin-editable `share_copy_*` rows; an Overhype's are its own keys, read the
+ * same way, so an admin can edit them too once the rows exist.
+ */
+const NAMING_TEMPLATES = {
+  meme: { emailSubject: ["share_copy_email_subject_template", DEFAULTS.emailSubjectTemplate], webShareTitle: ["share_copy_web_share_title_template", DEFAULTS.webShareTitleTemplate] },
+  overhype: { emailSubject: ["share_copy_overhype_email_subject_template", "An Overhype of {name} on overhype.me"], webShareTitle: ["share_copy_overhype_web_share_title_template", "{name}, Overhyped, on overhype.me"] },
+} as const;
+type CopyKind = keyof typeof NAMING_TEMPLATES;
+
+async function respondShareCopy(
+  res: Response,
+  platform: ShareIntentPlatform,
+  vars: { name: string; fact_text: string; permalink: string },
+  kind: CopyKind,
+): Promise<void> {
+  const { permalink } = vars;
+  const naming = NAMING_TEMPLATES[kind];
+  switch (platform) {
     case "twitter": {
-      const tpl = await getConfigString("share_copy_twitter_template", DEFAULTS.twitterTemplate);
-      const hashtagsRaw = await getConfigString("share_copy_twitter_hashtags", DEFAULTS.twitterHashtags);
+      const [tpl, hashtagsRaw] = await Promise.all([
+        getConfigString("share_copy_twitter_template", DEFAULTS.twitterTemplate),
+        getConfigString("share_copy_twitter_hashtags", DEFAULTS.twitterHashtags),
+      ]);
       const hashtags = parseHashtags(hashtagsRaw);
-      const rendered = applyTemplate(tpl, vars);
-      const text = truncateForTwitter(rendered, hashtags.length);
-      const intentUrl = buildTwitterIntentUrl(text, meme.permalink, hashtags);
-      res.json({ platform: "twitter", url: meme.permalink, text, hashtags, intentUrl });
+      const text = truncateForTwitter(applyTemplate(tpl, vars), hashtags.length);
+      res.json({ platform: "twitter", url: permalink, text, hashtags, intentUrl: buildTwitterIntentUrl(text, permalink, hashtags) });
       return;
     }
     case "web_share": {
-      const titleTpl = await getConfigString("share_copy_web_share_title_template", DEFAULTS.webShareTitleTemplate);
-      const textTpl  = await getConfigString("share_copy_web_share_text_template",  DEFAULTS.webShareTextTemplate);
-      res.json({
-        platform: "web_share",
-        url: meme.permalink,
-        title: applyTemplate(titleTpl, vars),
-        text: applyTemplate(textTpl, vars),
-      });
+      const [titleTpl, textTpl] = await Promise.all([
+        getConfigString(naming.webShareTitle[0], naming.webShareTitle[1]),
+        getConfigString("share_copy_web_share_text_template", DEFAULTS.webShareTextTemplate),
+      ]);
+      res.json({ platform: "web_share", url: permalink, title: applyTemplate(titleTpl, vars), text: applyTemplate(textTpl, vars) });
       return;
     }
     case "copy_link": {
-      res.json({ platform: "copy_link", url: meme.permalink });
+      res.json({ platform: "copy_link", url: permalink });
       return;
     }
     case "email": {
-      const subjectTpl = await getConfigString("share_copy_email_subject_template", DEFAULTS.emailSubjectTemplate);
-      const bodyTpl    = await getConfigString("share_copy_email_body_template",    DEFAULTS.emailBodyTemplate);
+      const [subjectTpl, bodyTpl] = await Promise.all([
+        getConfigString(naming.emailSubject[0], naming.emailSubject[1]),
+        getConfigString("share_copy_email_body_template", DEFAULTS.emailBodyTemplate),
+      ]);
       const subject = applyTemplate(subjectTpl, vars);
-      const body    = applyTemplate(bodyTpl, vars);
-      res.json({
-        platform: "email",
-        url: meme.permalink,
-        subject,
-        body,
-        intentUrl: buildMailtoUrl(subject, body),
-      });
+      const body = applyTemplate(bodyTpl, vars);
+      res.json({ platform: "email", url: permalink, subject, body, intentUrl: buildMailtoUrl(subject, body) });
       return;
     }
   }
-});
+}
 
 export default router;

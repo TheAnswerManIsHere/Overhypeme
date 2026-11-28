@@ -200,11 +200,11 @@ test.describe("Admin · moderation · Test Renders per gag", () => {
 
   // The lock beside Approve names what is missing, in the gags' own names (Issue #1018, 1.3b build report).
   test("Approve for production is locked while a gag lacks approved renders, and says which", async ({ page }) => {
-    await stubReview(page, "test_renders", { ok: false, reason: "Visual gag 2 needs female and pet renders approved." });
+    await stubReview(page, "test_renders", { ok: false, reason: "Visual gag 2 needs male render approved." });
     await page.goto("/admin/moderation");
     await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
     await expect(page.getByTestId("approve-for-production")).toBeDisabled();
-    await expect(page.getByText("Approve is locked: Visual gag 2 needs female and pet renders approved.")).toBeVisible();
+    await expect(page.getByText("Approve is locked: Visual gag 2 needs male render approved.")).toBeVisible();
   });
 
   // The Gags step's explanatory hint and Advanced Options are gone (plan

@@ -25,13 +25,14 @@
  * @purpose Cloudflare Worker in front of overhype.me: serves known crawlers the OG shell for /m/:slug meme permalinks, passes everyone else through to the SPA, and strips the platform-injected Set-Cookie from meme-image and OG responses, applying long-lived public edge caching only to a 200 the origin did not mark private or no-store.
  * @subsystem worker
  */
+import { ogShellPath } from "./ogShellPath";
 import { isbot } from "isbot";
 import { callDailyMaintenance, type MaintenanceEnv } from "./maintenance";
 
 type Env = MaintenanceEnv;
 
-const SLUG_RE = /^\/m\/([A-Za-z0-9_-]+)\/?$/;
-const STRIP_COOKIE_RE = /^\/api\/(memes\/[^/]+\/image|og(\/|$))/;
+// Meme and Overhype images, and every OG shell (plan PLAN_PHASE7_OVERHYPES.md §2).
+const STRIP_COOKIE_RE = /^\/api\/((memes|overhypes)\/[^/]+\/image|og(\/|$))/;
 const MEME_IMAGE_PATH_RE = /^\/api\/memes\/[^/]+\/image$/;
 
 /**
@@ -118,9 +119,9 @@ export default {
       return fetchAndStripCookies(request);
     }
 
-    // ── Bot-vs-human routing for /m/:slug ───────────────────────────────
-    const match = url.pathname.match(SLUG_RE);
-    if (!match) return fetch(request);
+    // ── Bot-vs-human routing for /m/:slug and /o/:slug ──────────────────
+    const shellPath = ogShellPath(url.pathname);
+    if (!shellPath) return fetch(request);
 
     const ua = request.headers.get("user-agent") ?? "";
     if (!isbot(ua)) return fetch(request);
@@ -129,8 +130,7 @@ export default {
     // router maps /api/* to the api-server, which serves the OG HTML.
     // The /api/og/* route above will catch the sub-fetch, so the OG shell
     // returned to the bot is also cookie-free and edge-cacheable.
-    const slug = match[1];
-    const ogUrl = new URL(`/api/og/m/${slug}`, url.origin);
+    const ogUrl = new URL(shellPath, url.origin);
 
     // Forward the original headers so the api-server still has access to
     // `accept-language`, `cf-connecting-ip`, etc., for logging and

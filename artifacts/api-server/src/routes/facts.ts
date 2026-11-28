@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { availableGags } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { moderateComment, checkDuplicateInternal } from "./ai";
@@ -210,7 +211,13 @@ router.get("/facts/:factId", async (req: Request, res: Response) => {
   const [{ rank }] = await db.select({ rank: sql<number>`(count(*) + 1)::int` }).from(factsTable).where(and(sql`${factsTable.wilsonScore} > ${fact.wilsonScore}`, eq(factsTable.isActive, true)));
   const [summary] = await buildFactSummaries([fact], req.user?.id);
 
-  const linkRows = await db.select().from(externalLinksTable).where(eq(externalLinksTable.factId, fact.id)).orderBy(desc(externalLinksTable.createdAt));
+  // Whether "Overhype me" leads anywhere: the same offered-gag rule the
+  // picture options use, public so a signed-out visitor sees the button too
+  // (plan PLAN_PHASE7_OVERHYPES.md §5, C6). Account data stays on the options route.
+  const [linkRows, offered] = await Promise.all([
+    db.select().from(externalLinksTable).where(eq(externalLinksTable.factId, fact.id)).orderBy(desc(externalLinksTable.createdAt)),
+    availableGags(fact.id),
+  ]);
   const links = await Promise.all(linkRows.map(async (l) => {
     let addedBy = null;
     if (l.addedById) {
@@ -219,7 +226,7 @@ router.get("/facts/:factId", async (req: Request, res: Response) => {
     }
     return { id: l.id, factId: l.factId, url: l.url, title: l.title ?? null, platform: l.platform ?? null, addedBy, addedById: l.addedById ?? null, createdAt: l.createdAt.toISOString() };
   }));
-  res.json({ ...summary, rank, links });
+  res.json({ ...summary, rank, links, canOverhype: offered.length > 0 });
 });
 
 // GET /facts/:factId/related?limit=N

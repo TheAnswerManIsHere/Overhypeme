@@ -2,6 +2,7 @@
  * @purpose My content's data layer (launch Phase 5, plan S2/S18): one page at a time of a member's live photos, generated images and memes, their Recently deleted list, and the delete and restore of a photo or a generated image. Deleting stamps `deleted_at` and `purge_after`; nothing in storage changes until the content purger (`jobs/contentPurger.ts`) runs after the restore window.
  * @subsystem studio
  */
+import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
 import { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import { and, desc, eq, isNull, lt, ne, sql } from "drizzle-orm";
@@ -44,6 +45,8 @@ export interface UploadRow {
   factId: number | null;
   transformParamsHash: string | null;
   isProfile: boolean;
+  /** The photo's stored subject check (plan PLAN_PHASE7_OVERHYPES.md §1): read only, never asked here. */
+  subjectCheck: StoredSubjectCheck;
 }
 
 /** The uploads cursor: the last row's sort key (profile first, then newest, then path). */
@@ -99,6 +102,7 @@ export async function listUploadsPage(
         factId: t.factId,
         transformParamsHash: t.transformParamsHash,
         isProfile: t.isProfile,
+        ...SUBJECT_CHECK_COLUMNS,
       })
       .from(t)
       .where(and(
@@ -114,7 +118,11 @@ export async function listUploadsPage(
   const page = rows.slice(0, opts.limit);
   const last = page[page.length - 1];
   return {
-    items: page.map(({ createdAtKey, ...r }) => ({ ...r, createdAt: new Date(createdAtKey).toISOString() })),
+    items: page.map(({ createdAtKey, subjectCheckState, subjectCheckRequestedAt, analysisVersion, analysis, ...r }) => ({
+      ...r,
+      createdAt: new Date(createdAtKey).toISOString(),
+      subjectCheck: storedSubjectOf({ subjectCheckState, subjectCheckRequestedAt, analysisVersion, analysis }),
+    })),
     nextCursor: rows.length > opts.limit && last ? encodeUploadCursor(last.isProfile, last.createdAtKey, last.objectPath) : null,
     total,
   };

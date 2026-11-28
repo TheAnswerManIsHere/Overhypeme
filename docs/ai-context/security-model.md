@@ -225,6 +225,19 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   share-copy/share-intents, and `POST /memes/:id/heart` (#375, PR #1143). (The
   Zazzle export and redirect went with merch in launch Phase 4; ledger
   [`docs/retired/README.md`](../retired/README.md).)
+- **Overhype visibility is meme visibility** (plan
+  `docs/plans/PLAN_PHASE7_OVERHYPES.md` §2; Q21: 2). One lookup and one rule,
+  `artifacts/api-server/src/lib/overhypes.ts` (`loadOverhype`, `accessOf`, which calls `canViewMeme`):
+  a public Overhype is open to everyone; a live private one to its owner and
+  admins, with `GET /overhypes/:slug` answering anyone else **403
+  `{ private: true }`** and nothing more, and its image, share copy
+  (`/share-copy/o/:slug/:platform`) and preview card (`/og/o/:slug`) answering
+  404; a deleted or taken-down Overhype, or one on a fact not live, is **404**
+  to everyone, owner included. Its image is publicly edge-cached only while
+  public; otherwise `no-store`. The owner-only `GET /memes/ai-user/image` is
+  unchanged and is never widened for this. Every delivered picture starts
+  private (`user_ai_images.is_public` default false, migration 0177), and only
+  its owner switches it, private needing `meme_private_visibility`.
 - **Non-owner response is 404, not 403** — for owner-only content, so its
   existence stays hidden. Admin-workflow routes may use 403 where existence is
   already known.

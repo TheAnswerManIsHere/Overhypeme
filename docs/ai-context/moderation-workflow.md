@@ -79,9 +79,10 @@ gag" advances `concept_review → production_review` via an atomic compare-and-s
 and enqueues the male iteration render of each new or changed gag, keeping
 any render already drawn for the same content. A save on the Gags step draws
 nothing (2026-11-21: that step shows no renders); Test Renders shows each gag
-as its three render windows and nothing else, and its female and pet renders
-are drawn there on the moderator's ask
-([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)).
+as its three render windows and nothing else, and its optional female and pet
+renders are drawn there on the moderator's ask
+([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates);
+only the male example is required since 2026-11-28, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 
 ## The ingestion funnel — one entrance
 
@@ -122,9 +123,10 @@ A fact can only become `is_active = true` through `activateFact`
 re-validates, atomically with the flip:
 
 - the fact has an approved gag (`fact_gags`, migration 0139: a gag is
-  approved when a moderator approves its male, female and pet test renders as
-  its examples, `fact_gag_examples`, migration 0143; a gag approved before
-  then is grandfathered), and
+  approved with its approved male example, `fact_gag_examples`, migrations
+  0143 and 0177, female and pet being optional since 2026-11-28
+  ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)); a gag approved before example sets is
+  grandfathered), and
 - its wording is still the wording the production gate validated (a
   compare-and-set on `facts.text`).
 
@@ -255,14 +257,16 @@ All taxonomy/enrichment knobs stay exposed. The moderator:
 - sets the **Final hashtags** (their own section) and reads the **Runtime
   Compiled Prompt**;
 - iterates on each gag against its male render, editing and saving until the
-  gag works; then **Render female and pet** draws its other two renders, and
-  any single render can be drawn again;
-- approves each gag's **male, female and pet** renders as its **examples**
-  (**Approve this render** on each tile). Outside a refresh the third approval
-  applies the gag's change; inside one the picks land at promotion;
+  gag works; then, optionally, **Render female and pet (optional)** draws its
+  other two renders, and any single render can be drawn again;
+- approves each gag's **male** render as its **example**, and its female and
+  pet ones too if it wants them (**Approve this render** on each tile). A pick
+  lands in the draft; publishing (or, inside a refresh, promotion) makes it
+  what members are offered;
 - then **production-approves**: every gag that will be offered must have its
-  three examples, or be grandfathered, and the refusal (`CONCEPT_MISSING`)
-  names each gag's missing kinds ("Gag 1 needs female and pet examples."); or
+  approved male example, or be grandfathered, and the refusal
+  (`CONCEPT_MISSING`) names each gag missing it ("Visual gag 1 needs male
+  render approved."; [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)); or
   **sends the fact back to Gags** (Step 3 → Step 2). Renders already drawn are
   kept, and re-approval draws only what a change needs. (A first-time
   submission is never rejected here — a render that isn't working is the
@@ -277,14 +281,15 @@ vehicle or object render exists anywhere ([the rule](./decisions.md#2026-11-15--
 
 **Shipped (2026-11-15, plan `docs/plans/PLAN_GAG_EXAMPLES.md`;
 [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)):** a gag's
-approved examples are a **hard gate on going live**, per gag. Every gag
-offered to users carries a male, a female and a pet example, approved by a
-moderator from that gag's own unstyled renders; the database refuses approved
-content without them at commit. There is no waiver and no "no-hero fallback".
-The one exception is a gag approved before example sets (carried over by 0139
-or approved with one example): it stays offered, **grandfathered**, until it
-first completes a set; giving each its three examples is a launch-readiness
-item ([launch definition](./launch-definition.md)). Styled examples per look
+approved example is a **hard gate on going live**, per gag. Since 2026-11-28
+every gag offered to users carries an approved **male** example, from that
+gag's own unstyled renders; female and pet examples are optional and members
+are shown the male one ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)). The database refuses approved
+content without it at commit (migration 0177). There is no waiver and no
+"no-hero fallback". The one exception is a gag approved before example sets
+(carried over by 0139): it stays offered, **grandfathered**, until it first
+has its male example; giving each one is a launch-readiness item
+([launch definition](./launch-definition.md)). Styled examples per look
 are later. `pending_reviews.visual_render_approval_waiver` is kept as history
 of past waivers and is no longer written.
 
@@ -316,7 +321,7 @@ as the last step of a refresh, inside its review — while a refresh is open, a
 fact's gags can't be changed from the Facts editor. The live fact's approved
 gags stay offered to users throughout. A change saved in the review, the
 renders picked as its examples, or a removal is owned by the review and lands
-when the refresh is promoted (a change only with its three picks); declining
+when the refresh is promoted (a change only with its male pick); declining
 the refresh discards the picks and the removal. A refresh can be
 promoted only if the fact keeps at least one approved gag afterwards.
 

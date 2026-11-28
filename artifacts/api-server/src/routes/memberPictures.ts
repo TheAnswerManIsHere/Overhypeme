@@ -14,6 +14,7 @@
  * only: `requireEligibleActor` refuses a state-changing request from anyone
  * else, and every route here checks the session itself.
  */
+import { gagNamesSubjectInImage } from "@workspace/api-zod";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -175,6 +176,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
       // The reviewed one-line description, tokens unrendered: the flow renders
       // it with the picture subject's name and pronouns.
       description: g.description,
+      // Whether its bubbles draw the subject's name or pronouns, so the page
+      // asks for the "Name in the image" (plan PLAN_PHASE7_OVERHYPES.md §4).
+      namedInImage: gagNamesSubjectInImage(g.content),
       examples: {
         male: g.examples.male != null ? `/api/member-pictures/examples/${g.examples.male}/image` : null,
         female: g.examples.female != null ? `/api/member-pictures/examples/${g.examples.female}/image` : null,

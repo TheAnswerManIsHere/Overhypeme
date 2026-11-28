@@ -462,6 +462,9 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       transformParamsHash: "keep",
       sourceImageAnalysis: "drop",
       sourceImageAnalysisVersion: "drop",
+      // 0177: the photo's subject check; the fixture predates it.
+      subjectCheckState: "drop",
+      subjectCheckRequestedAt: "drop",
     },
     {
       rowFilter: "t.arachnid_match_type IS NULL",
@@ -474,6 +477,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     audience: "drop", // 0121: its default, 'general' (see facts)
     // 0173: what a member's picture delivered and drew; the fixture predates them.
     attemptId: "drop", gagId: "drop", lookStyleId: "drop",
+    // 0177: an Overhype's permalink and visibility; is_public takes its default (private).
+    permalinkSlug: "drop", isPublic: "drop",
   }),
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep", flagged: "keep",

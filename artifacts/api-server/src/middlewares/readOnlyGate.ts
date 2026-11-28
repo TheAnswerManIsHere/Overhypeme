@@ -86,6 +86,8 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /memes/:id/heart": { allowed: false, why: "hearts a meme" },
   "DELETE /memes/:slug": { allowed: false, why: "deletes a meme" },
   "PATCH /memes/:slug/visibility": { allowed: false, why: "changes who can see a meme" },
+  "PATCH /overhypes/:slug/visibility": { allowed: false, why: "changes who can see an Overhype" },
+  "POST /users/me/uploads/subject-check": { allowed: false, why: "queues the paid person-or-pet check on a photo" },
   "POST /memes/:slug/restore": { allowed: false, why: "restores a meme" },
   "POST /share/invite": { allowed: false, why: "sends an invitation email" },
   "POST /stripe/checkout": { allowed: false, why: "starts a purchase" },

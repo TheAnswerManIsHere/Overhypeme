@@ -7,6 +7,7 @@
  * prompt except the name and pronouns of the subject, which go through the
  * same personalisation and prompt-name reduction every render uses.
  */
+import { verdictOf } from "../photoSubjectCheck";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, factsTable, imagePromptAttemptsTable, usersTable } from "@workspace/db";
@@ -245,6 +246,25 @@ export async function checkMemberPhoto(userId: string, uploadKey: string): Promi
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
 }> {
+  const { analysis, referenceImageUrl } = await analyzeMemberPhoto(userId, uploadKey);
+  const verdict = verdictOf(analysis);
+  if (!verdict) {
+    throw new MemberPictureError("photo_check_failed", "We couldn't check this photo right now. Try again.", 503);
+  }
+  if (verdict.subject === "unusable") throw new MemberPictureError("photo_unusable", verdict.reason, 422);
+  return { subject: verdict.subject, analysis, referenceImageUrl };
+}
+
+/**
+ * The member's photo prepared for drawing and its analysis: the stored one
+ * when it is current (no vision call), else the paid check under the member's
+ * budget gate. Shared by the live check above and the upload-time check job
+ * (lib/memberPictures/photoCheckJob.ts).
+ */
+export async function analyzeMemberPhoto(userId: string, uploadKey: string): Promise<{
+  analysis: SourceImageAnalysis;
+  referenceImageUrl: string;
+}> {
   // The member's photo, at the size the engines are priced for, where the
   // photo check and the engine can fetch it.
   let referenceImageUrl: string;
@@ -269,13 +289,5 @@ export async function checkMemberPhoto(userId: string, uploadKey: string): Promi
     if (err instanceof MemberSpendRefusedError) throw new MemberPictureError("temporarily_unavailable", "Pictures are temporarily unavailable for this account.", 503);
     throw err;
   }
-  if (analysis.classificationMethod === "not_analyzed") {
-    throw new MemberPictureError("photo_check_failed", "We couldn't check this photo right now. Try again.", 503);
-  }
-  const isPet = analysis.suggestedRenderMode === "nonhuman_subject_i2i";
-  const isPerson = analysis.suggestedRenderMode === "human_identity_i2i";
-  if (!isPet && !isPerson) {
-    throw new MemberPictureError("photo_unusable", `This photo cannot be used${analysis.warnings?.length ? `: ${analysis.warnings.join("; ")}` : ""}. Use a photo with one clear face or pet.`, 422);
-  }
-  return { subject: isPet ? "pet" : "person", analysis, referenceImageUrl };
+  return { analysis, referenceImageUrl };
 }

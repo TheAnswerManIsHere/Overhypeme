@@ -1,9 +1,10 @@
 /**
- * @purpose An admin's takedown of a member's meme or photo (image-surface audit R9, Issue #875): the content leaves every surface at once, its owner cannot restore it, and the content purger removes it from storage on its next hourly run. Quarantined content (a moderation-scan match, held as evidence) is never taken down here: it is already off every surface and must not be purged. Each takedown is recorded as an admin action. Taking down a member's profile photo also ends Google's automatic picture for them (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q16).
+ * @purpose An admin's takedown of a member's meme, Overhype or photo (image-surface audit R9, Issue #875; Overhypes: plan PLAN_PHASE7_OVERHYPES.md §2): the content leaves every surface at once, its owner cannot restore it, and the content purger removes it from storage on its next hourly run. Quarantined content (a moderation-scan match, held as evidence) is never taken down here: it is already off every surface and must not be purged. Each takedown is recorded as an admin action. Taking down a member's profile photo also ends Google's automatic picture for them (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q16).
  * @subsystem studio
  */
+import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { db } from "@workspace/db";
-import { adminActionsTable, memesTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
+import { adminActionsTable, memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import type { AdminAction } from "@workspace/api-zod";
 
@@ -12,7 +13,7 @@ import { lockPictureOwner } from "./profilePhoto";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type TakedownKind = "meme" | "photo";
+export type TakedownKind = "meme" | "photo" | "overhype";
 
 export type TakedownResult =
   | { status: "ok"; ownerId: string | null; factId: number | null; wasProfile: boolean }
@@ -24,7 +25,7 @@ export type TakedownResult =
  * (`purge_after` null) is not touched, and content of an account being
  * deleted is already on its way out with the account.
  */
-function takeable(table: typeof memesTable | typeof uploadImageMetadataTable, now: Date) {
+function takeable(table: typeof memesTable | typeof uploadImageMetadataTable | typeof userAiImagesTable, now: Date) {
   return or(liveContent(table), restorable(table, now));
 }
 
@@ -59,6 +60,19 @@ export async function takeDownContent(
         .set(ended)
         .where(and(eq(m.permalinkSlug, item.key), ne(m.status, "quarantined"), takeable(m, now)))
         .returning({ ownerId: m.createdById, factId: m.factId });
+      return row ? { status: "ok", ownerId: row.ownerId, factId: row.factId, wasProfile: false } : { status: "not_found" };
+    }
+
+    if (item.kind === "overhype") {
+      // An Overhype (key: its slug; plan PLAN_PHASE7_OVERHYPES.md §2): it
+      // leaves its page, its image and its owner's lists at once, past its
+      // restore window, so the purger removes it.
+      const a = userAiImagesTable;
+      const [row] = await tx
+        .update(a)
+        .set(ended)
+        .where(and(eq(a.permalinkSlug, item.key), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE), takeable(a, now)))
+        .returning({ ownerId: a.userId, factId: a.factId });
       return row ? { status: "ok", ownerId: row.ownerId, factId: row.factId, wasProfile: false } : { status: "not_found" };
     }
 

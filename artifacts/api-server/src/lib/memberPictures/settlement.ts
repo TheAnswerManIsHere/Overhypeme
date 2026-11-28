@@ -17,6 +17,8 @@ import type { Executor } from "../visualConceptOwner";
 import { logger } from "../logger";
 import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE, imageJobDedupeKey, promptJobDedupeKey } from "../imagePromptAttempts";
 import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
+import { generatePermalinkSlug } from "../permalinkSlug";
+import { isConstraintViolation } from "../webhookHandlers";
 
 
 /** What a member's picture row in My content records it as. */
@@ -121,16 +123,30 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     .set({ generatedImageObjectPath: storedPath, error: null, errorCode: null, updatedAt: new Date() })
     .where(eq(imagePromptAttemptsTable.id, attemptId));
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
-  await tx.insert(userAiImagesTable).values({
-    userId: attempt.userId,
-    factId: attempt.factId,
-    gender: "neutral",
-    storagePath: storedPath,
-    imageType: MEMBER_PICTURE_IMAGE_TYPE,
-    attemptId,
-    gagId: attempt.gagId ?? null,
-    lookStyleId: rc.styleId ?? null,
-  });
+  // Every delivered picture is an Overhype with its own link (plan
+  // PLAN_PHASE7_OVERHYPES.md §2), private by the column's default until a
+  // request chooses otherwise. A slug collision is retried under a savepoint,
+  // so it never fails the completion transaction.
+  for (let tries = 1; ; tries++) {
+    try {
+      await (tx as unknown as { transaction: (fn: (sp: Executor) => Promise<unknown>) => Promise<unknown> }).transaction((sp) =>
+        sp.insert(userAiImagesTable).values({
+          userId: attempt.userId!,
+          factId: attempt.factId,
+          gender: "neutral",
+          storagePath: storedPath,
+          imageType: MEMBER_PICTURE_IMAGE_TYPE,
+          attemptId,
+          gagId: attempt.gagId ?? null,
+          lookStyleId: rc.styleId ?? null,
+          permalinkSlug: generatePermalinkSlug(),
+        }));
+      break;
+    } catch (err) {
+      // Only the slug's index is retried: a second delivery (UQ_uai_attempt) still fails loudly.
+      if (tries >= 5 || !isConstraintViolation(err, "UQ_uai_permalink_slug")) throw err;
+    }
+  }
   return "delivered";
 }
 

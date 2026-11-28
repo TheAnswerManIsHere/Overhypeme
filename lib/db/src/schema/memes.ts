@@ -149,6 +149,15 @@ export const uploadImageMetadataTable = pgTable("upload_image_metadata", {
   sourceImageAnalysis: jsonb("source_image_analysis"),
   /** Analyzer version that produced `sourceImageAnalysis`. NULL when unanalyzed. */
   sourceImageAnalysisVersion: varchar("source_image_analysis_version", { length: 16 }),
+  /**
+   * The photo's subject check (migration 0177, plan PLAN_PHASE7_OVERHYPES.md
+   * §1): 'pending' while it is queued or running, 'checked' once its verdict
+   * is stored in `sourceImageAnalysis`, 'failed' when it could not run. NULL
+   * when it was never asked. Written only by `lib/photoSubjectCheck.ts`.
+   */
+  subjectCheckState: varchar("subject_check_state", { length: 16 }),
+  /** When the current check was asked: a `pending` older than the queue's limit reads as failed. */
+  subjectCheckRequestedAt: timestamp("subject_check_requested_at", { withTimezone: true }),
 }, (t) => [
   index("IDX_uim_user_id").on(t.userId),
   index("IDX_uim_user_live").on(t.userId).where(isNull(t.deletedAt)),
@@ -158,6 +167,7 @@ export const uploadImageMetadataTable = pgTable("upload_image_metadata", {
   index("IDX_uim_pulid_dedup")
     .on(t.userId, t.factId, t.sourceObjectPath, t.transformParamsHash)
     .where(sql`${t.transform} = 'pulid'`),
+  check("uim_subject_check_state_chk", sql`${t.subjectCheckState} IS NULL OR ${t.subjectCheckState} IN ('pending','checked','failed')`),
   check(
     "uim_transform_chk",
     sql`${t.transform} IS NULL OR ${t.transform} IN ('pulid','pulid_fallback_text')`,

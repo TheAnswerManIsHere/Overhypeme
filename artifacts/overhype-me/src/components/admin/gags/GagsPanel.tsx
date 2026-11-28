@@ -24,6 +24,7 @@ import {
   GAG_EXAMPLE_KINDS,
   KIND_LABEL,
   REST_KINDS,
+  REQUIRED_GAG_EXAMPLE_KINDS,
   joinWithAnd,
   type FactGagsView,
   type GagExample,
@@ -44,13 +45,17 @@ import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHi
 
 const POLL_MS = 2000;
 
+/**
+ * The example set in words. Only the male example is required (plan
+ * PLAN_PHASE7_OVERHYPES.md §3); female and pet are optional, and named as such.
+ */
 export function exampleWords(set: PerKind<GagExample | null>, verb = "approved"): string {
   const have = GAG_EXAMPLE_KINDS.filter((k) => set[k] != null);
-  const missing = GAG_EXAMPLE_KINDS.filter((k) => set[k] == null);
-  const list = (ks: GagExampleKind[]) => joinWithAnd(ks.map((k, i) => (i === 0 ? KIND_LABEL[k] : KIND_LABEL[k].toLowerCase())));
-  if (missing.length === 0) return `Male, female and pet ${verb}`;
-  if (have.length === 0) return `No examples ${verb} yet: male, female and pet to approve`;
-  const rest = list(missing);
+  const requiredMissing = REQUIRED_GAG_EXAMPLE_KINDS.filter((k) => set[k] == null);
+  const list = (ks: readonly GagExampleKind[]) => joinWithAnd(ks.map((k, i) => (i === 0 ? KIND_LABEL[k] : KIND_LABEL[k].toLowerCase())));
+  if (have.length === 0) return `No examples ${verb} yet: male to approve (female and pet are optional)`;
+  if (requiredMissing.length === 0) return `${list(have)} ${verb}`;
+  const rest = list(requiredMissing);
   return `${list(have)} ${verb}; ${rest.charAt(0).toLowerCase()}${rest.slice(1)} to approve`;
 }
 
@@ -479,7 +484,7 @@ function examplePicks(g: GagView): PerKind<GagExample | null> {
 }
 
 function stateWords(g: GagView): string {
-  if (g.state === "new") return "Not offered to users yet: goes live with the fact, once every gag has its male, female and pet renders approved";
+  if (g.state === "new") return "Not offered to users yet: goes live with the fact, once every gag has its male render approved (female and pet are optional)";
   if (g.draftRemoved) return "Removed in the unpublished changes; still offered to users until they are published";
   if (g.state === "approved_with_change") return "Offered to users as published; this gag has an unpublished change";
   return "Published";
@@ -916,7 +921,7 @@ function GagRendersCard({
         {!readOnly && restMissing.length > 0 && (
           <button type="button" onClick={() => void runRenders(restMissing)} disabled={locked || drawing} data-testid="gag-render-rest"
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">
-            <Play className="w-3 h-3" /> Render {joinWithAnd(restMissing)}
+            <Play className="w-3 h-3" /> Render {joinWithAnd(restMissing)} (optional)
           </button>
         )}
       </div>

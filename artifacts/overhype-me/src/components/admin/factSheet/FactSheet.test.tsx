@@ -324,7 +324,7 @@ describe("FactSheet", () => {
       pendingContent: null, pendingExamples: { male: null, female: null, pet: null }, draftRemoved: true, prefilledUntouched: false,
       roles: { male: { live: null, approvedNext: null, working: null }, female: { live: null, approvedNext: null, working: null }, pet: { live: null, approvedNext: null, working: null } },
     };
-    stub(SHEET, { gags: gagsView({ gags: [changed], draftReady: { ok: false, reason: "Visual gag 1 needs male, female and pet renders approved." } }) });
+    stub(SHEET, { gags: gagsView({ gags: [changed], draftReady: { ok: false, reason: "Visual gag 1 needs male render approved." } }) });
     const { onChanged, onClose } = open();
     await screen.findByTestId("sheet-wording");
     expect(onChanged).not.toHaveBeenCalled();
