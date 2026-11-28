@@ -51,6 +51,12 @@ export interface AiPictureFlowProps {
   initialGagId: number | null;
   /** The server's answer for `meme_private_visibility`. */
   canSetPrivate: boolean;
+  /** Whether the fact has anything to draw (its public detail's `canOverhype`).
+      When false, the page says its visuals aren't ready and offers a meme
+      instead, whoever is visiting (Q26: 1, #1350). */
+  drawable: boolean;
+  /** "Make a meme": the fact's meme builder. */
+  onMakeMeme: () => void;
   /** Leaving: back to the fact. */
   onBack: () => void;
   /** A finished Overhype: its own page. */
@@ -69,7 +75,7 @@ function newRequestId(): string {
 }
 
 export function AiPictureFlow(props: AiPictureFlowProps) {
-  const { signedIn, verified, onBack } = props;
+  const { signedIn, verified, drawable, onMakeMeme, onBack } = props;
   return (
     <div
       className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 overflow-y-auto bg-[#111] text-white"
@@ -84,7 +90,9 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
         <span className="w-12" aria-hidden />
       </div>
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
-        {!signedIn ? (
+        {!drawable ? (
+          <NotReadyPanel onMakeMeme={onMakeMeme} />
+        ) : !signedIn ? (
           <GuestPhotoSignupPanel />
         ) : !verified ? (
           <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
@@ -98,7 +106,26 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, onFinished }: AiPictureFlowProps) {
+/** A fact with nothing to draw yet: no picture can be made, so the page says so and offers a meme instead (Q26: 1, #1350). */
+function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
+  return (
+    <div className="space-y-3 rounded-md border border-white/10 bg-white/5 p-4" data-testid="ai-picture-not-ready">
+      <p className="text-sm">This fact's visuals aren't ready yet, so it can't be Overhyped. You can make a meme of it now.</p>
+      <PausedWhenReadOnly>
+        <button
+          type="button"
+          onClick={onMakeMeme}
+          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          data-testid="ai-picture-not-ready-make-meme"
+        >
+          Make a meme
+        </button>
+      </PausedWhenReadOnly>
+    </div>
+  );
+}
+
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
 
   const [photo, setPhoto] = useState<MyImageSource | null>(null);
@@ -317,6 +344,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   const loadFailed = options.isError || looks.isError;
 
+  // The options say there is nothing to draw (the fact page's flag can be a
+  // moment older): the same not-ready answer, unless an Overhype is already
+  // under way here, whose progress stays.
+  if (options.data && options.data.gags.length === 0 && activeId === null && otherRows.length === 0) {
+    return <NotReadyPanel onMakeMeme={onMakeMeme} />;
+  }
+
   return (
     <>
       <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact">
@@ -400,7 +434,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           )}
           {options.isPending && <p className="text-sm text-muted-foreground">Loading this fact's Overhypes…</p>}
 
-          {gags && gags.length === 0 && <p className="text-sm text-muted-foreground">This fact has nothing to Overhype yet.</p>}
           {gags && gags.length > 1 && (
             <GagOptions gags={gags} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
           )}
