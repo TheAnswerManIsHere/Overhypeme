@@ -19,6 +19,9 @@ type Props = {
       inline expansion below the cluster. */
   commentAriaExpanded?: boolean;
   commentAriaControls?: string;
+  /** The small "Make a Meme" pill at the row's end. The fact page leaves it
+      out: its own full-width buttons are the page's way in (#1350). */
+  showMakeMeme?: boolean;
 };
 
 const SIZES: Record<Size, {
@@ -75,7 +78,7 @@ const SIZES: Record<Size, {
   },
 };
 
-export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAriaExpanded, commentAriaControls }: Props) {
+export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAriaExpanded, commentAriaControls, showMakeMeme = true }: Props) {
   const { rateFact } = useAppMutations();
   const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
@@ -185,9 +188,11 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
       </div>
 
       {/* Make a Meme — primary CTA, right-aligned; grayed out while read-only (#1109, Q29) */}
+      {showMakeMeme && (
       <PausedWhenReadOnly className="flex-shrink-0">
       <button
         onClick={handleMakeMeme}
+        data-testid="fact-card-make-meme"
         className={cn(
           "flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)]",
           s.ctaPad,
@@ -198,6 +203,7 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
         Make a Meme
       </button>
       </PausedWhenReadOnly>
+      )}
 
       <ShareModal
         open={shareOpen}

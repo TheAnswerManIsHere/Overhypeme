@@ -152,17 +152,21 @@ test("a visitor sees a public Overhype and its share options, nothing of the own
   await expect(page.getByTestId("overhype-image")).toHaveCount(0);
 });
 
-test("a signed-out visitor's Overhype me reaches the sign-up panel; a fact with nothing to draw has no Overhype me", async ({ page }) => {
+test("a signed-out visitor's Overhype me reaches the sign-up panel; every fact's page shows Overhype me and Make a meme, and its card has no small Make a meme (#1350)", async ({ page }) => {
   await seedIdentity(page);
   await stubPublicFacts(page, { facts: [
     factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true }),
     factDetail({ id: FACT_ID + 1, text: "{NAME} has nothing to draw yet.", canOverhype: false }),
   ] });
+  // A fact with nothing drawable yet still shows both buttons (David, #1350).
+  // What pressing Overhype me does there is Q26's, so it is not asserted here.
   await page.goto(`/facts/${FACT_ID + 1}`);
   await expect(page.getByTestId("fact-make-meme")).toBeVisible();
-  await expect(page.getByTestId("fact-overhype-me")).toHaveCount(0);
+  await expect(page.getByTestId("fact-overhype-me")).toBeVisible();
+  await expect(page.getByTestId("fact-card-make-meme")).toHaveCount(0);
 
   await page.goto(`/facts/${FACT_ID}`);
+  await expect(page.getByTestId("fact-card-make-meme")).toHaveCount(0);
   await page.getByTestId("fact-overhype-me").click();
   await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
   await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);

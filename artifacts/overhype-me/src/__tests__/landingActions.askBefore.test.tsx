@@ -55,6 +55,21 @@ beforeEach(() => {
   isAuthenticated = false;
 });
 
+describe("the fact card's small Make a meme (#1350)", () => {
+  it("shows by default, as on the feed", () => {
+    render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
+    expect(screen.getByTestId("fact-card-make-meme")).toBeTruthy();
+  });
+
+  it("is left out when the card says so, as on the fact page", () => {
+    render(<FactActionCluster fact={fact} onCommentClick={() => {}} showMakeMeme={false} />);
+    expect(screen.queryByTestId("fact-card-make-meme")).toBeNull();
+    // The rest of the row stays.
+    expect(screen.getByTitle("Share")).toBeTruthy();
+    expect(screen.getByTitle("Comments")).toBeTruthy();
+  });
+});
+
 describe("the fact card's actions", () => {
   it("share opens the share modal only through askBefore, once it runs", () => {
     mustWait(true);
