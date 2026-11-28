@@ -49,7 +49,7 @@ function expectedCallUsd(engine: PricedEngine): number | null {
 }
 
 /** When nothing prices an endpoint at all, the gate still runs, against this. */
-const UNPRICED_CALL_BOUND_USD = 0.25;
+export const UNPRICED_CALL_BOUND_USD = 0.25;
 
 /**
  * The budget gate for one new paid call made for `userId`. Throws

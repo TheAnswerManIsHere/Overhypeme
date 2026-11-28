@@ -44,7 +44,7 @@ import {
   type FactBulkSkipReason,
   type GagExampleKind,
 } from "@workspace/api-zod";
-import { enqueueJob, registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "./asyncJobs";
+import { RESUMES_FROM_CHECKPOINTS, enqueueJob, registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "./asyncJobs";
 import { recordAdminAction } from "./adminActions";
 import { renderIsCurrent } from "./factAttention";
 import { runEnrichmentForFact } from "./enrichmentJobs";
@@ -54,6 +54,7 @@ import { assertCanRunGagRenders } from "./gags/gagStore";
 import { currentRenderRouting, fallbackEngineIdFor } from "./imageEngineRouting";
 import { codeEngineDefinition } from "./engineInterpreter";
 import { perCallBoundUsd, type PriceModel } from "./engines";
+import { UNPRICED_CALL_BOUND_USD } from "./memberPictures/spend";
 import { logger } from "./logger";
 
 export const FACT_BULK_QUEUE = "fact_bulk";
@@ -70,9 +71,6 @@ export const FACT_BULK_QUEUE = "fact_bulk";
  * so the figure is kept here.
  */
 export const TAXONOMY_RUN_WORST_CASE_USD = 0.10;
-
-/** What one picture costs at worst when the catalogue prices nothing for its engine. */
-const UNPRICED_PICTURE_USD = 0.25;
 
 interface BulkJobPayload {
   batchId: string;
@@ -161,7 +159,7 @@ export async function pictureWorstCaseUsd(): Promise<number> {
     const def = codeEngineDefinition(engineId);
     if (def?.priceModel) return perCallBoundUsd(def.priceModel as PriceModel);
     const est = def?.estimatedCostUsdPerCall != null ? Number(def.estimatedCostUsdPerCall) : NaN;
-    return Number.isFinite(est) ? est : UNPRICED_PICTURE_USD;
+    return Number.isFinite(est) ? est : UNPRICED_CALL_BOUND_USD;
   };
   return bound(routed) + bound(fallbackEngineIdFor(routed));
 }
@@ -229,10 +227,17 @@ const STATE_OF_STATUS: Record<string, FactBulkItemState> = {
   failed: "failed",
 };
 
-/** A run as it stands, from its jobs (and a redraw's renders); null when no job carries the batch id. */
+/** How long a run can be read back: the recent-runs list's window too. A run's ids are fresh, so the window also bounds the scan. */
+const RUN_WINDOW = sql`now() - interval '7 days'`;
+
+/** A run as it stands, from its jobs (and a redraw's renders); null when no job of the last week carries the batch id. */
 export async function bulkRunStatus(batchId: string): Promise<FactBulkRunStatus | null> {
   const jobs = await db.select().from(asyncJobsTable)
-    .where(and(eq(asyncJobsTable.queue, FACT_BULK_QUEUE), sql`${asyncJobsTable.payload} ->> 'batchId' = ${batchId}`))
+    .where(and(
+      eq(asyncJobsTable.queue, FACT_BULK_QUEUE),
+      sql`${asyncJobsTable.createdAt} > ${RUN_WINDOW}`,
+      sql`${asyncJobsTable.payload} ->> 'batchId' = ${batchId}`,
+    ))
     .orderBy(asc(asyncJobsTable.id));
   if (jobs.length === 0) return null;
   const first = jobs[0]!.payload as BulkJobPayload;
@@ -262,7 +267,7 @@ export async function recentBulkRuns(): Promise<FactBulkRunStatus[]> {
   const rows = await db.execute<{ batch_id: string }>(sql`
     SELECT DISTINCT ON (payload ->> 'action') payload ->> 'batchId' AS batch_id
     FROM async_jobs
-    WHERE queue = ${FACT_BULK_QUEUE} AND created_at > now() - interval '7 days'
+    WHERE queue = ${FACT_BULK_QUEUE} AND created_at > ${RUN_WINDOW}
     ORDER BY payload ->> 'action', id DESC`);
   const runs = await Promise.all(rows.rows.map((r) => bulkRunStatus(r.batch_id)));
   return runs.filter((r): r is FactBulkRunStatus => r !== null).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
@@ -332,6 +337,9 @@ export const factBulkJobHandler: JobHandler = {
 /** Register the bulk queue with the shared worker. */
 export function registerFactBulkHandler(): void {
   // Execution limit (Issue #1000): a taxonomy run's two calls of up to 3 tries of 120 s, or a redraw's
-  // few enqueues (each may upload a reference photo), plus margin.
-  registerJobHandler(FACT_BULK_QUEUE, factBulkJobHandler, { executionLimitMs: 20 * 60_000 });
+  // few enqueues (each may upload a reference photo), plus margin. Resumes after a stop (plan
+  // PLAN_JOB_RESUME.md): a redraw run again reuses the renders its predecessor queued
+  // (`reuseOnlyCurrent`, under drawGagKinds' per-kind lock), and a taxonomy run again is the
+  // enrichment queue's own run, which repeats its paid call only where no result was committed.
+  registerJobHandler(FACT_BULK_QUEUE, factBulkJobHandler, { executionLimitMs: 20 * 60_000, ...RESUMES_FROM_CHECKPOINTS });
 }

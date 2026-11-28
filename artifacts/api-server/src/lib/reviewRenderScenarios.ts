@@ -404,7 +404,13 @@ export async function drawGagKinds(
     imageEngines?: ImageEngineIds;
     /** The batch the renders are recorded under; a fresh one when omitted. A bulk redraw passes its run's id, so its pictures can be counted (lib/factBulk.ts). */
     batchId?: string;
-    /** Reuse a render of this content only when it is current and did not fail (lib/factAttention.ts `renderIsCurrent`); otherwise draw. The bulk redraw's rule: reusing a stale render would leave the example stale. */
+    /**
+     * Reuse a render of this content only when it is current and did not fail
+     * (lib/factAttention.ts `renderIsCurrent`); otherwise draw. The bulk
+     * redraw's rule: a stale or failed render would leave the example as it
+     * was, while a current one (finished, or still queued from an earlier run)
+     * is the replacement already, so a second run spends nothing on it.
+     */
     reuseOnlyCurrent?: boolean;
   },
 ): Promise<{ enqueued: EnqueueScenarioResult[] } | { error: string; stage?: string | null }> {

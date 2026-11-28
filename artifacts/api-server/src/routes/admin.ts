@@ -847,7 +847,6 @@ router.get("/admin/facts", requireAdmin, async (req: Request, res: Response) => 
   const filter = factListWhere(req.query);
   if ("error" in filter) { res.status(400).json({ error: filter.error }); return; }
   const { where } = filter;
-  const approved = approvedFact;
 
   const [facts, [{ total }], [attentionCounts]] = await Promise.all([
     db.select({ ...FACT_LIST_COLUMNS, attention: ATTENTION_REASONS_COLUMN })
@@ -857,7 +856,7 @@ router.get("/admin/facts", requireAdmin, async (req: Request, res: Response) => 
       .limit(limit)
       .offset(offset),
     db.select({ total: count() }).from(factsTable).where(where),
-    db.select(ATTENTION_COUNT_COLUMNS).from(factsTable).where(approved),
+    db.select(ATTENTION_COUNT_COLUMNS).from(factsTable).where(approvedFact),
   ]);
 
   res.json({ facts, total, page, limit, attentionCounts });
@@ -898,16 +897,16 @@ router.get("/admin/facts/ids", requireAdmin, async (req: Request, res: Response)
   res.json({ ids: rows.slice(0, FACT_IDS_CAP).map((r) => r.id), truncated: rows.length > FACT_IDS_CAP });
 });
 
-/** A bulk request's action and fact ids, or an error. */
-function bulkBody(body: unknown): { action: FactBulkAction; factIds: number[] } | { error: string } {
-  const b = (body ?? {}) as { action?: unknown; factIds?: unknown };
+/** A bulk request's action, fact ids and the cost it accepts (NaN when not sent), or an error. */
+function bulkBody(body: unknown): { action: FactBulkAction; factIds: number[]; acceptedUsd: number } | { error: string } {
+  const b = (body ?? {}) as { action?: unknown; factIds?: unknown; acceptedUsd?: unknown };
   const action = factBulkActionOf(b.action);
   if (!action) return { error: `action must be one of: ${FACT_BULK_ACTIONS.join(", ")}` };
   if (!Array.isArray(b.factIds) || b.factIds.length === 0 || !b.factIds.every((id) => Number.isInteger(id) && (id as number) > 0)) {
     return { error: "factIds must be a non-empty list of fact ids" };
   }
   if (b.factIds.length > FACT_BULK_MAX_FACTS) return { error: `A bulk run names at most ${FACT_BULK_MAX_FACTS} facts.` };
-  return { action, factIds: b.factIds as number[] };
+  return { action, factIds: b.factIds as number[], acceptedUsd: Number(b.acceptedUsd) };
 }
 
 // POST /admin/facts/bulk/estimate — what a bulk action would do over the
@@ -925,9 +924,8 @@ router.post("/admin/facts/bulk/estimate", requireAdmin, async (req: Request, res
 router.post("/admin/facts/bulk", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   const body = bulkBody(req.body);
   if ("error" in body) { res.status(400).json({ error: body.error }); return; }
-  const acceptedUsd = Number((req.body as { acceptedUsd?: unknown }).acceptedUsd);
-  if (!Number.isFinite(acceptedUsd) || acceptedUsd < 0) { res.status(400).json({ error: "acceptedUsd must be the cost you were shown" }); return; }
-  const result = await startBulkAction(body.action, body.factIds, acceptedUsd, req.user.id);
+  if (!Number.isFinite(body.acceptedUsd) || body.acceptedUsd < 0) { res.status(400).json({ error: "acceptedUsd must be the cost you were shown" }); return; }
+  const result = await startBulkAction(body.action, body.factIds, body.acceptedUsd, req.user.id);
   switch (result.kind) {
     case "too_many": res.status(400).json({ error: `A bulk run names 1 to ${FACT_BULK_MAX_FACTS} facts.` }); return;
     case "cost_changed":
