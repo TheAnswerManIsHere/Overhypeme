@@ -17,7 +17,6 @@ import {
   type VisualPromptStrategyOverride,
 } from "./visualStrategyOverride";
 import type { RenderScenarioCard, RenderScenarioKey } from "./renderScenarios";
-import { hasPersonalizationToken } from "./templateGrammar";
 
 /**
  * The subject kinds a gag is shown with, one committed reference photo each

@@ -26,20 +26,18 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, uploadImageMetadataTable } from "@workspace/db";
 import { ObjectStorageService } from "../objectStorage";
-import { uploadReferenceBytes } from "../defaultReferenceResolver";
-import { getFalApiKey } from "../falClient";
+import { uploadMemberReference } from "./reference";
+import { deleteFalFile } from "../falClient";
+import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
+import { PICTURE_DEADLINE_MS } from "./settlement";
 import { logger } from "../logger";
 
 /** How long a friend's photo stays open when no Overhype is delivered from it (a Postgres interval). */
 export const FRIEND_PHOTO_OPEN_FOR = "24 hours";
-/** The engine copy's vendor lifetime, in seconds: three days outlasts 24 hours open plus the two-hour picture deadline. */
-export const FRIEND_REFERENCE_LIFETIME_SECONDS = 3 * 24 * 60 * 60;
+/** The engine copy's vendor lifetime, in seconds (`falRetention.ts`). */
+export const FRIEND_REFERENCE_LIFETIME_SECONDS = FRIEND_REFERENCE_UPLOAD_LIFECYCLE.expiresIn;
 /** An admission this recent may not have written its attempt yet, so cleanup waits for it. */
 const ADMISSION_SETTLE_MS = 10 * 60_000;
-/** An attempt older than this is past the picture deadline and cannot still be drawing. */
-const PICTURE_HOLD_MS = 2 * 60 * 60_000;
-const MEMBER_REFERENCE_MAX_EDGE_PX = 1024;
-const FAL_DELETE_URL = "https://rest.fal.ai/storage/files/delete";
 
 /** A friend's photo that is not the caller's, not live, or already closed: it cannot be used again. */
 export class FriendPhotoUnavailableError extends Error {
@@ -62,12 +60,6 @@ export async function friendPhotoState(uploadKey: string, userId: string): Promi
   const [row] = await db.select({ open: sql<boolean>`${isOpen}` }).from(t).where(isFriendPhoto(uploadKey, userId)).limit(1);
   if (!row) return null;
   return row.open ? "open" : "closed";
-}
-
-/** Whether `uploadKey` is a friend's photo at all (any owner, any state): used to keep it out of every other path. */
-export async function isAnyFriendPhoto(uploadKey: string): Promise<boolean> {
-  const [row] = await db.select({ p: t.purpose }).from(t).where(eq(t.objectPath, uploadKey)).limit(1);
-  return row?.p === "friend";
 }
 
 /**
@@ -97,10 +89,7 @@ export async function friendReferenceUrl(uploadKey: string, userId: string): Pro
   if (!row) throw new FriendPhotoUnavailableError("not_friend_photo");
   if (!row.open) throw new FriendPhotoUnavailableError("closed");
   if (row.url) return row.url;
-  const file = await storage.getObjectEntityFile(uploadKey);
-  const res = await storage.downloadObject(file);
-  const made = await uploadReferenceBytes(Buffer.from(await res.arrayBuffer()), MEMBER_REFERENCE_MAX_EDGE_PX,
-    { expiresIn: FRIEND_REFERENCE_LIFETIME_SECONDS });
+  const made = await uploadMemberReference(uploadKey, FRIEND_REFERENCE_UPLOAD_LIFECYCLE);
   const kept = await db.update(t).set({ friendReferenceUrl: made })
     .where(and(isFriendPhoto(uploadKey, userId), isNull(t.friendReferenceUrl), isOpen))
     .returning({ url: t.friendReferenceUrl });
@@ -112,12 +101,11 @@ export async function friendReferenceUrl(uploadKey: string, userId: string): Pro
   throw new FriendPhotoUnavailableError("closed");
 }
 
-/** Close the friend's photo an attempt drew from, at its delivery. Inside the delivery's transaction. */
-export async function closeFriendPhotoOfAttempt(attemptId: number, tx: { execute: typeof db.execute }): Promise<void> {
+/** Close a friend's photo at its Overhype's delivery. Inside the delivery's transaction. */
+export async function closeFriendPhoto(objectPath: string, tx: { execute: typeof db.execute }): Promise<void> {
   await tx.execute(sql`
     UPDATE upload_image_metadata SET friend_closed_at = now()
-    WHERE purpose = 'friend' AND friend_closed_at IS NULL
-      AND object_path = (SELECT member_friend_upload FROM image_prompt_attempts WHERE id = ${attemptId})
+    WHERE object_path = ${objectPath} AND purpose = 'friend' AND friend_closed_at IS NULL
   `);
 }
 
@@ -126,18 +114,8 @@ let vendorDeleteOverride: VendorDelete | null = null;
 /** Tests replace the vendor's delete call. */
 export function __setFriendVendorDeleteForTest(fn: VendorDelete | null): void { vendorDeleteOverride = fn; }
 
-/** Delete one file from fal's CDN (fal, *fal CDN — Deleting Files*: needs the key's `assets:write` permission). */
 async function deleteVendorFile(fileUrl: string): Promise<void> {
-  if (vendorDeleteOverride) return vendorDeleteOverride(fileUrl);
-  const key = getFalApiKey();
-  if (!key) throw new Error("no fal key to delete the engine copy with");
-  const res = await fetch(FAL_DELETE_URL, {
-    method: "POST",
-    headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ file_url: fileUrl }),
-  });
-  // A file already gone (deleted, or expired) is what cleanup wants.
-  if (!res.ok && res.status !== 404) throw new Error(`fal refused the delete: ${res.status}`);
+  return vendorDeleteOverride ? vendorDeleteOverride(fileUrl) : deleteFalFile(fileUrl);
 }
 
 export interface FriendPhotoCleanupResult {
@@ -156,7 +134,7 @@ export interface FriendPhotoCleanupResult {
  * one no attempt still needs. Idempotent; a failed step is recorded and
  * retried next run.
  */
-export async function runFriendPhotoCleanup(limit = 200): Promise<FriendPhotoCleanupResult> {
+export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoCleanupResult> {
   const closedRows = await db.update(t).set({ friendClosedAt: sql`now()` })
     .where(and(eq(t.purpose, "friend"), isNull(t.friendClosedAt), isNull(t.friendCleanedAt), sql`${t.friendDeadline} <= now()`))
     .returning({ objectPath: t.objectPath });
@@ -168,7 +146,7 @@ export async function runFriendPhotoCleanup(limit = 200): Promise<FriendPhotoCle
           SELECT 1 FROM image_prompt_attempts a
           WHERE a.member_friend_upload = u.object_path
             AND a.generated_image_object_path IS NULL AND a.error IS NULL
-            AND a.created_at > now() - ${`${PICTURE_HOLD_MS} milliseconds`}::interval
+            AND a.created_at > now() - ${`${PICTURE_DEADLINE_MS} milliseconds`}::interval
         )) AS held
     FROM upload_image_metadata u
     WHERE u.purpose = 'friend' AND u.friend_closed_at IS NOT NULL AND u.friend_cleaned_at IS NULL

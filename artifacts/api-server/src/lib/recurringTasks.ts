@@ -135,7 +135,7 @@ export const RECURRING_TASKS = [
     id: "friend_photo_cleanup",
     label: "Friend's photo cleanup (each deleted once its Overhype is done or its 24 hours pass)",
     site: "index.ts",
-    cadenceMs: () => MINUTE,
+    cadenceMs: () => 5 * MINUTE,
     firstRunMs: MINUTE,
     graceMs: 30 * MINUTE,
   },

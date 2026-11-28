@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import type { MemberPictureState } from "./pictureApi";
+import { STATUS_WORDS, type MemberPictureState } from "./pictureApi";
 
 const LONG_WAIT_MS = 90_000;
 const STAGES: Array<{ key: "queued" | "drawing" | "done"; label: string }> = [
@@ -63,7 +63,7 @@ export function DrawingProgress({ picture, exampleUrl, readFailed }: Props) {
         })}
       </ol>
       <p className="text-sm">
-        {picture.status === "queued" ? "Waiting to start drawing…" : "Drawing your Overhype…"}{" "}
+        {STATUS_WORDS[picture.status]}{" "}
         <span className="tabular-nums text-muted-foreground" data-testid="ai-picture-elapsed">{elapsedWords(elapsed)}</span>
       </p>
       {elapsed > LONG_WAIT_MS && (

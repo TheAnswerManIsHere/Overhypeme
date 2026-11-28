@@ -139,6 +139,11 @@ async function existingHandle(cmd: MemberPictureCommand): Promise<MemberPictureH
   return { attemptId: row.id, renderJobId: row.renderJobId ?? "", created: false };
 }
 
+/** A friend's photo that cannot be used, as the refusal a member reads. */
+const friendPhotoRefusal = (reason: FriendPhotoUnavailableError["reason"]) => reason === "closed"
+  ? new MemberPictureError("friend_photo_closed", new FriendPhotoUnavailableError("closed").message, 409)
+  : new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
+
 const noCredit = (balance: number) => new MemberPictureError("no_credit", new NoCreditError(balance).message, 402);
 
 /** Who is drawn, in full (plan PLAN_OVERHYPE_WHO.md, C2): the server's snapshot, frozen on the attempt. */
@@ -170,8 +175,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   if (someone) {
     if (!someone.consent) throw new MemberPictureError("consent_required", "Confirm you have permission to use this photo.", 422);
     const state = await friendPhotoState(cmd.uploadKey, cmd.userId);
-    if (state === null) throw new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
-    if (state === "closed") throw new MemberPictureError("friend_photo_closed", new FriendPhotoUnavailableError("closed").message, 409);
+    if (state !== "open") throw friendPhotoRefusal(state === null ? "not_friend_photo" : "closed");
   } else if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) {
     throw new MemberPictureError("upload_not_owned", "Choose one of your own photos.", 403);
   }
@@ -250,7 +254,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     try {
       await admitFriendPhoto(cmd.uploadKey, cmd.userId);
     } catch (err) {
-      if (err instanceof FriendPhotoUnavailableError) throw new MemberPictureError("friend_photo_closed", err.message, 409);
+      if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
       throw err;
     }
   }
@@ -341,9 +345,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   try {
     referenceImageUrl = opts.friend ? await friendReferenceUrl(uploadKey, userId) : await uploadMemberReference(uploadKey);
   } catch (err) {
-    if (err instanceof FriendPhotoUnavailableError) {
-      throw new MemberPictureError(err.reason === "closed" ? "friend_photo_closed" : "friend_photo_required", err.message, err.reason === "closed" ? 409 : 422);
-    }
+    if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
     logger.warn({ err, userId }, "[memberPictures] the photo could not be prepared for drawing");
     throw new MemberPictureError("temporarily_unavailable", "Your photo could not be prepared right now. Try again shortly.", 503);
   }

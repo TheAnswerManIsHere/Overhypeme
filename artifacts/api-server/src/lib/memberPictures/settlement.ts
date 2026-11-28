@@ -19,7 +19,7 @@ import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE, imageJobDedupeKey, promptJo
 import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
 import { generatePermalinkSlug } from "../permalinkSlug";
 import { isConstraintViolation } from "../webhookHandlers";
-import { closeFriendPhotoOfAttempt } from "./friendPhoto";
+import { closeFriendPhoto } from "./friendPhoto";
 
 
 /** What a member's picture row in My content records it as. */
@@ -30,7 +30,7 @@ const STRANDED_AFTER_MS = 5 * 60_000;
 /** A picture still undelivered this long after it was asked for is ended, whatever its jobs say. */
 export const PICTURE_DEADLINE_MS = 2 * 60 * 60_000;
 
-type LockedAttempt = Pick<ImagePromptAttempt, "id" | "userId" | "factId" | "gagId" | "memberRequestId" | "renderControls" | "memberIsPublic" | "generatedImageObjectPath" | "error">;
+type LockedAttempt = Pick<ImagePromptAttempt, "id" | "userId" | "factId" | "gagId" | "memberRequestId" | "renderControls" | "memberIsPublic" | "memberFriendUpload" | "generatedImageObjectPath" | "error">;
 
 async function lockAttempt(attemptId: number, tx: Executor): Promise<LockedAttempt | null> {
   const [row] = await tx.select({
@@ -41,6 +41,7 @@ async function lockAttempt(attemptId: number, tx: Executor): Promise<LockedAttem
     memberRequestId: imagePromptAttemptsTable.memberRequestId,
     renderControls: imagePromptAttemptsTable.renderControls,
     memberIsPublic: imagePromptAttemptsTable.memberIsPublic,
+    memberFriendUpload: imagePromptAttemptsTable.memberFriendUpload,
     generatedImageObjectPath: imagePromptAttemptsTable.generatedImageObjectPath,
     error: imagePromptAttemptsTable.error,
   }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId)).for("update").limit(1);
@@ -152,7 +153,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   }
   // A friend's photo closes when its Overhype is delivered; cleanup follows
   // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
-  await closeFriendPhotoOfAttempt(attemptId, tx as never);
+  if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);
   return "delivered";
 }
 

@@ -1,11 +1,8 @@
 /**
- * Overhypes, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §4, §5, C5,
- * C6, Issue #1346): two flags the screens read.
+ * Overhypes, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §5, C6, Issue
+ * #1346): the flag the screens read. (Its sibling, `namedInImage`, was retired
+ * by PLAN_OVERHYPE_WHO.md: the name picker follows Who are we Overhyping?.)
  *
- *   - `namedInImage` on each of a fact's picture options is true exactly when
- *     one of the gag's speech or thought bubbles carries a personalisation
- *     token the grammar accepts (a name or pronoun token, or a conjugation
- *     pair); a token in the scene alone draws no text and does not count.
  *   - `canOverhype` on the public fact detail is true exactly when the fact
  *     offers a gag a member can draw, and is answered to a signed-out reader.
  */
@@ -19,7 +16,7 @@ import { db, factsTable, factGagsTable, usersTable } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import {
   EMPTY_VISUAL_STRATEGY_OVERRIDE, PLACEHOLDER_CORE_SCENE_OVERRIDE, buildPlaceholderFactEnrichment,
-  hasPersonalizationToken, type VisualPromptStrategyOverride,
+  type VisualPromptStrategyOverride,
 } from "@workspace/api-zod";
 
 import { buildTestApp } from "./helpers/buildTestApp.js";

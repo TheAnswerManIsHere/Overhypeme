@@ -579,7 +579,8 @@ router.get("/users/me/uploads/subject-check", async (req: Request, res: Response
   const objectPath = typeof req.query["path"] === "string" ? req.query["path"].trim() : "";
   if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
   // One of the member's own photos, or a friend's photo they uploaded for Someone Else (plan PLAN_OVERHYPE_WHO.md).
-  if (!(await userOwnsUpload(objectPath, req.user.id)) && (await friendPhotoState(objectPath, req.user.id)) === null) {
+  const [own, friend] = await Promise.all([userOwnsUpload(objectPath, req.user.id), friendPhotoState(objectPath, req.user.id)]);
+  if (!own && friend === null) {
     res.status(404).json({ error: "Photo not found" }); return;
   }
   res.json({ path: objectPath, subjectCheck: await readSubjectCheck(objectPath, req.user.id) });
@@ -595,7 +596,8 @@ router.post("/users/me/uploads/subject-check", async (req: Request, res: Respons
   const objectPath = typeof req.body?.path === "string" ? req.body.path.trim() : "";
   if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
   // A friend's photo is checked again only while it is still open (plan PLAN_OVERHYPE_WHO.md, C3).
-  if (!(await userOwnsUpload(objectPath, req.user.id)) && (await friendPhotoState(objectPath, req.user.id)) !== "open") {
+  const [own, friend] = await Promise.all([userOwnsUpload(objectPath, req.user.id), friendPhotoState(objectPath, req.user.id)]);
+  if (!own && friend !== "open") {
     res.status(404).json({ error: "Photo not found" }); return;
   }
   res.json({ path: objectPath, subjectCheck: await requestSubjectCheck(objectPath, req.user.id) });

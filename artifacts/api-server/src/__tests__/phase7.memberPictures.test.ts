@@ -792,7 +792,7 @@ describe("Phase 7 inc 2: the member's routes", () => {
 });
 
 describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPES.md §2)", () => {
-  /** A live fact whose one gag's thought bubble names the subject, so it is `namedInImage`. */
+  /** A live fact whose one gag's thought bubble names the subject: such a gag no longer changes what is asked (PLAN_OVERHYPE_WHO.md). */
   async function namedFact(): Promise<number> {
     const f = await insertLiveFact(
       { text: `{NAME} signs to the crowd ${RUN} ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment() },

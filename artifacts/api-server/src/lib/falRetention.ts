@@ -27,6 +27,13 @@ const DAY_SECONDS = 24 * 60 * 60;
  */
 export const REFERENCE_UPLOAD_LIFECYCLE = { expiresIn: "1y" } as const;
 
+/**
+ * A friend's photo's engine copy (plan PLAN_OVERHYPE_WHO.md, C3) expires
+ * after three days: longer than the longest hold (24 hours open plus the
+ * two-hour picture deadline), and cleanup deletes it earlier.
+ */
+export const FRIEND_REFERENCE_UPLOAD_LIFECYCLE = { expiresIn: 3 * DAY_SECONDS } as const;
+
 /** A cached reference address is uploaded afresh once it is this old. */
 export const REFERENCE_URL_RENEW_AFTER_MS = 30 * DAY_SECONDS * 1000;
 

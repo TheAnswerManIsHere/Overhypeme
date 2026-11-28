@@ -98,6 +98,7 @@ import bcrypt from "bcryptjs";
 import { exportUserData, runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/promptBudget";
 import { logger } from "../lib/logger";
+import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
 
@@ -2178,7 +2179,6 @@ router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Respon
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
 
-    const { friendPhotoCounts } = await import("../lib/memberPictures/friendPhoto");
     const [queues, lanes, storedFileDeletions, friendPhotos] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts()]);
     const now = Date.now();
     res.json({

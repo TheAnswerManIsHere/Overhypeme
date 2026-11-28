@@ -62,7 +62,7 @@ async function stubOverhypes(page: Page, opts: { finished?: boolean } = {}): Pro
   }));
   await page.route(/\/api\/look-styles$/, (r) => json(r, []));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
-    gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", namedInImage: false, examples: { male: null, female: null, pet: null } }],
+    gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", examples: { male: null, female: null, pet: null } }],
     choice: false, credits: 3, nextIsFree: false,
   }));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/member-pictures$`), (r) => {
@@ -188,8 +188,8 @@ test("Fact Visual Interpretations show each example image whole, whatever its sh
   await page.route(/\/ex\/wide$/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: svg(1000, 400) }));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
     gags: [
-      { gagId: 9, slot: 1, description: "{NAME} lifts the forklift.", namedInImage: false, examples: { male: "/ex/tall", female: null, pet: null } },
-      { gagId: 10, slot: 2, description: "{NAME} lifts the warehouse.", namedInImage: false, examples: { male: "/ex/wide", female: null, pet: null } },
+      { gagId: 9, slot: 1, description: "{NAME} lifts the forklift.", examples: { male: "/ex/tall", female: null, pet: null } },
+      { gagId: 10, slot: 2, description: "{NAME} lifts the warehouse.", examples: { male: "/ex/wide", female: null, pet: null } },
     ],
     choice: true, credits: 3, nextIsFree: false,
   }));
