@@ -221,6 +221,31 @@ describe("the Overhype page", () => {
     expect((await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement).checked).toBe(false);
   });
 
+  it("a new Overhype needs a new tick: Make another after a failed draw, or a changed name, clears it (PR #1363, round 1)", async () => {
+    let drawn = false;
+    stub((url) => {
+      if (url === "/api/facts/3/member-pictures") { drawn = true; return [202, { picture: picture("queued"), credits: 1 }]; }
+      if (url === "/api/member-pictures/5") return { picture: picture(drawn ? "failed" : "queued", { reason: "It didn't work." }), credits: 1 };
+      return undefined;
+    });
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+    const box = () => screen.getByTestId("ai-picture-consent-box") as HTMLInputElement;
+    await screen.findByTestId("ai-picture-consent-box", {}, S);
+    fireEvent.click(box());
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary" } });
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    await ready();
+    fireEvent.click(confirm());
+    fireEvent.click(await screen.findByTestId("ai-picture-make-another", {}, S));
+    expect((await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement).checked).toBe(false);
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+  });
+
   it("the drawing screen shows Queued → Drawing → Ready, the attempt's own example, and a timer from when it was asked for", async () => {
     gags = [gag(0), gag(1)];
     const createdAt = new Date(Date.now() - 95_000).toISOString();

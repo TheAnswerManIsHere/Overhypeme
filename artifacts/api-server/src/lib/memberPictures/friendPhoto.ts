@@ -140,23 +140,34 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
     .where(and(eq(t.purpose, "friend"), isNull(t.friendClosedAt), isNull(t.friendCleanedAt), sql`${t.friendDeadline} <= now()`))
     .returning({ objectPath: t.objectPath });
 
-  const due = await db.execute(sql`
-    SELECT u.object_path, u.friend_reference_url,
-      (u.friend_last_admitted_at IS NOT NULL AND u.friend_last_admitted_at > now() - ${`${ADMISSION_SETTLE_MS} milliseconds`}::interval
+  // Held photos are counted and skipped before the batch is taken, so they
+  // never fill it; failing photos come after the rest and rotate among
+  // themselves, so neither can starve a photo that is ready (PR #1363, round 1).
+  const held = sql`(u.friend_last_admitted_at IS NOT NULL AND u.friend_last_admitted_at > now() - ${`${ADMISSION_SETTLE_MS} milliseconds`}::interval
         OR EXISTS (
           SELECT 1 FROM image_prompt_attempts a
           WHERE a.member_friend_upload = u.object_path
             AND a.generated_image_object_path IS NULL AND a.error IS NULL
             AND a.created_at > now() - ${`${PICTURE_DEADLINE_MS} milliseconds`}::interval
-        )) AS held
-    FROM upload_image_metadata u
-    WHERE u.purpose = 'friend' AND u.friend_closed_at IS NOT NULL AND u.friend_cleaned_at IS NULL
-    ORDER BY u.friend_closed_at
-    LIMIT ${limit}
-  `);
-  const result: FriendPhotoCleanupResult = { closed: closedRows.length, cleaned: 0, waiting: 0, failed: 0 };
-  for (const r of due.rows as Array<{ object_path: string; friend_reference_url: string | null; held: boolean }>) {
-    if (r.held) { result.waiting++; continue; }
+        ))`;
+  const closedNotCleaned = sql`u.purpose = 'friend' AND u.friend_closed_at IS NOT NULL AND u.friend_cleaned_at IS NULL`;
+  const [due, waiting] = await Promise.all([
+    db.execute(sql`
+      SELECT u.object_path, u.friend_reference_url
+      FROM upload_image_metadata u
+      WHERE ${closedNotCleaned} AND NOT ${held}
+      ORDER BY (u.friend_cleanup_error IS NOT NULL),
+               CASE WHEN u.friend_cleanup_error IS NULL THEN u.friend_closed_at END,
+               random()
+      LIMIT ${limit}
+    `),
+    db.execute(sql`SELECT count(*)::int AS n FROM upload_image_metadata u WHERE ${closedNotCleaned} AND ${held}`),
+  ]);
+  const result: FriendPhotoCleanupResult = {
+    closed: closedRows.length, cleaned: 0, failed: 0,
+    waiting: (waiting.rows[0] as { n: number } | undefined)?.n ?? 0,
+  };
+  for (const r of due.rows as Array<{ object_path: string; friend_reference_url: string | null }>) {
     try {
       await storage.deleteObject(r.object_path);
       if (r.friend_reference_url) await deleteVendorFile(r.friend_reference_url);

@@ -164,8 +164,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // checking (docs/ai-context/async-ui-status.md). Reading never starts a
   // check; only Check again asks for one (plan §1).
   const uploadKey = (who === "me" ? photo?.objectPath : friendPhoto?.objectPath) ?? null;
-  // A confirmation is for one person and one photo: changing either clears it.
-  useEffect(() => { setConsent(false); }, [who, uploadKey]);
+  // A confirmation is for one person, one photo and one Overhype: changing who,
+  // their name or the photo clears it, and so does starting another (PR #1363,
+  // round 1). A lost-response retry resends the frozen request, tick included.
+  useEffect(() => { setConsent(false); }, [who, uploadKey, friendName]);
   const photoCheck = useQuery({
     queryKey: pictureKeys.photoCheck(uploadKey ?? ""),
     queryFn: () => readPhotoCheck(uploadKey!),
@@ -351,6 +353,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     setSubmitError(null);
     pending.current = null;
     setUnconfirmed(false);
+    // A new Overhype needs its own confirmation (plan PLAN_OVERHYPE_WHO.md, intent 3).
+    setConsent(false);
     void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
   };
 

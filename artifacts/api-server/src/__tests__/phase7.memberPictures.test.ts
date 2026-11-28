@@ -1004,6 +1004,33 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     assert.equal(done.friendCleanupError, null);
   });
 
+  it("held or failing photos never starve a ready one: held ones take no batch place, and failing ones go after it (PR #1363, round 1)", async () => {
+    const userId = await newMember(4);
+    const { factId } = await liveFact();
+    const past = { friendDeadline: sql`now() - interval '1 minute'`, friendLastAdmittedAt: sql`now() - interval '1 hour'` };
+    // Two held by unfinished Overhypes, older than the ready one.
+    const heldKeys = [await friendPhoto(userId), await friendPhoto(userId)];
+    for (const k of heldKeys) await requestMemberPicture(await command(userId, factId, { uploadKey: k, subject: someone() }));
+    await db.update(uploadImageMetadataTable).set({ ...past, friendClosedAt: sql`now() - interval '2 hours'` }).where(inArray(uploadImageMetadataTable.objectPath, heldKeys));
+    const ready = await friendPhoto(userId);
+    await db.update(uploadImageMetadataTable).set(past).where(eq(uploadImageMetadataTable.objectPath, ready));
+    const heldRun = await runFriendPhotoCleanup(1);
+    assert.ok((await upload(ready)).friendCleanedAt, "the ready photo is cleaned past a full batch of held ones");
+    assert.ok(heldRun.waiting >= 2);
+    for (const k of heldKeys) assert.equal((await upload(k)).friendCleanedAt, null, "held inputs stay");
+
+    // Three failing, older than a second ready one, with a batch of one.
+    const failing = [await friendPhoto(userId), await friendPhoto(userId), await friendPhoto(userId)];
+    await db.update(uploadImageMetadataTable).set({ ...past, friendClosedAt: sql`now() - interval '2 hours'`, friendReferenceUrl: "https://example.test/stuck.jpg", friendCleanupError: "fal refused the delete: 403" })
+      .where(inArray(uploadImageMetadataTable.objectPath, failing));
+    const ready2 = await friendPhoto(userId);
+    await db.update(uploadImageMetadataTable).set(past).where(eq(uploadImageMetadataTable.objectPath, ready2));
+    __setFriendVendorDeleteForTest(async (url) => { if (url.includes("stuck")) throw new Error("fal refused the delete: 403"); vendorDeletes.push(url); });
+    await runFriendPhotoCleanup(1);
+    assert.ok((await upload(ready2)).friendCleanedAt, "the ready photo is cleaned before failing ones are retried");
+    for (const k of failing) assert.equal((await upload(k)).friendCleanedAt, null, "failing ones stay for retry");
+  });
+
   it("an Overhype shows who was drawn: the full snapshot where recorded; an older one keeps its frozen name, never its caption", async () => {
     const userId = await newMember(2);
     const { factId } = await liveFact();
