@@ -508,7 +508,7 @@ describe("a negative control's verdict", () => {
   });
 
   it("corrupt-source behaves on journey 4's save being refused for its photo, alone", () => {
-    const error = '[journey 4] POST /api/memes: 422 {"error":"render_failed","message":"That photo could not be used for a meme."}';
+    const error = '[journey 4] POST /api/memes: 422 {"error":"render_failed","message":"This picture couldn\'t be made into a meme. Try another photo or Overhype."}';
     const four = `journey 4 failed: ${error}`;
     const journeys = all().map((j) => (j.journey === "4" ? { ...j, status: "failed" as const, error } : j));
     assert.equal(controlVerdict("corrupt-source", { journeys, coverage: [], red: [four] }).behaved, true);
