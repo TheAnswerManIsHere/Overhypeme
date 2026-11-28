@@ -206,7 +206,15 @@ Cloudflare never publicly caches a should-be-private card. A soft-deleted
 meme returns `410` with a generic card leaking none of the removed
 content.
 
-**Scope is meme permalinks only.** Neither the worker nor the shell route
+**Overhypes too (plan `docs/plans/PLAN_PHASE7_OVERHYPES.md` §2).** The worker
+sends crawlers of `/o/:slug` to `GET /api/og/o/:slug` (`cloudflare/og-router/src/ogShellPath.ts`),
+which gives a rich card only to a **public, live** Overhype and the generic
+not-found card, `no-store`, to everything else, the same whether private,
+deleted or missing. Its image is `/api/overhypes/:slug/image`, cookie-stripped
+by the worker like a meme's. It takes effect at the next production publish
+and `pnpm worker:deploy` (David's).
+
+**Scope is meme and Overhype permalinks only.** Neither the worker nor the shell route
 handles `/facts/:id`, `/search`, or the
 homepage — `index.html` has zero `og:*`/`twitter:*` tags of any kind, so
 sharing any non-meme URL produces no rich preview at all, not even a

@@ -13,6 +13,7 @@ const LIB = join(import.meta.dirname, "..", "lib");
 // Queues that deliberately do not resume, each with its reason.
 const EXCEPTIONS: Record<string, string> = {
   "operationsDrill.ts": "the drill stands in for a wedged job, so it must not be reclaimed fast",
+  "memberPictures/photoCheckJob.ts": "a photo check is never resumed: a stopped one is abandoned and reads as failed, for the member's Check again, because every try is a paid call (plan PLAN_PHASE7_OVERHYPES.md §1)",
 };
 
 function tsFiles(dir: string): string[] {

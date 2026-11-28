@@ -2,6 +2,7 @@
  * @purpose A member photo's subject check — person, pet or unusable — asked once when the photo is ingested and stored, then only read (launch Phase 7 amendment, plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1): requesting a check (coalesced per photo on the async-jobs queue), reading the stored verdict with a pending that can no longer finish read as failed, and the verdict a stored analysis means. The job that runs the check is lib/memberPictures/photoCheckJob.ts.
  * @subsystem studio
  */
+import { liveContent } from "./contentVisibility";
 import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
@@ -94,7 +95,7 @@ function checkablePhoto(objectPath: string, userId?: string): SQL | undefined {
   return and(
     eq(t.objectPath, objectPath),
     userId ? eq(t.userId, userId) : undefined,
-    isNull(t.deletedAt),
+    liveContent(t),
     isNull(t.arachnidMatchType),
   );
 }

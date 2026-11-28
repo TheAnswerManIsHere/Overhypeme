@@ -2,7 +2,8 @@
  * @purpose The job that runs a member photo's subject check (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1), queued by lib/photoSubjectCheck.ts when a photo is ingested, by a member's Check again, or by the backfill: it prepares the photo, runs the paid vision check under the member's budget gate (or reads a current stored analysis), and writes the verdict and the 'checked' state in one committed update, or 'failed'. One attempt per request, never retried automatically.
  * @subsystem studio
  */
-import { and, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { liveContent } from "../contentVisibility";
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
@@ -17,14 +18,14 @@ const t = uploadImageMetadataTable;
 
 /** Record the outcome on a photo still live and still waiting for this check. */
 async function settle(objectPath: string, set: Partial<typeof t.$inferInsert>): Promise<void> {
-  await db.update(t).set(set).where(and(eq(t.objectPath, objectPath), isNull(t.deletedAt), eq(t.subjectCheckState, "pending")));
+  await db.update(t).set(set).where(and(eq(t.objectPath, objectPath), liveContent(t), eq(t.subjectCheckState, "pending")));
 }
 
 export async function runPhotoSubjectCheck(payload: PhotoCheckPayload): Promise<"checked" | "failed" | "skipped"> {
   const { objectPath, userId } = payload;
-  const [row] = await db.select({ userId: t.userId, deletedAt: t.deletedAt, match: t.arachnidMatchType })
+  const [row] = await db.select({ userId: t.userId, isLive: liveContent(t), match: t.arachnidMatchType })
     .from(t).where(eq(t.objectPath, objectPath)).limit(1);
-  if (!row || row.deletedAt || row.match || row.userId !== userId) return "skipped";
+  if (!row || !row.isLive || row.match || row.userId !== userId) return "skipped";
   try {
     const { analysis } = await analyzeMemberPhoto(userId, objectPath);
     if (!verdictOf(analysis)) {
@@ -77,12 +78,15 @@ export interface SubjectCheckBackfillCounts {
  * the first left. A dry run (`apply: false`) counts and prices, and calls
  * nothing. `allowanceUsd` is the run's ceiling: a population whose estimate
  * reaches it is refused before anything is called (the paid-run rule's stop).
+ * `userIds` narrows it to those accounts' photos (an operator re-running one
+ * account; the tests).
  */
-export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd: number }): Promise<SubjectCheckBackfillCounts> {
+export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd: number; userIds?: string[] }): Promise<SubjectCheckBackfillCounts> {
   const rows = await db.select({ objectPath: t.objectPath, userId: t.userId })
     .from(t)
     .where(and(
-      isNull(t.deletedAt), isNull(t.arachnidMatchType), isNull(t.transform), isNotNull(t.userId),
+      liveContent(t), isNull(t.arachnidMatchType), isNull(t.transform), isNotNull(t.userId),
+      opts.userIds ? inArray(t.userId, opts.userIds) : undefined,
       or(isNull(t.sourceImageAnalysisVersion), ne(t.sourceImageAnalysisVersion, SOURCE_IMAGE_ANALYZER_VERSION),
         sql`${t.sourceImageAnalysis}->>'classificationMethod' = 'not_analyzed'`),
     ));

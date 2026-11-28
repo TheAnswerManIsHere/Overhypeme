@@ -247,19 +247,19 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
       await queued(p);
       await db.update(t).set({ subjectCheckState: null, subjectCheckRequestedAt: null }).where(eq(t.objectPath, p));
     }
-    const dry = await backfillSubjectChecks({ apply: false, allowanceUsd: 10 });
-    assert.ok(dry.population >= 2, "both photos are in the population");
+    const dry = await backfillSubjectChecks({ apply: false, allowanceUsd: 10, userIds: [userId] });
+    assert.equal(dry.population, 2, "both photos, and only they, are in the population");
     assert.equal(visionCalls, 0, "a dry run calls nothing");
-    await assert.rejects(backfillSubjectChecks({ apply: true, allowanceUsd: dry.estimatedUsd }), /reaches its allowance/);
+    await assert.rejects(backfillSubjectChecks({ apply: true, allowanceUsd: dry.estimatedUsd, userIds: [userId] }), /reaches its allowance/);
     assert.equal(visionCalls, 0, "a refused run calls nothing");
 
-    const run = await backfillSubjectChecks({ apply: true, allowanceUsd: 10 });
+    const run = await backfillSubjectChecks({ apply: true, allowanceUsd: 10, userIds: [userId] });
     assert.equal(run.person + run.pet + run.unusable + run.failed + run.skipped, run.population, "every photo is counted once");
     for (const p of [a, b]) assert.deepEqual(await readSubjectCheck(p, userId), { state: "checked", subject: "person" });
     const calls = visionCalls;
-    const again = await backfillSubjectChecks({ apply: true, allowanceUsd: 10 });
+    const again = await backfillSubjectChecks({ apply: true, allowanceUsd: 10, userIds: [userId] });
     assert.ok(!(await Promise.all([a, b].map((p) => readSubjectCheck(p, userId)))).some((c) => c.state !== "checked"));
-    assert.equal(visionCalls - calls, again.population, "the second run checks only what was left");
-    assert.ok(again.population < run.population || run.population === 0);
+    assert.equal(again.population, 0, "the second run finds nothing left");
+    assert.equal(visionCalls, calls, "and calls nothing");
   });
 });
