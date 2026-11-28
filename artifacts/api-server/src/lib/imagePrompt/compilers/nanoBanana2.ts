@@ -22,6 +22,7 @@ import {
   BUBBLE_DIRECTIVE_LANGUAGE_RE,
   SPEAKER_BINDING_ROLE_MAX_CHARS,
   activeBubbleSpeakers,
+  normalizePronounTokenCase,
   type VisualStrategyBubble,
 } from "@workspace/api-zod";
 import type { CompiledImagePrompt, PromptSection, PromptWarning } from "../types";
@@ -44,11 +45,16 @@ const MAX_PROMPT_CHARS = 10150;
 /**
  * Resolve the identity tokens ({NAME}/{SUBJ}/…) in a section's text with the
  * identity this render draws — a template token must NEVER reach the image
- * engine. No-op when no subject is supplied.
+ * engine. No-op when no subject is supplied. A pronoun token's case follows
+ * its place in the sentence first, so a gag written "What {is|are} {Subj}
+ * listening to?" draws "What is he listening to?" (#1358). Generator-written
+ * gag text passes the tokenizer's grammar at write, which capitalizes a
+ * sentence-initial token but never lower-cases a mid-sentence one, and a gag
+ * edited by hand reaches here as written; the stored text is never rewritten.
  */
 function renderIdentityTokens(text: string, subject?: { name: string; pronouns: string | null }): string {
   if (!subject || !text) return text;
-  return renderPersonalized(text, subject.name, subject.pronouns);
+  return renderPersonalized(normalizePronounTokenCase(text), subject.name, subject.pronouns);
 }
 
 // The identity preambles are recipe pieces (`identity.person`, `identity.pet`;

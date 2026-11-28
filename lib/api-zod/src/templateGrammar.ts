@@ -469,6 +469,46 @@ export function capitalizeSentenceInitialPronounTokens(template: string): string
   );
 }
 
+const PRONOUN_TOKEN_LOWERCASE: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(PRONOUN_TOKEN_CAPITALIZED).map(([lower, cap]) => [cap, lower]),
+);
+
+// A capitalized pronoun token written mid-sentence: directly after a letter,
+// a digit, a clause mark (, ; :) or the closing brace of another token, and
+// whitespace. A token after a sentence end, an opening or closing quote, a
+// bracket or a dash is left as written, since it may start a sentence.
+// The lead is a lookbehind, never consumed, so in a run of adjacent tokens
+// ("Give {Obj} {Poss} hat.") the closing brace one match ends on is still
+// there as the next one's lead. Group 1 is the token name.
+const MID_SENTENCE_CAPITALIZED_PRONOUN_RE =
+  /(?<=[\p{L}\p{N},;:}]\s+)\{(Subj|Obj|Poss|Poss_Pro|Refl)\}/gu;
+
+/**
+ * Lower-case a capitalized pronoun token written mid-sentence: "What {is|are}
+ * {Subj} listening to?" → "What {is|are} {SUBJ} listening to?", so it renders
+ * "What is he listening to?" rather than "What is He…" (#1358). The renderer
+ * prints a token's case as written; this is the reverse of
+ * `capitalizeSentenceInitialPronounTokens`. Pure and idempotent: one call
+ * reaches every eligible token, adjacent ones included, because no match
+ * consumes the text the next one is recognised by; and a lower-case token
+ * never matches again.
+ */
+export function lowercaseMidSentencePronounTokens(template: string): string {
+  if (!template) return template;
+  return template.replace(
+    MID_SENTENCE_CAPITALIZED_PRONOUN_RE,
+    (_match: string, token: string) => `{${PRONOUN_TOKEN_LOWERCASE[token]}}`,
+  );
+}
+
+/**
+ * A pronoun token's case follows its place in the sentence: capitalized where
+ * it starts one, lower-case mid-sentence. Pure and idempotent.
+ */
+export function normalizePronounTokenCase(template: string): string {
+  return capitalizeSentenceInitialPronounTokens(lowercaseMidSentencePronounTokens(template));
+}
+
 /**
  * The single canonical deterministic grammar-only cleanup sequence, run at
  * every template-writing ingress (and inside the AI tokenizer's own

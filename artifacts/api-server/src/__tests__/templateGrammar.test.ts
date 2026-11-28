@@ -7,6 +7,8 @@ import {
   collapseNameSubjectConjugationPairs,
   repairGluedConjugationSuffixes,
   capitalizeSentenceInitialPronounTokens,
+  lowercaseMidSentencePronounTokens,
+  normalizePronounTokenCase,
 } from "../lib/templateGrammar.js";
 
 describe("validateTemplate — empty input", () => {
@@ -471,5 +473,60 @@ describe("capitalizeSentenceInitialPronounTokens", () => {
     assert.equal(capitalizeSentenceInitialPronounTokens(once), once);
     assert.equal(applyDeterministicGrammar("{POSS} pin is pi."), "{Poss} pin is pi.");
     assert.equal(applyDeterministicGrammar("{SUBJ} keeps it"), "{Subj} {keeps|keep} it");
+  });
+});
+
+describe("lowercaseMidSentencePronounTokens (#1358)", () => {
+  it("lowercases every capitalized pronoun token kind written mid-sentence", () => {
+    assert.equal(lowercaseMidSentencePronounTokens("What {is|are} {Subj} listening to?"), "What {is|are} {SUBJ} listening to?");
+    assert.equal(lowercaseMidSentencePronounTokens("Give it to {Obj} now."), "Give it to {OBJ} now.");
+    assert.equal(lowercaseMidSentencePronounTokens("That is {Poss} pin."), "That is {POSS} pin.");
+    assert.equal(lowercaseMidSentencePronounTokens("The pin is {Poss_Pro}."), "The pin is {POSS_PRO}.");
+    assert.equal(lowercaseMidSentencePronounTokens("{NAME} did it {Refl}."), "{NAME} did it {REFL}.");
+    assert.equal(lowercaseMidSentencePronounTokens("Fast, {Subj} {runs|run}; slow: {Obj} too."), "Fast, {SUBJ} {runs|run}; slow: {OBJ} too.");
+  });
+
+  it("leaves a sentence-initial token, a token after a quote or bracket, and the name tokens alone", () => {
+    const unchanged = [
+      "{Subj} {runs|run}.",
+      "{NAME} won. {Subj} {was|were} bored!",
+      "Done? {Poss} turn.",
+      "\"{Subj} did it,\" they said.",
+      "(“{Subj} knows.”)",
+      "{NAME} and {NAME_POSSESSIVE} cat.",
+      "What is {SUBJ} doing?",
+    ];
+    for (const t of unchanged) assert.equal(lowercaseMidSentencePronounTokens(t), t);
+  });
+
+  it("is idempotent", () => {
+    const once = lowercaseMidSentencePronounTokens("Is {Subj} ok? Ask {Obj}.");
+    assert.equal(lowercaseMidSentencePronounTokens(once), once);
+  });
+
+  it("lowercases every token in a run of adjacent ones, in one call (round 1, finding 4729080453)", () => {
+    assert.equal(lowercaseMidSentencePronounTokens("Give {Obj} {Poss} hat."), "Give {OBJ} {POSS} hat.");
+    assert.equal(lowercaseMidSentencePronounTokens("I told {Obj} {Subj} {was|were} late."), "I told {OBJ} {SUBJ} {was|were} late.");
+    assert.equal(lowercaseMidSentencePronounTokens("Ask {Obj} {Refl} {Poss} {Poss_Pro} now."), "Ask {OBJ} {REFL} {POSS} {POSS_PRO} now.");
+    for (const t of ["Give {Obj} {Poss} hat.", "I told {Obj} {Subj} {was|were} late.", "Ask {Obj} {Refl} {Poss} {Poss_Pro} now."]) {
+      const once = lowercaseMidSentencePronounTokens(t);
+      assert.equal(lowercaseMidSentencePronounTokens(once), once);
+      assert.equal(normalizePronounTokenCase(normalizePronounTokenCase(t)), normalizePronounTokenCase(t));
+    }
+    // A sentence-initial token before the run keeps its capital.
+    assert.equal(normalizePronounTokenCase("{Subj} told {Obj} {Subj} {was|were} late."), "{Subj} told {OBJ} {SUBJ} {was|were} late.");
+  });
+});
+
+describe("normalizePronounTokenCase (#1358)", () => {
+  it("capitalizes a sentence-initial token and lowercases a mid-sentence one, in one pass", () => {
+    assert.equal(normalizePronounTokenCase("{SUBJ} said it. Then {Subj} left."), "{Subj} said it. Then {SUBJ} left.");
+  });
+
+  it("is idempotent", () => {
+    const t = "{POSS} pin is what {Subj} {wants|want}.";
+    const once = normalizePronounTokenCase(t);
+    assert.equal(normalizePronounTokenCase(once), once);
+    assert.equal(once, "{Poss} pin is what {SUBJ} {wants|want}.");
   });
 });

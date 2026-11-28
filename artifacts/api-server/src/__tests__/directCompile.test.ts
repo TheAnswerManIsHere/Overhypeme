@@ -33,6 +33,30 @@ const base = (over: Partial<DirectCompileArgs> = {}): DirectCompileArgs => ({
 const ids = (out: ReturnType<typeof compileDirect>) =>
   (out.promptBreakdown ?? []).filter((s) => s.status === "included").map((s) => s.id);
 
+describe("compileDirect: a pronoun token's case follows the sentence (#1358)", () => {
+  const bubbleOf = (text: string, pronouns: string) =>
+    compileDirect(base({
+      renderedSubject: { name: "David", pronouns },
+      gag: { scene: "{NAME} listens.", bubbles: [{ type: "thought", entity: "subject", text }] },
+    })).prompt;
+
+  it("a capitalized token written mid-sentence draws lower-case: \"What is he listening to?\"", () => {
+    assert.ok(bubbleOf("What {is|are} {Subj} listening to?", "he/him").includes(composeBubbleDirective({ type: "thought", text: "What is he listening to?" }, "David")));
+    assert.ok(!bubbleOf("What {is|are} {Subj} listening to?", "he/him").includes("What is He"));
+    assert.ok(bubbleOf("What {is|are} {Subj} listening to?", "they/them").includes("What are they listening to?"));
+  });
+
+  it("two adjacent mid-sentence tokens both draw lower-case", () => {
+    assert.ok(bubbleOf("Should we tell {Obj} {Subj} {is|are} on mute?", "he/him").includes("Should we tell him he is on mute?"));
+    assert.ok(bubbleOf("Give {Obj} {Poss} hat.", "she/her").includes("Give her her hat."));
+  });
+
+  it("a token starting the bubble's sentence stays capitalized", () => {
+    assert.ok(bubbleOf("{Subj} heard that!", "she/her").includes("She heard that!"));
+    assert.ok(bubbleOf("Wow. {SUBJ} heard that!", "she/her").includes("Wow. She heard that!"));
+  });
+});
+
 describe("compileDirect", () => {
   it("leads with the gag's scene, token-rendered and otherwise verbatim", () => {
     const out = compileDirect(base());
