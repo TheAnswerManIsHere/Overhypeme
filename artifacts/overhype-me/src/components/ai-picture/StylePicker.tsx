@@ -7,8 +7,13 @@ import { lookPreviewUrl, type LookStyle } from "./pictureApi";
  * "Stylize it" (plan PLAN_PHASE7_AI_PICTURE_FLOW.md): a labelled dropdown with
  * a visible chevron, "No style (photoreal)" first, and under it the chosen
  * style's sample where one exists, tappable to enlarge. A style without a
- * sample shows none.
+ * sample shows none. The catalogue's own `none` row ("Default (no style)") is
+ * left out: the server draws it exactly as no style, so listing it beside
+ * "No style (photoreal)" offered the same choice twice (#1352).
  */
+
+/** The catalogue's no-style row, resolved by the server as the default (`resolveRenderStyle`). */
+const NO_STYLE_ID = "none";
 
 interface Props {
   looks: LookStyle[];
@@ -33,7 +38,7 @@ export function StylePicker({ looks, value, onChange }: Props) {
           data-testid="ai-picture-style"
         >
           <option value="">No style (photoreal)</option>
-          {looks.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+          {looks.filter((l) => l.id !== NO_STYLE_ID).map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
         </select>
         <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       </div>
