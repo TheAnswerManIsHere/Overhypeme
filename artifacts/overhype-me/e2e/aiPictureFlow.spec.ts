@@ -167,3 +167,35 @@ test("a signed-out visitor's Overhype me reaches the sign-up panel; a fact with 
   await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
   await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);
 });
+
+test("Fact Visual Interpretations show each example image whole, whatever its shape (#1351)", async ({ page }) => {
+  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await stubOverhypes(page);
+  // Two gags, so the section shows: a tall portrait example and a wide landscape one.
+  const svg = (w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#f60"/></svg>`;
+  await page.route(/\/ex\/tall$/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: svg(400, 1000) }));
+  await page.route(/\/ex\/wide$/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: svg(1000, 400) }));
+  await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
+    gags: [
+      { gagId: 9, slot: 1, description: "{NAME} lifts the forklift.", namedInImage: false, examples: { male: "/ex/tall", female: null, pet: null } },
+      { gagId: 10, slot: 2, description: "{NAME} lifts the warehouse.", namedInImage: false, examples: { male: "/ex/wide", female: null, pet: null } },
+    ],
+    choice: true, credits: 3, nextIsFree: false,
+  }));
+
+  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await expect(page.getByText("Fact Visual Interpretations")).toBeVisible();
+  const images = page.getByTestId("ai-picture-gag").locator("img");
+  await expect(images).toHaveCount(2);
+  for (const img of await images.all()) {
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    // Shown whole: the box the image is drawn in has the image's own shape,
+    // so nothing of it falls outside the box (no cover-crop).
+    const { natural, shown } = await img.evaluate((el: HTMLImageElement) => ({
+      natural: el.naturalWidth / el.naturalHeight,
+      shown: el.clientWidth / el.clientHeight,
+    }));
+    expect(Math.abs(shown - natural) / natural).toBeLessThan(0.03);
+  }
+});

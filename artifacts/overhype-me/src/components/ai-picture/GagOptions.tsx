@@ -6,7 +6,7 @@ import type { GagOption } from "./pictureApi";
 /**
  * "Fact Visual Interpretations" (plan PLAN_PHASE7_OVERHYPES.md §6): each gag
  * the fact offers is a card showing its male example, the one example every
- * gag has (§3). Tapping one opens a large view with the gag's one-line
+ * gag has (§3), whole at its own shape, never cropped to a frame (#1351). Tapping one opens a large view with the gag's one-line
  * description in the subject's name, "Select this visual interpretation" and
  * Close. The page shows this only when there is a choice: a fact with one
  * gag draws that one, and the section is hidden.
@@ -31,7 +31,7 @@ export function GagOptions({ gags, selectedGagId, onSelect, subjectName, subject
   return (
     <section className="space-y-2" aria-labelledby="gag-options-heading">
       <h2 id="gag-options-heading" className="text-sm font-medium">Fact Visual Interpretations</h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
         {gags.map((g, i) => {
           const picked = g.gagId === selectedGagId;
           return (
@@ -49,7 +49,7 @@ export function GagOptions({ gags, selectedGagId, onSelect, subjectName, subject
                 {picked && <span className="font-medium text-primary">Selected</span>}
               </span>
               {g.examples.male
-                ? <img src={g.examples.male} alt="" className="aspect-[3/4] w-full rounded object-cover" loading="lazy" />
+                ? <img src={g.examples.male} alt="" className="block h-auto w-full rounded" loading="lazy" />
                 : <span className="block py-6 text-xs text-muted-foreground">No example yet</span>}
             </button>
           );
