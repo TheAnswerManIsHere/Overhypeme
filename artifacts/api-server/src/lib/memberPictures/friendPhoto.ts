@@ -30,7 +30,7 @@ import { liveContent } from "../contentVisibility";
 import { uploadMemberReference } from "./reference";
 import { deleteFalFile } from "../falClient";
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
-import { PICTURE_DEADLINE_MS } from "./settlement";
+import { PICTURE_DEADLINE_MS } from "./deadline";
 import { logger } from "../logger";
 
 /** How long a friend's photo stays open when no Overhype is delivered from it (a Postgres interval). */

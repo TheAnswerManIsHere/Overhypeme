@@ -27,8 +27,8 @@ export const MEMBER_PICTURE_IMAGE_TYPE = "member_picture";
 
 /** A picture with no live job for this long, not delivered and not failed, is stranded. */
 const STRANDED_AFTER_MS = 5 * 60_000;
-/** A picture still undelivered this long after it was asked for is ended, whatever its jobs say. */
-export const PICTURE_DEADLINE_MS = 2 * 60 * 60_000;
+import { PICTURE_DEADLINE_MS } from "./deadline";
+export { PICTURE_DEADLINE_MS };
 
 type LockedAttempt = Pick<ImagePromptAttempt, "id" | "userId" | "factId" | "gagId" | "memberRequestId" | "renderControls" | "memberIsPublic" | "memberFriendUpload" | "generatedImageObjectPath" | "error">;
 
