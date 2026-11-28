@@ -1,9 +1,10 @@
 /**
- * The member-picture API as the screens read it (launch Phase 7; plan
- * docs/plans/PLAN_PHASE7_AI_PICTURE_FLOW.md). One home for the shapes the
- * server returns (`artifacts/api-server/src/routes/memberPictures.ts`) and the
- * query keys the flow, the builder's selector and My content share, so a
- * picture that finishes in one place is re-read in the others.
+ * The Overhype API as the screens read it (launch Phase 7; plans
+ * docs/plans/PLAN_PHASE7_AI_PICTURE_FLOW.md and PLAN_PHASE7_OVERHYPES.md). One
+ * home for the shapes the server returns (routes/memberPictures.ts,
+ * routes/overhypes.ts and the photo check in routes/users.ts) and the query
+ * keys the Overhype page, its own page, the builder's picker and My content
+ * share, so an Overhype that finishes in one place is re-read in the others.
  */
 import type { AspectRatio } from "@/components/meme-builder/types";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
@@ -13,6 +14,8 @@ export interface GagOption {
   slot: number;
   /** The reviewed one-line description, tokens unrendered; null while there is none. */
   description: string | null;
+  /** Its bubbles name the subject, so the page asks for the "Name in the image". */
+  namedInImage: boolean;
   examples: { male: string | null; female: string | null; pet: string | null };
 }
 
@@ -42,6 +45,10 @@ export interface MemberPictureState {
   aspectRatio?: AspectRatio;
   /** The name its meme caption was meant to carry, and `chosen` when the member chose it; null for a picture made before it was recorded. */
   caption?: { name: string; pronouns: string | null; chosen?: true } | null;
+  /** The name and pronouns it was drawn with: what "Turn this into a meme" carries. */
+  drawnAs?: { name: string; pronouns: string | null } | null;
+  /** Its own page's slug (`/o/:slug`), once done and live. */
+  slug?: string | null;
   createdAt: string;
 }
 
@@ -52,9 +59,9 @@ export function isInFlight(p: Pick<MemberPictureState, "status">): boolean {
 
 export const STATUS_WORDS: Record<MemberPictureState["status"], string> = {
   queued: "Waiting to start drawing…",
-  drawing: "Drawing your picture… this usually takes under a minute.",
-  done: "Your picture is ready.",
-  failed: "This picture couldn't be made.",
+  drawing: "Drawing your Overhype… this usually takes under a minute.",
+  done: "Your Overhype is ready.",
+  failed: "This Overhype couldn't be made.",
 };
 
 export const pictureKeys = {
@@ -64,6 +71,7 @@ export const pictureKeys = {
   one: (attemptId: number | null) => ["member-pictures", "one", attemptId] as const,
   finished: (factId: string) => ["member-pictures", "finished", factId] as const,
   photoCheck: (uploadKey: string) => ["member-pictures", "photo-check", uploadKey] as const,
+  overhype: (slug: string) => ["overhypes", slug] as const,
 };
 
 /** An error carrying the server's status and its message for the member. */
@@ -84,7 +92,7 @@ async function readJson<T>(res: Response, fallback: string): Promise<T> {
 
 export function fetchPictureOptions(factId: string): Promise<PictureOptions> {
   return fetch(`/api/facts/${encodeURIComponent(factId)}/picture-options`, { credentials: "include" })
-    .then((r) => readJson<PictureOptions>(r, "We couldn't load this fact's pictures."));
+    .then((r) => readJson<PictureOptions>(r, "We couldn't load this fact's Overhypes."));
 }
 
 export function fetchLookStyles(): Promise<LookStyle[]> {
@@ -94,37 +102,91 @@ export function fetchLookStyles(): Promise<LookStyle[]> {
 
 export function fetchMemberPictures(): Promise<{ pictures: MemberPictureState[]; credits: number }> {
   return fetch("/api/member-pictures", { credentials: "include" })
-    .then((r) => readJson<{ pictures: MemberPictureState[]; credits: number }>(r, "We couldn't load your pictures."));
+    .then((r) => readJson<{ pictures: MemberPictureState[]; credits: number }>(r, "We couldn't load your Overhypes."));
 }
 
 export function fetchMemberPicture(attemptId: number): Promise<{ picture: MemberPictureState; credits: number }> {
   return fetch(`/api/member-pictures/${attemptId}`, { credentials: "include" })
-    .then((r) => readJson<{ picture: MemberPictureState; credits: number }>(r, "We couldn't read this picture."));
+    .then((r) => readJson<{ picture: MemberPictureState; credits: number }>(r, "We couldn't read this Overhype."));
 }
 
-type PhotoSubject = "person" | "pet";
+/** A photo's stored subject check (plan PLAN_PHASE7_OVERHYPES.md §1): asked when it was uploaded, then only read. */
+export type StoredSubjectCheck =
+  | { state: "checked"; subject: "person" | "pet" }
+  | { state: "checked"; subject: "unusable"; reason: string }
+  | { state: "pending" }
+  | { state: "failed" }
+  | { state: "unchecked" };
 
-/**
- * Whether one of the member's own photos shows a person or a pet. Spends no
- * credit and queues nothing; 422 means the photo cannot be used (the message
- * says why), 503 `photo_check_failed` that the check could not run.
- */
-export function checkPhoto(uploadKey: string): Promise<{ uploadKey: string; subject: PhotoSubject }> {
-  return fetch("/api/member-pictures/photo-check", {
+/** A photo's stored check, read only: never starts one. */
+export function readPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck> {
+  return fetch(`/api/users/me/uploads/subject-check?${new URLSearchParams({ path: uploadKey })}`, { credentials: "include" })
+    .then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r, "We couldn't read this photo's check."))
+    .then((b) => b.subjectCheck);
+}
+
+/** Check again: asks for a photo's check once, on the member's press. Answers the photo's state. */
+export function requestPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck> {
+  return fetch("/api/users/me/uploads/subject-check", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ uploadKey }),
-  }).then((r) => readJson<{ uploadKey: string; subject: PhotoSubject }>(r, "We couldn't check this photo — try again."));
+    body: JSON.stringify({ path: uploadKey }),
+  }).then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r, "We couldn't check this photo — try again."))
+    .then((b) => b.subjectCheck);
 }
 
-/** The address of the picture flow for a fact (Phase 7 amendment), optionally from the builder or starting on a gag. */
-export function pictureFlowPath(factId: string | number, opts: { fromBuilder?: boolean; gagId?: number } = {}): string {
+/** The Overhype page for a fact (`/facts/:id/overhype`), optionally starting on a gag. */
+export function overhypePagePath(factId: string | number, opts: { gagId?: number } = {}): string {
   const q = new URLSearchParams();
-  if (opts.fromBuilder) q.set("from", "builder");
   if (opts.gagId) q.set("gag", String(opts.gagId));
   const qs = q.toString();
-  return `/facts/${factId}/picture${qs ? `?${qs}` : ""}`;
+  return `/facts/${factId}/overhype${qs ? `?${qs}` : ""}`;
+}
+
+/** An Overhype's own page, as `GET /api/overhypes/:slug` answers it. The owner's fields are present only for the owner. */
+export interface OverhypeView {
+  slug: string;
+  factId: number;
+  /** The fact, read in the name and pronouns it was drawn with. */
+  factText: string;
+  imageUrl: string;
+  aspectRatio: AspectRatio;
+  isPublic: boolean;
+  ownerName: string | null;
+  createdAt: string;
+  isOwner: boolean;
+  aiImageId?: number;
+  drawnAs?: { name: string; pronouns: string | null } | null;
+  canMakePrivate?: boolean;
+}
+
+/** One Overhype's page; `private` when it is someone else's private one; null when there is none. */
+export async function fetchOverhype(slug: string): Promise<OverhypeView | "private" | null> {
+  const res = await fetch(`/api/overhypes/${encodeURIComponent(slug)}`, { credentials: "include" });
+  if (res.status === 404) return null;
+  if (res.status === 403) {
+    const b = (await res.json().catch(() => null)) as { private?: boolean } | null;
+    if (b?.private) return "private";
+    throw new PictureRequestError(403, null, "We couldn't load this Overhype.");
+  }
+  return readJson<OverhypeView>(res, "We couldn't load this Overhype.");
+}
+
+/** The owner's visibility switch. */
+export function setOverhypeVisibility(slug: string, isPublic: boolean): Promise<{ isPublic: boolean }> {
+  return fetch(`/api/overhypes/${encodeURIComponent(slug)}/visibility`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ isPublic }),
+  }).then((r) => readJson<{ isPublic: boolean }>(r, "We couldn't change who can see this Overhype."));
+}
+
+/** The owner's delete: today's soft-delete of a member picture, by its id. */
+export function deleteOverhype(aiImageId: number): Promise<void> {
+  return fetch(`/api/users/me/ai-images/${aiImageId}`, { method: "DELETE", credentials: "include" })
+    .then((r) => readJson<unknown>(r, "We couldn't delete this Overhype.")).then(() => undefined);
 }
 
 /** One of the member's finished pictures (`GET /users/me/ai-images`). */
@@ -138,7 +200,7 @@ export function fetchFinishedPictures(factId: string, cursor: string | null): Pr
   const q = new URLSearchParams({ imageType: "member_picture", factId });
   if (cursor) q.set("cursor", cursor);
   return fetch(`/api/users/me/ai-images?${q}`, { credentials: "include" })
-    .then((r) => readJson<{ images: FinishedPicture[]; nextCursor: string | null }>(r, "We couldn't load your pictures."));
+    .then((r) => readJson<{ images: FinishedPicture[]; nextCursor: string | null }>(r, "We couldn't load your Overhypes."));
 }
 
 /** The URL a style's sample is shown from, or null when it has none. */
@@ -148,7 +210,7 @@ export function lookPreviewUrl(path: string | null): string | null {
   return path;
 }
 
-/** The server accepts only a simple pair (`she/her`) for a caption's or a pet's pronouns. */
+/** The server accepts only a simple pair (`she/her`) for a name in the image's or a pet's pronouns. */
 export function simplePronouns(p: string | null | undefined): string | null {
   return p && /^\s*[a-z]+\/[a-z]+\s*$/i.test(p) ? p.trim().toLowerCase() : null;
 }

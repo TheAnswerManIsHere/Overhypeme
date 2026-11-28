@@ -18,13 +18,10 @@ import type {
   MyImageSource,
 } from "../../types";
 import {
-  captureReturnSnapshot,
   captureWizardState,
   clearPictureHandoff,
-  clearReturnSnapshot,
   clearWizardState,
   readPictureHandoff,
-  readReturnSnapshot,
   restoreWizardState,
   type FramingOffset,
   type PendingWizardState,
@@ -162,13 +159,8 @@ export interface UseWizardStateArgs {
 export interface UseWizardStateReturn {
   state: WizardRuntimeState;
   dispatch: React.Dispatch<WizardAction>;
-  /** Clears the persisted draft and any return snapshot (e.g. after a successful save). */
+  /** Clears the persisted draft (e.g. after a successful save). */
   clearDraft: () => void;
-  /**
-   * Keeps the draft, with the given latest values, as the member leaves for
-   * the picture flow, so coming back restores everything they had set.
-   */
-  keepForPictureFlow: (latest: Partial<WizardRuntimeState>) => void;
 }
 
 export function useWizardState(args: UseWizardStateArgs): UseWizardStateReturn {
@@ -181,19 +173,19 @@ export function useWizardState(args: UseWizardStateArgs): UseWizardStateReturn {
     const base = initialState();
     if (initialName) base.name = initialName;
     if (initialPronouns) base.pronouns = initialPronouns;
-    // Back from the picture flow, the draft as the member left it wins over
-    // the hour-long draft, which may have expired meanwhile. Both are read
-    // without being removed: the initializer can run twice.
-    const pending = readReturnSnapshot(factId) ?? restoreWizardState(factId);
-    const restored = pending ? reducer(base, { type: "hydrate", pending }) : base;
+    // "Turn this into a meme" opens a fresh builder with the Overhype as its
+    // background, in its shape and with the name it was drawn with (plan
+    // PLAN_PHASE7_OVERHYPES.md §7); otherwise the hour-long draft is restored.
+    // Both are read without being removed: the initializer can run twice.
     const handoff = readPictureHandoff(factId);
-    return handoff ? applyPictureHandoff(restored, handoff) : restored;
+    if (handoff) return applyPictureHandoff(base, handoff);
+    const pending = restoreWizardState(factId);
+    return pending ? reducer(base, { type: "hydrate", pending }) : base;
   });
 
-  // The return snapshot and the hand-off are used once: the draft persisted
-  // below now holds what they carried, so a reload restores it as it stands.
+  // The hand-off is used once: the draft persisted below now holds what it
+  // carried, so a reload restores it as it stands.
   useEffect(() => {
-    clearReturnSnapshot(factId);
     clearPictureHandoff(factId);
   }, [factId]);
 
@@ -219,12 +211,7 @@ export function useWizardState(args: UseWizardStateArgs): UseWizardStateReturn {
 
   const clearDraft = useCallback(() => {
     clearWizardState(factId);
-    clearReturnSnapshot(factId);
   }, [factId]);
 
-  const keepForPictureFlow = useCallback((latest: Partial<WizardRuntimeState>) => {
-    captureReturnSnapshot(toPendingWizardState({ ...state, ...latest }, factId, entryFlow));
-  }, [state, factId, entryFlow]);
-
-  return { state, dispatch, clearDraft, keepForPictureFlow };
+  return { state, dispatch, clearDraft };
 }

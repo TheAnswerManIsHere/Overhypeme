@@ -13,6 +13,8 @@ interface Props {
   /** Called instead of `onChange` when a non-Legendary viewer taps "Private". */
   onRequestUpgrade: () => void;
   className?: string;
+  /** What is being shared, for the group's label and the private line: a meme unless told otherwise. */
+  copy?: { groupLabel: string; privateHelper: string };
 }
 
 /**
@@ -44,6 +46,7 @@ export function VisibilityToggle({
   canSetPrivate,
   onRequestUpgrade,
   className,
+  copy = VISIBILITY_COPY,
 }: Props) {
   const privateLocked = !canSetPrivate;
   const privateSelected = !isPublic && !privateLocked;
@@ -61,7 +64,7 @@ export function VisibilityToggle({
     <div className={className} data-testid="meme-visibility">
       <div
         role="group"
-        aria-label={VISIBILITY_COPY.groupLabel}
+        aria-label={copy.groupLabel}
         className="flex items-center gap-2 rounded-sm border border-border bg-secondary p-1"
       >
         <button
@@ -96,7 +99,7 @@ export function VisibilityToggle({
       </div>
       {privateSelected && (
         <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-          {VISIBILITY_COPY.privateHelper}
+          {copy.privateHelper}
         </p>
       )}
     </div>

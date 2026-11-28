@@ -18,14 +18,17 @@ export function HighlightedFactText({
   template,
   name,
   pronouns,
+  nameIsFallback = false,
 }: {
   template: string;
   name: string;
   pronouns?: string;
+  /** The name is a stand-in such as "your pet": capitalised where it starts a sentence. */
+  nameIsFallback?: boolean;
 }) {
   return (
     <>
-      {renderFactSegments(template, name, pronouns).map((seg, i) =>
+      {renderFactSegments(template, name, pronouns, { nameIsFallback }).map((seg, i) =>
         seg.isName && name
           ? <span key={i} className="text-primary">{seg.text}</span>
           : <span key={i}>{seg.text}</span>

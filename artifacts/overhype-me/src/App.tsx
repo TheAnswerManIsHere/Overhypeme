@@ -52,6 +52,7 @@ const AdminOperations = lazy(() => import("@/pages/admin/operations"));
 const AdminHelp = lazy(() => import("@/pages/admin/help"));
 const ActivityFeed = lazy(() => import("@/pages/ActivityFeed"));
 const MemePage = lazy(() => import("@/pages/MemePage"));
+const OverhypePage = lazy(() => import("@/pages/OverhypePage"));
 const Pricing = lazy(() => import("@/pages/Pricing"));
 const Login = lazy(() => import("@/pages/Login"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
@@ -304,6 +305,7 @@ function Router() {
         <Route path="/hall-of-fame"><HallOfFameRedirect /></Route>
         <Route path="/activity" component={ActivityFeed} />
         <Route path="/m/:slug" component={MemePage} />
+        <Route path="/o/:slug" component={OverhypePage} />
         <Route path="/pricing" component={Pricing} />
         <Route path="/login" component={Login} />
         <Route path="/forgot-password" component={ForgotPassword} />
