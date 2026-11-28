@@ -4,8 +4,12 @@
     "sha256": "b1791b5ec5742709500b956408622acbf8b051e01e633d38d6c78b90a67b8334"
   },
   "privacy": {
-    "version": "2026-11-20.3",
-    "sha256": "0da14138d43aba16f0ab9b60f0862ec918bc0a3b23b78ff79864ee93057a4501"
+    "version": "2026-11-28",
+    "sha256": "ddb343620e2609f8be99dadf356452c8d16eafb7f14626d55065c744f83418c9",
+    "accepted": [
+      "2026-11-20.3",
+      "2026-11-28"
+    ]
   },
   "copyright": {
     "version": "2026-11-18",

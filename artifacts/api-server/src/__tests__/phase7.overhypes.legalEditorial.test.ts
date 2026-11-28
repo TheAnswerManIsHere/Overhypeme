@@ -1,0 +1,67 @@
+/**
+ * Overhypes, Phase 2 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md, Q24: 2, Issue
+ * #1348): the Privacy page's "Overhype" rename is an editorial version. David:
+ * "no re-acknowledgment. We're not live."
+ *
+ *   - an account that accepted the substantive version the rename follows
+ *     stays eligible, with no acceptance row written for it;
+ *   - a new acceptance records the version the page shows;
+ *   - an acceptance of a version before that still does not count, so a
+ *     later substantive version asks again.
+ */
+import { describe, it, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
+
+import { db } from "@workspace/db";
+import { legalAcceptancesTable, usersTable } from "@workspace/db/schema";
+import { CURRENT_LEGAL_VERSIONS } from "@workspace/db/legal-versions";
+import { acceptedLegalVersions, legalAcceptedExpr, recordLegalAcceptance } from "../lib/legalAcceptance.js";
+
+const RUN = randomUUID().slice(0, 6);
+const ids: string[] = [];
+
+async function account(privacy: string | null): Promise<string> {
+  const id = `t-ole-${RUN}-${ids.length}`;
+  ids.push(id);
+  await db.insert(usersTable).values({ id, email: `${id}@test.local`, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date() });
+  await db.insert(legalAcceptancesTable).values({ userId: id, document: "terms", version: CURRENT_LEGAL_VERSIONS.terms, acceptedAt: new Date() });
+  if (privacy) await db.insert(legalAcceptancesTable).values({ userId: id, document: "privacy", version: privacy, acceptedAt: new Date() });
+  return id;
+}
+const accepted = async (id: string) =>
+  (await db.select({ ok: legalAcceptedExpr() }).from(usersTable).where(eq(usersTable.id, id)))[0]!.ok;
+const rows = (id: string) => db.select().from(legalAcceptancesTable).where(eq(legalAcceptancesTable.userId, id));
+
+after(async () => {
+  await db.delete(legalAcceptancesTable).where(inArray(legalAcceptancesTable.userId, ids));
+  await db.delete(usersTable).where(inArray(usersTable.id, ids));
+});
+
+describe("an editorial legal version asks nobody again (Q24: 2)", () => {
+  it("the Privacy page's current version is editorial, after the substantive 2026-11-20.3", () => {
+    assert.equal(CURRENT_LEGAL_VERSIONS.privacy, "2026-11-28");
+    assert.deepEqual(acceptedLegalVersions().privacy, ["2026-11-20.3", "2026-11-28"]);
+    assert.deepEqual(acceptedLegalVersions().terms, [CURRENT_LEGAL_VERSIONS.terms], "a document with no editorial version accepts its current one alone");
+  });
+
+  it("an account that accepted 2026-11-20.3 stays accepted, and no row is written for it", async () => {
+    const id = await account("2026-11-20.3");
+    assert.equal(await accepted(id), true);
+    assert.deepEqual((await rows(id)).map((r) => `${r.document}@${r.version}`).sort(), [`privacy@2026-11-20.3`, `terms@${CURRENT_LEGAL_VERSIONS.terms}`]);
+  });
+
+  it("a new acceptance records the version the page shows", async () => {
+    const id = await account(null);
+    assert.equal(await accepted(id), false);
+    await recordLegalAcceptance(db, id);
+    assert.ok((await rows(id)).some((r) => r.document === "privacy" && r.version === "2026-11-28"));
+    assert.equal(await accepted(id), true);
+  });
+
+  it("an acceptance of an older substantive version does not count", async () => {
+    const id = await account("2026-11-20.2");
+    assert.equal(await accepted(id), false);
+  });
+});
