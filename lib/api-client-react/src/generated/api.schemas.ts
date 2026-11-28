@@ -195,6 +195,8 @@ export interface ExternalLink {
 
 export type FactDetail = FactSummary & {
   links?: ExternalLink[];
+  /** Whether the fact offers at least one gag a member can make an Overhype of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
+  canOverhype?: boolean;
 };
 
 export interface FactListResponse {

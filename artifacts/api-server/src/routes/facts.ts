@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { availableGags } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { moderateComment, checkDuplicateInternal } from "./ai";
@@ -219,7 +220,11 @@ router.get("/facts/:factId", async (req: Request, res: Response) => {
     }
     return { id: l.id, factId: l.factId, url: l.url, title: l.title ?? null, platform: l.platform ?? null, addedBy, addedById: l.addedById ?? null, createdAt: l.createdAt.toISOString() };
   }));
-  res.json({ ...summary, rank, links });
+  // Whether "Overhype me" leads anywhere: the same offered-gag rule the
+  // picture options use, public so a signed-out visitor sees the button too
+  // (plan PLAN_PHASE7_OVERHYPES.md §5, C6). Account data stays on the options route.
+  const canOverhype = (await availableGags(fact.id)).length > 0;
+  res.json({ ...summary, rank, links, canOverhype });
 });
 
 // GET /facts/:factId/related?limit=N
