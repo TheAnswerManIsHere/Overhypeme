@@ -72,9 +72,9 @@ describe("fact_gags: rules the database enforces", () => {
     await exec("INSERT INTO fact_gags (fact_id, slot, pending_content) VALUES ($1, 2, $2::jsonb)", [factId, GAG]);
   });
 
-  it("refuses an approved version without its male, female and pet examples unless grandfathered, an empty scene, and a gag with no version", async () => {
+  it("refuses an approved version without its male example unless grandfathered, an empty scene, and a gag with no version", async () => {
     const { factId } = await makeFact("shape", { gags: 0, active: false });
-    await assert.rejects(exec("INSERT INTO fact_gags (fact_id, slot, approved_content) VALUES ($1, 1, $2::jsonb)", [factId, GAG]), /without its male, female and pet examples/);
+    await assert.rejects(exec("INSERT INTO fact_gags (fact_id, slot, approved_content) VALUES ($1, 1, $2::jsonb)", [factId, GAG]), /without its male example/);
     await assert.rejects(exec(`INSERT INTO fact_gags (fact_id, slot, pending_content) VALUES ($1, 1, '{"coreSceneOverride":"  "}'::jsonb)`, [factId]), /fact_gags_pending_scene_nonempty/);
     await assert.rejects(exec(`INSERT INTO fact_gags (fact_id, slot, pending_content) VALUES ($1, 1, '{"coreSceneOverride":42}'::jsonb)`, [factId]), /fact_gags_pending_scene_nonempty/);
     await assert.rejects(exec("INSERT INTO fact_gags (fact_id, slot) VALUES ($1, 1)", [factId]), /fact_gags_has_a_version/);

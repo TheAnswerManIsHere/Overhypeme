@@ -13,6 +13,20 @@
 
 ---
 
+### 2026-11-28 · Overhypes: an AI picture is made from the fact page, has its own shareable page, and a gag needs only its male example (Issues #1345, #1346)
+- **Decision:** David, at UAT T1 of PR #1340 — Phase 7 amendment (screens): the AI picture flow, the builder button and hand-off, and then in answers to Q20–Q24. Plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`, approved 2026-11-28 (sha256 `c0d20a12…dc7f`).
+  - **Naming.** A member's AI picture is an **Overhype**. "AI picture" leaves every member-facing surface.
+  - **Entry.** The fact page leads with **"Overhype me"**, with "Make a meme" beside it (Q22: 1). The meme builder no longer opens the Overhype page. Its picker has Photos and Overhypes tabs.
+  - **The finished Overhype** has a permalink and share options, plus "Turn this into a meme".
+  - **Visibility works exactly like a meme's** (Q21: 2): public by default; private only with the meme-private entitlement; a private one opens for its owner and admins, and shows anyone else a private page.
+  - **Existing pictures stay private** until their owner publishes them (Q23: 1).
+  - **Examples.** A gag needs only its approved **male** example. Female and pet examples are optional, and new examples draw the male version. Enforced in `lib/gags/goLive.ts` (`REQUIRED_GAG_EXAMPLE_KINDS`) and by the example-set trigger (migration 0177).
+  - **Photo checks.** A photo's person-or-pet check runs once, when the photo is ingested, and its answer is stored. Choosing a photo never runs it.
+  - **The Privacy page** is renamed now, as an editorial version that asks nobody to re-acknowledge it (Q24: 2, *"but no re-acknowledgment. We're not live."*).
+- **Why:** David, 2026-11-28: *"We need to redo the flow for how the user gets into the picture builder vs. the meme builder … Only show the male version of the visual gag. It's too confusing with the three options. We need to change the moderation page to make it so that the female and pet versions are optional. From now on, all examples will default to the male version."*
+- **Supersedes:** the three-example requirement of [the 2026-11-15 entry](#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates) (male, female and pet stay the supported kinds), and the picture-inside-the-builder flow of the PR #1340 plan (`PLAN_PHASE7_AI_PICTURE_FLOW.md`).
+- **Revisit if:** members need the female or pet example to choose between gags, or an Overhype needs to be reusable on another fact.
+
 ### 2026-11-27 · Production's app uses Replit's database login; the audit ledger's guard is accepted as unenforced against it (Issue #1306, Launch Phase 15, 5c)
 - **Decision:** David, Q20 → 1. In every environment the app connects with `DATABASE_URL`, the login Replit supplies (production: the database owner, `neondb_owner`). The NCMEC audit ledger's append-only triggers and guard function stay exactly as they are. David accepts that the guard is not enforced against the application's own login, which closes Phase 15 plan item 7 by acceptance. The separate login 5b created (`overhype_app`, `APP_DATABASE_URL`) is retired by `lib/db/runbooks/app-role-retire.sql`. Plan amendment `docs/plans/PLAN_PHASE15_5C_OWNER_LOGIN.md` (sha256 `0441e50c…430f`).
 - **Why:** David: *"I think you're overbuilding and it will result in making supporting the application going forward much more difficult and fragile. You're building against the way that Replit expects."*

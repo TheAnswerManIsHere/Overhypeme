@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, bigint, varchar, text, timestamp, index, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, bigint, varchar, text, timestamp, boolean, index, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { isNotNull, isNull, sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 import { factsTable } from "./facts";
@@ -31,7 +31,16 @@ export const userAiImagesTable = pgTable("user_ai_images", {
   /** The gag and the look it drew (migration 0173). NULL on rows that predate them. */
   gagId: bigint("gag_id", { mode: "number" }),
   lookStyleId: varchar("look_style_id", { length: 64 }),
+  /**
+   * An Overhype's permalink, `/o/:slug` (migration 0177, plan
+   * PLAN_PHASE7_OVERHYPES.md §2): set on every member picture, NULL on other
+   * image types. Same alphabet and length as a meme's.
+   */
+  permalinkSlug: varchar("permalink_slug", { length: 16 }),
+  /** Whether others may open the Overhype (migration 0177). Private unless chosen otherwise (Q23: 1). */
+  isPublic: boolean("is_public").notNull().default(false),
 }, (table) => [
+  uniqueIndex("UQ_uai_permalink_slug").on(table.permalinkSlug).where(isNotNull(table.permalinkSlug)),
   uniqueIndex("UQ_uai_attempt").on(table.attemptId).where(isNotNull(table.attemptId)),
   check("user_ai_images_audience_check", sql`${table.audience} IN ('general','adult')`),
   index("IDX_uai_user_id").on(table.userId),

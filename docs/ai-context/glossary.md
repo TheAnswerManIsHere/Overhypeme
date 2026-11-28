@@ -51,10 +51,22 @@ demand for any name/pronoun set. Not stored per-name.
 
 ### Overhype
 
-The product's own joke premise, and a classification field: how strongly a
-fact reads as an absurd, over-the-top exaggeration about a person. Enrichment
-scores each fact's "overhype fit"; a weak fit is a signal for a moderator, not
-an automatic rejection.
+Two senses, told apart by context:
+
+1. **An Overhype (a member's AI picture of a fact)**, since 2026-11-28. It is
+   drawn from one of the fact's gags with the member's own photo of themselves
+   or their pet, costs one credit, and is made from the fact page's "Overhype
+   me". It has its own page at `/o/:slug`, public or private like a meme, and
+   can be turned into a meme. Stored as a `user_ai_images` row of
+   `image_type = 'member_picture'`; the generation attempt is its record of how
+   it was made. Member-facing copy never says "AI picture"
+   ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346);
+   plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`).
+2. **Overhype fit**, the product's own joke premise as a classification field:
+   how strongly a fact reads as an absurd, over-the-top exaggeration about a
+   person. Enrichment scores it; a weak fit is a signal for a moderator, not an
+   automatic rejection.
+
 → [product-brief](./product-brief.md), [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Staging fact
@@ -355,8 +367,9 @@ a period. Not grammar repair: nothing inside the fact changes.
 
 A fact's moderation-approved renders, published as the fact's own image assets
 to show its visual gag. Since the [product strategy](./product-strategy.md#gags-and-examples)
-of 2026-11-11 they are **examples**: since 2026-11-15 each approved gag needs
-three unstyled ones, male, female and pet (a fact may have up to three gags),
+of 2026-11-11 they are **examples**: since 2026-11-28 each approved gag needs
+its unstyled male one, with female and pet optional (2026-11-15 had required
+all three; a fact may have up to three gags),
 styled ones are optional, and they
 are never offered as meme backgrounds or re-rendered across the catalogue.
 Decided 2026-10-06 as a **hard gate on going live**: a fact cannot be active
@@ -375,8 +388,8 @@ How the joke works *as a picture*. Since migration 0139 (plan
 saved gag version gets one male test render, and approving the gags draws it
 for any new or changed gag still without one; nothing more is drawn until the
 moderator asks. What reaches users is decided later, gag by gag,
-when a moderator approves a gag's male, female and pet test renders as its
-[examples](#example).
+when a moderator approves a gag's male test render (and, optionally, its
+female and pet ones) as its [examples](#example).
 → [moderation-workflow](./moderation-workflow.md)
 
 ### Gag
@@ -387,8 +400,8 @@ Override](#visual-strategy-override)), stored in its own `fact_gags` row in
 slot 1, 2 or 3. Every gag follows the same rules whatever its slot. It has an
 **approved version**, offered to users on a live fact, and may carry a
 **pending change** (a new gag, or an edit to one), which changes nothing users
-get until its male, female and pet test renders are approved as the gag's
-examples. A live fact
+get until its male test render is approved as the gag's example (female and
+pet are optional). A live fact
 always keeps at least one approved gag, which the database enforces. During a
 refresh a fact's gags change only inside that refresh's review, and a pick or
 removal made there lands when the refresh is promoted. A gag approved before
@@ -407,8 +420,9 @@ a picker (launch Phase 7, which rebuilds the user AI-picture flow).
 
 A test render a moderator approved for a gag ("Approve this render"), one per
 subject kind ([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)): **male, female and pet** (`fact_gag_examples`, migration 0143;
-plan `docs/plans/PLAN_GAG_EXAMPLES.md`). The third approved kind is what
-approves the gag's change. A gag approved before example sets is
+plan `docs/plans/PLAN_GAG_EXAMPLES.md`). Only the **male** example is required
+(2026-11-28, `REQUIRED_GAG_EXAMPLE_KINDS`, migration 0177); female and pet are
+optional, and members are shown the male one. A gag approved before example sets is
 grandfathered: it stays offered with fewer than three until it completes a
 set, which launch readiness requires before Seed.
 → [moderation-workflow](./moderation-workflow.md)
@@ -436,7 +450,8 @@ shown to end users.
 **Retired (2026-11-15).** An auditable record that a moderator approved a fact
 despite missing or stale test renders in the review-wide render grid. The grid
 and the waiver went with plan `docs/plans/PLAN_GAG_EXAMPLES.md`: every gag
-offered to users now needs its male, female and pet examples, with no waiver.
+offered to users now needs its male example (female and pet optional since
+2026-11-28), with no waiver.
 Past waivers stay readable on their reviews
 (`pending_reviews.visual_render_approval_waiver`). See
 [launch-definition](./launch-definition.md).

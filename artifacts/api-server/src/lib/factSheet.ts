@@ -24,7 +24,7 @@ import {
   adminActionsTable,
   imagePromptAttemptsTable,
 } from "@workspace/db/schema";
-import { GAG_EXAMPLE_KINDS, type AttentionReason, type GagExampleKind } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, REQUIRED_GAG_EXAMPLE_KINDS, type AttentionReason, type GagExampleKind } from "@workspace/api-zod";
 import { ATTENTION_REASONS_COLUMN, approvedFact } from "./factAttention";
 import { FACT_HASHTAG_LIMIT, attachHashtags, detachHashtags, factHashtagNames } from "./factHashtags";
 import { readingView } from "./readingJobs";
@@ -70,7 +70,7 @@ async function gagPictures(factId: number): Promise<FactSheetGagPictures[]> {
       gagId: g.id,
       slot: g.slot,
       approvedKinds: GAG_EXAMPLE_KINDS.filter((k) => have.has(k)),
-      missingKinds: GAG_EXAMPLE_KINDS.filter((k) => !have.has(k)),
+      missingKinds: REQUIRED_GAG_EXAMPLE_KINDS.filter((k) => !have.has(k)),
     };
   });
 }

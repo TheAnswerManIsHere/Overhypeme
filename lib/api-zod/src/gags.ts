@@ -20,8 +20,8 @@ import type { RenderScenarioCard, RenderScenarioKey } from "./renderScenarios";
 
 /**
  * The subject kinds a gag is shown with, one committed reference photo each
- * (plan docs/plans/PLAN_GAG_EXAMPLES.md; David, 2026-11-15, Q8): a gag needs
- * an approved example of each before it is offered.
+ * (plan docs/plans/PLAN_GAG_EXAMPLES.md; David, 2026-11-15, Q8). Which of them
+ * a gag needs before it is offered is REQUIRED_GAG_EXAMPLE_KINDS.
  */
 export const GAG_EXAMPLE_KINDS = ["male", "female", "pet"] as const;
 export type GagExampleKind = (typeof GAG_EXAMPLE_KINDS)[number];
@@ -45,6 +45,14 @@ export const ITERATION_KIND: GagExampleKind = "male";
 
 /** The kinds drawn once the gag works ("Render female and pet"). */
 export const REST_KINDS: readonly GagExampleKind[] = GAG_EXAMPLE_KINDS.filter((k) => k !== ITERATION_KIND);
+
+/**
+ * The kinds a gag needs approved before it is offered: the male example only
+ * (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §3; David's item 4.7, 2026-11-28).
+ * Female and pet stay supported and optional. The database's example-set
+ * trigger enforces the same rule (migration 0177).
+ */
+export const REQUIRED_GAG_EXAMPLE_KINDS: readonly GagExampleKind[] = [ITERATION_KIND];
 
 /** Each kind in words, capitalised. */
 export const KIND_LABEL: Record<GagExampleKind, string> = { male: "Male", female: "Female", pet: "Pet" };

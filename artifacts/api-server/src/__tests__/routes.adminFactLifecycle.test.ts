@@ -146,7 +146,7 @@ describe("an approved fact's lifecycle actions", () => {
       const res = await post(factId, "publish");
       assert.equal(res.status, 409);
       assert.equal(res.body.code, "GO_LIVE");
-      assert.match(res.body.error, /Visual gag 1 needs male, female and pet renders approved/);
+      assert.match(res.body.error, /Visual gag 1 needs male render approved/);
       const row = await gagRow(gagId);
       assert.equal((row.approvedContent as VisualPromptStrategyOverride).coreSceneOverride, A.coreSceneOverride);
       assert.equal((row.pendingContent as VisualPromptStrategyOverride).coreSceneOverride, B.coreSceneOverride);

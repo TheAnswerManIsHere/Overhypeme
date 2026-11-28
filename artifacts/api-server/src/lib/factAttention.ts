@@ -15,7 +15,7 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import { factsTable } from "@workspace/db";
-import { ATTENTION_REASONS, GAG_EXAMPLE_KINDS, IMAGE_PROMPT_GENERATION_VERSION, PROMPT_GENERATION_VERSION_KEY, attentionReasonOf, type AttentionReason } from "@workspace/api-zod";
+import { ATTENTION_REASONS, REQUIRED_GAG_EXAMPLE_KINDS, IMAGE_PROMPT_GENERATION_VERSION, PROMPT_GENERATION_VERSION_KEY, attentionReasonOf, type AttentionReason } from "@workspace/api-zod";
 import { IMAGE_ENGINE_IDS, PRE_ROUTING_IMAGE_ENGINE_IDS, fallbackEngineIdFor } from "./imageEngineRouting";
 import { fingerprintMissingSql } from "./embeddings";
 
@@ -49,14 +49,14 @@ const live = sql`${factsTable.isActive}`;
 /** Taxonomy missing: an approved fact with no stored taxonomy. A failed run never clears the column, so runs are not read. */
 const taxonomyMissing = sql`(${approved} AND ${factsTable.enrichment} IS NULL)`;
 
-const kindList = sql.join(GAG_EXAMPLE_KINDS.map((k) => sql`${k}`), sql`, `);
+const kindList = sql.join(REQUIRED_GAG_EXAMPLE_KINDS.map((k) => sql`${k}`), sql`, `);
 
-/** Example missing: a live fact with a published gag lacking a published example of some kind (only the gags carried over before example sets can be). */
+/** Example missing: a live fact with a published gag lacking a published example of a required kind (only the gags carried over before example sets can be). */
 const exampleMissing = sql`(${live} AND EXISTS (
   SELECT 1 FROM fact_gags g
   WHERE g.fact_id = ${factsTable.id} AND g.removed_at IS NULL AND g.approved_content IS NOT NULL
     AND (SELECT count(DISTINCT e.subject_kind) FROM fact_gag_examples e
-         WHERE e.gag_id = g.id AND e.stage = 'approved' AND e.subject_kind IN (${kindList})) < ${GAG_EXAMPLE_KINDS.length}
+         WHERE e.gag_id = g.id AND e.stage = 'approved' AND e.subject_kind IN (${kindList})) < ${REQUIRED_GAG_EXAMPLE_KINDS.length}
 ))`;
 
 /** A per-mode value for a render `a`: its mode is only i2i or t2i. */

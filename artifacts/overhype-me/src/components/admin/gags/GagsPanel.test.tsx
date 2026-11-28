@@ -123,7 +123,7 @@ describe("GagsPanel", () => {
     expect(within(cards[0]!).getByTestId("gag-default")).toBeTruthy();
     expect(within(cards[0]!).getByTestId("gag-availability").textContent).toBe("Offered to users");
     expect(within(cards[0]!).getByTestId("gag-grandfathered")).toBeTruthy();
-    expect(within(cards[0]!).getByTestId("gag-example-words").textContent).toBe("No examples approved yet: male, female and pet to approve.");
+    expect(within(cards[0]!).getByTestId("gag-example-words").textContent).toBe("No examples approved yet: male to approve (female and pet are optional).");
     expect(within(cards[1]!).getByTestId("gag-availability").textContent).toBe("Hidden from users");
     expect(within(cards[1]!).getByTestId("gag-state").textContent).toMatch(/^Not offered to users yet: goes live with the fact/);
   });
@@ -265,7 +265,7 @@ describe("GagsPanel", () => {
       expect(within(t).getByTestId("gag-render-stale").textContent).toMatch(/earlier version of this gag/);
       expect(within(t).getByTestId("gag-redraw-render").textContent).toMatch(/Draw again/);
     }
-    expect(screen.getByTestId("gag-render-rest").textContent).toMatch(/Render female and pet/);
+    expect(screen.getByTestId("gag-render-rest").textContent).toMatch(/Render female and pet \(optional\)/);
   });
 
   it("\"Render female and pet\" draws only those kinds; a tile draws its own again on request", async () => {
@@ -280,6 +280,12 @@ describe("GagsPanel", () => {
     fireEvent.click(within(male).getByTestId("gag-redraw-render"));
     await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/renders"))).toHaveLength(2));
     expect(calls.filter((c) => c.url.endsWith("/renders"))[1]!.body).toEqual({ kinds: ["male"], redraw: true });
+  });
+
+  it("a male example alone is a complete set: female and pet are optional (plan PLAN_PHASE7_OVERHYPES.md §3)", async () => {
+    stubFetch(view([gag({ id: 1, slot: 1, approvedExamples: { male: ex(1), female: null, pet: null } })]));
+    render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
+    expect((await screen.findByTestId("gag-example-words")).textContent).toBe("Male approved.");
   });
 
   it("says which examples are approved, and offers no \"Render female and pet\" once both are drawn", async () => {
