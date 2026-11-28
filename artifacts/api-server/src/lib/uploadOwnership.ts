@@ -4,7 +4,7 @@
  */
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { liveContent } from "./contentVisibility";
 
@@ -12,14 +12,17 @@ import { liveContent } from "./contentVisibility";
  * True when `uploadKey` (the `/objects/<subPath>` form) has a metadata row
  * owned by `userId` and live. Rows with no `user_id` (system-generated) never
  * match: they are not a user's to reference. A photo its owner deleted is not
- * theirs to build with until they restore it (plan S2).
+ * theirs to build with until they restore it (plan S2). A friend's photo
+ * (purpose 'friend') is never one of these: it is used only by the Someone Else
+ * check and command (`friendPhoto.ts`), never as a member's own photo, a raw
+ * meme background or anything else (plan PLAN_OVERHYPE_WHO.md, C5).
  */
 export async function userOwnsUpload(uploadKey: string, userId: string | null): Promise<boolean> {
   if (!userId) return false;
   const [row] = await db
     .select({ userId: uploadImageMetadataTable.userId })
     .from(uploadImageMetadataTable)
-    .where(and(eq(uploadImageMetadataTable.objectPath, uploadKey), liveContent(uploadImageMetadataTable)))
+    .where(and(eq(uploadImageMetadataTable.objectPath, uploadKey), liveContent(uploadImageMetadataTable), isNull(uploadImageMetadataTable.purpose)))
     .limit(1);
   return !!row && row.userId === userId;
 }

@@ -65,6 +65,11 @@ export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
     period: "1 hour (X-Fal-Object-Lifecycle-Preference); the request is not kept (X-Fal-Store-IO: 0)",
     mechanism: "provider setting",
   },
+  "fal-friend-reference": {
+    holds: "a copy of a friend's photo, for drawing their Overhype",
+    period: "deleted when the photo is cleaned up (friendPhoto.ts), and set to expire after 3 days in any case (FRIEND_REFERENCE_LIFETIME_SECONDS)",
+    mechanism: "app job",
+  },
   "fal-generated": {
     holds: "generated pictures and the requests that made them",
     period: "pictures 30 days; request history 90 days (falRetention.ts)",
@@ -136,6 +141,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     information: "Photos, memes and pictures you delete",
     howLong: "Removed 30 days after you delete them. Our backups keep them about 7 more days after that; if newer backups fail, the latest complete backup is kept until a newer one replaces it",
     covers: ["memes", "upload_image_metadata", "user_ai_images", "share_intents", "media-backup"],
+  },
+  {
+    information: "A photo of someone else you upload for an Overhype",
+    howLong: "Used for that one Overhype only and never kept in your photos. Deleted once the Overhype is ready, or 24 hours after you upload it if you never finish; an Overhype already being drawn may finish first. The copy given to fal.ai for drawing is deleted at the same time and expires after 3 days in any case. Our backups keep it about 7 more days, under the same backup rule",
+    covers: ["upload_image_metadata", "fal-friend-reference", "media-backup"],
   },
   {
     information: "Your photos, memes and pictures when your account is deleted",

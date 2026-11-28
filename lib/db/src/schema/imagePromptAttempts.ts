@@ -1,6 +1,7 @@
 import {
   pgTable, bigserial, integer, varchar, text, jsonb, timestamp, index, smallint, bigint, boolean,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { factsTable } from "./facts";
 import { usersTable } from "./auth";
 import { pendingReviewsTable } from "./reviews";
@@ -54,6 +55,18 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    * §2). NULL when it chose none: delivered private.
    */
   memberIsPublic: boolean("member_is_public"),
+  /**
+   * Who a member's Overhype draws, written by the server when the request is
+   * admitted (migration 0179, plan PLAN_OVERHYPE_WHO.md): the full name and
+   * pronouns, and whether it is the member, their pet or someone else. The
+   * prompt identity is reduced from it. NULL on older attempts, which keep
+   * their frozen prompt identity; `memberCaption` is never read in its place.
+   */
+  memberSubject: jsonb("member_subject").$type<{ kind: "me" | "pet" | "someone"; name: string; pronouns: string | null }>(),
+  /** The Someone Else attestation the member gave: which wording, and when. */
+  memberConsent: jsonb("member_consent").$type<{ wording: "person" | "pet"; at: string }>(),
+  /** The friend's photo (`upload_image_metadata.object_path`, purpose 'friend') this attempt draws from. */
+  memberFriendUpload: text("member_friend_upload"),
   /** Parent client-poll handle (UUID). Set by /generate-v2 before enqueueing the prompt job. */
   renderJobId: varchar("render_job_id", { length: 64 }),
   /** "i2i" | "t2i" — derived from `subjectRenderMode`. */
@@ -160,6 +173,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("IDX_ipa_fact_id").on(t.factId),
+  index("IDX_ipa_member_friend_upload").on(t.memberFriendUpload).where(sql`${t.memberFriendUpload} IS NOT NULL`),
   index("IDX_ipa_user_id").on(t.userId),
   index("IDX_ipa_created_at").on(t.createdAt.desc()),
   index("IDX_ipa_subject_render_mode").on(t.subjectRenderMode),

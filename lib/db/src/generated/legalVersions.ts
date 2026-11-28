@@ -3,25 +3,28 @@
 
 /** Each legal document's current version: the one the page shows, and a new acceptance records (launch Phase 14, increment 4; plan S-a). */
 export const CURRENT_LEGAL_VERSIONS = {
-  "terms": "2026-11-18",
-  "privacy": "2026-11-28",
+  "terms": "2026-11-28",
+  "privacy": "2026-11-28.2",
   "copyright": "2026-11-18",
-  "guidelines": "2026-11-24"
+  "guidelines": "2026-11-28"
 } as const;
 
 /** Every version whose acceptance counts for each document's current text: the last substantive version and each editorial one since (plan PLAN_PHASE7_OVERHYPES.md, Q24: 2). */
 export const ACCEPTED_LEGAL_VERSIONS: Readonly<Record<keyof typeof CURRENT_LEGAL_VERSIONS, readonly string[]>> = {
   "terms": [
-    "2026-11-18"
+    "2026-11-18",
+    "2026-11-28"
   ],
   "privacy": [
     "2026-11-20.3",
-    "2026-11-28"
+    "2026-11-28",
+    "2026-11-28.2"
   ],
   "copyright": [
     "2026-11-18"
   ],
   "guidelines": [
-    "2026-11-24"
+    "2026-11-24",
+    "2026-11-28"
   ]
 };

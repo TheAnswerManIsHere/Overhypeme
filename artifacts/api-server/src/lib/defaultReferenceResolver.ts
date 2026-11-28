@@ -84,7 +84,7 @@ export class ReferenceAssetUnavailableError extends Error {
 }
 
 // Test seam: replace the fal upload so tests never hit the network.
-type FalUpload = (bytes: Uint8Array, contentType: string, opts: { lifecycle: typeof REFERENCE_UPLOAD_LIFECYCLE }) => Promise<string>;
+type FalUpload = (bytes: Uint8Array, contentType: string, opts: { lifecycle: { expiresIn: "1y" | number } }) => Promise<string>;
 let falUploadOverride: FalUpload | null = null;
 export function __setReferenceFalUploadForTest(fn: FalUpload | null): void {
   falUploadOverride = fn;
@@ -126,20 +126,21 @@ async function statRealAsset(meta: ReferenceAssetMeta): Promise<number> {
  * A reference photo's bytes, scaled so the longer edge is at most `maxEdgePx`
  * (never upscaled, EXIF orientation applied) and uploaded to fal's storage on
  * the reference lifecycle. Shared by the moderation references and a member's
- * own photo (launch Phase 7), so both are priced and retained alike.
+ * own photo (launch Phase 7), so both are priced and retained alike; a friend's
+ * photo passes its own, shorter lifecycle (`memberPictures/friendPhoto.ts`).
  */
-export async function uploadReferenceBytes(buf: Buffer, maxEdgePx: number): Promise<string> {
+export async function uploadReferenceBytes(buf: Buffer, maxEdgePx: number, lifecycle: { expiresIn: "1y" | number } = REFERENCE_UPLOAD_LIFECYCLE): Promise<string> {
   const { default: sharp } = await import("sharp");
   const resized = await sharp(buf)
     .rotate()
     .resize(maxEdgePx, maxEdgePx, { fit: "inside", withoutEnlargement: true })
     .jpeg({ quality: 92 })
     .toBuffer();
-  return uploadToFal(resized, "image/jpeg");
+  return uploadToFal(resized, "image/jpeg", lifecycle);
 }
 
-async function uploadToFal(buf: Buffer, contentType: string): Promise<string> {
-  const opts = { lifecycle: REFERENCE_UPLOAD_LIFECYCLE };
+async function uploadToFal(buf: Buffer, contentType: string, lifecycle: { expiresIn: "1y" | number } = REFERENCE_UPLOAD_LIFECYCLE): Promise<string> {
+  const opts = { lifecycle };
   if (falUploadOverride) return falUploadOverride(new Uint8Array(buf), contentType, opts);
   const { fal, ensureFalConfigured } = await import("./falClient.js");
   ensureFalConfigured();

@@ -1,6 +1,7 @@
 ---
 title: Terms of Service
-version: 2026-11-18
+version: 2026-11-28
+editorial: true
 summary: The agreement between you and the company that runs Overhype.me.
 ---
 
@@ -27,7 +28,7 @@ Overhype.me is a collection of deliberately exaggerated, humorous "facts" that a
 
 ## 4. Photos and pictures of real people
 
-- **Only upload a photo of yourself.** When you upload a photo you confirm that it shows you, that you are 18 or older, and that you have the right to use it. Do not upload a photo of anyone else, of a child, or of anyone who has not agreed.
+- **Photos of you, and of someone else with their permission.** When you upload a photo of yourself you confirm that it shows you, that you are 18 or older, and that you have the right to use it. When you upload a photo of someone else for an Overhype, you confirm, each time, that they have given you permission and that they are 18 or older; for a pet, that its owner has given you permission. Never upload a photo of a child, or of anyone who has not agreed. A photo of someone else is used only for the Overhype you make with it, is never kept with your photos, and is deleted soon after, as our [Privacy Policy](/privacy) describes.
 - **What happens to a photo.** To make a picture, your photo is sent to the image-generation services we use, as described in our [Privacy Policy](/privacy). Pictures are made by artificial intelligence.
 - **Do not use the Service to depict anyone in a sexual, degrading, harassing or deceptive way**, or to make a picture intended to be mistaken for a real photograph of a real event.
 - **If a picture shows you without your permission**, write to legal@overhype.me with a link to it, and we will review it and remove it where appropriate. If it is an intimate or sexual image of you shared without your consent, say so in your message; we treat those requests first and remove valid ones within any time the law requires.

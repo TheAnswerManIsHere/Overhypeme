@@ -74,6 +74,7 @@ export async function makeProfilePhoto(
     const live = await tx.execute(sql`
       SELECT 1 FROM upload_image_metadata
       WHERE object_path = ${objectPath} AND user_id = ${userId} AND ${liveContent(uploadImageMetadataTable)}
+        AND purpose IS NULL -- a friend's photo is never a profile photo (plan PLAN_OVERHYPE_WHO.md, C5)
       LIMIT 1
     `);
     if (live.rows.length === 0) throw new PhotoNotAvailableError();

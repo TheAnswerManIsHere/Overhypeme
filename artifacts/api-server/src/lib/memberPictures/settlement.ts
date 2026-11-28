@@ -19,6 +19,7 @@ import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE, imageJobDedupeKey, promptJo
 import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
 import { generatePermalinkSlug } from "../permalinkSlug";
 import { isConstraintViolation } from "../webhookHandlers";
+import { closeFriendPhotoOfAttempt } from "./friendPhoto";
 
 
 /** What a member's picture row in My content records it as. */
@@ -149,6 +150,9 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
       if (tries >= 5 || !isConstraintViolation(err, "UQ_uai_permalink_slug")) throw err;
     }
   }
+  // A friend's photo closes when its Overhype is delivered; cleanup follows
+  // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
+  await closeFriendPhotoOfAttempt(attemptId, tx as never);
   return "delivered";
 }
 

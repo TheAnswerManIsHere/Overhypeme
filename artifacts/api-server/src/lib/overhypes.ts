@@ -36,7 +36,15 @@ function shapeOf(renderControls: unknown): OverhypeShape {
   return a === "landscape" || a === "square" || a === "portrait" ? a : "portrait";
 }
 
-function drawnAsOf(renderControls: unknown): OverhypeRecord["drawnAs"] {
+/**
+ * Who the Overhype shows: its server-written subject snapshot, in full, where
+ * it has one (plan PLAN_OVERHYPE_WHO.md, C2); otherwise, for an older picture,
+ * its frozen prompt identity. A caption is never read as who was drawn.
+ */
+function drawnAsOf(subject: { name?: unknown; pronouns?: unknown } | null, renderControls: unknown): OverhypeRecord["drawnAs"] {
+  if (subject && typeof subject.name === "string" && subject.name.trim()) {
+    return { name: subject.name, pronouns: typeof subject.pronouns === "string" ? subject.pronouns : null };
+  }
   const id = (renderControls as { promptIdentity?: { name?: unknown; pronouns?: unknown } } | null)?.promptIdentity;
   if (!id || typeof id.name !== "string" || !id.name.trim()) return null;
   return { name: id.name, pronouns: typeof id.pronouns === "string" ? id.pronouns : null };
@@ -51,6 +59,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
       factId: a.factId, storagePath: a.storagePath, createdAt: a.createdAt,
       factIsActive: factsTable.isActive, factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
+      memberSubject: imagePromptAttemptsTable.memberSubject,
       ownerName: usersTable.displayName,
     })
     .from(a)
@@ -60,7 +69,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
     .where(and(eq(a.permalinkSlug, slug), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE)))
     .limit(1);
   if (!row || !row.slug) return null;
-  const drawnAs = drawnAsOf(row.renderControls);
+  const drawnAs = drawnAsOf(row.memberSubject, row.renderControls);
   const template = row.factTemplate ?? row.factCanonical ?? "";
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null,

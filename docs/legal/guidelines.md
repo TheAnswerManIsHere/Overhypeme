@@ -1,6 +1,7 @@
 ---
 title: Community Guidelines
-version: 2026-11-24
+version: 2026-11-28
+editorial: true
 summary: What belongs on Overhype.me, what does not, and how to report a problem.
 ---
 
@@ -16,7 +17,7 @@ Overhype.me is for over-the-top praise: facts so exaggerated that nobody could b
 
 - **Anything sexual involving a minor, in any form, real or generated.** We remove it, end the account, and report it to the National Center for Missing & Exploited Children.
 - **Sexual or nude content of anyone**, and any intimate image of a real person shared without their consent.
-- **Pictures of other people without their permission.** Upload only photos of yourself.
+- **Pictures of other people without their permission.** Upload a photo of someone else only when they have agreed and are 18 or older, and never a photo of a child.
 - **Hate**: attacks on people for their race, ethnicity, national origin, religion, caste, sex, gender identity, sexual orientation, disability or serious illness.
 - **Threats, harassment and bullying**, including encouraging others to target someone.
 - **Violence and self-harm**: praising or encouraging either.

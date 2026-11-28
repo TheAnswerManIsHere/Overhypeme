@@ -654,7 +654,7 @@ async function purgeAccount(userId: string): Promise<void> {
       UPDATE image_prompt_attempts
       SET source_image_analysis = ${JSON.stringify(CLEARED_PHOTO_DESCRIPTION)}::jsonb, source_image_sha256 = NULL,
           rendered_fact_text = NULL, compiled_prompt = NULL, visual_plan = NULL, subject_fact_compatibility = NULL,
-          member_caption = NULL, render_controls = render_controls - 'promptIdentity' - 'referenceImageUrl'
+          member_caption = NULL, member_subject = NULL, member_consent = NULL, member_friend_upload = NULL, render_controls = render_controls - 'promptIdentity' - 'referenceImageUrl'
       WHERE user_id = ${userId}
     `);
 

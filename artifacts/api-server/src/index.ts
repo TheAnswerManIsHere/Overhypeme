@@ -207,6 +207,18 @@ function scheduleMemberPictureSettlement() {
         },
         failureMessage: "member picture settlement pass failed",
       },
+      {
+        // Friend's photos (plan PLAN_OVERHYPE_WHO.md, C3): close those past
+        // their 24 hours, then clean every closed one no attempt still needs,
+        // from live storage and the image engine. A failed step is retried.
+        id: "friend_photo_cleanup",
+        run: async () => {
+          const { runFriendPhotoCleanup } = await import("./lib/memberPictures/friendPhoto");
+          const r = await runFriendPhotoCleanup();
+          if (r.closed || r.cleaned || r.failed) logger.info(r, "[friendPhoto] cleanup run");
+        },
+        failureMessage: "friend photo cleanup failed",
+      },
     ],
   });
 }
