@@ -55,15 +55,22 @@ beforeEach(() => {
   isAuthenticated = false;
 });
 
-describe("the fact card's small Make a meme (#1350)", () => {
-  it("shows by default, as on the feed", () => {
+describe("the fact card's two actions, as on the fact page (#1350, #1360)", () => {
+  it("show by default, as on the feed: Overhype me first, to the fact's Overhype page, and Make a meme second, to its builder", () => {
     render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
-    expect(screen.getByTestId("fact-card-make-meme")).toBeTruthy();
+    const buttons = screen.getByTestId("fact-card-actions").querySelectorAll("button");
+    expect([...buttons].map((b) => b.getAttribute("data-testid"))).toEqual(["fact-card-overhype", "fact-card-make-meme"]);
+    expect(screen.getByTestId("fact-card-overhype").textContent).toMatch(/Overhype me/i);
+    fireEvent.click(screen.getByTestId("fact-card-overhype"));
+    expect(setLocation).toHaveBeenLastCalledWith("/facts/7/overhype");
+    fireEvent.click(screen.getByTestId("fact-card-make-meme"));
+    expect(setLocation).toHaveBeenLastCalledWith("/facts/7/meme");
   });
 
-  it("is left out when the card says so, as on the fact page", () => {
+  it("are left out when the card says so, as on the fact page", () => {
     render(<FactActionCluster fact={fact} onCommentClick={() => {}} showMakeMeme={false} />);
     expect(screen.queryByTestId("fact-card-make-meme")).toBeNull();
+    expect(screen.queryByTestId("fact-card-overhype")).toBeNull();
     // The rest of the row stays.
     expect(screen.getByTitle("Share")).toBeTruthy();
     expect(screen.getByTitle("Comments")).toBeTruthy();

@@ -19,7 +19,7 @@ import { db, factsTable, factGagsTable, usersTable } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import {
   EMPTY_VISUAL_STRATEGY_OVERRIDE, PLACEHOLDER_CORE_SCENE_OVERRIDE, buildPlaceholderFactEnrichment,
-  gagNamesSubjectInImage, hasPersonalizationToken, type VisualPromptStrategyOverride,
+  hasPersonalizationToken, type VisualPromptStrategyOverride,
 } from "@workspace/api-zod";
 
 import { buildTestApp } from "./helpers/buildTestApp.js";
@@ -51,29 +51,6 @@ after(async () => {
   await db.delete(factGagsTable).where(inArray(factGagsTable.factId, factIds));
   await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(usersTable).where(inArray(usersTable.id, userIds));
-});
-
-describe("a gag names the subject in the image exactly when a bubble carries a personalisation token", () => {
-  it("every grammar token counts, a conjugation pair included; plain words, unknown braces and scene tokens do not", () => {
-    for (const t of ["What is {SUBJ} thinking?", "{NAME}!", "Go {Poss} way", "{NAME_POSSESSIVE} turn", "Look at {REFL}", "{is|are} ready"]) {
-      assert.equal(hasPersonalizationToken(t), true, t);
-    }
-    for (const t of ["What is he thinking?", "", "{nope} braces", "{}"]) assert.equal(hasPersonalizationToken(t), false, t);
-    assert.equal(gagNamesSubjectInImage(gag("{NAME} signs.", [{ type: "thought", text: "What is {SUBJ} thinking?" }])), true);
-    assert.equal(gagNamesSubjectInImage(gag("{NAME} signs.", [{ type: "speech", text: "Hello." }])), false, "a token in the scene alone draws no text");
-    assert.equal(gagNamesSubjectInImage(gag("{NAME} signs.")), false);
-  });
-
-  it("the picture options carry it per gag", async () => {
-    const named = await fact(gag("{NAME} signs to the crowd.", [{ type: "thought", text: "What is {SUBJ} thinking?" }]));
-    const plain = await fact(gag("{NAME} signs to the crowd.", [{ type: "speech", text: "Thank you!" }]));
-    const app = buildTestApp({ kind: "authenticated", userId: member }, memberPicturesRouter);
-    const a = await request(app).get(`/api/facts/${named}/picture-options`);
-    const b = await request(app).get(`/api/facts/${plain}/picture-options`);
-    assert.equal(a.status, 200, JSON.stringify(a.body));
-    assert.deepEqual(a.body.gags.map((g: { namedInImage: boolean }) => g.namedInImage), [true]);
-    assert.deepEqual(b.body.gags.map((g: { namedInImage: boolean }) => g.namedInImage), [false]);
-  });
 });
 
 describe("the public fact detail says whether the fact can be Overhyped", () => {

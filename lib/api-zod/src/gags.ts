@@ -411,13 +411,3 @@ export interface GagFoldStartResponse {
   deduped: number;
 }
 
-/**
- * Whether a gag draws the subject's name or pronouns as text in the picture:
- * any of its speech or thought bubbles carries a personalisation token. The
- * Overhype page asks for the "Name in the image" exactly then (plan
- * docs/plans/PLAN_PHASE7_OVERHYPES.md §4); tokens elsewhere in the scene only
- * label the subject and draw no text.
- */
-export function gagNamesSubjectInImage(content: Pick<VisualPromptStrategyOverride, "bubbles"> | null | undefined): boolean {
-  return (content?.bubbles ?? []).some((b) => hasPersonalizationToken(b.text ?? ""));
-}
