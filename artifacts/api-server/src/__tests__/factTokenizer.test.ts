@@ -50,11 +50,11 @@ describe("factTokenizer — stripUnknownTokens", () => {
 describe("factTokenizer — postProcessTokenizedTemplate", () => {
   it("collapses a name-subject conjugation pair, flags nameCollapsed, and touches no other flag", () => {
     const { template, nameCollapsed, conjugated, collapsed } = postProcessTokenizedTemplate(
-      "When {NAME} {gives|give} you the finger, {Subj} {is|are} telling you how many seconds you have left to live.",
+      "When {NAME} {gives|give} you the finger, {SUBJ} {is|are} telling you how many seconds you have left to live.",
     );
     assert.equal(
       template,
-      "When {NAME} gives you the finger, {Subj} {is|are} telling you how many seconds you have left to live.",
+      "When {NAME} gives you the finger, {SUBJ} {is|are} telling you how many seconds you have left to live.",
     );
     assert.equal(nameCollapsed, true);
     assert.equal(conjugated, false);
@@ -65,6 +65,12 @@ describe("factTokenizer — postProcessTokenizedTemplate", () => {
   it("reports nameCollapsed=false when no name-subject pair exists", () => {
     const { nameCollapsed } = postProcessTokenizedTemplate("{Subj} {keeps|keep} it");
     assert.equal(nameCollapsed, false);
+  });
+
+  it("lower-cases a capitalized pronoun token after a comma, and flags the case change (#1358)", () => {
+    const { template, capitalized } = postProcessTokenizedTemplate("When {NAME} sleeps, {Subj} {dreams|dream} of cake.");
+    assert.equal(template, "When {NAME} sleeps, {SUBJ} {dreams|dream} of cake.");
+    assert.equal(capitalized, true);
   });
 
   it("conjugates a missed person-subject verb and flags it", () => {

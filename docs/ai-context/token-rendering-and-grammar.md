@@ -142,12 +142,25 @@ canonical grammar-only cleanup, run in this exact order:
    alone). Coordinated `{Subj}` verbs are the AI prompt's job (it has an example
    for them); the net doesn't retro-repair the tail.
 4. `collapseIdenticalConjugationBranches` — `{can|can}` → `can`.
-5. `capitalizeSentenceInitialPronounTokens` — `{POSS} pin is…` → `{Poss} pin
-   is…`: a lower-case pronoun token at the start of the template, or after
-   `.`/`!`/`?` and whitespace (through an opening quote or bracket), takes its
-   capitalized variant. The renderer prints a token's case as written, so
-   without this a model that ignores the prompt's capitalization rule ships
-   "his pin…" into every preview. Name tokens are untouched.
+5. `normalizePronounTokenCase` — a pronoun token's case follows its place in
+   the sentence, in two halves. `capitalizeSentenceInitialPronounTokens`:
+   `{POSS} pin is…` → `{Poss} pin is…`, a lower-case pronoun token at the start
+   of the template, or after `.`/`!`/`?` and whitespace (through an opening
+   quote or bracket), takes its capitalized variant.
+   `lowercaseMidSentencePronounTokens` (#1358): `What {is|are} {Subj}
+   listening to?` → `What {is|are} {SUBJ} listening to?`, a capitalized
+   pronoun token directly after a letter, a digit, `,`/`;`/`:` or another
+   token's closing brace, and whitespace, takes its lower-case form; one after
+   a quote, a bracket or a dash is left as written, since it may start a
+   sentence. The renderer prints a token's case as written, so without this
+   a model that ignores the prompt's capitalization rule ships "his pin…" or
+   "What is He…" into every preview. Name tokens are untouched.
+
+   **Gag text uses it too, at compile time only.** Gag scenes and bubbles never
+   pass this sequence at write (the moderator's text is stored as written),
+   so the image compiler (`compileDirect`'s `renderIdentityTokens`) normalizes
+   a pronoun token's case before filling the tokens. A bubble written
+   `What {is|are} {Subj} listening to?` is drawn "What is he listening to?".
 
 The tokenizer prompt also keeps a **possessive name as the name**: "David's
 pin…" is `{NAME_POSSESSIVE} pin…`, never `{Poss} pin…`. A pronoun token is

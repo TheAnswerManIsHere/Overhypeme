@@ -11,6 +11,8 @@ export {
   expandSubjectContractions,
   repairGluedConjugationSuffixes,
   capitalizeSentenceInitialPronounTokens,
+  lowercaseMidSentencePronounTokens,
+  normalizePronounTokenCase,
   applyDeterministicGrammar,
   applyHouseStyle,
   HAS_ONLY_FOLLOWING_WORDS,

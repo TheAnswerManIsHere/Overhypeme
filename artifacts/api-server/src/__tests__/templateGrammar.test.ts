@@ -7,6 +7,8 @@ import {
   collapseNameSubjectConjugationPairs,
   repairGluedConjugationSuffixes,
   capitalizeSentenceInitialPronounTokens,
+  lowercaseMidSentencePronounTokens,
+  normalizePronounTokenCase,
 } from "../lib/templateGrammar.js";
 
 describe("validateTemplate — empty input", () => {
@@ -230,7 +232,7 @@ describe("applyDeterministicGrammar — canonical sequence", () => {
     const output = applyDeterministicGrammar(input);
     assert.equal(
       output,
-      "{NAME} gives you the finger. {Subj} {is|are} telling you {Subj} {keeps|keep} score.",
+      "{NAME} gives you the finger. {Subj} {is|are} telling you {SUBJ} {keeps|keep} score.",
     );
     assert.deepEqual(validateTemplate(output), { valid: true });
   });
@@ -249,7 +251,7 @@ describe("applyDeterministicGrammar — canonical sequence", () => {
   });
 
   it("is a no-op on already-correct text", () => {
-    const input = "{NAME} gives you the finger. {Subj} {is|are} telling you {Subj} {keeps|keep} score.";
+    const input = "{NAME} gives you the finger. {Subj} {is|are} telling you {SUBJ} {keeps|keep} score.";
     assert.equal(applyDeterministicGrammar(input), input);
   });
 });
@@ -471,5 +473,48 @@ describe("capitalizeSentenceInitialPronounTokens", () => {
     assert.equal(capitalizeSentenceInitialPronounTokens(once), once);
     assert.equal(applyDeterministicGrammar("{POSS} pin is pi."), "{Poss} pin is pi.");
     assert.equal(applyDeterministicGrammar("{SUBJ} keeps it"), "{Subj} {keeps|keep} it");
+  });
+});
+
+describe("lowercaseMidSentencePronounTokens (#1358)", () => {
+  it("lowercases every capitalized pronoun token kind written mid-sentence", () => {
+    assert.equal(lowercaseMidSentencePronounTokens("What {is|are} {Subj} listening to?"), "What {is|are} {SUBJ} listening to?");
+    assert.equal(lowercaseMidSentencePronounTokens("Give it to {Obj} now."), "Give it to {OBJ} now.");
+    assert.equal(lowercaseMidSentencePronounTokens("That is {Poss} pin."), "That is {POSS} pin.");
+    assert.equal(lowercaseMidSentencePronounTokens("The pin is {Poss_Pro}."), "The pin is {POSS_PRO}.");
+    assert.equal(lowercaseMidSentencePronounTokens("{NAME} did it {Refl}."), "{NAME} did it {REFL}.");
+    assert.equal(lowercaseMidSentencePronounTokens("Fast, {Subj} {runs|run}; slow: {Obj} too."), "Fast, {SUBJ} {runs|run}; slow: {OBJ} too.");
+  });
+
+  it("leaves a sentence-initial token, a token after a quote or bracket, and the name tokens alone", () => {
+    const unchanged = [
+      "{Subj} {runs|run}.",
+      "{NAME} won. {Subj} {was|were} bored!",
+      "Done? {Poss} turn.",
+      "\"{Subj} did it,\" they said.",
+      "(“{Subj} knows.”)",
+      "{NAME} and {NAME_POSSESSIVE} cat.",
+      "What is {SUBJ} doing?",
+    ];
+    for (const t of unchanged) assert.equal(lowercaseMidSentencePronounTokens(t), t);
+  });
+
+  it("is idempotent", () => {
+    const once = lowercaseMidSentencePronounTokens("Is {Subj} ok? Ask {Obj}.");
+    assert.equal(lowercaseMidSentencePronounTokens(once), once);
+  });
+});
+
+describe("normalizePronounTokenCase (#1358)", () => {
+  it("capitalizes a sentence-initial token and lowercases a mid-sentence one, in one pass", () => {
+    assert.equal(normalizePronounTokenCase("{SUBJ} said it. Then {Subj} left."), "{Subj} said it. Then {SUBJ} left.");
+  });
+
+  it("is idempotent and runs inside applyDeterministicGrammar", () => {
+    const t = "{POSS} pin is what {Subj} {wants|want}.";
+    const once = normalizePronounTokenCase(t);
+    assert.equal(normalizePronounTokenCase(once), once);
+    assert.equal(applyDeterministicGrammar(t), applyDeterministicGrammar(applyDeterministicGrammar(t)));
+    assert.ok(applyDeterministicGrammar(t).includes("what {SUBJ}"), "the fact grammar lowercases the mid-sentence token too");
   });
 });

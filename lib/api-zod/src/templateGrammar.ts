@@ -469,13 +469,49 @@ export function capitalizeSentenceInitialPronounTokens(template: string): string
   );
 }
 
+const PRONOUN_TOKEN_LOWERCASE: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(PRONOUN_TOKEN_CAPITALIZED).map(([lower, cap]) => [cap, lower]),
+);
+
+// A capitalized pronoun token written mid-sentence: directly after a letter,
+// a digit, a clause mark (, ; :) or the closing brace of another token, and
+// whitespace. A token after a sentence end, an opening or closing quote, a
+// bracket or a dash is left as written, since it may start a sentence.
+// Group 1 is the lead; group 2 the token name.
+const MID_SENTENCE_CAPITALIZED_PRONOUN_RE =
+  /([\p{L}\p{N},;:}]\s+)\{(Subj|Obj|Poss|Poss_Pro|Refl)\}/gu;
+
+/**
+ * Lower-case a capitalized pronoun token written mid-sentence: "What {is|are}
+ * {Subj} listening to?" → "What {is|are} {SUBJ} listening to?", so it renders
+ * "What is he listening to?" rather than "What is He…" (#1358). The renderer
+ * prints a token's case as written; this is the reverse of
+ * `capitalizeSentenceInitialPronounTokens`. Pure and idempotent — a
+ * lower-case token never re-matches.
+ */
+export function lowercaseMidSentencePronounTokens(template: string): string {
+  if (!template) return template;
+  return template.replace(
+    MID_SENTENCE_CAPITALIZED_PRONOUN_RE,
+    (_match: string, lead: string, token: string) => `${lead}{${PRONOUN_TOKEN_LOWERCASE[token]}}`,
+  );
+}
+
+/**
+ * A pronoun token's case follows its place in the sentence: capitalized where
+ * it starts one, lower-case mid-sentence. Pure and idempotent.
+ */
+export function normalizePronounTokenCase(template: string): string {
+  return capitalizeSentenceInitialPronounTokens(lowercaseMidSentencePronounTokens(template));
+}
+
 /**
  * The single canonical deterministic grammar-only cleanup sequence, run at
  * every template-writing ingress (and inside the AI tokenizer's own
  * post-processing, so the two paths can never drift): collapse
  * {NAME}-subject pairs, expand subject-pronoun contractions, auto-conjugate
  * missed person-subject verbs, collapse identical conjugation branches, then
- * capitalize sentence-initial pronoun tokens. Excludes `stripUnknownTokens` — hallucinated-token cleanup is model-specific
+ * normalize pronoun tokens' case (capitalized where a sentence starts, lower-case mid-sentence). Excludes `stripUnknownTokens` — hallucinated-token cleanup is model-specific
  * policy that write routes should not silently apply to admin/user input;
  * they should validate and reject unknown tokens instead. Pure and
  * idempotent.
@@ -484,7 +520,7 @@ export function applyDeterministicGrammar(template: string): string {
   const nameCollapsed = collapseNameSubjectConjugationPairs(repairGluedConjugationSuffixes(template));
   const contractionExpanded = expandSubjectContractions(nameCollapsed);
   const conjugated = autoConjugatePersonSubjectVerbs(contractionExpanded);
-  return capitalizeSentenceInitialPronounTokens(collapseIdenticalConjugationBranches(conjugated));
+  return normalizePronounTokenCase(collapseIdenticalConjugationBranches(conjugated));
 }
 
 // ─── House style ───────────────────────────────────────────────────────────

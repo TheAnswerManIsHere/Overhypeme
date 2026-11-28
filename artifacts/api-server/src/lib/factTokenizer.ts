@@ -16,11 +16,11 @@
 import {
   ALLOWED_SIMPLE_TOKENS,
   autoConjugatePersonSubjectVerbs,
-  capitalizeSentenceInitialPronounTokens,
   collapseIdenticalConjugationBranches,
   collapseNameSubjectConjugationPairs,
   expandSubjectContractions,
   hasPlainSubjectReference,
+  normalizePronounTokenCase,
   repairGluedConjugationSuffixes,
   validateTemplate,
 } from "./templateGrammar";
@@ -147,7 +147,8 @@ export function stripUnknownTokens(template: string): string {
  *   2-6. the shared deterministic sequence from `applyDeterministicGrammar`
  *      (collapse {NAME}-subject pairs, expand subject-pronoun contractions,
  *      auto-conjugate missed person-subject verbs, collapse identical
- *      conjugation branches, capitalize sentence-initial pronoun tokens) — run pass-by-pass here (not via one opaque call)
+ *      conjugation branches, normalize pronoun tokens' case: capitalized where a
+ *      sentence starts, lower-case mid-sentence) — run pass-by-pass here (not via one opaque call)
  *      so each pass can report its own flag, but in the EXACT SAME ORDER, so
  *      this route and every other template-writing ingress can never drift.
  *
@@ -156,7 +157,8 @@ export function stripUnknownTokens(template: string): string {
  * collapsed to its singular branch), `contractionExpanded` (a `{Subj}'s`/
  * `{SUBJ}'s` was expanded to an {is|are} or {has|have} pair), `conjugated` (the net wrapped
  * a missed verb), `collapsed` (a duplicate pair was dropped), and
- * `capitalized` (a sentence-initial pronoun token was capitalized). No flag is
+ * `capitalized` (a pronoun token's case was changed to fit its place in the
+ * sentence: capitalized at a sentence start, or lower-cased mid-sentence). No flag is
  * overloaded to mean "anything changed" — a raw `{can|can}` collapses with
  * `conjugated: false, collapsed: true`.
  */
@@ -175,7 +177,7 @@ export function postProcessTokenizedTemplate(
   const contractionsExpandedTemplate = expandSubjectContractions(nameSubjectCollapsed);
   const conjugatedTemplate = autoConjugatePersonSubjectVerbs(contractionsExpandedTemplate);
   const collapsedTemplate = collapseIdenticalConjugationBranches(conjugatedTemplate);
-  const capitalizedTemplate = capitalizeSentenceInitialPronounTokens(collapsedTemplate);
+  const capitalizedTemplate = normalizePronounTokenCase(collapsedTemplate);
   return {
     template: capitalizedTemplate,
     nameCollapsed: nameSubjectCollapsed !== stripped,
