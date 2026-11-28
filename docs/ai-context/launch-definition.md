@@ -103,11 +103,12 @@ user-facing text-to-image, and no pictures of generic people as meme
 backgrounds. **AI pictures of a real person** (yourself or a friend) cost
 credits, from the engine matched to the look
 ([product strategy](./product-strategy.md#pictures-and-engines)). Each
-fact shows **example pictures for each approved gag** (a male, a female and a
-pet one), and a fact may carry up to three approved gags ([product strategy](./product-strategy.md#gags-and-examples)).
+fact shows **an example picture for each approved gag** (its male one; female
+and pet examples are optional and not shown,
+[decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), and a fact may carry up to three approved gags ([product strategy](./product-strategy.md#gags-and-examples)).
 Gags are their own records, since plan `docs/plans/PLAN_THREE_GAGS.md`, each
 approved by its examples since plan
-`docs/plans/PLAN_GAG_EXAMPLES.md` (2026-11-15), the male one required and female and pet optional since 2026-11-28; additional gags are optional, and **where a
+`docs/plans/PLAN_GAG_EXAMPLES.md` (2026-11-15), the male one required and female and pet optional since 2026-11-28 ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)); additional gags are optional, and **where a
 fact has more than one available gag the user picks which one their AI picture
 uses** — launch Phase 7 builds that picker with the user AI-picture flow, and
 anything that draws without a picker uses the fact's default gag (David,

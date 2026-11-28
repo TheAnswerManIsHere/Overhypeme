@@ -845,7 +845,9 @@ KITT work a launch phase needs and a second app would need identically;
   one required example per approved gag, up to three gags per fact
   ([product strategy](./product-strategy.md#gags-and-examples)); since
   2026-11-15, three examples per gag (male, female, pet) and no waiver
-  ([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)).
+  ([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates));
+  since 2026-11-28, only the male one is required
+  ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 - Should any subset of a refresh (e.g. one where only non-render-affecting
   inputs moved) ever skip a human gate? Explicitly NOT decided by PR4 — bulk
   send-back only initiates; see the PR #168/#205 entry in

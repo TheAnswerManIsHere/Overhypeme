@@ -66,10 +66,11 @@ by every modality) — see *Launch-critical vs deferrable work* below.
 - **Approved example pictures for every approved gag are a hard gate: a
   fact cannot go live without them** (David, 2026-10-06, reshaped by the
   [product strategy](./product-strategy.md#gags-and-examples) on 2026-11-11:
-  a fact has up to three approved gags; since 2026-11-15 each carries a male,
-  a female and a pet example, approved from its own unstyled renders, and
-  gags approved before then stay offered until they complete a set;
-  [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)). There
+  a fact has up to three approved gags; since 2026-11-28 each needs its
+  approved **male** example, from its own unstyled renders, with female and pet
+  optional (2026-11-15 had required all three), and gags approved before
+  example sets stay offered until they have it;
+  [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)). There
   is no "no-example fallback" and no render-approval waiver. Pexels is deleted
   entirely (it was a review aid and the source of user-facing stock
   backgrounds; both are cut).
@@ -196,7 +197,8 @@ loop are launch-critical** (sharing polish was deferrable).
   "make this about you" on every shared meme page, Open Graph previews for
   meme and fact pages, public creator pages, reactions and heat.
 - Moderation speed & tooling (cut reviewer toil), with the required
-  gate of male, female and pet examples per gag, up to three gags per fact, and finished speech
+  gate of a male example per gag (female and pet optional,
+  [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), up to three gags per fact, and finished speech
   bubbles.
 - Render/enrichment quality (memes that land the joke; robust versioned
   refresh; clean stale-render handling); prompt tuning on the two settled
@@ -234,10 +236,10 @@ before proposing to reverse one.)*
 - The **two permission rails** — entitlements in the grid, privileges in code
   — and the union (never override) semantics of overlays. See *Permissions
   direction* above.
-- **Approved male, female and pet examples for every offered gag as a hard
-  gate** on going live (2026-10-06, reshaped 2026-11-11 by the
-  [product strategy](./product-strategy.md) and 2026-11-15,
-  [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)).
+- **An approved male example for every offered gag as a hard gate** on going
+  live (2026-10-06, reshaped 2026-11-11 by the
+  [product strategy](./product-strategy.md), 2026-11-15 and 2026-11-28, when
+  female and pet became optional, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 - **The [product strategy](./product-strategy.md)** of 2026-11-11.
 - **The four launch stages and the full readiness bar before Seed**; the
   Stripe evidence split; the geography rule (everyone except GDPR territories
@@ -253,5 +255,6 @@ ambiguous rather than guessing.)*
   one required example per approved gag by the
   [product strategy](./product-strategy.md#gags-and-examples); every other
   render scenario stayed waivable until 2026-11-15, when the waiver went and
-  every gag needs three examples, [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates). Decisions David makes at each launch phase
+  every gag needed three examples, [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates);
+  since 2026-11-28 only the male one is required, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346). Decisions David makes at each launch phase
   boundary are listed on #628, not here.)*

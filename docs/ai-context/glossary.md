@@ -241,8 +241,9 @@ and the reference research it was written from; the taxonomy runs beside
 moderation and gates nothing. No render runs in triage or reading.
 From the Gags step on, each saved gag version gets one male render
 (and approving the Gags step draws it for any gag still without one); its
-female and pet renders are drawn when the moderator asks
-([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)).
+optional female and pet renders are drawn when the moderator asks
+([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates);
+only the male example is required, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 → [moderation-workflow](./moderation-workflow.md)
 
 ### Review queue
@@ -348,8 +349,9 @@ moderator saw it.
 
 The third gate. Each new or changed gag arrives with one male render (drawn
 when the Gags step is approved, and on every save); the moderator iterates on
-it, draws the female and pet renders once the gag works, approves all three
-as the gag's [examples](#example), and either approves for production (which
+it, approves its male render as the gag's [example](#example) (drawing and
+approving the optional female and pet ones only if it wants them,
+[decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), and either approves for production (which
 publishes the fact) or sends it back to the Gags step. A render is matched to
 its input, so the same content reuses its render and a change draws a new one.
 → [visual-pipeline](./visual-pipeline.md)
@@ -369,7 +371,7 @@ A fact's moderation-approved renders, published as the fact's own image assets
 to show its visual gag. Since the [product strategy](./product-strategy.md#gags-and-examples)
 of 2026-11-11 they are **examples**: since 2026-11-28 each approved gag needs
 its unstyled male one, with female and pet optional (2026-11-15 had required
-all three; a fact may have up to three gags),
+all three; [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346); a fact may have up to three gags),
 styled ones are optional, and they
 are never offered as meme backgrounds or re-rendered across the catalogue.
 Decided 2026-10-06 as a **hard gate on going live**: a fact cannot be active
@@ -401,12 +403,12 @@ slot 1, 2 or 3. Every gag follows the same rules whatever its slot. It has an
 **approved version**, offered to users on a live fact, and may carry a
 **pending change** (a new gag, or an edit to one), which changes nothing users
 get until its male test render is approved as the gag's example (female and
-pet are optional). A live fact
+pet are optional, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)). A live fact
 always keeps at least one approved gag, which the database enforces. During a
 refresh a fact's gags change only inside that refresh's review, and a pick or
 removal made there lands when the refresh is promoted. A gag approved before
-example sets is **grandfathered**: it stays offered with fewer than three
-examples until it first completes a set.
+example sets is **grandfathered**: it stays offered without its male example
+until it first has one.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Default gag
@@ -421,10 +423,10 @@ a picker (launch Phase 7, which rebuilds the user AI-picture flow).
 A test render a moderator approved for a gag ("Approve this render"), one per
 subject kind ([decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)): **male, female and pet** (`fact_gag_examples`, migration 0143;
 plan `docs/plans/PLAN_GAG_EXAMPLES.md`). Only the **male** example is required
-(2026-11-28, `REQUIRED_GAG_EXAMPLE_KINDS`, migration 0177); female and pet are
-optional, and members are shown the male one. A gag approved before example sets is
-grandfathered: it stays offered with fewer than three until it completes a
-set, which launch readiness requires before Seed.
+([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346), `REQUIRED_GAG_EXAMPLE_KINDS`, migration 0177); female
+and pet are optional, and members are shown the male one. A gag approved
+before example sets is grandfathered: it stays offered without its male
+example until it has one, which launch readiness requires before Seed.
 → [moderation-workflow](./moderation-workflow.md)
 
 ### Joke read

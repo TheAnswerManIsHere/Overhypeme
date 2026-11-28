@@ -609,10 +609,11 @@ use (no clear face or subject) is refused by the render-review path with
 `NoUsablePhotoError` (`no_usable_photo`, the analysis's own reasons), asking
 for a better photo, never drawn as an invented person. The planner's brief
 and its output contract name the two photo modes only, and are engine-neutral:
-the engine is chosen after planning, by look. Moderation's required renders
-are David's photo (`i2i_male_default`) and his wife's (`i2i_female_default`,
-rendered as Raena Franklin, she/her); the pet scenario (the cat) is the
-third kind a gag's examples are drawn from, and there is no object scenario
+the engine is chosen after planning, by look. Moderation's renders are
+drawn from David's photo (`i2i_male_default`, the one required example since
+2026-11-28, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)) and, optionally, his wife's
+(`i2i_female_default`, rendered as Raena Franklin, she/her); the pet scenario
+(the cat) is the third, optional kind a gag's examples are drawn from, and there is no object scenario
 (a subject is a person or a pet, [the rule](./decisions.md#2026-11-15--a-pictures-subject-is-a-person-or-a-pet-vehicles-objects-and-mascots-are-not-subjects)). `generic_t2i` is retired: never offered, run or
 required, and a render it already made stays on the grid outside the tally.
 The comparison's round 1 draws photo panels only (9 panels, 54 cells). The
@@ -708,23 +709,24 @@ open refresh candidate's enrichment refuses one, and a render's input is the
 classification joined with one gag's content (`gagRenderInput`,
 `lib/gags/resolver.ts`).
 
-- **The rule:** [decision](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates).
+- **The rule:** [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346) (only the male example is required),
+  amending [the 2026-11-15 one](./decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates).
 - **Versions.** A gag has an approved version (offered to users on a live fact)
   and may carry a pending change. Saving writes the pending change; it changes
-  nothing users get until a moderator approves its **male, female and pet**
-  test renders as the gag's **examples** (`approveGagRender`; plan
-  `docs/plans/PLAN_GAG_EXAMPLES.md`, migration 0143). Each render must be
-  finished, unstyled, drawn from exactly that content and of its kind's
-  scenario. Outside a refresh the third approval applies the change and its set
-  in one transaction (`applyPendingSetIfComplete`, `lib/gags/examples.ts`).
+  nothing users get until a moderator approves its **male** test render as the
+  gag's **example**, and publishes (`approveGagRender` records the pick in the
+  draft; plan `docs/plans/PLAN_GAG_EXAMPLES.md`, migrations 0143 and 0177).
+  Female and pet examples are optional. Each render must be finished,
+  unstyled, drawn from exactly that content and of its kind's scenario.
 - **Examples.** `fact_gag_examples` holds one row per gag, kind (`male`,
   `female`, `pet`) and stage (`approved` for the version users get, `pending`
   for picks of the change). A deferred constraint trigger
-  (`enforce_gag_example_set`) refuses at commit approved content without all
-  three kinds, unless the gag is **grandfathered** (approved before example
-  sets: `approved_before_example_sets`, or carried over by 0139), and pending
-  picks without pending content. Grandfathering ends at a gag's first complete
-  set. The old `approved_example_attempt_id` and `pending_example_attempt_id`
+  (`enforce_gag_example_set`, replaced by migration 0177) refuses at commit
+  approved content without its approved male example, unless the gag is
+  **grandfathered** (approved before example sets:
+  `approved_before_example_sets`, or carried over by 0139), and pending picks
+  without pending content. The required kinds are `REQUIRED_GAG_EXAMPLE_KINDS`
+  (`@workspace/api-zod`), read by the go-live check. The old `approved_example_attempt_id` and `pending_example_attempt_id`
   columns are unread recovery snapshots, dropped by a later migration.
 - **Renders belong to a gag, one per kind and content.** The three subject
   kinds are the scenarios `i2i_male_default`, `i2i_female_default` and
@@ -747,16 +749,17 @@ classification joined with one gag's content (`gagRenderInput`,
   (`assertCanRunGagRenders` refuses with `GAGS_STEP`, 2026-11-21); approving the Gags step enqueues the
   iteration render of each surviving new or changed gag
   (`ensureReviewIterationRenders`) and clears nothing; **Render female and
-  pet** draws the other two (`POST /admin/facts/:id/gags/:gagId/renders`,
+  pet (optional)** draws the other two (`POST /admin/facts/:id/gags/:gagId/renders`,
   `{ kinds, redraw? }`). No paid render fires without a moderator's action.
 - **The production gate is per gag.** Approve for Production asks whether every
-  gag that will be offered has its three examples or is grandfathered, and
-  names the missing kinds (`exampleSetGaps`, `describeExampleSetGaps`). The
+  gag that will be offered has its required (male) example or is
+  grandfathered, and names any gag missing it (`checkGoLive`, `describeGoLive`,
+  `lib/gags/goLive.ts`). The
   review-wide render grid, its routes and the render waiver are gone.
 - **Refreshes.** While a refresh is open a fact's gags change only inside its
   review, as its last step: picks or a removal there wait on the gag
-  (`pending_review_id`) and land at promotion (`applyReviewGagOps`; a change
-  only with its three picks); declining discards them. The live fact's approved gags stay offered throughout. **Keep
+  (`pending_review_id`) and land at promotion (a change only with its male
+  pick, by the same go-live rule); declining discards them. The live fact's approved gags stay offered throughout. **Keep
   this gag** (`keepGag`) cancels a removal marked there and touches nothing
   else, whether the gag is approved with no change, approved with a change and
   picked examples, or never approved; **Discard the saved change** drops only

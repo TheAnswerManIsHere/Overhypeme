@@ -19,8 +19,9 @@ For work on the render-time image pipeline.
 - **The moderator-authored/-picked Visual Concept is the authoritative scene.** The
   frontier planner realizes it; the human concept wins. (A fact has one to
   three gags, each its own authoritative scene, and each offered only with its
-  male, female and pet examples: [`visual-pipeline.md`](../../../docs/ai-context/visual-pipeline.md),
-  *Gags*.)
+  approved male example, female and pet being optional since 2026-11-28
+  ([decision](../../../docs/ai-context/decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)):
+  [`visual-pipeline.md`](../../../docs/ai-context/visual-pipeline.md), *Gags*.)
 - **Single prompt channel.** The compiler owns TASK/BINDING/STRICT-CONSTRAINTS/
   identity/reference/text-policy language. Do **not** add a duplicate prompt-building
   channel or let planner prose re-author compiler-owned clauses.

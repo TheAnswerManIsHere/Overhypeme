@@ -200,7 +200,8 @@ fact sheet.
 
 **Memes:** **there is no dedicated "all memes" browse/edit admin page.**
 The only meme-facing admin surfaces are the Gags panel (a fact's one to three
-gags, each with its male, female and pet examples, editor and test renders; on the moderation
+gags, each with its required male example and optional female and pet ones
+([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), editor and test renders; on the moderation
 review's Gags and Test Renders steps, and read-only in the Facts editor's
 "Gags and AI taxonomy" section; plan
 `docs/plans/PLAN_THREE_GAGS.md` and `PLAN_GAG_EXAMPLES.md`, covered in
