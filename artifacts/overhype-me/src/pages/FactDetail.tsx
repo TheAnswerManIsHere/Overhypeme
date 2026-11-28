@@ -223,6 +223,8 @@ export default function FactDetail() {
             verified={(user as { eligibility?: string } | undefined)?.eligibility !== "unverified"}
             initialGagId={pictureGag}
             canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
+            drawable={fact.canOverhype !== false}
+            onMakeMeme={openMemeStudio}
             onBack={closePictureFlow}
             onFinished={(slug) => setLocation(`/o/${slug}`)}
           />
@@ -278,11 +280,10 @@ export default function FactDetail() {
         </div>
 
         {/* PRIMARY CTAs (plan PLAN_PHASE7_OVERHYPES.md §5, Q22: 1): "Overhype me",
-            the big button, on a fact that can be Overhyped, and "Make a meme"
-            beside it. The fact has loaded by here, so the button never shows
-            and is then pulled away. */}
+            the big button, and "Make a meme" beside it, on every fact whatever
+            the state of its visual gags (David, #1350, reversing the plan's
+            "only when the fact can be Overhyped"). */}
         <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-          {fact.canOverhype && (
             <PausedWhenReadOnly className="sm:flex-[2]">
             <Button
               variant="primary"
@@ -295,10 +296,9 @@ export default function FactDetail() {
               OVERHYPE ME
             </Button>
             </PausedWhenReadOnly>
-          )}
           <PausedWhenReadOnly className="sm:flex-1">
           <Button
-            variant={fact.canOverhype ? "secondary" : "primary"}
+            variant="secondary"
             size="lg"
             onClick={() => openMemeStudio()}
             className="w-full h-14 gap-3 tracking-widest"

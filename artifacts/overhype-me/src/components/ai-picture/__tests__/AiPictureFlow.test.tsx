@@ -55,14 +55,15 @@ function base(url: string, _body: Record<string, unknown> | undefined, method: s
 function renderFlow(props: Partial<AiPictureFlowProps> = {}) {
   const onBack = vi.fn();
   const onFinished = vi.fn();
+  const onMakeMeme = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
   render(
     <QueryClientProvider client={client}>
       <AiPictureFlow factId="3" factText="{NAME} lifts cars." memberName="Alex" memberPronouns="she/her" signedIn verified
-        initialGagId={null} canSetPrivate={false} onBack={onBack} onFinished={onFinished} {...props} />
+        initialGagId={null} canSetPrivate={false} drawable onMakeMeme={onMakeMeme} onBack={onBack} onFinished={onFinished} {...props} />
     </QueryClientProvider>,
   );
-  return { onBack, onFinished, client };
+  return { onBack, onFinished, onMakeMeme, client };
 }
 
 const confirm = () => screen.getByTestId("ai-picture-confirm");
@@ -262,5 +263,34 @@ describe("the Overhype page", () => {
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
     renderFlow({ verified: false });
     expect(screen.getByText(/Verify your email to make Overhypes/)).toBeTruthy();
+  });
+});
+
+describe("a fact with nothing drawable yet (Q26: 1, #1350)", () => {
+  it("says its visuals aren't ready and offers Make a meme, even signed out, and draws nothing", async () => {
+    stub();
+    const { onMakeMeme } = renderFlow({ drawable: false, signedIn: false });
+    expect(screen.getByTestId("ai-picture-not-ready").textContent).toContain("visuals aren't ready yet");
+    expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
+    fireEvent.click(screen.getByTestId("ai-picture-not-ready-make-meme"));
+    expect(onMakeMeme).toHaveBeenCalledTimes(1);
+    expect(sent()).toHaveLength(0);
+  });
+
+  it("gives the same answer when the options come back with no gags", async () => {
+    gags = [];
+    stub();
+    const { onMakeMeme } = renderFlow();
+    await screen.findByTestId("ai-picture-not-ready", undefined, S);
+    expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
+    fireEvent.click(screen.getByTestId("ai-picture-not-ready-make-meme"));
+    expect(onMakeMeme).toHaveBeenCalledTimes(1);
+  });
+
+  it("a drawable fact shows the form, not the not-ready answer", async () => {
+    stub();
+    renderFlow();
+    await ready();
+    expect(screen.queryByTestId("ai-picture-not-ready")).toBeNull();
   });
 });

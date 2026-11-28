@@ -232,6 +232,7 @@ export function FactCard({
             fact={{ ...fact, commentCount: fact.commentCount + commentCountDelta }}
             onCommentClick={onCommentClick ?? toggle}
             size={isHero ? "lg" : isDetail ? "md" : "sm"}
+            showMakeMeme={!isDetail}
             commentAriaExpanded={!onCommentClick && inlineExpansionEnabled ? expanded : undefined}
             commentAriaControls={!onCommentClick && inlineExpansionEnabled ? commentsRegionId : undefined}
           />
