@@ -26,6 +26,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, uploadImageMetadataTable } from "@workspace/db";
 import { ObjectStorageService } from "../objectStorage";
+import { liveContent } from "../contentVisibility";
 import { uploadMemberReference } from "./reference";
 import { deleteFalFile } from "../falClient";
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
@@ -51,7 +52,7 @@ export class FriendPhotoUnavailableError extends Error {
 
 const t = uploadImageMetadataTable;
 const isFriendPhoto = (uploadKey: string, userId: string) => and(
-  eq(t.objectPath, uploadKey), eq(t.userId, userId), eq(t.purpose, "friend"), isNull(t.deletedAt), isNull(t.friendCleanedAt),
+  eq(t.objectPath, uploadKey), eq(t.userId, userId), eq(t.purpose, "friend"), liveContent(t), isNull(t.friendCleanedAt),
 );
 const isOpen = sql`${t.friendClosedAt} IS NULL AND ${t.friendDeadline} > now()`;
 
