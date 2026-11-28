@@ -2,6 +2,8 @@
  * @purpose The /users/me routes: profile read and update, notification settings, search history, uploads, own memes and AI images, upload deletion, setting the profile image, onboarding captcha completion, and spend.
  * @subsystem accounts-auth
  */
+import { userOwnsUpload } from "../lib/uploadOwnership";
+import { requestSubjectCheck } from "../lib/photoSubjectCheck";
 import { isRealAdminRequest } from "../lib/adminIdentity";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
@@ -565,6 +567,19 @@ router.post("/users/me/uploads/restore", async (req: Request, res: Response) => 
   const objectPath = typeof req.body?.path === "string" ? req.body.path.trim() : "";
   if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
   respondContentChange(res, await restoreUpload(req.user.id, objectPath), "Nothing to restore");
+});
+
+// POST /users/me/uploads/subject-check — body { path }: ask once more for a
+// photo's subject check (the Overhype page's "Check again"; plan
+// PLAN_PHASE7_OVERHYPES.md §1). Queues it unless the photo already has a
+// verdict or a check still running, and answers the photo's stored state.
+// Never runs the check itself.
+router.post("/users/me/uploads/subject-check", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const objectPath = typeof req.body?.path === "string" ? req.body.path.trim() : "";
+  if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
+  if (!(await userOwnsUpload(objectPath, req.user.id))) { res.status(404).json({ error: "Photo not found" }); return; }
+  res.json({ path: objectPath, subjectCheck: await requestSubjectCheck(objectPath, req.user.id) });
 });
 
 // DELETE /users/me/ai-images/:id — delete one of the current user's own generated images.
