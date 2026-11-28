@@ -146,6 +146,8 @@ test("a visitor sees a public Overhype and its share options, nothing of the own
 
   await page.goto("/o/secret01");
   await expect(page.getByTestId("overhype-private")).toBeVisible();
+  // Signed out, its Sign in returns here afterwards.
+  await expect(page.getByTestId("overhype-private-sign-in")).toHaveAttribute("href", "/login?from=%2Fo%2Fsecret01");
   await expect(page.getByText("This Overhype is private")).toBeVisible();
   await expect(page.getByTestId("overhype-image")).toHaveCount(0);
 });

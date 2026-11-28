@@ -17,6 +17,8 @@ import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
+import { loginHrefFrom } from "@/lib/safe-return-to";
+import { useAuth } from "@workspace/replit-auth-web";
 import { writePictureHandoff, clearWizardState } from "@/components/meme-builder/wizard/state/wizardStorage";
 import {
   deleteOverhype,
@@ -30,6 +32,7 @@ import {
 export default function OverhypePage() {
   const [, params] = useRoute("/o/:slug");
   const slug = params?.slug ?? "";
+  const { user } = useAuth();
   const query = useQuery({ queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: 1 });
 
   if (query.isPending) {
@@ -42,7 +45,10 @@ export default function OverhypePage() {
           <Lock className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
           <h1 className="font-display text-3xl uppercase">This Overhype is private</h1>
           <p className="mt-2 text-sm text-muted-foreground">Only the person who made it can see it.</p>
-          <p className="mt-4 text-sm"><Link href={`/login?redirect=${encodeURIComponent(`/o/${slug}`)}`} className="underline">Sign in</Link> if it's yours.</p>
+          {/* Sign in, only when signed out, and back here afterwards (plan §2; as the private meme page). */}
+          {!user && (
+            <p className="mt-4 text-sm"><Link href={loginHrefFrom(`/o/${slug}`)} className="underline" data-testid="overhype-private-sign-in">Sign in</Link> if it's yours.</p>
+          )}
         </div>
       </Layout>
     );
@@ -87,7 +93,10 @@ function OverhypeView({ overhype: o }: { overhype: OverhypeView }) {
     setBusy(true);
     try {
       await deleteOverhype(o.aiImageId);
-      void queryClient.invalidateQueries({ queryKey: pictureKeys.finished(String(o.factId)) });
+      // Every list this delete changes, the Library's included, before landing on Recently deleted.
+      await Promise.all([
+        pictureKeys.finished(String(o.factId)), ["my-member-pictures"], ["my-recently-deleted"],
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       toast({ title: "Overhype deleted", description: "You can restore it from Recently deleted in your Library." });
       setLocation("/library?tab=deleted");
     } catch (err) {
