@@ -11,7 +11,7 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { userAiImagesTable } from "@workspace/db/schema";
-import { accessOf, loadOverhype } from "../lib/overhypes";
+import { loadOverhype, overhypeForRequest } from "../lib/overhypes";
 import { liveContent } from "../lib/contentVisibility";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { CACHE, checkConditional, setNoStore, setPublicCache, setPublicCors } from "../lib/cacheHeaders";
@@ -26,7 +26,7 @@ const imageUrlOf = (slug: string) => `/api/overhypes/${slug}/image`;
 router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
   setNoStore(res);
-  const access = accessOf(slug ? await loadOverhype(slug) : null, req);
+  const access = await overhypeForRequest(slug, req);
   if (access.status === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
   if (access.status === "private") { res.status(403).json({ private: true, error: "This Overhype is private" }); return; }
   const o = access.overhype;
@@ -52,7 +52,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
 
 router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
-  const access = accessOf(slug ? await loadOverhype(slug) : null, req);
+  const access = await overhypeForRequest(slug, req);
   if (access.status !== "viewable") { setNoStore(res); res.status(404).end(); return; }
   const o = access.overhype;
   const etag = `"overhype-${o.slug}"`;

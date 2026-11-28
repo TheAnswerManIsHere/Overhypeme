@@ -23,7 +23,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { canViewMeme } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
-import { accessOf, loadOverhype } from "../lib/overhypes";
+import { overhypeForRequest } from "../lib/overhypes";
 
 const router: IRouter = Router();
 
@@ -272,7 +272,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   const noRedirect = req.query["noredirect"] === "1";
   const baseUrl = getSiteBaseUrl();
   const canonicalUrl = `${baseUrl}/o/${slug}`;
-  const access = accessOf(slug ? await loadOverhype(slug) : null, req);
+  const access = await overhypeForRequest(slug, req);
   if (access.status !== "viewable" || !access.overhype.isPublic) {
     res.setHeader("Cache-Control", "no-store");
     res.status(404).send(renderOgShell({

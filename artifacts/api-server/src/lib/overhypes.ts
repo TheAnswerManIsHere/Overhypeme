@@ -83,3 +83,9 @@ export function accessOf(overhype: OverhypeRecord | null, req: Request): Overhyp
   if (!canViewMeme({ isPublic: overhype.isPublic, createdById: overhype.ownerId }, req)) return { status: "private" };
   return { status: "viewable", overhype };
 }
+
+/** The Overhype a route's `:slug` names, as the caller may know it. */
+export async function overhypeForRequest(slugParam: unknown, req: Request): Promise<OverhypeAccess> {
+  const slug = String(slugParam ?? "").trim();
+  return accessOf(slug ? await loadOverhype(slug) : null, req);
+}

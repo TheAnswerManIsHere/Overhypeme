@@ -2,14 +2,14 @@
  * @purpose The job that runs a member photo's subject check (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1), queued by lib/photoSubjectCheck.ts when a photo is ingested, by a member's Check again, or by the backfill: it prepares the photo, runs the paid vision check under the member's budget gate (or reads a current stored analysis), and writes the verdict and the 'checked' state in one committed update, or 'failed'. One attempt per request, never retried automatically.
  * @subsystem studio
  */
-import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { liveContent } from "../contentVisibility";
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 import { registerJobHandler, type JobHandler } from "../asyncJobs";
 import { logger } from "../logger";
-import { PHOTO_SUBJECT_CHECK_QUEUE, SUBJECT_CHECK_COLUMNS, SUBJECT_CHECK_LIMIT_MS, storedSubjectOf, verdictOf } from "../photoSubjectCheck";
+import { PHOTO_SUBJECT_CHECK_QUEUE, SUBJECT_CHECK_LIMIT_MS, needsSubjectCheck, verdictOf } from "../photoSubjectCheck";
 import { analyzeMemberPhoto } from "./command";
 
 interface PhotoCheckPayload { objectPath: string; userId: string }
@@ -21,21 +21,22 @@ async function settle(objectPath: string, set: Partial<typeof t.$inferInsert>): 
   await db.update(t).set(set).where(and(eq(t.objectPath, objectPath), liveContent(t), eq(t.subjectCheckState, "pending")));
 }
 
-export async function runPhotoSubjectCheck(payload: PhotoCheckPayload): Promise<"checked" | "failed" | "skipped"> {
+export async function runPhotoSubjectCheck(payload: PhotoCheckPayload): Promise<"person" | "pet" | "unusable" | "failed" | "skipped"> {
   const { objectPath, userId } = payload;
   const [row] = await db.select({ userId: t.userId, isLive: liveContent(t), match: t.arachnidMatchType })
     .from(t).where(eq(t.objectPath, objectPath)).limit(1);
   if (!row || !row.isLive || row.match || row.userId !== userId) return "skipped";
   try {
     const { analysis } = await analyzeMemberPhoto(userId, objectPath);
-    if (!verdictOf(analysis)) {
+    const verdict = verdictOf(analysis);
+    if (!verdict) {
       await settle(objectPath, { subjectCheckState: "failed" });
       return "failed";
     }
     // The verdict counts as stored only once this commits: the analyser's own
     // cache write is best-effort, so it is written here again, with the state.
     await settle(objectPath, { subjectCheckState: "checked", sourceImageAnalysis: analysis, sourceImageAnalysisVersion: SOURCE_IMAGE_ANALYZER_VERSION });
-    return "checked";
+    return verdict.subject;
   } catch (err) {
     logger.warn({ err, objectPath }, "[photo-subject-check] the check could not run");
     await settle(objectPath, { subjectCheckState: "failed" }).catch(() => undefined);
@@ -87,8 +88,7 @@ export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd
     .where(and(
       liveContent(t), isNull(t.arachnidMatchType), isNull(t.transform), isNotNull(t.userId),
       opts.userIds ? inArray(t.userId, opts.userIds) : undefined,
-      or(isNull(t.sourceImageAnalysisVersion), ne(t.sourceImageAnalysisVersion, SOURCE_IMAGE_ANALYZER_VERSION),
-        sql`${t.sourceImageAnalysis}->>'classificationMethod' = 'not_analyzed'`),
+      needsSubjectCheck,
     ));
   const counts: SubjectCheckBackfillCounts = {
     population: rows.length, estimatedUsd: +(rows.length * PHOTO_CHECK_USD).toFixed(4),
@@ -100,11 +100,7 @@ export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd
   }
   for (const { objectPath, userId } of rows) {
     await db.update(t).set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date() }).where(eq(t.objectPath, objectPath));
-    const outcome = await runPhotoSubjectCheck({ objectPath, userId: userId! });
-    if (outcome !== "checked") { counts[outcome] += 1; continue; }
-    const [row] = await db.select(SUBJECT_CHECK_COLUMNS).from(t).where(eq(t.objectPath, objectPath)).limit(1);
-    const verdict = row ? storedSubjectOf(row) : null;
-    if (verdict?.state === "checked") counts[verdict.subject] += 1; else counts.failed += 1;
+    counts[await runPhotoSubjectCheck({ objectPath, userId: userId! })] += 1;
   }
   return counts;
 }

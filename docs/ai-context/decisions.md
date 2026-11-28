@@ -327,7 +327,7 @@
 - **Settled with it:** a fact's wording never changes once accepted at triage (Q5, Q6); that lock is the plan's increment 3.
 - **Supersedes:** the gag stored at `enrichment.visualPromptStrategyOverride` and the `facts_active_requires_concept` CHECK (2026-07 entries below); the candidate-enrichment PATCH, retired (`410`).
 - **Reference:** Issue #943 (sequencing step 2); Issue #951 (increment 1).
-- **Superseded in part (2026-11-15):** a gag's example is now three, male, female and pet, and the gags approved before then stay offered until they complete a set; see [A gag carries a male, a female and a pet example](#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates).
+- **Superseded in part (2026-11-15):** a gag's example is now three, male, female and pet, and the gags approved before then stay offered until they complete a set; see [A gag carries a male, a female and a pet example](#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates). *(Since 2026-11-28 only the male one is required: [entry](#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346).)*
 
 ### 2026-11-14 · Every picture starts from a photo; there is no picture without one
 - **Decision:** No part of the product draws a picture without a reference
@@ -1170,7 +1170,8 @@
   without a hero render.
 - **Superseded in part 2026-11-15:** the waiver is gone for every scenario,
   with the review-wide grid it waived; the hard gate is now per gag, its male,
-  female and pet examples (the 2026-11-15 entry above).
+  female and pet examples (the 2026-11-15 entry above); since 2026-11-28, its
+  male example alone ([entry](#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 
 ---
 

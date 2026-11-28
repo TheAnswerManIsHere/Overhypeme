@@ -86,9 +86,16 @@ export function storedSubjectOf(row: SubjectCheckColumns, now: number = Date.now
     const at = row.subjectCheckRequestedAt == null ? null : new Date(row.subjectCheckRequestedAt).getTime();
     return at != null && now - at < PENDING_STALE_MS ? { state: "pending" } : { state: "failed" };
   }
-  if (row.subjectCheckState === "failed" || row.subjectCheckState === "checked") return { state: "failed" };
-  return { state: "unchecked" };
+  // 'failed', or 'checked' with no current verdict (the analyser's version moved on).
+  return row.subjectCheckState ? { state: "failed" } : { state: "unchecked" };
 }
+
+/** A photo with no current verdict: never analysed, analysed by an older version, or not classified. */
+export const needsSubjectCheck: SQL = or(
+  isNull(t.sourceImageAnalysisVersion),
+  sql`${t.sourceImageAnalysisVersion} <> ${SOURCE_IMAGE_ANALYZER_VERSION}`,
+  sql`${t.sourceImageAnalysis}->>'classificationMethod' = 'not_analyzed'`,
+)!;
 
 /** A live, unquarantined photo of this owner (or of anyone, with no owner given). */
 function checkablePhoto(objectPath: string, userId?: string): SQL | undefined {
@@ -114,8 +121,7 @@ export async function requestSubjectCheck(objectPath: string, userId: string): P
       .set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date() })
       .where(and(
         checkablePhoto(objectPath, userId),
-        or(isNull(t.sourceImageAnalysisVersion), sql`${t.sourceImageAnalysisVersion} <> ${SOURCE_IMAGE_ANALYZER_VERSION}`,
-          sql`${t.sourceImageAnalysis}->>'classificationMethod' = 'not_analyzed'`),
+        needsSubjectCheck,
         or(isNull(t.subjectCheckState), sql`${t.subjectCheckState} <> 'pending'`, sql`${t.subjectCheckRequestedAt} < ${stale}`),
       ))
       .returning({ objectPath: t.objectPath });

@@ -17,13 +17,8 @@ import type { Executor } from "../visualConceptOwner";
 import { logger } from "../logger";
 import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE, imageJobDedupeKey, promptJobDedupeKey } from "../imagePromptAttempts";
 import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
-import { generatePermalinkSlug, isUniqueViolation } from "../permalinkSlug";
-
-/** A unique violation on the slug's index, not on the attempt's (a second delivery must still fail loudly). */
-function isSlugCollision(err: unknown): boolean {
-  const e = err as { constraint?: string; cause?: { constraint?: string } } | null;
-  return (e?.constraint ?? e?.cause?.constraint) === "UQ_uai_permalink_slug";
-}
+import { generatePermalinkSlug } from "../permalinkSlug";
+import { isConstraintViolation } from "../webhookHandlers";
 
 
 /** What a member's picture row in My content records it as. */
@@ -148,7 +143,8 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
         }));
       break;
     } catch (err) {
-      if (!isUniqueViolation(err) || tries >= 5 || !isSlugCollision(err)) throw err;
+      // Only the slug's index is retried: a second delivery (UQ_uai_attempt) still fails loudly.
+      if (tries >= 5 || !isConstraintViolation(err, "UQ_uai_permalink_slug")) throw err;
     }
   }
   return "delivered";

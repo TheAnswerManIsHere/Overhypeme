@@ -1,4 +1,4 @@
-# Glossary
+The examples are the three subject-kind [render scenarios](#render-scenario); members are shown the male one ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).# Glossary
 
 > Fast lookup for Overhype.me's product-specific terms — what each one means
 > here, with a pointer to the deep doc. When a term's meaning changes, fix it
@@ -453,7 +453,7 @@ shown to end users.
 despite missing or stale test renders in the review-wide render grid. The grid
 and the waiver went with plan `docs/plans/PLAN_GAG_EXAMPLES.md`: every gag
 offered to users now needs its male example (female and pet optional since
-2026-11-28), with no waiver.
+2026-11-28, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), with no waiver.
 Past waivers stay readable on their reviews
 (`pending_reviews.visual_render_approval_waiver`). See
 [launch-definition](./launch-definition.md).

@@ -14,7 +14,7 @@
  */
 
 import { createHash } from "crypto";
-import { customAlphabet } from "nanoid";
+import { generatePermalinkSlug } from "./permalinkSlug";
 import { db } from "@workspace/db";
 import {
   memesTable,
@@ -67,10 +67,7 @@ function computeIdemKey(userId: string, parsed: Record<string, unknown>): string
   return createHash("sha256").update(`${userId}|${canonicalize(parsed)}`).digest("hex");
 }
 
-const generateSlug = customAlphabet(
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
-  10,
-);
+const generateSlug = generatePermalinkSlug;
 
 export interface CreateMemeRecordInput {
   userId: string;

@@ -3,7 +3,6 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { createHash } from "crypto";
 import { sendStorageBody } from "../lib/sendStorageBody";
-import { customAlphabet } from "nanoid";
 import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable, lookStylesTable } from "@workspace/db/schema";
 import { toggleHeart, getViewerReactionTargetIds } from "../lib/reactions";
@@ -120,7 +119,6 @@ function computeIdemKey(userId: string, parsed: Record<string, unknown>): string
  * keep their slug forever (the row stays, the unique constraint blocks
  * reissue).
  */
-const generateSlug = customAlphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", 10);
 
 // ─── Routes ────────────────────────────────────────────────────────────────────
 
