@@ -13,7 +13,9 @@
  *     queued renders);
  *   - each reason's count equals the filtered list's total, in one response;
  *   - an unknown reason is refused;
- *   - the fingerprint fill covers a deactivated fact and stops at its cap;
+ *   - failures older than the window's age are forgotten (Issue #1018, 3.3);
+ *   - the fingerprint fill covers a deactivated fact and stops at its cap, and
+ *     a run in which every fact failed counts as failed (3.3);
  *   (that a stored prompt records its generation, through the real compile
  *   and the real fallback redraw, is in imagePromptJobs.test.ts).
  */
@@ -36,8 +38,8 @@ import {
 
 import adminRouter from "../routes/admin.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
-import { ATTENTION_REASONS, ATTENTION_FAIL_MIN, ATTENTION_FAIL_WINDOW, UNRECORDED_PLANLESS_GENERATION, type AttentionReason } from "../lib/factAttention.js";
-import { backfillEmbeddings } from "../lib/embeddings.js";
+import { ATTENTION_REASONS, ATTENTION_FAIL_MAX_AGE_DAYS, ATTENTION_FAIL_MIN, ATTENTION_FAIL_WINDOW, UNRECORDED_PLANLESS_GENERATION, type AttentionReason } from "../lib/factAttention.js";
+import { assertFingerprintFillWorked, backfillEmbeddings } from "../lib/embeddings.js";
 import { IMAGE_ENGINE_IDS, fallbackEngineIdFor } from "../lib/imageEngineRouting.js";
 
 const RUN = randomUUID().slice(0, 8);
@@ -289,6 +291,15 @@ describe("the needs-attention checks (2C)", () => {
       await expectReasons(f.factId, []);
     });
 
+    it(`forgets failures older than ${ATTENTION_FAIL_MAX_AGE_DAYS} days, so a rarely drawn fact clears by itself`, async () => {
+      const f = await healthyFact();
+      const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
+      for (let i = 0; i < ATTENTION_FAIL_MIN; i++) await render(f.factId, null, { failed: true, at: daysAgo(ATTENTION_FAIL_MAX_AGE_DAYS + 1) });
+      await expectReasons(f.factId, []);
+      for (let i = 0; i < ATTENTION_FAIL_MIN; i++) await render(f.factId, null, { failed: true, at: daysAgo(ATTENTION_FAIL_MAX_AGE_DAYS - 1) });
+      await expectReasons(f.factId, ["pictures_failing"]);
+    });
+
     it("does not trip on a deactivated fact", async () => {
       const f = await healthyFact();
       for (let i = 0; i < 4; i++) await render(f.factId, null, { failed: true });
@@ -313,6 +324,12 @@ describe("the needs-attention checks (2C)", () => {
   });
 
   describe("the fingerprint fill", () => {
+    it("a run in which every fact failed is a failed run; one with any success, or no work, is not", () => {
+      assert.throws(() => assertFingerprintFillWorked({ processed: 0, failed: 3 }), /every one of the 3 facts/);
+      assert.doesNotThrow(() => assertFingerprintFillWorked({ processed: 1, failed: 3 }));
+      assert.doesNotThrow(() => assertFingerprintFillWorked({ processed: 0, failed: 0 }));
+    });
+
     it("fills a deactivated approved fact, and stops at its cap", async () => {
       const a = await healthyFact({ embedding: null, canonicalText: null });
       const b = await healthyFact({ embedding: null, canonicalText: null });

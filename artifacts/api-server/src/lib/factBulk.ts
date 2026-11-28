@@ -1,0 +1,337 @@
+/**
+ * @purpose The Facts page's bulk actions: re-run the taxonomy, or redraw a live fact's stale or missing examples, over a selection, each a tracked run with its cost stated before it starts, and neither able to approve or publish anything.
+ * @subsystem moderation
+ *
+ * Plan docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md, 3D ("bulk actions limited to
+ * the mechanical ones … each a tracked job with queued, running, done, failed
+ * and skipped counts and a stated cost before any paid run; a bulk re-draw only
+ * prepares replacement pictures in draft sets and can neither approve nor
+ * publish them"); Issue #1018, increment 3.3.
+ *
+ * A run is one `fact_bulk` job per selected fact on the shared queue, all
+ * carrying the run's `batchId`; the run's status is read back from those jobs
+ * (and, for a redraw, from the renders recorded under the same batch id), so
+ * there is no second status channel and no table of its own. A fact the run
+ * leaves out still gets its job, which records why it was skipped, so a
+ * reloaded page shows the whole run.
+ *
+ * What each job does is the same thing its one-fact button does:
+ *  - re-run taxonomy: the stored-taxonomy run (`runEnrichmentForFact`, origin
+ *    "rerun"), recorded as "classification_rerun";
+ *  - redraw examples: `drawGagKinds` for each published gag's kinds whose
+ *    published example is missing or stale and that have no current draft pick,
+ *    recorded as "gag_renders_requested". Drawing makes a render; only a
+ *    moderator's approval (`approveGagRender`) makes it a pick, and only
+ *    "Publish changes" makes a pick what members see.
+ *
+ * Both act on live facts only: a deactivated fact's taxonomy run is skipped by
+ * the run's own guard (`resolveGenericFactEnrichmentDecision`), and a
+ * deactivated fact's pictures are offered to nobody (from 2.2's build report:
+ * "a stale-example bulk redraw should leave out deactivated facts").
+ */
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { db, factsTable } from "@workspace/db";
+import { asyncJobsTable, imagePromptAttemptsTable, type AsyncJobRow } from "@workspace/db/schema";
+import {
+  FACT_BULK_MAX_FACTS,
+  GAG_EXAMPLE_KINDS,
+  REQUIRED_GAG_EXAMPLE_KINDS,
+  type FactBulkAction,
+  type FactBulkEstimate,
+  type FactBulkItemState,
+  type FactBulkRunStatus,
+  type FactBulkSkipReason,
+  type GagExampleKind,
+} from "@workspace/api-zod";
+import { enqueueJob, registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "./asyncJobs";
+import { recordAdminAction } from "./adminActions";
+import { renderIsCurrent } from "./factAttention";
+import { runEnrichmentForFact } from "./enrichmentJobs";
+import { enrichFact } from "./factEnrichment";
+import { drawGagKinds } from "./reviewRenderScenarios";
+import { assertCanRunGagRenders } from "./gags/gagStore";
+import { currentRenderRouting, fallbackEngineIdFor } from "./imageEngineRouting";
+import { codeEngineDefinition } from "./engineInterpreter";
+import { perCallBoundUsd, type PriceModel } from "./engines";
+import { logger } from "./logger";
+
+export const FACT_BULK_QUEUE = "fact_bulk";
+
+/**
+ * The most one taxonomy run can cost. A run is at most two calls to the
+ * enricher (GPT-5.5: the classification and, when its answer does not parse,
+ * one corrective call; lib/factEnrichment.ts), each at most about $0.05: a
+ * system prompt of 16,734 characters (about 4,200 tokens, measured 2026-11-28)
+ * plus the fact and, on the corrective call, the first answer, at OpenAI's
+ * published $5 a million input tokens, plus at most 600 output tokens
+ * (`FACT_ENRICHMENT_MAX_TOKENS`) at $30 a million. The catalogue holds no
+ * price for the enricher (`openai-enricher`, `estimatedCostUsdPerCall: null`),
+ * so the figure is kept here.
+ */
+export const TAXONOMY_RUN_WORST_CASE_USD = 0.10;
+
+/** What one picture costs at worst when the catalogue prices nothing for its engine. */
+const UNPRICED_PICTURE_USD = 0.25;
+
+interface BulkJobPayload {
+  batchId: string;
+  action: FactBulkAction;
+  factId: number;
+  adminId: string;
+}
+
+interface BulkJobResult {
+  skipped?: FactBulkSkipReason;
+  renders?: number;
+}
+
+/** A redraw's work on one gag: the kinds whose published example is missing or stale. */
+export interface RedrawTarget {
+  factId: number;
+  gagId: number;
+  kind: GagExampleKind;
+  why: "missing" | "stale";
+}
+
+const kindArray = sql`ARRAY[${sql.join(GAG_EXAMPLE_KINDS.map((k) => sql`${k}`), sql`, `)}]::text[]`;
+const requiredArray = sql`ARRAY[${sql.join(REQUIRED_GAG_EXAMPLE_KINDS.map((k) => sql`${k}`), sql`, `)}]::text[]`;
+
+/**
+ * Each published gag's kinds on the given live facts whose published example
+ * is missing (a required kind with none) or stale (`renderIsCurrent` false),
+ * leaving out a kind whose draft already holds a current pick: the replacement
+ * is there, waiting to be published. The same two conditions the "example
+ * missing" and "example stale" checks read (lib/factAttention.ts), per kind.
+ */
+export async function redrawTargets(factIds: readonly number[]): Promise<RedrawTarget[]> {
+  if (factIds.length === 0) return [];
+  const rows = await db.execute<{ fact_id: number; gag_id: string | number; kind: GagExampleKind; why: "missing" | "stale" }>(sql`
+    SELECT g.fact_id, g.id AS gag_id, k.kind,
+      CASE WHEN pub.id IS NULL THEN 'missing' ELSE 'stale' END AS why
+    FROM fact_gags g
+    JOIN facts f ON f.id = g.fact_id
+    CROSS JOIN unnest(${kindArray}) AS k(kind)
+    LEFT JOIN fact_gag_examples pub ON pub.gag_id = g.id AND pub.stage = 'approved' AND pub.subject_kind = k.kind
+    WHERE g.fact_id IN (${sql.join(factIds.map((id) => sql`${id}`), sql`, `)})
+      AND f.is_active AND f.approved_at IS NOT NULL
+      AND g.removed_at IS NULL AND g.approved_content IS NOT NULL AND NOT g.draft_removed
+      AND (
+        (pub.id IS NULL AND k.kind = ANY(${requiredArray}))
+        OR (pub.id IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM image_prompt_attempts a WHERE a.id = pub.attempt_id AND ${renderIsCurrent}))
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM fact_gag_examples d JOIN image_prompt_attempts a ON a.id = d.attempt_id
+        WHERE d.gag_id = g.id AND d.stage = 'pending' AND d.subject_kind = k.kind AND ${renderIsCurrent})
+    ORDER BY g.fact_id, g.id, k.kind`);
+  return rows.rows.map((r) => ({ factId: Number(r.fact_id), gagId: Number(r.gag_id), kind: r.kind, why: r.why }));
+}
+
+/** Why each fact is left out of the action, or undefined when it is acted on. */
+async function eligibility(
+  action: FactBulkAction,
+  factIds: readonly number[],
+): Promise<{ skip: Map<number, FactBulkSkipReason>; targets: RedrawTarget[] }> {
+  const skip = new Map<number, FactBulkSkipReason>();
+  if (factIds.length === 0) return { skip, targets: [] };
+  const facts = await db.select({ id: factsTable.id, approvedAt: factsTable.approvedAt, isActive: factsTable.isActive })
+    .from(factsTable).where(inArray(factsTable.id, [...factIds]));
+  const byId = new Map(facts.map((f) => [f.id, f]));
+  const live: number[] = [];
+  for (const id of factIds) {
+    const f = byId.get(id);
+    if (!f) skip.set(id, "not_found");
+    else if (!f.approvedAt) skip.set(id, "not_approved");
+    else if (!f.isActive) skip.set(id, "deactivated");
+    else live.push(id);
+  }
+  if (action !== "redraw_examples") return { skip, targets: [] };
+  const targets = await redrawTargets(live);
+  const withWork = new Set(targets.map((t) => t.factId));
+  for (const id of live) if (!withWork.has(id)) skip.set(id, "nothing_to_redraw");
+  return { skip, targets };
+}
+
+/** The most one picture of today's photoreal reference-photo engine can cost, a refusal's fallback redraw included. */
+export async function pictureWorstCaseUsd(): Promise<number> {
+  const routed = (await currentRenderRouting()).i2i;
+  const bound = (engineId: string | null): number => {
+    if (!engineId) return 0;
+    const def = codeEngineDefinition(engineId);
+    if (def?.priceModel) return perCallBoundUsd(def.priceModel as PriceModel);
+    const est = def?.estimatedCostUsdPerCall != null ? Number(def.estimatedCostUsdPerCall) : NaN;
+    return Number.isFinite(est) ? est : UNPRICED_PICTURE_USD;
+  };
+  return bound(routed) + bound(fallbackEngineIdFor(routed));
+}
+
+const roundUsd = (usd: number): number => Math.round(usd * 100) / 100;
+
+/** What the action would do over these facts and the most it could cost. Reads only. */
+export async function estimateBulkAction(action: FactBulkAction, factIds: readonly number[]): Promise<FactBulkEstimate> {
+  const ids = [...new Set(factIds)];
+  const { skip, targets } = await eligibility(action, ids);
+  const eligible = ids.length - skip.size;
+  const paidCalls = action === "rerun_taxonomy" ? eligible : targets.length;
+  const each = action === "rerun_taxonomy" ? TAXONOMY_RUN_WORST_CASE_USD : (paidCalls ? await pictureWorstCaseUsd() : 0);
+  return {
+    action,
+    selected: ids.length,
+    eligible,
+    skipped: [...skip].map(([factId, reason]) => ({ factId, reason })),
+    paidCalls,
+    worstCaseUsd: roundUsd(paidCalls * each),
+  };
+}
+
+export type StartBulkResult =
+  | { kind: "started"; batchId: string; queued: number; alreadyQueued: number[]; estimate: FactBulkEstimate }
+  | { kind: "cost_changed"; estimate: FactBulkEstimate }
+  | { kind: "too_many" };
+
+/**
+ * Start a run: one job per fact, the skipped ones included so the run records
+ * them. Refused when the cost, worked out again now, exceeds what the admin
+ * accepted: the selection's work can grow between the estimate and the click.
+ * A fact whose job from an earlier run of the same action is still queued or
+ * running stays with that run (`alreadyQueued`), so nothing is done twice.
+ */
+export async function startBulkAction(
+  action: FactBulkAction,
+  factIds: readonly number[],
+  acceptedUsd: number,
+  adminId: string,
+): Promise<StartBulkResult> {
+  const ids = [...new Set(factIds)];
+  if (ids.length === 0 || ids.length > FACT_BULK_MAX_FACTS) return { kind: "too_many" };
+  const estimate = await estimateBulkAction(action, ids);
+  if (estimate.worstCaseUsd > acceptedUsd + 1e-9) return { kind: "cost_changed", estimate };
+  const batchId = randomUUID();
+  let queued = 0;
+  const alreadyQueued: number[] = [];
+  for (const factId of ids) {
+    const payload: BulkJobPayload = { batchId, action, factId, adminId };
+    // One attempt: a run's cost is stated for one try of each fact; a failure
+    // shows as failed and is run again by choice.
+    const r = await enqueueJob({ queue: FACT_BULK_QUEUE, payload: payload as never, dedupeKey: `fact-bulk:${action}:${factId}`, maxAttempts: 1 });
+    if (r.inserted) queued++; else alreadyQueued.push(factId);
+  }
+  logger.info({ batchId, action, queued, alreadyQueued: alreadyQueued.length, worstCaseUsd: estimate.worstCaseUsd }, "[fact-bulk] run started");
+  return { kind: "started", batchId, queued, alreadyQueued, estimate };
+}
+
+const STATE_OF_STATUS: Record<string, FactBulkItemState> = {
+  pending: "queued",
+  recovering: "queued",
+  processing: "running",
+  done: "done",
+  failed: "failed",
+};
+
+/** A run as it stands, from its jobs (and a redraw's renders); null when no job carries the batch id. */
+export async function bulkRunStatus(batchId: string): Promise<FactBulkRunStatus | null> {
+  const jobs = await db.select().from(asyncJobsTable)
+    .where(and(eq(asyncJobsTable.queue, FACT_BULK_QUEUE), sql`${asyncJobsTable.payload} ->> 'batchId' = ${batchId}`))
+    .orderBy(asc(asyncJobsTable.id));
+  if (jobs.length === 0) return null;
+  const first = jobs[0]!.payload as BulkJobPayload;
+  const facts: Record<FactBulkItemState, number> = { queued: 0, running: 0, done: 0, failed: 0, skipped: 0 };
+  const items = jobs.map((j) => {
+    const p = j.payload as BulkJobPayload;
+    const result = (j.result ?? null) as BulkJobResult | null;
+    const skipped = j.status === "done" && result?.skipped ? result.skipped : null;
+    const state: FactBulkItemState = skipped ? "skipped" : (STATE_OF_STATUS[j.status] ?? "queued");
+    facts[state]++;
+    return { factId: p.factId, state, reason: skipped, error: state === "failed" ? (j.lastError ?? null) : null };
+  });
+  let pictures: FactBulkRunStatus["pictures"] = null;
+  if (first.action === "redraw_examples") {
+    const [p] = await db.select({
+      done: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NOT NULL)`.mapWith(Number),
+      failed: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NULL AND ${imagePromptAttemptsTable.error} IS NOT NULL)`.mapWith(Number),
+      drawing: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NULL AND ${imagePromptAttemptsTable.error} IS NULL)`.mapWith(Number),
+    }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.reviewRenderBatchId, batchId));
+    pictures = p ?? { drawing: 0, done: 0, failed: 0 };
+  }
+  return { batchId, action: first.action, startedAt: jobs[0]!.createdAt.toISOString(), facts, items, pictures };
+}
+
+/** The latest run of each action started in the last week, newest first, so a reloaded page finds its runs. */
+export async function recentBulkRuns(): Promise<FactBulkRunStatus[]> {
+  const rows = await db.execute<{ batch_id: string }>(sql`
+    SELECT DISTINCT ON (payload ->> 'action') payload ->> 'batchId' AS batch_id
+    FROM async_jobs
+    WHERE queue = ${FACT_BULK_QUEUE} AND created_at > now() - interval '7 days'
+    ORDER BY payload ->> 'action', id DESC`);
+  const runs = await Promise.all(rows.rows.map((r) => bulkRunStatus(r.batch_id)));
+  return runs.filter((r): r is FactBulkRunStatus => r !== null).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
+let classifier: typeof enrichFact = enrichFact;
+/** Test seam: the taxonomy classifier a bulk re-run calls; null restores the real one. */
+export function __setBulkClassifierForTest(fn: typeof enrichFact | null): void {
+  classifier = fn ?? enrichFact;
+}
+
+const skipped = (reason: FactBulkSkipReason): HandlerResult => ({ ok: true, result: { skipped: reason } satisfies BulkJobResult });
+
+async function runTaxonomyJob(p: BulkJobPayload): Promise<HandlerResult> {
+  const { skip } = await eligibility("rerun_taxonomy", [p.factId]);
+  const reason = skip.get(p.factId);
+  if (reason) return skipped(reason);
+  await db.update(factsTable).set({ enrichmentStatus: "pending" }).where(eq(factsTable.id, p.factId));
+  await recordAdminAction({ factId: p.factId }, p.adminId, "classification_rerun", { bulkRunId: p.batchId });
+  return runEnrichmentForFact(p.factId, { classify: classifier }, { origin: "rerun", requestedBy: p.adminId });
+}
+
+async function runRedrawJob(p: BulkJobPayload): Promise<HandlerResult> {
+  const { skip, targets } = await eligibility("redraw_examples", [p.factId]);
+  const reason = skip.get(p.factId);
+  if (reason) return skipped(reason);
+  const byGag = new Map<number, GagExampleKind[]>();
+  for (const t of targets) byGag.set(t.gagId, [...(byGag.get(t.gagId) ?? []), t.kind]);
+  let renders = 0;
+  const errors: string[] = [];
+  for (const [gagId, kinds] of byGag) {
+    try {
+      await assertCanRunGagRenders(p.factId, gagId, { adminId: p.adminId, reviewId: null });
+      const result = await drawGagKinds(gagId, kinds, { adminUserId: p.adminId, batchId: p.batchId, reuseOnlyCurrent: true });
+      if ("error" in result) { errors.push(`gag ${gagId}: ${result.error}`); continue; }
+      renders += result.enqueued.length;
+      await recordAdminAction({ factId: p.factId }, p.adminId, "gag_renders_requested", { gagId, kinds, redraw: false, bulkRunId: p.batchId });
+    } catch (err) {
+      errors.push(`gag ${gagId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  if (errors.length && renders === 0) return terminalFailure("REDRAW_FAILED", `No picture could be started (${errors.join("; ")}).`);
+  if (errors.length) logger.warn({ factId: p.factId, batchId: p.batchId, errors }, "[fact-bulk] some of a fact's gags could not be redrawn");
+  return { ok: true, result: { renders } satisfies BulkJobResult };
+}
+
+export const factBulkJobHandler: JobHandler = {
+  async run(payload: unknown): Promise<HandlerResult> {
+    const p = payload as Partial<BulkJobPayload>;
+    if (typeof p.factId !== "number" || typeof p.batchId !== "string" || typeof p.adminId !== "string") {
+      return terminalFailure("BAD_PAYLOAD", "fact_bulk payload is missing its fact, run or admin");
+    }
+    if (p.action === "rerun_taxonomy") return runTaxonomyJob(p as BulkJobPayload);
+    if (p.action === "redraw_examples") return runRedrawJob(p as BulkJobPayload);
+    return terminalFailure("BAD_PAYLOAD", `unknown bulk action ${String(p.action)}`);
+  },
+  // A taxonomy run that ends failed leaves the fact's status failed, not pending.
+  async onAbandon(row: AsyncJobRow): Promise<void> {
+    const p = (row.payload ?? {}) as Partial<BulkJobPayload>;
+    if (p.action === "rerun_taxonomy" && typeof p.factId === "number") {
+      await db.update(factsTable).set({ enrichmentStatus: "failed" })
+        .where(and(eq(factsTable.id, p.factId), eq(factsTable.enrichmentStatus, "pending")));
+    }
+  },
+};
+
+/** Register the bulk queue with the shared worker. */
+export function registerFactBulkHandler(): void {
+  // Execution limit (Issue #1000): a taxonomy run's two calls of up to 3 tries of 120 s, or a redraw's
+  // few enqueues (each may upload a reference photo), plus margin.
+  registerJobHandler(FACT_BULK_QUEUE, factBulkJobHandler, { executionLimitMs: 20 * 60_000 });
+}

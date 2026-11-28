@@ -4,7 +4,7 @@ import { z } from "zod";
 import * as Sentry from "@sentry/node";
 import { db, usersTable, sessionsTable } from "@workspace/db";
 import { factsTable, commentsTable, adminConfigTable, featureFlagsTable, userGenerationCostsTable, membershipEntitlementsTable, entitlementSourceDisputesTable, membershipHistoryTable, asyncJobsTable, stripeWebhookAuditTable, factTaxonomyRunsTable } from "@workspace/db/schema";
-import { eq, desc, count, ilike, sql, and, or, inArray, isNull, asc, gt, getTableColumns } from "drizzle-orm";
+import { eq, desc, count, ilike, sql, and, or, inArray, isNull, asc, gt, getTableColumns, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { requireRole } from "../middlewares/tierMiddleware";
 import { backfillEmbeddings } from "../lib/embeddings";
@@ -31,6 +31,8 @@ import { recordAdminAction } from "../lib/adminActions";
 import { publishFactChanges, discardFactChanges, deactivateFact, reactivateFact, deleteFact, factHasUnpublishedChanges, type AttachedContent, type FactLifecycleResult } from "../lib/factLifecycle";
 import { FACT_HASHTAG_LIMIT, FACT_HISTORY_LIMIT, factHistory, factSheet, saveFactHashtags, saveFactHumorNote } from "../lib/factSheet";
 import { factEnrichmentPayload } from "../lib/enrichmentJobs";
+import { bulkRunStatus, estimateBulkAction, recentBulkRuns, startBulkAction } from "../lib/factBulk";
+import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, factBulkActionOf, type FactBulkAction } from "@workspace/api-zod";
 import { getAllConfig, bustConfigCache, getPublicConfig } from "../lib/adminConfig";
 import {
   isMembershipConfigKey,
@@ -842,25 +844,10 @@ router.get("/admin/facts", requireAdmin, async (req: Request, res: Response) => 
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "50"), 10)));
   const offset = (page - 1) * limit;
-  const search = String(req.query["search"] ?? "").trim();
-  const attention = attentionReasonOf(req.query["attention"]);
-  if (req.query["attention"] !== undefined && !attention) {
-    res.status(400).json({ error: `attention must be one of: ${ATTENTION_REASONS.join(", ")}` });
-    return;
-  }
-  // A reason names exactly its facts, live or deactivated: visibility
-  // defaults to both under it, so the list's total equals the reason's count.
-  const visibility = String(req.query["visibility"] ?? (attention || req.query["inactive"] === "true" ? "both" : "active"));
-  const like = `%${search}%`;
-
-  const visibilityFilter = visibility === "both" ? undefined : eq(factsTable.isActive, visibility !== "inactive");
-  const searchId = /^\d{1,9}$/.test(search) ? Number(search) : null;
-  const searchFilter = search
-    ? (searchId != null ? or(ilike(factsTable.text, like), eq(factsTable.id, searchId)) : ilike(factsTable.text, like))
-    : undefined;
-  const attentionFilter = attention ? ATTENTION_PREDICATES[attention] : undefined;
+  const filter = factListWhere(req.query);
+  if ("error" in filter) { res.status(400).json({ error: filter.error }); return; }
+  const { where } = filter;
   const approved = approvedFact;
-  const where = and(...[approved, visibilityFilter, searchFilter, attentionFilter].filter(Boolean));
 
   const [facts, [{ total }], [attentionCounts]] = await Promise.all([
     db.select({ ...FACT_LIST_COLUMNS, attention: ATTENTION_REASONS_COLUMN })
@@ -874,6 +861,96 @@ router.get("/admin/facts", requireAdmin, async (req: Request, res: Response) => 
   ]);
 
   res.json({ facts, total, page, limit, attentionCounts });
+});
+
+/**
+ * The list's filters (GET /admin/facts and /admin/facts/ids read the same
+ * ones), or an error for a bad reason. A reason names exactly its facts, live
+ * or deactivated: visibility defaults to both under it, so the list's total
+ * equals the reason's count.
+ */
+function factListWhere(query: Request["query"]): { where: SQL | undefined } | { error: string } {
+  const search = String(query["search"] ?? "").trim();
+  const attention = attentionReasonOf(query["attention"]);
+  if (query["attention"] !== undefined && !attention) return { error: `attention must be one of: ${ATTENTION_REASONS.join(", ")}` };
+  const visibility = String(query["visibility"] ?? (attention || query["inactive"] === "true" ? "both" : "active"));
+  const like = `%${search}%`;
+  const visibilityFilter = visibility === "both" ? undefined : eq(factsTable.isActive, visibility !== "inactive");
+  const searchId = /^\d{1,9}$/.test(search) ? Number(search) : null;
+  const searchFilter = search
+    ? (searchId != null ? or(ilike(factsTable.text, like), eq(factsTable.id, searchId)) : ilike(factsTable.text, like))
+    : undefined;
+  const attentionFilter = attention ? ATTENTION_PREDICATES[attention] : undefined;
+  return { where: and(...[approvedFact, visibilityFilter, searchFilter, attentionFilter].filter(Boolean)) };
+}
+
+/** The most ids GET /admin/facts/ids returns: past it, "select all" and step-through stop at this many. */
+const FACT_IDS_CAP = 5000;
+
+// GET /admin/facts/ids — every fact id the list's filters match, in the list's
+// order (newest first): "select all matching" and the fact sheet's next and
+// previous step through these (plan 3D). Declared before /admin/facts/:id.
+router.get("/admin/facts/ids", requireAdmin, async (req: Request, res: Response) => {
+  const filter = factListWhere(req.query);
+  if ("error" in filter) { res.status(400).json({ error: filter.error }); return; }
+  const rows = await db.select({ id: factsTable.id }).from(factsTable).where(filter.where)
+    .orderBy(desc(factsTable.createdAt)).limit(FACT_IDS_CAP + 1);
+  res.json({ ids: rows.slice(0, FACT_IDS_CAP).map((r) => r.id), truncated: rows.length > FACT_IDS_CAP });
+});
+
+/** A bulk request's action and fact ids, or an error. */
+function bulkBody(body: unknown): { action: FactBulkAction; factIds: number[] } | { error: string } {
+  const b = (body ?? {}) as { action?: unknown; factIds?: unknown };
+  const action = factBulkActionOf(b.action);
+  if (!action) return { error: `action must be one of: ${FACT_BULK_ACTIONS.join(", ")}` };
+  if (!Array.isArray(b.factIds) || b.factIds.length === 0 || !b.factIds.every((id) => Number.isInteger(id) && (id as number) > 0)) {
+    return { error: "factIds must be a non-empty list of fact ids" };
+  }
+  if (b.factIds.length > FACT_BULK_MAX_FACTS) return { error: `A bulk run names at most ${FACT_BULK_MAX_FACTS} facts.` };
+  return { action, factIds: b.factIds as number[] };
+}
+
+// POST /admin/facts/bulk/estimate — what a bulk action would do over the
+// selection and the most it could cost, stated before it starts (plan 3D).
+// Reads only.
+router.post("/admin/facts/bulk/estimate", requireAdmin, async (req: Request, res: Response) => {
+  const body = bulkBody(req.body);
+  if ("error" in body) { res.status(400).json({ error: body.error }); return; }
+  res.json(await estimateBulkAction(body.action, body.factIds));
+});
+
+// POST /admin/facts/bulk — start a bulk run (plan 3D): one tracked job per
+// fact. `acceptedUsd` is the cost the admin was shown; the run is refused when
+// the cost worked out now is higher. Each fact's record is written by its job.
+router.post("/admin/facts/bulk", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const body = bulkBody(req.body);
+  if ("error" in body) { res.status(400).json({ error: body.error }); return; }
+  const acceptedUsd = Number((req.body as { acceptedUsd?: unknown }).acceptedUsd);
+  if (!Number.isFinite(acceptedUsd) || acceptedUsd < 0) { res.status(400).json({ error: "acceptedUsd must be the cost you were shown" }); return; }
+  const result = await startBulkAction(body.action, body.factIds, acceptedUsd, req.user.id);
+  switch (result.kind) {
+    case "too_many": res.status(400).json({ error: `A bulk run names 1 to ${FACT_BULK_MAX_FACTS} facts.` }); return;
+    case "cost_changed":
+      res.status(409).json({ error: "The cost went up since it was shown. Check the new figure and start again.", code: "COST_CHANGED", estimate: result.estimate });
+      return;
+    case "started":
+      res.status(202).json({ batchId: result.batchId, queued: result.queued, alreadyQueued: result.alreadyQueued, estimate: result.estimate });
+  }
+});
+
+// GET /admin/facts/bulk — the latest run of each bulk action from the last week.
+router.get("/admin/facts/bulk", requireAdmin, async (_req: Request, res: Response) => {
+  res.json({ runs: await recentBulkRuns() });
+});
+
+// GET /admin/facts/bulk/:batchId — one run as it stands: queued, running, done,
+// failed and skipped counts, each fact's state, and a redraw's pictures.
+router.get("/admin/facts/bulk/:batchId", requireAdmin, async (req: Request, res: Response) => {
+  const batchId = String(req.params["batchId"] ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(batchId)) { res.status(400).json({ error: "Invalid run id" }); return; }
+  const run = await bulkRunStatus(batchId);
+  if (!run) { res.status(404).json({ error: "No such run (a finished run is kept for a while, then cleared)." }); return; }
+  res.json(run);
 });
 
 // POST /admin/facts/:id/publish, /discard, /deactivate, /reactivate — an

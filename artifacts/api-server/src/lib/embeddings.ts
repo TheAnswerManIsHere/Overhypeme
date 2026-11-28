@@ -108,6 +108,21 @@ export const FINGERPRINT_FILL_BATCH = 100;
 export const fingerprintMissingSql: SQL = sql`(${factsTable.approvedAt} IS NOT NULL AND (${factsTable.embedding} IS NULL OR ${factsTable.canonicalText} IS NULL))`;
 
 /**
+ * Throws when a fill run had work and every fact of it failed: the embedding
+ * service is down or refusing, not one fact being odd. The `fingerprint_fill`
+ * task then counts the run as failed (lib/taskScheduler.ts), so it is retried
+ * soon and, still failing, reads as overdue on the health check instead of
+ * healthy (Issue #1018, increment 3.3, from 2.2's build report). A run with
+ * some successes is healthy; the facts left over show under "duplicate
+ * fingerprint missing".
+ */
+export function assertFingerprintFillWorked(run: { processed: number; failed: number }): void {
+  if (run.processed === 0 && run.failed > 0) {
+    throw new Error(`every one of the ${run.failed} facts in the fingerprint fill run failed`);
+  }
+}
+
+/**
  * Fill the duplicate fingerprint of every fact `fingerprintMissingSql`
  * names, up to `limit` facts. Re-renders canonical_text from the template and
  * embeds from that. Runs a few minutes after a start and hourly (index.ts, the

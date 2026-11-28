@@ -20,7 +20,7 @@
  * (`pages/admin/facts.tsx`, `pages/admin/moderation.tsx`).
  */
 import type { Page, Route } from "@playwright/test";
-import { castSourceKey, type FactEnrichment, type FactGagsView, type GagCastEntry, type GagView, type VisualPromptStrategyOverride } from "@workspace/api-zod";
+import { ATTENTION_REASONS, castSourceKey, type FactEnrichment, type FactGagsView, type GagCastEntry, type GagView, type VisualPromptStrategyOverride } from "@workspace/api-zod";
 import { factDetail } from "./apiStubs";
 
 const CREATED = "2026-10-01T12:00:00.000Z";
@@ -200,11 +200,23 @@ export async function stubAdminFacts(
   const byId = new Map(facts.map((f) => [f.row.id, f]));
   const listed = facts.filter((f) => f.listed !== false).map((f) => f.row);
 
-  await page.route(/\/api\/admin\/facts(\?.*)?$/, (route) =>
-    route.request().method() === "GET"
-      ? json(route, { facts: listed, total: listed.length, page: 1, limit: 25 })
-      : route.continue(),
-  );
+  // The list, its needs-attention counts and a reason's filter (Issue #1018, 3.3), from each row's own reasons.
+  const reasonOf = (url: string) => new URL(url).searchParams.get("attention");
+  const matching = (url: string) => {
+    const reason = reasonOf(url);
+    return reason ? listed.filter((r) => (r.attention ?? []).includes(reason as never)) : listed;
+  };
+  const attentionCounts = Object.fromEntries(ATTENTION_REASONS.map((r) => [r, listed.filter((row) => (row.attention ?? []).includes(r)).length]));
+  await page.route(/\/api\/admin\/facts(\?.*)?$/, (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const rows = matching(route.request().url());
+    return json(route, { facts: rows, total: rows.length, page: 1, limit: 25, attentionCounts });
+  });
+  await page.route(/\/api\/admin\/facts\/ids(\?.*)?$/, (route) =>
+    json(route, { ids: matching(route.request().url()).map((r) => r.id), truncated: false }));
+  // No bulk run on record: the page reads the recent runs on load.
+  await page.route(/\/api\/admin\/facts\/bulk$/, (route) =>
+    route.request().method() === "GET" ? json(route, { runs: [] }) : route.continue());
   await page.route(/\/api\/admin\/facts\/(\d+)\/gags\/cast$/, (route) => {
     const id = Number(/\/api\/admin\/facts\/(\d+)\//.exec(route.request().url())![1]);
     const body = route.request().postDataJSON() as { scene: string; bubbles: { entity: string; text: string }[] };

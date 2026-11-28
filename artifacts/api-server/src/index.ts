@@ -16,7 +16,7 @@ import { absorbFatalStreamError } from "./lib/stdioGuard";
 import { backfillWilsonScores, ensureSchema } from "./lib/seed";
 import { runMigrations } from "@workspace/db";
 import { reportAuditBoundary } from "./lib/auditBoundaryReport";
-import { backfillEmbeddings } from "./lib/embeddings";
+import { assertFingerprintFillWorked, backfillEmbeddings } from "./lib/embeddings";
 import { refreshPricingCache } from "./lib/falPricing";
 import { getConfigString, getConfigInt } from "./lib/adminConfig";
 import { beginTaskMonitoring } from "./lib/recurringTasks";
@@ -29,6 +29,7 @@ import { registerReadingJobHandlers } from "./lib/readingJobs.js";
 import { registerImagePromptHandlers } from "./lib/imagePromptJobs.js";
 import { registerComparisonHandlers } from "./lib/comparison/runs.js";
 import { registerGagFoldHandler } from "./lib/gags/foldJob.js";
+import { registerFactBulkHandler } from "./lib/factBulk.js";
 import { registerVisualConceptJobHandlers } from "./lib/visualConceptJobs.js";
 import { registerGagPrefillJobHandler } from "./lib/gags/prefill.js";
 import { registerOperationsDrillHandler } from "./lib/operationsDrill.js";
@@ -307,7 +308,9 @@ function scheduleGagDescriptionSweep() {
 // every approved fact that lacks one, live or deactivated, a bounded batch a
 // run (plan PLAN_FACT_LIFECYCLE_REBUILD.md 2C: "Missing fingerprints are
 // filled automatically; nothing else runs on its own"). A fact whose embedding
-// fails is logged and tried again next run; the run itself completes.
+// fails is logged and tried again next run. A run in which every fact failed
+// is a failed run, so it is retried soon and, still failing, reads as overdue
+// on the health check (Issue #1018, increment 3.3).
 function scheduleFingerprintFill() {
   scheduleRecurringTask({
     cadenceMs: HOURLY_MS,
@@ -317,6 +320,7 @@ function scheduleFingerprintFill() {
         run: async () => {
           const { processed, failed } = await backfillEmbeddings();
           if (processed > 0 || failed > 0) logger.info({ processed, failed }, "Duplicate fingerprint fill run");
+          assertFingerprintFillWorked({ processed, failed });
         },
         failureMessage: "duplicate fingerprint fill failed",
       },
@@ -640,6 +644,7 @@ registerEnrichmentJobHandlers();
 registerReadingJobHandlers();
 registerImagePromptHandlers();
 registerGagFoldHandler();
+registerFactBulkHandler();
 registerComparisonHandlers();
 registerVisualConceptJobHandlers();
 registerGagPrefillJobHandler();

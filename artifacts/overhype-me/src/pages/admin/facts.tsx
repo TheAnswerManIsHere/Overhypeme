@@ -2,10 +2,14 @@
  * The admin Facts page (plan docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md, items
  * 18–19; Issue #1018, increment 3.1): approved facts only, live or
  * deactivated, searchable, each row carrying the reasons it needs attention.
- * A row opens the fact sheet, the one editor for a fact's data. The counts
- * strip, filtering by reason, bulk actions and step-through are 3.3's.
+ * A row opens the fact sheet, the one editor for a fact's data.
+ *
+ * Increment 3.3 (plan 3D): the needs-attention counts across the top, each a
+ * filter; a checkbox per row, the page and "all matching"; the two bulk fixes
+ * over the selection, their cost stated first and each run tracked; and next
+ * and previous through the filtered set inside the sheet.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
@@ -13,6 +17,11 @@ import { Input } from "@/components/ui/Input";
 import { GagFoldPanel } from "@/components/admin/GagFoldPanel";
 import { FactSheet } from "@/components/admin/factSheet/FactSheet";
 import { ATTENTION_WORDS, knownReasons } from "@/components/admin/factSheet/factSheetView";
+import type { FactSheetTab } from "@/components/admin/factSheet/FactSheet";
+import { AttentionStrip } from "@/components/admin/factsList/AttentionStrip";
+import { BulkBar, BulkRuns } from "@/components/admin/factsList/BulkActions";
+import { loadFactIds } from "@/components/admin/factsList/factBulkApi";
+import { FACT_BULK_MAX_FACTS, type AttentionReason } from "@workspace/api-zod";
 
 /** One row of GET /admin/facts. */
 interface FactRow {
@@ -31,6 +40,7 @@ interface FactRow {
 interface FactsResponse {
   facts: FactRow[];
   total: number;
+  attentionCounts?: Partial<Record<AttentionReason, number>>;
 }
 
 type FactsTab = "facts" | "utilities";
@@ -39,9 +49,20 @@ type FactVisibilityFilter = "active" | "inactive" | "both";
 const LIMIT = 25;
 
 /** One row in the Facts list: the fact, its state and the reasons it needs a look. */
-function FactListRow({ fact, onOpen }: { fact: FactRow; onOpen: () => void }) {
+function FactListRow({ fact, onOpen, selected, onSelect }: { fact: FactRow; onOpen: () => void; selected: boolean; onSelect: (on: boolean) => void }) {
   const reasons = knownReasons(fact.attention);
   return (
+    <div className="flex items-stretch">
+    <label className="flex items-start pl-4 pt-3.5 cursor-pointer" title="Select for a bulk action">
+      <input
+        type="checkbox"
+        checked={selected}
+        onChange={(e) => onSelect(e.target.checked)}
+        aria-label={`Select fact #${fact.id}`}
+        data-testid={`fact-row-${fact.id}-select`}
+        className="w-4 h-4 accent-primary"
+      />
+    </label>
     <button
       type="button"
       onClick={onOpen}
@@ -82,6 +103,7 @@ function FactListRow({ fact, onOpen }: { fact: FactRow; onOpen: () => void }) {
         </span>
       </span>
     </button>
+    </div>
   );
 }
 
@@ -102,25 +124,40 @@ export default function AdminFacts() {
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [activeTab, setActiveTab] = useState<FactsTab>("facts");
   const [visibilityFilter, setVisibilityFilter] = useState<FactVisibilityFilter>("active");
+  const [attention, setAttention] = useState<AttentionReason | null>(null);
+  const [counts, setCounts] = useState<Partial<Record<AttentionReason, number>> | null>(null);
   const [openFactId, setOpenFactId] = useState<number | null>(focusFromUrl);
+  const [openTab, setOpenTab] = useState<FactSheetTab>("overview");
+  // The filtered set the open sheet steps through, newest first (plan 3D).
+  const [stepIds, setStepIds] = useState<number[] | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [selectError, setSelectError] = useState("");
+  const [startedRun, setStartedRun] = useState<string | null>(null);
+  const [runNote, setRunNote] = useState("");
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
     return () => clearTimeout(t);
   }, [search]);
 
-  useEffect(() => { setPage(1); }, [debouncedSearch, visibilityFilter]);
+  useEffect(() => { setPage(1); }, [debouncedSearch, visibilityFilter, attention]);
+  // A new filter is a new set: a selection made under the old one is dropped.
+  useEffect(() => { setSelected([]); setSelectError(""); }, [debouncedSearch, visibilityFilter, attention]);
+
+  /** The list's filters, without paging: the list, select-all and step-through all read these. */
+  const filterParams = useMemo(() => new URLSearchParams({
+    visibility: visibilityFilter,
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(attention ? { attention } : {}),
+  }), [visibilityFilter, debouncedSearch, attention]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError("");
-    const params = new URLSearchParams({
-      page: String(page),
-      limit: String(LIMIT),
-      visibility: visibilityFilter,
-      ...(debouncedSearch ? { search: debouncedSearch } : {}),
-    });
+    const params = new URLSearchParams(filterParams);
+    params.set("page", String(page));
+    params.set("limit", String(LIMIT));
     fetch(`/api/admin/facts?${params}`, { credentials: "include" })
       .then(async (r) => {
         const data = (await r.json().catch(() => ({}))) as Partial<FactsResponse> & { error?: string };
@@ -128,20 +165,70 @@ export default function AdminFacts() {
         if (cancelled) return;
         setFacts(data.facts);
         setTotal(data.total ?? 0);
+        setCounts(data.attentionCounts ?? null);
       })
       .catch((err: unknown) => { if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load the facts."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [page, debouncedSearch, visibilityFilter, refreshNonce]);
+  }, [page, filterParams, refreshNonce]);
 
   const reload = useCallback(() => setRefreshNonce((n) => n + 1), []);
-  const closeSheet = useCallback(() => setOpenFactId(null), []);
+  const closeSheet = useCallback(() => { setOpenFactId(null); setStepIds(null); setOpenTab("overview"); }, []);
+
+  /** Open a fact from the list, with the filtered set to step through. */
+  const openFromList = useCallback((factId: number) => {
+    setOpenTab("overview");
+    setOpenFactId(factId);
+    setStepIds(null);
+    loadFactIds(filterParams).then(({ ids }) => setStepIds(ids.includes(factId) ? ids : null)).catch(() => setStepIds(null));
+  }, [filterParams]);
+
+  const stepIndex = openFactId != null && stepIds ? stepIds.indexOf(openFactId) : -1;
+  const step = stepIds && stepIndex >= 0 ? {
+    index: stepIndex,
+    total: stepIds.length,
+    onStep: (direction: -1 | 1, tab: FactSheetTab) => {
+      const next = stepIds[stepIndex + direction];
+      if (next == null) return;
+      setOpenTab(tab);
+      setOpenFactId(next);
+    },
+  } : undefined;
+
+  const chooseReason = useCallback((r: AttentionReason | null) => {
+    setAttention(r);
+    // A reason names its facts live or deactivated, so its count and its list agree.
+    if (r) setVisibilityFilter("both");
+  }, []);
+
+  const pageIds = facts.map((f) => f.id);
+  const pageAllSelected = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  const togglePage = (on: boolean) => {
+    setSelected((sel) => on ? [...new Set([...sel, ...pageIds])] : sel.filter((id) => !pageIds.includes(id)));
+  };
+  const selectAllMatching = async () => {
+    setSelectError("");
+    try {
+      const { ids, truncated } = await loadFactIds(filterParams);
+      setSelected(ids);
+      if (truncated) setSelectError(`Only the newest ${ids.length} facts could be selected.`);
+    } catch (e) {
+      setSelectError(e instanceof Error ? e.message : "Could not select them.");
+    }
+  };
+  const onRunStarted = useCallback((batchId: string, alreadyQueued: number[]) => {
+    setStartedRun(batchId);
+    setSelected([]);
+    setRunNote(alreadyQueued.length
+      ? `${alreadyQueued.length} of the facts were already queued by an earlier run, which carries on with them.`
+      : "");
+  }, []);
 
   const totalPages = Math.ceil(total / LIMIT);
 
   return (
     <AdminLayout title="Facts Management">
-      {openFactId != null && <FactSheet key={openFactId} factId={openFactId} onClose={closeSheet} onChanged={reload} />}
+      {openFactId != null && <FactSheet key={openFactId} factId={openFactId} initialTab={openTab} step={step} onClose={closeSheet} onChanged={reload} />}
 
       <div className="mb-4 flex gap-2 border-b border-border">
         {(["facts", "utilities"] as const).map((t) => (
@@ -187,6 +274,30 @@ export default function AdminFacts() {
           <p className="px-4 py-2 text-xs text-muted-foreground border-b border-border">
             Approved facts only. A submission still in moderation is on the Moderation page.
           </p>
+          <AttentionStrip counts={counts} active={attention} onSelect={chooseReason} />
+          <BulkRuns started={startedRun} onOpenFact={openFromList} onRunFinished={reload} />
+          {runNote && <p className="px-4 py-2 text-xs text-muted-foreground border-b border-border" role="status">{runNote}</p>}
+          <div className="px-4 py-2 border-b border-border flex flex-wrap items-center gap-3 text-xs">
+            <label className="flex items-center gap-2 font-medium text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={pageAllSelected}
+                onChange={(e) => togglePage(e.target.checked)}
+                disabled={pageIds.length === 0}
+                aria-label="Select this page"
+                data-testid="select-page"
+                className="w-4 h-4 accent-primary"
+              />
+              Select this page
+            </label>
+            {pageAllSelected && total > selected.length && (
+              <button type="button" onClick={() => void selectAllMatching()} className="font-semibold text-primary hover:underline" data-testid="select-all-matching">
+                Select all {total} matching{total > FACT_BULK_MAX_FACTS ? ` (a run takes at most ${FACT_BULK_MAX_FACTS})` : ""}
+              </button>
+            )}
+            {selectError && <span className="text-destructive" role="alert">{selectError}</span>}
+          </div>
+          {selected.length > 0 && <BulkBar selected={selected} onClear={() => setSelected([])} onStarted={onRunStarted} />}
 
           <div className="divide-y divide-border">
             {loadError ? (
@@ -194,9 +305,17 @@ export default function AdminFacts() {
             ) : loading ? (
               <div className="p-8 text-center text-muted-foreground text-sm">Loading…</div>
             ) : facts.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground text-sm">No facts found.</div>
+              <div className="p-8 text-center text-muted-foreground text-sm">{attention ? `No facts need attention for "${ATTENTION_WORDS[attention].label}".` : "No facts found."}</div>
             ) : (
-              facts.map((fact) => <FactListRow key={fact.id} fact={fact} onOpen={() => setOpenFactId(fact.id)} />)
+              facts.map((fact) => (
+                <FactListRow
+                  key={fact.id}
+                  fact={fact}
+                  onOpen={() => openFromList(fact.id)}
+                  selected={selected.includes(fact.id)}
+                  onSelect={(on) => setSelected((sel) => on ? [...sel, fact.id] : sel.filter((id) => id !== fact.id))}
+                />
+              ))
             )}
           </div>
 

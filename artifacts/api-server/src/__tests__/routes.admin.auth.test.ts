@@ -60,6 +60,12 @@ const ADMIN_AUTH_ROUTES: readonly RouteEntry[] = [
   { method: "post",   path: "/admin/users/:id/revoke-lifetime" },
   { method: "post",   path: "/admin/users" },
   { method: "get",    path: "/admin/facts" },
+  // The Facts page's select-all and step-through, and its bulk runs (Issue #1018, increment 3.3).
+  { method: "get",    path: "/admin/facts/ids" },
+  { method: "post",   path: "/admin/facts/bulk/estimate" },
+  { method: "post",   path: "/admin/facts/bulk" },
+  { method: "get",    path: "/admin/facts/bulk" },
+  { method: "get",    path: "/admin/facts/bulk/:batchId" },
   { method: "get",    path: "/admin/facts/:id" },
   { method: "post",   path: "/admin/facts/:id/enrich" },
   { method: "get",    path: "/admin/facts/:id/taxonomy-runs" },

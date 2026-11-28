@@ -74,6 +74,7 @@ import { renderProgressByAttempt } from "./renderProgress";
 import { logger } from "./logger";
 import { attemptImageEngineId, currentRenderRouting, type ImageEngineIds } from "./imageEngineRouting";
 import { switchedFallbackOf } from "./engineFallback";
+import { renderIsCurrent } from "./factAttention";
 import { liveRecipeForEngine } from "./imagePrompt/recipeStore";
 
 
@@ -174,6 +175,13 @@ async function attemptForContent(
     .where(and(eq(imagePromptAttemptsTable.gagId, gagId), eq(imagePromptAttemptsTable.reviewRenderScenarioKey, scenarioKey)))
     .orderBy(desc(imagePromptAttemptsTable.createdAt));
   return rows.find((r) => pictureIdentity(r.factEnrichmentSnapshot as GagRenderInput) === want) ?? null;
+}
+
+/** A render the bulk redraw may reuse: current by its own provenance, and not failed (a queued one counts: it is on its way). */
+async function attemptIsReusable(attemptId: number): Promise<boolean> {
+  const rows = await db.execute<{ ok: boolean }>(sql`
+    SELECT (a.error IS NULL AND ${renderIsCurrent}) AS ok FROM image_prompt_attempts a WHERE a.id = ${attemptId}`);
+  return rows.rows[0]?.ok === true;
 }
 
 /** The picture-shaping part of a render input, as one comparable string; null for a snapshot it cannot read (no match). */
@@ -390,12 +398,20 @@ export async function loadGagRenderTarget(
 export async function drawGagKinds(
   gagId: number,
   kinds: readonly GagExampleKind[],
-  opts: { adminUserId: string; redraw?: boolean; imageEngines?: ImageEngineIds },
+  opts: {
+    adminUserId: string;
+    redraw?: boolean;
+    imageEngines?: ImageEngineIds;
+    /** The batch the renders are recorded under; a fresh one when omitted. A bulk redraw passes its run's id, so its pictures can be counted (lib/factBulk.ts). */
+    batchId?: string;
+    /** Reuse a render of this content only when it is current and did not fail (lib/factAttention.ts `renderIsCurrent`); otherwise draw. The bulk redraw's rule: reusing a stale render would leave the example stale. */
+    reuseOnlyCurrent?: boolean;
+  },
 ): Promise<{ enqueued: EnqueueScenarioResult[] } | { error: string; stage?: string | null }> {
   const loaded = await loadGagRenderTarget(gagId, opts.imageEngines);
   if (!loaded.ok) return { error: loaded.reason, stage: loaded.stage };
   const { target } = loaded;
-  const batchId = randomUUID();
+  const batchId = opts.batchId ?? randomUUID();
   const enqueued: EnqueueScenarioResult[] = [];
   for (const kind of kinds) {
     const scenarioKey = SCENARIO_FOR_KIND[kind];
@@ -405,7 +421,10 @@ export async function drawGagKinds(
     // their own (buildAndEnqueueImagePromptAttempt, insertFailedScenarioAttempt).
     const result = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`gag-render:${gagId}:${kind}`}))`);
-      if (opts.redraw !== true && await attemptForContent(gagId, scenarioKey, target.enrichment)) return null;
+      if (opts.redraw !== true) {
+        const existing = await attemptForContent(gagId, scenarioKey, target.enrichment);
+        if (existing && (!opts.reuseOnlyCurrent || await attemptIsReusable(existing.id))) return null;
+      }
       return enqueueScenarioRender({
         reviewId: target.reviewId,
         gagId,
