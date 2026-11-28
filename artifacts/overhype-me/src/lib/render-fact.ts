@@ -127,6 +127,23 @@ function indefiniteArticle(original: string, nextWord: string): string {
 const ARTICLE_BEFORE_NAME_RE = /\b([Aa]n?)(\s+)\{NAME\}/g;
 
 /**
+ * A {NAME} or {NAME_POSSESSIVE} at the start of a sentence: the text's start,
+ * or after a sentence's end and its spacing (an opening quote or bracket may
+ * sit between). Group 1 is what precedes the token, group 2 `_POSSESSIVE`.
+ */
+const SENTENCE_START_NAME_RE = /(^\s*["'“‘(\[]?|[.!?]["'”’)\]]*\s+["'“‘(\[]?)\{NAME(_POSSESSIVE)?\}/g;
+
+/** How `renderFact` treats the name it is given. */
+export interface RenderFactOptions {
+  /**
+   * The name is a stand-in phrase, such as "your pet", not a person's or a
+   * pet's own name. It is written as given mid-sentence and capitalised where
+   * it starts a sentence ("Your pet …"). A real name is never recased.
+   */
+  nameIsFallback?: boolean;
+}
+
+/**
  * Resolve a stored pronouns value to a full PronounMap.
  *
  * Handles three formats:
@@ -207,12 +224,16 @@ export function renderFact(
   text: string,
   name: string,
   pronouns: string = "he/him",
+  options: RenderFactOptions = {},
 ): string {
   const p = resolveMap(pronouns);
   const isSingular = p.plurality === "singular";
   const resolvedName = name || "___";
+  const leading = options.nameIsFallback && name ? cap(resolvedName) : null;
 
-  return text
+  return (leading
+    ? text.replace(SENTENCE_START_NAME_RE, (_m, lead: string, poss?: string) => lead + (poss ? possessiveName(leading) : leading))
+    : text)
     // Name — when no name is set (cold visitor) we render an underscored
     // placeholder so the sentence still scans and signals "fill me in".
     // Fix indefinite-article agreement ("a {NAME}" → "an Alex") before filling
@@ -311,10 +332,12 @@ export function renderFactSegments(
   text: string,
   name: string,
   pronouns: string = "he/him",
+  options: RenderFactOptions = {},
 ): { text: string; isName: boolean }[] {
   const p = resolveMap(pronouns);
   const isSingular = p.plurality === "singular";
   const resolvedName = name || "___";
+  const leading = options.nameIsFallback && name ? cap(resolvedName) : null;
 
   // Distinct NUL-prefixed placeholders — survive the pronoun substitution
   // passes intact, then we split on them to identify which text segments are
@@ -322,8 +345,13 @@ export function renderFactSegments(
   // can't share one placeholder without losing which token produced it).
   const PLACEHOLDER = "\u0000\u0001\u0000";
   const POSSESSIVE_PLACEHOLDER = "\u0000\u0002\u0000";
+  // A stand-in name starting a sentence, capitalised (see RenderFactOptions).
+  const LEADING_PLACEHOLDER = "\u0000\u0003\u0000";
+  const LEADING_POSSESSIVE_PLACEHOLDER = "\u0000\u0004\u0000";
 
-  const processed = text
+  const processed = (leading
+    ? text.replace(SENTENCE_START_NAME_RE, (_m, lead: string, poss?: string) => lead + (poss ? LEADING_POSSESSIVE_PLACEHOLDER : LEADING_PLACEHOLDER))
+    : text)
     // Fix indefinite-article agreement against the resolved name before swapping
     // {NAME} for the placeholder (e.g. "a {NAME}" → "an " + placeholder).
     .replace(ARTICLE_BEFORE_NAME_RE, (_m, art: string, sp: string) =>
@@ -364,10 +392,14 @@ export function renderFactSegments(
     .replace(/\{He\}/g,       cap(p.subj))
     .replace(/\{he\}/g,       p.subj);
 
-  const parts = processed.split(new RegExp(`(${PLACEHOLDER}|${POSSESSIVE_PLACEHOLDER})`));
+  const parts = processed.split(new RegExp(`(${PLACEHOLDER}|${POSSESSIVE_PLACEHOLDER}|${LEADING_PLACEHOLDER}|${LEADING_POSSESSIVE_PLACEHOLDER})`));
   const out: { text: string; isName: boolean }[] = [];
   for (const part of parts) {
-    if (part === PLACEHOLDER) {
+    if (part === LEADING_PLACEHOLDER) {
+      out.push({ text: leading!, isName: true });
+    } else if (part === LEADING_POSSESSIVE_PLACEHOLDER) {
+      out.push({ text: possessiveName(leading!), isName: true });
+    } else if (part === PLACEHOLDER) {
       out.push({ text: resolvedName, isName: true });
     } else if (part === POSSESSIVE_PLACEHOLDER) {
       out.push({ text: possessiveName(resolvedName), isName: true });

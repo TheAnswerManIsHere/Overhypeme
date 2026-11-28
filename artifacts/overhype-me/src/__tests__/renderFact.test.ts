@@ -445,3 +445,27 @@ describe("hasPronouns", () => {
     expect(hasPronouns("{OBJ} helped")).toBe(true);
   });
 });
+
+// ── A stand-in name (plan PLAN_PHASE7_OVERHYPES.md §6) ────────────────────────
+describe("a fallback name is capitalised where it starts a sentence, and only there", () => {
+  const fallback = { nameIsFallback: true };
+  it("at the start of the text and after a sentence's end", () => {
+    expect(renderFact("{NAME} stares down a hurricane. {NAME} wins.", "your pet", "they/them", fallback))
+      .toBe("Your pet stares down a hurricane. Your pet wins.");
+    expect(renderFact("“{NAME_POSSESSIVE} turn!” Then {NAME} waits.", "your pet", "they/them", fallback))
+      .toBe("“Your pet's turn!” Then your pet waits.");
+  });
+  it("mid-sentence it is written as given", () => {
+    expect(renderFact("The storm fears {NAME}.", "your pet", "they/them", fallback)).toBe("The storm fears your pet.");
+  });
+  it("a real name is never recased, at sentence start or not", () => {
+    expect(renderFact("{NAME} wins.", "bell hooks", "she/her")).toBe("bell hooks wins.");
+    expect(renderFact("{NAME} wins.", "Rex", "he/him", fallback)).toBe("Rex wins.");
+  });
+  it("the segments carry the same text, the name still marked", () => {
+    expect(renderFactSegments("{NAME} wins. Then {NAME_POSSESSIVE} nap.", "your pet", "they/them", fallback)).toEqual([
+      { text: "Your pet", isName: true }, { text: " wins. Then ", isName: false },
+      { text: "your pet's", isName: true }, { text: " nap.", isName: false },
+    ]);
+  });
+});
