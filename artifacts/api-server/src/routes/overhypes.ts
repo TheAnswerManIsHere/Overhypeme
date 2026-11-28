@@ -1,0 +1,96 @@
+/**
+ * @purpose An Overhype's own page data, image and visibility switch (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2):
+ *   GET   /api/overhypes/:slug              the page: 200 to a viewer; 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /memes/:slug`); 404 otherwise
+ *   GET   /api/overhypes/:slug/image        the picture: publicly cached when public, no-store for a private one's owner or an admin, 404 to anyone else
+ *   PATCH /api/overhypes/:slug/visibility   body { isPublic }: the owner only; private needs `meme_private_visibility`, as a meme
+ * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `overhype`.
+ * @subsystem studio
+ */
+import { Router, type IRouter, type Request, type Response } from "express";
+import { z } from "zod";
+import { and, eq } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { userAiImagesTable } from "@workspace/db/schema";
+import { accessOf, loadOverhype } from "../lib/overhypes";
+import { liveContent } from "../lib/contentVisibility";
+import { can, principalFromRequest } from "../lib/featureAccess";
+import { CACHE, checkConditional, setNoStore, setPublicCache, setPublicCors } from "../lib/cacheHeaders";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { sendStorageBody } from "../lib/sendStorageBody";
+
+const router: IRouter = Router();
+const storage = new ObjectStorageService();
+
+const imageUrlOf = (slug: string) => `/api/overhypes/${slug}/image`;
+
+router.get("/overhypes/:slug", async (req: Request, res: Response) => {
+  const slug = String(req.params["slug"] ?? "").trim();
+  setNoStore(res);
+  const access = accessOf(slug ? await loadOverhype(slug) : null, req);
+  if (access.status === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
+  if (access.status === "private") { res.status(403).json({ private: true, error: "This Overhype is private" }); return; }
+  const o = access.overhype;
+  const isOwner = req.user?.id === o.ownerId;
+  res.json({
+    slug: o.slug,
+    factId: o.factId,
+    factText: o.factText,
+    imageUrl: imageUrlOf(o.slug),
+    aspectRatio: o.shape,
+    isPublic: o.isPublic,
+    ownerName: o.ownerName,
+    createdAt: o.createdAt.toISOString(),
+    isOwner,
+    // The owner's own controls, from the same rules the switch enforces.
+    ...(isOwner ? {
+      aiImageId: o.id,
+      drawnAs: o.drawnAs,
+      canMakePrivate: await can(principalFromRequest(req), "meme_private_visibility"),
+    } : {}),
+  });
+});
+
+router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
+  const slug = String(req.params["slug"] ?? "").trim();
+  const access = accessOf(slug ? await loadOverhype(slug) : null, req);
+  if (access.status !== "viewable") { setNoStore(res); res.status(404).end(); return; }
+  const o = access.overhype;
+  const etag = `"overhype-${o.slug}"`;
+  if (o.isPublic) {
+    if (checkConditional(req, res, etag)) return;
+  }
+  try {
+    const file = await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(o.storagePath));
+    const response = await storage.downloadObject(file, o.isPublic ? 86400 : 3600);
+    res.status(response.status);
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    if (!response.headers.get("content-type")) res.setHeader("Content-Type", "image/png");
+    // A private Overhype's image is never cacheable at the edge.
+    if (o.isPublic) { setPublicCache(res, CACHE.MEME_IMAGE, etag); setPublicCors(res); } else { setNoStore(res); }
+    await sendStorageBody(res, response.body, { slug });
+  } catch (err) {
+    req.log.error({ err, slug }, "[overhypes] the image could not be served");
+    if (!res.headersSent) { setNoStore(res); res.status(404).end(); }
+  }
+});
+
+const visibilityBody = z.object({ isPublic: z.boolean() }).strict();
+
+router.patch("/overhypes/:slug/visibility", async (req: Request, res: Response) => {
+  if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
+  setNoStore(res);
+  const slug = String(req.params["slug"] ?? "").trim();
+  const parsed = visibilityBody.safeParse(req.body);
+  if (!slug || !parsed.success) { res.status(400).json({ error: "isPublic (true or false) is required" }); return; }
+  const o = await loadOverhype(slug);
+  if (!o || !o.isLive || !o.factIsActive || o.ownerId !== req.user.id) { res.status(404).json({ error: "Overhype not found" }); return; }
+  if (!parsed.data.isPublic && !(await can(principalFromRequest(req), "meme_private_visibility"))) {
+    res.status(403).json({ error: "Private Overhypes are a Legendary feature", upgradeRequired: true });
+    return;
+  }
+  await db.update(userAiImagesTable).set({ isPublic: parsed.data.isPublic })
+    .where(and(eq(userAiImagesTable.id, o.id), eq(userAiImagesTable.userId, req.user.id), liveContent(userAiImagesTable)));
+  res.json({ isPublic: parsed.data.isPublic });
+});
+
+export default router;

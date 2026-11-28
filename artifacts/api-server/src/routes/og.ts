@@ -23,6 +23,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { canViewMeme } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
+import { accessOf, loadOverhype } from "../lib/overhypes";
 
 const router: IRouter = Router();
 
@@ -255,6 +256,46 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     imageAlt: factLine || `Meme on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/m/${slug}`,
+    noRedirect,
+  }));
+});
+
+/**
+ * An Overhype's preview card (plan PLAN_PHASE7_OVERHYPES.md §2), for the
+ * crawler the worker routes `/o/:slug` to. Only a public, live Overhype gets
+ * a rich card; anything else gets the generic not-found card, no-store, the
+ * same whether it is private, deleted or missing (crawlers are anonymous).
+ */
+router.get("/og/o/:slug", async (req: Request, res: Response) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  const slug = String(req.params["slug"] ?? "").trim();
+  const noRedirect = req.query["noredirect"] === "1";
+  const baseUrl = getSiteBaseUrl();
+  const canonicalUrl = `${baseUrl}/o/${slug}`;
+  const access = accessOf(slug ? await loadOverhype(slug) : null, req);
+  if (access.status !== "viewable" || !access.overhype.isPublic) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(404).send(renderOgShell({
+      title: `Not found · ${SITE_NAME}`, description: SITE_TAGLINE,
+      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
+      canonicalUrl, redirectTo: "/", noRedirect,
+    }));
+    return;
+  }
+  const o = access.overhype;
+  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
+  const dims = aspectRatioToDims(o.shape);
+  const factLine = firstLine(o.factText, 110);
+  const name = o.drawnAs?.name ?? o.ownerName;
+  res.status(200).send(renderOgShell({
+    title: name ? `${name}, Overhyped — ${factLine || SITE_NAME}` : (factLine || SITE_NAME),
+    description: factLine ? `${factLine} · ${SITE_TAGLINE}` : SITE_TAGLINE,
+    imageUrl: `${baseUrl}/api/overhypes/${o.slug}/image`,
+    imageWidth: dims.width,
+    imageHeight: dims.height,
+    imageAlt: factLine || `An Overhype on ${SITE_NAME}`,
+    canonicalUrl,
+    redirectTo: `/o/${o.slug}`,
     noRedirect,
   }));
 });

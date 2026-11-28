@@ -162,6 +162,10 @@ async function assertSettled(attemptId: number, expect: "delivered" | "returned"
   if (expect === "delivered") {
     assert.equal(returns, 0, "a delivered picture is never returned");
     assert.equal(d.length, 1, "delivered once");
+    // Every delivered picture is an Overhype with its own link, private
+    // until a request chooses otherwise (plan PLAN_PHASE7_OVERHYPES.md §2).
+    assert.match(d[0]!.permalinkSlug ?? "", /^[A-Za-z0-9]{10}$/, "it has a permalink slug");
+    assert.equal(d[0]!.isPublic, false, "it is private");
   } else {
     assert.equal(returns, 1, "returned once");
     assert.equal(d.length, 0, "a returned picture is never delivered");

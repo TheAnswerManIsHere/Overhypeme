@@ -34,6 +34,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { canViewMeme } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
+import { accessOf, loadOverhype } from "../lib/overhypes";
 
 const router: IRouter = Router();
 
@@ -235,8 +236,49 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
     fact_text: meme.factText,
     permalink: meme.permalink,
   };
+  await respondShareCopy(res, platform as ShareIntentPlatform, vars, MEME_COPY);
+});
 
-  switch (platform as ShareIntentPlatform) {
+/**
+ * An Overhype's share copy (plan PLAN_PHASE7_OVERHYPES.md §2): the same four
+ * buttons and templates, keyed by its `/o/:slug`. `{name}` is the name it was
+ * drawn with and `{fact_text}` the fact rendered with it. Seen by the same
+ * rule as its page: a private one is not found to anyone but its owner and
+ * admins, and a deleted one is not found.
+ */
+router.get("/share-copy/o/:slug/:platform", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Authentication required" }); return; }
+  if (!takeBucket(`share-copy:${req.user.id}`)) { res.status(429).json({ error: "Too many requests" }); return; }
+  const slug = String(req.params["slug"] ?? "").trim();
+  const platform = String(req.params["platform"] ?? "").trim();
+  if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
+    res.status(400).json({ error: `Invalid platform. Expected one of: ${VALID_PLATFORMS.join(", ")}` });
+    return;
+  }
+  const access = accessOf(slug ? await loadOverhype(slug) : null, req);
+  if (access.status !== "viewable") { res.status(404).json({ error: "Overhype not found" }); return; }
+  const o = access.overhype;
+  const permalink = `${getSiteBaseUrl()}/o/${o.slug}`;
+  await respondShareCopy(res, platform as ShareIntentPlatform, {
+    name: o.drawnAs?.name || o.ownerName || "Someone",
+    fact_text: o.factText,
+    permalink,
+  }, OVERHYPE_COPY);
+});
+
+/** The wording a share names its content by. A meme's templates are admin-editable; an Overhype's subject and title follow from them. */
+interface CopyKind { emailSubjectDefault: string; webShareTitleDefault: string; configurable: boolean }
+const MEME_COPY: CopyKind = { emailSubjectDefault: DEFAULTS.emailSubjectTemplate, webShareTitleDefault: DEFAULTS.webShareTitleTemplate, configurable: true };
+const OVERHYPE_COPY: CopyKind = { emailSubjectDefault: "An Overhype of {name} on overhype.me", webShareTitleDefault: "{name}, Overhyped, on overhype.me", configurable: false };
+
+async function respondShareCopy(
+  res: Response,
+  platform: ShareIntentPlatform,
+  vars: { name: string; fact_text: string; permalink: string },
+  kind: CopyKind,
+): Promise<void> {
+  const meme = { permalink: vars.permalink };
+  switch (platform) {
     case "twitter": {
       const tpl = await getConfigString("share_copy_twitter_template", DEFAULTS.twitterTemplate);
       const hashtagsRaw = await getConfigString("share_copy_twitter_hashtags", DEFAULTS.twitterHashtags);
@@ -248,7 +290,9 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
       return;
     }
     case "web_share": {
-      const titleTpl = await getConfigString("share_copy_web_share_title_template", DEFAULTS.webShareTitleTemplate);
+      const titleTpl = kind.configurable
+        ? await getConfigString("share_copy_web_share_title_template", kind.webShareTitleDefault)
+        : kind.webShareTitleDefault;
       const textTpl  = await getConfigString("share_copy_web_share_text_template",  DEFAULTS.webShareTextTemplate);
       res.json({
         platform: "web_share",
@@ -263,7 +307,9 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
       return;
     }
     case "email": {
-      const subjectTpl = await getConfigString("share_copy_email_subject_template", DEFAULTS.emailSubjectTemplate);
+      const subjectTpl = kind.configurable
+        ? await getConfigString("share_copy_email_subject_template", kind.emailSubjectDefault)
+        : kind.emailSubjectDefault;
       const bodyTpl    = await getConfigString("share_copy_email_body_template",    DEFAULTS.emailBodyTemplate);
       const subject = applyTemplate(subjectTpl, vars);
       const body    = applyTemplate(bodyTpl, vars);
@@ -277,6 +323,6 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
       return;
     }
   }
-});
+}
 
 export default router;

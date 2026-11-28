@@ -17,6 +17,13 @@ import type { Executor } from "../visualConceptOwner";
 import { logger } from "../logger";
 import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE, imageJobDedupeKey, promptJobDedupeKey } from "../imagePromptAttempts";
 import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
+import { generatePermalinkSlug, isUniqueViolation } from "../permalinkSlug";
+
+/** A unique violation on the slug's index, not on the attempt's (a second delivery must still fail loudly). */
+function isSlugCollision(err: unknown): boolean {
+  const e = err as { constraint?: string; cause?: { constraint?: string } } | null;
+  return (e?.constraint ?? e?.cause?.constraint) === "UQ_uai_permalink_slug";
+}
 
 
 /** What a member's picture row in My content records it as. */
@@ -121,16 +128,29 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     .set({ generatedImageObjectPath: storedPath, error: null, errorCode: null, updatedAt: new Date() })
     .where(eq(imagePromptAttemptsTable.id, attemptId));
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
-  await tx.insert(userAiImagesTable).values({
-    userId: attempt.userId,
-    factId: attempt.factId,
-    gender: "neutral",
-    storagePath: storedPath,
-    imageType: MEMBER_PICTURE_IMAGE_TYPE,
-    attemptId,
-    gagId: attempt.gagId ?? null,
-    lookStyleId: rc.styleId ?? null,
-  });
+  // Every delivered picture is an Overhype with its own link (plan
+  // PLAN_PHASE7_OVERHYPES.md §2), private by the column's default until a
+  // request chooses otherwise. A slug collision is retried under a savepoint,
+  // so it never fails the completion transaction.
+  for (let tries = 1; ; tries++) {
+    try {
+      await (tx as unknown as { transaction: (fn: (sp: Executor) => Promise<unknown>) => Promise<unknown> }).transaction((sp) =>
+        sp.insert(userAiImagesTable).values({
+          userId: attempt.userId!,
+          factId: attempt.factId,
+          gender: "neutral",
+          storagePath: storedPath,
+          imageType: MEMBER_PICTURE_IMAGE_TYPE,
+          attemptId,
+          gagId: attempt.gagId ?? null,
+          lookStyleId: rc.styleId ?? null,
+          permalinkSlug: generatePermalinkSlug(),
+        }));
+      break;
+    } catch (err) {
+      if (!isUniqueViolation(err) || tries >= 5 || !isSlugCollision(err)) throw err;
+    }
+  }
   return "delivered";
 }
 
