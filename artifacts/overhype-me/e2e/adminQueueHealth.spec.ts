@@ -39,6 +39,7 @@ const REGISTERED_QUEUES = [
   "image_generation",
   "image_prompt_generation",
   "operations_drill",
+  "photo_subject_check",
 ] as const;
 
 const HEALTH_URL = /\/api\/admin\/queue-health(\?.*)?$/;

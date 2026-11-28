@@ -8,19 +8,22 @@
  *     upload, Google's picture copied in) queues one check, and none of them
  *     waits for it;
  *   - the check stores person, pet or unusable, or records that it could not
- *     run; a check that dies reads as failed, and nothing retries it on its own;
+ *     run; a check that dies reads as failed, and nothing retries it on its own:
+ *     a job the queue takes back from a stopped holder records failed without
+ *     a call, and Check again then gets a check of its own;
+ *   - asking never throws, even when the photo cannot be read back;
  *   - reading a photo's check never calls the vision check, and asking again
  *     for a photo with a verdict calls nothing;
  *   - the backfill checks each unchecked photo once, prices itself first,
  *     refuses at its allowance, and a second run is a no-op.
  */
-import { describe, it, before, after, beforeEach, afterEach } from "node:test";
+import { describe, it, before, after, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import request from "supertest";
 import sharp from "sharp";
 import type { Request, Response } from "express";
@@ -33,8 +36,11 @@ import { __setTier3ForTest } from "../lib/sourceImageAnalysis/index.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
 import { processAndStoreUserUpload } from "../lib/userImageUpload.js";
 import { copyProviderPictureIn, type PictureFetcher } from "../lib/providerPicture.js";
-import { PHOTO_SUBJECT_CHECK_QUEUE, readSubjectCheck, requestSubjectCheck, storedSubjectOf } from "../lib/photoSubjectCheck.js";
-import { backfillSubjectChecks, runPhotoSubjectCheck } from "../lib/memberPictures/photoCheckJob.js";
+import { PHOTO_SUBJECT_CHECK_QUEUE, readSubjectCheck, requestSubjectCheck, storedSubjectOf, type AdmittedSubjectCheck } from "../lib/photoSubjectCheck.js";
+import {
+  PHOTO_CHECK_RECOVERY_PROTOCOL, backfillSubjectChecks, photoSubjectCheckHandler, registerPhotoSubjectCheckHandler, runPhotoSubjectCheck,
+} from "../lib/memberPictures/photoCheckJob.js";
+import { recoverStuckProcessing } from "../lib/asyncJobs.js";
 import { listUploadsPage } from "../lib/myContent.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -73,8 +79,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     for (const k of unset) { saved[k] = process.env[k]; delete process.env[k]; }
   });
   after(async () => {
-    const paths = (await db.select({ p: t.objectPath }).from(t).where(like(t.userId, `${PREFIX}%`))).map((r) => r.p);
-    if (paths.length) await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, PHOTO_SUBJECT_CHECK_QUEUE), inArray(asyncJobsTable.dedupeKey, paths)));
+    await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, PHOTO_SUBJECT_CHECK_QUEUE), like(sql`${asyncJobsTable.payload}->>'userId'`, `${PREFIX}%`)));
     await db.delete(t).where(like(t.userId, `${PREFIX}%`));
     await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
@@ -114,16 +119,23 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
   }
 
   const row = async (objectPath: string) => (await db.select().from(t).where(eq(t.objectPath, objectPath)))[0]!;
-  const jobsFor = (objectPath: string) => db.select({ id: asyncJobsTable.id }).from(asyncJobsTable)
-    .where(and(eq(asyncJobsTable.queue, PHOTO_SUBJECT_CHECK_QUEUE), eq(asyncJobsTable.dedupeKey, objectPath)));
+  /** A photo's check jobs, oldest first: one per admitted request. */
+  const jobsFor = (objectPath: string) => db.select({ id: asyncJobsTable.id, payload: asyncJobsTable.payload, status: asyncJobsTable.status })
+    .from(asyncJobsTable)
+    .where(and(eq(asyncJobsTable.queue, PHOTO_SUBJECT_CHECK_QUEUE), like(asyncJobsTable.dedupeKey, `${objectPath}@%`)))
+    .orderBy(asyncJobsTable.id);
   /** The check is queued in the background: wait for it to land, never for the check itself. */
-  async function queued(objectPath: string): Promise<void> {
+  async function queued(objectPath: string, jobs = 1): Promise<void> {
     for (let i = 0; i < 50; i++) {
-      if ((await row(objectPath)).subjectCheckState === "pending" && (await jobsFor(objectPath)).length === 1) return;
+      if ((await row(objectPath)).subjectCheckState === "pending" && (await jobsFor(objectPath)).length === jobs) return;
       await new Promise((r) => setTimeout(r, 20));
     }
     assert.fail(`no check was queued for ${objectPath}`);
   }
+  /** The latest admitted check for a photo, as its job carries it. */
+  const latest = async (objectPath: string) => (await jobsFor(objectPath)).at(-1)!.payload as AdmittedSubjectCheck;
+  /** Run the latest admitted check, as the job's handler would on a fresh claim. */
+  const runLatest = async (objectPath: string) => runPhotoSubjectCheck(await latest(objectPath));
 
   async function seedPhoto(userId: string): Promise<string> {
     const { req, res } = context(userId);
@@ -171,7 +183,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
       vision(answer);
       const objectPath = await seedPhoto(userId);
       await queued(objectPath);
-      await runPhotoSubjectCheck({ objectPath, userId });
+      await runLatest(objectPath);
       assert.deepEqual(await readSubjectCheck(objectPath, userId), expected);
       if ((expected as { state: string }).state === "checked") {
         const r = await row(objectPath);
@@ -185,7 +197,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     const userId = await member();
     const objectPath = await seedPhoto(userId);
     await queued(objectPath);
-    await runPhotoSubjectCheck({ objectPath, userId });
+    await runLatest(objectPath);
     const calls = visionCalls;
     assert.equal(calls, 1);
 
@@ -204,8 +216,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     vision(() => { throw new Error("vision down"); });
     const objectPath = await seedPhoto(userId);
     await queued(objectPath);
-    await runPhotoSubjectCheck({ objectPath, userId });
-    await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, PHOTO_SUBJECT_CHECK_QUEUE), eq(asyncJobsTable.dedupeKey, objectPath)));
+    await runLatest(objectPath);
     assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "failed" });
 
     const app = buildTestApp({ kind: "authenticated", userId }, usersRouter);
@@ -213,7 +224,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     assert.deepEqual(first.body.subjectCheck, { state: "pending" });
     const second = await request(app).post("/api/users/me/uploads/subject-check").send({ path: objectPath });
     assert.deepEqual(second.body.subjectCheck, { state: "pending" });
-    assert.equal((await jobsFor(objectPath)).length, 1, "two presses queue one check");
+    assert.equal((await jobsFor(objectPath)).length, 2, "the upload's check and one more: two presses queue one check");
 
     const stranger = await member();
     const theirs = await request(buildTestApp({ kind: "authenticated", userId: stranger }, usersRouter)).post("/api/users/me/uploads/subject-check").send({ path: objectPath });
@@ -235,8 +246,72 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     await queued(objectPath);
     await db.update(t).set({ subjectCheckRequestedAt: new Date(now - 60 * 60_000) }).where(eq(t.objectPath, objectPath));
     assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "failed" });
-    // Asking again now queues a fresh check (the old one's job is still on the queue: it coalesces).
+    // Asking again now admits a new check with its own job, beside the old one's.
     assert.deepEqual(await requestSubjectCheck(objectPath, userId), { state: "pending" });
+    assert.equal((await jobsFor(objectPath)).length, 2);
+  });
+
+  it("a check the queue takes back from a stopped holder records failed without a call, and Check again then gets one check", async () => {
+    registerPhotoSubjectCheckHandler();
+    const userId = await member();
+    const objectPath = await seedPhoto(userId);
+    await queued(objectPath);
+    const [job] = await jobsFor(objectPath);
+    // A holder claimed it and stopped mid-check: processing, its lease lapsed.
+    await db.execute(sql`
+      UPDATE async_jobs SET status = 'processing', lease_token = ${randomUUID()}, claim_owner = 'gone',
+             claim_recovery_protocol = ${PHOTO_CHECK_RECOVERY_PROTOCOL}, lease_expires_at = now() - interval '1 second',
+             claimed_at = now() - interval '1 minute', attempts = 0
+       WHERE id = ${job!.id}`);
+    await recoverStuckProcessing(db);
+    const [taken] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
+    assert.equal(taken!.status, "recovering", "the queue declares recovery, so the reclaim does not put it back to run blind");
+    assert.equal(taken!.recoveryProtocol, PHOTO_CHECK_RECOVERY_PROTOCOL);
+
+    assert.deepEqual(await photoSubjectCheckHandler.run(taken!.payload, { ...taken!, previousClaimRecoveryProtocol: PHOTO_CHECK_RECOVERY_PROTOCOL }), { ok: true });
+    assert.equal(visionCalls, 0, "the interrupted check is not run again");
+    assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "failed" });
+
+    // Check again, while the old job's row still exists: a new generation, its own job, one call.
+    const app = buildTestApp({ kind: "authenticated", userId }, usersRouter);
+    const press = await request(app).post("/api/users/me/uploads/subject-check").send({ path: objectPath });
+    assert.deepEqual(press.body.subjectCheck, { state: "pending" });
+    const jobs = await jobsFor(objectPath);
+    assert.equal(jobs.length, 2, "the press is not swallowed by the interrupted job");
+    const fresh = jobs[1]!;
+    assert.notEqual((fresh.payload as AdmittedSubjectCheck).requestedAt, (taken!.payload as AdmittedSubjectCheck).requestedAt);
+    // The old generation, run late, records nothing over the new one.
+    await photoSubjectCheckHandler.run(taken!.payload, { ...taken!, previousClaimRecoveryProtocol: PHOTO_CHECK_RECOVERY_PROTOCOL });
+    assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "pending" });
+    const [freshRow] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, fresh.id));
+    await photoSubjectCheckHandler.run(fresh.payload, { ...freshRow!, previousClaimRecoveryProtocol: null });
+    assert.equal(visionCalls, 1, "exactly one check for the press");
+    assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "checked", subject: "person" });
+  });
+
+  it("asking for a check never throws, even when the photo cannot be read back", async () => {
+    const userId = await member();
+    const objectPath = await seedPhoto(userId);
+    await queued(objectPath);
+    const down = () => { throw new Error("database unavailable"); };
+    mock.method(db, "update", down);
+    mock.method(db, "select", down);
+    try {
+      assert.deepEqual(await requestSubjectCheck(objectPath, userId), { state: "failed" });
+    } finally {
+      mock.restoreAll();
+    }
+  });
+
+  it("the backfill shares the one admission: a photo whose check is still pending is left to it, and nothing is called", async () => {
+    const userId = await member();
+    const objectPath = await seedPhoto(userId);
+    await queued(objectPath);
+    const run = await backfillSubjectChecks({ apply: true, allowanceUsd: 10, userIds: [userId] });
+    assert.equal(run.population, 1);
+    assert.equal(run.skipped, 1, "the upload's pending check holds the photo");
+    assert.equal(visionCalls, 0);
+    assert.equal((await jobsFor(objectPath)).length, 1);
   });
 
   it("the backfill prices first, refuses at its allowance, checks each unchecked photo once, and a second run is a no-op", async () => {

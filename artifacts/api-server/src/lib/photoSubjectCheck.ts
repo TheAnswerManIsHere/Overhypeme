@@ -1,5 +1,5 @@
 /**
- * @purpose A member photo's subject check — person, pet or unusable — asked once when the photo is ingested and stored, then only read (launch Phase 7 amendment, plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1): requesting a check (coalesced per photo on the async-jobs queue), reading the stored verdict with a pending that can no longer finish read as failed, and the verdict a stored analysis means. The job that runs the check is lib/memberPictures/photoCheckJob.ts.
+ * @purpose A member photo's subject check — person, pet or unusable — asked once when the photo is ingested and stored, then only read (launch Phase 7 amendment, plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1): requesting a check (admitted once per photo by a conditional mark, then queued as that request's own job), reading the stored verdict with a pending that can no longer finish read as failed, and the verdict a stored analysis means. The job that runs the check is lib/memberPictures/photoCheckJob.ts.
  * @subsystem studio
  */
 import { liveContent } from "./contentVisibility";
@@ -107,31 +107,55 @@ function checkablePhoto(objectPath: string, userId?: string): SQL | undefined {
   );
 }
 
+/** One admitted check: the photo, its owner, and the request's generation (the pending mark's time). */
+export interface AdmittedSubjectCheck { objectPath: string; userId: string; requestedAt: string }
+
 /**
- * Ask for a photo's check: marked `pending` and queued, unless it already has
- * a current verdict or a check that can still finish. Coalesced: the
- * conditional mark lets one request through, and the queue's dedupe key holds
- * one job per photo. Never throws: an upload or a sign-in must not fail
- * because its check could not be queued.
+ * Admit one check for a photo: mark it `pending`, stamped with a new request
+ * time, unless it already has a current verdict or a check that can still
+ * finish. The conditional mark is the one admission point, shared by the
+ * upload, Check again and the backfill, so overlapping requests coalesce into
+ * one check. The stamp is the check's generation: only the run admitted with
+ * it may record an outcome, so an older interrupted check can neither write
+ * over a newer one nor swallow it.
+ */
+export async function admitSubjectCheck(objectPath: string, userId: string): Promise<AdmittedSubjectCheck | null> {
+  const stale = new Date(Date.now() - PENDING_STALE_MS);
+  const [marked] = await db.update(t)
+    .set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date() })
+    .where(and(
+      checkablePhoto(objectPath, userId),
+      needsSubjectCheck,
+      or(isNull(t.subjectCheckState), sql`${t.subjectCheckState} <> 'pending'`, sql`${t.subjectCheckRequestedAt} < ${stale}`),
+    ))
+    .returning({ requestedAt: t.subjectCheckRequestedAt });
+  return marked?.requestedAt ? { objectPath, userId, requestedAt: marked.requestedAt.toISOString() } : null;
+}
+
+/** The queue's dedupe key for one admitted check: one job per generation, never one per photo. */
+export const subjectCheckJobKey = (c: Pick<AdmittedSubjectCheck, "objectPath" | "requestedAt">) => `${c.objectPath}@${c.requestedAt}`;
+
+/**
+ * Ask for a photo's check: admitted (above) and queued. Never throws, the
+ * closing read included: an upload or a sign-in must not fail, and a detached
+ * caller must not take the process down, because a check could not be queued
+ * or read. A failed read answers `failed` and records nothing.
  */
 export async function requestSubjectCheck(objectPath: string, userId: string): Promise<StoredSubjectCheck> {
   try {
-    const stale = new Date(Date.now() - PENDING_STALE_MS);
-    const marked = await db.update(t)
-      .set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date() })
-      .where(and(
-        checkablePhoto(objectPath, userId),
-        needsSubjectCheck,
-        or(isNull(t.subjectCheckState), sql`${t.subjectCheckState} <> 'pending'`, sql`${t.subjectCheckRequestedAt} < ${stale}`),
-      ))
-      .returning({ objectPath: t.objectPath });
-    if (marked.length) {
-      await enqueueJob({ queue: PHOTO_SUBJECT_CHECK_QUEUE, payload: { objectPath, userId }, dedupeKey: objectPath, maxAttempts: 1 });
+    const admitted = await admitSubjectCheck(objectPath, userId);
+    if (admitted) {
+      await enqueueJob({ queue: PHOTO_SUBJECT_CHECK_QUEUE, payload: { ...admitted }, dedupeKey: subjectCheckJobKey(admitted), maxAttempts: 1 });
     }
   } catch (err) {
     logger.warn({ err, objectPath }, "[photo-subject-check] the check could not be queued");
   }
-  return readSubjectCheck(objectPath, userId);
+  try {
+    return await readSubjectCheck(objectPath, userId);
+  } catch (err) {
+    logger.warn({ err, objectPath }, "[photo-subject-check] the check could not be read");
+    return { state: "failed" };
+  }
 }
 
 /** A photo's stored check, read only: never asks for one. Unchecked when the photo is not this member's live photo. */

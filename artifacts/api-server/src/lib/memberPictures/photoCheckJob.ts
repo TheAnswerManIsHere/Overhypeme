@@ -1,5 +1,5 @@
 /**
- * @purpose The job that runs a member photo's subject check (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1), queued by lib/photoSubjectCheck.ts when a photo is ingested, by a member's Check again, or by the backfill: it prepares the photo, runs the paid vision check under the member's budget gate (or reads a current stored analysis), and writes the verdict and the 'checked' state in one committed update, or 'failed'. One attempt per request, never retried automatically.
+ * @purpose The job that runs a member photo's subject check (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1), admitted by lib/photoSubjectCheck.ts when a photo is ingested, by a member's Check again, or by the backfill: it prepares the photo, runs the paid vision check under the member's budget gate (or reads a current stored analysis), and writes the verdict and the 'checked' state in one committed update, or 'failed'. One run per admitted request, never repeated automatically: a run taken back from a stopped holder records 'failed' without a call.
  * @subsystem studio
  */
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
@@ -9,52 +9,67 @@ import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 import { registerJobHandler, type JobHandler } from "../asyncJobs";
 import { logger } from "../logger";
-import { PHOTO_SUBJECT_CHECK_QUEUE, SUBJECT_CHECK_LIMIT_MS, needsSubjectCheck, verdictOf } from "../photoSubjectCheck";
+import { PHOTO_SUBJECT_CHECK_QUEUE, SUBJECT_CHECK_LIMIT_MS, admitSubjectCheck, needsSubjectCheck, verdictOf, type AdmittedSubjectCheck } from "../photoSubjectCheck";
 import { analyzeMemberPhoto } from "./command";
-
-interface PhotoCheckPayload { objectPath: string; userId: string }
 
 const t = uploadImageMetadataTable;
 
-/** Record the outcome on a photo still live and still waiting for this check. */
-async function settle(objectPath: string, set: Partial<typeof t.$inferInsert>): Promise<void> {
-  await db.update(t).set(set).where(and(eq(t.objectPath, objectPath), liveContent(t), eq(t.subjectCheckState, "pending")));
+/** The recovery this queue declares: a run taken back from a stopped holder records 'failed' and calls nothing. */
+export const PHOTO_CHECK_RECOVERY_PROTOCOL = 1;
+
+/** The photo, still live and still waiting for this very check (its generation), as an update's condition. */
+const waitingFor = (c: AdmittedSubjectCheck) => and(
+  eq(t.objectPath, c.objectPath), liveContent(t), eq(t.subjectCheckState, "pending"),
+  eq(t.subjectCheckRequestedAt, new Date(c.requestedAt)),
+);
+
+/** Record this check's outcome, only on the photo still waiting for it: a newer request is never overwritten. */
+async function settle(c: AdmittedSubjectCheck, set: Partial<typeof t.$inferInsert>): Promise<void> {
+  await db.update(t).set(set).where(waitingFor(c));
 }
 
-export async function runPhotoSubjectCheck(payload: PhotoCheckPayload): Promise<"person" | "pet" | "unusable" | "failed" | "skipped"> {
-  const { objectPath, userId } = payload;
-  const [row] = await db.select({ userId: t.userId, isLive: liveContent(t), match: t.arachnidMatchType })
-    .from(t).where(eq(t.objectPath, objectPath)).limit(1);
-  if (!row || !row.isLive || row.match || row.userId !== userId) return "skipped";
+export async function runPhotoSubjectCheck(check: AdmittedSubjectCheck): Promise<"person" | "pet" | "unusable" | "failed" | "skipped"> {
+  const { objectPath, userId } = check;
+  const [row] = await db.select({ userId: t.userId, match: t.arachnidMatchType }).from(t).where(waitingFor(check)).limit(1);
+  if (!row || row.match || row.userId !== userId) return "skipped";
   try {
     const { analysis } = await analyzeMemberPhoto(userId, objectPath);
     const verdict = verdictOf(analysis);
     if (!verdict) {
-      await settle(objectPath, { subjectCheckState: "failed" });
+      await settle(check, { subjectCheckState: "failed" });
       return "failed";
     }
     // The verdict counts as stored only once this commits: the analyser's own
     // cache write is best-effort, so it is written here again, with the state.
-    await settle(objectPath, { subjectCheckState: "checked", sourceImageAnalysis: analysis, sourceImageAnalysisVersion: SOURCE_IMAGE_ANALYZER_VERSION });
+    await settle(check, { subjectCheckState: "checked", sourceImageAnalysis: analysis, sourceImageAnalysisVersion: SOURCE_IMAGE_ANALYZER_VERSION });
     return verdict.subject;
   } catch (err) {
     logger.warn({ err, objectPath }, "[photo-subject-check] the check could not run");
-    await settle(objectPath, { subjectCheckState: "failed" }).catch(() => undefined);
+    await settle(check, { subjectCheckState: "failed" }).catch(() => undefined);
     return "failed";
   }
 }
 
-const handler: JobHandler = {
-  run: async (payload) => {
-    await runPhotoSubjectCheck(payload as PhotoCheckPayload);
+/** The queue's handler; exported for the tests that drive a reclaimed row through it. */
+export const photoSubjectCheckHandler: JobHandler = {
+  run: async (payload, row) => {
+    const check = payload as AdmittedSubjectCheck;
+    // A row the reclaim took back from a stopped holder carries the queue's
+    // protocol stamp. Its earlier run may have reached the paid check, so it
+    // is not run again: the photo reads as failed, for the member's Check
+    // again, which admits a new generation with its own job (plan §1).
+    if (row?.recoveryProtocol != null) {
+      logger.info({ objectPath: check.objectPath }, "[photo-subject-check] an interrupted check is recorded as failed, not run again");
+      await settle(check, { subjectCheckState: "failed" });
+      return { ok: true };
+    }
+    await runPhotoSubjectCheck(check);
     // The outcome is on the photo; the job itself never retries a paid check.
     return { ok: true };
   },
-  // A run that never came back (a restart past the execution limit) is
-  // abandoned, not retried: the photo reads as failed, for Check again.
+  // A run ended at its execution limit spends its one attempt: failed, for Check again.
   onAbandon: async (row) => {
-    const { objectPath } = row.payload as PhotoCheckPayload;
-    await settle(objectPath, { subjectCheckState: "failed" });
+    await settle(row.payload as AdmittedSubjectCheck, { subjectCheckState: "failed" });
   },
 };
 
@@ -99,13 +114,20 @@ export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd
     throw new Error(`The backfill's estimate ($${counts.estimatedUsd}) reaches its allowance ($${opts.allowanceUsd}); nothing was checked.`);
   }
   for (const { objectPath, userId } of rows) {
-    await db.update(t).set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date() }).where(eq(t.objectPath, objectPath));
-    counts[await runPhotoSubjectCheck({ objectPath, userId: userId! })] += 1;
+    // The same admission as an upload or Check again: a photo whose check is
+    // already pending and can still finish is left to it, counted as skipped.
+    const admitted = await admitSubjectCheck(objectPath, userId!);
+    counts[admitted ? await runPhotoSubjectCheck(admitted) : "skipped"] += 1;
   }
   return counts;
 }
 
 export function registerPhotoSubjectCheckHandler(): void {
-  // `fast`: a member may be waiting on the Overhype page for this photo.
-  registerJobHandler(PHOTO_SUBJECT_CHECK_QUEUE, handler, { lane: "fast", executionLimitMs: SUBJECT_CHECK_LIMIT_MS });
+  // `fast`: a member may be waiting on the Overhype page for this photo. The
+  // recovery protocol and fast reclaim end a stopped holder's check within
+  // its lease, as 'failed', instead of returning it to pending to run again.
+  registerJobHandler(PHOTO_SUBJECT_CHECK_QUEUE, photoSubjectCheckHandler, {
+    lane: "fast", executionLimitMs: SUBJECT_CHECK_LIMIT_MS,
+    recoveryProtocol: PHOTO_CHECK_RECOVERY_PROTOCOL, fastReclaim: true,
+  });
 }
