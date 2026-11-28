@@ -142,29 +142,27 @@ canonical grammar-only cleanup, run in this exact order:
    alone). Coordinated `{Subj}` verbs are the AI prompt's job (it has an example
    for them); the net doesn't retro-repair the tail.
 4. `collapseIdenticalConjugationBranches` — `{can|can}` → `can`.
-5. `normalizePronounTokenCase` — a pronoun token's case follows its place in
-   the sentence, in two halves. `capitalizeSentenceInitialPronounTokens`:
-   `{POSS} pin is…` → `{Poss} pin is…`, a lower-case pronoun token at the start
-   of the template, or after `.`/`!`/`?` and whitespace (through an opening
-   quote or bracket), takes its capitalized variant.
-   `lowercaseMidSentencePronounTokens` (#1358): `What {is|are} {Subj}
-   listening to?` → `What {is|are} {SUBJ} listening to?`, a capitalized
-   pronoun token directly after a letter, a digit, `,`/`;`/`:` or another
-   token's closing brace, and whitespace, takes its lower-case form; one after
-   a quote, a bracket or a dash is left as written, since it may start a
-   sentence. The renderer prints a token's case as written, so without this
-   a model that ignores the prompt's capitalization rule ships "his pin…" or
-   "What is He…" into every preview. Name tokens are untouched.
+5. `capitalizeSentenceInitialPronounTokens` — `{POSS} pin is…` → `{Poss} pin
+   is…`: a lower-case pronoun token at the start of the template, or after
+   `.`/`!`/`?` and whitespace (through an opening quote or bracket), takes its
+   capitalized variant. The renderer prints a token's case as written, so
+   without this a model that ignores the prompt's capitalization rule ships
+   "his pin…" into every preview. Name tokens are untouched.
 
-   **Gag text uses it at compile time as well.** Generator-written gag text
-   and the admin gag-field tokenize pass `postProcessTokenizedTemplate` at
-   write, but a gag stored before this rule, or edited by hand after its
-   tokenize step, reaches the compiler as written. So the image compiler
-   (`compileDirect`'s `renderIdentityTokens`) normalizes a pronoun token's case
-   before filling the tokens, without rewriting the stored text. A bubble
-   written `What {is|are} {Subj} listening to?` is drawn "What is he
-   listening to?". The rule's lead is a lookbehind, so a run of adjacent
-   tokens (`Give {Obj} {Poss} hat.`) is lowered in one call.
+   **Gag text also gets the reverse rule, at compile time (#1358).**
+   `normalizePronounTokenCase` pairs this step with
+   `lowercaseMidSentencePronounTokens`: a capitalized pronoun token directly
+   after a letter, a digit, `,`/`;`/`:` or another token's closing brace, and
+   whitespace, takes its lower-case form (`What {is|are} {Subj} listening to?`
+   → `What {is|are} {SUBJ} listening to?`). One after a quote, a bracket or a
+   dash is left as written, since it may start a sentence. Its lead is a
+   lookbehind, so a run of adjacent tokens (`Give {Obj} {Poss} hat.`) is
+   lowered in one call. The image compiler (`compileDirect`'s
+   `renderIdentityTokens`) applies it before filling the tokens, without
+   rewriting the stored text, so every gag is drawn with the right case,
+   including one stored before this rule or edited by hand. The fact sequence
+   above does not yet include the lower-casing half; that is tracked
+   separately, since changing it changes the acceptance recordings.
 
 The tokenizer prompt also keeps a **possessive name as the name**: "David's
 pin…" is `{NAME_POSSESSIVE} pin…`, never `{Poss} pin…`. A pronoun token is
