@@ -38,6 +38,7 @@ import { runFriendPhotoCleanup, __setFriendVendorDeleteForTest, FRIEND_REFERENCE
 import { userOwnsUpload } from "../lib/uploadOwnership.js";
 import { makeProfilePhoto, PhotoNotAvailableError } from "../lib/profilePhoto.js";
 import { loadOverhype } from "../lib/overhypes.js";
+import { listUploadsPage } from "../lib/myContent.js";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { sql } from "drizzle-orm";
 import { runMemberPictureSettlementPass, PICTURE_DEADLINE_MS, returnUndeliveredPicture } from "../lib/memberPictures/settlement.js";
@@ -934,6 +935,8 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const key = await friendPhoto(userId);
+    const listed = await listUploadsPage(userId, { transform: "raw", factId: null, limit: 50 });
+    assert.equal(listed.items.some((u) => u.objectPath === key), false, "never listed with the member's photos");
     await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key })),
       (e: unknown) => e instanceof MemberPictureError && e.code === "upload_not_owned");
     assert.equal(await userOwnsUpload(key, userId), false);
