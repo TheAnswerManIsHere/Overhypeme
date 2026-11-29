@@ -45,9 +45,14 @@ import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.
 import { approveGagRender } from "../lib/gags/gagStore.js";
 import { hasUnpublishedChanges } from "../lib/factLifecycle.js";
 import { IMAGE_ENGINE_IDS } from "../lib/imageEngineRouting.js";
+import { llmMaxRetriesInScope } from "../lib/utilityLLM.js";
+import { REASONING_TOKEN_HEADROOM } from "../lib/openaiChatParams.js";
+
+/** An accepted cost above any run here, for the tests that are not about the cost. */
+const ACCEPT_ANY = 1000;
 import {
   FACT_BULK_QUEUE,
-  TAXONOMY_RUN_WORST_CASE_USD,
+  TAXONOMY_CALLS_PER_RUN,
   __setBulkClassifierForTest,
   bulkRunStatus,
   factBulkJobHandler,
@@ -165,8 +170,13 @@ describe("bulk actions on the Facts page (3D)", () => {
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.selected, 4);
     assert.equal(res.body.eligible, 1);
-    assert.equal(res.body.paidCalls, 1);
-    assert.equal(res.body.worstCaseUsd, TAXONOMY_RUN_WORST_CASE_USD);
+    assert.equal(res.body.paidCalls, TAXONOMY_CALLS_PER_RUN, "the classification, its corrective re-ask and the character list");
+    // Each call at the completion ceiling its request carries (600 answer
+    // tokens plus the reasoning headroom) at $30 a million, plus its input:
+    // the three ceilings alone are about $0.77 (PR #1364 round 3).
+    const outputFloor = TAXONOMY_CALLS_PER_RUN * (600 + REASONING_TOKEN_HEADROOM) * 30 / 1_000_000;
+    assert.ok(res.body.worstCaseUsd >= outputFloor, `${res.body.worstCaseUsd} covers the three completion ceilings (${outputFloor})`);
+    assert.ok(res.body.worstCaseUsd < 1.5, `${res.body.worstCaseUsd} is a ceiling, not a multiple of one`);
     const reasons = Object.fromEntries((res.body.skipped as Array<{ factId: number; reason: string }>).map((s) => [s.factId, s.reason]));
     assert.deepEqual(reasons, { [off.factId]: "deactivated", [unapproved!.id]: "not_approved", [2_000_000_000]: "not_found" });
   });
@@ -214,7 +224,7 @@ describe("bulk actions on the Facts page (3D)", () => {
     assert.equal(est.body.paidCalls, REQUIRED_GAG_EXAMPLE_KINDS.length);
     const each = await pictureWorstCaseUsd();
     assert.ok(each > 0, "today's engine is priced");
-    assert.equal(est.body.worstCaseUsd, Math.round(REQUIRED_GAG_EXAMPLE_KINDS.length * each * 100) / 100);
+    assert.equal(est.body.worstCaseUsd, Math.ceil(REQUIRED_GAG_EXAMPLE_KINDS.length * each * 100 - 1e-9) / 100, "rounded up, never a cent under");
     const refused = await start("redraw_examples", [f.factId], est.body.worstCaseUsd - 0.01);
     assert.equal(refused.status, 409, JSON.stringify(refused.body));
     assert.equal(refused.body.code, "COST_CHANGED");
@@ -256,9 +266,22 @@ describe("bulk actions on the Facts page (3D)", () => {
     assert.equal(await hasUnpublishedChanges(stale.factId), false);
 
     const status = await bulkRunStatus(batchId);
-    assert.deepEqual(status!.facts, { queued: 0, running: 0, done: 2, failed: 0, skipped: 1 });
+    assert.deepEqual(status!.facts, { queued: 0, running: 2, done: 0, failed: 0, skipped: 1 }, "a fact whose pictures are drawing is still running, not done");
     assert.deepEqual(status!.items.find((i) => i.factId === off.factId), { factId: off.factId, state: "skipped", reason: "deactivated", error: null });
     assert.deepEqual(status!.pictures, { drawing: REQUIRED_GAG_EXAMPLE_KINDS.length + 1, done: 0, failed: 0 });
+
+    // The pictures finish: one fact's drew, the other's failed after the hand-off (round 3).
+    await db.update(imagePromptAttemptsTable).set({ generatedImageObjectPath: `/objects/ai-bg-v2/${f.factId}/done.png` })
+      .where(and(eq(imagePromptAttemptsTable.reviewRenderBatchId, batchId), eq(imagePromptAttemptsTable.factId, f.factId)));
+    await db.update(imagePromptAttemptsTable).set({ error: "the engine refused the prompt" })
+      .where(and(eq(imagePromptAttemptsTable.reviewRenderBatchId, batchId), eq(imagePromptAttemptsTable.factId, stale.factId)));
+    const finished = await bulkRunStatus(batchId);
+    assert.deepEqual(finished!.facts, { queued: 0, running: 0, done: 1, failed: 1, skipped: 1 });
+    assert.deepEqual(finished!.items.find((i) => i.factId === stale.factId),
+      { factId: stale.factId, state: "failed", reason: null, error: "1 of its 1 picture failed: the engine refused the prompt" },
+      "the failed picture is named on its fact, with its reason");
+    assert.equal(finished!.items.find((i) => i.factId === f.factId)!.state, "done");
+    assert.deepEqual(finished!.pictures, { drawing: 0, done: REQUIRED_GAG_EXAMPLE_KINDS.length, failed: 1 }, "the totals are the sum of the fact lines");
 
     const records = await db.select({ action: adminActionsTable.action }).from(adminActionsTable)
       .where(and(eq(adminActionsTable.factId, stale.factId), eq(adminActionsTable.action, "gag_renders_requested")));
@@ -288,14 +311,14 @@ describe("bulk actions on the Facts page (3D)", () => {
   it("a fact still queued by an earlier run of the action stays with that run; all of them, and no run is named", async () => {
     const f = await liveFact();
     const g = await liveFact();
-    const first = await start("rerun_taxonomy", [f.factId], TAXONOMY_RUN_WORST_CASE_USD);
+    const first = await start("rerun_taxonomy", [f.factId], ACCEPT_ANY);
     assert.equal(first.status, 202);
-    const again = await start("rerun_taxonomy", [f.factId], TAXONOMY_RUN_WORST_CASE_USD);
+    const again = await start("rerun_taxonomy", [f.factId], ACCEPT_ANY);
     assert.equal(again.status, 200, "nothing new was started");
     assert.equal(again.body.batchId, null, "no run is named, so the page follows none");
     assert.equal(again.body.queued, 0);
     assert.deepEqual(again.body.alreadyQueued, [f.factId]);
-    const mixed = await start("rerun_taxonomy", [f.factId, g.factId], 2 * TAXONOMY_RUN_WORST_CASE_USD);
+    const mixed = await start("rerun_taxonomy", [f.factId, g.factId], ACCEPT_ANY);
     assert.equal(mixed.status, 202);
     assert.deepEqual(mixed.body.alreadyQueued, [f.factId]);
     assert.deepEqual((await bulkRunStatus(mixed.body.batchId))!.items.map((i) => i.factId), [g.factId], "the new run holds only the newly queued fact");
@@ -351,12 +374,14 @@ describe("bulk actions on the Facts page (3D)", () => {
     const fresh = { ...buildPlaceholderFactEnrichment(), primaryArchetype: "object_logic_impossibility", subtype: "mechanical_contradiction" } as never;
     // The jobs run in the order they were queued: the first succeeds, the second fails.
     let calls = 0;
+    const retries: Array<number | undefined> = [];
     __setBulkClassifierForTest(async () => {
       calls++;
+      retries.push(llmMaxRetriesInScope());
       if (calls > 1) throw new Error("the classifier timed out");
       return fresh;
     });
-    const started = await start("rerun_taxonomy", [ok.factId, bad.factId], 2 * TAXONOMY_RUN_WORST_CASE_USD);
+    const started = await start("rerun_taxonomy", [ok.factId, bad.factId], ACCEPT_ANY);
     assert.equal(started.status, 202, JSON.stringify(started.body));
     await runBatch(started.body.batchId);
     const [stored] = await db.select({ enrichment: factsTable.enrichment, status: factsTable.enrichmentStatus }).from(factsTable).where(eq(factsTable.id, ok.factId));
@@ -366,6 +391,7 @@ describe("bulk actions on the Facts page (3D)", () => {
     assert.equal(status!.facts.done, 1);
     assert.equal(status!.facts.failed, 1);
     assert.equal(status!.pictures, null);
+    assert.deepEqual(retries, [0, 0], "each call is made once: no SDK retries, so the stated cost holds");
     const rec = await db.select({ actorId: adminActionsTable.actorId, detail: adminActionsTable.detail }).from(adminActionsTable)
       .where(and(eq(adminActionsTable.factId, ok.factId), eq(adminActionsTable.action, "classification_rerun")));
     assert.equal(rec.length, 1);
@@ -402,7 +428,7 @@ describe("bulk actions on the Facts page (3D)", () => {
         await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, f.factId));
         return { ...buildPlaceholderFactEnrichment(), primaryArchetype: "object_logic_impossibility" } as never;
       });
-      const started = await start("rerun_taxonomy", [f.factId], TAXONOMY_RUN_WORST_CASE_USD);
+      const started = await start("rerun_taxonomy", [f.factId], ACCEPT_ANY);
       await runBatch(started.body.batchId);
       assert.deepEqual((await bulkRunStatus(started.body.batchId))!.items[0], { factId: f.factId, state: "skipped", reason: "deactivated", error: null });
       const [row] = await db.select({ status: factsTable.enrichmentStatus }).from(factsTable).where(eq(factsTable.id, f.factId));
@@ -414,12 +440,12 @@ describe("bulk actions on the Facts page (3D)", () => {
       const b = await liveFact();
       const c = await liveFact();
       const d = await liveFact();
-      const queued = await start("rerun_taxonomy", [a.factId], TAXONOMY_RUN_WORST_CASE_USD);
-      const later = await start("rerun_taxonomy", [b.factId], TAXONOMY_RUN_WORST_CASE_USD);
+      const queued = await start("rerun_taxonomy", [a.factId], ACCEPT_ANY);
+      const later = await start("rerun_taxonomy", [b.factId], ACCEPT_ANY);
       const each = await pictureWorstCaseUsd();
-      const drawing = await start("redraw_examples", [c.factId], Math.round(each * 100) / 100);
+      const drawing = await start("redraw_examples", [c.factId], Math.ceil(each * 100) / 100);
       await runBatch(drawing.body.batchId); // its job is done; its picture is still drawing (no worker here)
-      const laterRedraw = await start("redraw_examples", [d.factId], Math.round(each * 100) / 100);
+      const laterRedraw = await start("redraw_examples", [d.factId], Math.ceil(each * 100) / 100);
       const res = await request(app).get("/api/admin/facts/bulk");
       const listed = (res.body.runs as Array<{ batchId: string }>).map((r) => r.batchId);
       for (const id of [queued.body.batchId, later.body.batchId, drawing.body.batchId, laterRedraw.body.batchId]) {

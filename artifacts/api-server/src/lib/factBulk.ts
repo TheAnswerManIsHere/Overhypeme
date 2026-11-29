@@ -48,7 +48,11 @@ import { RESUMES_FROM_CHECKPOINTS, enqueueJob, registerJobHandler, terminalFailu
 import { recordAdminAction } from "./adminActions";
 import { renderIsCurrent } from "./factAttention";
 import { runEnrichmentForFact } from "./enrichmentJobs";
-import { enrichFact } from "./factEnrichment";
+import { enrichFact, resolveFactEnrichmentLLMSettings } from "./factEnrichment";
+import { resolveFactEnrichmentSystemPrompt } from "./factEnrichmentConfig";
+import { FACT_CHARACTERS_SYSTEM_PROMPT } from "./factCharacters";
+import { REASONING_TOKEN_HEADROOM, chatModelTuningParams } from "./openaiChatParams";
+import { withoutLlmRetries } from "./utilityLLM";
 import { drawGagKinds } from "./reviewRenderScenarios";
 import { assertCanRunGagRenders } from "./gags/gagStore";
 import { currentRenderRouting, fallbackEngineIdFor } from "./imageEngineRouting";
@@ -60,17 +64,51 @@ import { logger } from "./logger";
 export const FACT_BULK_QUEUE = "fact_bulk";
 
 /**
- * The most one taxonomy run can cost. A run is at most two calls to the
- * enricher (GPT-5.5: the classification and, when its answer does not parse,
- * one corrective call; lib/factEnrichment.ts), each at most about $0.05: a
- * system prompt of 16,734 characters (about 4,200 tokens, measured 2026-11-28)
- * plus the fact and, on the corrective call, the first answer, at OpenAI's
- * published $5 a million input tokens, plus at most 600 output tokens
- * (`FACT_ENRICHMENT_MAX_TOKENS`) at $30 a million. The catalogue holds no
- * price for the enricher (`openai-enricher`, `estimatedCostUsdPerCall: null`),
- * so the figure is kept here.
+ * OpenAI's published GPT-5.5 rates, US dollars a million tokens (the model's
+ * page, read 2026-11-28). The catalogue holds no price for the enricher
+ * (`openai-enricher`, `estimatedCostUsdPerCall: null`), so they are kept beside
+ * the model they price. Another model is priced at the highest rates here.
  */
-export const TAXONOMY_RUN_WORST_CASE_USD = 0.10;
+const ENRICHER_USD_PER_MILLION: Readonly<Record<string, { input: number; output: number }>> = {
+  "gpt-5.5": { input: 5, output: 30 },
+};
+
+/** The paid calls one taxonomy run makes at most: the classification, its one corrective re-ask, and the character list (lib/factEnrichment.ts `enrichFact`). */
+export const TAXONOMY_CALLS_PER_RUN = 3;
+
+/** Characters a token is counted at, low on purpose so an input allowance is never short (English runs about four). */
+const CHARS_PER_TOKEN = 3;
+/** The most a corrective re-ask adds to the first call's input: its instruction and the error it quotes. */
+const CORRECTIVE_EXTRA_CHARS = 2000;
+
+/**
+ * The most one taxonomy run on a fact can cost, in US dollars: each of its
+ * three calls at its input allowance plus the completion ceiling its request
+ * carries (PR #1364 round 3). The ceiling is taken from the rule that shapes
+ * the request (`resolveFactEnrichmentLLMSettings`, then
+ * `chatModelTuningParams`, which adds the reasoning headroom), so a change to
+ * either moves the quote. The run makes each call once: the bulk job runs
+ * inside `withoutLlmRetries`.
+ */
+export async function taxonomyRunWorstCaseUsd(factTextChars: number): Promise<number> {
+  const settings = await resolveFactEnrichmentLLMSettings();
+  const model = settings.model ?? "";
+  const tuning = chatModelTuningParams({ model: model || "gpt-5.5", maxTokens: settings.maxTokens, temperature: settings.temperature, reasoningEffort: settings.reasoningEffort });
+  const completion = Math.max(tuning.max_completion_tokens ?? 0, tuning.max_tokens ?? 0, settings.maxTokens + REASONING_TOKEN_HEADROOM * (model ? 0 : 1));
+  const known = Object.values(ENRICHER_USD_PER_MILLION);
+  const rates = ENRICHER_USD_PER_MILLION[model] ?? {
+    input: Math.max(...known.map((r) => r.input)),
+    output: Math.max(...known.map((r) => r.output)),
+  };
+  const classifyPrompt = (await resolveFactEnrichmentSystemPrompt()).prompt.length;
+  const inputChars = [
+    classifyPrompt + factTextChars, // the classification
+    classifyPrompt + factTextChars + CORRECTIVE_EXTRA_CHARS, // its corrective re-ask
+    FACT_CHARACTERS_SYSTEM_PROMPT.length + factTextChars, // the character list
+  ];
+  return inputChars.reduce((usd, chars) =>
+    usd + (Math.ceil(chars / CHARS_PER_TOKEN) * rates.input + completion * rates.output) / 1_000_000, 0);
+}
 
 /**
  * What Start accepted for one fact, from the same read that produced the cost
@@ -142,12 +180,13 @@ export async function redrawTargets(factIds: readonly number[]): Promise<RedrawT
 async function eligibility(
   action: FactBulkAction,
   factIds: readonly number[],
-): Promise<{ skip: Map<number, FactBulkSkipReason>; targets: RedrawTarget[] }> {
+): Promise<{ skip: Map<number, FactBulkSkipReason>; targets: RedrawTarget[]; textChars: Map<number, number> }> {
   const skip = new Map<number, FactBulkSkipReason>();
-  if (factIds.length === 0) return { skip, targets: [] };
-  const facts = await db.select({ id: factsTable.id, approvedAt: factsTable.approvedAt, isActive: factsTable.isActive })
+  if (factIds.length === 0) return { skip, targets: [], textChars: new Map() };
+  const facts = await db.select({ id: factsTable.id, approvedAt: factsTable.approvedAt, isActive: factsTable.isActive, textChars: sql<number>`length(${factsTable.text})`.mapWith(Number) })
     .from(factsTable).where(inArray(factsTable.id, [...factIds]));
   const byId = new Map(facts.map((f) => [f.id, f]));
+  const textChars = new Map(facts.map((f) => [f.id, f.textChars]));
   const live: number[] = [];
   for (const id of factIds) {
     const f = byId.get(id);
@@ -156,11 +195,11 @@ async function eligibility(
     else if (!f.isActive) skip.set(id, "deactivated");
     else live.push(id);
   }
-  if (action !== "redraw_examples") return { skip, targets: [] };
+  if (action !== "redraw_examples") return { skip, targets: [], textChars };
   const targets = await redrawTargets(live);
   const withWork = new Set(targets.map((t) => t.factId));
   for (const id of live) if (!withWork.has(id)) skip.set(id, "nothing_to_redraw");
-  return { skip, targets };
+  return { skip, targets, textChars };
 }
 
 /** The most one picture of today's photoreal reference-photo engine can cost, a refusal's fallback redraw included. */
@@ -176,21 +215,28 @@ export async function pictureWorstCaseUsd(): Promise<number> {
   return bound(routed) + bound(fallbackEngineIdFor(routed));
 }
 
-const roundUsd = (usd: number): number => Math.round(usd * 100) / 100;
-
 /** One read of what the action would do: the estimate, and the per-fact scope it was worked out from. */
 async function planBulkAction(action: FactBulkAction, ids: readonly number[]): Promise<{ estimate: FactBulkEstimate; skip: Map<number, FactBulkSkipReason>; targets: RedrawTarget[] }> {
-  const { skip, targets } = await eligibility(action, ids);
+  const { skip, targets, textChars } = await eligibility(action, ids);
   const eligible = ids.length - skip.size;
-  const paidCalls = action === "rerun_taxonomy" ? eligible : targets.length;
-  const each = action === "rerun_taxonomy" ? TAXONOMY_RUN_WORST_CASE_USD : (paidCalls ? await pictureWorstCaseUsd() : 0);
+  let paidCalls: number;
+  let worstCaseUsd: number;
+  if (action === "rerun_taxonomy") {
+    const acted = ids.filter((id) => !skip.has(id));
+    paidCalls = acted.length * TAXONOMY_CALLS_PER_RUN;
+    worstCaseUsd = (await Promise.all(acted.map((id) => taxonomyRunWorstCaseUsd(textChars.get(id) ?? 0)))).reduce((a, b) => a + b, 0);
+  } else {
+    paidCalls = targets.length;
+    worstCaseUsd = paidCalls ? paidCalls * await pictureWorstCaseUsd() : 0;
+  }
   const estimate: FactBulkEstimate = {
     action,
     selected: ids.length,
     eligible,
     skipped: [...skip].map(([factId, reason]) => ({ factId, reason })),
     paidCalls,
-    worstCaseUsd: roundUsd(paidCalls * each),
+    // Rounded up, so the stated ceiling is never a cent under the bound.
+    worstCaseUsd: Math.ceil(worstCaseUsd * 100 - 1e-9) / 100,
   };
   return { estimate, skip, targets };
 }
@@ -267,23 +313,48 @@ export async function bulkRunStatus(batchId: string): Promise<FactBulkRunStatus 
     .orderBy(asc(asyncJobsTable.id));
   if (jobs.length === 0) return null;
   const first = jobs[0]!.payload as BulkJobPayload;
+  const isRedraw = first.action === "redraw_examples";
+  // A redraw's pictures, per fact, in one read: the fact lines and the run's
+  // picture totals come from the same rows, so they cannot disagree.
+  const perFact = new Map<number, { drawing: number; done: number; failed: number; error: string | null }>();
+  if (isRedraw) {
+    const rows = await db.select({
+      factId: imagePromptAttemptsTable.factId,
+      done: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NOT NULL)`.mapWith(Number),
+      failed: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NULL AND ${imagePromptAttemptsTable.error} IS NOT NULL)`.mapWith(Number),
+      drawing: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NULL AND ${imagePromptAttemptsTable.error} IS NULL)`.mapWith(Number),
+      error: sql<string | null>`min(${imagePromptAttemptsTable.error})`,
+    }).from(imagePromptAttemptsTable)
+      .where(eq(imagePromptAttemptsTable.reviewRenderBatchId, batchId))
+      .groupBy(imagePromptAttemptsTable.factId);
+    for (const r of rows) if (r.factId != null) perFact.set(r.factId, { drawing: r.drawing, done: r.done, failed: r.failed, error: r.error });
+  }
   const facts: Record<FactBulkItemState, number> = { queued: 0, running: 0, done: 0, failed: 0, skipped: 0 };
   const items = jobs.map((j) => {
     const p = j.payload as BulkJobPayload;
     const result = (j.result ?? null) as BulkJobResult | null;
     const skipped = j.status === "done" && result?.skipped ? result.skipped : null;
-    const state: FactBulkItemState = skipped ? "skipped" : (STATE_OF_STATUS[j.status] ?? "queued");
+    let state: FactBulkItemState = skipped ? "skipped" : (STATE_OF_STATUS[j.status] ?? "queued");
+    let error = state === "failed" ? (j.lastError ?? null) : null;
+    // A redraw fact whose job is done takes its state from its own pictures in
+    // the run (PR #1364 round 3): running while any draws, failed when any
+    // failed, done when all drew. One with no picture of its own (all reused,
+    // so the earlier run that drew them tracks them) stays done.
+    const pics = perFact.get(p.factId);
+    if (isRedraw && state === "done" && pics) {
+      if (pics.drawing > 0) state = "running";
+      else if (pics.failed > 0) {
+        state = "failed";
+        error = `${pics.failed} of its ${pics.failed + pics.done} picture${pics.failed + pics.done === 1 ? "" : "s"} failed: ${pics.error ?? "no reason recorded"}`;
+      }
+    }
     facts[state]++;
-    return { factId: p.factId, state, reason: skipped, error: state === "failed" ? (j.lastError ?? null) : null };
+    return { factId: p.factId, state, reason: skipped, error };
   });
   let pictures: FactBulkRunStatus["pictures"] = null;
-  if (first.action === "redraw_examples") {
-    const [p] = await db.select({
-      done: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NOT NULL)`.mapWith(Number),
-      failed: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NULL AND ${imagePromptAttemptsTable.error} IS NOT NULL)`.mapWith(Number),
-      drawing: sql<number>`count(*) FILTER (WHERE ${imagePromptAttemptsTable.generatedImageObjectPath} IS NULL AND ${imagePromptAttemptsTable.error} IS NULL)`.mapWith(Number),
-    }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.reviewRenderBatchId, batchId));
-    pictures = p ?? { drawing: 0, done: 0, failed: 0 };
+  if (isRedraw) {
+    pictures = { drawing: 0, done: 0, failed: 0 };
+    for (const v of perFact.values()) { pictures.drawing += v.drawing; pictures.done += v.done; pictures.failed += v.failed; }
   }
   return { batchId, action: first.action, startedAt: jobs[0]!.createdAt.toISOString(), facts, items, pictures };
 }
@@ -334,7 +405,8 @@ async function runTaxonomyJob(p: BulkJobPayload): Promise<HandlerResult> {
   await db.update(factsTable).set({ enrichmentStatus: "pending" }).where(eq(factsTable.id, p.factId));
   await recordAdminAction({ factId: p.factId }, p.adminId, "classification_rerun", { bulkRunId: p.batchId });
   const ranAt = await dbNow();
-  const result = await runEnrichmentForFact(p.factId, { classify: classifier }, { origin: "rerun", requestedBy: p.adminId });
+  // Each call once: the stated cost counts one try of each (no SDK retries).
+  const result = await withoutLlmRetries(() => runEnrichmentForFact(p.factId, { classify: classifier }, { origin: "rerun", requestedBy: p.adminId }));
   if (!result.ok) return result;
   // The run's own guard can retire it as a no-op (no history row) or discard
   // its result (a "discarded" row) when the fact left the live state while it

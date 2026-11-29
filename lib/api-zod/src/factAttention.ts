@@ -49,7 +49,7 @@ export interface FactBulkEstimate {
   eligible: number;
   /** Facts it would leave out, with why. */
   skipped: Array<{ factId: number; reason: FactBulkSkipReason }>;
-  /** Paid AI calls it would make: one taxonomy run a fact, or one picture per example to redraw. */
+  /** The most paid AI calls it would make: up to three a taxonomy run (the classification, its corrective re-ask and the character list), or one picture per example to redraw. */
   paidCalls: number;
   /** The most it could cost, in US dollars (each call at its worst case). */
   worstCaseUsd: number;

@@ -29,7 +29,7 @@ describe("BulkBar", () => {
     const onStarted = vi.fn();
     render(<BulkBar selected={[1, 2, 3]} onClear={vi.fn()} onStarted={onStarted} />);
     fireEvent.click(screen.getByTestId("bulk-action-rerun_taxonomy"));
-    expect((await screen.findByTestId("bulk-cost")).textContent).toBe("2 facts: 2 paid AI calls, at most $0.20.");
+    expect((await screen.findByTestId("bulk-cost")).textContent).toBe("2 facts: up to 2 paid AI calls, at most $0.20.");
     expect(screen.getByTestId("bulk-skipped").textContent).toBe("Left out: 1 deactivated.");
     fireEvent.click(screen.getByTestId("bulk-start"));
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith("b1", []));

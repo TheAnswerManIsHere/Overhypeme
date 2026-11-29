@@ -334,7 +334,7 @@ test.describe("Admin described screens", () => {
     await page.getByTestId("select-page").check();
     await expect(page.getByTestId("bulk-selected")).toHaveText("2 facts selected");
     await page.getByTestId("bulk-action-redraw_examples").click();
-    await expect(page.getByTestId("bulk-cost")).toHaveText("2 facts: 2 paid AI calls, at most $0.40.");
+    await expect(page.getByTestId("bulk-cost")).toHaveText("2 facts: up to 2 paid AI calls, at most $0.40.");
     await expect(page.getByTestId("bulk-confirm")).toContainText("Nothing is approved or published");
     await page.getByTestId("bulk-start").click();
     expect(accepted, "the start carries the cost that was shown").toBe(0.4);

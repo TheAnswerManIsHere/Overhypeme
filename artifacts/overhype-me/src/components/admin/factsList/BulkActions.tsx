@@ -83,7 +83,7 @@ export function BulkBar({
               <p className="text-sm font-semibold text-foreground" data-testid="bulk-cost">
                 {estimate.paidCalls === 0
                   ? "Nothing to do for these facts: it would make no paid call."
-                  : `${plural(estimate.eligible, "fact")}: ${plural(estimate.paidCalls, "paid AI call")}, at most ${usd(estimate.worstCaseUsd)}.`}
+                  : `${plural(estimate.eligible, "fact")}: up to ${plural(estimate.paidCalls, "paid AI call")}, at most ${usd(estimate.worstCaseUsd)}.`}
               </p>
               {estimate.skipped.length > 0 && (
                 <p className="text-xs text-muted-foreground" data-testid="bulk-skipped">Left out: {skippedWords(estimate.skipped)}.</p>
