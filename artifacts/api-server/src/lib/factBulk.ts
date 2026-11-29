@@ -30,9 +30,9 @@
  * "a stale-example bulk redraw should leave out deactivated facts").
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db, factsTable } from "@workspace/db";
-import { asyncJobsTable, imagePromptAttemptsTable, type AsyncJobRow } from "@workspace/db/schema";
+import { asyncJobsTable, factTaxonomyRunsTable, imagePromptAttemptsTable, type AsyncJobRow } from "@workspace/db/schema";
 import {
   FACT_BULK_MAX_FACTS,
   GAG_EXAMPLE_KINDS,
@@ -288,13 +288,32 @@ export async function bulkRunStatus(batchId: string): Promise<FactBulkRunStatus 
   return { batchId, action: first.action, startedAt: jobs[0]!.createdAt.toISOString(), facts, items, pictures };
 }
 
-/** The latest run of each action started in the last week, newest first, so a reloaded page finds its runs. */
+/**
+ * The runs a page shows, newest first: the latest run of each action from the
+ * last week, and every run still in flight however many runs of its action
+ * started after it (PR #1364 round 2). In flight is what the page's
+ * `runIsBusy` means: a fact job queued or running, or a redraw's picture still
+ * drawing.
+ */
 export async function recentBulkRuns(): Promise<FactBulkRunStatus[]> {
   const rows = await db.execute<{ batch_id: string }>(sql`
-    SELECT DISTINCT ON (payload ->> 'action') payload ->> 'batchId' AS batch_id
-    FROM async_jobs
+    SELECT batch_id FROM (
+      SELECT DISTINCT ON (payload ->> 'action') payload ->> 'batchId' AS batch_id
+      FROM async_jobs
+      WHERE queue = ${FACT_BULK_QUEUE} AND created_at > ${RUN_WINDOW}
+      ORDER BY payload ->> 'action', id DESC
+    ) latest
+    UNION
+    SELECT DISTINCT payload ->> 'batchId' FROM async_jobs
     WHERE queue = ${FACT_BULK_QUEUE} AND created_at > ${RUN_WINDOW}
-    ORDER BY payload ->> 'action', id DESC`);
+      AND status IN ('pending', 'recovering', 'processing')
+    UNION
+    SELECT DISTINCT j.payload ->> 'batchId' FROM async_jobs j
+    WHERE j.queue = ${FACT_BULK_QUEUE} AND j.created_at > ${RUN_WINDOW}
+      AND EXISTS (
+        SELECT 1 FROM image_prompt_attempts a
+        WHERE a.review_render_batch_id = j.payload ->> 'batchId'
+          AND a.generated_image_object_path IS NULL AND a.error IS NULL)`);
   const runs = await Promise.all(rows.rows.map((r) => bulkRunStatus(r.batch_id)));
   return runs.filter((r): r is FactBulkRunStatus => r !== null).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
@@ -314,7 +333,27 @@ async function runTaxonomyJob(p: BulkJobPayload): Promise<HandlerResult> {
   if (reason) return skipped(reason);
   await db.update(factsTable).set({ enrichmentStatus: "pending" }).where(eq(factsTable.id, p.factId));
   await recordAdminAction({ factId: p.factId }, p.adminId, "classification_rerun", { bulkRunId: p.batchId });
-  return runEnrichmentForFact(p.factId, { classify: classifier }, { origin: "rerun", requestedBy: p.adminId });
+  const ranAt = await dbNow();
+  const result = await runEnrichmentForFact(p.factId, { classify: classifier }, { origin: "rerun", requestedBy: p.adminId });
+  if (!result.ok) return result;
+  // The run's own guard can retire it as a no-op (no history row) or discard
+  // its result (a "discarded" row) when the fact left the live state while it
+  // ran: nothing was stored, so the fact is not reported done (PR #1364 round 2).
+  const [run] = await db.select({ outcome: factTaxonomyRunsTable.outcome }).from(factTaxonomyRunsTable)
+    .where(and(eq(factTaxonomyRunsTable.factId, p.factId), gte(factTaxonomyRunsTable.createdAt, ranAt)))
+    .orderBy(desc(factTaxonomyRunsTable.id)).limit(1);
+  if (!run || run.outcome === "discarded") {
+    await db.update(factsTable).set({ enrichmentStatus: sql`CASE WHEN ${factsTable.enrichment} IS NULL THEN NULL ELSE 'ok' END` })
+      .where(and(eq(factsTable.id, p.factId), eq(factsTable.enrichmentStatus, "pending")));
+    return skipped("deactivated");
+  }
+  return result;
+}
+
+/** The database's clock, so a row's created_at compares with it whatever the server's clock says. */
+async function dbNow(): Promise<Date> {
+  const rows = await db.execute<{ now: Date | string }>(sql`SELECT now() AS now`);
+  return new Date(rows.rows[0]!.now);
 }
 
 async function runRedrawJob(p: BulkJobPayload): Promise<HandlerResult> {
@@ -342,8 +381,16 @@ async function runRedrawJob(p: BulkJobPayload): Promise<HandlerResult> {
       errors.push(`gag ${gagId}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  if (errors.length && renders === 0) return terminalFailure("REDRAW_FAILED", `No picture could be started (${errors.join("; ")}).`);
-  if (errors.length) logger.warn({ factId: p.factId, batchId: p.batchId, errors }, "[fact-bulk] some of a fact's gags could not be redrawn");
+  if (errors.length) {
+    // Any accepted gag that could not be started fails the fact, naming each
+    // one (PR #1364 round 2). What did start is counted from the renders
+    // themselves, since a gag can throw after one of its kinds was queued; those
+    // renders are left to finish, and a run by choice later reuses them.
+    const [{ started }] = await db.select({ started: sql<number>`count(*)`.mapWith(Number) }).from(imagePromptAttemptsTable)
+      .where(and(eq(imagePromptAttemptsTable.reviewRenderBatchId, p.batchId), eq(imagePromptAttemptsTable.factId, p.factId)));
+    const startedWords = started === 0 ? "No picture was started" : `${started} picture${started === 1 ? " was" : "s were"} started`;
+    return terminalFailure("REDRAW_FAILED", `${startedWords}; ${errors.length === 1 ? "this gag" : "these gags"} could not be: ${errors.join("; ")}.`);
+  }
   return { ok: true, result: { renders } satisfies BulkJobResult };
 }
 

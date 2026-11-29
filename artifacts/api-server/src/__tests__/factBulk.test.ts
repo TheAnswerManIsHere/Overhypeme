@@ -23,7 +23,7 @@ import { randomUUID } from "node:crypto";
 
 import request from "supertest";
 import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable } from "@workspace/db";
-import { insertLiveFact } from "@workspace/db/live-fact-fixture";
+import { insertLiveFact, insertLiveFacts } from "@workspace/db/live-fact-fixture";
 import { adminActionsTable, asyncJobsTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import {
@@ -371,6 +371,62 @@ describe("bulk actions on the Facts page (3D)", () => {
     assert.equal(rec.length, 1);
     assert.equal(rec[0]!.actorId, adminId);
     assert.equal((rec[0]!.detail as { bulkRunId?: string }).bulkRunId, started.body.batchId);
+  });
+
+  describe("a run reports what its work did (round 2)", () => {
+    it("a redraw with a gag that could not be started fails, naming it, and keeps what did start", async () => {
+      const [f] = await insertLiveFacts([{
+        fact: { text: `{NAME} bulk two gags ${RUN} ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `bulk ${RUN}`, embedding: Array(384).fill(0.01) } as never,
+        gag: SCENE,
+        // Valid for the database (a non-empty scene) but not for today's render input: it has no version.
+        moreGags: [{ coreSceneOverride: "{NAME} lifts the sun (old content)." }],
+      }]);
+      factIds.push(f!.id);
+      const broken = f!.gags[1]!.id;
+      const est = await request(app).post("/api/admin/facts/bulk/estimate").send({ action: "redraw_examples", factIds: [f!.id] });
+      assert.equal(est.body.paidCalls, 2, "both gags' male examples are counted");
+      const started = await start("redraw_examples", [f!.id], est.body.worstCaseUsd);
+      await runBatch(started.body.batchId);
+      const status = await bulkRunStatus(started.body.batchId);
+      assert.equal(status!.items[0]!.state, "failed", "not reported done");
+      assert.match(status!.items[0]!.error ?? "", new RegExp(`1 picture was started; this gag could not be: gag ${broken}:`));
+      const drawn = await db.select({ gagId: imagePromptAttemptsTable.gagId }).from(imagePromptAttemptsTable)
+        .where(eq(imagePromptAttemptsTable.reviewRenderBatchId, started.body.batchId));
+      assert.deepEqual(drawn.map((d) => d.gagId), [f!.gags[0]!.id], "the other gag's picture was started and is kept");
+      assert.deepEqual(await examplesOf(f!.gags[0]!.id), [], "nothing is approved");
+    });
+
+    it("a taxonomy re-run whose fact left the live state while it ran is reported skipped, not done", async () => {
+      const f = await liveFact();
+      __setBulkClassifierForTest(async () => {
+        await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, f.factId));
+        return { ...buildPlaceholderFactEnrichment(), primaryArchetype: "object_logic_impossibility" } as never;
+      });
+      const started = await start("rerun_taxonomy", [f.factId], TAXONOMY_RUN_WORST_CASE_USD);
+      await runBatch(started.body.batchId);
+      assert.deepEqual((await bulkRunStatus(started.body.batchId))!.items[0], { factId: f.factId, state: "skipped", reason: "deactivated", error: null });
+      const [row] = await db.select({ status: factsTable.enrichmentStatus }).from(factsTable).where(eq(factsTable.id, f.factId));
+      assert.equal(row!.status, "ok", "not left pending");
+    });
+
+    it("an earlier run still in flight stays listed after a later run of the same action starts, a redraw's drawing pictures included", async () => {
+      const a = await liveFact();
+      const b = await liveFact();
+      const c = await liveFact();
+      const d = await liveFact();
+      const queued = await start("rerun_taxonomy", [a.factId], TAXONOMY_RUN_WORST_CASE_USD);
+      const later = await start("rerun_taxonomy", [b.factId], TAXONOMY_RUN_WORST_CASE_USD);
+      const each = await pictureWorstCaseUsd();
+      const drawing = await start("redraw_examples", [c.factId], Math.round(each * 100) / 100);
+      await runBatch(drawing.body.batchId); // its job is done; its picture is still drawing (no worker here)
+      const laterRedraw = await start("redraw_examples", [d.factId], Math.round(each * 100) / 100);
+      const res = await request(app).get("/api/admin/facts/bulk");
+      const listed = (res.body.runs as Array<{ batchId: string }>).map((r) => r.batchId);
+      for (const id of [queued.body.batchId, later.body.batchId, drawing.body.batchId, laterRedraw.body.batchId]) {
+        assert.ok(listed.includes(id), `run ${id} is listed`);
+      }
+      for (const run of [queued, later, laterRedraw]) await runBatch(run.body.batchId);
+    });
   });
 
   it("the latest run of each action is listed, so a reloaded page finds it", async () => {

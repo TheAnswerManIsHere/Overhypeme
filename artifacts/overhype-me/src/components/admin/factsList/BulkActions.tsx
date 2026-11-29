@@ -6,7 +6,8 @@
  * 3.3. The run panel follows the async-status pattern of the gag-fold panel
  * (overlay-declarations.md, *The reference implementation for async status*):
  * a count per state and a line per fact that needs a look, read again every
- * few seconds while work is in flight.
+ * few seconds while work is in flight. A run stays shown from its start until
+ * it has been shown finished, however many runs start after it.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Play, X } from "lucide-react";
@@ -163,9 +164,17 @@ export function BulkRuns({ started, onOpenFact, onRunFinished }: {
   const load = useCallback(async () => {
     try {
       const recent = await loadBulkRuns();
-      const extra = started && !recent.some((r) => r.batchId === started) ? [await loadBulkRun(started)] : [];
-      const next = [...extra, ...recent];
       const prev = runsRef.current;
+      const listed = new Set(recent.map((r) => r.batchId));
+      // A run stays on the panel from its start until it has been shown
+      // finished (PR #1364 round 2): the one this page just started, and any it
+      // was showing that the server no longer lists, are read back by id while
+      // in flight, and a finished one is kept as last read.
+      const kept = await Promise.all([
+        ...(started && !listed.has(started) && !prev.some((p) => p.batchId === started) ? [loadBulkRun(started)] : []),
+        ...prev.filter((p) => !listed.has(p.batchId)).map((p) => (runIsBusy(p) ? loadBulkRun(p.batchId) : Promise.resolve(p))),
+      ]);
+      const next = [...kept, ...recent].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
       runsRef.current = next;
       setRuns(next);
       if (prev.some((p) => runIsBusy(p) && next.some((n) => n.batchId === p.batchId && !runIsBusy(n)))) onRunFinished();

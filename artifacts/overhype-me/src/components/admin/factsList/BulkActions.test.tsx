@@ -90,4 +90,27 @@ describe("BulkRuns", () => {
     fireEvent.click(screen.getByText("#8"));
     expect(onOpenFact).toHaveBeenCalledWith(8);
   });
+
+  it("an earlier run the server stops listing stays on the panel until it is shown finished, and its finish is reported", async () => {
+    const base = { action: "rerun_taxonomy" as const, items: [], pictures: null };
+    const earlierBusy = { ...base, batchId: "a", startedAt: "2026-11-28T10:00:00Z", facts: { queued: 0, running: 1, done: 0, failed: 0, skipped: 0 } };
+    const earlierDone = { ...earlierBusy, facts: { queued: 0, running: 0, done: 1, failed: 0, skipped: 0 } };
+    const later = { ...base, batchId: "b", startedAt: "2026-11-28T10:05:00Z", facts: { queued: 1, running: 0, done: 0, failed: 0, skipped: 0 } };
+    let polls = 0;
+    stubFetch((url) => {
+      if (url === "/api/admin/facts/bulk") { polls++; return { body: { runs: polls === 1 ? [later, earlierBusy] : [later] } }; }
+      if (url === "/api/admin/facts/bulk/a") return { body: earlierDone };
+      return { status: 404, body: { error: "No such run" } };
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onRunFinished = vi.fn();
+    render(<BulkRuns started={null} onOpenFact={vi.fn()} onRunFinished={onRunFinished} />);
+    await waitFor(() => expect(screen.getAllByTestId("bulk-run-rerun_taxonomy")).toHaveLength(2));
+    await vi.advanceTimersByTimeAsync(3100);
+    await waitFor(() => expect(onRunFinished).toHaveBeenCalled());
+    const cards = screen.getAllByTestId("bulk-run-rerun_taxonomy");
+    expect(cards).toHaveLength(2);
+    expect(cards[1]!.textContent).toContain("Finished");
+    vi.useRealTimers();
+  });
 });
