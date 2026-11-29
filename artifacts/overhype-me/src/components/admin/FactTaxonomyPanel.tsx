@@ -221,7 +221,7 @@ export function FactTaxonomyPanel({ factId, initialStatus }: { factId: number; i
   const jobs = useEnrichmentJobs({ resource: "facts", id: factId, status: loading ? null : status, isDirty: NEVER_DIRTY, applyServerState });
 
   const rerun = useCallback(async () => {
-    if (!window.confirm("Re-run the AI taxonomy for this fact? It is a paid AI call. The new result replaces the stored one when it finishes; nothing members see changes.")) return;
+    if (!window.confirm("Re-run the AI taxonomy for this fact? It makes up to three paid AI calls. The new result replaces the stored one when it finishes; nothing members see changes.")) return;
     await jobs.onRerun();
   }, [jobs]);
 

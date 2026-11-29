@@ -282,6 +282,68 @@ test.describe("Admin described screens", () => {
     await expect(page.getByText("Something broke")).toHaveCount(0);
   });
 
+  // Plan 3D (Issue #1018, increment 3.3): the needs-attention counts filter the
+  // list; the sheet steps through the filtered set; a bulk run states its cost
+  // before it starts and is tracked once it has.
+  test("the needs-attention strip filters, the sheet steps through the set, and a bulk run states its cost first", async ({ page }) => {
+    await stubAdminFacts(page, [
+      { row: adminFactRow({ id: 97151, text: "{NAME} outran the sunrise.", attention: ["example_stale"] }), enrichment: enrichmentWithConcept("{NAME} sprints past the dawn.") },
+      { row: adminFactRow({ id: 97152, text: "{NAME} taught gravity to fall.", attention: ["example_stale", "taxonomy_missing"] }), enrichment: enrichmentWithConcept("{NAME} points; an apple drops.") },
+      { row: adminFactRow({ id: 97153, text: "{NAME} needs nothing." }), enrichment: enrichmentWithConcept("{NAME} rests.") },
+    ]);
+    const batchId = "00000000-0000-4000-8000-000000003300";
+    let accepted: number | null = null;
+    await page.route(/\/api\/admin\/facts\/bulk\/estimate$/, (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ action: "redraw_examples", selected: 2, eligible: 2, skipped: [], paidCalls: 2, worstCaseUsd: 0.4 }),
+    }));
+    await page.route(/\/api\/admin\/facts\/bulk$/, (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ runs: [] }) });
+      accepted = (route.request().postDataJSON() as { acceptedUsd: number }).acceptedUsd;
+      return route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ batchId, queued: 2, alreadyQueued: [] }) });
+    });
+    await page.route(new RegExp(`/api/admin/facts/bulk/${batchId}$`), (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        batchId, action: "redraw_examples", startedAt: new Date().toISOString(),
+        facts: { queued: 0, running: 0, done: 2, failed: 0, skipped: 0 },
+        items: [{ factId: 97151, state: "done", reason: null, error: null }, { factId: 97152, state: "done", reason: null, error: null }],
+        pictures: { drawing: 0, done: 2, failed: 0 },
+      }),
+    }));
+
+    await page.goto("/admin/facts");
+    const strip = page.getByTestId("attention-strip");
+    await expect(strip.getByTestId("attention-count-example_stale")).toContainText("2");
+    await expect(strip.getByTestId("attention-count-taxonomy_missing")).toContainText("1");
+    await strip.getByTestId("attention-count-example_stale").click();
+    await expect(page.getByTestId("facts-total")).toHaveText("2");
+    await expect(page.getByTestId("fact-row-97153")).toHaveCount(0);
+
+    await page.getByTestId("fact-row-97151").click();
+    const sheet = page.getByTestId("fact-sheet");
+    await expect(sheet.getByTestId("sheet-step-position")).toHaveText("1 of 2");
+    await expect(sheet.getByTestId("sheet-step-prev")).toBeDisabled();
+    await sheet.getByTestId("sheet-tab-history").click();
+    await sheet.getByTestId("sheet-step-next").click();
+    await expect(page.getByTestId("fact-sheet")).toHaveAttribute("aria-label", "Fact #97152");
+    await expect(page.getByTestId("sheet-step-position")).toHaveText("2 of 2");
+    await expect(page.getByTestId("sheet-tab-history"), "the tab it was on").toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "Close the fact sheet" }).click();
+
+    await page.getByTestId("select-page").check();
+    await expect(page.getByTestId("bulk-selected")).toHaveText("2 facts selected");
+    await page.getByTestId("bulk-action-redraw_examples").click();
+    await expect(page.getByTestId("bulk-cost")).toHaveText("2 facts: up to 2 paid AI calls, at most $0.40.");
+    await expect(page.getByTestId("bulk-confirm")).toContainText("Nothing is approved or published");
+    await page.getByTestId("bulk-start").click();
+    expect(accepted, "the start carries the cost that was shown").toBe(0.4);
+    const run = page.getByTestId("bulk-run-redraw_examples");
+    await expect(run.getByTestId("bulk-run-done")).toHaveText("2");
+    await expect(run.getByTestId("bulk-run-pictures")).toContainText("approve its new pictures");
+    await expect(page.getByText("Something broke")).toHaveCount(0);
+  });
+
   // Plan Phase 3 Definition of Done: "the sheet is usable at phone width".
   test("the fact sheet fills a phone's screen and its tabs and close button are reachable", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

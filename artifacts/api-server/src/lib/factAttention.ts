@@ -30,6 +30,13 @@ export { ATTENTION_REASONS, attentionReasonOf, type AttentionReason };
  */
 export const ATTENTION_FAIL_WINDOW = 10;
 export const ATTENTION_FAIL_MIN = 3;
+/**
+ * Only renders from the last this-many days count toward "pictures often
+ * failing", so a fact whose failures are old clears by itself (Issue #1018,
+ * increment 3.3, from 2.2's build report: without it a fact that is rarely
+ * drawn kept its old failures for good).
+ */
+export const ATTENTION_FAIL_MAX_AGE_DAYS = 30;
 
 /**
  * The generation a render compiled before the version was recorded, when the
@@ -69,7 +76,8 @@ const drawnEngine = sql`COALESCE(a.actual_image_engine_id, ${byMode(PRE_ROUTING_
 const routedEngine = byMode(photoreal.i2i, photoreal.t2i);
 
 /**
- * Whether a render (`a`, an `image_prompt_attempts` row) is current, from its
+ * Whether a render (`a`, an `image_prompt_attempts` row, which the
+ * surrounding query must alias `a`) is current, from its
  * own recorded provenance only (not the content hash `isAttemptStale` reads
  * for the moderation grid):
  *  - its engine is the one routed today for its mode (moderation renders are
@@ -81,7 +89,7 @@ const routedEngine = byMode(photoreal.i2i, photoreal.t2i);
  * COALESCE: a render with no fallback record makes the fallback clause NULL,
  * and NOT NULL would hide a stale render from the check.
  */
-const renderIsCurrent = sql`COALESCE(
+export const renderIsCurrent = sql`COALESCE(
   (${drawnEngine} = ${routedEngine} OR (
     a.engine_fallback ->> 'state' = 'switched'
     AND a.engine_fallback ->> 'routedEngineId' = ${routedEngine}
@@ -101,7 +109,8 @@ const exampleStale = sql`(${approved} AND EXISTS (
 ))`;
 
 /**
- * Pictures often failing: a live fact whose most recent finished renders,
+ * Pictures often failing: a live fact whose most recent finished renders of
+ * the last `ATTENTION_FAIL_MAX_AGE_DAYS` days,
  * member and admin alike (every render is an `image_prompt_attempts` row;
  * `user_ai_images` mirrors successes only), hold at least the minimum
  * failures. Finished is a picture or an error; a picture the photoreal
@@ -113,6 +122,7 @@ const picturesFailing = sql`(${live} AND (
     FROM image_prompt_attempts a
     WHERE a.fact_id = ${factsTable.id}
       AND (a.generated_image_object_path IS NOT NULL OR a.error IS NOT NULL)
+      AND a.created_at > now() - interval '${sql.raw(String(ATTENTION_FAIL_MAX_AGE_DAYS))} days'
     ORDER BY a.created_at DESC, a.id DESC
     LIMIT ${ATTENTION_FAIL_WINDOW}
   ) r

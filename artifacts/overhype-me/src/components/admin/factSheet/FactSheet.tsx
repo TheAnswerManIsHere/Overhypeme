@@ -25,7 +25,7 @@
  * switch (both owed from 3.1).
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Eye, EyeOff, Loader2, Save, Send, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Save, Send, Trash2, Undo2, X } from "lucide-react";
 import { HUMOR_NOTE_MAX_CHARS, KIND_LABEL, joinWithAnd, type FactGagsView } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { ReadingResearch } from "@/components/admin/ReadingStep";
@@ -515,8 +515,15 @@ export function FactSheet({
   onClose,
   onChanged,
   initialTab = "overview",
+  step,
 }: {
   factId: number;
+  /**
+   * Next and previous through the list's filtered set (plan 3D): where this
+   * fact sits in it, and the move to its neighbour, given the tab to open it
+   * on. A move goes through the same unsaved-work question as closing.
+   */
+  step?: { index: number; total: number; onStep: (direction: -1 | 1, tab: FactSheetTab) => void };
   onClose: () => void;
   /** The fact changed in a way the list shows (live or not, unpublished changes): the list should reload. Called once per change, never on a plain close. */
   onChanged: () => void;
@@ -671,9 +678,36 @@ export function FactSheet({
                 <span key={r} className="px-2 py-0.5 text-xs font-semibold rounded-sm border border-amber-500/40 bg-amber-500/10 text-amber-600">{ATTENTION_WORDS[r].label}</span>
               ))}
             </div>
-            <button onClick={close} className="flex items-center justify-center w-11 h-11 -mr-2 -mt-2 text-muted-foreground hover:text-foreground rounded-sm shrink-0" aria-label="Close the fact sheet">
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center shrink-0 -mr-2 -mt-2">
+              {step && (
+                <div className="flex items-center" data-testid="sheet-step">
+                  <button
+                    type="button"
+                    onClick={() => guard(() => step.onStep(-1, tab))}
+                    disabled={step.index <= 0}
+                    className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground disabled:opacity-30 rounded-sm"
+                    aria-label="Previous fact"
+                    data-testid="sheet-step-prev"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <span className="font-mono text-xs text-muted-foreground whitespace-nowrap" data-testid="sheet-step-position">{step.index + 1} of {step.total}</span>
+                  <button
+                    type="button"
+                    onClick={() => guard(() => step.onStep(1, tab))}
+                    disabled={step.index >= step.total - 1}
+                    className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground disabled:opacity-30 rounded-sm"
+                    aria-label="Next fact"
+                    data-testid="sheet-step-next"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              )}
+              <button onClick={close} className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground rounded-sm" aria-label="Close the fact sheet">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
           {/* Capped at a quarter of the screen and scrolled in its own box, so a
               long fact (up to 2,000 characters) never pushes the tabs or the

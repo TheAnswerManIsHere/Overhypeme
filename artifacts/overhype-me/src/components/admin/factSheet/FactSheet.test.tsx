@@ -397,6 +397,34 @@ describe("FactSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // Plan 3D (Issue #1018, increment 3.3): next and previous through the list's filtered set.
+  it("next and previous step through the set on the open tab, and ask first about unsaved work", async () => {
+    stub();
+    const onStep = vi.fn();
+    render(<FactSheet factId={42} onClose={vi.fn()} onChanged={vi.fn()} step={{ index: 0, total: 3, onStep }} />);
+    await screen.findByTestId("sheet-wording");
+    expect(screen.getByTestId("sheet-step-position").textContent).toBe("1 of 3");
+    expect((screen.getByTestId("sheet-step-prev") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("sheet-tab-history"));
+    fireEvent.click(screen.getByTestId("sheet-step-next"));
+    expect(onStep).toHaveBeenCalledWith(1, "history");
+
+    fireEvent.click(screen.getByTestId("sheet-tab-reading"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Humor note" }), { target: { value: "Unsaved." } });
+    fireEvent.click(screen.getByTestId("sheet-step-next"));
+    expect(onStep).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("sheet-leave-confirm")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("sheet-leave-confirm-button"));
+    expect(onStep).toHaveBeenLastCalledWith(1, "reading");
+  });
+
+  it("no step buttons when the sheet is not opened from a set", async () => {
+    stub();
+    open();
+    await screen.findByTestId("sheet-wording");
+    expect(screen.queryByTestId("sheet-step")).toBeNull();
+  });
+
   it("a hashtag save in flight survives a tab round-trip", async () => {
     const held = holdPuts();
     open();

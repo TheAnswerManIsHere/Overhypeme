@@ -23,6 +23,8 @@ const EXEMPT: Record<string, string> = {
   "PATCH /admin/reviews/:id": "a draft autosave of the review's note and reason; the decision that uses them records",
   "POST /admin/facts/:factId/gags/cast": "reads who is in a draft's scene and stores nothing",
   "POST /admin/facts/backfill-embeddings": "a system maintenance run over every fact, not an action on one",
+  "POST /admin/facts/bulk/estimate": "works out what a bulk run would do and cost, and changes nothing",
+  "POST /admin/facts/bulk": "each fact's job records its own action when it runs (lib/factBulk.ts)",
   "POST /admin/references/research": "researches text it is given and changes no fact",
   "PUT /admin/facts/:id/hashtags": "saveFactHashtags records in its transaction (lib/factSheet.ts)",
   "PUT /admin/facts/:id/humor-note": "saveFactHumorNote records in its transaction (lib/factSheet.ts)",
