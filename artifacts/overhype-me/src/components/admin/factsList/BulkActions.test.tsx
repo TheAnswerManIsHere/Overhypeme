@@ -2,12 +2,12 @@
  * The Facts list's bulk bar and runs (plan docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md,
  * 3D; Issue #1018, increment 3.3): the cost is stated before a start, the start
  * carries the cost that was shown, a risen cost is shown again rather than
- * started, nothing to do starts nothing, and a run's counts and failures show.
+ * started, nothing to do starts nothing, and a run's counts show and every fact in it is listed with its state.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { FactBulkEstimate, FactBulkRunStatus } from "@workspace/api-zod";
-import { BulkBar, BulkRuns } from "./BulkActions";
+import { BulkBar, BulkRuns, RUN_ITEMS_SHOWN } from "./BulkActions";
 
 const EST: FactBulkEstimate = { action: "rerun_taxonomy", selected: 3, eligible: 2, skipped: [{ factId: 3, reason: "deactivated" }], paidCalls: 2, worstCaseUsd: 0.2 };
 
@@ -89,6 +89,52 @@ describe("BulkRuns", () => {
     expect(card.textContent).toContain("Skipped: 1 deactivated.");
     fireEvent.click(screen.getByText("#8"));
     expect(onOpenFact).toHaveBeenCalledWith(8);
+  });
+
+  it("lists every fact in the run with its own state and reason, failures first, each opening the fact", async () => {
+    const run: FactBulkRunStatus = {
+      batchId: "b2", action: "rerun_taxonomy", startedAt: "2026-11-28T10:00:00Z",
+      facts: { queued: 1, running: 1, done: 1, failed: 1, skipped: 1 },
+      items: [
+        { factId: 11, state: "done", reason: null, error: null },
+        { factId: 12, state: "queued", reason: null, error: null },
+        { factId: 13, state: "running", reason: null, error: null },
+        { factId: 14, state: "skipped", reason: "not_approved", error: null },
+        { factId: 15, state: "failed", reason: null, error: "The AI call failed." },
+      ],
+      pictures: null,
+    };
+    stubFetch(() => ({ body: { runs: [run] } }));
+    const onOpenFact = vi.fn();
+    render(<BulkRuns started={null} onOpenFact={onOpenFact} onRunFinished={vi.fn()} />);
+    const list = await screen.findByTestId("bulk-run-items");
+    const lines = [...list.querySelectorAll("li")].map((li) => li.textContent);
+    expect(lines).toEqual([
+      "#15 — failed: The AI call failed.",
+      "#13 — running",
+      "#12 — queued",
+      "#11 — done",
+      "#14 — skipped: not an approved fact",
+    ]);
+    fireEvent.click(screen.getByText("#11"));
+    expect(onOpenFact).toHaveBeenCalledWith(11);
+  });
+
+  it("a run with no failure still lists its facts, and a long one folds its settled facts behind Show all", async () => {
+    const n = RUN_ITEMS_SHOWN + 5;
+    const items = Array.from({ length: n }, (_, k) => ({ factId: 100 + k, state: (k === 0 ? "running" : "done") as "running" | "done", reason: null, error: null }));
+    const run: FactBulkRunStatus = {
+      batchId: "b3", action: "rerun_taxonomy", startedAt: "2026-11-28T10:00:00Z",
+      facts: { queued: 0, running: 1, done: n - 1, failed: 0, skipped: 0 }, items, pictures: null,
+    };
+    stubFetch(() => ({ body: { runs: [run] } }));
+    render(<BulkRuns started={null} onOpenFact={vi.fn()} onRunFinished={vi.fn()} />);
+    const list = await screen.findByTestId("bulk-run-items");
+    expect(list.querySelectorAll("li")).toHaveLength(1);
+    expect(screen.getByTestId("bulk-run-item-100").textContent).toBe("#100 — running");
+    fireEvent.click(screen.getByTestId("bulk-run-show-all"));
+    expect(screen.getByTestId("bulk-run-items").querySelectorAll("li")).toHaveLength(n);
+    expect(screen.queryByTestId("bulk-run-show-all")).toBeNull();
   });
 
   it("an earlier run the server stops listing stays on the panel until it is shown finished, and its finish is reported", async () => {

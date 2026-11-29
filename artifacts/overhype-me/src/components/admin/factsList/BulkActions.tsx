@@ -5,13 +5,13 @@
  * Plan docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md, 3D; Issue #1018, increment
  * 3.3. The run panel follows the async-status pattern of the gag-fold panel
  * (overlay-declarations.md, *The reference implementation for async status*):
- * a count per state and a line per fact that needs a look, read again every
- * few seconds while work is in flight. A run stays shown from its start until
+ * a count per state and a line per fact with its own state and reason, read
+ * again every few seconds while work is in flight. A run stays shown from its start until
  * it has been shown finished, however many runs start after it.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Play, X } from "lucide-react";
-import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, type FactBulkAction, type FactBulkEstimate, type FactBulkRunStatus, type FactBulkSkipReason } from "@workspace/api-zod";
+import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, type FactBulkAction, type FactBulkEstimate, type FactBulkItemState, type FactBulkRunStatus, type FactBulkSkipReason } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { BULK_ACTION_WORDS, SKIP_WORDS, estimateBulk, loadBulkRun, loadBulkRuns, runIsBusy, startBulk, usd } from "./factBulkApi";
 
@@ -108,11 +108,31 @@ const STATE_WORDS: Array<[keyof FactBulkRunStatus["facts"], string]> = [
   ["queued", "queued"], ["running", "running"], ["done", "done"], ["failed", "failed"], ["skipped", "skipped"],
 ];
 
+/** The order a run's facts are listed in: what needs a look first, then what is still going, then what is settled. */
+const ITEM_ORDER: Record<FactBulkItemState, number> = { failed: 0, running: 1, queued: 2, done: 3, skipped: 4 };
+
+/** A run longer than this folds its done and skipped facts behind "Show all" (about a page of the list). */
+export const RUN_ITEMS_SHOWN = 25;
+
+type RunItem = FactBulkRunStatus["items"][number];
+
+function itemWords(i: RunItem): string {
+  if (i.state === "failed") return `failed: ${i.error ?? "no reason was recorded"}`;
+  if (i.state === "skipped") return `skipped: ${i.reason ? SKIP_WORDS[i.reason] : "no reason was recorded"}`;
+  return i.state;
+}
+
 function RunCard({ run, onOpenFact, onDismiss }: { run: FactBulkRunStatus; onOpenFact: (factId: number) => void; onDismiss: () => void }) {
+  const [showAll, setShowAll] = useState(false);
   const busy = runIsBusy(run);
-  const failed = run.items.filter((i) => i.state === "failed");
   const skippedBy = new Map<FactBulkSkipReason, number>();
   for (const i of run.items) if (i.state === "skipped" && i.reason) skippedBy.set(i.reason, (skippedBy.get(i.reason) ?? 0) + 1);
+  // Every fact in the run gets its own line (PR #1364 round 4): failures first
+  // and as prominent as before, then what is in flight, then what is settled.
+  const items = [...run.items].sort((a, b) => ITEM_ORDER[a.state] - ITEM_ORDER[b.state] || a.factId - b.factId);
+  const fold = items.length > RUN_ITEMS_SHOWN && !showAll;
+  const listed = fold ? items.filter((i) => i.state !== "done" && i.state !== "skipped") : items;
+  const folded = items.length - listed.length;
   return (
     <div className="rounded-sm border border-border p-3 space-y-2" data-testid={`bulk-run-${run.action}`}>
       <div className="flex items-center gap-2">
@@ -130,19 +150,24 @@ function RunCard({ run, onOpenFact, onDismiss }: { run: FactBulkRunStatus; onOpe
       {run.pictures && (
         <p className="text-xs text-muted-foreground" data-testid="bulk-run-pictures">
           Pictures: <span className="font-mono text-foreground">{run.pictures.drawing}</span> drawing, <span className="font-mono text-foreground">{run.pictures.done}</span> drawn, <span className="font-mono text-foreground">{run.pictures.failed}</span> failed.
-          {!busy && run.pictures.done > 0 && " Open each fact to approve its new pictures, then Publish changes."}
+          {!busy && run.pictures.done > 0 && " Open each fact below to approve its new pictures, then Publish changes."}
         </p>
       )}
       {skippedBy.size > 0 && <p className="text-xs text-muted-foreground">Skipped: {[...skippedBy].map(([r, n]) => `${n} ${SKIP_WORDS[r]}`).join(", ")}.</p>}
-      {failed.length > 0 && (
-        <ul className="text-xs space-y-1" data-testid="bulk-run-failures">
-          {failed.map((i) => (
-            <li key={i.factId}>
+      {items.length > 0 && (
+        <ul className="text-xs space-y-1 max-h-64 overflow-y-auto" data-testid="bulk-run-items">
+          {listed.map((i) => (
+            <li key={i.factId} data-testid={`bulk-run-item-${i.factId}`} data-state={i.state}>
               <button type="button" className="font-mono text-primary hover:underline" onClick={() => onOpenFact(i.factId)}>#{i.factId}</button>
-              <span className="text-muted-foreground"> — {i.error ?? "failed"}</span>
+              <span className={i.state === "failed" ? "text-destructive" : "text-muted-foreground"}> — {itemWords(i)}</span>
             </li>
           ))}
         </ul>
+      )}
+      {folded > 0 && (
+        <button type="button" className="text-xs text-primary hover:underline" onClick={() => setShowAll(true)} data-testid="bulk-run-show-all">
+          Show all {run.items.length} facts ({folded} done or skipped not listed)
+        </button>
       )}
     </div>
   );
