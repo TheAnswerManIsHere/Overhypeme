@@ -133,6 +133,11 @@ async function spend(userId: string, lotId: number, n: number) {
   await db.insert(creditLedgerTable).values({ userId, kind: "picture_spend", credits: -n, ref: `picture:t${RUN}${randomUUID().slice(0, 6)}`, lotId });
 }
 
+// One outer describe, so this file's cleanup runs when its own tests finish: a
+// file-level hook is a root hook under --test-isolation=none and would leave
+// these accounts and Stripe event rows in place for the rest of the shard
+// (.agents/memory/node-test-top-level-hook-is-root-hook.md).
+describe("Launch Phase 7, increment 4: the credit pack", () => {
 after(async () => {
   if (eventIds.length) {
     await db.delete(stripeProcessedEventsTable).where(inArray(stripeProcessedEventsTable.eventId, eventIds));
@@ -444,4 +449,5 @@ describe("the webhook routes a pack's events", () => {
     assert.equal(await processAuthenticEvent(stripe.api(), event("charge.dispute.updated", { id: dp, payment_intent: pi, status: "under_review", amount: 499, currency: "usd" }), "webhook"), "processed");
     assert.equal(await creditBalance(userId), 0);
   });
+});
 });
