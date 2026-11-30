@@ -30,6 +30,14 @@ export const READ_ONLY_REFUSED_FULL = `${READ_ONLY_REFUSED_TITLE}. ${READ_ONLY_R
 type Listener = (on: boolean) => void;
 
 let on = false;
+/** Until when a background read that contradicts this tab's own save is ignored (Issue #1114). */
+let heldUntil = 0;
+/**
+ * The value this tab last saved. Kept apart from `on`, which a refused request
+ * can change during the hold: reads are judged against what was saved, never
+ * against what the notice currently shows (PR #1422, review round 1).
+ */
+let saved = false;
 const listeners = new Set<Listener>();
 const refusalListeners = new Set<() => void>();
 
@@ -41,6 +49,41 @@ export function setReadOnlyNow(next: boolean): void {
   if (next === on) return;
   on = next;
   for (const l of listeners) l(on);
+}
+
+/**
+ * How long, after this tab saves the switch, a background read of the public
+ * config that disagrees with the save is ignored (Issue #1114). Each server
+ * trusts its copy of the switch for 30 s (api-server `lib/readOnlyMode.ts`,
+ * `READ_ONLY_REFRESH_MS`), so on a live site with more than one server, one
+ * that has not picked the save up can answer with the old value for up to
+ * 30 s after it; the 5 s on top covers that answer's time in flight.
+ */
+export const SAVE_HOLD_MS = 35_000;
+
+/**
+ * This tab saved the switch: the notice follows the save at once (Issue
+ * #1111) and holds it against contradicting background reads for
+ * SAVE_HOLD_MS (Issue #1114). A refused request still shows the notice.
+ */
+export function noteReadOnlySaved(next: boolean): void {
+  saved = next;
+  heldUntil = Date.now() + SAVE_HOLD_MS;
+  setReadOnlyNow(next);
+}
+
+/**
+ * A background read of the switch (the notice's own once-a-minute read, or
+ * the tab returning). Within SAVE_HOLD_MS of this tab's own save, a value that
+ * contradicts the save came from a server that has not picked it up yet, so
+ * it is ignored; a value agreeing with the save, or any value after the hold,
+ * is taken. The comparison is with the saved value, not the notice: a refusal
+ * during the hold turns the notice on, and a later read agreeing with a saved
+ * "off" must still clear it.
+ */
+export function applyReadOnlyRead(flag: boolean): void {
+  if (flag !== saved && Date.now() < heldUntil) return;
+  setReadOnlyNow(flag);
 }
 
 export function onReadOnlyChange(l: Listener): () => void {
@@ -122,6 +165,8 @@ export async function fetchReadOnlyFlag(): Promise<boolean | null> {
 /** Test seam. */
 export function __resetReadOnlyNoticeForTests(): void {
   on = false;
+  heldUntil = 0;
+  saved = false;
   listeners.clear();
   refusalListeners.clear();
 }

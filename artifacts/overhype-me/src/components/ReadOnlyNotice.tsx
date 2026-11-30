@@ -11,8 +11,8 @@ import {
   onReadOnlyRefusal,
   READ_ONLY_REFUSED_MESSAGE,
   READ_ONLY_REFUSED_TITLE,
+  applyReadOnlyRead,
   fetchReadOnlyFlag,
-  setReadOnlyNow,
 } from "@/lib/readOnlyNotice";
 import { useReadOnly } from "@/hooks/use-read-only";
 
@@ -29,7 +29,9 @@ export const NOTICE_HEIGHT_VAR = "--read-only-notice-h";
 
 async function readSwitch(): Promise<void> {
   const flag = await fetchReadOnlyFlag();
-  if (flag !== null) setReadOnlyNow(flag); // a failed read keeps what is known
+  // A failed read keeps what is known; one contradicting this tab's own
+  // recent save is held off (Issue #1114, applyReadOnlyRead).
+  if (flag !== null) applyReadOnlyRead(flag);
 }
 
 export function ReadOnlyNotice() {
