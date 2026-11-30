@@ -46,7 +46,7 @@ import {
 } from "@workspace/api-zod";
 import { RESUMES_FROM_CHECKPOINTS, enqueueJob, registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "./asyncJobs";
 import { recordAdminAction } from "./adminActions";
-import { renderIsCurrent } from "./factAttention";
+import { draftHoldsCurrentPick, renderIsCurrent } from "./factAttention";
 import { runEnrichmentForFact } from "./enrichmentJobs";
 import { enrichFact, resolveFactEnrichmentLLMSettings } from "./factEnrichment";
 import { resolveFactEnrichmentSystemPrompt } from "./factEnrichmentConfig";
@@ -148,9 +148,11 @@ const requiredArray = sql`ARRAY[${sql.join(REQUIRED_GAG_EXAMPLE_KINDS.map((k) =>
 /**
  * Each published gag's kinds on the given live facts whose published example
  * is missing (a required kind with none) or stale (`renderIsCurrent` false),
- * leaving out a kind whose draft already holds a current pick: the replacement
- * is there, waiting to be published. The same two conditions the "example
- * missing" and "example stale" checks read (lib/factAttention.ts), per kind.
+ * leaving out a kind whose draft already holds a current pick
+ * (`draftHoldsCurrentPick`): the replacement is there, waiting to be
+ * published. The conditions the "example missing" and "example stale" checks
+ * read (lib/factAttention.ts), per kind; the stale check leaves out the same
+ * waiting picks, through the same definition (Issue #1366).
  */
 export async function redrawTargets(factIds: readonly number[]): Promise<RedrawTarget[]> {
   if (factIds.length === 0) return [];
@@ -169,9 +171,7 @@ export async function redrawTargets(factIds: readonly number[]): Promise<RedrawT
         OR (pub.id IS NOT NULL AND NOT EXISTS (
           SELECT 1 FROM image_prompt_attempts a WHERE a.id = pub.attempt_id AND ${renderIsCurrent}))
       )
-      AND NOT EXISTS (
-        SELECT 1 FROM fact_gag_examples d JOIN image_prompt_attempts a ON a.id = d.attempt_id
-        WHERE d.gag_id = g.id AND d.stage = 'pending' AND d.subject_kind = k.kind AND ${renderIsCurrent})
+      AND NOT ${draftHoldsCurrentPick(sql`g.id`, sql`k.kind`)}
     ORDER BY g.fact_id, g.id, k.kind`);
   return rows.rows.map((r) => ({ factId: Number(r.fact_id), gagId: Number(r.gag_id), kind: r.kind, why: r.why }));
 }

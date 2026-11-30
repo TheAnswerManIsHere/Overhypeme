@@ -100,12 +100,31 @@ export const renderIsCurrent = sql`COALESCE(
     = ${IMAGE_PROMPT_GENERATION_VERSION},
   false)`;
 
-/** Example stale: an approved fact with a published example on a kept gag whose render is not current. */
+/**
+ * Whether gag `gagId`'s draft holds a current pick of kind `kind` (both SQL
+ * column references from the surrounding query): a pending-stage example, which
+ * a moderator approved for the next publish, whose render is current. The one
+ * definition of "an approved replacement is waiting", read by the stale check
+ * here and by the bulk redraw's targets (lib/factBulk.ts `redrawTargets`), so
+ * the banner and the redraw cannot disagree about it (Issue #1366).
+ */
+export const draftHoldsCurrentPick = (gagId: SQL, kind: SQL): SQL => sql`EXISTS (
+  SELECT 1 FROM fact_gag_examples d JOIN image_prompt_attempts a ON a.id = d.attempt_id
+  WHERE d.gag_id = ${gagId} AND d.stage = 'pending' AND d.subject_kind = ${kind} AND ${renderIsCurrent})`;
+
+/**
+ * Example stale: an approved fact with a published example on a kept gag whose
+ * render is not current, and no current replacement of that kind approved into
+ * the gag's draft yet. Plan item 17: "shown until an approved replacement takes
+ * over", so the check clears at the approval while members keep the published
+ * example until Publish (Issue #1366).
+ */
 const exampleStale = sql`(${approved} AND EXISTS (
   SELECT 1 FROM fact_gags g
   JOIN fact_gag_examples e ON e.gag_id = g.id AND e.stage = 'approved'
   JOIN image_prompt_attempts a ON a.id = e.attempt_id
   WHERE g.fact_id = ${factsTable.id} AND g.removed_at IS NULL AND NOT ${renderIsCurrent}
+    AND NOT ${draftHoldsCurrentPick(sql`g.id`, sql`e.subject_kind`)}
 ))`;
 
 /**
