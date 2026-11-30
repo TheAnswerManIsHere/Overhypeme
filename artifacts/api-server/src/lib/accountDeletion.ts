@@ -430,16 +430,23 @@ export function __setAccountDeletionBillingForTests(fake: AccountDeletionBilling
   return () => { billing = realBilling; };
 }
 
-/** A billing dispute on any of the person's sources is still open: the purge waits for it. */
+/**
+ * A billing dispute on any of the person's sources, or on a credit pack they
+ * bought, is still open: the purge waits for it. A pack has no entitlement
+ * source; its purchase row carries its last reconciled dispute state (launch
+ * Phase 7, increment 4; plan §1).
+ */
 function disputeOpen(userId: string): SQL {
-  return sql`EXISTS (
+  return sql`(EXISTS (
     SELECT 1 FROM entitlement_source_disputes d
     JOIN membership_entitlements e ON e.id = d.source_id
     WHERE e.user_id = ${userId} AND NOT d.is_terminal
-  )`;
+  ) OR EXISTS (
+    SELECT 1 FROM credit_purchases p WHERE p.user_id = ${userId} AND p.dispute_open
+  ))`;
 }
 
-async function openDispute(userId: string): Promise<boolean> {
+export async function openDispute(userId: string): Promise<boolean> {
   const rows = await db.execute(sql`SELECT ${disputeOpen(userId)} AS open`);
   return Boolean((rows.rows[0] as { open?: boolean } | undefined)?.open);
 }

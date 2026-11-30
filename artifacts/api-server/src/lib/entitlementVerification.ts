@@ -110,6 +110,13 @@ export interface VerifiedLifetimePurchase {
   currency: string;
   /** The PaymentIntent's Stripe mode (#454). */
   livemode: boolean;
+  /**
+   * The retrieved session and its fully enumerated line items, for a caller
+   * that classifies the purchase further (a credit pack checks its terms
+   * against the snapshot the server wrote at checkout; launch Phase 7, inc 4).
+   */
+  session: Stripe.Checkout.Session;
+  lineItems: Stripe.LineItem[];
 }
 
 export interface VerifiedSubscription {
@@ -337,6 +344,8 @@ export async function verifyOneTimeMembershipPurchase(
     amount: paymentIntent.amount,
     currency: paymentIntent.currency,
     livemode: paymentIntent.livemode === true,
+    session,
+    lineItems: lineItems.items,
   };
 }
 

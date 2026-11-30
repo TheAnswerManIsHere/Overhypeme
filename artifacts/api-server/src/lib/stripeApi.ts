@@ -36,7 +36,8 @@ export interface StripeApi {
   charges: Pick<Stripe["charges"], "list" | "retrieve">;
   checkout: { sessions: Pick<Stripe["checkout"]["sessions"], "create" | "list" | "listLineItems" | "retrieve"> };
   customers: Pick<Stripe["customers"], "create" | "retrieve">;
-  disputes: Pick<Stripe["disputes"], "retrieve">;
+  /** `list`: a credit pack's disputes, read when it is reconciled (launch Phase 7, increment 4). */
+  disputes: Pick<Stripe["disputes"], "list" | "retrieve">;
   /**
    * `list`: the payments health check (launch Phase 16), events the webhook
    * should have processed. `retrieve`: the admin replay of one of them (Issue #1244).
@@ -47,6 +48,8 @@ export interface StripeApi {
   paymentIntents: Pick<Stripe["paymentIntents"], "retrieve">;
   prices: Pick<Stripe["prices"], "retrieve">;
   products: Pick<Stripe["products"], "retrieve">;
+  /** `list`: a credit pack's refunds, read when it is reconciled (launch Phase 7, increment 4). */
+  refunds: Pick<Stripe["refunds"], "list">;
   subscriptionItems: Pick<Stripe["subscriptionItems"], "list">;
   subscriptions: Pick<Stripe["subscriptions"], "cancel" | "retrieve" | "update">;
   /**

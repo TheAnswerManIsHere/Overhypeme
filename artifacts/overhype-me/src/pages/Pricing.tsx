@@ -6,6 +6,8 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Zap, Star, Check, Lock, ThumbsUp, Send, MessageSquare, Image, Share2, ShieldOff, UserCircle, Crown, CalendarDays } from "lucide-react";
 import { selectPlanPrices, type StripePlan } from "./pricingPlans";
+import { creditPackOffers } from "@/lib/stripePlans";
+import { CreditPacks } from "@/components/pricing/CreditPacks";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 
@@ -436,6 +438,9 @@ export default function Pricing() {
           </div>
         );
       })()}
+
+      {/* Credit packs (launch Phase 7, increment 4): one-time credits for Overhypes, on both layouts. */}
+      <CreditPacks offers={creditPackOffers(plans)} />
     </Layout>
   );
 }

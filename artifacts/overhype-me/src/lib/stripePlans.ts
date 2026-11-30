@@ -34,3 +34,29 @@ export function isMembershipProduct(plan: Pick<StripePlan, "metadata">): boolean
 export function filterMembershipPlans<T extends Pick<StripePlan, "metadata">>(plans: T[]): T[] {
   return plans.filter(isMembershipProduct);
 }
+
+/**
+ * Product-metadata keys that make a product a credit pack (launch Phase 7,
+ * increment 4). Mirror CREDIT_PACK_METADATA_KEY and CREDIT_PACK_CREDITS_KEY in
+ * artifacts/api-server/src/lib/credits/pack.ts; `/stripe/credit-pack/checkout`
+ * enforces the same rule, so this only decides what the page offers.
+ */
+export const CREDIT_PACK_METADATA_KEY = "overhype_credit_pack";
+export const CREDIT_PACK_CREDITS_KEY = "overhype_credits";
+
+export interface CreditPackOffer {
+  priceId: string;
+  credits: number;
+  unitAmount: number;
+}
+
+/** The credit packs a plan list offers, one per one-time price of a pack product, fewest credits first. */
+export function creditPackOffers(plans: StripePlan[]): CreditPackOffer[] {
+  return plans
+    .filter((p) => !isMembershipProduct(p) && p.metadata?.[CREDIT_PACK_METADATA_KEY] === "true" && /^\d+$/.test(p.metadata?.[CREDIT_PACK_CREDITS_KEY] ?? ""))
+    .flatMap((p) => p.prices
+      .filter((pr) => !pr.recurring && pr.unit_amount > 0)
+      .map((pr) => ({ priceId: pr.id, credits: Number(p.metadata[CREDIT_PACK_CREDITS_KEY]), unitAmount: pr.unit_amount })))
+    .filter((o) => o.credits > 0)
+    .sort((a, b) => a.credits - b.credits);
+}

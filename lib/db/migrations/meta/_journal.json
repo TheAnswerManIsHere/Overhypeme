@@ -1289,6 +1289,13 @@
       "when": 1791600000000,
       "tag": "0183_sign_in_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1791700000000,
+      "tag": "0184_credit_pack",
+      "breakpoints": true
     }
   ]
 }

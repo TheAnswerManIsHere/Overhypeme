@@ -1,0 +1,232 @@
+/**
+ * @purpose The credit pack (launch Phase 7, increment 4; plan PLAN_PHASE7_IMAGE_OFFERING.md §4): what makes a Stripe product a pack, the terms frozen at checkout, the grant from a verified paid session, and the reconciliation of its refunds and disputes. Prepare retrieves from Stripe under a lease on the purchase with no transaction open; apply writes in one transaction under the account lock, with no network call.
+ * @subsystem membership
+ *
+ * Trust boundary: a credit count, an amount or a user never comes from a
+ * caller or an event payload. The grant reads the session Stripe returns, the
+ * snapshot this server wrote into its metadata when it created the session,
+ * and the PaymentIntent; a reconciliation reads the refunds and disputes
+ * Stripe lists for the PaymentIntent. An event only names what to retrieve.
+ */
+import type Stripe from "stripe";
+import { and, eq } from "drizzle-orm";
+import { creditLedgerTable, creditPurchasesTable, db } from "@workspace/db";
+import type { StripeApi } from "../stripeApi";
+import type { Executor } from "../visualConceptOwner";
+import { logger } from "../logger";
+import { acquireLeaseWithWait, assertFenceHeld, releaseLease, type LeaseHandle } from "../membershipLease";
+import { loadMembershipConfig } from "../membershipTiming";
+import { listAllPages, verifyOneTimeMembershipPurchase } from "../entitlementVerification";
+import { makeVerificationDeps } from "../membershipRefresh";
+import { lockAccountForSpend } from "./pictures";
+import { reconcileTakeback, settleDeficits, takebackFor } from "./reversals";
+
+/** The product metadata key that makes a product a credit pack; its value must be exactly "true". */
+export const CREDIT_PACK_METADATA_KEY = "overhype_credit_pack";
+/** The product metadata key carrying how many credits one pack grants. */
+export const CREDIT_PACK_CREDITS_KEY = "overhype_credits";
+/** Session and PaymentIntent metadata the checkout route writes: the pack's terms at checkout. */
+export const PACK_SESSION_KEYS = { pack: "overhype_credit_pack", credits: "overhype_credits", price: "overhype_price", amount: "overhype_amount" } as const;
+
+const MAX_PACK_CREDITS = 10_000;
+
+/**
+ * The credits a product grants as a pack, or null when it is not one. Fails
+ * closed: the flag must be exactly "true" and the count a whole number in
+ * range. A product that is also a membership product is never a pack.
+ */
+export function packCreditsOf(product: Pick<Stripe.Product, "metadata"> | null | undefined, opts: { isMembership: boolean }): number | null {
+  if (!product || opts.isMembership) return null;
+  if (product.metadata?.[CREDIT_PACK_METADATA_KEY] !== "true") return null;
+  const raw = product.metadata?.[CREDIT_PACK_CREDITS_KEY] ?? "";
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= 1 && n <= MAX_PACK_CREDITS ? n : null;
+}
+
+/** What a pack's refunds and disputes currently return, as Stripe lists them. */
+export interface PackMoneyReading {
+  refundedCents: number;
+  disputedCents: number;
+  disputeOpen: boolean;
+}
+
+/** A refund counts once it has succeeded; a pending, failed or cancelled one moves nothing (plan §1). */
+export function readRefunds(refunds: Stripe.Refund[]): number {
+  return refunds.filter((r) => r.status === "succeeded").reduce((s, r) => s + r.amount, 0);
+}
+
+/**
+ * A dispute takes credits back while open or lost and stops when won (plan
+ * §1). An inquiry (`warning_*`) moves no money and takes nothing, but while it
+ * is open it holds the account's deletion, as any open dispute does.
+ */
+export function readDisputes(disputes: Stripe.Dispute[]): { disputedCents: number; disputeOpen: boolean } {
+  const counting = new Set<Stripe.Dispute.Status>(["needs_response", "under_review", "lost"]);
+  const closed = new Set<Stripe.Dispute.Status>(["won", "lost", "warning_closed"]);
+  return {
+    disputedCents: disputes.filter((d) => counting.has(d.status)).reduce((s, d) => s + d.amount, 0),
+    disputeOpen: disputes.some((d) => !closed.has(d.status)),
+  };
+}
+
+async function readMoney(stripe: StripeApi, paymentIntentId: string): Promise<PackMoneyReading | null> {
+  const refunds = await listAllPages<Stripe.Refund>((p) => stripe.refunds.list({ payment_intent: paymentIntentId, ...p }));
+  const disputes = await listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: paymentIntentId, ...p }));
+  if (!refunds.complete || !disputes.complete) {
+    logger.warn({ paymentIntentId, refunds: refunds.complete || refunds.reason, disputes: disputes.complete || disputes.reason }, "credit pack: refunds or disputes could not be fully listed");
+    return null;
+  }
+  return { refundedCents: readRefunds(refunds.items), ...readDisputes(disputes.items) };
+}
+
+/** The terms of a verified paid pack session, from the snapshot the server wrote at checkout. */
+export interface PackTerms {
+  userId: string;
+  paymentIntentId: string;
+  sessionId: string;
+  priceId: string;
+  credits: number;
+  amountCents: number;
+  currency: string;
+  livemode: boolean;
+}
+
+export type PackPrepared =
+  | { kind: "credit_pack"; lease: LeaseHandle; grant: PackTerms | null; paymentIntentId: string; money: PackMoneyReading }
+  | { kind: "noop"; reason: string };
+
+const leaseScope = (paymentIntentId: string) => `credit_pack:${paymentIntentId}`;
+
+async function claimPackLease(paymentIntentId: string): Promise<LeaseHandle | null> {
+  const config = await loadMembershipConfig();
+  return acquireLeaseWithWait(leaseScope(paymentIntentId), config.lease_ttl_seconds, config.lease_waiter_timeout_seconds);
+}
+
+async function releasePackLease(lease: LeaseHandle): Promise<void> {
+  await releaseLease(lease).catch((err) => logger.warn({ err, scope: lease.scope }, "credit pack: lease release failed"));
+}
+
+/** Release the lease a prepared pack write holds. Safe on a no-op. */
+export async function releasePackPrepared(prepared: PackPrepared | { kind: "not_pack" }): Promise<void> {
+  if (prepared.kind === "credit_pack") await releasePackLease(prepared.lease);
+}
+
+/** Whether a retrieved session is one this server created for a pack: it alone writes this metadata. */
+export function isPackSession(session: Pick<Stripe.Checkout.Session, "metadata" | "mode">): boolean {
+  return session.mode === "payment" && session.metadata?.[PACK_SESSION_KEYS.pack] === "true";
+}
+
+/**
+ * Verify a pack session and its payment, check what was paid against the
+ * terms frozen at checkout, and read its refunds and disputes, under the
+ * purchase's lease. Used by the confirm route and `checkout.session.completed`
+ * alike, so both reach the same grant, which its ref makes happen once.
+ */
+export async function preparePackGrant(stripe: StripeApi, sessionId: string, opts: { expectedUserId?: string } = {}): Promise<PackPrepared> {
+  const verified = await verifyOneTimeMembershipPurchase(sessionId, makeVerificationDeps(stripe), opts);
+  if (!verified.ok) {
+    logger.warn({ sessionId, code: verified.code, detail: verified.detail }, "credit pack: purchase not verified");
+    return { kind: "noop", reason: verified.code };
+  }
+  const meta = verified.session.metadata ?? {};
+  if (!isPackSession(verified.session) || verified.isMembershipProduct) return { kind: "noop", reason: "not_credit_pack" };
+  const credits = Number(meta[PACK_SESSION_KEYS.credits]);
+  const amountCents = Number(meta[PACK_SESSION_KEYS.amount]);
+  const priceId = meta[PACK_SESSION_KEYS.price] ?? "";
+  // What was paid must be exactly the snapshot: one line, the snapshotted price, quantity one, its amount.
+  const [line, ...more] = verified.lineItems;
+  const paidOk = Number.isInteger(credits) && credits >= 1 && credits <= MAX_PACK_CREDITS
+    && Number.isInteger(amountCents) && amountCents > 0
+    && line != null && more.length === 0
+    && line.price?.id === priceId && (line.quantity ?? 0) === 1
+    && verified.amount === amountCents;
+  if (!paidOk) {
+    logger.error({ sessionId, paymentIntentId: verified.providerRef }, "credit pack: what was paid does not match the terms frozen at checkout — nothing granted");
+    return { kind: "noop", reason: "terms_mismatch" };
+  }
+  const lease = await claimPackLease(verified.providerRef);
+  if (!lease) return { kind: "noop", reason: "source_busy" };
+  const money = await readMoney(stripe, verified.providerRef);
+  if (!money) { await releasePackLease(lease); return { kind: "noop", reason: "incomplete_enumeration" }; }
+  return {
+    kind: "credit_pack", lease, paymentIntentId: verified.providerRef, money,
+    grant: {
+      userId: verified.userId, paymentIntentId: verified.providerRef, sessionId, priceId,
+      credits, amountCents, currency: verified.currency, livemode: verified.livemode,
+    },
+  };
+}
+
+/**
+ * What a refund or dispute event for this PaymentIntent means for a pack:
+ * `not_pack` (another purchase; the caller carries on as before), a prepared
+ * reconciliation, or a retryable no-op when the PaymentIntent is a pack's whose
+ * grant has not landed yet (the grant reads its refunds and disputes too, and
+ * a redelivery finds it).
+ */
+export async function preparePackReconcile(stripe: StripeApi, paymentIntentId: string): Promise<PackPrepared | { kind: "not_pack" }> {
+  const [purchase] = await db.select({ id: creditPurchasesTable.id }).from(creditPurchasesTable)
+    .where(eq(creditPurchasesTable.providerRef, paymentIntentId)).limit(1);
+  if (!purchase) {
+    let pi: Stripe.PaymentIntent;
+    try {
+      pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+    } catch (err) {
+      logger.warn({ err, paymentIntentId }, "credit pack: payment intent could not be retrieved");
+      return { kind: "noop", reason: "retrieval_failed" };
+    }
+    if (pi.metadata?.[PACK_SESSION_KEYS.pack] !== "true") return { kind: "not_pack" };
+    return { kind: "noop", reason: "source_unknown" };
+  }
+  const lease = await claimPackLease(paymentIntentId);
+  if (!lease) return { kind: "noop", reason: "source_busy" };
+  const money = await readMoney(stripe, paymentIntentId);
+  if (!money) { await releasePackLease(lease); return { kind: "noop", reason: "incomplete_enumeration" }; }
+  return { kind: "credit_pack", lease, grant: null, paymentIntentId, money };
+}
+
+export interface PackApplied {
+  applied: boolean;
+  userId: string | null;
+  granted: boolean;
+  /** Credits moved by the reconciliation: positive taken back, negative given back. */
+  reconciled: number;
+}
+
+/**
+ * The prepared writes, in the caller's transaction: the fence, the account
+ * lock, the grant (once, by its ref), the purchase row, the reconciliation to
+ * what Stripe reports, and settling any deficit. No network.
+ */
+export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<PackApplied> {
+  if (prepared.kind !== "credit_pack") return { applied: false, userId: null, granted: false, reconciled: 0 };
+  await assertFenceHeld(tx as Parameters<typeof assertFenceHeld>[0], prepared.lease);
+  let granted = false;
+  if (prepared.grant) {
+    const g = prepared.grant;
+    await lockAccountForSpend(g.userId, tx);
+    const inserted = await tx.insert(creditLedgerTable)
+      .values({ userId: g.userId, kind: "pack_grant", credits: g.credits, ref: g.paymentIntentId })
+      .onConflictDoNothing().returning({ id: creditLedgerTable.id });
+    granted = inserted.length > 0;
+    const [lot] = await tx.select({ id: creditLedgerTable.id, userId: creditLedgerTable.userId }).from(creditLedgerTable)
+      .where(and(eq(creditLedgerTable.kind, "pack_grant"), eq(creditLedgerTable.ref, g.paymentIntentId))).limit(1);
+    if (!lot || lot.userId !== g.userId) throw new Error(`credit pack ${g.paymentIntentId}: its grant belongs to another account`);
+    await tx.insert(creditPurchasesTable).values({
+      userId: g.userId, kind: "pack", providerRef: g.paymentIntentId, checkoutSessionId: g.sessionId, priceId: g.priceId,
+      credits: g.credits, amountCents: g.amountCents, currency: g.currency, livemode: g.livemode, lotId: lot.id,
+    }).onConflictDoNothing();
+  }
+  const [purchase] = await tx.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, prepared.paymentIntentId)).limit(1);
+  if (!purchase) return { applied: granted, userId: prepared.grant?.userId ?? null, granted, reconciled: 0 };
+  await lockAccountForSpend(purchase.userId, tx);
+  const target = takebackFor(purchase, prepared.money.refundedCents + prepared.money.disputedCents);
+  const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target }, tx);
+  if (granted && reconciled === 0) await settleDeficits(purchase.userId, tx);
+  await tx.update(creditPurchasesTable).set({
+    refundedCents: prepared.money.refundedCents, disputedCents: prepared.money.disputedCents,
+    disputeOpen: prepared.money.disputeOpen, reconciledAt: new Date(),
+  }).where(eq(creditPurchasesTable.id, purchase.id));
+  return { applied: granted || reconciled !== 0, userId: purchase.userId, granted, reconciled };
+}
