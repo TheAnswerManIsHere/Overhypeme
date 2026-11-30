@@ -11,8 +11,10 @@
  * with the same. Live memes return 200 with the meme's own image as the
  * card.
  *
- * Cache-Control is set to 1h public — the response is deterministic for a
- * given slug at a given moment, and Cloudflare caches it at the edge.
+ * Cache-Control is CACHE.OG_SHELL, 1h public — the response is deterministic
+ * for a given slug at a given moment — set through setPublicCache so the
+ * public intent survives Google's front end for the worker (Issue #596); an
+ * owner-only meme's shell is setNoStore.
  */
 import { escapeHtml } from "../lib/htmlEscape";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -24,6 +26,7 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { canViewMeme } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
+import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
 
 const router: IRouter = Router();
 
@@ -125,7 +128,7 @@ function absolutize(url: string, base: string): string {
 
 router.get("/og/m/:slug", async (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
+  setPublicCache(res, CACHE.OG_SHELL);
 
   const slugParam = req.params["slug"];
   const slug = (typeof slugParam === "string" ? slugParam : "").trim();
@@ -176,7 +179,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   // deleted (no existence disclosure). no-store so a later visibility change
   // isn't masked by a stale edge cache and the worker can't publicly cache it.
   if (!canViewMeme(meme, req)) {
-    res.setHeader("Cache-Control", "no-store");
+    setNoStore(res);
     res.status(404).send(renderOgShell({
       title: `Not found · ${SITE_NAME}`,
       description: SITE_TAGLINE,
@@ -274,7 +277,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   const canonicalUrl = `${baseUrl}/o/${slug}`;
   const access = await overhypeForRequest(slug, req);
   if (access.status !== "viewable" || !access.overhype.isPublic) {
-    res.setHeader("Cache-Control", "no-store");
+    setNoStore(res);
     res.status(404).send(renderOgShell({
       title: `Not found · ${SITE_NAME}`, description: SITE_TAGLINE,
       imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
@@ -283,7 +286,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     return;
   }
   const o = access.overhype;
-  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
+  setPublicCache(res, CACHE.OG_SHELL);
   const dims = aspectRatioToDims(o.shape);
   const factLine = firstLine(o.factText, 110);
   const name = o.drawnAs?.name ?? o.ownerName;

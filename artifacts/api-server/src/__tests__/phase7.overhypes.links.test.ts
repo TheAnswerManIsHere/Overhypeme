@@ -115,6 +115,7 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
       const image = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}/image`);
       assert.equal(image.status, 200);
       assert.match(String(image.headers["cache-control"]), /public/);
+      assert.match(String(image.headers["x-origin-cache-control"]), /^public\b/, "public intent declared (Issue #596)");
     }
     const mine = await request(as(owner)(overhypesRouter)).get(`/api/overhypes/${o.slug}`);
     assert.equal(mine.body.isOwner, true);
@@ -123,6 +124,7 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
 
     const card = await request(as(null)(ogRouter)).get(`/api/og/o/${o.slug}?noredirect=1`);
     assert.equal(card.status, 200);
+    assert.equal(card.headers["x-origin-cache-control"], "public, max-age=3600, s-maxage=3600");
     assert.match(card.text, /Rex, Overhyped/);
     assert.match(card.text, new RegExp(`/api/overhypes/${o.slug}/image`));
 
@@ -141,6 +143,7 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
       const image = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}/image`);
       assert.equal(image.status, 200);
       assert.match(String(image.headers["cache-control"]), /no-store/, "a private image is never cached");
+      assert.equal(image.headers["x-origin-cache-control"], undefined, "no public intent on a private image");
     }
     for (const who of [null, stranger]) {
       const page = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}`);
@@ -150,6 +153,7 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
     }
     const card = await request(as(null)(ogRouter)).get(`/api/og/o/${o.slug}?noredirect=1`);
     assert.equal(card.status, 404);
+    assert.equal(card.headers["x-origin-cache-control"], undefined, "no public intent on a private card");
     assert.doesNotMatch(card.text, /Rex/);
     __resetShareCopyRateLimitForTests();
     assert.equal((await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/o/${o.slug}/copy_link`)).status, 404);
