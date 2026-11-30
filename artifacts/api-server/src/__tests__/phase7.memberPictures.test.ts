@@ -741,14 +741,41 @@ describe("Phase 7 inc 2: the member's routes", () => {
     assert.equal((await request(app(null)).get(`/api/facts/${one.factId}/picture-options`)).status, 401);
   });
 
-  it("an offered gag's approved example is served; one no longer offered is not", async () => {
+  it("an offered gag's approved example is served to anyone, publicly cached; one no longer offered is not", async () => {
     const userId = await newMember(1);
     const { factId, gagIds } = await liveFact();
     const examples = await giveExampleSet(factId, gagIds[0]!, {}, "approved");
     await db.update(imagePromptAttemptsTable).set({ generatedImageObjectPath: await photos.seed(null) }).where(eq(imagePromptAttemptsTable.id, examples.male));
-    assert.equal((await request(app(userId)).get(`/api/member-pictures/examples/${examples.male}/image`)).status, 200);
+    const url = `/api/member-pictures/examples/${examples.male}/image`;
+    assert.equal((await request(app(userId)).get(url)).status, 200);
+    // Launch Phase 7, increment 3: a signed-out visitor sees it too, from a public, cacheable response.
+    const anon = await request(app(null)).get(url);
+    assert.equal(anon.status, 200);
+    assert.equal(anon.headers["cache-control"], "public, max-age=300, s-maxage=300");
+    assert.equal(anon.headers["x-origin-cache-control"], "public, max-age=300, s-maxage=300");
     await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, factId));
-    assert.equal((await request(app(userId)).get(`/api/member-pictures/examples/${examples.male}/image`)).status, 404);
+    const gone = await request(app(null)).get(url);
+    assert.equal(gone.status, 404);
+    assert.equal(gone.headers["cache-control"], "no-store");
+    assert.equal(gone.headers["x-origin-cache-control"], undefined);
+  });
+
+  it("the public example route refuses a draft example and a removed gag's example", async () => {
+    const { factId, gagIds } = await liveFact(["{NAME} one.", "{NAME} two."]);
+    const approved = await giveExampleSet(factId, gagIds[0]!, {}, "approved");
+    await db.update(factGagsTable).set({ pendingContent: withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} two, redrawn." }) as never }).where(eq(factGagsTable.id, gagIds[1]!));
+    const draft = await giveExampleSet(factId, gagIds[1]!, {}, "pending");
+    const removed = await giveExampleSet(factId, gagIds[1]!, {}, "approved");
+    for (const id of [approved.male, draft.male, removed.male]) {
+      await db.update(imagePromptAttemptsTable).set({ generatedImageObjectPath: await photos.seed(null) }).where(eq(imagePromptAttemptsTable.id, id));
+    }
+    const get = (id: number) => request(app(null)).get(`/api/member-pictures/examples/${id}/image`);
+    assert.equal((await get(approved.male)).status, 200);
+    assert.equal((await get(removed.male)).status, 200, "the second gag's approved example is offered before its removal");
+    assert.equal((await get(draft.male)).status, 404, "a draft example is never public");
+    await db.update(factGagsTable).set({ removedAt: new Date() }).where(eq(factGagsTable.id, gagIds[1]!));
+    assert.equal((await get(removed.male)).status, 404, "a removed gag's example is never public");
+    assert.equal((await get(approved.male)).status, 200);
   });
 
   it("the command answers 202 then 200 for the same id, refuses in words, and a failed picture says its credit was returned", async () => {

@@ -13,9 +13,11 @@ export interface FriendPhoto {
 interface Props {
   photo: FriendPhoto | null;
   onUploaded: (photo: FriendPhoto | null) => void;
+  /** A new photo was chosen and its upload starts: the previous photo, and its check, are no longer the ones shown (#1393). */
+  onUploadStart?: () => void;
 }
 
-export function FriendPhotoUpload({ photo, onUploaded }: Props) {
+export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +27,7 @@ export function FriendPhotoUpload({ photo, onUploaded }: Props) {
     if (!file) return;
     setBusy(true);
     setError(null);
+    onUploadStart?.();
     try {
       const res = await uploadUserImage(file, { kind: "meme", purpose: "friend" });
       onUploaded({ objectPath: res.objectPath, previewUrl: URL.createObjectURL(file) });

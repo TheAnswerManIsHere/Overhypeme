@@ -167,6 +167,56 @@ describe("the Overhype page", () => {
     expect(confirm().hasAttribute("disabled")).toBe(true);
   });
 
+  it("#1393: starting a new upload of your photo clears the old photo's unusable message at once", async () => {
+    checks = { "/objects/uploads/me.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
+    stub();
+    const answered = globalThis.fetch;
+    // The new photo's upload never answers, so the test sees the screen while it is in flight.
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (url === "/api/storage/upload-meme" ? new Promise(() => undefined) : answered(url, init))));
+    renderFlow();
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+    fireEvent.click(screen.getByText("Upload new"));
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(["x"], "new.jpg", { type: "image/jpeg" })] } });
+    await screen.findByText("Uploading…", {}, S);
+    expect(screen.queryAllByText("This photo cannot be used: no face."), "the old photo's verdict is gone while the new one uploads").toHaveLength(0);
+    expect(screen.getByTestId("ai-picture-photo-check").textContent).toBe("");
+  });
+
+  it("#1393: once the new photo has uploaded, its own stored check decides what shows", async () => {
+    checks = {
+      "/objects/uploads/me.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." },
+      "/objects/uploads/new.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: too dark." },
+    };
+    stub();
+    const answered = globalThis.fetch;
+    // The upload's body is the photo's bytes, which the JSON stub cannot read, so it is answered here.
+    const stored = { objectPath: "/objects/uploads/new.jpg", width: 800, height: 800, isLowRes: false, fileSizeBytes: 1 };
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (url === "/api/storage/upload-meme" ? Promise.resolve(new Response(JSON.stringify(stored))) : answered(url, init))));
+    renderFlow();
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+    fireEvent.click(screen.getByText("Upload new"));
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, { target: { files: [new File(["x"], "new.jpg", { type: "image/jpeg" })] } });
+    await screen.findAllByText("This photo cannot be used: too dark.", {}, S);
+    expect(screen.queryAllByText("This photo cannot be used: no face.")).toHaveLength(0);
+    expect(calls.some((c) => c.method === "GET" && c.url.includes(encodeURIComponent("/objects/uploads/new.jpg")))).toBe(true);
+  });
+
+  it("#1393: starting a new upload of their photo clears the previous photo's unusable message at once", async () => {
+    checks = { "/objects/uploads/friend.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
+    stub();
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    uploadFriendPhoto();
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+    uploadUserImage.mockImplementationOnce(() => new Promise(() => undefined));
+    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["y"], "g.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(screen.getByTestId("ai-picture-friend-upload").textContent).toBe("Uploading…"), S);
+    expect(screen.queryAllByText("This photo cannot be used: no face."), "the old photo's verdict is gone while the new one uploads").toHaveLength(0);
+  });
+
   it("one gag: no interpretations to choose from; several: Fact Visual Interpretations, each with its male example only", async () => {
     stub();
     renderFlow();
