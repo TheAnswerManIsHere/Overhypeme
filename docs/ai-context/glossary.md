@@ -461,12 +461,7 @@ Past waivers stay readable on their reviews
 
 ### Send back to review
 
-Returning an already-live fact to moderation for a fresh classification pass —
-also called a **refresh**. The fact **stays fully live** the whole time,
-manual overrides and the authored Visual Concept carry forward, and only the
-AI baseline is regenerated. Sending back only *starts* the cycle; a human
-still clears both remaining gates before anything is promoted. Declining a
-refresh is never a fact rejection.
+**Retired** (Issue #1018, increment 1.2a removed refresh reviews; a live fact is changed by editing its draft and choosing Publish changes ([decision](./decisions.md#2026-11-21--a-facts-gags-are-two-sets-published-and-draft-and-only-a-publish-changes-what-members-get))). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Resubmit for Moderation
@@ -526,61 +521,49 @@ The narrower classification sitting under an [archetype](#archetype) — a secon
 level of "how the joke works," not a topic tag.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
+### Taxonomy run
+
+One classifier call on a fact, recorded in `fact_taxonomy_runs` whatever its
+outcome: `ok` (its output became the fact's taxonomy), `failed`, or
+`discarded` (the fact changed while the call ran). A run starts at
+[provisional approval](#provisional-approval) or on an admin's **Re-run**,
+and replaces the taxonomy whole. The fact sheet's *Reading and taxonomy* tab
+shows the taxonomy read-only, with the run history.
+→ [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
+
 ### Enrichment override
 
-`enrichmentAiDerived` is the immutable AI baseline; `enrichmentOverrides` are
-path-keyed manual edits; `enrichment` is the merged effective blob runtime
-reads. **Human overrides survive re-enrichment** — the single most important
-invariant in this area.
+**Retired** (Issue #1018, increment 2.1a; columns dropped by migration 0161. The taxonomy is read-only AI output now, with no manual edits to survive a run). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Taxonomy Health
 
-The admin surface where enrichment quality is monitored and repaired
-(`evaluateFactTaxonomyHealth`, a pure function): flags missing/invalid/low-
-confidence/stale/projection-mismatch facts and recommends re-enrich vs
-repair-projections. Every active fact rolls up into overlapping cards — one
-fact can appear under several at once. Also the reference implementation for
-[two-altitude](#two-altitudes) async status.
-→ [taxonomy-and-enrichment](./taxonomy-and-enrichment.md), [async-ui-status](./async-ui-status.md)
+**Retired** (increment 2.1a. The page, its cards and routes are gone; a fact's taxonomy is read on its fact sheet. The reference implementation of [two-altitude](#two-altitudes) async status is now the one [overlay-declarations](./overlay-declarations.md#the-reference-implementation-for-async-status) names). Kept so older links resolve.
+→ [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Re-enrich
 
-A direct, real model call that regenerates a fact's AI classification in place.
-Clears [stale enrichment version](#stale-enrichment-version) but **cannot**
-clear [stale for reprocess](#stale-for-reprocess) — only a moderated refresh
-re-stamps a [processing signature](#processing-signature).
+**Retired** (replaced by the fact sheet's **Re-run**, a [taxonomy run](#taxonomy-run)). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Repair projections
 
-Re-deriving the promoted columns (archetype, subtype, fit, suitability) from
-what's actually stored in the enrichment JSON. Instant, no model call, and safe
-to run repeatedly.
+**Retired** (increment 2.1a; migration 0160 dropped the [promoted columns](#promoted-columns) it repaired). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Promoted columns
 
-The handful of enrichment values copied out of the enrichment JSON onto the
-fact's own columns (archetype, subtype, fit, suitability) so they can be
-queried and filtered directly. Being a *copy* is what lets them drift — which
-is exactly what [projection mismatch](#projection-mismatch) detects and
-[repair projections](#repair-projections) fixes.
+**Retired** (migration 0160. A reader takes a field from `facts.enrichment`, so no copy can drift). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Projection mismatch
 
-The Taxonomy Health dimension where a fact's [promoted
-columns](#promoted-columns) have drifted from the enrichment JSON they're
-supposed to mirror. Fixed by [repair projections](#repair-projections).
+**Retired** (with the [promoted columns](#promoted-columns)). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Needs admin review
 
-The Taxonomy Health category for anything wanting a person's judgment rather
-than a re-run — a questionable content fit, low AI confidence, a cultural
-reference needing research. Several narrower cards break it down, but they all
-mean the same thing: **re-running the model won't settle this.**
+**Retired** (a Taxonomy Health category, gone with the page). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Adult suitability
@@ -591,61 +574,37 @@ input to filtering and gating, not a moderation verdict on its own.
 
 ### Repeated failure count
 
-The failure streak (`repeatedFailureCount`) on a fact whose recent
-[send-backs](#send-back-to-review) kept failing. Past a threshold the fact
-drops out of [bulk send-back](#bulk-send-back) runs, so one broken fact can't
-eat a bulk run's capacity forever — and the count is shown rather than hidden,
-so an admin can't declare a migration "complete" while a fact sits invisibly
-excluded. Only targeting that fact directly resets it.
+**Retired** (with [bulk send-back](#bulk-send-back)). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Stale enrichment version
 
-The older, narrower staleness lens: a fact classified under an earlier
-`classificationPromptVersion`. Distinct from
-[stale for reprocess](#stale-for-reprocess) — they overlap heavily on legacy
-data but clear differently.
+**Retired** (nothing tracks staleness any more; a version bump re-classifies nothing, and a fact is re-classified only by a Re-run). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Stale for reprocess
 
-A Taxonomy Health dimension: a valid, enriched fact whose
-[processing signature](#processing-signature) is absent or behind current. Its
-only remediation is [send back to review](#send-back-to-review) — a direct
-[re-enrich](#re-enrich) never stamps a signature.
+**Retired** (with the [processing signature](#processing-signature)). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Processing signature
 
-Stamp of the engine/prompt/code revision an enrichment was generated under:
-`{engineRevision, taxonomyVersion, classificationVersion,
-imagePromptGenerationVersion, visualStrategyVersion}`. A fact whose stamp
-differs from the current one is **stale for reprocess**.
+**Retired** (increment 2.1a; columns dropped by migration 0161). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Engine revision
 
-The manual, admin-bumped integer inside a [processing
-signature](#processing-signature) (`admin_config.engine_revision`). Doesn't
-move on its own; an admin bumps it via
-[Mark major update](#mark-major-update) after an engine/LLM swap that no code
-version constant would otherwise capture.
+**Retired** (with the [processing signature](#processing-signature)). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Mark major update
 
-The Taxonomy Health header action that bumps the [engine
-revision](#engine-revision). Corpus-wide by design: every fact processed under
-the old revision immediately reads as stale for reprocess. A real, audited
-action — never a side effect of an unrelated config change.
+**Retired** (with the [engine revision](#engine-revision)). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Bulk send-back
 
-Queuing many [send back to review](#send-back-to-review) refreshes at once from
-the Stale-for-reprocess card, bounded per click. Strictly a faster way to
-*queue* refreshes — never a way to skip the humans reviewing them, and never a
-path to automatic promotion.
+**Retired** (with [send back to review](#send-back-to-review)). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ---

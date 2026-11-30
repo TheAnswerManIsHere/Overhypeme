@@ -289,18 +289,8 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 3
       },
       {
-        "id": "for-the-admin-taxonomy-health",
-        "title": "For the admin (Taxonomy Health)",
-        "depth": 3
-      },
-      {
-        "id": "refreshing-a-fact-the-send-back-to-review-cycle",
-        "title": "Refreshing a fact (the \"send back to review\" cycle)",
-        "depth": 3
-      },
-      {
-        "id": "staleness-has-two-different-meanings",
-        "title": "Staleness has two different meanings",
+        "id": "for-the-admin-the-fact-sheets-reading-and-taxonomy-tab",
+        "title": "For the admin (the fact sheet's Reading and taxonomy tab)",
         "depth": 3
       },
       {
