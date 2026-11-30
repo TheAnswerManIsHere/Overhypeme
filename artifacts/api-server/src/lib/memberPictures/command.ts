@@ -233,11 +233,14 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   const [member] = await db.select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns })
     .from(usersTable).where(eq(usersTable.id, cmd.userId)).limit(1);
 
-  const { referenceImageUrl, analysis, subject: photoSubject } = await checkMemberPhoto(cmd.userId, cmd.uploadKey, { friend, tracked: storedSomeone });
-  // A stored photo's tracked engine copy is recorded with the attempt; until
-  // then, every way out of this request deletes it (the 3-day expiry backs that up).
-  let referenceRecorded = !storedSomeone;
+  // A stored photo's tracked engine copy is made here, before anything that
+  // can refuse, and recorded with the attempt; until then every way out of
+  // this request, the photo check included, deletes it (the 3-day expiry
+  // backs that up; PR #1377, round 1).
+  const trackedCopy = storedSomeone ? await prepareReference(() => uploadMemberReference(cmd.uploadKey, FRIEND_REFERENCE_UPLOAD_LIFECYCLE), cmd.userId) : null;
+  let referenceRecorded = !trackedCopy;
   try {
+    const { referenceImageUrl, analysis, subject: photoSubject } = await checkMemberPhoto(cmd.userId, cmd.uploadKey, { friend, ...(trackedCopy ? { referenceImageUrl: trackedCopy } : {}) });
     if (someone) {
       // The confirmation must be the one for what the photo shows (Q33): a person's
       // permission and age, or a pet owner's permission.
@@ -322,8 +325,8 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       throw err;
     }
   } finally {
-    if (!referenceRecorded) {
-      await deleteVendorFile(referenceImageUrl).catch((err) => logger.warn({ err }, "[memberPictures] an unrecorded engine copy could not be deleted; it expires on its own"));
+    if (!referenceRecorded && trackedCopy) {
+      await deleteVendorFile(trackedCopy).catch((err) => logger.warn({ err }, "[memberPictures] an unrecorded engine copy could not be deleted; it expires on its own"));
     }
   }
 }
@@ -347,11 +350,12 @@ export type MemberPhotoSubject = "person" | "pet";
  * never a verdict on the photo.
  */
 /**
- * `friend`: a friend's photo, with its one recorded engine copy. `tracked`: a
- * stored photo drawn as Someone Else, whose engine copy is made on the
- * friend's-photo lifetime and recorded on the attempt (PLAN_OVERHYPE_WHO_2.md).
+ * `friend`: a friend's photo, with its one recorded engine copy.
+ * `referenceImageUrl`: an engine copy the caller already made and owns the
+ * cleanup of (a stored photo drawn as Someone Else, PLAN_OVERHYPE_WHO_2.md);
+ * none is made here then.
  */
-export interface MemberPhotoOpts { friend?: boolean; tracked?: boolean }
+export interface MemberPhotoOpts { friend?: boolean; referenceImageUrl?: string }
 
 export async function checkMemberPhoto(userId: string, uploadKey: string, opts: MemberPhotoOpts = {}): Promise<{
   subject: MemberPhotoSubject;
@@ -373,6 +377,17 @@ export async function checkMemberPhoto(userId: string, uploadKey: string, opts: 
  * budget gate. Shared by the live check above and the upload-time check job
  * (lib/memberPictures/photoCheckJob.ts).
  */
+/** An engine copy of the member's photo, or the refusal a member reads when it cannot be made. */
+async function prepareReference(make: () => Promise<string>, userId: string): Promise<string> {
+  try {
+    return await make();
+  } catch (err) {
+    if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
+    logger.warn({ err, userId }, "[memberPictures] the photo could not be prepared for drawing");
+    throw new MemberPictureError("temporarily_unavailable", "Your photo could not be prepared right now. Try again shortly.", 503);
+  }
+}
+
 export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts: MemberPhotoOpts = {}): Promise<{
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
@@ -380,16 +395,8 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   // The member's photo, at the size the engines are priced for, where the
   // photo check and the engine can fetch it. A friend's photo has one tracked
   // copy on its own short lifetime, and none once it closes (plan PLAN_OVERHYPE_WHO.md, C3).
-  let referenceImageUrl: string;
-  try {
-    referenceImageUrl = opts.friend ? await friendReferenceUrl(uploadKey, userId)
-      : opts.tracked ? await uploadMemberReference(uploadKey, FRIEND_REFERENCE_UPLOAD_LIFECYCLE)
-      : await uploadMemberReference(uploadKey);
-  } catch (err) {
-    if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
-    logger.warn({ err, userId }, "[memberPictures] the photo could not be prepared for drawing");
-    throw new MemberPictureError("temporarily_unavailable", "Your photo could not be prepared right now. Try again shortly.", 503);
-  }
+  const referenceImageUrl = opts.referenceImageUrl
+    ?? await prepareReference(() => (opts.friend ? friendReferenceUrl(uploadKey, userId) : uploadMemberReference(uploadKey)), userId);
   let analysis: SourceImageAnalysis;
   try {
     await gateMemberCall(userId, PHOTO_CHECK_ENDPOINT);

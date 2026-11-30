@@ -62,6 +62,24 @@ describe("useServerPreview", () => {
     expect(result.current.status).toBe("current");
   });
 
+  it("an answer arriving after the builder is gone schedules nothing more, whether a 429 or a failure (PR #1377, round 1)", async () => {
+    for (const late of [
+      () => new Response("<html>slow down</html>", { status: 429, headers: { "Retry-After": "3" } }),
+      () => new Response("nope", { status: 500 }),
+    ]) {
+      sent = [];
+      let release: (r: Response) => void = () => {};
+      answer = () => new Promise<Response>((r) => { release = r; });
+      const { unmount } = renderHook(() => useServerPreview({ x: 1 }));
+      await flush(500);
+      expect(sent).toHaveLength(1);
+      unmount();
+      await act(async () => { release(late()); });
+      await flush(60_000);
+      expect(sent).toHaveLength(1);
+    }
+  });
+
   it("does nothing for a photo meme", async () => {
     const { result } = renderHook(() => useServerPreview(null));
     await flush(5_000);

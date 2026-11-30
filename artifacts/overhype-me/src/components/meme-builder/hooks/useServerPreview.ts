@@ -84,6 +84,10 @@ export function useServerPreview(body: Record<string, unknown> | null): ServerPr
   }, [key]);
 
   useEffect(() => () => {
+    // Leaving the screen ends the preview: an answer still in flight finds no
+    // composition to retry or resend (PR #1377, round 1). A remount's `[key]`
+    // effect sets it again.
+    latest.current = null;
     if (timer.current) clearTimeout(timer.current);
     setUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
   }, []);

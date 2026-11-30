@@ -271,6 +271,9 @@ export async function createMemeRecord(
     isPublic,
     name: effectiveName,
     pronouns: effectivePronouns,
+    // The watermark choice changes the file, so it changes which meme this is
+    // (PR #1377, round 1); omitted and true are the same meme.
+    watermark: input.watermark !== false,
   });
   const idemHit = idempotencyMap.get(idemKey);
   if (idemHit && idemHit.expiresAt > now) {

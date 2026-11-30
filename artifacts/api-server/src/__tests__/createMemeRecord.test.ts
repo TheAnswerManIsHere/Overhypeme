@@ -162,6 +162,24 @@ describe("createMemeRecord (photos in the local storage double)", () => {
       const second = await createMemeRecord(input);
       assert.equal(second.memeId, first.memeId);
       assert.equal(second.idempotent, true);
+      const sameEffective = await createMemeRecord({ ...input, watermark: true });
+      assert.equal(sameEffective.memeId, first.memeId, "an explicit tick is the same meme as none");
+    });
+
+    it("idempotency: a save differing only in the watermark choice is a new meme (PR #1377, round 1)", async () => {
+      const userId = await createTestUser();
+      const factId = await insertFact();
+      const input = {
+        userId,
+        factId,
+        imageSource: { type: "upload" as const, uploadKey: await ownUpload(userId, `/objects/uploads/t_cmr_wm_${userId}.jpg`) },
+        aspectRatio: "square" as const,
+        decisions: ALLOW_ALL,
+      };
+      const marked = await createMemeRecord(input);
+      const unmarked = await createMemeRecord({ ...input, watermark: false });
+      assert.notEqual(unmarked.memeId, marked.memeId);
+      assert.notEqual(unmarked.idempotent, true);
     });
   });
 });

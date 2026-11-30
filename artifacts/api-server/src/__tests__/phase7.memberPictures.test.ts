@@ -985,6 +985,30 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     assert.ok((await attempt(attemptId)).memberReferenceCleanedAt, "a failed attempt's copy is deleted on the retry");
   });
 
+  it("a stored photo's copy is deleted when the photo check itself refuses; a Me request and a friend's photo delete nothing (PR #1377, round 1)", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    const unusable = async () => ({ ...PERSON, hasUsableHumanFace: false, hasUsableSubject: false, subjectCount: 0, suggestedRenderMode: "t2i_fallback", warnings: ["no face"] }) as never;
+    const failing = async () => { throw new Error("vision down"); };
+    for (const [tier3, code] of [[unusable, "photo_unusable"], [failing, "photo_check_failed"]] as const) {
+      __setTier3ForTest(tier3);
+      vendorDeletes = [];
+      const made = lifecycles.length;
+      await assert.rejects(requestMemberPicture(await command(userId, factId, { subject: someone() })),
+        (e: unknown) => e instanceof MemberPictureError && e.code === code);
+      assert.equal(lifecycles.length, made + 1, `${code}: one tracked copy was made`);
+      assert.equal(vendorDeletes.length, 1, `${code}: and deleted at once`);
+      vendorDeletes = [];
+      await assert.rejects(requestMemberPicture(await command(userId, factId)), (e: unknown) => e instanceof MemberPictureError && e.code === code);
+      await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone() })),
+        (e: unknown) => e instanceof MemberPictureError && e.code === code);
+      assert.deepEqual(vendorDeletes, [], `${code}: a Me request's and a friend's recorded copy are never deleted`);
+    }
+    assert.equal(await creditBalance(userId), 1, "nothing spent");
+    const [none] = await db.select({ n: sql<number>`count(*)::int` }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.userId, userId));
+    assert.equal(none!.n, 0, "no attempt row");
+  });
+
   it("a friend's photo is refused everywhere else: a Me request, the upload check behind memes, and a profile photo", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
