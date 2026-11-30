@@ -13,8 +13,9 @@
  *     repayments it received go back to the lots that paid them, newest first (`deficit_settle_return`,
  *     `deficit_repay_return`), so the member is back to the full later grant.
  */
-import { and, asc, eq, inArray, isNull, like, sql } from "drizzle-orm";
-import { creditLedgerTable, CREDIT_LOT_KINDS } from "@workspace/db";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { creditLedgerTable } from "@workspace/db";
+import { lotsWithRemaining } from "./ledger";
 import type { Executor } from "../visualConceptOwner";
 
 /** One rounding rule, on the cumulative amount returned (plan §1): two half refunds equal one whole. */
@@ -28,15 +29,6 @@ async function lotRemaining(lotId: number, tx: Executor): Promise<number> {
     remaining: sql<number>`COALESCE(SUM(${creditLedgerTable.credits}), 0)::int`,
   }).from(creditLedgerTable).where(sql`${creditLedgerTable.id} = ${lotId} OR ${creditLedgerTable.lotId} = ${lotId}`);
   return row?.remaining ?? 0;
-}
-
-/** Every lot of the account with its remaining credits, oldest first. */
-async function lotsOf(userId: string, tx: Executor): Promise<Array<{ lotId: number; remaining: number }>> {
-  const drawn = sql<number>`COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = ${creditLedgerTable.id}), 0)::int`;
-  return tx.select({ lotId: creditLedgerTable.id, remaining: sql<number>`(${creditLedgerTable.credits} + ${drawn})::int` })
-    .from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.userId, userId), isNull(creditLedgerTable.lotId), inArray(creditLedgerTable.kind, [...CREDIT_LOT_KINDS])))
-    .orderBy(asc(creditLedgerTable.id));
 }
 
 /** A LIKE pattern for refs `<prefix>#<anything>`, with the prefix's own wildcards escaped (a PaymentIntent id has `_`). */
@@ -69,7 +61,7 @@ export async function takenBack(providerRef: string, lotId: number, tx: Executor
  */
 export async function settleDeficits(userId: string, tx: Executor): Promise<void> {
   for (;;) {
-    const lots = await lotsOf(userId, tx);
+    const lots = await lotsWithRemaining(userId, tx);
     const inDeficit = lots.find((l) => l.remaining < 0);
     if (!inDeficit) return;
     const payers = lots.filter((l) => l.remaining > 0 && l.lotId !== inDeficit.lotId);
@@ -150,13 +142,13 @@ export async function reconcileTakeback(
   return delta;
 }
 
-/** Credits a purchase's lot still holds unspent and unowed (never below zero). */
+/** Credits a purchase's lot still holds unspent and unowed (never below zero): what a refund of it can still take. */
 export async function unspentOfLot(lotId: number, tx: Executor): Promise<number> {
   return Math.max(0, await lotRemaining(lotId, tx));
 }
 
-/** Whether any lot of the account is in deficit (used by tests and the admin view). */
+/** Whether any lot of the account is in deficit. */
 export async function hasDeficit(userId: string, tx: Executor): Promise<boolean> {
-  return (await lotsOf(userId, tx)).some((l) => l.remaining < 0);
+  return (await lotsWithRemaining(userId, tx)).some((l) => l.remaining < 0);
 }
 

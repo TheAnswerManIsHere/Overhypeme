@@ -26,7 +26,7 @@ export const CREDIT_PACK_METADATA_KEY = "overhype_credit_pack";
 /** The product metadata key carrying how many credits one pack grants. */
 export const CREDIT_PACK_CREDITS_KEY = "overhype_credits";
 /** Session and PaymentIntent metadata the checkout route writes: the pack's terms at checkout. */
-export const PACK_SESSION_KEYS = { pack: "overhype_credit_pack", credits: "overhype_credits", price: "overhype_price", amount: "overhype_amount" } as const;
+export const PACK_SESSION_KEYS = { pack: CREDIT_PACK_METADATA_KEY, credits: CREDIT_PACK_CREDITS_KEY, price: "overhype_price", amount: "overhype_amount" } as const;
 
 const MAX_PACK_CREDITS = 10_000;
 
@@ -71,8 +71,10 @@ export function readDisputes(disputes: Stripe.Dispute[]): { disputedCents: numbe
 }
 
 async function readMoney(stripe: StripeApi, paymentIntentId: string): Promise<PackMoneyReading | null> {
-  const refunds = await listAllPages<Stripe.Refund>((p) => stripe.refunds.list({ payment_intent: paymentIntentId, ...p }));
-  const disputes = await listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: paymentIntentId, ...p }));
+  const [refunds, disputes] = await Promise.all([
+    listAllPages<Stripe.Refund>((p) => stripe.refunds.list({ payment_intent: paymentIntentId, ...p })),
+    listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: paymentIntentId, ...p })),
+  ]);
   if (!refunds.complete || !disputes.complete) {
     logger.warn({ paymentIntentId, refunds: refunds.complete || refunds.reason, disputes: disputes.complete || disputes.reason }, "credit pack: refunds or disputes could not be fully listed");
     return null;
@@ -220,7 +222,7 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
   }
   const [purchase] = await tx.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, prepared.paymentIntentId)).limit(1);
   if (!purchase) return { applied: granted, userId: prepared.grant?.userId ?? null, granted, reconciled: 0 };
-  await lockAccountForSpend(purchase.userId, tx);
+  if (!prepared.grant) await lockAccountForSpend(purchase.userId, tx);
   const target = takebackFor(purchase, prepared.money.refundedCents + prepared.money.disputedCents);
   const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target }, tx);
   if (granted && reconciled === 0) await settleDeficits(purchase.userId, tx);

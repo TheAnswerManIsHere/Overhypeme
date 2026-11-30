@@ -38,17 +38,26 @@ export function CreditPacks({ offers }: { offers: CreditPackOffer[] }) {
     if (!returnedSession || !isAuthenticated) return;
     let cancelled = false;
     setConfirming({ state: "confirming" });
-    fetch("/api/stripe/checkout/confirm", {
-      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: returnedSession }),
-    })
-      .then(async (r) => {
-        const body = (await r.json().catch(() => ({}))) as { credits?: number; error?: string };
-        if (cancelled) return;
-        if (r.ok && typeof body.credits === "number") setConfirming({ state: "done", balance: body.credits });
-        else setConfirming({ state: "pending", message: body.error ?? PENDING });
-      })
-      .catch(() => { if (!cancelled) setConfirming({ state: "pending", message: PENDING }); });
+    // A payment Stripe has not settled yet answers 400; ask again a few times before saying the credits will follow.
+    (async () => {
+      let message = PENDING;
+      for (let attempt = 0; attempt < 4 && !cancelled; attempt += 1) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 2000));
+        try {
+          const r = await fetch("/api/stripe/checkout/confirm", {
+            method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId: returnedSession }),
+          });
+          const body = (await r.json().catch(() => ({}))) as { credits?: number; error?: string };
+          if (r.ok && typeof body.credits === "number") { if (!cancelled) setConfirming({ state: "done", balance: body.credits }); return; }
+          message = body.error ?? PENDING;
+          if (r.status !== 400) break;
+        } catch {
+          message = PENDING;
+        }
+      }
+      if (!cancelled) setConfirming({ state: "pending", message });
+    })();
     return () => { cancelled = true; };
   }, [returnedSession, isAuthenticated]);
 

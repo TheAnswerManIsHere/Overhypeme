@@ -2,7 +2,7 @@
  * @purpose An account's credits (launch Phase 7, plan PLAN_PHASE7_IMAGE_OFFERING.md §1): the balance derived from the append-only ledger, its entries, and an admin's adjustment, which draws a debit from the oldest lots first. The one writer of `credit_ledger` in application code (scripts/check-credit-ledger-writer.mjs); the free credit is granted by a database trigger when an account is first verified (migration 0172).
  * @subsystem membership
  */
-import { db, creditLedgerTable, usersTable, type CreditLedgerKind } from "@workspace/db";
+import { db, creditLedgerTable, usersTable, CREDIT_LOT_KINDS, type CreditLedgerKind } from "@workspace/db";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../visualConceptOwner";
 
@@ -57,15 +57,23 @@ export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, 
     .limit(limit);
 }
 
-/** Each lot of an account with credits left, oldest first: its credits plus every row that names it. */
-export async function openLots(userId: string, executor: Executor): Promise<Array<{ lotId: number; remaining: number }>> {
+/**
+ * Every lot of an account, oldest first, with what remains of it: its credits
+ * plus every row that names it. Negative for a lot in deficit after a reversal
+ * (lib/credits/reversals.ts).
+ */
+export async function lotsWithRemaining(userId: string, executor: Executor): Promise<Array<{ lotId: number; remaining: number }>> {
   const drawn = sql<number>`COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = ${creditLedgerTable.id}), 0)::int`;
-  const rows = await executor
+  return executor
     .select({ lotId: creditLedgerTable.id, remaining: sql<number>`(${creditLedgerTable.credits} + ${drawn})::int` })
     .from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.userId, userId), isNull(creditLedgerTable.lotId)))
+    .where(and(eq(creditLedgerTable.userId, userId), isNull(creditLedgerTable.lotId), inArray(creditLedgerTable.kind, [...CREDIT_LOT_KINDS])))
     .orderBy(asc(creditLedgerTable.id));
-  return rows.filter((r) => r.remaining > 0);
+}
+
+/** Each lot of an account with credits left, oldest first. */
+export async function openLots(userId: string, executor: Executor): Promise<Array<{ lotId: number; remaining: number }>> {
+  return (await lotsWithRemaining(userId, executor)).filter((r) => r.remaining > 0);
 }
 
 export class CreditAdjustmentError extends Error {
