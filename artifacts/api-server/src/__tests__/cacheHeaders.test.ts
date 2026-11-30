@@ -102,6 +102,14 @@ describe("setPublicCache", () => {
 });
 
 describe("the origin cache-intent header (Issue #596, Phase One)", () => {
+  it("can only be declared for a public policy (a compile-time check)", () => {
+    const res = makeRes();
+    // @ts-expect-error a private policy is not a PublicCachePolicy
+    setPublicCache(res as unknown as Response, CACHE.PRIVATE_OBJECT);
+    // @ts-expect-error nor is no-store
+    setPublicCache(res as unknown as Response, CACHE.NO_STORE);
+  });
+
   it("is named X-Origin-Cache-Control", () => {
     assert.equal(ORIGIN_CACHE_INTENT_HEADER, "X-Origin-Cache-Control");
   });
@@ -129,13 +137,6 @@ describe("the origin cache-intent header (Issue #596, Phase One)", () => {
     assert.equal(res.headers[ORIGIN_CACHE_INTENT_HEADER], undefined);
   });
 
-  it("is never declared for a private or no-store policy: setPublicCache refuses one", () => {
-    for (const policy of [CACHE.PRIVATE_OBJECT, CACHE.NO_STORE, "public, no-store", "max-age=60"]) {
-      const res = makeRes();
-      assert.throws(() => setPublicCache(res as unknown as Response, policy), /non-public/, policy);
-      assert.equal(res.headers[ORIGIN_CACHE_INTENT_HEADER], undefined, policy);
-    }
-  });
 });
 
 describe("checkConditional", () => {

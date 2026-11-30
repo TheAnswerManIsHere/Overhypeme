@@ -45,15 +45,15 @@ export function setNoStore(res: Response): void {
   res.removeHeader(ORIGIN_CACHE_INTENT_HEADER);
 }
 
+/** The CACHE policies that are public; only these may declare public intent. */
+export type PublicCachePolicy = (typeof CACHE)[Exclude<keyof typeof CACHE, "NO_STORE" | "PRIVATE_OBJECT">];
+
 /**
  * Marks a response publicly cacheable and declares that intent in
- * ORIGIN_CACHE_INTENT_HEADER. Only a `public` policy is accepted: anything
- * else would declare a private response public to the worker.
+ * ORIGIN_CACHE_INTENT_HEADER. Typed to the public CACHE constants, so a
+ * private or no-store policy cannot be declared public.
  */
-export function setPublicCache(res: Response, cacheControl: string, etagSeed?: string): void {
-  if (!/^public\b/.test(cacheControl) || /\b(private|no-store)\b/.test(cacheControl)) {
-    throw new Error(`setPublicCache was given a non-public policy: ${cacheControl}`);
-  }
+export function setPublicCache(res: Response, cacheControl: PublicCachePolicy, etagSeed?: string): void {
   res.setHeader("Cache-Control", cacheControl);
   res.setHeader(ORIGIN_CACHE_INTENT_HEADER, cacheControl);
   if (etagSeed) {

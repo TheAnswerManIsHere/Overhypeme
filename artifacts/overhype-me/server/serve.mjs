@@ -31,7 +31,9 @@
  * index.html above all, stays `private` with no lifetime, so a new build is
  * picked up on the next page load. Google's front end rewrites `public` to
  * `private` on the way out, which keeps shared caches away but does not stop
- * a browser honouring max-age and immutable (measured 2026-08-29).
+ * a browser honouring max-age and immutable (measured 2026-08-29). These
+ * files carry no X-Origin-Cache-Control: edge-caching them is #596's
+ * deferred Phase Three, so the worker treats them as private.
  *
  * Node built-ins only, and no build step: the published run command starts
  * it directly, so it depends on nothing the API's build produces. The

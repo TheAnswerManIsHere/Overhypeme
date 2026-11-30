@@ -257,7 +257,7 @@ place in the request path.
 That is safe, not broken. The fix is the intent header: `setPublicCache()`
 copies the true policy into `X-Origin-Cache-Control`, which the front end
 leaves alone, and `setNoStore()` removes it, so its **absence means private**.
-`setPublicCache()` refuses a policy that is not `public`. Nothing reads the
+`setPublicCache()` accepts only the public `CACHE` constants, checked at compile time. Nothing reads the
 header until the worker is re-keyed to it, fail-closed (Phase Two of #596).
 The web app's own server (`artifacts/overhype-me/server/serve.mjs`) gives
 content-hashed `/assets/*` files a year's immutable browser lifetime and

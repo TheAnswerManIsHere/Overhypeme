@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createServer, get } from "node:http";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHandler, isHashedAsset, IMMUTABLE_CACHE } from "./serve.mjs";
@@ -72,7 +72,17 @@ describe("the published web server", () => {
       expect(res.status, p).toBe(200);
       expect(res.headers.get("cache-control"), p).toBe(IMMUTABLE_CACHE);
     }
-    expect(IMMUTABLE_CACHE).toBe("public, max-age=31536000, immutable");
+  });
+
+  it("uses the same immutable policy as the API's CACHE.STATIC_IMMUTABLE", () => {
+    const api = readFileSync(new URL("../../api-server/src/lib/cacheHeaders.ts", import.meta.url), "utf8");
+    expect(api).toContain(`STATIC_IMMUTABLE: "${IMMUTABLE_CACHE}"`);
+  });
+
+  it("has no unhashed files that could land under /assets/: the app's public/ folder holds no assets/ folder", () => {
+    // Vite copies public/ to the build root unhashed; a public/assets/x-abcdefgh.js
+    // would match the hashed-name test and be cached for a year.
+    expect(existsSync(new URL("../public/assets", import.meta.url))).toBe(false);
   });
 
   it("never gives the page, an unhashed file, or a missing file a lifetime, so a new build shows on the next load", async () => {
