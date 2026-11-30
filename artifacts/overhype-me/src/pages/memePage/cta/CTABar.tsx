@@ -158,11 +158,11 @@ function TierLadderTeasers() {
 /* ─── anon-other ─────────────────────────────────────────────────────────── */
 
 export function CTABarAnonOther({ onSignup }: { onSignup: () => void }) {
-  // A signed-out visitor has no background to build on until launch Phase 7's
-  // free hero renders (stock photos went with Pexels, Phase 4, removal 6), so
-  // the card asks for the sign-up a meme needs rather than promising a preview
-  // with their name. The name-and-pronoun form it replaced is at the tag
-  // `pre-cut/stock-pexels`.
+  // A signed-out visitor has no background to build on (stock photos went with
+  // Pexels, Phase 4, removal 6, and Phase 7 dropped the free hero renders), so
+  // the card asks for the sign-up a meme needs and names what an account gets:
+  // their own photo, and one free Overhype (launch Phase 7, increment 3). The
+  // name-and-pronoun form it replaced is at the tag `pre-cut/stock-pexels`.
   return (
     <div className="space-y-4" data-testid="cta-anon-other">
       <div className="rounded-[16px] bg-card border border-primary/40 p-4 space-y-3">
@@ -170,7 +170,7 @@ export function CTABarAnonOther({ onSignup }: { onSignup: () => void }) {
           Make this meme about you
         </p>
         <p className="text-sm text-muted-foreground leading-snug">
-          Sign up free to put your own photo and name behind this fact.
+          Sign up free to put your own photo and name behind this fact. Your first Overhype is on us.
         </p>
         <PrimaryButton onClick={onSignup} testId="anon-signup-make">
           Sign up free <ArrowRight className="w-4 h-4" />

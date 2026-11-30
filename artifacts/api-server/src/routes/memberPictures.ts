@@ -18,7 +18,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { creditLedgerTable, db, imagePromptAttemptsTable, imageGenerationRequestsTable, userAiImagesTable } from "@workspace/db";
-import { availableGags } from "../lib/gags/resolver";
+import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { creditBalance, openLots } from "../lib/credits/ledger";
 import { returnedPictures } from "../lib/credits/pictures";
 import { MEMBER_PICTURE_IN_PROGRESS } from "../lib/imagePromptAttempts";
@@ -30,7 +30,7 @@ import { showOrdinals, showSeed } from "../lib/memberPictures/show";
 import { liveContent } from "../lib/contentVisibility";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { sendStorageBody } from "../lib/sendStorageBody";
-import { setNoStore } from "../lib/cacheHeaders";
+import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
 
 const router: IRouter = Router();
@@ -227,9 +227,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
       // it with the picture subject's name and pronouns.
       description: g.description,
       examples: {
-        male: g.examples.male != null ? `/api/member-pictures/examples/${g.examples.male}/image` : null,
-        female: g.examples.female != null ? `/api/member-pictures/examples/${g.examples.female}/image` : null,
-        pet: g.examples.pet != null ? `/api/member-pictures/examples/${g.examples.pet}/image` : null,
+        male: g.examples.male != null ? exampleImagePath(g.examples.male) : null,
+        female: g.examples.female != null ? exampleImagePath(g.examples.female) : null,
+        pet: g.examples.pet != null ? exampleImagePath(g.examples.pet) : null,
       },
     })),
     // The picker offers a choice only where there is one (plan §2).
@@ -240,8 +240,13 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
   });
 });
 
+// Public and cacheable (Launch Phase 7, increment 3, "Examples in public"): a
+// signed-out visitor sees each fact's examples on its page. It serves an
+// attempt only while it is an offered gag's approved example, so a draft
+// example, a removed gag's and an inactive fact's are never reachable here;
+// the short cache bounds how long a just-withdrawn one lingers in a browser.
 router.get("/member-pictures/examples/:attemptId/image", async (req: Request, res: Response) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  setNoStore(res);
   const attemptId = idParam.safeParse(req.params["attemptId"]);
   if (!attemptId.success) { res.status(400).json({ error: "Invalid example" }); return; }
   const [attempt] = await db.select({ factId: imagePromptAttemptsTable.factId, path: imagePromptAttemptsTable.generatedImageObjectPath })
@@ -253,7 +258,7 @@ router.get("/member-pictures/examples/:attemptId/image", async (req: Request, re
     const file = await storage.getObjectEntityFile(attempt.path);
     const response = await storage.downloadObject(file, 3600);
     res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
-    res.setHeader("Cache-Control", "private, max-age=3600");
+    setPublicCache(res, CACHE.GAG_EXAMPLE);
     res.status(200);
     await sendStorageBody(res, response.body, { storagePath: attempt.path });
   } catch (err) {
