@@ -25,7 +25,7 @@ something that cannot succeed. Which work that applies to, and why, is in
 [`architecture-map.md`](../ai-context/architecture-map.md#async-jobs-and-queues).
 
 Background work is invisible in the sense that a reader never sees a queue —
-but every **admin** surface that triggers it ([Taxonomy Health](../ai-context/glossary.md#taxonomy-health), moderation
+but every **admin** surface that triggers it (a taxonomy Re-run, moderation
 renders, bulk actions) has to make that work's progress fully visible, because
 an admin is actively watching and deciding what to do next.
 
@@ -148,7 +148,7 @@ queue's items:
   quiet on it.
 - **Per-item altitude** (`GET /api/admin/queue-health/jobs`) — the same drill-down
   every queue gets, not just email. A retry that succeeds clears the job's
-  old error, here and on Taxonomy Health and the Email Queue, so a finished
+  old error, here and on the Email Queue, so a finished
   job never shows a stale failure. A waiting job can still show a message
   without having been tried: when the work it needs is unavailable, the job
   stays waiting and its message gives the reason.

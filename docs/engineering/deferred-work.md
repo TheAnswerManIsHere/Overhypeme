@@ -1,6 +1,6 @@
 # Deferred Engineering Work
 
-Last maintenance pass: 2026-11-20 — the `/maintenance` run updates this line
+Last maintenance pass: 2026-11-30 — the `/maintenance` run updates this line
 every pass (it is the durable window boundary the batched documentation
 harvest reads).
 
@@ -276,6 +276,7 @@ re-gather it when the work is scheduled.
   - **Cost of waiting.** CSP is observe-only until flipped — it reports but
     doesn't block.
   - **Revisit trigger.** UAT confirms zero CSP violations in Report-Only.
+  - **Progress (2026-11-30 `/maintenance`).** Phase 15 has landed half of it: the web app sends its own report-only policy with a report collector (PR #1317), and the API's policy is enforced, with the OAuth popup callback on its own nonce policy (PR #1319). Still open: enforcing the web app's policy once its reports are clean. The trigger has not fired; the entry closes with Phase 15 as placed.
 
 - **HSTS `includeSubDomains` / `preload`.**
   - **CLOSED (David, 2026-10-13).** Measured on the live site: Cloudflare already sends `max-age=63072000; includeSubDomains`, and the API adds a weaker duplicate. Phase 15 makes Cloudflare the single source and drops the API's; whether to join the preload list is decided at Phase 20. The one non-HTTPS-ready host, `www.overhype.me` (it returned a 525), now redirects to the apex with path and query kept (verified 2026-10-13).
@@ -458,7 +459,7 @@ re-gather it when the work is scheduled.
   - **Revisit trigger.** At each `/maintenance` pass, run a sweep, then
     `pnpm audit --prod`. A High or Critical row that the sweep did not clear
     gets individual triage. Rows for a package parked elsewhere in this doc are
-    excluded; today that is sharp and zod. Since #819, `orval` generates
+    excluded; today that is sharp (zod's migration closed its entry on 2026-11-30). Since #819, `orval` generates
     zod-3 output by explicit configuration (`override.zod.version: 3`), so
     an in-range orval bump is an ordinary sweep candidate again: the
     codegen-drift check in CI catches any change in what it generates. So
@@ -480,6 +481,24 @@ re-gather it when the work is scheduled.
     unmergeable. The revisit trigger below is unchanged, so the next pass
     runs the sweep; if #1064 is still unmergeable then, the two-pass trigger
     also fires and that sweep replaces it.
+  - **Fourth pass, 2026-11-30.** `pnpm audit --prod` on `main` (`96c8526`)
+    reports critical 0, high 3, moderate 12, low 1. The three High rows are
+    sharp, which is parked; zod is gone (PR #1309), so no High row needs
+    triage. #1064 closed unmerged on 2026-11-25. Its successor groups have
+    failed the same way: #1311 closed unmerged, and #1314 (`@babel/core`,
+    `fast-copy`) fails every CI job. Its lockfile rewrites the `overrides`
+    block that PR #1308 put on `main`, so it would undo the dev-tooling
+    advisory fixes if it merged. A recreate was requested on #1314
+    (2026-11-30). This is the fourth grouped Dependabot PR to fail on the
+    workspace's overrides (#648, #1064, #1311, #1314): a recurring failure,
+    not a one-off, so it graduates to an issue of its own: #1376 — *Grouped
+    Dependabot PRs can never merge: their lockfile drops the workspace's
+    overrides*.
+    **No in-range sweep was run, for the second pass running**: there is no
+    High row to clear. Two consecutive exceptions mean the rule, not the pass, is wrong: the
+    trigger is recommended to read "a sweep runs when a High or Critical row
+    is not parked", with moderates left to Dependabot. That change is David's
+    to accept, and is in this pass's report.
 
 - **recharts v2 → v3.**
   - **Launch plan placement (on my recommendation, David delegated 2026-10-13): not blocking.** Upgraded with Phase 13's dashboard rebuild, which rewrites the charts anyway, or sooner if a security advisory lands against v2.
@@ -492,7 +511,8 @@ re-gather it when the work is scheduled.
   - **Revisit trigger.** Next time we do meaningful charts work, or a security
     advisory on recharts v2, or the weekly maintenance sweep judges it overdue.
 
-- **zod 3 → 4 (found 2026-11-01 `/maintenance`).**
+- **~~zod 3 → 4 (found 2026-11-01 `/maintenance`).~~ — CLOSED (2026-11-30 `/maintenance`).**
+  - **Closed.** PR #1309 (*Dependencies: zod 3 → 4, clearing the production High advisory*) merged 2026-11-25. `pnpm audit --prod` on `main` (`96c8526`) no longer lists zod: its only High rows are sharp ×3. Kept as history:
   - **What.** `zod` is pinned by the workspace catalog at `^3.25.76`.
     GHSA-mrhx-c7xc-m3w5 (High: *"Zod can exhaust memory while validating
     oversized constrained collections"*) is fixed only in `>=4.6.6`, so no
@@ -581,6 +601,7 @@ re-gather it when the work is scheduled.
   - **Why deferred now.** The fix belongs in `processClaimedJob`, serving all three hooks, beside the finalize hardening above. A handler-only fix is ruled out by PR #994's plan ("never by re-deriving the retry ceiling in the handler"), and putting the write inside the terminal commit widens the reclaim-and-rerun path, which re-submits a paid vendor call each pass (Fable assessor, PR #994 round 1; Astra recommended fixing it in that PR, and the tie-break was the Fable assessor's).
   - **Cost of waiting.** A rare stuck moderation tile: no data lost, no charge on this path today, and a redraw request or a one-row correction clears it. The queue row keeps the failure in `last_error`.
   - **Trigger fired, re-parked (2026-11-20 `/maintenance`).** The queue-finalize hardening above landed (PRs #1009, #1017, #1026) without folding this in: `asyncJobs.ts` still commits the terminal row and then calls `onAbandon`, logging a throw (`asyncJobs.ts:741-750` at `0e91c14`). The cost of waiting is a little lower than when it was filed. Since PR #1046, an abandoned job raises a `job_failed` operational alert after the terminal commit and before `onAbandon` runs, so a hook that throws now leaves its stuck domain row beside an alert. A process that stops between the commit and the alert still leaves the row stale with no alert. One consumer has also changed: enrichment's hook now writes `facts.enrichmentStatus = "failed"` (`enrichmentJobs.ts:284-290`), not the former cycle's `prep_failed`. Re-parked on the three remaining conditions.
+  - **Trigger fired, re-parked again (2026-11-30 `/maintenance`).** Paid member pictures now run on this worker (PR #1300, Launch Phase 7, increment 2), which was the first named condition. That plan did not fix the ordering in `processClaimedJob`: `asyncJobs.ts:736-744` at `96c8526` still commits the terminal row, then calls `onAbandon` and logs a throw. It covered members another way: *"A recovery pass for member pictures runs repeatedly and settles anything failed, abandoned or stranded, so a crash between a job failing and its hook running loses nothing"* (`docs/plans/PLAN_PHASE7_IMAGE_OFFERING.md`, Recovery; the job-resume plan's Q13: 1). So a member's credit is never lost. What remains is the original cost: an admin moderation tile can still stick on "Drawing…". Re-parked on the two remaining conditions: one observed stuck render, or one logged `onAbandon hook threw`.
   - **Revisit trigger.** Whichever comes first: the plan for paid member pictures on this worker; one observed stuck render; or one logged `onAbandon hook threw`. Done when a test fails the domain write at exhaustion and no terminal queue row is left beside an in-flight domain row.
 
 - **~~`TODO(PR3-signature)` — `artifacts/api-server/src/lib/sendBackToReview.ts:151`.~~ — CLOSED (2026-11-20 `/maintenance`).**
@@ -1061,6 +1082,20 @@ re-gather it when the work is scheduled.
     "Phase 18 — Seed → not yet opened". The window keeps growing: 189 PRs
     merged between this pass and the last, of which roughly 150 are product
     features and fixes.
+  - **Checked 2026-11-30 `/maintenance`: not fired, with a partial exception.**
+    #628's checklist still reads "Phase 18 — Seed → not yet opened", and 164
+    more PRs merged in this pass's window. Two docs were rewritten anyway,
+    because they said themselves that they were wrong "until the batched
+    documentation pass" and the rebuild that outdated them (Issue #1018,
+    increments 2.1a–2.1c) is finished: `taxonomy-and-enrichment.md` and
+    Manual chapter 4 (with the retired glossary entries and chapter 12's two
+    mentions). The window's harvest-notes gotchas were also folded into six
+    `.agents/memory/` notes, since they are how-we-work learnings (Type 1),
+    which this deferral does not cover. A third doc carries the same banner,
+    `moderation-workflow.md`, and was left: it covers the four-step
+    moderation surfaces that the launch phases are still changing, which is
+    this deferral's reason, so it waits for the Seed harvest. Everything else stays deferred, and
+    the Seed pass still starts its window on 2026-10-12.
 
 ---
 
