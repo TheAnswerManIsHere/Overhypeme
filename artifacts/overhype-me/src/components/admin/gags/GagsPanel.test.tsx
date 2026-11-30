@@ -525,6 +525,45 @@ describe("GagsPanel", () => {
       expect(within(male).queryByTestId("gag-approve-render")).toBeNull();
     });
 
+    it("#1374: an out-of-date live example says why on the Renders view, in the Gags view's words, apart from the earlier-version note", async () => {
+      const stale = (attemptId: number, o: GagExample["outOfDate"]): GagExample => ({ ...ex(attemptId), outOfDate: o });
+      const facts = view([gag({
+        id: 1, slot: 1, state: "approved_with_change",
+        approvedExamples: {
+          male: stale(1, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: true }),
+          female: stale(2, { olderEngine: null, olderPrompt: true, replacementApproved: false }),
+          pet: ex(3),
+        },
+        pendingContent: scene("{NAME} lifts the sun."),
+        // The draft's male pick is current and carries no line, even if the server were to send one.
+        pendingExamples: { male: stale(7, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false }), female: null, pet: null },
+        // Female's working render is its live example; its gag has since changed too.
+        renders: { male: working(7), female: card("i2i_female_default", { latestAttemptId: 2, stale: true }), pet: null },
+      })]);
+      stubFetch(facts);
+      const gags = render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
+      await screen.findAllByTestId("gag-example");
+      const gagsLines = screen.getAllByTestId("gag-example-out-of-date").map((l) => [l.getAttribute("data-kind"), l.textContent]);
+      gags.unmount();
+
+      render(<GagsPanel factId={5} reviewId={null} rendersEnabled subjectNames={[]} />);
+      const tiles = await screen.findAllByTestId("gag-render");
+      const tile = (k: string) => tiles.find((t) => t.getAttribute("data-kind") === k)!;
+      // Male: the locked live tile carries the line; the draft pick and the working render do not.
+      const [live] = within(tile("male")).getAllByTestId("gag-render-official");
+      expect(live.getAttribute("data-role")).toBe("live");
+      expect(within(live).getByTestId("gag-render-out-of-date").textContent).toBe("Drawn by an older engine (Nano Banana 2). Its approved replacement goes live at Publish changes.");
+      expect(within(tile("male")).getAllByTestId("gag-render-out-of-date")).toHaveLength(1);
+      // Female: the working render is the live example, so the line is under it, beside the separate earlier-version note.
+      const w = within(tile("female")).getByTestId("gag-render-working");
+      expect(within(w).getByTestId("gag-render-out-of-date").textContent).toBe("Drawn from an older prompt format. Draw it again on Renders to replace it.");
+      expect(within(w).getByTestId("gag-render-stale").textContent).toMatch(/earlier version of this gag/);
+      // A current live example says nothing.
+      expect(within(tile("pet")).queryByTestId("gag-render-out-of-date")).toBeNull();
+      // The two views say the same thing about the same pictures.
+      expect(screen.getAllByTestId("gag-render-out-of-date").map((l) => [l.getAttribute("data-kind"), l.textContent])).toEqual(gagsLines);
+    });
+
     const entry = (id: number, over: Partial<RenderHistoryEntry> = {}): RenderHistoryEntry => ({
       attemptId: id, kind: "male", createdAt: `2026-11-2${id % 10}T12:00:00.000Z`,
       drawnBy: { userId: "a1", name: "Raena Admin" }, roles: [], status: "done", error: null,
