@@ -197,6 +197,8 @@ export interface AiImageRow {
   createdAt: string;
   /** An Overhype's own page slug (`/o/:slug`); null for every other image type. */
   permalinkSlug: string | null;
+  /** Whether the served picture is a marked copy, "Made with AI" drawn in (plan PLAN_OVERHYPE_WHO_2.md); false for a picture made before marked copies. */
+  marked: boolean;
 }
 
 /**
@@ -213,7 +215,7 @@ export async function listAiImagesPage(
   const rows = await db
     .select({
       id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
-      imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug,
+      imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug, markedPath: t.markedPath,
     })
     .from(t)
     .where(and(
@@ -227,7 +229,7 @@ export async function listAiImagesPage(
     .orderBy(desc(t.id))
     .limit(opts.limit + 1);
   const page = idPage(rows, opts.limit);
-  return { ...page, items: page.items.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) };
+  return { ...page, items: page.items.map(({ markedPath, ...r }) => ({ ...r, marked: markedPath !== null, createdAt: r.createdAt.toISOString() })) };
 }
 
 /** Deletes one of the member's own generated images (never a shared fact background). */

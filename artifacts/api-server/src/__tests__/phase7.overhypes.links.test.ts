@@ -112,6 +112,7 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
       assert.equal(page.body.aspectRatio, "landscape");
       assert.match(page.body.factText, /^Rex out-lifted the forklift/);
       assert.equal(page.body.aiImageId, undefined, "a visitor gets none of the owner's controls");
+      assert.equal(page.body.marked, false, "a picture with no marked copy says so, so the page keeps its label (#1398)");
       const image = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}/image`);
       assert.equal(image.status, 200);
       assert.match(String(image.headers["cache-control"]), /public/);

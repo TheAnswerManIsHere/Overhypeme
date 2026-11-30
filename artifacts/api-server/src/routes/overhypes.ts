@@ -36,6 +36,8 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     factId: o.factId,
     factText: o.factText,
     imageUrl: imageUrlOf(o.slug),
+    // The picture carries "Made with AI" drawn in, so the page lays no label over it (#1398).
+    marked: o.servedPath !== o.storagePath,
     aspectRatio: o.shape,
     isPublic: o.isPublic,
     ownerName: o.ownerName,

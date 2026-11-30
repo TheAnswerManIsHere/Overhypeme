@@ -92,4 +92,17 @@ describe("an Overhype's own page", () => {
     await screen.findByTestId("overhype-private");
     expect(screen.queryByTestId("overhype-private-sign-in")).toBeNull();
   });
+
+  // #1398: a marked picture carries "Made with AI" drawn in, so no label is laid over it.
+  it("lays no Made with AI label over a picture that carries the drawn mark", async () => {
+    renderAt("/o/rex01", () => ok({ ...owned, marked: true }));
+    await screen.findByTestId("overhype-image");
+    expect(screen.queryByTestId("made-with-ai")).toBeNull();
+  });
+
+  it("keeps the label over an older picture made before marked copies", async () => {
+    renderAt("/o/rex01", () => ok({ ...owned, marked: false }));
+    await screen.findByTestId("overhype-image");
+    expect(screen.getByTestId("made-with-ai")).toBeTruthy();
+  });
 });

@@ -101,7 +101,8 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
                   className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >
                   <img src={url} alt="" className="h-20 w-16 rounded object-cover" loading="lazy" />
-                  <MadeWithAiLabel className="absolute bottom-0.5 left-0.5 scale-75 origin-bottom-left" />
+                  {/* Drawn into a marked picture; the label only for an older one without it (#1398). */}
+                  {!f.marked && <MadeWithAiLabel className="absolute bottom-0.5 left-0.5 scale-75 origin-bottom-left" />}
                 </button>
               );
             })}
