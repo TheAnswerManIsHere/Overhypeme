@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -92,6 +93,12 @@ const worker = (over = {}) => ({
   schedules: [{ cron: WORKER_CRON }],
   bindings: [{ name: "MAINTENANCE_URL", type: "plain_text", text: MAINTENANCE_URL }, { name: "CRON_SECRET", type: "secret_text" }],
   ...over,
+});
+
+test("the recorded worker routes are exactly the routes wrangler.toml deploys", () => {
+  const toml = readFileSync(new URL("../../cloudflare/og-router/wrangler.toml", import.meta.url), "utf8");
+  const deployed = [...toml.matchAll(/pattern\s*=\s*"([^"]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(deployed, [...WORKER_ROUTES].sort());
 });
 
 test("the og-router worker as recorded passes; a lost route, cron or secret fails", () => {

@@ -183,12 +183,14 @@ as if the meme did not exist.
 Two-part system: a Cloudflare Worker for bot routing, an Express shell
 route for the actual HTML.
 
-- **Worker** (`cloudflare/og-router/src/index.ts:56-101`) — for
-  `GET/HEAD /m/:slug`, checks the UA (`isbot` package); non-bots pass
-  through untouched to the SPA. Bot UAs get rewritten to
-  `GET /api/og/m/:slug` on the same origin. Separately strips the
-  `Set-Cookie: GAESA=...` header GCP injects (breaks Twitter/X's caching
-  heuristics) from meme-image and OG responses.
+- **Worker** (`cloudflare/og-router/src/index.ts`) — for
+  `GET/HEAD /m/:slug` and `/o/:slug`, checks the UA (`isbot` package);
+  non-bots pass through untouched to the SPA. Bot UAs get the shell from
+  `/api/og/m/:slug` or `/api/og/o/:slug` on the same origin, served through
+  the edge cache and marked `Vary: User-Agent`. Meme images, Overhype images
+  and OG shells lose Google's `GAESA` cookie and are kept at the edge for
+  five minutes when the origin declares them public (Issue #596;
+  `cloudflare/og-router/README.md`, *The edge cache*).
 - **Shell route** `GET /og/m/:slug` (`og.ts:130-265`) emits `og:*`/
   `twitter:*` meta tags plus a `<meta http-equiv="refresh">` redirect to
   `/m/:slug` for a human who lands there directly.
@@ -202,7 +204,9 @@ og:image").
 `canViewMeme(meme, req)` is checked before the `deletedAt` branch
 specifically so a private meme's existence can't be inferred from
 404-vs-410, and the private-meme fallback is `Cache-Control: no-store` so
-Cloudflare never publicly caches a should-be-private card. A soft-deleted
+Cloudflare never publicly caches a should-be-private card. An owner or admin
+who can view a private meme gets its rich card, also `no-store`, never
+declared public. A soft-deleted
 meme returns `410` with a generic card leaking none of the removed
 content.
 
@@ -211,8 +215,9 @@ sends crawlers of `/o/:slug` to `GET /api/og/o/:slug` (`cloudflare/og-router/src
 which gives a rich card only to a **public, live** Overhype and the generic
 not-found card, `no-store`, to everything else, the same whether private,
 deleted or missing. Its image is `/api/overhypes/:slug/image`, cookie-stripped
-by the worker like a meme's. It takes effect at the next production publish
-and `pnpm worker:deploy` (David's).
+and edge-cached by the worker like a meme's. Worker changes take effect at
+the next production publish and `pnpm worker:deploy` (David's), in that
+order.
 
 **Scope is meme and Overhype permalinks only.** Neither the worker nor the shell route
 handles `/facts/:id`, `/search`, or the

@@ -457,6 +457,9 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   if (access === "refuse") { res.status(404).end(); return; }
   // Private and deleted meme images must be no-store (never publicly/edge cacheable).
   const memeIsPrivate = !meme.isPublic || access === "serve-uncached";
+  // Decided before any answer, a 304 included (Issue #596, Phase Two). The
+  // storage branch below re-asserts it after copying the object's headers.
+  if (memeIsPrivate) setNoStore(res);
 
   // ── The meme's file (plan S16) ───────────────────────────────────
   // A meme is baked to a file at save; a legacy meme was stored as one before

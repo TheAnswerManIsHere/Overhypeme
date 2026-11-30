@@ -14,7 +14,7 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { Request } from "express";
 import request from "supertest";
@@ -27,6 +27,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag, MEME_ASPECT_RATIOS } from "@workspace/api-zod";
 
 import memesRouter from "../routes/memes.js";
+import ogRouter from "../routes/og.js";
 import { canViewMeme } from "../lib/memeVisibility.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -73,6 +74,8 @@ const DEL_PRIV_SLUG = `${SLUG_PREFIX}${randomUUID().slice(0, 8)}`;
 // it, so the image route produces real bytes without any external call.
 const PRIV_IMG_SLUG = `${SLUG_PREFIX}${randomUUID().slice(0, 8)}`;
 const PUB_IMG_SLUG = `${SLUG_PREFIX}${randomUUID().slice(0, 8)}`;
+// Public but deleted: its owner still gets the bytes, uncached (Recently deleted).
+const DEL_PUB_IMG_SLUG = `${SLUG_PREFIX}${randomUUID().slice(0, 8)}`;
 
 async function cleanup() {
   await db.delete(memesTable).where(like(memesTable.permalinkSlug, `${SLUG_PREFIX}%`));
@@ -109,6 +112,10 @@ before(async () => {
     },
     {
       ...base, permalinkSlug: PUB_IMG_SLUG, imageUrl: `/api/memes/${PUB_IMG_SLUG}/image`, isPublic: true,
+      imageSource: { type: "upload", uploadKey: "/objects/uploads/t_privacy_pending.jpg" }, aspectRatio: "landscape",
+    },
+    {
+      ...base, permalinkSlug: DEL_PUB_IMG_SLUG, imageUrl: `/api/memes/${DEL_PUB_IMG_SLUG}/image`, isPublic: true, deletedAt: new Date(),
       imageSource: { type: "upload", uploadKey: "/objects/uploads/t_privacy_pending.jpg" }, aspectRatio: "landscape",
     },
   ]);
@@ -213,7 +220,7 @@ describe("GET /memes/:slug/image — rendered image delivery", () => {
     await db
       .update(memesTable)
       .set({ imageSource: { type: "upload", uploadKey } })
-      .where(inArray(memesTable.permalinkSlug, [PRIV_IMG_SLUG, PUB_IMG_SLUG]));
+      .where(inArray(memesTable.permalinkSlug, [PRIV_IMG_SLUG, PUB_IMG_SLUG, DEL_PUB_IMG_SLUG]));
   });
   after(photos.tearDown);
 
@@ -245,3 +252,85 @@ describe("GET /memes/:slug/image — rendered image delivery", () => {
     await assertDecodableLandscapeJpeg(res.body);
   });
 });
+
+// Issue #596, Phase Two: the Cloudflare worker stores a response in the shared
+// edge cache only when the origin declares public intent (X-Origin-Cache-Control).
+// The invariant: no response that is not public declares it, whoever asks and
+// whatever the status, a 304 included; a public one does.
+describe("public intent is declared only for public responses (edge cache)", () => {
+  const INTENT = "x-origin-cache-control";
+  const photos = photoBackgrounds();
+  before(async () => {
+    photos.setUp();
+    const uploadKey = await photos.seed(ownerId);
+    await db
+      .update(memesTable)
+      .set({ imageSource: { type: "upload", uploadKey } })
+      .where(inArray(memesTable.permalinkSlug, [PRIV_IMG_SLUG, PUB_IMG_SLUG, DEL_PUB_IMG_SLUG]));
+  });
+  after(photos.tearDown);
+  const as = (who: "owner" | "admin" | "anon") =>
+    who === "anon" ? { kind: "unauthenticated" as const } : { kind: "authenticated" as const, userId: who === "owner" ? ownerId : adminId };
+  const getImage = (slug: string, who: "owner" | "admin" | "anon", headers: Record<string, string> = {}) => {
+    let r = request(buildTestApp(as(who), memesRouter)).get(`/api/memes/${slug}/image`);
+    for (const [k, v] of Object.entries(headers)) r = r.set(k, v);
+    return r;
+  };
+  const getCard = (slug: string, who: "owner" | "admin" | "anon") =>
+    request(buildTestApp(as(who), ogRouter)).get(`/api/og/m/${slug}?noredirect=1`);
+
+  it("a private meme's image, to its owner and to an admin: 200, no-store, no public intent", async () => {
+    for (const who of ["owner", "admin"] as const) {
+      const res = await getImage(PRIV_IMG_SLUG, who);
+      assert.equal(res.status, 200, who);
+      assert.match(String(res.headers["cache-control"]), /no-store/, who);
+      assert.equal(res.headers[INTENT], undefined, who);
+    }
+  });
+
+  it("a private meme's image answering 304 still says no-store and declares nothing", async () => {
+    // The route's own validator for a live render (not Express's weak ETag,
+    // which would answer 304 before the route's check is reached).
+    const first = await getImage(PRIV_IMG_SLUG, "owner");
+    const hash = createHash("sha256").update(first.body as Buffer).digest("hex").slice(0, 16);
+    const res = await getImage(PRIV_IMG_SLUG, "owner", { "If-None-Match": `"meme-live-${PRIV_IMG_SLUG}-${hash}"` });
+    assert.equal(res.status, 304);
+    assert.match(String(res.headers["cache-control"]), /no-store/);
+    assert.equal(res.headers[INTENT], undefined);
+  });
+
+  it("a deleted meme still marked public, served to its owner: no-store, no public intent", async () => {
+    const res = await getImage(DEL_PUB_IMG_SLUG, "owner");
+    assert.equal(res.status, 200);
+    assert.match(String(res.headers["cache-control"]), /no-store/);
+    assert.equal(res.headers[INTENT], undefined);
+  });
+
+  it("a public meme's image, logged out: declares public intent", async () => {
+    const res = await getImage(PUB_IMG_SLUG, "anon");
+    assert.equal(res.status, 200);
+    assert.match(String(res.headers[INTENT]), /^public\b/);
+  });
+
+  it("a private meme's share card, to its owner and to an admin: 200, no-store, no public intent", async () => {
+    for (const who of ["owner", "admin"] as const) {
+      const res = await getCard(PRIV_SLUG, who);
+      assert.equal(res.status, 200, who);
+      assert.match(String(res.headers["cache-control"]), /no-store/, who);
+      assert.equal(res.headers[INTENT], undefined, who);
+    }
+  });
+
+  it("a private meme's share card, logged out: the not-found card, declaring nothing", async () => {
+    const res = await getCard(PRIV_SLUG, "anon");
+    assert.equal(res.status, 404);
+    assert.equal(res.headers[INTENT], undefined);
+  });
+
+  it("a public meme's share card, logged out: 200 with public intent", async () => {
+    const res = await getCard(PUB_SLUG, "anon");
+    assert.equal(res.status, 200);
+    assert.match(String(res.headers[INTENT]), /^public\b/);
+  });
+});
+

@@ -1,3 +1,5 @@
+> **Superseded in part (2026-11-30, Issue #596 Phase Two).** The worker no longer sets `s-maxage=86400`, and it no longer reads `Cache-Control` to decide what is private: Google's front end rewrites every `public` to `private`. It stores only what the origin declares public in `X-Origin-Cache-Control`, for five minutes. Current behaviour: `cloudflare/og-router/README.md`, *The edge cache*. The cookie strip below still holds.
+
 # Twitter/X OG Card Broken Image — Root Cause & Cloudflare Fix
 
 ## Root cause

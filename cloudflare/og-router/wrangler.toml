@@ -1,19 +1,15 @@
 # Cloudflare Worker — overhype.me OG router.
 #
-# Intercepts GET /m/:slug. When the request comes from a known crawler UA,
-# the worker fetches /api/og/m/:slug from the same origin and returns the
-# crawler-targeted HTML shell. Human visitors are passed through to the
-# default origin (the static SPA artifact) unchanged.
+# Routes crawlers on /m/:slug and /o/:slug to the OG shell, and serves meme
+# images, Overhype images and OG shells cookie-free from a five-minute edge
+# cache when the origin declares them public (src/index.ts, src/edgeCache.ts).
 #
 # Deploy:
-#   Deploy the main app FIRST and confirm it's live (curl -I a meme image URL,
-#   check the ETag reads meme-v<N>-... matching MEME_IMAGE_EDGE_CACHE_VERSION
-#   in src/index.ts) — THEN:
+#   Publish the app FIRST and confirm it declares public intent correctly
+#   (README.md's Deploy section) — THEN:
 #   pnpm worker:deploy
-# (which runs `wrangler deploy` against this config)
-# Deploying this Worker before the origin has the matching version lets the
-# edge cache the OLD bytes under the NEW cache key for a full s-maxage,
-# defeating the version bump. See README.md's Deploy section.
+# (which runs `wrangler deploy` against this config). An origin without the
+# Phase Two fixes could let an owner's private share card be stored.
 #
 # Also required on the deployed Worker: the CRON_SECRET secret (see [triggers]).
 #
@@ -27,18 +23,21 @@ compatibility_date = "2025-01-15"
 account_id = "975a348dc75f2f3849507caefab3862e"
 
 # Bind the worker to:
-#   /m/*               → bot-vs-human OG shell routing
-#   /api/memes/*/image → strip GAESA Set-Cookie injected by GCP so Twitter
-#                        can large-card the image (CF would otherwise mark
-#                        the response private and refuse to cache it)
-#   /api/og/*          → same cookie strip for the OG shell endpoint, so
-#                        the shell itself is edge-cacheable
+#   /m/*, /o/*         → bot-vs-human OG shell routing (a crawler's shell is
+#                        served through the edge cache, src/edgeCache.ts)
+#   /api/memes/*/image, /api/overhypes/*/image, /api/og/*
+#                      → strip the GAESA Set-Cookie Google's front end adds,
+#                        and serve public responses from a five-minute edge
+#                        cache (Issue #596, Phase Two). Other paths under
+#                        these routes pass straight through.
 # The zone must be on the same Cloudflare account and the matching DNS
 # records must be proxied (orange-cloud) for the routes to fire.
 routes = [
   { pattern = "overhype.me/m/*",          zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/api/memes/*",  zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/api/og/*",     zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
+  { pattern = "overhype.me/o/*",          zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
+  { pattern = "overhype.me/api/overhypes/*", zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
 ]
 
 # Smaller bundle, faster cold starts.
