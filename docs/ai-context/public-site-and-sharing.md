@@ -167,7 +167,7 @@ the never-shown Memes count were deleted in launch Phase 4, removal 7
 **Private-meme visibility doesn't affect any profile display** (there's
 no public profile for it to leak through) — it gates `/library`'s "My
 Memes" tab implicitly (a user only ever sees their own), and it's enforced
-via one rule for memes and Overhypes alike, `lib/memeVisibility.ts`
+via one rule for memes and Overhypes alike, `artifacts/api-server/src/lib/memeVisibility.ts`
 (launch Phase 6, increment 1): `itemAccess()` decides per item (viewable,
 private, removed, not found) from its audience (`canViewMeme()`: public, or
 owner, or admin), its liveness and, for a meme, its moderation `status`
