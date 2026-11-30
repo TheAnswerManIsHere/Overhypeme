@@ -374,7 +374,12 @@ export async function checkMemberPhoto(userId: string, uploadKey: string, opts: 
   const { analysis, referenceImageUrl } = await analyzeMemberPhoto(userId, uploadKey, opts);
   const verdict = verdictOf(analysis);
   if (!verdict) {
-    throw new MemberPictureError("photo_check_failed", "We couldn't check this photo right now. Try again.", 503);
+    // A failure about this photo will not clear on a retry; one about the
+    // check itself may (Issue #1204, item 3).
+    if (analysis.checkFailure === "lasting") {
+      throw new MemberPictureError("photo_check_failed", "We couldn't open this photo to check it. Try a different photo.", 422);
+    }
+    throw new MemberPictureError("photo_check_failed", "We couldn't check this photo right now. Try again in a few minutes.", 503);
   }
   if (verdict.subject === "unusable") throw new MemberPictureError("photo_unusable", verdict.reason, 422);
   return { subject: verdict.subject, analysis, referenceImageUrl };

@@ -276,8 +276,14 @@ export interface CaptionBlockLayout {
 
 /** Where a meme's caption is drawn (`captionLayout`). */
 export interface CaptionLayout {
-  /** The size the caption is drawn at: the recipe's, or smaller when the caption would not fit the picture at it. */
+  /** The size the caption is drawn at: the recipe's, or `largestFit` when the caption would not fit the picture at it. */
   fontSize: number;
+  /**
+   * The largest whole size, up to the builder slider's top (or the recipe's
+   * size, if larger), at which this caption fits the picture: where the Font
+   * size slider ends (#1380). It does not depend on the size asked for.
+   */
+  largestFit: number;
   lineHeight: number;
   blocks: CaptionBlockLayout[];
 }
@@ -294,7 +300,9 @@ export interface CaptionLayout {
  * Otherwise: a block that would cross an edge slides in to the margin; two
  * blocks that would overlap move apart equally, as far as the edges allow;
  * and a caption too tall for the picture at its font size (both blocks and
- * the gap between them) is drawn smaller, both blocks alike, until it fits.
+ * the gap between them) is drawn at the largest size that fits, both blocks
+ * alike (#1380; until then it stepped down 5% at a time, landing up to a step
+ * short of it).
  *
  * `measure` gives the width of a string at a font size, in the caption's face.
  */
@@ -342,13 +350,24 @@ export function captionLayout(
   const inkHeight = (n: number, s: number) => (n - 1) * s * CAPTION_LINE_EM + s * (GLYPH_ASCENT_EM + GLYPH_DESCENT_EM) + 2 * CAPTION_INK_PAD;
   const gapAt = (s: number) => Math.round(s * CAPTION_BLOCK_GAP_EM);
 
-  let size = captionFontSize(style, input.aspectRatio);
-  let wrapped = wanted.map((b) => wrap(b.words, size));
-  const total = () => wrapped.reduce((sum, lines) => sum + inkHeight(lines.length, size), 0) + gapAt(size) * (wrapped.length - 1);
-  while (wanted.length > 0 && total() > room && size > MIN_CAPTION_FONT_SIZE) {
-    size = Math.max(MIN_CAPTION_FONT_SIZE, Math.floor(size * 0.95));
-    wrapped = wanted.map((b) => wrap(b.words, size));
+  const asked = captionFontSize(style, input.aspectRatio);
+  const fits = (s: number) => {
+    const lines = wanted.map((b) => wrap(b.words, s));
+    return lines.reduce((sum, l) => sum + inkHeight(l.length, s), 0) + gapAt(s) * (lines.length - 1) <= room;
+  };
+  // A smaller size never wraps to more lines, so fitting is monotone in the size: search for the largest that fits.
+  let largestFit = Math.max(asked, CAPTION_FONT_SIZE_MAX);
+  if (wanted.length > 0 && !fits(largestFit)) {
+    let lo = MIN_CAPTION_FONT_SIZE; // the floor, drawn even when it does not fit (unreachable for a caption the save validator accepts)
+    let hi = largestFit - 1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (fits(mid)) lo = mid; else hi = mid - 1;
+    }
+    largestFit = lo;
   }
+  const size = Math.min(asked, largestFit);
+  const wrapped = wanted.map((b) => wrap(b.words, size));
   const lineHeight = size * CAPTION_LINE_EM;
   const gap = gapAt(size);
 
@@ -404,7 +423,7 @@ export function captionLayout(
       maxPct: pct(below - h[i]!, i),
     };
   });
-  return { fontSize: size, lineHeight, blocks };
+  return { fontSize: size, largestFit, lineHeight, blocks };
 }
 
 /** Draws a meme into `ctx`, in the logical canvas of `input.aspectRatio`. */

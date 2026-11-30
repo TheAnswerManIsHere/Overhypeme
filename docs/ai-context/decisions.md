@@ -13,6 +13,12 @@
 
 ---
 
+### 2026-11-30 · The meme builder previews an Overhype in the browser; the marks are burned in only when Make my meme saves it (Issue #1399)
+- **Decision:** David, at the UAT of PR #1377 (T2): *"Do not burn in the Made with AI or overhype.me watermarks until AFTER the user clicks the Make my meme button!"* The builder previews a meme on an Overhype like a photo, locally and instantly, from the unmarked picture, which `GET /api/memes/ai-picture/:aiImageId/original?factId=` serves to its owner only, under the save's own ownership check and never cached. Asked in this session how the two marks show on the live preview, he chose **both as overlays** on the canvas, drawn by the shared `drawMeme` where the save will put them, so the caption sits where the saved one will; nothing is in the picture itself until the save's server bake draws both marks into the file.
+- **Supersedes:** the 2026-11-30 Overhype-marks entry's consequence in plan `PLAN_OVERHYPE_WHO_2.md` that *"members and visitors only ever receive the marked picture"*, and its server-drawn builder preview (`useServerPreview` → `POST /api/render-preview`, paced at one request every 2 seconds), for the owner's builder only. The Overhype page, its image route, link previews, downloads and the picker's thumbnails still serve the marked copy, and every saved meme on an Overhype still carries both marks.
+- **Why:** the server preview made the builder unusable: every drag or caption move waited on a paced round trip and came back with the marks already in it. The owner made the picture, so their own browser holding the unmarked original costs nothing the marks protect: a shared or downloaded file is still always marked.
+- **Revisit if:** the unmarked original must stay off every browser after all (for example a provenance requirement); the price is the slow server preview this replaced.
+
 ### 2026-11-30 · Someone Else from a stored photo; "Made with AI" drawn into every AI picture; overhype.me removable for Legendary (Issue #1367)
 - **Decision:** David, at the UAT of PR #1363 and in answers Q37, Q39–Q42; plan `docs/plans/PLAN_OVERHYPE_WHO_2.md`, approved 2026-11-30 ("q41 1. q42 1. approved").
   - **Someone Else** offers the member's stored photos (not their profile photo, nothing picked by default) beside a new upload. A stored photo used for someone else **stays in their photos** (Q37: 1); its engine copy is made on the 3-day lifetime, recorded on the attempt, and deleted once the attempt settles. A new upload keeps the friend's-photo lifecycle.

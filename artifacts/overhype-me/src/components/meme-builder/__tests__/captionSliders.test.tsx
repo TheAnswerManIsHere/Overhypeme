@@ -6,8 +6,8 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { captionFontSize, captionLayout, memeCaption, type CaptionLayout } from "@workspace/api-zod";
-import { sliderRange } from "../captionLayout";
+import { captionFontSize, captionLayout, madeWithAiGeometry, memeCaption, MEME_CANVAS_DIMS, type CaptionLayout } from "@workspace/api-zod";
+import { madeWithAiReserve, sliderRange } from "../captionLayout";
 import { AdjustTextSheet } from "../wizard/step2-image/AdjustTextSheet";
 
 // Radix's slider measures its thumb with ResizeObserver, which jsdom lacks.
@@ -16,11 +16,11 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 const measure = (text: string, size: number) => text.length * size * 0.5;
 const topText = "When David Franklin does pushups, he doesn't push himself up –";
 const bottomText = "He pushes the Earth down.";
-const layoutAt = (topY: number, bottomY: number): CaptionLayout =>
+const layoutAt = (topY: number, bottomY: number, fontSize?: number, top = topText): CaptionLayout =>
   captionLayout(measure, {
     aspectRatio: "portrait",
-    caption: memeCaption("", { topText, bottomText }, "David Franklin", "he/him"),
-    style: { topY, bottomY },
+    caption: memeCaption("", { topText: top, bottomText }, "David Franklin", "he/him"),
+    style: { topY, bottomY, fontSize },
   });
 
 describe("sliderRange", () => {
@@ -132,8 +132,52 @@ describe("AdjustTextSheet position sliders", () => {
     expect(font.getAttribute("aria-valuenow")).toBe(String(drawn));
   });
 
-  it("shows the size that was chosen once the font size has been moved", () => {
-    const font = open(layoutAt(51, 72), vi.fn(), { topY: 51, bottomY: 72, fontSize: 40 })[1]!;
+  it("shows the size that was chosen once the font size has been moved, when the caption fits at it", () => {
+    const layout = layoutAt(51, 72, 40);
+    expect(layout.fontSize).toBe(40);
+    const font = open(layout, vi.fn(), { topY: 51, bottomY: 72, fontSize: 40 })[1]!;
     expect(font.getAttribute("aria-valuenow")).toBe("40");
+    expect(font.getAttribute("aria-valuemax"), "the track ends at the largest size it fits at").toBe(String(layout.largestFit));
+  });
+
+  // #1380 (David, Q20): a chosen size the caption is too tall for read as the chosen size while it was drawn smaller.
+  it("ends the slider at the largest size that fits and sits the thumb there when the caption is too tall for the size chosen", () => {
+    const long = Array.from({ length: 3 }, () => topText).join(" ");
+    const layout = layoutAt(51, 72, 120, long);
+    expect(layout.fontSize, "the caption is too tall at 120").toBeLessThan(120);
+    const onTextOptionsChange = vi.fn();
+    const [, font, top, bottom] = open(layout, onTextOptionsChange, { topY: 51, bottomY: 72, fontSize: 120 }) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+    // At the largest size that fits the blocks fill the picture: each position slider shows where its block is, disabled.
+    for (const [slider, block] of [[top, layout.blocks[0]!], [bottom, layout.blocks[1]!]] as const) {
+      expect(slider.hasAttribute("data-disabled")).toBe(true);
+      expect(slider.getAttribute("aria-valuenow")).toBe(String(sliderRange(block)!.value));
+    }
+    expect(font.getAttribute("aria-valuemax")).toBe(String(layout.largestFit));
+    expect(font.getAttribute("aria-valuenow")).toBe(String(layout.fontSize));
+    expect(layout.fontSize).toBe(layout.largestFit);
+    expect(screen.getByTestId("font-size-control").textContent).toContain(`${layout.fontSize}px`);
+    expect(screen.getByTestId("font-size-control").textContent).not.toContain("120px");
+    fireEvent.keyDown(font, { key: "Home" });
+    expect(onTextOptionsChange).toHaveBeenLastCalledWith(expect.objectContaining({ fontSize: 32 }));
   });
 });
+
+describe("Issue #1399: an Overhype's sliders keep the caption clear of Made with AI", () => {
+  it("reserves exactly what the shared drawing reserves, whatever the mark's text measures", () => {
+    for (const ar of ["portrait", "square", "landscape"] as const) {
+      const dims = MEME_CANVAS_DIMS[ar];
+      const drawn = dims.h - madeWithAiGeometry(dims, () => 123).box.y0;
+      expect(madeWithAiReserve(ar)).toBe(drawn);
+      expect(madeWithAiReserve(ar)).toBeGreaterThan(0);
+    }
+  });
+
+  it("the bottom block cannot be slid into the mark", () => {
+    const measure = (t: string, size: number) => t.length * size * 0.5;
+    const caption = memeCaption("{NAME} lifts cars. {Subj} lifts trucks.", { topText: "{NAME} lifts cars.", bottomText: "{Subj} lifts trucks." }, "Rex", "he/him");
+    const plain = captionLayout(measure, { aspectRatio: "square", caption, style: {} });
+    const marked = captionLayout(measure, { aspectRatio: "square", caption, style: {}, reserveBottom: madeWithAiReserve("square") });
+    expect(sliderRange(marked.blocks[1])!.max).toBeLessThan(sliderRange(plain.blocks[1])!.max);
+  });
+});
+

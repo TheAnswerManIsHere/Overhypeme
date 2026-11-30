@@ -29,6 +29,7 @@ import {
 import reviewsRouter from "../routes/reviews.js";
 import { runVisualConceptsJob, type VisualConceptsJobDeps } from "../lib/visualConceptJobs.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
+import { rejectWhileRequestWaitsOn } from "./helpers/rejectMidRequest.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 
 const USER_PREFIX = "t_avc_";
@@ -344,6 +345,25 @@ describe("POST /admin/reviews/:id/approve-visual-concept — happy path + concur
 
     assert.equal(await attemptsOn(stagingFactId), 0, "neither approval starts a render");
   });
+});
+
+// Issue #1106: approving the gags reads the saved gags and the staging fact
+// before taking the review's lock. A Reject that commits in between purges
+// both; the answer must be that the review moved, never that a gag or the
+// gag ideas are missing. Each held table parks the request at a different read.
+describe("approve-visual-concept racing a Reject (Issue #1106)", () => {
+  for (const held of [{ name: "the gags", table: factGagsTable }, { name: "the staging fact", table: factsTable }]) {
+    it(`a Reject that commits while it reads ${held.name} is answered REVIEW_MOVED`, async () => {
+      const { reviewId, stagingFactId } = await seedReview({ submittedById: adminId, stage: "gags", visualConceptStatus: "ok" });
+      const res = await rejectWhileRequestWaitsOn({
+        table: held.table, reviewId, stagingFactId: stagingFactId!,
+        fire: () => request(makeApp()).post(`/admin/reviews/${reviewId}/approve-visual-concept`).set("authorization", `Bearer ${adminSid}`).send({}),
+      });
+      assert.equal(res.status, 409, JSON.stringify(res.body));
+      assert.equal(res.body.code, "REVIEW_MOVED", JSON.stringify(res.body));
+      assert.equal(res.body.workflowStage, "rejected");
+    });
+  }
 });
 
 describe("POST /admin/reviews/:id/back-to-visual-concept", () => {

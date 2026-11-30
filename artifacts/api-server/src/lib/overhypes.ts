@@ -36,6 +36,13 @@ export interface OverhypeRecord {
   drawnAs: { name: string; pronouns: string | null } | null;
   /** The fact, rendered with the name it was drawn with (else its neutral text). */
   factText: string;
+  /**
+   * What `factText` was rendered from, so a page can draw it through the shared
+   * renderer, the name in the brand orange (#1384): the fact's template and who it
+   * was drawn as, pronouns resolved as `renderPersonalized` reads a missing set.
+   * Null when `factText` is the neutral text.
+   */
+  factReading: { template: string; name: string; pronouns: string } | null;
 }
 
 function shapeOf(renderControls: unknown): OverhypeShape {
@@ -78,11 +85,14 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   if (!row || !row.slug) return null;
   const drawnAs = drawnAsOf(row.memberSubject, row.renderControls);
   const template = row.factTemplate ?? row.factCanonical ?? "";
+  // renderPersonalized reads a missing pronoun set as they/them; the reading says so outright.
+  const factReading = drawnAs && template ? { template, name: drawnAs.name, pronouns: drawnAs.pronouns ?? "they/them" } : null;
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null,
     isPublic: row.isPublic, isLive: row.isLive, factId: row.factId, factIsActive: row.factIsActive,
     storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, shape: shapeOf(row.renderControls), drawnAs,
-    factText: drawnAs && template ? renderPersonalized(template, drawnAs.name, drawnAs.pronouns) : (row.factCanonical ?? template),
+    factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),
+    factReading,
   };
 }
 

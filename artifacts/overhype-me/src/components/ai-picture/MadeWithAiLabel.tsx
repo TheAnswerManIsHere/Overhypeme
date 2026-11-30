@@ -1,5 +1,5 @@
 /**
- * @purpose The visible "Made with AI" label on every Overhype (plan docs/plans/PLAN_OVERHYPE_WHO.md, Q34: 1): one of the friend's-photo promises David kept, shown wherever an Overhype is.
+ * @purpose The visible "Made with AI" label on every Overhype (plan docs/plans/PLAN_OVERHYPE_WHO.md, Q34: 1): one of the friend's-photo promises David kept, shown wherever an Overhype is. Since marked copies (PLAN_OVERHYPE_WHO_2.md), the Overhype's own page, which shows the picture whole and large, lays it only over a picture made before them (#1398); a thumbnail too small to read the drawn mark keeps it always.
  * @subsystem visual-pipeline
  */
 import { Sparkles } from "lucide-react";

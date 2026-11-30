@@ -63,6 +63,9 @@ describe("ProviderPictureOffer (Q28 → 1)", () => {
     renderWithHeader();
     expect(await screen.findByText("Use your Google picture as your photo?")).toBeTruthy();
     expect((await screen.findByTestId("photo-confirmation-text")).textContent).toBe(WORDING.photo);
+    // The offer's own answers, in David's words (#1388).
+    expect(screen.getByTestId("photo-confirmation-confirm").textContent).toBe("Yes please");
+    expect(screen.getByTestId("photo-confirmation-cancel").textContent).toBe("No thanks");
     fireEvent.click(screen.getByTestId("photo-confirmation-confirm"));
     await waitFor(() => expect(refreshUser).toHaveBeenCalled());
     const post = calls.find((c) => c.init?.method === "POST")!;
@@ -70,7 +73,7 @@ describe("ProviderPictureOffer (Q28 → 1)", () => {
     expect(screen.queryByText("Use your Google picture as your photo?")).toBeNull();
   });
 
-  it("Cancel ends the offer without the confirmation", async () => {
+  it("No thanks ends the offer without the confirmation", async () => {
     const calls = serve(true);
     renderWithHeader();
     await screen.findByTestId("photo-confirmation-text");

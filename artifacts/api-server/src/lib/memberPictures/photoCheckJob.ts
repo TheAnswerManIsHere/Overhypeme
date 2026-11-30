@@ -38,7 +38,10 @@ export async function runPhotoSubjectCheck(check: AdmittedSubjectCheck): Promise
     const { analysis } = await analyzeMemberPhoto(userId, objectPath, { friend: row.purpose === "friend" });
     const verdict = verdictOf(analysis);
     if (!verdict) {
-      await settle(check, { subjectCheckState: "failed" });
+      // The unclassified analysis is kept with the state, so the photo can
+      // say whether its failure is about it or about the check (Issue #1204).
+      // It is no verdict: a later check of the photo still runs.
+      await settle(check, { subjectCheckState: "failed", sourceImageAnalysis: analysis, sourceImageAnalysisVersion: SOURCE_IMAGE_ANALYZER_VERSION });
       return "failed";
     }
     // The verdict counts as stored only once this commits: the analyser's own

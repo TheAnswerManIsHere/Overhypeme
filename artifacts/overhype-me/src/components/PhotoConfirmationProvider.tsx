@@ -16,11 +16,19 @@ interface OpenAsk {
   kind: PhotoConfirmationKind;
   /** A question in place of the kind's usual title (the Google picture offer). */
   title?: string;
+  /** Answers in place of Cancel and Confirm (the Google picture offer, #1388). */
+  buttons?: ConfirmationButtons;
   resolve: (version: string | null) => void;
 }
 
+/** The dialog's two answers, when a question reads better with its own than Cancel and Confirm. */
+export interface ConfirmationButtons {
+  cancel: string;
+  confirm: string;
+}
+
 /** Asks the member for a photo confirmation; resolves with the version confirmed, or null on cancel. */
-export type AskPhotoConfirmationWithTitle = (kind: PhotoConfirmationKind, title?: string) => Promise<string | null>;
+export type AskPhotoConfirmationWithTitle = (kind: PhotoConfirmationKind, title?: string, buttons?: ConfirmationButtons) => Promise<string | null>;
 
 const AskContext = createContext<AskPhotoConfirmationWithTitle | null>(null);
 
@@ -62,9 +70,9 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
   // and wording. No answer is ever shared between two asks here (the same
   // photo's repeated refusals are merged one level down, by photo, in
   // photoConfirmationFetch).
-  const askMember = useCallback<AskPhotoConfirmationWithTitle>((kind, title) =>
+  const askMember = useCallback<AskPhotoConfirmationWithTitle>((kind, title, buttons) =>
     new Promise<string | null>((resolve) => {
-      queueRef.current.push({ kind, title, resolve });
+      queueRef.current.push({ kind, title, buttons, resolve });
       if (queueRef.current.length === 1) setAsk(queueRef.current[0]!);
     }), []);
 
@@ -106,6 +114,8 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
         <Suspense fallback={null}>
           <PhotoConfirmationDialog
             title={ask.title ?? TITLES[ask.kind]}
+            cancelLabel={ask.buttons?.cancel}
+            confirmLabel={ask.buttons?.confirm}
             text={text}
             failed={failed}
             ready={!!wording}

@@ -157,6 +157,16 @@ describe("the Overhype page", () => {
     expect(confirm().hasAttribute("disabled")).toBe(true);
   });
 
+  it("a photo the check could not open says to choose a different photo, still offering to check it again (#1204)", async () => {
+    checks = { "/objects/uploads/me.jpg": { state: "failed", lasting: true } };
+    stub();
+    renderFlow();
+    await screen.findByText(/We couldn't open this photo to check it\. Choose a different photo, or/, { selector: "[data-testid=ai-picture-photo-check] p" }, S);
+    expect((await screen.findByTestId("ai-picture-check-again", {}, S)).textContent).toBe("check it again");
+    expect(screen.queryByText(/We couldn't check this photo\./, { selector: "[data-testid=ai-picture-photo-check] p" })).toBeNull();
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+  });
+
   it("#1393: starting a new upload of your photo clears the old photo's unusable message at once", async () => {
     checks = { "/objects/uploads/me.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
     stub();

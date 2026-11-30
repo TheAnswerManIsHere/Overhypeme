@@ -870,6 +870,17 @@ function outOfDateWords(o: GagExampleOutOfDate): string {
   return `${why} ${next}`;
 }
 
+/**
+ * A live example's out-of-date line on the Renders view (Issue #1374): the
+ * Gags view's own field and words, so the two views and the "Example stale"
+ * badge cannot disagree. Separate from the working render's "Drawn from an
+ * earlier version of this gag" note, which is a different check.
+ */
+function RenderOutOfDate({ example, kind }: { example: GagExample; kind: GagExampleKind }) {
+  if (!example.outOfDate) return null;
+  return <p className="text-[11px] text-amber-700 dark:text-amber-400" data-testid="gag-render-out-of-date" data-kind={kind}>{outOfDateWords(example.outOfDate)}</p>;
+}
+
 /** A picture's official renders (D1): the live example, then the draft's pick when it differs. */
 function officialOf(r: GagPictureRoles): Array<{ role: "live" | "approved_next"; example: GagExample }> {
   const out: Array<{ role: "live" | "approved_next"; example: GagExample }> = [];
@@ -1018,6 +1029,7 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
   const workingId = card?.latestAttemptId ?? null;
   const official = officialOf(roles);
   const workingOfficial = official.filter((o) => o.example.attemptId === workingId);
+  const liveHere = workingOfficial.find((o) => o.role === "live")?.example ?? null;
   const separate = official.filter((o) => o.example.attemptId !== workingId);
   const status = card?.status ?? "missing";
   const inFlight = IN_FLIGHT.has(status);
@@ -1039,6 +1051,7 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
             </a>
           ) : <p className="text-[11px] text-muted-foreground">The picture is not available.</p>}
           {role === "live" && <p className="text-[10px] text-muted-foreground" data-testid="gag-render-members-see">Members see this until you publish</p>}
+          {role === "live" && <RenderOutOfDate example={example} kind={kind} />}
           <p className="text-[10px] text-muted-foreground">Locked. Approving a newer render replaces it.</p>
         </div>
       ))}
@@ -1056,6 +1069,8 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
             <a href={card.imageUrl} target="_blank" rel="noopener noreferrer" title="Open full size" data-testid="gag-render-open">
               <img src={card.imageUrl} alt={`${KIND_LABEL[kind]} working render`} className="w-full rounded-sm border border-border" />
             </a>
+            {/* The working render is itself the live example: the Gags view's out-of-date line, under it (#1374). */}
+            {liveHere && <RenderOutOfDate example={liveHere} kind={kind} />}
             {card.stale && (
               <p className="text-[11px] text-amber-700 dark:text-amber-400" data-testid="gag-render-stale">
                 Drawn from an earlier version of this gag. Draw it again to see the gag as it is now.

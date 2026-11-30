@@ -80,7 +80,7 @@ import { resolveDefaultReferenceUrl, ReferenceAssetUnavailableError } from "../l
 import { referenceAssetHealth } from "../lib/defaultReferenceResolver";
 import { logger } from "../lib/logger";
 import { editTriageWording, WordingError } from "../lib/reviewWording";
-import { lockFactRow, lockReviewAt, ReviewMovedError, reviewMovedBody, sendIfReviewMoved } from "../lib/reviewLocks";
+import { lockFactRow, lockReviewAt, ReviewMovedError, reviewMovedBody, sendIfMovedSinceRead, sendIfReviewMoved } from "../lib/reviewLocks";
 import { latestReading, readingView, startReading } from "../lib/readingJobs";
 import { checkDuplicateInternal, findIdenticalSubmission } from "./ai";
 import { recordAdminAction } from "../lib/adminActions";
@@ -498,7 +498,12 @@ async function approveForProduction(
   }
 
   const [stagingFact] = await db.select().from(factsTable).where(eq(factsTable.id, review.stagingFactId)).limit(1);
-  if (!stagingFact) { res.status(409).json({ error: "Staging fact missing for this review." }); return; }
+  if (!stagingFact) {
+    // A Reject that committed after the review read above purges the fact.
+    if (await sendIfMovedSinceRead(res, reviewId, canProductionApprove)) return;
+    res.status(409).json({ error: "Staging fact missing for this review." });
+    return;
+  }
 
   // Legacy clients sent an enrichment blob on every approve. It is ignored.
   if ((req.body as { enrichment?: unknown } | null | undefined)?.enrichment != null) {
@@ -984,7 +989,12 @@ router.post("/admin/reviews/:id/approve-visual-concept", requireAdmin, async (re
   // Saved-gag gate (distinct codes: NO_STAGING_FACT / CONCEPT_MISSING): reads
   // the *persisted* gag, never the idea cards or a browser-only draft.
   const saved = await resolveSavedCoreSceneForReview(review);
-  if (!saved.ok) { res.status(saved.status).json({ error: saved.error, code: saved.code }); return; }
+  if (!saved.ok) {
+    // A Reject that committed after the review read above purges the gags.
+    if (await sendIfMovedSinceRead(res, id, canApproveGags)) return;
+    res.status(saved.status).json({ error: saved.error, code: saved.code });
+    return;
+  }
 
   // Ideas-generated gate — Visual Ideas are a BLOCKING prep artifact. A pending
   // job = "still generating"; failed/never-run = "not generated".
@@ -997,6 +1007,7 @@ router.post("/admin/reviews/:id/approve-visual-concept", requireAdmin, async (re
     return;
   }
   if (conceptStatus !== "ok") {
+    if (await sendIfMovedSinceRead(res, id, canApproveGags)) return;
     res.status(409).json({ error: "The gag ideas were never written (or failed). Regenerate them before approving the gags.", code: "IDEAS_NOT_GENERATED" });
     return;
   }
@@ -1169,7 +1180,12 @@ router.post("/admin/reviews/:id/render", requireAdmin, async (req: Authenticated
   // Resolve the render input through the review-cycle resolver: the staging
   // fact's primary working gag (the taxonomy is not a render input).
   const cycle = await resolveReviewCycleEnrichment(review);
-  if (!cycle) { res.status(409).json({ error: "Staging fact missing for this review." }); return; }
+  if (!cycle) {
+    // A Reject that committed after the review read above purges the fact.
+    if (await sendIfMovedSinceRead(res, id, (stage) => stage === "test_renders")) return;
+    res.status(409).json({ error: "Staging fact missing for this review." });
+    return;
+  }
 
   const ev = validateGagRenderInput(cycle.rawRenderInput);
   if (!ev.ok) { res.status(400).json({ error: "gag_invalid", details: ev.error }); return; }

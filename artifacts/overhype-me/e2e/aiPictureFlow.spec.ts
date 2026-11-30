@@ -290,7 +290,7 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await expect.poll(async () => (await wizardDraft(page))["name"]).toBe("Mary Jane");
 });
 
-test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profile photo is left out, nothing is picked, the chosen photo is drawn; the meme on it is previewed by the server", async ({ page }) => {
+test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profile photo is left out, nothing is picked, the chosen photo is drawn; the meme on it previews in the browser from the unmarked picture, with no server preview (Issue #1399)", async ({ page }) => {
   await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
   const { commands, finish } = await stubOverhypes(page, { finished: true });
@@ -298,11 +298,10 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
     uploads: [{ ...upload("/objects/uploads/profile.jpg"), isProfile: true }, upload("/objects/uploads/mary.jpg")], nextCursor: null,
   }));
   await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/mary.jpg", subjectCheck: { state: "checked", subject: "person" } }));
-  const previews: Array<Record<string, unknown>> = [];
-  await page.route(/\/api\/render-preview$/, (r) => {
-    previews.push(r.request().postDataJSON() as Record<string, unknown>);
-    return r.fulfill({ status: 200, contentType: "image/jpeg", body: PIXEL });
-  });
+  const previews: string[] = [];
+  await page.route(/\/api\/render-preview$/, (r) => { previews.push(r.request().url()); return r.fulfill({ status: 200, contentType: "image/jpeg", body: PIXEL }); });
+  const originals: string[] = [];
+  await page.route(/\/api\/memes\/ai-picture\/\d+\/original\?/, (r) => { originals.push(r.request().url()); return r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }); });
 
   await page.goto(`/facts/${FACT_ID}/overhype`);
   await page.getByTestId("ai-picture-who-someone").click();
@@ -324,8 +323,9 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
 
   await page.getByTestId("overhype-turn-into-meme").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
-  await expect(page.locator('canvas[aria-label="Meme preview"]')).toHaveAttribute("data-preview-source", "server", { timeout: 15_000 });
-  await expect.poll(() => previews.length, { timeout: 15_000 }).toBeGreaterThan(0);
-  expect(previews.at(-1)).toMatchObject({ imageSource: { type: "ai_picture", aiImageId: 77 } });
-  await expect(page.locator('canvas[aria-label="Meme preview"]')).toHaveAttribute("data-preview-status", "current", { timeout: 15_000 });
+  // Drawn here, from the owner's unmarked picture, with "Made with AI" drawn over it on the canvas only.
+  await expect(page.locator('canvas[aria-label="Meme preview"]')).toHaveAttribute("data-made-with-ai", "true", { timeout: 15_000 });
+  await expect.poll(() => originals.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(originals.at(-1)).toMatch(new RegExp(`/api/memes/ai-picture/77/original\\?factId=${FACT_ID}$`));
+  expect(previews, "no server-drawn preview").toEqual([]);
 });

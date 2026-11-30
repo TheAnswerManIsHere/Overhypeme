@@ -132,6 +132,7 @@ David's words, quoted in the oracle file: the UAT note on #1367 (T1 of PR #1363)
   - The clean picture is read only by the meme renderer and by admin provenance and moderation screens.
   - A row with no marked copy (made before this ships) serves the clean picture. That is accepted, since pre-seed data is rebuilt.
 - **A meme on an Overhype** sets `madeWithAi` from the background source (`imageSource.type === "ai_picture"`), on the server. It is derived, never taken from the request, and the clean picture is the background, so each mark is drawn once.
+- *(Superseded for the owner's builder by Issue #1399, `decisions.md` 2026-11-30: the builder previews an Overhype locally from its unmarked original, with the marks as canvas overlays until the save burns them in.)*
 - **The clean picture never reaches a browser.** Today the builder downloads the Overhype (`AiPictureSelector` → `Step2Image` → `LivePreview`) and draws the preview locally.
   - The thumbnail and the selected tile now show the marked copy.
   - An AI-backed meme's live preview is drawn by the existing `POST /render-preview`, from the clean picture on the server. Requests are debounced and the latest one wins, so a slow answer never overwrites a newer one. A "Drawing preview…" state shows while one is pending.
