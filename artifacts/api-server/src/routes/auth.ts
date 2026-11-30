@@ -36,7 +36,7 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { getSafeReturnTo } from "../lib/safeReturnTo";
 import { logger } from "../lib/logger";
 import { recordTaskCompleted } from "../lib/recurringTasks";
-import { copyProviderPictureIn } from "../lib/providerPicture";
+import { googlePictureUrl } from "../lib/providerPicture";
 import { effectiveTierForRow } from "../lib/membershipState";
 import { isReadOnly } from "../lib/readOnlyMode";
 import { setOAuthCallbackCsp } from "../lib/securityHeaders";
@@ -236,7 +236,7 @@ async function upsertUser(
     updatedAt: new Date(),
   };
   // The provider's picture is never stored as a URL: Google's is copied in as
-  // a real upload after sign-in (copyProviderPictureIn), and Apple sends none.
+  // a real upload once the member confirms the offer (routes/providerPictureOffer.ts), and Apple sends none.
   if (!existingFirstName && oidcFirstName) conflictSet.firstName = oidcFirstName;
   if (!existingLastName && oidcLastName) conflictSet.lastName = oidcLastName;
   // A provider that vouches for the address verifies it, on a new account and
@@ -442,9 +442,10 @@ async function handleOAuthCallback(
     return;
   }
 
-  // A Google picture becomes the member's first photo when they have none;
-  // nothing waits on it, and a failure only leaves them photo-less.
-  if (provider === "google") void copyProviderPictureIn(dbUser.id, (claims as unknown as Record<string, unknown>).picture);
+  // Google's picture is offered as the member's photo once, after sign-in,
+  // with the photo confirmation (Q28 → 1): the address waits in this session,
+  // and nothing is fetched until the member confirms.
+  const offeredPicture = provider === "google" ? googlePictureUrl((claims as unknown as Record<string, unknown>).picture) : null;
 
   const sessionData: SessionData = {
     user: {
@@ -456,6 +457,7 @@ async function handleOAuthCallback(
     },
     access_token: tokens.access_token,
     isAdmin: dbUser.isAdmin || isAdminById(dbUser.id),
+    ...(offeredPicture ? { providerPicture: offeredPicture.toString() } : {}),
   };
 
   let sid: string;

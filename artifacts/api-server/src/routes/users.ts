@@ -4,6 +4,8 @@
  */
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
+import { copyProviderPictureIn, offerPictureFetcher, providerPictureCheck } from "../lib/providerPicture";
+import { getSession, updateSession } from "../lib/auth";
 import {
   checkConfirmationVersion,
   confirmedPhotoPaths,
@@ -599,6 +601,58 @@ router.post("/users/me/uploads/confirm", async (req: Request, res: Response) => 
   if (refusal) { sendRefusal(res, refusal); return; }
   await recordPhotoConfirmation(req.user.id, objectPath, "photo");
   res.json({ path: objectPath, confirmed: true });
+});
+
+/**
+ * Takes the Google picture this sign-in offered out of its session and returns
+ * it: whatever the member answers, the offer is made once (Q28 → 1).
+ */
+async function takeOfferedPicture(sid: string | undefined): Promise<string | null> {
+  if (!sid) return null;
+  const session = await getSession(sid);
+  const picture = session?.providerPicture;
+  if (!session || !picture) return null;
+  const { providerPicture: _taken, ...rest } = session;
+  await updateSession(sid, rest);
+  return picture;
+}
+
+// GET /users/me/provider-picture-offer — whether to offer the member Google's
+// picture as their photo (launch Phase 14, increment 5, Q28 → 1): true only
+// when this sign-in brought one and it could become their photo now. Fetches
+// nothing. An offer that can no longer apply (a photo already set, the default
+// turned off, an under-age or refused address) is dropped; one that waits on
+// setting up the account (onboarding, the Terms) stays for later in the visit.
+router.get("/users/me/provider-picture-offer", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  res.setHeader("Cache-Control", "no-store");
+  const session = req.authSessionId ? await getSession(req.authSessionId) : null;
+  const picture = session?.providerPicture;
+  if (!picture) { res.json({ offer: false }); return; }
+  const check = await providerPictureCheck(req.user.id, picture);
+  if (check.blocked && check.blocked !== "not_eligible" && check.blocked !== "failed") {
+    await takeOfferedPicture(req.authSessionId);
+  }
+  res.json({ offer: check.blocked === null });
+});
+
+// POST /users/me/provider-picture-offer — body { accept, version }: the
+// member's answer to the offer. Either answer ends it. Accepting carries the
+// photo confirmation at the current wording (checked server-side, as on every
+// upload), and only then is the picture fetched and put through the upload
+// pipeline, which records the confirmation before the moderation scans see it.
+router.post("/users/me/provider-picture-offer", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const accept = req.body?.accept === true;
+  if (accept) {
+    const refusal = checkConfirmationVersion(req.body?.version);
+    if (refusal) { sendRefusal(res, refusal); return; }
+  }
+  const picture = await takeOfferedPicture(req.authSessionId);
+  if (!picture) { res.status(404).json({ error: "no_offer" }); return; }
+  if (!accept) { res.json({ outcome: "not_now" }); return; }
+  const outcome = await copyProviderPictureIn(req.user.id, picture, offerPictureFetcher(), { confirmation: req.body.version });
+  res.json({ outcome });
 });
 
 // GET /users/me/uploads/subject-check?path= — a photo's stored subject check,

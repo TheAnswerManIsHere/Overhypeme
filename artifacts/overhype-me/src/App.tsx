@@ -9,6 +9,7 @@ import { Sentry, sentryUserFor } from "@/lib/sentry";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PhotoConfirmationProvider } from "@/components/PhotoConfirmationProvider";
+import { ProviderPictureOffer } from "@/components/ProviderPictureOffer";
 import { page, trackRouteVisit, getTopRoutes, identify, resetIdentity } from "@/lib/analytics";
 import { PersonNameProvider } from "@/hooks/use-person-name";
 import { WelcomeModal } from "@/components/WelcomeModal";
@@ -338,6 +339,7 @@ function App() {
                   {/* Inside the router: its dialog links to the Privacy page. */}
                   <PhotoConfirmationProvider>
                     <Router />
+                    <ProviderPictureOffer />
                   </PhotoConfirmationProvider>
                 </WouterRouter>
                 <Toaster />

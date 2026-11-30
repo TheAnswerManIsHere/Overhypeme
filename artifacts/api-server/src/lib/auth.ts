@@ -23,6 +23,13 @@ export interface SessionData {
    * sign-in this recent (launch Phase 5, `routes/accountDeletion.ts`).
    */
   signedInAt?: number;
+  /**
+   * The picture Google sent at this sign-in, kept here until the member
+   * answers the offer to use it as their photo (launch Phase 14, increment 5,
+   * Q28 → 1). Held server-side only: never stored on the account, never served,
+   * and fetched only after the member confirms (`routes/providerPictureOffer.ts`).
+   */
+  providerPicture?: string;
 }
 
 // The bootstrap admin email is always granted admin access regardless of the
