@@ -30,6 +30,7 @@ import {
   type GagExample,
   type GagExampleKind,
   type GagPictureRoles,
+  type GagExampleOutOfDate,
   type GagView,
   type PerKind,
   type RenderScenarioCard,
@@ -841,6 +842,9 @@ function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }
                   </a>
                 ) : <p className="text-[11px] text-muted-foreground">The picture is not available.</p>}
                 <figcaption className="text-[11px] text-muted-foreground" data-testid="gag-example-label">{roleWords(role, factLive)}</figcaption>
+                {role === "live" && example.outOfDate && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400" data-testid="gag-example-out-of-date" data-kind={k}>{outOfDateWords(example.outOfDate)}</p>
+                )}
               </figure>
             ))}
           </div>
@@ -848,6 +852,22 @@ function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }
       })}
     </div>
   );
+}
+
+/**
+ * Why a live example is out of date, in words (Issue #1368). The server reads
+ * the reasons from the "Example stale" badge's own check, so the line shows
+ * exactly where the badge's reason does; with a current replacement already
+ * approved (Q55: 1) it says when the replacement takes over instead.
+ */
+function outOfDateWords(o: GagExampleOutOfDate): string {
+  const why = o.olderEngine && o.olderPrompt
+    ? `Drawn by an older engine (${o.olderEngine}) from an older prompt format.`
+    : o.olderEngine
+      ? `Drawn by an older engine (${o.olderEngine}).`
+      : "Drawn from an older prompt format.";
+  const next = o.replacementApproved ? "Its approved replacement goes live at Publish changes." : "Draw it again on Renders to replace it.";
+  return `${why} ${next}`;
 }
 
 /** A picture's official renders (D1): the live example, then the draft's pick when it differs. */

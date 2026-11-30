@@ -55,6 +55,8 @@ import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { withCast } from "./helpers/gagCast.js";
 import { giveExampleSet } from "./helpers/gagExampleSets.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { clearPacingCache, currentEnginePacing, pacingFromSamples } from "../lib/memberPictures/pacing.js";
+import { showOrdinals, SHOW_EPOCH } from "../lib/memberPictures/show.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
 import request from "supertest";
 
@@ -1045,5 +1047,128 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     await db.update(imagePromptAttemptsTable).set({ memberSubject: null }).where(eq(imagePromptAttemptsTable.id, old.attemptId));
     const [oldPic] = await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, old.attemptId));
     assert.equal((await loadOverhype(oldPic!.permalinkSlug!))?.drawnAs?.name, "Jordan", "the frozen prompt identity, not the caption");
+  });
+});
+
+describe("The drawing screen's show (plan PLAN_DRAWING_SHOW.md)", () => {
+  const ENGINE = "gpt-image-2-6-edit";
+  const app = (userId: string) => buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
+
+  /** Make `n` finished-looking samples of `ms` each, routed to `engine` (through a fallback record when `viaFallback`). */
+  async function samples(engine: string, msEach: number[], opts: { viaFallback?: boolean; hoursAgo?: number } = {}): Promise<{ factId: number; ids: number[] }> {
+    const userId = await newMember(msEach.length);
+    const { factId } = await liveFact();
+    const ids: number[] = [];
+    for (const ms of msEach) {
+      const { attemptId } = await requestMemberPicture(await command(userId, factId));
+      const created = new Date(Date.now() - (opts.hoursAgo ?? 1) * 3_600_000);
+      await db.update(imagePromptAttemptsTable).set({
+        // Ended, so it holds no in-progress place; the sample reads only the two times.
+        error: "test sample", createdAt: created, memberDeliveredAt: new Date(created.getTime() + ms),
+        ...(opts.viaFallback
+          ? { actualImageEngineId: "nano-banana-2-1-edit", engineFallback: { state: "switched", routedEngineId: engine, fallbackEngineId: "nano-banana-2-1-edit", reason: "t", at: created.toISOString() } as never }
+          : { actualImageEngineId: engine }),
+      }).where(eq(imagePromptAttemptsTable.id, attemptId));
+      ids.push(attemptId);
+    }
+    return { factId, ids };
+  }
+
+  it("delivery writes the delivery time once; a failed or returned picture never has one", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const { attemptId } = await requestMemberPicture(await command(userId, factId));
+    await prompt(attemptId);
+    assert.equal((await attempt(attemptId)).memberDeliveredAt, null, "not before delivery");
+    await draw(attemptId);
+    const first = (await attempt(attemptId)).memberDeliveredAt;
+    assert.ok(first instanceof Date, "written at delivery");
+    await draw(attemptId);
+    assert.equal((await attempt(attemptId)).memberDeliveredAt!.getTime(), first.getTime(), "a second collection never moves it");
+
+    const { attemptId: failed } = await requestMemberPicture(await command(userId, factId));
+    await prompt(failed);
+    await draw(failed, () => "refuse");
+    assert.equal((await attempt(failed)).memberDeliveredAt, null, "a failure is never a sample");
+  });
+
+  it("an engine's typical time is the median and 90th percentile of its last 50 member deliveries; none under 10; a fallback counts for the engine it was routed to", async () => {
+    const engine = `test-engine-${RUN}`;
+    clearPacingCache();
+    await samples(engine, Array.from({ length: 9 }, () => 30_000), { hoursAgo: 3 });
+    assert.equal(await currentEnginePacing(engine), null, "nine samples: nothing is claimed");
+    clearPacingCache();
+    await samples(engine, [90_000], { viaFallback: true, hoursAgo: 3 });
+    const ten = await currentEnginePacing(engine);
+    assert.deepEqual(ten, { medianMs: 30_000, p90Ms: 30_000 }, "the tenth sample, a fallback routed here, makes ten");
+    clearPacingCache();
+    // 50 newer, slower samples push every older one out of the window.
+    await samples(engine, Array.from({ length: 50 }, (_, i) => 40_000 + i * 1000));
+    const p = await currentEnginePacing(engine);
+    assert.deepEqual(p, { medianMs: 64_000, p90Ms: 84_000 });
+    assert.deepEqual(pacingFromSamples([1, 2, 3]), null);
+  });
+
+  it("a picture keeps the pacing it was created with: later deliveries and deleted samples never change it", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    clearPacingCache();
+    const { factId: sampleFact } = await samples(ENGINE, Array.from({ length: 12 }, () => 20_000));
+    clearPacingCache();
+    const expected = await currentEnginePacing(ENGINE);
+    assert.ok(expected, "the engine is measured");
+    const { attemptId } = await requestMemberPicture(await command(userId, factId));
+    const read = async () => (await request(app(userId)).get(`/api/member-pictures/${attemptId}`)).body.picture;
+    assert.deepEqual((await read()).pacing, expected, "stored at creation and carried in the state");
+
+    clearPacingCache();
+    await samples(ENGINE, Array.from({ length: 50 }, () => 200_000));
+    assert.deepEqual((await read()).pacing, expected, "fifty slower deliveries since: unchanged");
+    await db.delete(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.factId, sampleFact));
+    assert.deepEqual((await read()).pacing, expected, "its samples' fact deleted: unchanged");
+    await prompt(attemptId);
+    await draw(attemptId, (e) => (e === GPT ? "refuse" : "picture"));
+    assert.deepEqual((await attempt(attemptId)).memberPacing, expected, "a fallback never rewrites it");
+  });
+
+  it("the state carries the server's time and the figure: a pet for a member's own pet and for a friend's pet", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    __setTier3ForTest(async () => ({ ...PERSON, subjectKind: "animal", hasUsableHumanFace: false, suggestedRenderMode: "nonhuman_subject_i2i" }) as never);
+    const { attemptId } = await requestMemberPicture(await command(userId, factId, { subject: { kind: "pet", name: "Mango", pronouns: null } }));
+    const state = (await request(app(userId)).get(`/api/member-pictures/${attemptId}`)).body.picture;
+    assert.equal(state.figure, "pet");
+    assert.ok(Math.abs(Date.parse(state.serverNow) - Date.now()) < 60_000, "the server's own clock");
+    // A friend's pet is stored as "someone": the figure follows how it is drawn, not that label.
+    await db.update(imagePromptAttemptsTable).set({ memberSubject: { kind: "someone", name: "Rex", pronouns: null } }).where(eq(imagePromptAttemptsTable.id, attemptId));
+    assert.equal((await request(app(userId)).get(`/api/member-pictures/${attemptId}`)).body.picture.figure, "pet");
+  });
+
+  it("a picture's ordinal is its zero-based place among the member's spends since the show began: stable on retry, after deletion, and blind to older pictures", async () => {
+    const userId = await newMember(4);
+    const { factId } = await liveFact();
+    const made: number[] = [];
+    const cmds: MemberPictureCommand[] = [];
+    for (let i = 0; i < 3; i++) {
+      const cmd = await command(userId, factId);
+      cmds.push(cmd);
+      const { attemptId } = await requestMemberPicture(cmd);
+      made.push(attemptId);
+      await db.update(imagePromptAttemptsTable).set({ error: "test" }).where(eq(imagePromptAttemptsTable.id, attemptId));
+    }
+    const ord = async () => showOrdinals(userId, made);
+    assert.deepEqual([...(await ord()).entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]), [0, 1, 2]);
+    await requestMemberPicture(cmds[1]!);
+    assert.equal((await ord()).get(made[1]!), 1, "a retried command keeps its place");
+    await db.delete(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, made[0]!));
+    assert.equal((await ord()).get(made[2]!), 2, "an earlier picture deleted: later places unchanged");
+    // A picture spent before the show began deals no card, and takes no place.
+    const [first] = await db.select({ at: creditLedgerTable.createdAt }).from(creditLedgerTable).where(eq(creditLedgerTable.ref, `picture:${made[0]}`));
+    const after = await showOrdinals(userId, made, new Date(first!.at.getTime() + 1));
+    assert.ok(SHOW_EPOCH.getTime() < Date.now(), "the real epoch is already past");
+    assert.equal(after.get(made[0]!), undefined);
+    assert.deepEqual([after.get(made[1]!), after.get(made[2]!)], [0, 1]);
+    const state = (await request(app(userId)).get(`/api/member-pictures/${made[2]}`)).body.picture;
+    assert.equal(typeof state.showOrdinal, "number", "carried in the state");
   });
 });

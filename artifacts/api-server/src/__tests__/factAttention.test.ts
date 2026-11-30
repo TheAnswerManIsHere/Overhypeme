@@ -34,12 +34,15 @@ import {
   GAG_EXAMPLE_KINDS,
   IMAGE_PROMPT_GENERATION_VERSION,
   PROMPT_GENERATION_VERSION_KEY,
+  type GagExampleOutOfDate,
 } from "@workspace/api-zod";
 
 import adminRouter from "../routes/admin.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { ATTENTION_REASONS, ATTENTION_FAIL_MAX_AGE_DAYS, ATTENTION_FAIL_MIN, ATTENTION_FAIL_WINDOW, UNRECORDED_PLANLESS_GENERATION, type AttentionReason } from "../lib/factAttention.js";
 import { assertFingerprintFillWorked, backfillEmbeddings } from "../lib/embeddings.js";
+import { redrawTargets } from "../lib/factBulk.js";
+import { buildFactGagsView } from "../lib/gags/gagView.js";
 import { IMAGE_ENGINE_IDS, fallbackEngineIdFor } from "../lib/imageEngineRouting.js";
 
 const RUN = randomUUID().slice(0, 8);
@@ -249,6 +252,41 @@ describe("the needs-attention checks (2C)", () => {
       await expectReasons(planned.factId, ["example_stale"]);
     });
 
+    /** Approve `kinds`' replacement picks into the gag's draft (Issue #1366): pending content, then a pending row per kind. */
+    async function pickReplacements(factId: number, gagId: number, kinds: readonly string[], o: RenderOpts = {}): Promise<void> {
+      const ids: number[] = [];
+      for (let i = 0; i < kinds.length; i++) ids.push(await render(factId, gagId, o));
+      await db.transaction(async (tx) => {
+        await tx.update(factGagsTable).set({ pendingContent: sql`${factGagsTable.approvedContent}`, pendingBy: adminId, pendingAt: new Date() }).where(eq(factGagsTable.id, gagId));
+        await tx.insert(factGagExamplesTable).values(kinds.map((k, i) => ({ gagId, subjectKind: k as never, stage: "pending" as const, attemptId: ids[i]!, approvedBy: adminId })));
+      });
+    }
+
+    it("clears once a current replacement for the stale kind is approved into the draft, before Publish (Issue #1366)", async () => {
+      const { factId, gagId } = await liveFact();
+      await publishSet(factId, gagId, [{ engine: "nano-banana-2" }]);
+      await expectReasons(factId, ["example_stale"]);
+      await pickReplacements(factId, gagId, [GAG_EXAMPLE_KINDS[0]!]);
+      await expectReasons(factId, []);
+      // The bulk redraw agrees: nothing is left to redraw on this fact.
+      assert.deepEqual(await redrawTargets([factId]), []);
+      // Members still see the published, stale example until Publish changes.
+      const published = await db.select({ attemptId: factGagExamplesTable.attemptId }).from(factGagExamplesTable)
+        .where(sql`${factGagExamplesTable.gagId} = ${gagId} AND ${factGagExamplesTable.stage} = 'approved' AND ${factGagExamplesTable.subjectKind} = ${GAG_EXAMPLE_KINDS[0]!}`);
+      assert.equal(published.length, 1);
+    });
+
+    it("stays stale when the draft's replacement is itself stale, or is for another kind", async () => {
+      const staleReplacement = await liveFact();
+      await publishSet(staleReplacement.factId, staleReplacement.gagId, [{ engine: "nano-banana-2" }]);
+      await pickReplacements(staleReplacement.factId, staleReplacement.gagId, [GAG_EXAMPLE_KINDS[0]!], { engine: "nano-banana-2" });
+      await expectReasons(staleReplacement.factId, ["example_stale"]);
+      const otherKind = await liveFact();
+      await publishSet(otherKind.factId, otherKind.gagId, [{ engine: "nano-banana-2" }]);
+      await pickReplacements(otherKind.factId, otherKind.gagId, [GAG_EXAMPLE_KINDS[1]!]);
+      await expectReasons(otherKind.factId, ["example_stale"]);
+    });
+
     it("covers a deactivated fact, and ignores a removed gag's examples", async () => {
       const off = await liveFact();
       await publishSet(off.factId, off.gagId, [{ engine: "nano-banana-2" }]);
@@ -256,6 +294,82 @@ describe("the needs-attention checks (2C)", () => {
       await expectReasons(off.factId, ["example_stale"]);
       await db.update(factGagsTable).set({ removedAt: new Date() }).where(eq(factGagsTable.id, off.gagId));
       await expectReasons(off.factId, []);
+    });
+
+    /**
+     * The Gags view's per-picture line (Issue #1368) reads the badge's own
+     * check: on every provenance case above, a fact has "Example stale"
+     * exactly when one of its live examples carries the "Draw it again" form
+     * of the line, and each reason names the half of the check that failed.
+     */
+    describe("the Gags view's out-of-date line agrees with the badge (Issue #1368)", () => {
+      type Line = GagExampleOutOfDate | null;
+      /** Each live example's line, in the view's gag and kind order. */
+      async function lines(factId: number): Promise<Line[]> {
+        const view = await buildFactGagsView(factId);
+        assert.ok(view);
+        return view.gags.flatMap((g) => GAG_EXAMPLE_KINDS.map((k) => g.roles[k].live?.outOfDate ?? null));
+      }
+      async function expectAgreement(factId: number): Promise<Line[]> {
+        const l = await lines(factId);
+        const drawAgain = l.some((x) => x != null && !x.replacementApproved);
+        assert.equal(drawAgain, (await reasonsOf(factId)).includes("example_stale"), `badge and line agree for fact ${factId}`);
+        return l;
+      }
+
+      it("names an older engine, an older prompt format, or both, and nothing on a current picture", async () => {
+        const f = await liveFact();
+        await publishSet(f.factId, f.gagId, [{ engine: "nano-banana-2" }, { generation: "v10" }, {}]);
+        const [engineOld, promptOld, current] = await expectAgreement(f.factId);
+        assert.deepEqual(engineOld, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false });
+        assert.deepEqual(promptOld, { olderEngine: null, olderPrompt: true, replacementApproved: false });
+        assert.equal(current, null);
+        const both = await liveFact();
+        await publishSet(both.factId, both.gagId, [{ engine: "nano-banana-2", generation: null, plan: true }]);
+        assert.deepEqual((await expectAgreement(both.factId))[0], { olderEngine: "Nano Banana 2", olderPrompt: true, replacementApproved: false });
+      });
+
+      it("matches the badge on every provenance case: pre-routing, fallback, unrecorded generation", async () => {
+        const cases: RenderOpts[][] = [
+          [{ engine: null }],
+          [{ engine: T2I_FALLBACK, fallback: { routedEngineId: T2I } }],
+          [{ engine: T2I_FALLBACK }],
+          [{ engine: T2I_FALLBACK, fallback: { routedEngineId: "gpt-image-1" } }],
+          [{ generation: null }, { generation: null }, { generation: null }],
+          [{ generation: null, plan: true }],
+          [],
+        ];
+        for (const c of cases) {
+          const f = await liveFact();
+          await publishSet(f.factId, f.gagId, c);
+          const l = await expectAgreement(f.factId);
+          // The recorded fallback is current: no line.
+          if (c[0]?.fallback?.routedEngineId === T2I) assert.equal(l[0], null);
+        }
+      });
+
+      it("says the replacement takes over at Publish once a current one is approved, and not for a stale or other-kind one", async () => {
+        const replaced = await liveFact();
+        await publishSet(replaced.factId, replaced.gagId, [{ engine: "nano-banana-2" }]);
+        await pickReplacements(replaced.factId, replaced.gagId, [GAG_EXAMPLE_KINDS[0]!]);
+        assert.deepEqual((await expectAgreement(replaced.factId))[0], { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: true });
+        const staleReplacement = await liveFact();
+        await publishSet(staleReplacement.factId, staleReplacement.gagId, [{ engine: "nano-banana-2" }]);
+        await pickReplacements(staleReplacement.factId, staleReplacement.gagId, [GAG_EXAMPLE_KINDS[0]!], { engine: "nano-banana-2" });
+        assert.equal((await expectAgreement(staleReplacement.factId))[0]?.replacementApproved, false);
+        const otherKind = await liveFact();
+        await publishSet(otherKind.factId, otherKind.gagId, [{ engine: "nano-banana-2" }]);
+        await pickReplacements(otherKind.factId, otherKind.gagId, [GAG_EXAMPLE_KINDS[1]!]);
+        assert.equal((await expectAgreement(otherKind.factId))[0]?.replacementApproved, false);
+        // The draft's own copy of a picture never carries the live example's line.
+        const view = await buildFactGagsView(replaced.factId);
+        for (const k of GAG_EXAMPLE_KINDS) assert.equal(view!.gags[0]!.pendingExamples[k]?.outOfDate ?? null, null);
+      });
+
+      // A fact never approved cannot hold a live example: the database refuses
+      // published gag content on it ("holds published content on fact N, which
+      // was never approved for production"), so the line's approved-fact scope
+      // is the database itself.
     });
   });
 

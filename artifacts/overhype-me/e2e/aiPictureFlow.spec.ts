@@ -102,7 +102,7 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await expect(page.getByTestId("ai-picture-image-name")).toHaveCount(0);
   await page.getByTestId("aspect-landscape").click();
   await page.getByTestId("ai-picture-confirm").click();
-  await expect(page.getByText(/Drawing your Overhype/)).toBeVisible();
+  await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   finish();
 
   // Done, it opens its own page.

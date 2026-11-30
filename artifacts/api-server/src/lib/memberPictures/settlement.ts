@@ -123,7 +123,9 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     return "returned";
   }
   await tx.update(imagePromptAttemptsTable)
-    .set({ generatedImageObjectPath: storedPath, error: null, errorCode: null, updatedAt: new Date() })
+    // member_delivered_at is the drawing screen's timing sample (plan
+    // PLAN_DRAWING_SHOW.md): written here, once, and nowhere else.
+    .set({ generatedImageObjectPath: storedPath, error: null, errorCode: null, memberDeliveredAt: new Date(), updatedAt: new Date() })
     .where(eq(imagePromptAttemptsTable.id, attemptId));
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
   // Every delivered picture is an Overhype with its own link (plan

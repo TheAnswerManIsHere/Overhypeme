@@ -152,6 +152,22 @@ export interface GagExample {
   attemptId: number;
   /** Admin-gated image URL; null when the image is not available. */
   imageUrl: string | null;
+  /**
+   * Why this live example is out of date (Issue #1368), from the same halves of
+   * the check the "Example stale" badge reads (`renderIsCurrent`,
+   * api-server lib/factAttention.ts); null when it is current, when it is not a
+   * live example, or on a fact the badge does not cover (not approved).
+   */
+  outOfDate: GagExampleOutOfDate | null;
+}
+
+export interface GagExampleOutOfDate {
+  /** The display name of the older engine that drew it; null when its engine is current. */
+  olderEngine: string | null;
+  /** Drawn from an older prompt-generation version. */
+  olderPrompt: boolean;
+  /** A current replacement of the same kind is approved into the draft (`draftHoldsCurrentPick`): it goes live at Publish changes. */
+  replacementApproved: boolean;
 }
 
 /** One value per subject kind. */

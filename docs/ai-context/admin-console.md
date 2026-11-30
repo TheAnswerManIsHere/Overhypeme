@@ -156,10 +156,11 @@ Two distinct pages, not one:
   than both reporting the same stale "before". A rejected write produces no
   audit row and no revision bump.
 
-  Making the write side *unbypassable* (sanctioned functions, triggers, revoked
-  privileges, the ownership runbook) is Plan 1b's scope. Until it ships, these
-  invariants hold because `featureAccess.ts` is the only writer — a convention,
-  not a boundary.
+  These invariants hold because `featureAccess.ts` is the only writer — a
+  convention, not a boundary. Plan 1b, which would have made the write side
+  database-enforced (PR #422), is retired: Launch Phase 13's *Settings into
+  code* moves the grid itself into code, leaving no runtime writer to guard
+  ([2026-11-30 `decisions.md` entry](./decisions.md#2026-11-30--plan-1b-the-permission-grids-database-write-boundary-is-retired-launch-phase-13-moves-the-grid-into-code-issue-405)).
 
 **A subtle, currently-live "looks editable but isn't" gap:** five seeded
 NCMEC-related `admin_config` keys (CyberTipline filing config) reject

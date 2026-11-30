@@ -1,72 +1,114 @@
 /**
- * @purpose The Overhype's drawing screen (plan docs/plans/PLAN_OVERHYPE_WHO.md, C6; docs/ai-context/async-ui-status.md): only what the server reports — the attempt's own interpretation, an animated bar, Queued → Drawing → Ready ticked as they pass, a timer counted from when it was asked for (so leaving and coming back does not reset it), a "taking longer than usual" line past 90 seconds, and a line of its own when a status read fails.
+ * @purpose The Overhype's drawing screen as a show (plan docs/plans/PLAN_DRAWING_SHOW.md, superseding PLAN_OVERHYPE_WHO.md C6's example and clock): the measured "usually takes" line, a bar paced by the picture's stored typical time, the dealt animation and phrase set, the server's real Queued → Drawing → Ready, "taking longer than usual" past the picture's 90th percentile, and the reveal into the finished picture before the flow opens it.
  * @subsystem visual-pipeline
  *
- * No percentage, no "usually under a minute" and no Finishing stage: nothing
- * measures them.
+ * Everything shown is a function of the picture's state and the elapsed time on
+ * the server's clock, so leaving and returning resumes at the same point. Only
+ * the server's `done` completes the bar or starts the reveal.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { STATUS_WORDS, type MemberPictureState } from "./pictureApi";
+import { useReducedMotion } from "framer-motion";
+import type { MemberPictureState } from "./pictureApi";
+import { barAt, DEFAULT_PACING, elapsedSince, isLongWait, typicalWords } from "./show/pacing";
+import { dealCard } from "./show/deal";
+import { PHRASE_SETS, phraseAt } from "./show/phrases";
+import { ANIMATIONS, createShow, type ShowRenderer } from "./show/animations";
+import { clamp, smooth } from "./show/math";
 
-const LONG_WAIT_MS = 90_000;
+/** How long the reveal plays before the flow moves on: also the upper bound, whatever loaded. */
+const REVEAL_MS = 2_400;
 const STAGES: Array<{ key: "queued" | "drawing" | "done"; label: string }> = [
   { key: "queued", label: "Queued" },
   { key: "drawing", label: "Drawing" },
   { key: "done", label: "Ready" },
 ];
-
-function elapsedWords(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+const FRAME: Record<MemberPictureState["aspectRatio"] & string, { ratio: string; max: string }> = {
+  landscape: { ratio: "16 / 9", max: "100%" },
+  square: { ratio: "1 / 1", max: "22rem" },
+  portrait: { ratio: "9 / 16", max: "17rem" },
+};
 
 interface Props {
   picture: MemberPictureState;
-  /** The attempt's own gag's example, when the page knows it; never the form's current selection. */
-  exampleUrl: string | null;
   /** The last status read failed; the page is still retrying. */
   readFailed: boolean;
+  /** The reveal has played (or its time ran out): the flow may open the picture. Never called before `done`. */
+  onRevealed?: () => void;
 }
 
-export function DrawingProgress({ picture, exampleUrl, readFailed }: Props) {
-  const startedAt = Date.parse(picture.createdAt);
-  const [now, setNow] = useState(() => Date.now());
+export function DrawingProgress({ picture, readFailed, onRevealed }: Props) {
+  const reduced = useReducedMotion() ?? false;
+  const pacing = picture.pacing ?? null;
+  const ordinal = picture.showOrdinal ?? null;
+  const seed = picture.showSeed ?? 0;
+  const { animation, set } = useMemo(() => ({
+    animation: ANIMATIONS[dealCard(seed, "animation", ANIMATIONS.length, ordinal)]!,
+    set: dealCard(seed, "phrases", PHRASE_SETS.length, ordinal),
+  }), [seed, ordinal]);
+  const figure = picture.figure ?? "human";
+  const done = picture.status === "done";
+
+  // Elapsed time on the server's clock: rebased on every read, advanced by this page's own monotonic clock.
+  const read = useMemo(
+    () => ({ serverNow: picture.serverNow ?? new Date().toISOString(), createdAt: picture.createdAt, readAtMono: performance.now() }),
+    [picture.serverNow, picture.createdAt],
+  );
+  const [nowMono, setNowMono] = useState(() => performance.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNowMono(performance.now()), 250);
     return () => clearInterval(t);
   }, []);
-  const elapsed = Number.isFinite(startedAt) ? now - startedAt : 0;
-  const reached = picture.status === "drawing" ? 1 : 0;
+  // The bar never moves backward: the elapsed time it is drawn from only grows.
+  const elapsedRef = useRef(0);
+  elapsedRef.current = Math.max(elapsedRef.current, elapsedSince(read, nowMono));
+  const elapsed = elapsedRef.current;
+
+  const doneAt = useRef<number | null>(null);
+  if (done && doneAt.current === null) doneAt.current = performance.now();
+  const sinceDone = doneAt.current === null ? 0 : (nowMono - doneAt.current) / 1000;
+  const held = barAt(elapsed, pacing);
+  const bar = done ? held + (1 - held) * smooth(sinceDone / 0.6) : held;
+
+  // The reveal belongs to this picture: its timer dies with this screen.
+  useEffect(() => {
+    if (!done || !onRevealed) return;
+    const t = setTimeout(onRevealed, reduced ? 0 : REVEAL_MS);
+    return () => clearTimeout(t);
+  }, [done, onRevealed, reduced]);
+
+  const phrase = phraseAt({ set, subject: picture.subject ?? null, status: picture.status, bar, elapsedMs: elapsed, medianMs: (pacing ?? DEFAULT_PACING).medianMs });
+  const reached = done ? 2 : picture.status === "drawing" ? 1 : 0;
+  const frame = FRAME[picture.aspectRatio ?? "portrait"] ?? FRAME.portrait;
 
   return (
-    <section className="space-y-4 rounded-md border border-white/10 p-4" role="status" aria-live="polite" data-testid="ai-picture-drawing-progress">
-      {exampleUrl && (
-        <div className="flex justify-center">
-          <img src={exampleUrl} alt="The interpretation being drawn" className="max-h-56 rounded object-contain opacity-80" data-testid="ai-picture-drawing-example" />
-        </div>
+    <section className="space-y-4 rounded-md border border-white/10 p-4" role="status" aria-live="polite" data-testid="ai-picture-drawing-progress"
+      data-animation={animation} data-phrase-set={set}>
+      {pacing && (
+        <p className="text-sm text-muted-foreground" data-testid="ai-picture-typical">Usually takes {typicalWords(pacing.medianMs)}.</p>
       )}
+      <div className="mx-auto w-full overflow-hidden rounded bg-black" style={{ aspectRatio: frame.ratio, maxWidth: frame.max }} aria-hidden>
+        <ShowCanvas animation={animation} figure={figure} bar={bar} reveal={done ? clamp((sinceDone - 0.3) / 1.6) : 0}
+          imageUrl={done ? picture.imageUrl : null} still={reduced} />
+      </div>
+      <p className={`text-center font-display text-2xl ${done ? "text-primary" : ""}`} data-testid="ai-picture-phrase">{phrase}</p>
       <div className="h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden>
-        <div className="h-full w-1/3 animate-[indeterminate_1.6s_ease-in-out_infinite] rounded-full bg-primary" />
+        <div className="h-full rounded-full bg-primary" style={{ width: `${(bar * 100).toFixed(2)}%` }} data-testid="ai-picture-bar" />
       </div>
       <ol className="flex justify-between text-sm" data-testid="ai-picture-drawing-stages">
         {STAGES.map((stage, i) => {
-          const done = i < reached;
+          const isDone = i < reached;
           const current = i === reached;
           return (
-            <li key={stage.key} className={`flex items-center gap-1 ${current ? "font-semibold text-white" : done ? "text-white/80" : "text-white/40"}`}
+            <li key={stage.key} className={`flex items-center gap-1 ${current ? "font-semibold text-white" : isDone ? "text-white/80" : "text-white/40"}`}
               aria-current={current ? "step" : undefined} data-testid={`ai-picture-stage-${stage.key}`}>
-              {done ? <Check className="h-4 w-4 text-primary" aria-label="done" /> : <span className={`h-2 w-2 rounded-full ${current ? "bg-primary" : "bg-white/30"}`} aria-hidden />}
+              {isDone ? <Check className="h-4 w-4 text-primary" aria-label="done" /> : <span className={`h-2 w-2 rounded-full ${current ? "bg-primary" : "bg-white/30"}`} aria-hidden />}
               {stage.label}
             </li>
           );
         })}
       </ol>
-      <p className="text-sm">
-        {STATUS_WORDS[picture.status]}{" "}
-        <span className="tabular-nums text-muted-foreground" data-testid="ai-picture-elapsed">{elapsedWords(elapsed)}</span>
-      </p>
-      {elapsed > LONG_WAIT_MS && (
+      {!done && isLongWait(elapsed, pacing) && (
         <p className="text-sm text-muted-foreground" data-testid="ai-picture-long-wait">
           Taking longer than usual — it'll keep going. You can leave; it will be in your Library.
         </p>
@@ -76,4 +118,55 @@ export function DrawingProgress({ picture, exampleUrl, readFailed }: Props) {
       )}
     </section>
   );
+}
+
+interface CanvasProps {
+  animation: (typeof ANIMATIONS)[number];
+  figure: "human" | "pet";
+  bar: number;
+  reveal: number;
+  imageUrl: string | null;
+  /** Reduced motion: one still frame of the formed figure, no loop. */
+  still: boolean;
+}
+
+/** The animation's canvas. Drawn from the latest bar and reveal each frame; paused while the page is hidden. */
+function ShowCanvas({ animation, figure, bar, reveal, imageUrl, still }: CanvasProps) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const show = useRef<ShowRenderer | null>(null);
+  const live = useRef({ bar, reveal });
+  live.current = { bar, reveal };
+
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv || typeof cv.getContext !== "function" || !cv.getContext("2d")) return;
+    const s = createShow(cv, animation, figure);
+    show.current = s;
+    const start = performance.now();
+    let last = start, raf = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (!document.hidden) s.frame(live.current.bar / 0.97, live.current.reveal, (now - start) / 1000, dt);
+      raf = requestAnimationFrame(tick);
+    };
+    if (still) s.still();
+    else raf = requestAnimationFrame(tick);
+    // A burst of resizes (a phone's address bar, a rotation) re-lays the show once.
+    let pending = 0;
+    const onResize = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => s.resize()); };
+    window.addEventListener("resize", onResize);
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(pending); window.removeEventListener("resize", onResize); show.current = null; };
+  }, [animation, figure, still]);
+
+  useEffect(() => {
+    if (!imageUrl) return;
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => { if (!cancelled) show.current?.setPicture(img); };
+    img.src = imageUrl;
+    return () => { cancelled = true; };
+  }, [imageUrl]);
+
+  return <canvas ref={ref} className="block h-full w-full" style={{ opacity: still ? 0.6 : 1 }} data-testid="ai-picture-show-canvas" />;
 }
