@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { availableGags } from "../lib/gags/resolver";
+import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { moderateComment, checkDuplicateInternal } from "./ai";
@@ -226,7 +226,13 @@ router.get("/facts/:factId", async (req: Request, res: Response) => {
     }
     return { id: l.id, factId: l.factId, url: l.url, title: l.title ?? null, platform: l.platform ?? null, addedBy, addedById: l.addedById ?? null, createdAt: l.createdAt.toISOString() };
   }));
-  res.json({ ...summary, rank, links, canOverhype: offered.length > 0 });
+  // What each offered gag looks like, shown to anyone on the fact page (Launch
+  // Phase 7, increment 3). Only the male example: the one every gag has, and
+  // the one the Overhype page shows (plan PLAN_PHASE7_OVERHYPES.md §3, §6).
+  const overhypeExamples = offered
+    .filter((g) => g.examples.male != null)
+    .map((g) => ({ gagId: g.gagId, description: g.description, imageUrl: exampleImagePath(g.examples.male!) }));
+  res.json({ ...summary, rank, links, canOverhype: offered.length > 0, overhypeExamples });
 });
 
 // GET /facts/:factId/related?limit=N

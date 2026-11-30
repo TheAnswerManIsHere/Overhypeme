@@ -75,6 +75,7 @@ export * from "./mySubmissionPage";
 export * from "./mySubmissionProgress";
 export * from "./mySubmissionStatusCounts";
 export * from "./mySubmissionTypeCounts";
+export * from "./overhypeExample";
 export * from "./rateFactRequest";
 export * from "./rateFactRequestRating";
 export * from "./ratingResult";

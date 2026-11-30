@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { FactComments } from "@/components/facts/FactComments";
+import { FactExamples } from "@/components/facts/FactExamples";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
@@ -309,6 +310,15 @@ export default function FactDetail() {
           </Button>
           </PausedWhenReadOnly>
         </div>
+
+        {/* Each offered gag's example, to anyone (Launch Phase 7, increment 3). */}
+        <FactExamples
+          factId={factId}
+          examples={fact.overhypeExamples ?? []}
+          signedIn={isAuthenticated}
+          name={name}
+          pronouns={pronouns}
+        />
 
         {/* Ad slot — hidden for premium users */}
         <AdSlot slot={import.meta.env.VITE_ADSENSE_SLOT_FACT_FOOTER ?? "1234567890"} format="horizontal" className="mb-8" />
