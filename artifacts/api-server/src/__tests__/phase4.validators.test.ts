@@ -17,8 +17,10 @@ import {
   NameSchema,
   RenderRequestBody,
   SaveMemeBody,
+  StoredTextOptionsSchema,
   deriveRenderMode,
 } from "../lib/validators/memeBuilder.js";
+import { CAPTION_FONT_SIZE_MAX, CAPTION_FONT_SIZE_SLIDER_MIN } from "@workspace/api-zod";
 
 describe("Phase 4 — PronounsSchema", () => {
   for (const allowed of PRONOUN_ALLOWLIST) {
@@ -205,5 +207,36 @@ describe("Phase 4 — SaveMemeBody", () => {
     });
     assert.equal(r.success, true);
     assert.equal(r.success && "imageTransform" in r.data, false);
+  });
+});
+
+// Issue #1387: the builder's font-size slider offered sizes the save refused
+// ("Invalid input" on Make my meme above 100 px). Every size the slider can
+// set is a size the save and the render endpoints accept, and the bound is
+// one constant both sides read.
+describe("Issue #1387 — the caption font size the builder offers", () => {
+  const body = (fontSize: number) => ({
+    factId: 1,
+    imageSource: { type: "upload", uploadKey: "/objects/uploads/x.jpg" },
+    name: "David",
+    pronouns: "he/him",
+    textOptions: { fontSize },
+  });
+
+  it("accepts every whole size the slider offers, on save and on render", () => {
+    for (let size = CAPTION_FONT_SIZE_SLIDER_MIN; size <= CAPTION_FONT_SIZE_MAX; size++) {
+      assert.equal(SaveMemeBody.safeParse(body(size)).success, true, `save refused ${size}px`);
+      assert.equal(RenderRequestBody.safeParse(body(size)).success, true, `render refused ${size}px`);
+    }
+  });
+
+  it("still refuses a size past the largest the slider offers", () => {
+    assert.equal(SaveMemeBody.safeParse(body(CAPTION_FONT_SIZE_MAX + 1)).success, false);
+    assert.equal(RenderRequestBody.safeParse(body(CAPTION_FONT_SIZE_MAX + 1)).success, false);
+  });
+
+  it("still reads a stored recipe's smaller size", () => {
+    assert.equal(StoredTextOptionsSchema.safeParse({ fontSize: 14 }).success, true);
+    assert.equal(StoredTextOptionsSchema.safeParse({ fontSize: CAPTION_FONT_SIZE_MAX }).success, true);
   });
 });

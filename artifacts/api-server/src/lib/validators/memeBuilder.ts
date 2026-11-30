@@ -21,7 +21,7 @@
  */
 
 import { z } from "zod";
-import { CAPTION_FONT_IDS, checkPersonalName } from "@workspace/api-zod";
+import { CAPTION_FONT_IDS, CAPTION_FONT_SIZE_MAX, checkPersonalName } from "@workspace/api-zod";
 import { PRONOUN_WORD_CAP_UPPER_BOUND, sanitizePronounsWithCap } from "./personalName";
 
 /**
@@ -64,7 +64,10 @@ export const NameSchema = z.string().transform((v, ctx) => {
 });
 
 const TextOptionsFields = z.object({
-  fontSize: z.number().int().min(14).max(100).optional(),
+  // Up to the largest size the builder's Font size slider offers (Issue #1387:
+  // the cap was 100 while the slider went to 120, so a bigger caption could
+  // not be saved). 14 stays the floor, for recipes stored before the slider.
+  fontSize: z.number().int().min(14).max(CAPTION_FONT_SIZE_MAX).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{3,8}$/).optional(),
   align: z.enum(["left", "center", "right"]).optional(),
   verticalPosition: z.enum(["top", "middle", "bottom"]).optional(),
