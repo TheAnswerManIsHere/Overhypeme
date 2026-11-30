@@ -12,6 +12,8 @@ interface Props {
   onSelect: (next: MyImageSource) => void;
   /** Receives the picker's own default pick, as distinct from a tap; defaults to `onSelect`. */
   onAutoSelect?: (next: MyImageSource) => void;
+  /** A new upload has started, before it finishes; the photo it will replace is no longer the one being decided on (#1393). */
+  onUploadStart?: () => void;
   /** Tabs to hide entirely. Useful when a parent wants to restrict available choices. */
   hideTabs?: Tab[];
   /**
@@ -31,7 +33,7 @@ type Tab = "library" | "upload";
  * sorts it first). The library tab auto-selects whichever image is first
  * (so the profile photo is the implicit default on tab activation).
  */
-export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs, forSomeoneElse }: Props) {
+export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, hideTabs, forSomeoneElse }: Props) {
   const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : "library"));
   const [reloadKey, setReloadKey] = useState(0);
   const isDesktop = useDesktopModality();
@@ -104,6 +106,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs, forS
       {tab === "upload" && forSomeoneElse && forSomeoneElse.uploadSlot}
       {tab === "upload" && !forSomeoneElse && (
         <SelfUploadZone
+          onUploadStart={onUploadStart}
           onUploaded={(objectPath) => {
             onSelect({ kind: "fresh", objectPath });
             setReloadKey((k) => k + 1);
