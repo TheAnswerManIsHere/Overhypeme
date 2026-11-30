@@ -596,6 +596,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               </button>
             </PausedWhenReadOnly>
             {blocker && !unconfirmed && <p className="text-xs text-muted-foreground" data-testid="ai-picture-blocker">{blocker}</p>}
+            {/* Out of credits: the way to more (launch Phase 7, increment 4). */}
+            {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && (
+              <a href="/pricing#credits" className="text-xs font-medium text-primary underline underline-offset-2" data-testid="ai-picture-buy-credits">Get more credits</a>
+            )}
           </section>
         </>
       )}

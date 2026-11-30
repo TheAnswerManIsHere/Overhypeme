@@ -36,6 +36,7 @@ import {
 } from "./membershipRefresh";
 import { findSourceByProviderRef } from "./membershipSources";
 import { runBoundedApply } from "./membershipLease";
+import { applyPack, isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "./credits/pack";
 
 /**
  * ─── Stripe webhook event coverage (Task #230) ────────────────────────────────
@@ -198,6 +199,11 @@ export function isConstraintViolation(err: unknown, constraint: string): boolean
 
 export interface PreparedDomainEvent {
   entitlement: Prepared;
+  /**
+   * A credit pack's grant or reconciliation (launch Phase 7, increment 4),
+   * applied in the same transaction as the claim. Absent for every other event.
+   */
+  pack?: PackPrepared;
   historyWrites: Array<{
     userId: string;
     event: string;
@@ -315,7 +321,16 @@ async function prepareDispute(
   dispute: { id: string; amount?: number; currency?: string; livemode?: boolean },
   kind: "created" | "updated" | "closed",
 ): Promise<Prepared> {
-  if (kind === "created" && !(await eventAlreadyProcessed(eventId))) {
+  if (kind === "created") await alertNewDispute(eventId, dispute);
+  return prepareDisputeEvent(stripe, dispute.id);
+}
+
+/** The admin alert for a new dispute, sent at once (see the reasoning inside); a credit pack's dispute gets it too. */
+async function alertNewDispute(
+  eventId: string,
+  dispute: { id: string; amount?: number; currency?: string; livemode?: boolean },
+): Promise<void> {
+  if (!(await eventAlreadyProcessed(eventId))) {
     // Sent NOW, not deferred to afterCommit, and not tied to the entitlement
     // write succeeding.
     //
@@ -360,7 +375,20 @@ async function prepareDispute(
       logger.error({ err: error, disputeId: dispute.id }, "could not alert admins of a new dispute");
     }
   }
-  return prepareDisputeEvent(stripe, dispute.id);
+}
+
+const idOf = (value: string | { id: string } | null | undefined): string | null =>
+  typeof value === "string" ? value : (value?.id ?? null);
+
+/**
+ * A refund or dispute on a credit pack's PaymentIntent reconciles the pack
+ * (launch Phase 7, increment 4); anything else is left to the membership
+ * handling exactly as before. Null when it is not a pack's.
+ */
+async function packFor(stripe: StripeApi, paymentIntentId: string | null): Promise<PackPrepared | null> {
+  if (!paymentIntentId) return null;
+  const pack = await preparePackReconcile(stripe, paymentIntentId);
+  return pack.kind === "not_pack" ? null : pack;
 }
 
 /**
@@ -376,6 +404,7 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
   const historyWrites: PreparedDomainEvent["historyWrites"] = [];
   const afterCommit: PreparedDomainEvent["afterCommit"] = [];
   let entitlement: Prepared = { kind: "noop", reason: "no_entitlement_effect" };
+  let pack: PackPrepared | undefined;
 
   const pushHistory = (
     userId: string,
@@ -419,6 +448,10 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
           // Passing one here too would double-write it whenever this event is
           // also the one that happens to flip the tier.
         });
+      } else if (session.mode === "payment" && isPackSession({ mode: session.mode, metadata: session.metadata ?? null })) {
+        // A credit pack (launch Phase 7, increment 4). The event's metadata only
+        // routes it: the grant re-retrieves the session and checks its terms.
+        pack = await preparePackGrant(stripe, session.id);
       } else if (session.mode === "payment") {
         // The session id, and nothing else. Amount, currency, payment status and
         // the allowlist decision all come from objects retrieved inside the
@@ -776,6 +809,9 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
         ? (typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent.id)
         : null;
 
+      const refundedPack = await packFor(stripe, refundPaymentIntentId);
+      if (refundedPack) { pack = refundedPack; break; }
+
       // Not every PaymentIntent on a `charge.refunded` event is a lifetime
       // purchase — a subscription invoice, or any other charge, carries one too.
       // A lifetime source routes through prepareLifetimeRefund, which records
@@ -851,6 +887,17 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
       }
       break;
     }
+    case "refund.created":
+    case "refund.updated":
+    case "refund.failed":
+    case "charge.refund.updated": {
+      // A refund's later change of state (plan §4): it reaches a credit pack's
+      // reconciliation; for anything else it does nothing, as before.
+      const refund = event.data.object as unknown as { payment_intent?: string | { id: string } | null };
+      const refundedPack = await packFor(stripe, idOf(refund.payment_intent));
+      if (refundedPack) pack = refundedPack;
+      break;
+    }
     case "charge.dispute.created":
     case "charge.dispute.closed": {
       const dispute = event.data.object as unknown as {
@@ -858,7 +905,16 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
         amount: number;
         currency: string;
         livemode?: boolean;
+        payment_intent?: string | { id: string } | null;
       };
+      const disputedPack = await packFor(stripe, idOf(dispute.payment_intent));
+      if (disputedPack) {
+        if (event.type === "charge.dispute.created") {
+          await alertNewDispute(event.id, { ...dispute, livemode: dispute.livemode ?? event.livemode });
+        }
+        pack = disputedPack;
+        break;
+      }
       // Fall back to the event-level livemode flag if the dispute object omits
       // it (minimal test fixtures), so the admin alert links to the right
       // dashboard.
@@ -882,12 +938,15 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
         currency: string;
         livemode?: boolean;
         evidence_details?: { due_by?: number | null } | null;
+        payment_intent?: string | { id: string } | null;
       };
       // The transition write, which this case previously did not do at all —
       // Stripe sends `.updated` for status transitions, so `needs_response ->
       // under_review` reached no writer and stayed stale until reconciliation
-      // happened to sweep it.
-      entitlement = await prepareDispute(stripe, event.id, dispute, "updated");
+      // happened to sweep it. A credit pack's dispute reconciles the pack instead.
+      const disputedPack = await packFor(stripe, idOf(dispute.payment_intent));
+      if (disputedPack) pack = disputedPack;
+      else entitlement = await prepareDispute(stripe, event.id, dispute, "updated");
 
       const dueBy = dispute.evidence_details?.due_by ?? null;
       const isActionable = dispute.status === "needs_response" || dispute.status === "warning_needs_response";
@@ -978,7 +1037,7 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
       break;
   }
 
-  return { entitlement, historyWrites, afterCommit };
+  return { entitlement, pack, historyWrites, afterCommit };
 }
 
 /**
@@ -1015,6 +1074,7 @@ async function applyDomainEvent(
   prepared: PreparedDomainEvent,
 ): Promise<NotificationAction[]> {
   const result = await applyPrepared(tx, prepared.entitlement);
+  if (prepared.pack) await applyPack(tx, prepared.pack);
 
   if (prepared.historyWrites.length > 0) {
     await tx.insert(membershipHistoryTable).values(prepared.historyWrites);
@@ -1109,6 +1169,9 @@ export async function processAuthenticEvent(stripe: StripeApi, event: Stripe.Eve
     if (prepared.entitlement.kind === "noop" && RETRYABLE_NOOP_REASONS.has(prepared.entitlement.reason)) {
       throw new Error(`retryable prepare failure: ${prepared.entitlement.reason}`);
     }
+    if (prepared.pack?.kind === "noop" && RETRYABLE_NOOP_REASONS.has(prepared.pack.reason)) {
+      throw new Error(`retryable prepare failure (credit pack): ${prepared.pack.reason}`);
+    }
 
     // Phase B — apply. The claim and every domain write, one transaction, no
     // network. A throw rolls the claim back so Stripe's retry can succeed.
@@ -1150,6 +1213,7 @@ export async function processAuthenticEvent(stripe: StripeApi, event: Stripe.Eve
     throw err;
   } finally {
     if (prepared) await releasePrepared(prepared.entitlement);
+    if (prepared?.pack) await releasePackPrepared(prepared.pack);
   }
 }
 
@@ -1173,6 +1237,7 @@ export class WebhookHandlers {
       throw err;
     } finally {
       await releasePrepared(prepared.entitlement);
+      if (prepared.pack) await releasePackPrepared(prepared.pack);
     }
   }
 

@@ -97,6 +97,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /memes/:slug/restore": { allowed: false, why: "restores a meme" },
   "POST /share/invite": { allowed: false, why: "sends an invitation email" },
   "POST /stripe/checkout": { allowed: false, why: "starts a purchase" },
+  "POST /stripe/credit-pack/checkout": { allowed: false, why: "starts a purchase" },
 
   "POST /stripe/subscription/reactivate": { allowed: false, why: "changes a subscription" },
   "POST /stripe/subscription/switch-plan": { allowed: false, why: "changes a subscription" },

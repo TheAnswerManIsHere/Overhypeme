@@ -34,6 +34,8 @@ import { handleReceiptRequest } from "../lib/receiptHandler";
 import { resolveCheckoutRequestKey } from "../lib/checkoutIdempotency";
 import { priceGrantsMembership } from "../lib/membershipPricing";
 import { STRIPE_APP_TAG } from "../lib/stripeAppTag";
+import { applyPack, isPackSession, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
+import { creditBalance } from "../lib/credits/ledger";
 
 const router: IRouter = Router();
 
@@ -193,6 +195,77 @@ router.get("/stripe/subscription", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * The Stripe customer a checkout is created for: the account's own, re-created
+ * when Stripe no longer has it, bound conditionally so two racing first
+ * checkouts end on one customer. Shared by the membership and credit-pack
+ * checkouts (launch Phase 7, increment 4).
+ */
+async function checkoutCustomerFor(
+  stripe: Awaited<ReturnType<typeof getUncachableStripeClient>>,
+  user: NonNullable<Awaited<ReturnType<typeof stripeStorage.getUserById>>>,
+): Promise<string> {
+  let customerId = user.stripeCustomerId ?? undefined;
+  if (customerId) {
+    // Verify the saved customer still exists in Stripe. It may have been
+    // deleted, or the Stripe account / API keys may have been rotated since
+    // the ID was stored. If it's gone, fall through to create a fresh one.
+    let stale = false;
+    try {
+      const existing = await stripe.customers.retrieve(customerId);
+      if ((existing as { deleted?: boolean }).deleted) stale = true;
+    } catch (e) {
+      if ((e as { code?: string }).code === "resource_missing") {
+        stale = true;
+      } else {
+        throw e;
+      }
+    }
+    if (stale) {
+      // CLEAR THE COLUMN, not just the local variable.
+      //
+      // The conditional bind below only fires on a NULL column, so leaving a
+      // known-dead id stored meant the bind necessarily lost, the adopt-the-
+      // winner re-read handed back that same dead id, and session creation
+      // failed — turning a path that used to recover on its own into a hard
+      // error. Compare-and-swap on the exact stale value so this cannot stomp
+      // a good id another request bound in the meantime.
+      await stripeStorage.clearStripeCustomerIfMatches(user.id, customerId);
+      logger.info(
+        { userId: user.id, staleCustomerId: customerId },
+        "the saved Stripe customer is gone from this account — clearing it and creating a fresh one",
+      );
+      customerId = undefined;
+    }
+  }
+  if (!customerId) {
+    const customer = await stripe.customers.create({
+      email: user.email ?? undefined,
+      metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id },
+    });
+    // Bind CONDITIONALLY, and settle the race before any session exists.
+    //
+    // The unconditional setter is last-writer-wins: two racing first
+    // checkouts each created a customer and the user ended up pointing at
+    // only one of them. A paid session on the other belongs to nobody — its
+    // verification resolves no user, `user_unresolvable` is permanent, and the
+    // purchase is silently lost. So the loser adopts the winner's customer
+    // here, while the customer it created is still session-free and therefore
+    // harmless to abandon.
+    if (await stripeStorage.bindStripeCustomerIfUnset(user.id, customer.id)) {
+      customerId = customer.id;
+    } else {
+      const rebound = await stripeStorage.getUserById(user.id);
+      customerId = rebound?.stripeCustomerId ?? customer.id;
+      logger.info(
+        { userId: user.id, abandonedCustomerId: customer.id, customerId },
+        "another checkout bound this user's Stripe customer first — using theirs",
+      );
+    }
+  }
+  return customerId!;
+}
+
 // POST /stripe/checkout — create a Stripe Checkout session
 router.post("/stripe/checkout", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
@@ -205,64 +278,7 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
     const user = await stripeStorage.getUserById(req.user.id);
     if (!user) { res.status(404).json({ error: "User not found" }); return; }
 
-    let customerId = user.stripeCustomerId ?? undefined;
-    if (customerId) {
-      // Verify the saved customer still exists in Stripe. It may have been
-      // deleted, or the Stripe account / API keys may have been rotated since
-      // the ID was stored. If it's gone, fall through to create a fresh one.
-      let stale = false;
-      try {
-        const existing = await stripe.customers.retrieve(customerId);
-        if ((existing as { deleted?: boolean }).deleted) stale = true;
-      } catch (e) {
-        if ((e as { code?: string }).code === "resource_missing") {
-          stale = true;
-        } else {
-          throw e;
-        }
-      }
-      if (stale) {
-        // CLEAR THE COLUMN, not just the local variable.
-        //
-        // The conditional bind below only fires on a NULL column, so leaving a
-        // known-dead id stored meant the bind necessarily lost, the adopt-the-
-        // winner re-read handed back that same dead id, and session creation
-        // failed — turning a path that used to recover on its own into a hard
-        // error. Compare-and-swap on the exact stale value so this cannot stomp
-        // a good id another request bound in the meantime.
-        await stripeStorage.clearStripeCustomerIfMatches(user.id, customerId);
-        logger.info(
-          { userId: user.id, staleCustomerId: customerId },
-          "the saved Stripe customer is gone from this account — clearing it and creating a fresh one",
-        );
-        customerId = undefined;
-      }
-    }
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: user.email ?? undefined,
-        metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id },
-      });
-      // Bind CONDITIONALLY, and settle the race before any session exists.
-      //
-      // The unconditional setter is last-writer-wins: two racing first
-      // checkouts each created a customer and the user ended up pointing at
-      // only one of them. A paid session on the other belongs to nobody — its
-      // verification resolves no user, `user_unresolvable` is permanent, and the
-      // purchase is silently lost. So the loser adopts the winner's customer
-      // here, while the customer it created is still session-free and therefore
-      // harmless to abandon.
-      if (await stripeStorage.bindStripeCustomerIfUnset(user.id, customer.id)) {
-        customerId = customer.id;
-      } else {
-        const rebound = await stripeStorage.getUserById(user.id);
-        customerId = rebound?.stripeCustomerId ?? customer.id;
-        logger.info(
-          { userId: user.id, abandonedCustomerId: customer.id, customerId },
-          "another checkout bound this user's Stripe customer first — using theirs",
-        );
-      }
-    }
+    const customerId = await checkoutCustomerFor(stripe, user);
 
     // Validate + resolve price — confirm it exists and is active in Stripe.
     // Expand the product so we can read its membership tag without a 2nd call.
@@ -433,6 +449,82 @@ router.get("/stripe/access-revocation-notice", async (req: Request, res: Respons
   }
 });
 
+// POST /stripe/credit-pack/checkout — a one-time credit pack (launch Phase 7,
+// increment 4; plan PLAN_PHASE7_IMAGE_OFFERING.md §4). Its own route and its
+// own allowlist: only a product tagged as a credit pack, never a membership
+// product, and the membership checkout above still refuses every non-membership
+// price. The pack's terms (its credits and price) are frozen into the session's
+// metadata here, by the server, and the grant is checked against them, so a
+// later edit to the product changes future sales only.
+router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const { priceId, clientRequestId } = req.body as { priceId?: string; clientRequestId?: string };
+  if (!priceId || typeof priceId !== "string") { res.status(400).json({ error: "priceId required" }); return; }
+
+  try {
+    const stripe = await getUncachableStripeClient();
+    const user = await stripeStorage.getUserById(req.user.id);
+    if (!user) { res.status(404).json({ error: "User not found" }); return; }
+
+    const priceObj = await stripe.prices.retrieve(priceId, { expand: ["product"] });
+    if (!priceObj.active || priceObj.type !== "one_time" || priceObj.unit_amount == null || priceObj.unit_amount <= 0) {
+      res.status(400).json({ error: "Invalid price: not a credit pack" });
+      return;
+    }
+    const product = typeof priceObj.product === "string" ? await stripe.products.retrieve(priceObj.product) : priceObj.product;
+    const isMembership = await priceGrantsMembership(priceObj, { retrieveProduct: (id) => stripe.products.retrieve(id) });
+    const credits = "deleted" in product && product.deleted ? null : packCreditsOf(product as Stripe.Product, { isMembership });
+    if (credits == null) { res.status(400).json({ error: "Invalid price: not a credit pack" }); return; }
+
+    const customerId = await checkoutCustomerFor(stripe, user);
+    const base = getSiteBaseUrl();
+    const requestKey = resolveCheckoutRequestKey({ userId: user.id, priceId, clientRequestId });
+    const [existing] = await db.select().from(stripeCheckoutRequestLedgerTable)
+      .where(and(
+        eq(stripeCheckoutRequestLedgerTable.userId, user.id),
+        eq(stripeCheckoutRequestLedgerTable.priceId, priceId),
+        eq(stripeCheckoutRequestLedgerTable.requestKey, requestKey),
+      ))
+      .orderBy(desc(stripeCheckoutRequestLedgerTable.createdAt))
+      .limit(1);
+    if (existing?.sessionId) {
+      const reusedSession = await stripe.checkout.sessions.retrieve(existing.sessionId);
+      if (reusedSession.url) { res.json({ url: reusedSession.url, reused: true }); return; }
+    }
+
+    const terms = {
+      [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value,
+      userId: user.id,
+      [PACK_SESSION_KEYS.pack]: "true",
+      [PACK_SESSION_KEYS.credits]: String(credits),
+      [PACK_SESSION_KEYS.price]: priceObj.id,
+      [PACK_SESSION_KEYS.amount]: String(priceObj.unit_amount),
+    };
+    const session = await stripe.checkout.sessions.create({
+      customer: customerId,
+      payment_method_types: ["card"],
+      line_items: [{ price: priceId, quantity: 1 }],
+      mode: "payment",
+      metadata: terms,
+      payment_intent_data: { metadata: terms },
+      success_url: `${base}/pricing?pack=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${base}/pricing`,
+    }, { idempotencyKey: `pack:${requestKey}` });
+
+    if (session.id) {
+      await db.insert(stripeCheckoutRequestLedgerTable).values({ userId: user.id, priceId, requestKey, sessionId: session.id }).onConflictDoNothing();
+    }
+    res.json({ url: session.url });
+  } catch (err) {
+    paymentErrorResponse({
+      req, res, err,
+      clientMessage: "Unable to start checkout. Please try again.",
+      logMessage: "POST /stripe/credit-pack/checkout error",
+      extra: { userId: req.user.id, priceId },
+    });
+  }
+});
+
 // POST /stripe/checkout/confirm — synchronously verify a completed checkout session and
 // immediately grant Legendary without waiting for the webhook. Called by the success page
 // with the session_id Stripe injects into {CHECKOUT_SESSION_ID} in the success_url.
@@ -502,6 +594,28 @@ router.post("/stripe/checkout/confirm", async (req: Request, res: Response) => {
       }
       const membership = await getEffectiveMembership(req.user.id);
       res.json({ source: "subscription", result: "granted", tier: membership?.tier ?? null });
+      return;
+    }
+
+    if (isPackSession(session)) {
+      // A credit pack (launch Phase 7, increment 4): the same grant the webhook
+      // makes, which its ref makes happen once whichever arrives first.
+      const pack = await preparePackGrant(stripe, sessionId, { expectedUserId: req.user.id });
+      if (pack.kind === "noop") {
+        logger.warn({ userId: req.user.id, sessionId, reason: pack.reason }, "checkout/confirm (credit pack) did not apply");
+        res.status(pack.reason === "user_mismatch" ? 403 : 400).json({
+          error: pack.reason === "user_mismatch"
+            ? "This checkout session belongs to a different account"
+            : "Checkout could not be confirmed yet — your credits will arrive automatically once Stripe confirms payment",
+        });
+        return;
+      }
+      try {
+        const applied = await runBoundedApply((tx) => applyPack(tx, pack));
+        res.json({ source: "credit_pack", result: applied.granted ? "granted" : "already_recorded", credits: await creditBalance(req.user.id) });
+      } finally {
+        await releasePackPrepared(pack);
+      }
       return;
     }
 

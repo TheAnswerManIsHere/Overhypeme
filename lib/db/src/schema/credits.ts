@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
 /**
@@ -21,7 +21,21 @@ import { usersTable } from "./auth";
  * `picture_return` restores it to the same lot; both carry ref
  * `picture:<attempt id>` (migration 0173, plan §2).
  */
-export const CREDIT_LEDGER_KINDS = ["free_grant", "admin_grant", "admin_debit", "picture_spend", "picture_return"] as const;
+/**
+ * The credit pack (migration 0184, plan §1 and §4): `pack_grant` is a lot, ref
+ * the PaymentIntent. `reversal` takes credits back from the purchase's own lot
+ * (possibly below zero: a deficit) and `reversal_release` gives them back,
+ * both ref `<PaymentIntent>#<n>`. A deficit is paid by a `deficit_repay` from
+ * another lot and a `deficit_settle` on the lot in deficit, always as a pair;
+ * `deficit_repay_return` and `deficit_settle_return` undo a pair. The four
+ * carry ref `deficit:<lot in deficit>#<n>`.
+ */
+export const CREDIT_LEDGER_KINDS = [
+  "free_grant", "admin_grant", "admin_debit", "picture_spend", "picture_return",
+  "pack_grant", "reversal", "reversal_release", "deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return",
+] as const;
+/** The kinds that are lots: a grant, with no lot of its own. */
+export const CREDIT_LOT_KINDS = ["free_grant", "admin_grant", "pack_grant"] as const;
 export type CreditLedgerKind = (typeof CREDIT_LEDGER_KINDS)[number];
 
 export const creditLedgerTable = pgTable("credit_ledger", {
@@ -41,4 +55,39 @@ export const creditLedgerTable = pgTable("credit_ledger", {
   uniqueIndex("UQ_credit_ledger_kind_ref_lot").on(t.kind, t.ref, sql`(COALESCE(${t.lotId}, 0))`),
   index("IDX_credit_ledger_user").on(t.userId, t.id),
   index("IDX_credit_ledger_lot").on(t.lotId).where(sql`${t.lotId} IS NOT NULL`),
+]);
+
+/**
+ * A paid purchase of credits (migration 0184; plan §1 and §4): its terms,
+ * frozen when checkout was created, the lot it granted, and the last
+ * reconciliation's reading of its refunds and disputes. Written only by
+ * `artifacts/api-server/src/lib/credits/`. `disputeOpen` holds the account's
+ * deletion, as an open membership dispute does.
+ */
+export const CREDIT_PURCHASE_KINDS = ["pack"] as const;
+export type CreditPurchaseKind = (typeof CREDIT_PURCHASE_KINDS)[number];
+
+export const creditPurchasesTable = pgTable("credit_purchases", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 16 }).$type<CreditPurchaseKind>().notNull(),
+  /** The PaymentIntent that paid for it. */
+  providerRef: varchar("provider_ref", { length: 255 }).notNull(),
+  checkoutSessionId: varchar("checkout_session_id", { length: 255 }),
+  priceId: varchar("price_id", { length: 255 }),
+  credits: integer("credits").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull(),
+  livemode: boolean("livemode").notNull(),
+  lotId: bigint("lot_id", { mode: "number" }).notNull().references(() => creditLedgerTable.id, { onDelete: "cascade" }),
+  refundedCents: integer("refunded_cents").notNull().default(0),
+  disputedCents: integer("disputed_cents").notNull().default(0),
+  disputeOpen: boolean("dispute_open").notNull().default(false),
+  reconciledAt: timestamp("reconciled_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("UQ_credit_purchases_provider_ref").on(t.providerRef),
+  uniqueIndex("UQ_credit_purchases_lot").on(t.lotId),
+  index("IDX_credit_purchases_user").on(t.userId),
+  index("IDX_credit_purchases_dispute_open").on(t.userId).where(sql`${t.disputeOpen}`),
 ]);

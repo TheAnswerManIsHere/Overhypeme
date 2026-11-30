@@ -206,7 +206,7 @@ const appSurface: StripeApi = {
     create: () => refuse("customers.create"),
     retrieve: noneById("customer"),
   },
-  disputes: { retrieve: noneById("dispute") },
+  disputes: { list: empty<Stripe.Dispute>, retrieve: noneById("dispute") },
   events: { list: listEvents, retrieve: (id: string) => findById(fakeEvents, "event", id) },
   invoicePayments: {
     list: empty<Stripe.InvoicePayment>,
@@ -219,6 +219,7 @@ const appSurface: StripeApi = {
   paymentIntents: { retrieve: noneById("payment_intent") },
   prices: { retrieve: (id: string) => findById(FAKE_PRICES, "price", id) },
   products: { retrieve: (id: string) => findById(FAKE_PRODUCTS, "product", id) },
+  refunds: { list: empty<Stripe.Refund> },
   subscriptionItems: {
     list: empty<Stripe.SubscriptionItem>,
   },
