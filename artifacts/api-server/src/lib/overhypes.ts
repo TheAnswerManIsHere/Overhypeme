@@ -22,7 +22,13 @@ export interface OverhypeRecord {
   isLive: boolean;
   factId: number;
   factIsActive: boolean;
+  /** The untouched engine original: the meme renderer's and admin provenance's only. */
   storagePath: string;
+  /**
+   * What every member and public read serves (plan PLAN_OVERHYPE_WHO_2.md):
+   * the marked copy, or the original for a picture made before marked copies.
+   */
+  servedPath: string;
   createdAt: Date;
   shape: OverhypeShape;
   /** The name and pronouns it was drawn with: its frozen prompt identity. Null when the attempt recorded none. */
@@ -56,7 +62,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   const [row] = await db
     .select({
       id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a),
-      factId: a.factId, storagePath: a.storagePath, createdAt: a.createdAt,
+      factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt,
       factIsActive: factsTable.isActive, factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
       memberSubject: imagePromptAttemptsTable.memberSubject,
@@ -74,7 +80,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null,
     isPublic: row.isPublic, isLive: row.isLive, factId: row.factId, factIsActive: row.factIsActive,
-    storagePath: row.storagePath, createdAt: row.createdAt, shape: shapeOf(row.renderControls), drawnAs,
+    storagePath: row.storagePath, servedPath: row.markedPath ?? row.storagePath, createdAt: row.createdAt, shape: shapeOf(row.renderControls), drawnAs,
     factText: drawnAs && template ? renderPersonalized(template, drawnAs.name, drawnAs.pronouns) : (row.factCanonical ?? template),
   };
 }

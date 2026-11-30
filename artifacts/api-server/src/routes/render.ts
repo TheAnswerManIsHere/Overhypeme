@@ -27,6 +27,7 @@ import { factsTable } from "@workspace/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { setNoStore } from "../lib/cacheHeaders";
+import { can, principalFromRequest } from "../lib/featureAccess";
 import { composeTracedMeme, IdentityProfileMissingError } from "../lib/memeComposite";
 import { ANONYMOUS_ACTOR, actorForUser } from "../lib/provenance/records";
 import { MemeRenderError } from "../lib/provenance/meme";
@@ -162,6 +163,22 @@ async function validateAndResolve(
     }
   }
 
+  // The watermark is on unless a member allowed to remove it unticked it (Q41).
+  if (parsed.data.watermark === false && !(await can(principalFromRequest(req), "remove_watermark"))) {
+    res.status(403).json({ error: "watermark_required", message: "Removing the Overhype.me watermark is a Legendary feature." });
+    void logTransientRender({
+      endpoint,
+      factId: fact.id,
+      userId,
+      ip,
+      mode,
+      result: "rejected",
+      rejectionReason: "watermark_required",
+      latencyMs: Date.now() - startedAt,
+    });
+    return null;
+  }
+
   // An AI picture must be one of the caller's own live pictures of this fact.
   let aiPicturePath: string | null = null;
   if (parsed.data.imageSource.type === "ai_picture") {
@@ -216,6 +233,7 @@ router.post("/render-preview", async (req: Request, res: Response) => {
         textOptions: ctx.parsed.textOptions,
         framingTransform: ctx.parsed.framingTransform ?? null,
         aspectRatio: ctx.parsed.aspectRatio ?? "landscape",
+        watermark: ctx.parsed.watermark !== false,
       },
       { profileImageObjectPath: ctx.profileImageObjectPath, aiPictureObjectPath: ctx.aiPictureObjectPath },
       { kind: "preview", actor: ctx.userId ? actorForUser(ctx.userId, "member") : ANONYMOUS_ACTOR, factId: fact.id },
@@ -265,6 +283,7 @@ router.post("/render-download", async (req: Request, res: Response) => {
         textOptions: ctx.parsed.textOptions,
         framingTransform: ctx.parsed.framingTransform ?? null,
         aspectRatio: ctx.parsed.aspectRatio ?? "landscape",
+        watermark: ctx.parsed.watermark !== false,
       },
       { profileImageObjectPath: ctx.profileImageObjectPath, aiPictureObjectPath: ctx.aiPictureObjectPath },
       { kind: "download", actor: ctx.userId ? actorForUser(ctx.userId, "member") : ANONYMOUS_ACTOR, factId: fact.id },

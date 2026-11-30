@@ -531,12 +531,13 @@ async function ownedObjects(userId: string): Promise<string[]> {
     db.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(eq(memesTable.createdById, userId)),
     db.select({ path: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId)),
     // A fact gallery's background is everyone's: never destroyed with the account it was filed under.
-    db.select({ path: userAiImagesTable.storagePath }).from(userAiImagesTable).where(and(eq(userAiImagesTable.userId, userId), aiImageIsOwnersOwn(userAiImagesTable))),
+    db.select({ path: userAiImagesTable.storagePath, marked: userAiImagesTable.markedPath }).from(userAiImagesTable).where(and(eq(userAiImagesTable.userId, userId), aiImageIsOwnersOwn(userAiImagesTable))),
   ]);
   return [
     ...memes.flatMap((m) => memeObjectPaths(m.slug)),
     ...uploads.map((u) => u.path),
-    ...generated.map((g) => g.path),
+    // An Overhype's marked copy goes with its original (plan PLAN_OVERHYPE_WHO_2.md).
+    ...generated.flatMap((g) => (g.marked ? [g.path, g.marked] : [g.path])),
   ];
 }
 

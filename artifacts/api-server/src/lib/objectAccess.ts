@@ -109,6 +109,21 @@ export async function userCanReadObject(
  * a picture a fact's shared gallery serves (`aiImageIsOwnersOwn`), which is no
  * one member's to be served as theirs.
  */
+/**
+ * The file a member is served for one of their own AI pictures (plan
+ * PLAN_OVERHYPE_WHO_2.md): an Overhype's marked copy, so the untouched
+ * original never reaches a browser; the stored path itself for a picture
+ * with no marked copy (older ones, and reference images).
+ */
+export async function servedPathOfAiImage(storagePath: string): Promise<string> {
+  const [row] = await db
+    .select({ markedPath: userAiImagesTable.markedPath })
+    .from(userAiImagesTable)
+    .where(eq(userAiImagesTable.storagePath, storagePath))
+    .limit(1);
+  return row?.markedPath ?? storagePath;
+}
+
 export async function userOwnsAiReferenceImage(userId: string, storagePath: string): Promise<boolean> {
   const rows = await db
     .select({ id: userAiImagesTable.id })

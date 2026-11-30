@@ -79,6 +79,7 @@ after(cleanup);
 const ALLOW_ALL: MemeAuthorizationDecisions = {
   meme_private_visibility: true,
   meme_rate_limit_high: true,
+  remove_watermark: true,
 };
 
 // #804: a meme is made from the saver's own upload only; the image route

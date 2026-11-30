@@ -140,6 +140,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
       const [row] = await tx
         .select({
           storagePath: generated.storagePath,
+          markedPath: generated.markedPath,
           own: aiImageIsOwnersOwn(generated),
           // Spelled with the outer table's name: a single-table select renders
           // its columns unqualified, which inside this subquery would bind to `o`.
@@ -147,7 +148,11 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
         })
         .from(generated)
         .where(eq(generated.id, id));
-      if (row && row.own && row.others === 0) await storage.deleteObject(row.storagePath);
+      if (row && row.own && row.others === 0) {
+        await storage.deleteObject(row.storagePath);
+        // An Overhype's marked copy is its alone (plan PLAN_OVERHYPE_WHO_2.md).
+        if (row.markedPath) await storage.deleteObject(row.markedPath);
+      }
       await tx.delete(generated).where(eq(generated.id, id));
     },
   }, now, result.generated);

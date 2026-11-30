@@ -36,6 +36,8 @@ import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "
 import { requestMemberPicture, MemberPictureError, type MemberPictureCommand } from "../lib/memberPictures/command.js";
 import { runFriendPhotoCleanup, __setFriendVendorDeleteForTest, FRIEND_REFERENCE_LIFETIME_SECONDS } from "../lib/memberPictures/friendPhoto.js";
 import { userOwnsUpload } from "../lib/uploadOwnership.js";
+import { servedPathOfAiImage } from "../lib/objectAccess.js";
+import { ObjectStorageService } from "../lib/objectStorage.js";
 import { makeProfilePhoto, PhotoNotAvailableError } from "../lib/profilePhoto.js";
 import { loadOverhype } from "../lib/overhypes.js";
 import { listUploadsPage } from "../lib/myContent.js";
@@ -68,7 +70,7 @@ const factIds: number[] = [];
 let png: Buffer;
 const photos = photoBackgrounds();
 
-const decisions = { meme_private_visibility: false, meme_rate_limit_high: false };
+const decisions = { meme_private_visibility: false, meme_rate_limit_high: false, remove_watermark: false };
 
 async function newMember(credits = 1, opts: { verified?: boolean } = {}): Promise<string> {
   const id = `t-mp-${RUN}-${userIds.length}`;
@@ -913,8 +915,6 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const key = await friendPhoto(userId);
     await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone("Mary Jane", null) })),
       (e: unknown) => e instanceof MemberPictureError && e.code === "consent_required");
-    await assert.rejects(requestMemberPicture(await command(userId, factId, { subject: someone() })),
-      (e: unknown) => e instanceof MemberPictureError && e.code === "friend_photo_required", "a library photo is never a friend's");
     await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone("Mary Jane", "pet") })),
       (e: unknown) => e instanceof MemberPictureError && e.code === "consent_mismatch", "the confirmation must match what the photo shows");
     assert.equal(await creditBalance(userId), 2, "nothing spent on a refusal");
@@ -929,6 +929,60 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     assert.ok(u.friendReferenceUrl, "one engine copy, recorded");
     assert.ok(u.friendLastAdmittedAt, "admission stamped");
     assert.deepEqual(lifecycles, [{ expiresIn: FRIEND_REFERENCE_LIFETIME_SECONDS }], "made once, on the friend's-photo lifetime");
+  });
+
+  it("Someone Else from a stored photo (PLAN_OVERHYPE_WHO_2.md): the photo stays in the library, its engine copy is tracked on the attempt and deleted once the attempt settles", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const cmd = await command(userId, factId, { subject: someone() }); // the member's own stored photo
+    const first = await requestMemberPicture(cmd);
+    const row = await attempt(first.attemptId);
+    assert.equal(row.memberFriendUpload, null, "a stored photo never enters the friend's-photo lifecycle");
+    assert.ok(row.memberReferenceUrl, "its engine copy is recorded on the attempt");
+    assert.deepEqual(lifecycles.at(-1), { expiresIn: FRIEND_REFERENCE_LIFETIME_SECONDS }, "on the friend's-photo lifetime");
+    const u = await upload(cmd.uploadKey);
+    assert.equal(u.purpose, null);
+    assert.equal(u.friendClosedAt, null);
+
+    // Still drawing: held. Settled: deleted once, and the library photo is untouched.
+    await runFriendPhotoCleanup();
+    assert.equal(vendorDeletes.includes(row.memberReferenceUrl!), false, "held while its Overhype is still drawing");
+    await deliverIt(first.attemptId);
+    const run = await runFriendPhotoCleanup();
+    assert.ok(run.referencesCleaned >= 1);
+    assert.ok(vendorDeletes.includes(row.memberReferenceUrl!), "deleted from the vendor once delivered");
+    assert.ok((await attempt(first.attemptId)).memberReferenceCleanedAt);
+    const before = vendorDeletes.length;
+    await runFriendPhotoCleanup();
+    assert.equal(vendorDeletes.length, before, "a second run is a no-op");
+    assert.equal(await userOwnsUpload(cmd.uploadKey, userId), true, "the stored photo is still the member's");
+
+    // A replay makes no second copy; a new request is a new confirmation and a new tracked copy.
+    const copies = lifecycles.length;
+    assert.equal((await requestMemberPicture(cmd)).created, false);
+    assert.equal(lifecycles.length, copies, "a replay answers from its attempt");
+    const again = await requestMemberPicture({ ...cmd, requestId: `req-${randomUUID()}` });
+    assert.equal(again.created, true, "the same stored photo can be used again");
+    assert.notEqual((await attempt(again.attemptId)).memberReferenceUrl, row.memberReferenceUrl);
+  });
+
+  it("a stored photo's copy made for a refused request is deleted at once; a failed delete of a settled copy is retried", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    // The confirmation does not match what the photo shows: refused after the copy was made.
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { subject: someone("Mary Jane", "pet") })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "consent_mismatch");
+    assert.equal(vendorDeletes.length, 1, "the unrecorded copy went at once");
+
+    const { attemptId } = await requestMemberPicture(await command(userId, factId, { subject: someone() }));
+    await db.update(imagePromptAttemptsTable).set({ error: "test: failed", updatedAt: new Date() }).where(eq(imagePromptAttemptsTable.id, attemptId));
+    __setFriendVendorDeleteForTest(async () => { throw new Error("vendor down"); });
+    const failed = await runFriendPhotoCleanup();
+    assert.ok(failed.referencesFailed >= 1);
+    assert.match((await attempt(attemptId)).memberReferenceCleanupError ?? "", /vendor down/);
+    __setFriendVendorDeleteForTest(async (url) => { vendorDeletes.push(url); });
+    await runFriendPhotoCleanup();
+    assert.ok((await attempt(attemptId)).memberReferenceCleanedAt, "a failed attempt's copy is deleted on the retry");
   });
 
   it("a friend's photo is refused everywhere else: a Me request, the upload check behind memes, and a profile photo", async () => {
@@ -1045,5 +1099,66 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     await db.update(imagePromptAttemptsTable).set({ memberSubject: null }).where(eq(imagePromptAttemptsTable.id, old.attemptId));
     const [oldPic] = await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, old.attemptId));
     assert.equal((await loadOverhype(oldPic!.permalinkSlug!))?.drawnAs?.name, "Jordan", "the frozen prompt identity, not the caption");
+  });
+});
+
+describe("The Overhype's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
+  async function bytesAt(objectPath: string): Promise<Buffer> {
+    const s = new ObjectStorageService();
+    const res = await s.downloadObject(await s.getObjectEntityFile(s.normalizeObjectEntityPath(objectPath)));
+    return Buffer.from(await res.arrayBuffer());
+  }
+  async function delivered(attemptId: number) {
+    const [row] = await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, attemptId));
+    return row!;
+  }
+
+  it("a delivered Overhype keeps the engine's bytes untouched and serves a marked copy chained to them", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    const { attemptId } = await requestMemberPicture(await command(userId, factId));
+    assert.equal((await prompt(attemptId)).ok, true);
+    assert.equal((await draw(attemptId)).out.ok, true);
+    const row = await delivered(attemptId);
+    assert.ok(row.markedPath, "a marked copy is recorded");
+    assert.notEqual(row.markedPath, row.storagePath);
+    assert.ok((await bytesAt(row.storagePath)).equals(png), "the original is exactly the engine's bytes: no stamp spliced in");
+    const marked = await bytesAt(row.markedPath!);
+    assert.equal((await sharp(marked).metadata()).format, "jpeg");
+    assert.equal(await servedPathOfAiImage(row.storagePath), row.markedPath, "the owner's AI-picture route serves the marked copy");
+    assert.equal((await loadOverhype(row.permalinkSlug!))!.servedPath, row.markedPath, "the Overhype's image route serves it too");
+    const [original] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.storagePath));
+    const [copy] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.markedPath!));
+    assert.equal(copy!.kind, "ai_marked");
+    assert.equal(copy!.sourceProvenanceId, original!.id, "the copy's record is chained to the original's");
+    assert.deepEqual((copy!.snapshot as { marks: unknown }).marks, { madeWithAi: true, watermark: true });
+  });
+
+  it("leaving overhype.me off needs remove_watermark; with it, the choice is frozen and drawn, and Made with AI stays", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { watermark: false })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "watermark_required");
+    assert.equal(await creditBalance(userId), 2, "nothing spent on a refusal");
+
+    const cmd = await command(userId, factId, { watermark: false, mayRemoveWatermark: true });
+    const { attemptId } = await requestMemberPicture(cmd);
+    assert.equal((await attempt(attemptId)).memberWatermark, false);
+    assert.equal((await requestMemberPicture(cmd)).attemptId, attemptId, "a replay keeps the frozen choice");
+    assert.equal((await prompt(attemptId)).ok, true);
+    assert.equal((await draw(attemptId)).out.ok, true);
+    const row = await delivered(attemptId);
+    const [copy] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.markedPath!));
+    assert.deepEqual((copy!.snapshot as { marks: unknown }).marks, { madeWithAi: true, watermark: false });
+  });
+
+  it("a meme save without the watermark is refused without remove_watermark", async () => {
+    const userId = await newMember(0);
+    const { factId } = await liveFact();
+    const uploadKey = await photos.seed(userId);
+    await assert.rejects(
+      createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, watermark: false, decisions }),
+      (e: unknown) => e instanceof CreateMemeError && e.status === 403 && e.body["error"] === "watermark_required",
+    );
   });
 });

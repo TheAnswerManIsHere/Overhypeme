@@ -8,6 +8,7 @@ import {
   WATERMARK_FONT_ID,
   coverPlacement,
   drawMeme,
+  drawPictureMarks,
   type MemeCanvasContext,
   type MemeCaption,
   DEFAULT_MEME_ASPECT_RATIO,
@@ -292,6 +293,35 @@ export async function loadBackgroundImage(
   }
 }
 
+/**
+ * An AI picture with its own marks drawn in (plan PLAN_OVERHYPE_WHO_2.md):
+ * "Made with AI" lower left, always, and "overhype.me" unless `watermark` is
+ * false, at the picture's own size and through the meme renderer's one
+ * drawing (`drawPictureMarks`), so the marks look the same on an Overhype and
+ * on its memes. Marked with the record id when one is given, then encoded as a
+ * JPEG, as memes are.
+ */
+export async function markPictureBuffer(
+  original: Buffer,
+  opts: { watermark: boolean; watermarkId?: number },
+): Promise<Buffer> {
+  ensureFontsRegistered();
+  const img = await loadBackgroundImage(original);
+  const canvas: Canvas = createCanvas(img.width, img.height);
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, img.width, img.height);
+  drawPictureMarks(ctx as unknown as MemeCanvasContext, { w: img.width, h: img.height }, {
+    watermark: opts.watermark,
+    watermarkFont: (size) => `${WATERMARK_FONT.weight} ${size}px ${captionFontStack(WATERMARK_FONT)}`,
+  });
+  if (opts.watermarkId !== undefined) {
+    const pixels = ctx.getImageData(0, 0, img.width, img.height);
+    await watermarkPixels(pixels.data, img.width, img.height, 4, opts.watermarkId);
+    ctx.putImageData(pixels, 0, 0);
+  }
+  return canvas.toBuffer("image/jpeg", OUTPUT_JPEG_QUALITY);
+}
+
 export async function generateMemeBuffer(
   background: BackgroundSource,
   factText: string,
@@ -300,6 +330,12 @@ export async function generateMemeBuffer(
   framingTransform?: FramingTransform | null,
   caption?: MemeCaption,
   watermarkId?: number,
+  /**
+   * The visible marks (plan PLAN_OVERHYPE_WHO_2.md): "overhype.me" unless
+   * `watermark` is false (Q41, checked by the caller), and "Made with AI"
+   * when the picture is AI-drawn, which the caller derives from the source.
+   */
+  marks: { watermark?: boolean; madeWithAi?: boolean } = {},
 ): Promise<Buffer> {
   ensureFontsRegistered();
   const { w: logicalW, h: logicalH } = MEME_CANVAS_DIMS[aspectRatio];
@@ -337,6 +373,8 @@ export async function generateMemeBuffer(
     captionFont: (size) => captionCanvasFont(options, size),
     watermarkFont: (size) => `${WATERMARK_FONT.weight} ${size}px ${captionFontStack(WATERMARK_FONT)}`,
     deviceScale: scale,
+    watermark: marks.watermark !== false,
+    madeWithAi: marks.madeWithAi === true,
   });
 
   if (watermarkId !== undefined) {

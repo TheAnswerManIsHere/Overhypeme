@@ -60,7 +60,7 @@ router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
     if (checkConditional(req, res, etag)) return;
   }
   try {
-    const file = await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(o.storagePath));
+    const file = await storage.getObjectEntityFile(storage.normalizeObjectEntityPath(o.servedPath));
     const response = await storage.downloadObject(file, o.isPublic ? 86400 : 3600);
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));

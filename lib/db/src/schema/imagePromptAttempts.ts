@@ -67,6 +67,12 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   memberConsent: jsonb("member_consent").$type<{ wording: "person" | "pet"; at: string }>(),
   /** The friend's photo (`upload_image_metadata.object_path`, purpose 'friend') this attempt draws from. */
   memberFriendUpload: text("member_friend_upload"),
+  /** The tracked engine copy of a stored photo drawn as Someone Else (migration 0180, plan PLAN_OVERHYPE_WHO_2.md). */
+  memberReferenceUrl: text("member_reference_url"),
+  memberReferenceCleanedAt: timestamp("member_reference_cleaned_at", { withTimezone: true }),
+  memberReferenceCleanupError: text("member_reference_cleanup_error"),
+  /** Whether the Overhype's marked copy carries "overhype.me" (Q41), frozen at admission; NULL on older attempts means drawn. */
+  memberWatermark: boolean("member_watermark"),
   /** Parent client-poll handle (UUID). Set by /generate-v2 before enqueueing the prompt job. */
   renderJobId: varchar("render_job_id", { length: 64 }),
   /** "i2i" | "t2i" — derived from `subjectRenderMode`. */
@@ -173,6 +179,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("IDX_ipa_fact_id").on(t.factId),
+  index("IDX_ipa_member_reference_pending").on(t.id).where(sql`${t.memberReferenceUrl} IS NOT NULL AND ${t.memberReferenceCleanedAt} IS NULL`),
   index("IDX_ipa_member_friend_upload").on(t.memberFriendUpload).where(sql`${t.memberFriendUpload} IS NOT NULL`),
   index("IDX_ipa_user_id").on(t.userId),
   index("IDX_ipa_created_at").on(t.createdAt.desc()),

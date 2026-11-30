@@ -39,6 +39,14 @@ export const userAiImagesTable = pgTable("user_ai_images", {
   permalinkSlug: varchar("permalink_slug", { length: 16 }),
   /** Whether others may open the Overhype (migration 0177). Private unless chosen otherwise (Q23: 1). */
   isPublic: boolean("is_public").notNull().default(false),
+  /**
+   * The marked copy every member and public read serves (migration 0180, plan
+   * PLAN_OVERHYPE_WHO_2.md): "Made with AI" and, unless removed (Q41),
+   * "overhype.me", drawn in. `storagePath` stays the untouched engine original,
+   * read only by the meme renderer and admin provenance. NULL on rows made
+   * before it, which serve the original.
+   */
+  markedPath: text("marked_path"),
 }, (table) => [
   uniqueIndex("UQ_uai_permalink_slug").on(table.permalinkSlug).where(isNotNull(table.permalinkSlug)),
   uniqueIndex("UQ_uai_attempt").on(table.attemptId).where(isNotNull(table.attemptId)),

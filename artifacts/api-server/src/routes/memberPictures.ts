@@ -70,6 +70,8 @@ const commandBody = z.object({
   }).nullable().optional(),
   // The Overhype's visibility (plan PLAN_PHASE7_OVERHYPES.md §2). Omitted is private.
   isPublic: z.boolean().optional(),
+  // Whether the Overhype's marked copy carries "overhype.me" (Q41); false needs `remove_watermark`.
+  watermark: z.boolean().optional(),
 });
 
 const photoCheckBody = z.object({ uploadKey: z.string().regex(/^\/objects\//).max(500) });
@@ -269,6 +271,8 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
         : null,
       ...(body.data.isPublic !== undefined ? { isPublic: body.data.isPublic } : {}),
       mayBePrivate: body.data.isPublic === false ? await can(principalFromRequest(req), "meme_private_visibility") : false,
+      ...(body.data.watermark !== undefined ? { watermark: body.data.watermark } : {}),
+      mayRemoveWatermark: body.data.watermark === false ? await can(principalFromRequest(req), "remove_watermark") : false,
     });
     const [state] = await statesFor(req.user.id, [handle.attemptId]);
     res.status(handle.created ? 202 : 200).json({ picture: state, credits: await creditBalance(req.user.id) });

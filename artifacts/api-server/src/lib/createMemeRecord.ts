@@ -77,6 +77,8 @@ export interface CreateMemeRecordInput {
   framingTransform?: { offsetX: number; offsetY: number } | null;
   aspectRatio?: "landscape" | "square" | "portrait";
   isPublic?: boolean;
+  /** "Include Overhype.me watermark" (Q41); false needs `remove_watermark`. */
+  watermark?: boolean;
   name?: string;
   pronouns?: string;
   /**
@@ -98,6 +100,7 @@ export interface CreateMemeRecordInput {
 export const MEME_GATED_FEATURES = [
   "meme_private_visibility",
   "meme_rate_limit_high",
+  "remove_watermark",
 ] as const;
 
 export type MemeAuthorizationDecisions = {
@@ -111,13 +114,15 @@ export type MemeAuthorizationDecisions = {
  * the grid says *then*.
  */
 export async function resolveMemeDecisions(principal: Principal): Promise<MemeAuthorizationDecisions> {
-  const [privateVisibility, rateLimitHigh] = await Promise.all([
+  const [privateVisibility, rateLimitHigh, removeWatermark] = await Promise.all([
     can(principal, "meme_private_visibility"),
     can(principal, "meme_rate_limit_high"),
+    can(principal, "remove_watermark"),
   ]);
   return {
     meme_private_visibility: privateVisibility,
     meme_rate_limit_high: rateLimitHigh,
+    remove_watermark: removeWatermark,
   };
 }
 
@@ -180,6 +185,11 @@ export async function createMemeRecord(
     throw new CreateMemeError(403, { error: "Private memes are a Legendary feature." });
   }
   const isPublic = input.isPublic ?? true;
+  // The watermark is on unless a member allowed to remove it unticked it (Q41):
+  // an unticked request from anyone else is refused, never quietly marked.
+  if (input.watermark === false && !decisions.remove_watermark) {
+    throw new CreateMemeError(403, { error: "watermark_required", message: "Removing the Overhype.me watermark is a Legendary feature." });
+  }
 
   // A named upload must be the saver's own (#804): the meme's image is made
   // from these bytes and may be public. An identity source is the account's
@@ -328,6 +338,7 @@ export async function createMemeRecord(
         imageSource,
         aspectRatio,
         framingTransform: framingTransform ?? null,
+        watermark: input.watermark !== false,
       },
       { kind: "meme_bake", actor: actorForUser(userId, "member"), slug, factId, memeCreatorId: userId },
     );
