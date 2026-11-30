@@ -1080,6 +1080,17 @@ re-gather it when the work is scheduled.
     "Phase 18 — Seed → not yet opened". The window keeps growing: 189 PRs
     merged between this pass and the last, of which roughly 150 are product
     features and fixes.
+  - **Checked 2026-11-30 `/maintenance`: not fired, with a partial exception.**
+    #628's checklist still reads "Phase 18 — Seed → not yet opened", and 164
+    more PRs merged in this pass's window. Two docs were rewritten anyway,
+    because they said themselves that they were wrong "until the batched
+    documentation pass" and the rebuild that outdated them (Issue #1018,
+    increments 2.1a–2.1c) is finished: `taxonomy-and-enrichment.md` and
+    Manual chapter 4 (with the retired glossary entries and chapter 12's two
+    mentions). The window's harvest-notes gotchas were also folded into six
+    `.agents/memory/` notes, since they are how-we-work learnings (Type 1),
+    which this deferral does not cover. Everything else stays deferred, and
+    the Seed pass still starts its window on 2026-10-12.
 
 ---
 
