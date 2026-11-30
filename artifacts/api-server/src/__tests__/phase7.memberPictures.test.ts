@@ -40,7 +40,7 @@ import { ownedAiImageServedPath } from "../lib/objectAccess.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { makeProfilePhoto, PhotoNotAvailableError } from "../lib/profilePhoto.js";
 import { loadOverhype } from "../lib/overhypes.js";
-import { listAiImagesPage, listUploadsPage } from "../lib/myContent.js";
+import { listUploadsPage } from "../lib/myContent.js";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { sql } from "drizzle-orm";
 import { runMemberPictureSettlementPass, PICTURE_DEADLINE_MS, returnUndeliveredPicture } from "../lib/memberPictures/settlement.js";
@@ -1165,9 +1165,6 @@ describe("The Overhype's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
     assert.equal((await sharp(marked).metadata()).format, "jpeg");
     assert.equal(await ownedAiImageServedPath(userId, row.storagePath), row.markedPath, "the owner's AI-picture route serves the marked copy");
     assert.equal((await loadOverhype(row.permalinkSlug!))!.servedPath, row.markedPath, "the Overhype's image route serves it too");
-    // #1398: the builder's list says the picture carries the drawn mark, so it lays no label over it.
-    const listed = (await listAiImagesPage(userId, { imageType: "member_picture", factId, limit: 10 })).items.find((i) => i.id === row.id);
-    assert.equal(listed?.marked, true, "a marked picture is listed as marked");
     const [original] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.storagePath));
     const [copy] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.markedPath!));
     assert.equal(copy!.kind, "ai_marked");

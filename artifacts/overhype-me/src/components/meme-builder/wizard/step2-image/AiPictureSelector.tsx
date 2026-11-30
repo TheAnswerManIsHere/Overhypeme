@@ -101,8 +101,9 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
                   className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >
                   <img src={url} alt="" className="h-20 w-16 rounded object-cover" loading="lazy" />
-                  {/* Drawn into a marked picture; the label only for an older one without it (#1398). */}
-                  {!f.marked && <MadeWithAiLabel className="absolute bottom-0.5 left-0.5 scale-75 origin-bottom-left" />}
+                  {/* Always laid over, marked copy or not: at this size the drawn mark is cropped out or
+                      too small to read, so this is the only "Made with AI" anyone sees here (PR #1408 round 1). */}
+                  <MadeWithAiLabel className="absolute bottom-0.5 left-0.5 scale-75 origin-bottom-left" />
                 </button>
               );
             })}

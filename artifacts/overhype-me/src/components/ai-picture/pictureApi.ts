@@ -220,8 +220,6 @@ export function deleteOverhype(aiImageId: number): Promise<void> {
 export interface FinishedPicture {
   id: number;
   storagePath: string;
-  /** "Made with AI" is drawn into the picture; false only for one made before marked copies (#1398). */
-  marked?: boolean;
 }
 
 /** A page of the member's finished pictures of one fact, newest first. */
