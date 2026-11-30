@@ -35,6 +35,8 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     slug: o.slug,
     factId: o.factId,
     factText: o.factText,
+    // What factText was rendered from, so the page draws it through the shared renderer (#1384).
+    factReading: o.factReading,
     imageUrl: imageUrlOf(o.slug),
     aspectRatio: o.shape,
     isPublic: o.isPublic,
