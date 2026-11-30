@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useDesktopModality } from "../hooks/useDesktopModality";
@@ -14,6 +14,12 @@ interface Props {
   onAutoSelect?: (next: MyImageSource) => void;
   /** Tabs to hide entirely. Useful when a parent wants to restrict available choices. */
   hideTabs?: Tab[];
+  /**
+   * Someone Else (plan PLAN_OVERHYPE_WHO_2.md): leave the profile photo out of
+   * the list, pick nothing by default, and offer `uploadSlot` (a friend's-photo
+   * upload) in place of the ordinary one.
+   */
+  forSomeoneElse?: { uploadSlot: ReactNode };
 }
 
 type Tab = "library" | "upload";
@@ -25,12 +31,14 @@ type Tab = "library" | "upload";
  * sorts it first). The library tab auto-selects whichever image is first
  * (so the profile photo is the implicit default on tab activation).
  */
-export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs }: Props) {
+export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs, forSomeoneElse }: Props) {
   const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : "library"));
   const [reloadKey, setReloadKey] = useState(0);
   const isDesktop = useDesktopModality();
 
-  const library = useMyImages({ enabled: tab === "library", reloadKey });
+  const allLibrary = useMyImages({ enabled: tab === "library", reloadKey });
+  // The profile photo is filtered before display and before any default pick.
+  const library = forSomeoneElse ? { ...allLibrary, rows: allLibrary.rows.filter((r) => !r.isProfile) } : allLibrary;
 
   // Auto-pick the first library image on tab activation so the preview lights
   // up immediately without an extra tap. The server already sorts the profile
@@ -38,7 +46,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs }: Pr
   // old "primary" default is preserved.
   const firstLibraryPath = !library.isLoading && library.rows.length > 0 ? library.rows[0].objectPath : null;
   useAutoSelectDefault<MyImageSource>({
-    enabled: tab === "library" && !selected && !!firstLibraryPath,
+    enabled: !forSomeoneElse && tab === "library" && !selected && !!firstLibraryPath,
     identityKey: firstLibraryPath,
     resolveDefault: () => firstLibraryPath ? { kind: "library", objectPath: firstLibraryPath } : null,
     onSelect: onAutoSelect ?? onSelect,
@@ -78,7 +86,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs }: Pr
           rows={library.rows.map((r) => ({ objectPath: r.objectPath, url: storageUrlFor(r.objectPath), isProfile: r.isProfile }))}
           isSelected={isSelectedObject}
           onSelect={(objectPath) => onSelect({ kind: "library", objectPath })}
-          emptyText="You haven't uploaded any photos yet."
+          emptyText={forSomeoneElse ? "No stored photos to use yet. Upload one of them instead." : "You haven't uploaded any photos yet."}
         />
       )}
       {tab === "library" && library.hasMore && (
@@ -93,7 +101,8 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs }: Pr
         </button>
       )}
 
-      {tab === "upload" && (
+      {tab === "upload" && forSomeoneElse && forSomeoneElse.uploadSlot}
+      {tab === "upload" && !forSomeoneElse && (
         <SelfUploadZone
           onUploaded={(objectPath) => {
             onSelect({ kind: "fresh", objectPath });
@@ -104,7 +113,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, hideTabs }: Pr
 
       {tab === "library" && library.rows.length === 0 && !library.isLoading && (
         <Button variant="secondary" type="button" onClick={() => setTab("upload")}>
-          Upload your first photo
+          {forSomeoneElse ? "Upload a photo of them" : "Upload your first photo"}
         </Button>
       )}
     </div>

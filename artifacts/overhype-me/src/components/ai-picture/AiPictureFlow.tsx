@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
 import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
+import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
@@ -53,6 +54,8 @@ export interface AiPictureFlowProps {
   initialGagId: number | null;
   /** The server's answer for `meme_private_visibility`. */
   canSetPrivate: boolean;
+  /** The server's answer for `remove_watermark` (Q41); absent is false. */
+  canRemoveWatermark?: boolean;
   /** Whether the fact has anything to draw (its public detail's `canOverhype`).
       When false, the page says its visuals aren't ready and offers a meme
       instead, whoever is visiting (Q26: 1, #1350). */
@@ -132,13 +135,17 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, onMakeMeme, onFinished }: AiPictureFlowProps) {
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
   const [who, setWho] = useState<"me" | "someone">("me");
   const [photo, setPhoto] = useState<MyImageSource | null>(null);
   const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(null);
+  // Someone Else from one of the member's stored photos (plan PLAN_OVERHYPE_WHO_2.md, Q37): it stays theirs.
+  const [someoneStored, setSomeoneStored] = useState<MyImageSource | null>(null);
+  // "Include Overhype.me watermark" (Q41): ticked every time, never remembered.
+  const [includeWatermark, setIncludeWatermark] = useState(true);
   const [friendName, setFriendName] = useState("");
   const [friendPronouns, setFriendPronouns] = useState(PRONOUN_DEFAULT);
   const [consent, setConsent] = useState(false);
@@ -163,7 +170,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // ── The photo's stored check: read when it is chosen and while it is still
   // checking (docs/ai-context/async-ui-status.md). Reading never starts a
   // check; only Check again asks for one (plan §1).
-  const uploadKey = (who === "me" ? photo?.objectPath : friendPhoto?.objectPath) ?? null;
+  const uploadKey = (who === "me" ? photo?.objectPath : (someoneStored?.objectPath ?? friendPhoto?.objectPath)) ?? null;
+  const chooseWho = (next: "me" | "someone") => {
+    if (next === who) return;
+    // Switching clears the chosen photo (and, below, the confirmation).
+    setPhoto(null);
+    setSomeoneStored(null);
+    setFriendPhoto(null);
+    setWho(next);
+  };
   // A confirmation is for one person, one photo and one Overhype: changing who,
   // their name or the photo clears it, and so does starting another (PR #1363,
   // round 1). A lost-response retry resends the frozen request, tick included.
@@ -309,6 +324,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           : isPet ? { kind: "pet", name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } : { kind: "me" },
         aspectRatio: shape,
         isPublic: isPublic || !canSetPrivate,
+        ...(includeWatermark || !canRemoveWatermark ? {} : { watermark: false }),
       },
     };
     const unsure = "We couldn't tell whether this Overhype started. Try again; you won't be charged twice.";
@@ -355,6 +371,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     setUnconfirmed(false);
     // A new Overhype needs its own confirmation (plan PLAN_OVERHYPE_WHO.md, intent 3).
     setConsent(false);
+    // The watermark choice is not remembered (decisions.md 2026-11-25).
+    setIncludeWatermark(true);
     void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
   };
 
@@ -417,7 +435,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   type="button"
                   role="radio"
                   aria-checked={who === w}
-                  onClick={() => setWho(w)}
+                  onClick={() => chooseWho(w)}
                   className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
                   data-testid={`ai-picture-who-${w}`}
                 >
@@ -450,7 +468,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                     </select>
                   </div>
                 </div>
-                <FriendPhotoUpload photo={friendPhoto} onUploaded={setFriendPhoto} />
+                <MyImagePicker
+                  selected={someoneStored}
+                  onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
+                  forSomeoneElse={{
+                    uploadSlot: (
+                      <FriendPhotoUpload photo={friendPhoto} onUploaded={(p) => { setFriendPhoto(p); if (p) setSomeoneStored(null); }} />
+                    ),
+                  }}
+                />
               </>
             ) : (
               <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} />
@@ -519,6 +545,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               onRequestUpgrade={() => setUpgradeOpen(true)}
               copy={OVERHYPE_VISIBILITY_COPY}
             />
+            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} />
+            <p className="text-xs text-muted-foreground">Every Overhype carries a small "Made with AI" mark.</p>
           </section>
 
           <section className="space-y-2">

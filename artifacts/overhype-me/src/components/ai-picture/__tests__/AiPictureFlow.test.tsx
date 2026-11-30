@@ -74,6 +74,11 @@ function renderFlow(props: Partial<AiPictureFlowProps> = {}) {
 }
 
 const confirm = () => screen.getByTestId("ai-picture-confirm");
+/** Someone Else's upload tab, then a new friend's photo (plan PLAN_OVERHYPE_WHO_2.md: the stored photos come first). */
+function uploadFriendPhoto() {
+  fireEvent.click(screen.getByText("Upload new"));
+  fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+}
 const sent = () => calls.filter((c) => c.url === "/api/facts/3/member-pictures").map((c) => c.body!);
 const ready = () => waitFor(() => expect(confirm().hasAttribute("disabled")).toBe(false), S);
 function tile(name: string) {
@@ -182,18 +187,17 @@ describe("the Overhype page", () => {
     expect(screen.queryByText("Name in the image")).toBeNull();
   });
 
-  it("Someone Else asks their name and pronouns, takes a new friend's photo only, and needs the confirmation that matches the photo", async () => {
+  it("Someone Else asks their name and pronouns, takes a new friend's photo, and needs the confirmation that matches the photo", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
     await ready();
     fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
     expect(screen.getByText("What name and pronoun should we use?")).toBeTruthy();
-    expect(document.querySelector('img[src*="me.jpg"]')).toBeNull();
     expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Give their name");
     fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
     fireEvent.change(screen.getByTestId("ai-picture-someone-pronouns"), { target: { value: "she/her" } });
     expect(screen.getByTestId("ai-picture-fact").textContent).toBe("Mary Jane lifts cars.");
-    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+    uploadFriendPhoto();
     await waitFor(() => expect(uploadUserImage).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ kind: "meme", purpose: "friend" })), S);
     const box = await screen.findByTestId("ai-picture-consent-box", {}, S);
     expect(screen.getByTestId("ai-picture-consent").textContent).toContain("I have their permission, and they're 18 or older.");
@@ -205,20 +209,66 @@ describe("the Overhype page", () => {
     expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person" } });
   });
 
-  it("a friend's pet asks the owner's permission, and switching back to Me clears the confirmation", async () => {
+  it("a friend's pet asks the owner's permission, and switching back to Me clears the photo and the confirmation", async () => {
     checks = { "/objects/uploads/friend.jpg": { state: "checked", subject: "pet" } };
     stub();
     renderFlow();
     await ready();
     fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
     fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Biscuit" } });
-    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+    uploadFriendPhoto();
     expect((await screen.findByTestId("ai-picture-consent", {}, S)).textContent).toContain("I have permission from their owner to use this photo.");
     expect(screen.queryByTestId("ai-picture-pet-detected")).toBeNull();
     fireEvent.click(screen.getByTestId("ai-picture-consent-box"));
     fireEvent.click(screen.getByTestId("ai-picture-who-me"));
     fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
-    expect((await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByTestId("ai-picture-consent-box"), "no photo, so nothing to confirm").toBeNull();
+  });
+
+  it("Someone Else offers the stored photos without the profile photo, picks none, and draws from the one chosen (PLAN_OVERHYPE_WHO_2.md)", async () => {
+    stub((url) => {
+      if (url === "/api/facts/3/member-pictures") return [202, { picture: picture("queued"), credits: 1 }];
+      if (url.startsWith("/api/users/me/uploads") && !url.includes("subject-check")) {
+        return { uploads: [{ ...upload("/objects/uploads/profile.jpg"), isProfile: true }, upload("/objects/uploads/mary.jpg")], nextCursor: null };
+      }
+      return undefined;
+    });
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    await waitFor(() => expect(document.querySelector('img[src*="mary.jpg"]')).toBeTruthy(), S);
+    expect(document.querySelector('img[src*="profile.jpg"]'), "the profile photo is left out").toBeNull();
+    expect(screen.queryByTestId("ai-picture-consent-box"), "nothing picked by default").toBeNull();
+    fireEvent.click(tile("mary.jpg"));
+    fireEvent.click(await screen.findByTestId("ai-picture-consent-box", {}, S));
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person" } });
+  });
+
+  it("the watermark box is ticked and locked without the entitlement; with it, unticking sends watermark: false", async () => {
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+    renderFlow();
+    await ready();
+    const locked = screen.getByTestId("watermark-checkbox-input") as HTMLInputElement;
+    expect(locked.checked && locked.disabled).toBe(true);
+    expect(screen.getByTestId("watermark-lock")).toBeTruthy();
+    expect(screen.getByTestId("watermark-checkbox").getAttribute("title")).toContain("Legendary");
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]!["watermark"]).toBeUndefined();
+  });
+
+  it("a member who may remove it can untick it, and the request says so", async () => {
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+    renderFlow({ canRemoveWatermark: true });
+    await ready();
+    fireEvent.click(screen.getByTestId("watermark-checkbox-input"));
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(1), S);
+    expect(sent()[0]).toMatchObject({ watermark: false });
   });
 
   it("a new Overhype needs a new tick: Make another after a failed draw, or a changed name, clears it (PR #1363, round 1)", async () => {
@@ -232,7 +282,7 @@ describe("the Overhype page", () => {
     await ready();
     fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
     fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
-    fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+    uploadFriendPhoto();
     const box = () => screen.getByTestId("ai-picture-consent-box") as HTMLInputElement;
     await screen.findByTestId("ai-picture-consent-box", {}, S);
     fireEvent.click(box());
