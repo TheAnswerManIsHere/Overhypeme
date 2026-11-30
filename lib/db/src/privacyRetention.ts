@@ -125,7 +125,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Your account",
     howLong: "Until you delete it. Deletion takes effect 14 days after you ask, so you can change your mind; an open payment dispute delays it until the dispute is settled",
-    covers: ["users", "account_deletion_requests", "activity_feed", "user_fact_preferences", "image_prompt_attempts", "legal_acceptances"],
+    covers: ["users", "account_deletion_requests", "activity_feed", "user_fact_preferences", "image_prompt_attempts", "legal_acceptances", "user_sign_in_identities"],
   },
   {
     information: "An account that never finished signing up",
@@ -135,7 +135,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Sign-in sessions and sign-in links",
     howLong: "Removed once they expire (a session 7 days after its last use; a sign-in or password link when its time runs out; a Google or Apple sign-in step after 10 minutes), and when your account is deleted",
-    covers: ["sessions", "email_verification_tokens", "password_reset_tokens", "oauth_pending_states"],
+    covers: ["sessions", "email_verification_tokens", "password_reset_tokens", "oauth_pending_states", "pending_sign_in_identities"],
   },
   {
     information: "Photos, memes and pictures you delete",

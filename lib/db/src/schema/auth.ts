@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, boolean, check, date, index, jsonb, numeric, pgTable, pgEnum, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, check, date, index, jsonb, numeric, pgTable, pgEnum, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 export const membershipTierEnum = pgEnum("membership_tier", ["unregistered", "registered", "legendary"]);
 
@@ -155,6 +155,70 @@ export const oauthPendingStatesTable = pgTable(
     // instead of creating/logging-in a new session.
     linkUserId: varchar("link_user_id").references(() => usersTable.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // The hash of a per-journey value held in a cookie set when the journey
+    // starts (0183, Issue #846): the callback refuses a journey finished in a
+    // browser that did not start it. Null on a row written before 0183, which
+    // is refused like an expired one.
+    browserBindingHash: varchar("browser_binding_hash", { length: 64 }),
+    // The journey is the "Sign in and connect it" step's sign-in (0183): an
+    // unrecognised result leaves the person's pending identity in place.
+    connectPending: boolean("connect_pending").notNull().default(false),
   },
   (table) => [index("IDX_oauth_pending_states_expires_at").on(table.expiresAt)],
+);
+
+/**
+ * A Google or Apple identity connected to an account, keyed by the provider's
+ * permanent subject (`sub`), never by email (0183, plan PLAN_LINKED_SIGN_IN.md).
+ * `email` is a contact fact only. A disconnected row is kept so the email rule
+ * never reattaches it; a row with a null subject records a provider disconnected
+ * while it was still an unconverted legacy flag. `users.google_linked` /
+ * `apple_linked` stay true exactly while the account has a connected identity of
+ * that provider or is unconverted for it (lib/signInIdentities.ts).
+ */
+export const userSignInIdentitiesTable = pgTable(
+  "user_sign_in_identities",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+    provider: varchar("provider", { length: 16 }).notNull(),
+    subject: text("subject"),
+    email: text("email"),
+    connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+    disconnectedAt: timestamp("disconnected_at", { withTimezone: true }),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("usii_provider_chk", sql`${table.provider} IN ('google', 'apple')`),
+    check("usii_subject_chk", sql`${table.subject} IS NOT NULL OR ${table.disconnectedAt} IS NOT NULL`),
+    uniqueIndex("usii_provider_subject_uq").on(table.provider, table.subject).where(sql`${table.subject} IS NOT NULL`),
+    index("usii_user_idx").on(table.userId),
+  ],
+);
+
+/**
+ * A provider sign-in that matched no account, held while the person chooses
+ * "Sign in and connect it" or "Create a new account" (0183). Keyed by the hash
+ * of a random token in an HTTP-only cookie in the browser that completed the
+ * provider sign-in; consumed only by a completion that commits.
+ */
+export const pendingSignInIdentitiesTable = pgTable(
+  "pending_sign_in_identities",
+  {
+    tokenHash: varchar("token_hash", { length: 64 }).primaryKey(),
+    provider: varchar("provider", { length: 16 }).notNull(),
+    subject: text("subject").notNull(),
+    email: text("email"),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    firstName: varchar("first_name"),
+    lastName: varchar("last_name"),
+    // Google's picture address, offered after a Create exactly as a sign-in offers it (Q28 → 1).
+    pictureUrl: text("picture_url"),
+    returnTo: text("return_to").notNull().default("/"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check("psii_provider_chk", sql`${table.provider} IN ('google', 'apple')`),
+    index("psii_expires_idx").on(table.expiresAt),
+  ],
 );

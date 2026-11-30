@@ -15,14 +15,15 @@ import * as Sentry from "@sentry/node";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { GetCurrentAuthUserResponse } from "@workspace/api-zod";
 import { acceptProvidedPersonalNameChecked } from "../lib/validators/personalName";
-import { db, usersTable, oauthPendingStatesTable } from "@workspace/db";
-import { eq, and, lt } from "drizzle-orm";
+import { db, usersTable, oauthPendingStatesTable, pendingSignInIdentitiesTable } from "@workspace/db";
+import { eq, and, gt, lt } from "drizzle-orm";
 import {
   clearSession,
   getGoogleConfig,
   getAppleConfig,
   getSession,
   createSignInSession,
+  FRESH_SIGN_IN_MS,
   SuspendedAccountError,
   updateSession,
   deleteSession,
@@ -38,8 +39,25 @@ import { logger } from "../lib/logger";
 import { recordTaskCompleted } from "../lib/recurringTasks";
 import { googlePictureUrl } from "../lib/providerPicture";
 import { effectiveTierForRow } from "../lib/membershipState";
-import { isReadOnly } from "../lib/readOnlyMode";
+import { isReadOnly, READ_ONLY_CODE, READ_ONLY_MESSAGE } from "../lib/readOnlyMode";
 import { setOAuthCallbackCsp } from "../lib/securityHeaders";
+import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
+import bcrypt from "bcryptjs";
+import {
+  connectIdentity,
+  disconnectSignInMethod,
+  hasConnectProof,
+  normalizedEmail,
+  providerEmailVerified,
+  randomToken,
+  resolveProviderSignIn,
+  sha256Hex,
+  signInMethodsOf,
+  UnverifiedProviderEmailError,
+  type ConnectOutcome,
+  type OAuthProvider,
+  type ProviderClaims,
+} from "../lib/signInIdentities";
 
 // Re-exported for back-compat with other route modules that import from "./auth".
 // Canonical home is `lib/auth.ts` so the auth middleware can use it without a
@@ -84,6 +102,34 @@ interface PendingOAuthState {
   returnTo: string;
   isPopup: boolean;
   linkUserId?: string | null;
+  /** The hash of the journey's browser-binding cookie (Issue #846, C5). */
+  browserBindingHash?: string | null;
+  /** The "Sign in and connect it" step's sign-in: an unrecognised result keeps the pending identity. */
+  connectPending?: boolean;
+}
+
+/**
+ * Each Google or Apple journey is bound to the browser that started it (plan
+ * C5; RFC 9700 §2.1.1): its start sets a random value in this cookie and keeps
+ * only the value's hash on the state row, and the callback refuses a journey
+ * whose cookie is missing or different. SameSite=None because Apple's callback
+ * is a cross-site POST, which would not carry a Lax cookie; the cookie
+ * authenticates nothing on its own.
+ */
+export const OAUTH_BINDING_COOKIE = "oh_oauth_bind";
+/** The pending provider identity's token, in the browser that completed the provider sign-in. */
+export const PENDING_IDENTITY_COOKIE = "oh_pending_identity";
+/** Read once by the web app after a successful sign-in, to mark "Last used" on this device only (plan, "Last used"). */
+export const LAST_SIGN_IN_COOKIE = "oh_last_sign_in";
+
+function setBindingCookie(res: Response): string {
+  const value = randomToken();
+  res.cookie(OAUTH_BINDING_COOKIE, value, { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: PENDING_TTL });
+  return sha256Hex(value);
+}
+
+export function setLastSignInCookie(res: Response, method: "password" | "google" | "apple"): void {
+  res.cookie(LAST_SIGN_IN_COOKIE, method, { httpOnly: false, secure: true, sameSite: "none", path: "/", maxAge: PENDING_TTL });
 }
 
 async function storePendingState(state: string, data: PendingOAuthState): Promise<void> {
@@ -97,7 +143,11 @@ async function storePendingState(state: string, data: PendingOAuthState): Promis
     });
 }
 
-export const _storePendingStateForTest = storePendingState;
+/** The binding value a test's own app presents as "the browser that started the journey". */
+export const TEST_OAUTH_BINDING = "test-oauth-binding";
+/** Test seam: stores a journey bound, by default, to `TEST_OAUTH_BINDING`. */
+export const _storePendingStateForTest = (state: string, data: PendingOAuthState): Promise<void> =>
+  storePendingState(state, { browserBindingHash: sha256Hex(TEST_OAUTH_BINDING), ...data });
 
 async function consumePendingState(state: string): Promise<PendingOAuthState | null> {
   const [row] = await db
@@ -111,15 +161,21 @@ async function consumePendingState(state: string): Promise<PendingOAuthState | n
     returnTo: row.returnTo,
     isPopup: row.isPopup,
     linkUserId: row.linkUserId ?? null,
+    browserBindingHash: row.browserBindingHash ?? null,
+    connectPending: row.connectPending,
   };
 }
 
 // Sweep expired rows every 5 minutes so the table doesn't grow unboundedly.
 setInterval(async () => {
   try {
+    const now = new Date();
     await db
       .delete(oauthPendingStatesTable)
-      .where(lt(oauthPendingStatesTable.expiresAt, new Date()));
+      .where(lt(oauthPendingStatesTable.expiresAt, now));
+    await db
+      .delete(pendingSignInIdentitiesTable)
+      .where(lt(pendingSignInIdentitiesTable.expiresAt, now));
     void recordTaskCompleted("oauth_state_sweep");
   } catch {
     // Non-fatal — stale rows will be ignored by consumePendingState anyway.
@@ -150,26 +206,16 @@ function setSessionCookie(res: Response, sid: string) {
   });
 }
 
-type OAuthProvider = "google" | "apple";
-
-/**
- * A provider sign-in whose email the provider did not vouch for, matching an
- * account that already exists (launch Phase 5, increment 2). Matching by email
- * alone would hand that account to whoever controls the unverified claim, so
- * the sign-in is refused and the person is pointed at another way in.
- */
-export class UnverifiedProviderEmailError extends Error {
-  constructor() {
-    super("Provider email not verified for an existing account");
-    this.name = "UnverifiedProviderEmailError";
-  }
-}
+// A provider sign-in whose email the provider did not vouch for, matching an
+// account by email (launch Phase 5, increment 2, S20), is refused in
+// lib/signInIdentities.ts; re-exported for the modules that import it from here.
+export { UnverifiedProviderEmailError, providerEmailVerified };
 
 
 /**
- * A first Google or Apple sign-in creates the account, and read-only mode
- * stops public writes, creating an account by any route included (Q3: 1).
- * An existing account still signs in.
+ * Creating an account from a Google or Apple sign-in ("Create a new account")
+ * and read-only mode: read-only stops public writes, creating an account by any
+ * route included (Q3: 1). An existing account still signs in.
  */
 export class ReadOnlySignupError extends Error {
   constructor() {
@@ -178,93 +224,126 @@ export class ReadOnlySignupError extends Error {
   }
 }
 
-/** Google sends a boolean; Apple sends the string "true". Anything else is unverified. */
-export function providerEmailVerified(claims: Record<string, unknown>): boolean {
-  const v = claims.email_verified;
-  return v === true || v === "true";
-}
-
-async function upsertUser(
+/** The provider claims an identity is resolved and recorded from, names checked like a typed one. */
+async function providerClaimsOf(
   claims: Record<string, unknown>,
   provider: OAuthProvider,
   appleNameOverride?: { firstName?: string; lastName?: string },
-): Promise<{ user: typeof usersTable.$inferSelect; isNewUser: boolean }> {
-  const email = ((claims.email as string) || "").toLowerCase().trim();
-  if (!email) throw new Error("No email in OAuth claims");
-
-  const existing = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.email, email))
-    .limit(1);
-
-  const isNewUser = existing.length === 0;
-  // Decided before the upsert below writes anything: the select and the
-  // upsert's conflict target are the same row (the email).
-  if (existing[0]?.suspendedAt) throw new SuspendedAccountError();
-  const emailVerified = providerEmailVerified(claims);
-  if (!isNewUser && !emailVerified) throw new UnverifiedProviderEmailError();
-  // Decided before anything is written, like the two refusals above.
-  if (isNewUser && (await isReadOnly())) throw new ReadOnlySignupError();
-
-  // Sanitize OIDC name claims through the same validator as user-supplied
-  // names. Provider claims are user-influenced (Apple in particular lets
-  // the user pick whatever they want at first authorize). Per soft-cap
-  // policy, falling back to null if the provider gave us something we
-  // would not accept on a profile PATCH.
-  const rawFirstName =
-    provider === "apple"
-      ? (appleNameOverride?.firstName ?? null)
-      : ((claims.given_name as string) || null);
-  const rawLastName =
-    provider === "apple"
-      ? (appleNameOverride?.lastName ?? null)
-      : ((claims.family_name as string) || null);
-
-  // A provider name is checked like a typed one — the shared rule and the
-  // denylist (#709) — but a failure is never a reason to refuse the sign-in:
-  // the name is simply not stored (never stored garbled), and onboarding asks
-  // for it in English letters (names-and-fonts plan).
-  const oidcFirstName = await acceptProvidedPersonalNameChecked(rawFirstName);
-  const oidcLastName = await acceptProvidedPersonalNameChecked(rawLastName);
-
-  const existingFirstName = existing[0]?.firstName ?? null;
-  const existingLastName = existing[0]?.lastName ?? null;
-
-  const conflictSet: Record<string, unknown> = {
-    ...(provider === "google" ? { googleLinked: true } : { appleLinked: true }),
-    updatedAt: new Date(),
+): Promise<ProviderClaims | null> {
+  const subject = typeof claims.sub === "string" ? claims.sub : "";
+  if (!subject) return null;
+  // Provider claims are user-influenced (Apple lets the user pick any name at
+  // first authorize). A name is checked like a typed one — the shared rule and
+  // the denylist (#709) — but a failure is never a reason to refuse the
+  // sign-in: the name is simply not stored, and onboarding asks for it.
+  const rawFirstName = provider === "apple" ? (appleNameOverride?.firstName ?? null) : ((claims.given_name as string) || null);
+  const rawLastName = provider === "apple" ? (appleNameOverride?.lastName ?? null) : ((claims.family_name as string) || null);
+  return {
+    provider,
+    subject,
+    email: normalizedEmail(claims),
+    emailVerified: providerEmailVerified(claims),
+    firstName: await acceptProvidedPersonalNameChecked(rawFirstName),
+    lastName: await acceptProvidedPersonalNameChecked(rawLastName),
   };
-  // The provider's picture is never stored as a URL: Google's is copied in as
-  // a real upload once the member confirms the offer (routes/users.ts), and Apple sends none.
-  if (!existingFirstName && oidcFirstName) conflictSet.firstName = oidcFirstName;
-  if (!existingLastName && oidcLastName) conflictSet.lastName = oidcLastName;
-  // A provider that vouches for the address verifies it, on a new account and
-  // on an existing one that was never verified (the bootstrap admin included).
-  // An earlier verification time is never overwritten.
-  const verifiedNow = emailVerified ? new Date() : null;
-  if (verifiedNow && !existing[0]?.emailVerifiedAt) conflictSet.emailVerifiedAt = verifiedNow;
+}
 
-  const [user] = await db
-    .insert(usersTable)
-    .values({
-      email,
-      firstName: oidcFirstName,
-      lastName: oidcLastName,
-      googleLinked: provider === "google",
-      appleLinked: provider === "apple",
-      isActive: true,
-      emailVerifiedAt: verifiedNow,
-      // Set on insert only: an existing account signing in is not a new registration (0118).
-      registeredUnderOnboarding: true,
-    })
-    .onConflictDoUpdate({
-      target: usersTable.email,
-      set: conflictSet,
-    })
-    .returning();
+/** Sends the browser to a same-origin path: a redirect, or the popup's page that moves its opener there. */
+function finishJourney(res: Response, target: string, isPopup: boolean): void {
+  if (!isPopup) {
+    res.redirect(target);
+    return;
+  }
+  // `<` escaped so no value can close the script element early. The target is
+  // a same-origin path built here (safeReturnTo for any part from the request).
+  const safeTarget = JSON.stringify(target).replace(/</g, "\\u003c");
+  // The API's enforced CSP admits this page's one inline script by a
+  // per-response nonce, and nothing else (lib/securityHeaders.ts).
+  const nonce = setOAuthCallbackCsp(res);
+  res.send(`<!DOCTYPE html><html><body><script nonce="${nonce}">
+      var t = ${safeTarget};
+      if (window.opener) { window.opener.location.href = t; window.close(); }
+      else { window.location.href = t; }
+    </script></body></html>`);
+}
 
-  return { user, isNewUser };
+/** Where the "Already have an account?" step lives in the web app. */
+const CONNECT_STEP_PATH = "/sign-in/connect";
+
+function connectStepUrl(error?: string): string {
+  const basePath = process.env.BASE_PATH || "";
+  return `${basePath}${CONNECT_STEP_PATH}${error ? `?error=${encodeURIComponent(error)}` : ""}`;
+}
+
+/**
+ * Stores a provider sign-in that matched no account and binds it to this
+ * browser by an HTTP-only cookie: nothing is created until the person chooses
+ * (plan, resolution step 4).
+ */
+async function storePendingIdentity(res: Response, claims: ProviderClaims, returnTo: string, pictureUrl: string | null): Promise<void> {
+  const token = randomToken();
+  await db.insert(pendingSignInIdentitiesTable).values({
+    tokenHash: sha256Hex(token),
+    provider: claims.provider,
+    subject: claims.subject,
+    email: claims.email,
+    emailVerified: claims.emailVerified,
+    firstName: claims.firstName,
+    lastName: claims.lastName,
+    pictureUrl,
+    returnTo,
+    expiresAt: new Date(Date.now() + PENDING_TTL),
+  });
+  res.cookie(PENDING_IDENTITY_COOKIE, token, { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: PENDING_TTL });
+}
+
+function linkRedirect(res: Response, returnTo: string, query: string): void {
+  const basePath = process.env.BASE_PATH || "";
+  const sep = returnTo.includes("?") ? "&" : "?";
+  res.redirect(`${basePath}${returnTo}${sep}${query}`);
+}
+
+const LINK_ERROR: Record<Exclude<ConnectOutcome, "connected">, string> = {
+  already_connected: "already_linked",
+  connected_elsewhere: "connected_elsewhere",
+};
+
+/**
+ * Profile's Connect and Confirm, at the callback (plan, "Connecting from
+ * Profile"). No email comparison: the identity attaches to the session's own
+ * account when it is connected to no other, under the full checks at the write
+ * (C3): the session still belongs to the account that started the journey, the
+ * account is not suspended, may act, read-only mode is off, and the proof is
+ * still inside its window.
+ */
+async function completeLink(req: Request, res: Response, linkUserId: string, returnTo: string, claims: ProviderClaims): Promise<void> {
+  if (!req.isAuthenticated() || req.user.id !== linkUserId) {
+    linkRedirect(res, returnTo, "link_error=session_changed");
+    return;
+  }
+  if (req.user.eligibility !== "eligible") {
+    linkRedirect(res, returnTo, req.user.eligibility === "suspended" ? "link_error=account_suspended" : "link_error=account_state");
+    return;
+  }
+  if (await isReadOnly()) {
+    linkRedirect(res, returnTo, "link_error=read_only");
+    return;
+  }
+  const outcome = await db.transaction(async (tx): Promise<ConnectOutcome | "suspended" | "reauth_required" | "user_not_found"> => {
+    const [target] = await tx
+      .select({ suspendedAt: usersTable.suspendedAt, passwordHash: usersTable.passwordHash })
+      .from(usersTable)
+      .where(eq(usersTable.id, linkUserId))
+      .for("update");
+    if (!target) return "user_not_found";
+    if (target.suspendedAt) return "suspended";
+    if (!hasConnectProof(req.authSession, !!target.passwordHash)) return "reauth_required";
+    return connectIdentity(tx, linkUserId, claims.provider, claims.subject, claims.email);
+  });
+  if (outcome === "connected") linkRedirect(res, returnTo, "linked=1");
+  else if (outcome === "suspended") linkRedirect(res, returnTo, "link_error=account_suspended");
+  else if (outcome === "reauth_required" || outcome === "user_not_found") linkRedirect(res, returnTo, `link_error=${outcome}`);
+  else linkRedirect(res, returnTo, `link_error=${LINK_ERROR[outcome]}`);
 }
 
 async function handleOAuthCallback(
@@ -275,25 +354,30 @@ async function handleOAuthCallback(
   state: string,
   appleNameOverride?: { firstName?: string; lastName?: string },
 ): Promise<void> {
+  const basePath = process.env.BASE_PATH || "";
   // Retrieve PKCE state from DB store — survives server restarts.
   const pending = await consumePendingState(state);
-  if (!pending) {
-    // State expired or never existed.
+  // The journey must finish in the browser that started it (C5): an unused
+  // callback forwarded to another browser yields nothing there.
+  const bindingCookie = req.cookies?.[OAUTH_BINDING_COOKIE] as string | undefined;
+  res.clearCookie(OAUTH_BINDING_COOKIE, { httpOnly: true, secure: true, sameSite: "none", path: "/" });
+  const bound = !!pending?.browserBindingHash && typeof bindingCookie === "string" && sha256Hex(bindingCookie) === pending.browserBindingHash;
+  if (!pending || !bound) {
+    // State expired, never existed, or was started in another browser.
     // NOTE: Do NOT restart the OAuth flow here — that causes an infinite
     // redirect loop when the state was stored on a different server instance
     // (e.g. dev server stored state but production handles the callback).
     // Instead, send the user back to the login page with a clear error.
-    Sentry.captureMessage("OAuth pending state not found", {
+    Sentry.captureMessage(pending ? "OAuth journey finished in another browser" : "OAuth pending state not found", {
       level: "warning",
       tags: { auth: "oauth-callback", provider },
-      extra: { stage: "consumePendingState", state: state?.slice(0, 8) + "…" },
+      extra: { stage: pending ? "browserBinding" : "consumePendingState", state: state?.slice(0, 8) + "…" },
     });
-    const basePath = process.env.BASE_PATH || "";
     res.redirect(`${basePath}/login?error=session_expired`);
     return;
   }
 
-  const { codeVerifier, nonce, returnTo, isPopup, linkUserId } = pending;
+  const { codeVerifier, nonce, returnTo, isPopup } = pending;
 
   const config =
     provider === "google" ? await getGoogleConfig() : await getAppleConfig();
@@ -338,114 +422,62 @@ async function handleOAuthCallback(
       tags: { auth: "oauth-callback" },
       extra: { provider, stage: "authorizationCodeGrant" },
     });
-    const basePath = process.env.BASE_PATH || "";
     res.redirect(`${basePath}/login?error=auth_failed`);
     return;
   }
 
-  const claims = tokens.claims();
-  if (!claims) {
+  const rawClaims = tokens.claims() as unknown as Record<string, unknown> | undefined;
+  const claims = rawClaims ? await providerClaimsOf(rawClaims, provider, appleNameOverride) : null;
+  if (!rawClaims || !claims) {
     Sentry.captureMessage("OAuth claims missing after token exchange", {
       level: "error",
       tags: { auth: "oauth-callback", provider },
     });
-    const basePath = process.env.BASE_PATH || "";
     res.redirect(`${basePath}/login?error=auth_failed`);
     return;
   }
 
-  const basePath = process.env.BASE_PATH || "";
-
-  // ── Link mode: associate the OAuth provider with an existing account ─────
+  // ── Link mode: Profile's Connect or Confirm ──────────────────────────────
   if (pending.linkUserId) {
-    const linkUserId = pending.linkUserId;
-    const oauthEmail = ((claims.email as string) || "").toLowerCase().trim();
-    const [targetUser] = await db
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.id, linkUserId))
-      .limit(1);
-
-    if (!targetUser) {
-      res.redirect(`${basePath}${returnTo}?link_error=user_not_found`);
-      return;
-    }
-
-    // A suspended account changes nothing, linking included (plan, transition table).
-    if (targetUser.suspendedAt) {
-      res.redirect(`${basePath}${returnTo}?link_error=account_suspended`);
-      return;
-    }
-
-    if (oauthEmail && targetUser.email && oauthEmail !== targetUser.email.toLowerCase()) {
-      res.redirect(`${basePath}${returnTo}?link_error=email_mismatch`);
-      return;
-    }
-
-    const alreadyLinked = provider === "google" ? targetUser.googleLinked : targetUser.appleLinked;
-    if (alreadyLinked) {
-      res.redirect(`${basePath}${returnTo}?link_error=already_linked`);
-      return;
-    }
-
-    const providerUpdate = provider === "google"
-      ? { googleLinked: true }
-      : { appleLinked: true };
-
-    await db
-      .update(usersTable)
-      .set({ ...providerUpdate, updatedAt: new Date() })
-      .where(eq(usersTable.id, linkUserId));
-
-    res.redirect(`${basePath}${returnTo}?linked=1`);
-    return;
-  }
-
-  // ── Normal login/signup mode ──────────────────────────────────────────────
-  let dbUser: typeof usersTable.$inferSelect;
-  let isNewUser: boolean;
-  try {
-    ({ user: dbUser, isNewUser } = await upsertUser(
-      claims as unknown as Record<string, unknown>,
-      provider,
-      appleNameOverride,
-    ));
-  } catch (err) {
-    if (err instanceof UnverifiedProviderEmailError) {
-      res.redirect(`${basePath}/login?error=unverified_provider_email`);
-      return;
-    }
-    if (err instanceof ReadOnlySignupError) {
-      res.redirect(`${basePath}/login?error=read_only_signup`);
-      return;
-    }
-    // Refused before anything is written or a session minted, the way every
-    // other sign-in refusal reaches the sign-in page.
-    if (err instanceof SuspendedAccountError) {
-      res.redirect(`${basePath}/login?error=account_suspended`);
-      return;
-    }
-    Sentry.captureException(err, {
-      tags: { auth: "oauth-callback" },
-      extra: { provider, stage: "upsertUser" },
-    });
-    res
-      .status(400)
-      .send(
-        "Unable to retrieve email from your account. Please use email/password sign-in.",
-      );
-    return;
-  }
-
-  if (!dbUser.isActive) {
-    res.status(403).send("Account deactivated");
+    await completeLink(req, res, pending.linkUserId, returnTo, claims);
     return;
   }
 
   // Google's picture is offered as the member's photo once, after sign-in,
-  // with the photo confirmation (Q28 → 1): the address waits in this session,
-  // and nothing is fetched until the member confirms.
-  const offeredPicture = provider === "google" ? googlePictureUrl((claims as unknown as Record<string, unknown>).picture) : null;
+  // with the photo confirmation (Q28 → 1): the address waits in this session
+  // (or with the pending identity), and nothing is fetched until the member confirms.
+  const offeredPicture = provider === "google" ? googlePictureUrl(rawClaims.picture) : null;
+
+  // ── Sign-in: resolve the identity to an account (plan, resolution) ─────────
+  let resolution;
+  try {
+    resolution = await resolveProviderSignIn(claims);
+  } catch (err) {
+    if (err instanceof UnverifiedProviderEmailError) {
+      res.redirect(pending.connectPending ? connectStepUrl("unverified_provider_email") : `${basePath}/login?error=unverified_provider_email`);
+      return;
+    }
+    throw err;
+  }
+
+  if (resolution.kind === "unrecognised") {
+    // The "Sign in and connect it" step's own sign-in must reach an existing
+    // account: it creates nothing and keeps the pending identity it is for.
+    if (pending.connectPending) {
+      finishJourney(res, connectStepUrl("not_recognised"), isPopup);
+      return;
+    }
+    // Nothing is created: the person chooses on the step page (plan, step 4).
+    await storePendingIdentity(res, claims, returnTo, offeredPicture ? offeredPicture.toString() : null);
+    finishJourney(res, connectStepUrl(), isPopup);
+    return;
+  }
+
+  const dbUser = resolution.user;
+  if (!dbUser.isActive) {
+    res.status(403).send("Account deactivated");
+    return;
+  }
 
   const sessionData: SessionData = {
     user: {
@@ -457,6 +489,7 @@ async function handleOAuthCallback(
     },
     access_token: tokens.access_token,
     isAdmin: dbUser.isAdmin || isAdminById(dbUser.id),
+    signInMethod: provider,
     ...(offeredPicture ? { providerPicture: offeredPicture.toString() } : {}),
   };
 
@@ -464,38 +497,19 @@ async function handleOAuthCallback(
   try {
     sid = await createSignInSession(sessionData, dbUser.id);
   } catch (err) {
-    // Suspended after the check in upsertUser, while this sign-in was in flight.
+    // Suspended: refused before a session exists, under the share lock.
     if (err instanceof SuspendedAccountError) {
-      res.redirect(`${basePath}/login?error=account_suspended`);
+      res.redirect(pending.connectPending ? connectStepUrl("account_suspended") : `${basePath}/login?error=account_suspended`);
       return;
     }
     throw err;
   }
   setSessionCookie(res, sid);
+  setLastSignInCookie(res, provider);
 
-  if (isPopup) {
-    const target = isNewUser
-      ? `${basePath}/onboard?returnTo=${encodeURIComponent(returnTo)}&signup=${provider}`
-      : basePath + returnTo;
-    // `<` escaped so no value can close the script element early. The target
-    // is already a same-origin path (safeReturnTo), whose serialization
-    // percent-encodes `<`; this keeps the page safe whatever reaches it.
-    const safeTarget = JSON.stringify(target).replace(/</g, "\\u003c");
-    // The API's enforced CSP admits this page's one inline script by a
-    // per-response nonce, and nothing else (lib/securityHeaders.ts).
-    const nonce = setOAuthCallbackCsp(res);
-    res.send(`<!DOCTYPE html><html><body><script nonce="${nonce}">
-      var t = ${safeTarget};
-      if (window.opener) { window.opener.location.href = t; window.close(); }
-      else { window.location.href = t; }
-    </script></body></html>`);
-  } else if (isNewUser) {
-    // `signup` tells the web app a provider created this account, so the
-    // funnel can count the sign-up once (launch Phase 16, increment 3).
-    res.redirect(`${basePath}/onboard?returnTo=${encodeURIComponent(returnTo)}&signup=${provider}`);
-  } else {
-    res.redirect(returnTo);
-  }
+  // The step's sign-in returns to the step, whose confirmation now names both.
+  const target = pending.connectPending ? connectStepUrl() : (isPopup ? basePath + returnTo : returnTo);
+  finishJourney(res, target, isPopup);
 }
 
 // ── Auth routes ───────────────────────────────────────────────────────────────
@@ -652,11 +666,14 @@ router.get("/login/:provider", async (req: Request, res: Response) => {
   const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
 
   // Store PKCE state in DB — survives server restarts and avoids redirect loops.
+  // `connect=1`: the "Sign in and connect it" step's sign-in (Issue #846).
   await storePendingState(state, {
     codeVerifier,
     nonce,
     returnTo,
     isPopup: req.query.popup === "1",
+    browserBindingHash: setBindingCookie(res),
+    connectPending: req.query.connect === "1",
   });
 
   const params: Record<string, string> = {
@@ -696,17 +713,18 @@ router.get("/link/:provider", async (req: Request, res: Response) => {
     return;
   }
 
+  // Connecting needs proof first (the agreed standard, the same as deletion's):
+  // a password confirmed on this session, or for an account without one, a
+  // recent sign-in. Checked again at the callback, where the identity is written.
+  // Another identity of a provider already connected is allowed (S7 must still
+  // reach the account), and so is Confirm for an unconverted legacy link.
   const [currentUser] = await db
-    .select({ googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
+    .select({ passwordHash: usersTable.passwordHash })
     .from(usersTable)
     .where(eq(usersTable.id, req.user.id))
     .limit(1);
-
-  const isAlreadyLinked = provider === "google" ? currentUser?.googleLinked : currentUser?.appleLinked;
-  if (isAlreadyLinked) {
-    const basePath = process.env.BASE_PATH || "";
-    const returnTo = getSafeReturnTo(req.query.returnTo);
-    res.redirect(`${basePath}${returnTo}?link_error=already_linked`);
+  if (!hasConnectProof(req.authSession, !!currentUser?.passwordHash)) {
+    linkRedirect(res, getSafeReturnTo(req.query.returnTo), "link_error=reauth_required");
     return;
   }
 
@@ -728,6 +746,7 @@ router.get("/link/:provider", async (req: Request, res: Response) => {
     returnTo,
     isPopup: false,
     linkUserId: req.user.id,
+    browserBindingHash: setBindingCookie(res),
   });
 
   const params: Record<string, string> = {
@@ -778,6 +797,277 @@ router.post("/callback/apple", async (req: Request, res: Response) => {
   }
 
   await handleOAuthCallback(req, res, "apple", code, state, appleNameOverride);
+});
+
+// ── Linked sign-in methods (Issue #846, plan PLAN_LINKED_SIGN_IN.md) ──────────
+
+/** Per account: confirming a password to connect a sign-in method. A burst is a guess. */
+const CONNECT_PROOF_RATE = { limit: 10, windowMs: 15 * 60 * 1000 };
+
+async function passwordProofRateLimited(req: Request, res: Response, userId: string): Promise<boolean> {
+  const result = await checkSharedRateLimit({ endpoint: "auth.connect-proof", userId }, CONNECT_PROOF_RATE);
+  if (result.allowed) return false;
+  res.setHeader("Retry-After", String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))));
+  res.status(429).json({ error: "Too many attempts. Please try again later." });
+  return true;
+}
+
+type PendingRow = typeof pendingSignInIdentitiesTable.$inferSelect;
+
+function pendingTokenHash(req: Request): string | null {
+  const token = req.cookies?.[PENDING_IDENTITY_COOKIE];
+  return typeof token === "string" && token.length > 0 ? sha256Hex(token) : null;
+}
+
+async function readPendingIdentity(req: Request): Promise<PendingRow | null> {
+  const hash = pendingTokenHash(req);
+  if (!hash) return null;
+  const [row] = await db
+    .select()
+    .from(pendingSignInIdentitiesTable)
+    .where(and(eq(pendingSignInIdentitiesTable.tokenHash, hash), gt(pendingSignInIdentitiesTable.expiresAt, new Date())))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Claims the browser's pending identity inside a completion's transaction; deleted only if that transaction commits. */
+async function claimPendingIdentity(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], hash: string): Promise<PendingRow | null> {
+  const [row] = await tx
+    .select()
+    .from(pendingSignInIdentitiesTable)
+    .where(and(eq(pendingSignInIdentitiesTable.tokenHash, hash), gt(pendingSignInIdentitiesTable.expiresAt, new Date())))
+    .for("update");
+  return row ?? null;
+}
+
+function clearPendingCookie(res: Response): void {
+  res.clearCookie(PENDING_IDENTITY_COOKIE, { httpOnly: true, secure: true, sameSite: "none", path: "/" });
+}
+
+const PENDING_EXPIRED = { error: "That sign-in expired. Try again.", code: "PENDING_EXPIRED" } as const;
+
+// GET /auth/pending-identity — what the "Already have an account?" step shows:
+// the provider and email this browser just signed in with, whether a session
+// is signed in here now (the confirmation), and whether it must confirm its
+// password to connect. Read only through the HTTP-only cookie.
+router.get("/auth/pending-identity", async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  const pending = await readPendingIdentity(req);
+  if (!pending) { res.status(404).json(PENDING_EXPIRED); return; }
+  let signedIn: { email: string | null; needsPassword: boolean } | null = null;
+  if (req.isAuthenticated()) {
+    const methods = await signInMethodsOf(req.user.id);
+    signedIn = { email: req.user.email ?? null, needsPassword: !hasConnectProof(req.authSession, !!methods?.hasPassword) && !!methods?.hasPassword };
+  }
+  res.json({
+    provider: pending.provider,
+    email: pending.email,
+    expiresAt: pending.expiresAt.toISOString(),
+    signedIn,
+  });
+});
+
+// POST /auth/pending-identity/create — "Create a new account": an insert,
+// never an email upsert, with the account, the identity, the claim of the
+// pending identity and the session committed together (C3).
+router.post("/auth/pending-identity/create", async (req: Request, res: Response) => {
+  const hash = pendingTokenHash(req);
+  if (!hash) { res.status(404).json(PENDING_EXPIRED); return; }
+  if (await isReadOnly()) { res.status(503).json({ error: READ_ONLY_MESSAGE, code: READ_ONLY_CODE }); return; }
+
+  type Created = { ok: true; sid: string; pending: PendingRow } | { ok: false; status: number; body: Record<string, string> };
+  let result: Created;
+  try {
+    result = await db.transaction(async (tx): Promise<Created> => {
+      const pending = await claimPendingIdentity(tx, hash);
+      if (!pending) return { ok: false, status: 404, body: PENDING_EXPIRED };
+      if (pending.email) {
+        const [taken] = await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, pending.email)).limit(1);
+        if (taken) {
+          return { ok: false, status: 409, body: { error: "An account already uses this email. Sign in to it and connect this one.", code: "EMAIL_TAKEN" } };
+        }
+      }
+      const provider = pending.provider as OAuthProvider;
+      const [user] = await tx
+        .insert(usersTable)
+        .values({
+          email: pending.email,
+          firstName: pending.firstName,
+          lastName: pending.lastName,
+          isActive: true,
+          // A provider that vouches for the address verifies it (S7).
+          emailVerifiedAt: pending.emailVerified && pending.email ? new Date() : null,
+          // A self-registration: cleaned up if never onboarded (0118).
+          registeredUnderOnboarding: true,
+        })
+        .returning();
+      const outcome = await connectIdentity(tx, user.id, provider, pending.subject, pending.email);
+      if (outcome !== "connected") throw new IdentityTakenError();
+      await tx.delete(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.tokenHash, hash));
+      const sessionData: SessionData = {
+        user: {
+          id: user.id,
+          email: user.email,
+          displayName: user.displayName,
+          profileImageUrl: user.profileImageUrl,
+          membershipTier: effectiveTierForRow(user),
+        },
+        access_token: "",
+        isAdmin: user.isAdmin || isAdminById(user.id),
+        signInMethod: provider,
+        ...(pending.pictureUrl ? { providerPicture: pending.pictureUrl } : {}),
+      };
+      const sid = await createSignInSession(sessionData, user.id, tx);
+      return { ok: true, sid, pending };
+    });
+  } catch (err) {
+    // Lost a race: the identity was connected elsewhere, or the email taken, after our reads. Nothing was written.
+    if (err instanceof IdentityTakenError) {
+      res.status(409).json({ error: "That account was just connected to another Overhype.me account.", code: "CONNECTED_ELSEWHERE" });
+      return;
+    }
+    if (isUniqueViolation(err)) {
+      res.status(409).json({ error: "An account already uses this email. Sign in to it and connect this one.", code: "EMAIL_TAKEN" });
+      return;
+    }
+    throw err;
+  }
+  if (!result.ok) { res.status(result.status).json(result.body); return; }
+  setSessionCookie(res, result.sid);
+  clearPendingCookie(res);
+  setLastSignInCookie(res, result.pending.provider as OAuthProvider);
+  // `signup` tells the web app a provider created this account, so the funnel
+  // can count the sign-up once (launch Phase 16, increment 3).
+  res.json({ redirect: `/onboard?returnTo=${encodeURIComponent(result.pending.returnTo)}&signup=${result.pending.provider}` });
+});
+
+class IdentityTakenError extends Error {
+  constructor() { super("identity connected elsewhere"); this.name = "IdentityTakenError"; }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  const code = (err as { code?: string; cause?: { code?: string } } | null)?.code ?? (err as { cause?: { code?: string } } | null)?.cause?.code;
+  return code === "23505";
+}
+
+/**
+ * Confirms the account's password on this session, as the proof a connection
+ * needs (the agreed standard). Returns whether the password was right; answers
+ * the request itself when it was not, or when the caller is throttled.
+ */
+async function confirmPasswordOnSession(req: Request, res: Response, userId: string, passwordHash: string, password: unknown): Promise<boolean> {
+  if (await passwordProofRateLimited(req, res, userId)) return false;
+  if (typeof password !== "string" || !password || !(await bcrypt.compare(password, passwordHash))) {
+    res.status(401).json({ error: "That password is not right.", code: "REAUTH_FAILED" });
+    return false;
+  }
+  if (req.authSessionId) {
+    const session = await getSession(req.authSessionId);
+    if (session) {
+      session.passwordConfirmedAt = Date.now();
+      await updateSession(req.authSessionId, session);
+      req.authSession = session;
+    }
+  }
+  return true;
+}
+
+// POST /auth/connect-proof — body { password }. Profile's Connect and Confirm,
+// for an account with a password: confirms it on this session, which
+// `/link/:provider` and its callback then accept for the proof window.
+router.post("/auth/connect-proof", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const [user] = await db.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
+  if (!user?.passwordHash) { res.status(400).json({ error: "This account has no password. Sign in again to connect.", code: "NO_PASSWORD" }); return; }
+  if (!(await confirmPasswordOnSession(req, res, req.user.id, user.passwordHash, (req.body as { password?: unknown } | null)?.password))) return;
+  res.json({ confirmed: true, validForMs: FRESH_SIGN_IN_MS });
+});
+
+// POST /auth/pending-identity/connect — body { password? }. "Sign in and
+// connect it", after the person signed in to their account in this browser:
+// connects the pending identity to the session's own account, never one the
+// browser names, under the full checks at the write (C3): the eligible-actor
+// gate and read-only mode run before this handler; suspension and the proof
+// are read here, under the account's row lock, and the claim of the pending
+// identity commits with the connection.
+router.post("/auth/pending-identity/connect", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Sign in to connect it.", code: "SIGN_IN_REQUIRED" }); return; }
+  const hash = pendingTokenHash(req);
+  if (!hash) { res.status(404).json(PENDING_EXPIRED); return; }
+  const userId = req.user.id;
+  const [account] = await db.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!account) { res.status(401).json({ error: "Unauthorized" }); return; }
+  // A password account that signed in here with a provider confirms its password now.
+  const password = (req.body as { password?: unknown } | null)?.password;
+  if (account.passwordHash && !hasConnectProof(req.authSession, true)) {
+    if (password === undefined) { res.status(401).json({ error: "Enter your password to connect it.", code: "PASSWORD_REQUIRED" }); return; }
+    if (!(await confirmPasswordOnSession(req, res, userId, account.passwordHash, password))) return;
+  }
+
+  type Connected = { ok: true; returnTo: string } | { ok: false; status: number; body: Record<string, string> };
+  const result = await db.transaction(async (tx): Promise<Connected> => {
+    const [target] = await tx
+      .select({ suspendedAt: usersTable.suspendedAt, passwordHash: usersTable.passwordHash })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .for("update");
+    if (!target) return { ok: false, status: 401, body: { error: "Unauthorized" } };
+    if (target.suspendedAt) return { ok: false, status: 403, body: { error: "This account is suspended.", code: "ACCOUNT_SUSPENDED" } };
+    if (!hasConnectProof(req.authSession, !!target.passwordHash)) {
+      return { ok: false, status: 401, body: { error: "Sign in again to connect it.", code: "REAUTH_REQUIRED" } };
+    }
+    const pending = await claimPendingIdentity(tx, hash);
+    if (!pending) return { ok: false, status: 404, body: PENDING_EXPIRED };
+    const outcome = await connectIdentity(tx, userId, pending.provider as OAuthProvider, pending.subject, pending.email);
+    if (outcome === "connected_elsewhere") {
+      // The pending attempt stays until it expires; nothing else changed.
+      return { ok: false, status: 409, body: { error: "That account is connected to a different Overhype.me account.", code: "CONNECTED_ELSEWHERE" } };
+    }
+    await tx.delete(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.tokenHash, hash));
+    return { ok: true, returnTo: pending.returnTo };
+  });
+  if (!result.ok) {
+    // A rolled-back claim keeps the pending attempt; the conflict above
+    // returned without throwing, so its claim is undone by not deleting it.
+    res.status(result.status).json(result.body);
+    return;
+  }
+  clearPendingCookie(res);
+  res.json({ connected: true, returnTo: result.returnTo });
+});
+
+// GET /auth/sign-in-methods — Profile's list: the password, each connected
+// Google or Apple identity with its email, each older link still to confirm,
+// and whether a connection's proof is currently held.
+router.get("/auth/sign-in-methods", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  res.setHeader("Cache-Control", "no-store");
+  const methods = await signInMethodsOf(req.user.id);
+  if (!methods) { res.status(401).json({ error: "Unauthorized" }); return; }
+  res.json({ ...methods, hasConnectProof: hasConnectProof(req.authSession, methods.hasPassword) });
+});
+
+// DELETE /auth/unlink-provider — body { identityId } for one connected
+// identity, or { provider } for an older link not yet confirmed. Keeps at
+// least one way in, decided under the account's row lock (C2).
+router.delete("/auth/unlink-provider", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+  const body = (req.body ?? {}) as { identityId?: unknown; provider?: unknown };
+  const identityId = typeof body.identityId === "number" && Number.isInteger(body.identityId) ? body.identityId : undefined;
+  const provider = body.provider === "google" || body.provider === "apple" ? body.provider : undefined;
+  if (identityId === undefined && !provider) {
+    res.status(400).json({ error: "provider must be \"google\" or \"apple\", or identityId a number" });
+    return;
+  }
+  const outcome = await disconnectSignInMethod(req.user.id, { identityId, provider });
+  if (!outcome.ok) {
+    res.status(outcome.status).json({ error: outcome.error, code: outcome.code });
+    return;
+  }
+  res.status(200).json({ message: "Sign-in method disconnected." });
 });
 
 // Logout ends every session credential the browser presented, the Bearer

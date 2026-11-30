@@ -11,14 +11,15 @@ import { eq } from "drizzle-orm";
 import { acceptAccountDeletion, adminPurgeNow, cancelAccountDeletion, listDeletionRequestsForAdmin, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
 import { assertNotSelfDemotion, respondToGuardError } from "../lib/adminLockoutGuard";
 import { logger } from "../lib/logger";
-import { getSession } from "../lib/auth";
+import { FRESH_SIGN_IN_MS, getSession } from "../lib/auth";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { requireAdmin } from "./admin";
 
 const router: IRouter = Router();
 
-/** How recent a provider sign-in must be to stand in for a password (David's answer 2: "it should be HARD to do without really meaning to"). */
-export const FRESH_SIGN_IN_MS = 10 * 60 * 1000;
+// How recent a provider sign-in must be to stand in for a password; its home is
+// lib/auth.ts, shared with connecting a sign-in method (Issue #846).
+export { FRESH_SIGN_IN_MS };
 
 /** Per account: deleting and keeping are rare acts; a burst is a mistake or a script. */
 const DELETION_RATE = { limit: 5, windowMs: 60 * 60 * 1000 };

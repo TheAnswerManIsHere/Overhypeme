@@ -155,13 +155,17 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
   "expired-sign-in-states": {
     // A Google or Apple sign-in's ten-minute state; the auth router also
     // sweeps it every five minutes while the process is up.
+    // A pending provider identity waiting on "Sign in and connect it" or
+    // "Create" has the same ten minutes (0183, Issue #846).
     run: async () => {
-      const { db, oauthPendingStatesTable } = await import("@workspace/db");
+      const { db, oauthPendingStatesTable, pendingSignInIdentitiesTable } = await import("@workspace/db");
       const { lt } = await import("drizzle-orm");
-      const rows = await db.delete(oauthPendingStatesTable).where(lt(oauthPendingStatesTable.expiresAt, new Date())).returning({ state: oauthPendingStatesTable.state });
-      return { deleted: rows.length };
+      const now = new Date();
+      const rows = await db.delete(oauthPendingStatesTable).where(lt(oauthPendingStatesTable.expiresAt, now)).returning({ state: oauthPendingStatesTable.state });
+      const pending = await db.delete(pendingSignInIdentitiesTable).where(lt(pendingSignInIdentitiesTable.expiresAt, now)).returning({ tokenHash: pendingSignInIdentitiesTable.tokenHash });
+      return { deleted: rows.length, pendingIdentitiesDeleted: pending.length };
     },
-    failure: shapeOnly(["deleted"]),
+    failure: shapeOnly(["deleted", "pendingIdentitiesDeleted"]),
   },
   "retention-windows": {
     run: async () => (await import("./dataLifecycle")).runRetentionWindowJobs(),

@@ -1,5 +1,6 @@
 /**
- * Integration tests for the OAuth link flow:
+ * Integration tests for the OAuth link flow (Profile's Connect and Confirm;
+ * Issue #846, plan PLAN_LINKED_SIGN_IN.md, "Connecting from Profile"):
  *
  *   GET  /api/link/:provider          — initiate provider linking (auth-required)
  *   GET  /api/callback/google         — link-mode branch inside handleOAuthCallback
@@ -28,10 +29,12 @@ import cookieParser from "cookie-parser";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { usersTable, oauthPendingStatesTable } from "@workspace/db/schema";
-import { eq, like } from "drizzle-orm";
+import { usersTable, oauthPendingStatesTable, userSignInIdentitiesTable } from "@workspace/db/schema";
+import { and, eq, isNull, like } from "drizzle-orm";
 
 import authRouter, {
+  OAUTH_BINDING_COOKIE,
+  TEST_OAUTH_BINDING,
   _storePendingStateForTest,
   _setAuthCodeGrantForTest,
   _resetAuthCodeGrantForTest,
@@ -57,19 +60,29 @@ const USER_PREFIX = "tlink-";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+interface AppOptions {
+  /** The session's proof: when it signed in and how, and any password confirmation. */
+  session?: Partial<SessionData>;
+  eligibility?: string;
+}
+
 /**
- * Build a minimal Express app that mounts authRouter at /api.
- * When `userId` is provided the middleware populates req.user so
- * req.isAuthenticated() returns true — mimicking a real logged-in session.
+ * Build a minimal Express app that mounts authRouter at /api. With `userId`
+ * the middleware populates req.user and req.authSession the way the auth
+ * middleware does — a signed-in, eligible member whose session signed in just
+ * now unless `session` says otherwise.
  */
-function makeApp(userId?: string): Express {
+function makeApp(userId?: string, opts: AppOptions = {}): Express {
   const app = express();
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
+  // This app is the browser that started each journey (Issue #846, C5).
+  app.use((req, _res, next) => { req.cookies[OAUTH_BINDING_COOKIE] ??= TEST_OAUTH_BINDING; next(); });
   app.use((req: Request, _res, next) => {
     if (userId) {
-      (req as Request & { user?: { id: string } }).user = { id: userId };
+      (req as Request & { user?: unknown }).user = { id: userId, eligibility: opts.eligibility ?? "eligible" };
+      req.authSession = { user: { id: userId } as SessionData["user"], access_token: "", signedInAt: Date.now(), ...opts.session } as SessionData;
     }
     req.isAuthenticated = function (this: typeof req) {
       return this.user != null;
@@ -100,14 +113,15 @@ function makeFakeDiscovery(): typeof import("openid-client").discovery {
   return async () => ({} as Configuration);
 }
 
-function makeFakeTokens(email: string): TokenEndpointResponse & TokenEndpointResponseHelpers {
+function makeFakeTokens(email: string, sub: string = `google|${randomUUID()}`): TokenEndpointResponse & TokenEndpointResponseHelpers {
   return {
     access_token: "fake-access-token",
     token_type:   "bearer",
     claims() {
       return {
-        sub:         `google|${randomUUID()}`,
+        sub,
         email,
+        email_verified: true,
         given_name:  "Test",
         family_name: "User",
         picture:     null,
@@ -120,10 +134,10 @@ function makeFakeTokens(email: string): TokenEndpointResponse & TokenEndpointRes
   } as unknown as TokenEndpointResponse & TokenEndpointResponseHelpers;
 }
 
-/** Insert a bare user row (no password, no provider) and return its id. */
+/** Insert a bare user row and return its id. */
 async function insertUser(
   email: string,
-  opts: { googleLinked?: boolean; appleLinked?: boolean } = {},
+  opts: { googleLinked?: boolean; appleLinked?: boolean; passwordHash?: string; suspendedAt?: Date } = {},
 ): Promise<string> {
   const id = `${USER_PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({
@@ -131,9 +145,22 @@ async function insertUser(
     email,
     googleLinked: opts.googleLinked ?? false,
     appleLinked: opts.appleLinked ?? false,
+    passwordHash: opts.passwordHash ?? null,
+    suspendedAt: opts.suspendedAt ?? null,
     isActive: true,
   });
   return id;
+}
+
+const connectedIdentities = (userId: string) =>
+  db.select().from(userSignInIdentitiesTable).where(and(eq(userSignInIdentitiesTable.userId, userId), isNull(userSignInIdentitiesTable.disconnectedAt)));
+
+/** Runs one link-mode callback for `userId`'s journey, presented by `app`. */
+async function linkCallback(app: Express, userId: string, tokens: TokenEndpointResponse & TokenEndpointResponseHelpers) {
+  _setAuthCodeGrantForTest(async () => tokens);
+  const state = randomUUID();
+  await _storePendingStateForTest(state, { codeVerifier: "v", nonce: "n", returnTo: "/profile", isPopup: false, linkUserId: userId });
+  return request(app).get("/api/callback/google").query({ code: "c", state });
 }
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
@@ -160,8 +187,7 @@ describe("GET /api/link/:provider", () => {
   it("returns 401 when not authenticated", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     try {
-      const app = makeApp(); // no userId → unauthenticated
-      const res = await request(app).get("/api/link/google");
+      const res = await request(makeApp()).get("/api/link/google");
       assert.equal(res.status, 401);
     } finally {
       restoreEnv();
@@ -169,86 +195,68 @@ describe("GET /api/link/:provider", () => {
   });
 
   it("returns 404 for an unknown provider", async () => {
-    const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-    const userId = await insertUser(email);
-    const app = makeApp(userId);
-    const res = await request(app).get("/api/link/twitter");
+    const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+    const res = await request(makeApp(userId)).get("/api/link/twitter");
     assert.equal(res.status, 404);
   });
 
-  it("redirects with link_error=already_linked when the user already has an OAuth provider", async () => {
+  it("needs proof first: a password account without a recent password, or any account without a recent sign-in, is sent back with reauth_required", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
+    _setBuildAuthorizationUrlForTest(() => new URL("https://accounts.google.com/o/oauth2/v2/auth?state=fake"));
     try {
-      const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-      const userId = await insertUser(email, { googleLinked: true });
-      const app = makeApp(userId);
-      const res = await request(app).get("/api/link/google");
+      const withPassword = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`, { passwordHash: "x" });
+      // Signed in with Google just now, but the account has a password: Google is not the proof.
+      const viaProvider = await request(makeApp(withPassword, { session: { signInMethod: "google" } })).get("/api/link/google").query({ returnTo: "/profile" });
+      assert.equal(viaProvider.status, 302);
+      assert.equal(viaProvider.headers["location"], "/profile?link_error=reauth_required");
+
+      const passwordless = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`, { appleLinked: true });
+      const stale = await request(makeApp(passwordless, { session: { signedInAt: Date.now() - 11 * 60 * 1000 } })).get("/api/link/google").query({ returnTo: "/profile" });
+      assert.equal(stale.headers["location"], "/profile?link_error=reauth_required");
+
+      const confirmed = await request(makeApp(withPassword, { session: { signInMethod: "google", passwordConfirmedAt: Date.now() } })).get("/api/link/google");
+      assert.equal(confirmed.status, 302);
+      assert.doesNotMatch(confirmed.headers["location"] ?? "", /link_error/);
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  it("starts a journey for an account that already has Google: another one, or Confirm for an older link", async () => {
+    const restoreEnv = applyFakeGoogleEnv();
+    _setClientDiscoveryForTest(makeFakeDiscovery());
+    _setBuildAuthorizationUrlForTest(() => new URL("https://accounts.google.com/o/oauth2/v2/auth?state=fake"));
+    try {
+      const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`, { googleLinked: true });
+      const res = await request(makeApp(userId)).get("/api/link/google");
       assert.equal(res.status, 302);
-      assert.match(res.headers["location"] ?? "", /link_error=already_linked/);
+      assert.doesNotMatch(res.headers["location"] ?? "", /link_error/);
     } finally {
       restoreEnv();
     }
   });
 
-  it("redirects to the OAuth authorization URL when provider is not yet linked", async () => {
+  it("stores the journey for the signed-in account, bound to this browser by a cookie", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
-    _setBuildAuthorizationUrlForTest(
-      (_config, _params) => new URL("https://accounts.google.com/o/oauth2/v2/auth?state=fake"),
-    );
-    try {
-      const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-      const userId = await insertUser(email); // no provider linked yet
-      const app = makeApp(userId);
-      const res = await request(app).get("/api/link/google");
-      assert.equal(res.status, 302, `Expected 302, got ${res.status}`);
-      assert.ok(
-        !(res.headers["location"] ?? "").includes("link_error"),
-        "Should not contain link_error in redirect URL",
-      );
-    } finally {
-      restoreEnv();
-    }
-  });
-
-  it("stores pending OAuth state with linkUserId set to the authenticated user", async () => {
-    const restoreEnv = applyFakeGoogleEnv();
-    _setClientDiscoveryForTest(makeFakeDiscovery());
-
-    // Capture the state value the route passes to buildAuthorizationUrl so we
-    // can look up the exact DB row and verify its linkUserId.
     let capturedState: string | undefined;
     _setBuildAuthorizationUrlForTest((_config, params) => {
       capturedState = (params as Record<string, string>)["state"] as string | undefined;
-      return new URL(
-        `https://accounts.google.com/o/oauth2/v2/auth?state=${capturedState ?? ""}`,
-      );
+      return new URL(`https://accounts.google.com/o/oauth2/v2/auth?state=${capturedState ?? ""}`);
     });
-
     try {
-      const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-      const userId = await insertUser(email);
-      const app = makeApp(userId);
-      const res = await request(app)
-        .get("/api/link/google")
-        .query({ returnTo: "/settings" });
-
+      const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const res = await request(makeApp(userId)).get("/api/link/google").query({ returnTo: "/settings" });
       assert.equal(res.status, 302, `Expected 302, got ${res.status}`);
       assert.ok(capturedState, "buildAuthorizationUrl must have been called with a state param");
-
-      const [row] = await db
-        .select()
-        .from(oauthPendingStatesTable)
-        .where(eq(oauthPendingStatesTable.state, capturedState!));
-
-      assert.ok(row, "A pending state row should exist in the DB after the link route is called");
-      assert.equal(
-        row.linkUserId,
-        userId,
-        "linkUserId in the pending state should equal the authenticated user's id",
-      );
-      assert.equal(row.returnTo, "/settings", "returnTo should be preserved from the query param");
+      const [row] = await db.select().from(oauthPendingStatesTable).where(eq(oauthPendingStatesTable.state, capturedState!));
+      assert.ok(row, "A pending state row should exist");
+      assert.equal(row.linkUserId, userId);
+      assert.equal(row.returnTo, "/settings");
+      assert.match(row.browserBindingHash ?? "", /^[0-9a-f]{64}$/, "the journey is bound to a browser");
+      const cookies = [res.headers["set-cookie"] ?? []].flat() as string[];
+      assert.ok(cookies.some((c) => c.startsWith(`${OAUTH_BINDING_COOKIE}=`) && /HttpOnly/i.test(c) && /SameSite=None/i.test(c)), "the binding cookie is HTTP-only and reaches Apple's cross-site POST");
     } finally {
       restoreEnv();
     }
@@ -258,98 +266,75 @@ describe("GET /api/link/:provider", () => {
 // ── Callback link-mode ────────────────────────────────────────────────────────
 
 describe("GET /api/callback/google — link mode", () => {
-  it("redirects with ?linked=1 when emails match and no provider is set yet", async () => {
+  it("connects a Google account whose email differs from the account's, recording its permanent id", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
-    const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-    _setAuthCodeGrantForTest(async () => makeFakeTokens(email));
-
-    const userId = await insertUser(email); // no provider linked yet
-    const state = randomUUID();
-    await _storePendingStateForTest(state, {
-      codeVerifier: "test-verifier-link-ok",
-      nonce:        "test-nonce-link-ok",
-      returnTo:     "/settings",
-      isPopup:      false,
-      linkUserId:   userId,
-    });
-
     try {
-      const app = makeApp();
-      const res = await request(app)
-        .get("/api/callback/google")
-        .query({ code: "fake-link-code", state });
-
-      assert.equal(res.status, 302, `Expected 302, got ${res.status}`);
-      assert.match(res.headers["location"] ?? "", /linked=1/);
-
-      // Confirm the DB row was actually updated
+      const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const sub = `google|${randomUUID()}`;
+      const res = await linkCallback(makeApp(userId), userId, makeFakeTokens("someone.else@other.local", sub));
+      assert.equal(res.status, 302);
+      assert.equal(res.headers["location"], "/profile?linked=1");
+      const ids = await connectedIdentities(userId);
+      assert.deepEqual(ids.map((i) => [i.provider, i.subject, i.email]), [["google", sub, "someone.else@other.local"]]);
       const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
-      assert.ok(row?.googleLinked, "googleLinked should be true after linking");
+      assert.equal(row?.googleLinked, true, "the provider's flag follows the connected identity");
     } finally {
       restoreEnv();
     }
   });
 
-  it("redirects with ?link_error=email_mismatch when OAuth email differs from account email", async () => {
+  it("Confirm converts an older link without disconnecting it first", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
-    const accountEmail = `${USER_PREFIX}${randomUUID()}@test.local`;
-    const oauthEmail   = `${USER_PREFIX}${randomUUID()}@other.local`;
-    _setAuthCodeGrantForTest(async () => makeFakeTokens(oauthEmail)); // different email
-
-    const userId = await insertUser(accountEmail);
-    const state = randomUUID();
-    await _storePendingStateForTest(state, {
-      codeVerifier: "test-verifier-mismatch",
-      nonce:        "test-nonce-mismatch",
-      returnTo:     "/settings",
-      isPopup:      false,
-      linkUserId:   userId,
-    });
-
     try {
-      const app = makeApp();
-      const res = await request(app)
-        .get("/api/callback/google")
-        .query({ code: "fake-mismatch-code", state });
-
-      assert.equal(res.status, 302);
-      assert.match(res.headers["location"] ?? "", /link_error=email_mismatch/);
-
-      // Provider must NOT have been set
-      const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
-      assert.equal(row?.googleLinked, false, "googleLinked should remain false after email mismatch");
+      const email = `${USER_PREFIX}${randomUUID()}@test.local`;
+      const userId = await insertUser(email, { googleLinked: true });
+      const res = await linkCallback(makeApp(userId), userId, makeFakeTokens(email));
+      assert.equal(res.headers["location"], "/profile?linked=1");
+      assert.equal((await connectedIdentities(userId)).length, 1);
     } finally {
       restoreEnv();
     }
   });
 
-  it("redirects with ?link_error=already_linked when the target user already has a provider", async () => {
+  it("connecting the same identity again answers already_linked; one connected to another account answers connected_elsewhere and is never moved", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
-    const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-    _setAuthCodeGrantForTest(async () => makeFakeTokens(email));
-
-    // User already has google linked
-    const userId = await insertUser(email, { googleLinked: true });
-    const state = randomUUID();
-    await _storePendingStateForTest(state, {
-      codeVerifier: "test-verifier-already-linked",
-      nonce:        "test-nonce-already-linked",
-      returnTo:     "/settings",
-      isPopup:      false,
-      linkUserId:   userId,
-    });
-
     try {
-      const app = makeApp();
-      const res = await request(app)
-        .get("/api/callback/google")
-        .query({ code: "fake-already-linked-code", state });
+      const owner = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const other = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const sub = `google|${randomUUID()}`;
+      assert.equal((await linkCallback(makeApp(owner), owner, makeFakeTokens("g@other.local", sub))).headers["location"], "/profile?linked=1");
+      assert.equal((await linkCallback(makeApp(owner), owner, makeFakeTokens("g@other.local", sub))).headers["location"], "/profile?link_error=already_linked");
+      assert.equal((await linkCallback(makeApp(other), other, makeFakeTokens("g@other.local", sub))).headers["location"], "/profile?link_error=connected_elsewhere");
+      assert.equal((await connectedIdentities(owner)).length, 1, "still the owner's");
+      assert.equal((await connectedIdentities(other)).length, 0);
+    } finally {
+      restoreEnv();
+    }
+  });
 
-      assert.equal(res.status, 302);
-      assert.match(res.headers["location"] ?? "", /link_error=already_linked/);
+  it("re-checks at the write: another session's journey, a lapsed proof, an account that cannot act, or a suspended one connects nothing", async () => {
+    const restoreEnv = applyFakeGoogleEnv();
+    _setClientDiscoveryForTest(makeFakeDiscovery());
+    try {
+      const userId = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const someoneElse = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`);
+      const cases: Array<[Express, string]> = [
+        [makeApp(someoneElse), "session_changed"],
+        [makeApp(), "session_changed"],
+        [makeApp(userId, { session: { signedInAt: Date.now() - 11 * 60 * 1000 } }), "reauth_required"],
+        [makeApp(userId, { eligibility: "unonboarded" }), "account_state"],
+      ];
+      for (const [app, error] of cases) {
+        const res = await linkCallback(app, userId, makeFakeTokens("g@other.local"));
+        assert.equal(res.headers["location"], `/profile?link_error=${error}`);
+      }
+      const suspended = await insertUser(`${USER_PREFIX}${randomUUID()}@test.local`, { suspendedAt: new Date() });
+      const res = await linkCallback(makeApp(suspended), suspended, makeFakeTokens("g@other.local"));
+      assert.equal(res.headers["location"], "/profile?link_error=account_suspended");
+      assert.equal((await connectedIdentities(userId)).length + (await connectedIdentities(suspended)).length, 0, "nothing was connected");
     } finally {
       restoreEnv();
     }

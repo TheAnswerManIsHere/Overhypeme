@@ -36,6 +36,9 @@ import { usersTable, sessionsTable } from "@workspace/db/schema";
 import { eq, like } from "drizzle-orm";
 
 import authRouter, {
+  OAUTH_BINDING_COOKIE,
+  PENDING_IDENTITY_COOKIE,
+  TEST_OAUTH_BINDING,
   _storePendingStateForTest,
   _setAuthCodeGrantForTest,
   _resetAuthCodeGrantForTest,
@@ -62,6 +65,8 @@ function makeApp(): Express {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
+  // This app is the browser that started each journey (Issue #846, C5).
+  app.use((req, _res, next) => { req.cookies[OAUTH_BINDING_COOKIE] ??= TEST_OAUTH_BINDING; next(); });
   app.use((req, _res, next) => {
     req.isAuthenticated = function (this: typeof req) {
       return this.user != null;
@@ -70,6 +75,15 @@ function makeApp(): Express {
   });
   app.use("/api", authRouter);
   return app;
+}
+
+/** A first Apple sign-in stops at the "Already have an account?" step (Issue #846); "Create a new account" makes it. */
+async function createAtStep(res: request.Response): Promise<request.Response> {
+  assert.equal(res.status, 302, `the callback redirects (${res.status})`);
+  assert.match(res.headers["location"] ?? "", /\/sign-in\/connect$/, "a first sign-in goes to the step");
+  const cookie = ([res.headers["set-cookie"] ?? []].flat() as string[]).find((c) => c.startsWith(`${PENDING_IDENTITY_COOKIE}=`));
+  assert.ok(cookie, "a pending identity is stored for this browser");
+  return request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", cookie.split(";")[0]!);
 }
 
 async function cleanup(): Promise<void> {
@@ -193,12 +207,14 @@ describe("POST /api/callback/apple", () => {
         res.status, 500,
         `Expected no 500, got ${res.status}: ${JSON.stringify(res.body)}`,
       );
-      assert.equal(res.status, 302, `Expected 302 redirect, got ${res.status}`);
-      // A new account goes to onboarding marked as a provider sign-up, so the
-      // web app's funnel counts it once (launch Phase 16, increment 3).
-      assert.equal(res.headers["location"], "/onboard?returnTo=%2F&signup=apple");
+      // A new account is made only by "Create a new account" at the step
+      // (Issue #846), and goes to onboarding marked as a provider sign-up, so
+      // the web app's funnel counts it once (launch Phase 16, increment 3).
+      const created = await createAtStep(res);
+      assert.equal(created.status, 200, JSON.stringify(created.body));
+      assert.equal(created.body.redirect, "/onboard?returnTo=%2F&signup=apple");
 
-      const setCookie = res.headers["set-cookie"];
+      const setCookie = created.headers["set-cookie"];
       assert.ok(
         Array.isArray(setCookie)
           ? setCookie.some((c: string) => c.startsWith("sid="))
@@ -227,9 +243,10 @@ describe("POST /api/callback/apple", () => {
 
     try {
       const app = makeApp();
-      await request(app)
+      const res = await request(app)
         .post("/api/callback/apple")
         .send({ code: "fake-apple-code-2", state });
+      assert.equal((await createAtStep(res)).status, 200);
 
       const users = await db
         .select()

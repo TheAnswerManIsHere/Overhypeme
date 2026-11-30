@@ -12,6 +12,17 @@ import type { AuthUser } from "@workspace/api-zod";
 export const SESSION_COOKIE = "sid";
 export const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * How recent a sign-in (or, for an account with a password, a password
+ * confirmation) must be to prove the person holds the account: deleting it
+ * (David's answer 2: "it should be HARD to do without really meaning to") and
+ * connecting a Google or Apple sign-in to it (Issue #846, the same standard).
+ */
+export const FRESH_SIGN_IN_MS = 10 * 60 * 1000;
+
+/** How a session began: the sign-in method the "Last used" badge and the connect proof read. */
+export type SignInMethod = "password" | "google" | "apple";
+
 export interface SessionData {
   user: AuthUser;
   access_token: string;
@@ -30,6 +41,10 @@ export interface SessionData {
    * and fetched only after the member confirms (`routes/users.ts`, the provider-picture offer).
    */
   providerPicture?: string;
+  /** How this session was signed in (Issue #846): a password sign-in counts as a password confirmation at `signedInAt`. */
+  signInMethod?: SignInMethod;
+  /** When the account's password was last confirmed on this session to connect a sign-in method (Issue #846). */
+  passwordConfirmedAt?: number;
 }
 
 // The bootstrap admin email is always granted admin access regardless of the
@@ -183,14 +198,22 @@ export class SuspendedAccountError extends Error {
  * that commits after it revokes the session minted here. Throws
  * `SuspendedAccountError` when the account is suspended.
  */
-export async function createSignInSession(data: SessionData, userId: string): Promise<string> {
-  return db.transaction(async (tx) => {
+export async function createSignInSession(data: SessionData, userId: string, outerTx?: DbTransaction): Promise<string> {
+  // Inside a caller's transaction (completing a pending Google or Apple
+  // identity, Issue #846) the share lock is taken there, so the account write,
+  // the identity and the session commit or roll back together, and a lock the
+  // caller already holds on the row is not waited on.
+  const run = async (tx: DbTransaction) => {
     const [row] = await tx.select({ suspendedAt: usersTable.suspendedAt })
       .from(usersTable).where(eq(usersTable.id, userId)).for("share");
     if (row?.suspendedAt) throw new SuspendedAccountError();
     return createSession(data, userId, tx);
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
+
+/** A transaction handle, as `db.transaction` passes it. */
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function getSession(sid: string): Promise<SessionData | null> {
   const [row] = await db

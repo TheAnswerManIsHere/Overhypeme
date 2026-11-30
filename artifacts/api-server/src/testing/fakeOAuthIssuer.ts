@@ -1,5 +1,5 @@
 /**
- * @purpose A fake Google and Apple sign-in for the isolated production-mode launcher only (launch Phase 5, plan T6): an "authorize" page on its own local port where a browser types the email and chooses whether the provider vouches for it, and the server's existing test seams (discovery, the authorization URL, the code exchange) answered from what that page sent, so a scripted journey drives the real callback, upsert, session and redirect code with no real provider.
+ * @purpose A fake Google and Apple sign-in for the isolated production-mode launcher only (launch Phase 5, plan T6): an "authorize" page on its own local port where a browser types the email (and, optionally, the provider account id, independent of it) and chooses whether the provider vouches for it, and the server's existing test seams (discovery, the authorization URL, the code exchange) answered from what that page sent, so a scripted journey drives the real callback, identity resolution, session and redirect code with no real provider.
  * @subsystem accounts-auth
  */
 import { createServer, type Server } from "node:http";
@@ -15,6 +15,12 @@ type Provider = "google" | "apple";
 interface FakeGrant {
   provider: Provider;
   email: string;
+  /**
+   * The provider's permanent account id. Independent of the email (Issue #846):
+   * a journey can change the email of one account, or present two accounts
+   * with one email. Empty means "<provider>|<email>", the earlier fixed pairing.
+   */
+  subject: string;
   /** "true", "false" or "absent": how the provider's ID token states it. */
   verified: "true" | "false" | "absent";
   nonce: string;
@@ -42,6 +48,7 @@ function authorizePage(params: URLSearchParams, provider: Provider): string {
 <h1>Fake ${provider} sign-in</h1>
 <form method="post" action="/approve?provider=${provider}">${hidden}
 <label>Email <input name="email" type="email" required></label>
+<label>Account id (optional) <input name="subject" type="text"></label>
 <label>Provider vouches for the email
 <select name="verified"><option value="true">yes</option><option value="false">no</option><option value="absent">not stated</option></select></label>
 <button type="submit">Approve</button>
@@ -94,7 +101,7 @@ export function installFakeOAuthIssuer(port: number): Server {
     if (checks.expectedState !== undefined && grant.state !== checks.expectedState) throw new Error("fake issuer: state mismatch");
     if (checks.expectedNonce !== undefined && grant.nonce !== checks.expectedNonce) throw new Error("fake issuer: nonce mismatch");
     const claims = {
-      sub: `${grant.provider}|${grant.email}`,
+      sub: grant.subject || `${grant.provider}|${grant.email}`,
       email: grant.email,
       ...emailVerifiedClaim(grant),
       given_name: "Journey",
@@ -123,6 +130,7 @@ export function installFakeOAuthIssuer(port: number): Server {
         const grant: FakeGrant = {
           provider,
           email: (form.get("email") ?? "").trim(),
+          subject: (form.get("subject") ?? "").trim(),
           verified: verified === "false" || verified === "absent" ? verified : "true",
           nonce: form.get("nonce") ?? "",
           state: form.get("state") ?? "",
