@@ -62,11 +62,15 @@ describe("PhotoConfirmationProvider: each question is answered only by its own d
     expect(await screen.findByText("Confirm your photo")).toBeTruthy();
     await act(async () => { release(); await Promise.resolve(); });
     await screen.findByTestId("photo-confirmation-text");
+    // An upload keeps Cancel and Confirm; only the Google offer has its own answers (#1388).
+    expect(screen.getByTestId("photo-confirmation-confirm").textContent).toBe("Confirm");
+    expect(screen.getByTestId("photo-confirmation-cancel").textContent).toBe("Cancel");
     fireEvent.click(screen.getByTestId("photo-confirmation-confirm"));
     await upload;
 
     expect(calls.some((c) => c.url.endsWith("/provider-picture-offer") && c.method === "POST")).toBe(false);
     expect(await screen.findByText(GOOGLE)).toBeTruthy();
+    expect(screen.getByTestId("photo-confirmation-cancel").textContent).toBe("No thanks");
     fireEvent.click(screen.getByTestId("photo-confirmation-cancel"));
     await waitFor(() => expect(calls.find((c) => c.url.endsWith("/provider-picture-offer") && c.method === "POST")?.body).toEqual({ accept: false }));
   });
