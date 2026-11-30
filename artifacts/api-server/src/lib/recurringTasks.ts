@@ -132,6 +132,14 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "stranded_render_pass",
+    label: "Stranded render pass (a moderation render no job is still drawing ends with a reason)",
+    site: "index.ts",
+    cadenceMs: () => MINUTE,
+    firstRunMs: MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "friend_photo_cleanup",
     label: "Friend's photo cleanup (each deleted once its Overhype is done or its 24 hours pass)",
     site: "index.ts",
