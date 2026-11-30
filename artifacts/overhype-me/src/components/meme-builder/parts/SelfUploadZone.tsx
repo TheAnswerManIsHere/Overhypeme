@@ -6,6 +6,7 @@ import { UPLOAD_ERROR_COPY } from "../copy";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
+import { PhotoConfirmationCheckbox } from "@/components/photo-confirmation/PhotoConfirmationCheckbox";
 
 interface Props {
   onUploaded: (objectPath: string) => void;
@@ -17,13 +18,19 @@ export function SelfUploadZone({ onUploaded, allowReplace = true }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { status, error, image, upload, reset } = useUploadModeration();
+  // Nothing is chosen, dropped or sent until the member ticks that the photo
+  // is of them and agrees to how it is processed (launch Phase 14, increment 5).
+  const [confirmation, setConfirmation] = useState<string | null>(null);
 
   const handleFile = useCallback(
     async (file: File) => {
-      const result = await upload(file);
+      if (!confirmation) return;
+      const result = await upload(file, confirmation);
+      // Each photo is confirmed for itself: a replacement asks again.
+      setConfirmation(null);
       if (result) onUploaded(result.objectPath);
     },
-    [upload, onUploaded],
+    [upload, onUploaded, confirmation],
   );
 
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,8 +58,9 @@ export function SelfUploadZone({ onUploaded, allowReplace = true }: Props) {
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={(e) => {
-        // While the site is read-only a dropped file is not uploaded (#1109 D3).
-        if (readOnly) { e.preventDefault(); setIsDragging(false); return; }
+        // While the site is read-only a dropped file is not uploaded (#1109 D3),
+        // nor before the photo confirmation is ticked.
+        if (readOnly || !confirmation) { e.preventDefault(); setIsDragging(false); return; }
         onDrop(e);
       }}
       className={cn(
@@ -72,7 +80,7 @@ export function SelfUploadZone({ onUploaded, allowReplace = true }: Props) {
         <div className="space-y-3">
           <p className="font-display text-lg uppercase">Drop a photo of yourself</p>
           <p className="text-sm text-muted-foreground">We need to see a face. JPEG, PNG, or WebP. Up to 15 MB.</p>
-          <PausedWhenReadOnly><Button type="button" onClick={() => inputRef.current?.click()}>Choose file</Button></PausedWhenReadOnly>
+          <PausedWhenReadOnly><Button type="button" disabled={!confirmation} onClick={() => inputRef.current?.click()}>Choose file</Button></PausedWhenReadOnly>
         </div>
       )}
 
@@ -87,10 +95,16 @@ export function SelfUploadZone({ onUploaded, allowReplace = true }: Props) {
         <div className="space-y-3">
           <p className="text-sm text-destructive">{UPLOAD_ERROR_COPY[error]}</p>
           <PausedWhenReadOnly>
-          <Button type="button" variant="secondary" onClick={() => { reset(); inputRef.current?.click(); }}>
+          <Button type="button" variant="secondary" disabled={!confirmation} onClick={() => { reset(); inputRef.current?.click(); }}>
             Try another
           </Button>
           </PausedWhenReadOnly>
+        </div>
+      )}
+
+      {status !== "uploading" && (status !== "ready" || showReplace) && (
+        <div className="mt-3 text-left">
+          <PhotoConfirmationCheckbox kind="self" value={confirmation} onChange={setConfirmation} testId="self-upload-confirmation" />
         </div>
       )}
 
@@ -103,7 +117,7 @@ export function SelfUploadZone({ onUploaded, allowReplace = true }: Props) {
           </p>
           {showReplace && (
             <PausedWhenReadOnly>
-            <Button type="button" variant="secondary" onClick={() => { reset(); inputRef.current?.click(); }}>
+            <Button type="button" variant="secondary" disabled={!confirmation} onClick={() => { reset(); inputRef.current?.click(); }}>
               Replace
             </Button>
             </PausedWhenReadOnly>

@@ -19,6 +19,9 @@ import { trackUpgradeOnce } from "@/lib/analytics";
 import { AdminMediaInfo, AdminMediaInfoForUrl, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
 import { uploadUserImage } from "@/lib/image-upload";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
+import { PhotoConfirmationCheckbox } from "@/components/photo-confirmation/PhotoConfirmationCheckbox";
+import { useConfirmPhoto } from "@/components/photo-confirmation/PhotoConfirmProvider";
+import { withPhotoConfirmation } from "@/components/photo-confirmation/photoConfirmationApi";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { hasUploadedProfilePhoto } from "@/lib/profile-photo";
 import { STRIPE_UNVERIFIED_CODE, STRIPE_UNVERIFIED_CONFIRM_MESSAGE } from "@workspace/api-zod";
@@ -195,6 +198,10 @@ export default function Profile() {
   const [photoError, setPhotoError] = useState("");
   // A picked (non-GIF) photo being framed in the crop dialog; nothing uploads until it is confirmed.
   const [cropFile, setCropFile] = useState<File | null>(null);
+  /** A GIF the member picked, waiting for their photo confirmation before it is sent (launch Phase 14, increment 5). */
+  const [pendingGif, setPendingGif] = useState<File | null>(null);
+  const [gifConfirmation, setGifConfirmation] = useState<string | null>(null);
+  const confirmPhoto = useConfirmPhoto();
   const [cropError, setCropError] = useState("");
   const [removePictureConfirm, setRemovePictureConfirm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -648,23 +655,33 @@ export default function Profile() {
     // A GIF is sent verbatim so its animation is preserved; any other photo is
     // framed by the member in the crop editor first.
     if (file.type === "image/gif") {
-      try {
-        await uploadAndSetPhoto(file);
-      } catch (err: unknown) {
-        const errObj = err as { message?: string };
-        setPhotoError(errObj?.message ?? "Photo upload failed.");
-      }
+      // Sent only once the member confirms it, in the dialog below.
+      setGifConfirmation(null);
+      setPendingGif(file);
       return;
     }
     setCropError("");
     setCropFile(file);
   }
 
+  /** The GIF, sent once its confirmation is ticked. */
+  async function handleGifConfirm() {
+    if (!pendingGif || !gifConfirmation) return;
+    try {
+      await uploadAndSetPhoto(pendingGif, gifConfirmation);
+      setPendingGif(null);
+    } catch (err: unknown) {
+      const errObj = err as { message?: string };
+      setPhotoError(errObj?.message ?? "Photo upload failed.");
+      setPendingGif(null);
+    }
+  }
+
   /** The framed square from the crop editor (which has already refused it if a pause began while framing), saved. */
-  async function handleCropConfirm(cropped: File) {
+  async function handleCropConfirm(cropped: File, confirmationVersion: string) {
     setCropError("");
     try {
-      await uploadAndSetPhoto(cropped);
+      await uploadAndSetPhoto(cropped, confirmationVersion);
       setCropFile(null);
     } catch (err: unknown) {
       const errObj = err as { message?: string };
@@ -681,7 +698,7 @@ export default function Profile() {
    * Upload a ready file (the crop editor's square JPEG, or a GIF verbatim) as the
    * member's profile photo. Throws on failure, leaving the current photo in place.
    */
-  async function uploadAndSetPhoto(file: File): Promise<void> {
+  async function uploadAndSetPhoto(file: File, confirmationVersion: string): Promise<void> {
     setPhotoUploading(true);
     try {
       // The profile photo becomes the user's reusable identity asset (their
@@ -690,6 +707,7 @@ export default function Profile() {
       const { objectPath } = await uploadUserImage(file, {
         kind: "avatar",
         preprocess: "none",
+        confirmationVersion,
       });
 
       // Task #507: the photo is now a library upload tagged with
@@ -710,12 +728,13 @@ export default function Profile() {
    * same call.
    */
   async function setProfileImageFromUpload(objectPath: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}api/users/me/profile-image`, {
+    // A photo added before confirmations existed is confirmed once, here (launch Phase 14, increment 5).
+    const res = await withPhotoConfirmation(() => fetch(`${BASE_URL}api/users/me/profile-image`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({ objectPath }),
-    });
+    }), confirmPhoto);
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(data.error ?? "Could not save your photo.");
@@ -1079,6 +1098,16 @@ export default function Profile() {
               className="hidden"
               onChange={handlePhotoChange}
             />
+            <Dialog open={pendingGif !== null} onOpenChange={(open) => { if (!open && !photoUploading) setPendingGif(null); }}>
+              <DialogContent className="max-w-sm" data-testid="profile-photo-gif-dialog">
+                <DialogTitle className="font-display uppercase tracking-tight">Use this photo</DialogTitle>
+                <DialogDescription className="text-xs">It will be your picture.</DialogDescription>
+                <PhotoConfirmationCheckbox kind="self" value={gifConfirmation} onChange={setGifConfirmation} disabled={photoUploading} testId="profile-photo-gif-confirmation" />
+                <Button type="button" onClick={() => void handleGifConfirm()} disabled={photoUploading || !gifConfirmation} className="w-full gap-2" data-testid="profile-photo-gif-confirm">
+                  {photoUploading ? "Uploading…" : "Use this photo"}
+                </Button>
+              </DialogContent>
+            </Dialog>
             <Dialog open={cropFile !== null} onOpenChange={(open) => { if (!open && !photoUploading) setCropFile(null); }}>
               <DialogContent className="max-w-sm" data-testid="profile-photo-crop-dialog">
                 <DialogTitle className="font-display uppercase tracking-tight">Frame your photo</DialogTitle>

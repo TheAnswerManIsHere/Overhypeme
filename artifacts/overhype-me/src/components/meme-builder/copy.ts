@@ -50,6 +50,7 @@ export const UPLOAD_ERROR_COPY = {
   rejected: "This image cannot be used. Please try a different one.",
   paused: READ_ONLY_REFUSED_FULL,
   network: "Something went wrong. Check your connection and try again.",
+  unconfirmed: "We couldn't record your photo confirmation. Reload the page and tick the box again.",
 } as const;
 
 export const TIER_LOCK_COPY = {

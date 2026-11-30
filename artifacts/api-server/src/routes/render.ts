@@ -20,7 +20,8 @@
  * and template backgrounds, deleted in launch Phase 4 (removals 5 and 6).
  */
 
-import { ownedAiPicturePath, userOwnsUpload } from "../lib/uploadOwnership";
+import { ownedAiPicturePath, ownUploadForUse } from "../lib/uploadOwnership";
+import { photoConfirmed, UNCONFIRMED_PHOTO_STATUS, unconfirmedPhotoBody } from "../lib/photoConfirmation";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { factsTable } from "@workspace/db/schema";
@@ -144,9 +145,13 @@ async function validateAndResolve(
   // For uploaded assets, confirm ownership matches the authenticated user
   // and the upload is not soft-deleted. Cross-user / orphaned uploads are
   // rejected — never let the renderer pull bytes a user does not own.
+  // A preview or download is a new use of the photo, so it also needs the
+  // member's confirmation (launch Phase 14, increment 5): one check for both.
+  let photoInUse: string | null = null;
   if (parsed.data.imageSource.type === "upload") {
-    const ownershipOk = await userOwnsUpload(parsed.data.imageSource.uploadKey, userId);
-    if (!ownershipOk) {
+    const use = await ownUploadForUse(parsed.data.imageSource.uploadKey, userId);
+    if (use === "unconfirmed") photoInUse = parsed.data.imageSource.uploadKey;
+    if (use === "not_owned") {
       res.status(403).json({ error: "upload_not_owned" });
       void logTransientRender({
         endpoint,
@@ -160,6 +165,26 @@ async function validateAndResolve(
       });
       return null;
     }
+  }
+
+  // An identity meme uses the profile photo it resolves to. A photo stored
+  // before confirmations existed asks once, here.
+  if (parsed.data.imageSource.type === "identity" && profileImageObjectPath && !(await photoConfirmed(userId!, profileImageObjectPath))) {
+    photoInUse = profileImageObjectPath;
+  }
+  if (photoInUse) {
+    res.status(UNCONFIRMED_PHOTO_STATUS).json(unconfirmedPhotoBody(photoInUse));
+    void logTransientRender({
+      endpoint,
+      factId: fact.id,
+      userId,
+      ip,
+      mode,
+      result: "rejected",
+      rejectionReason: "photo_unconfirmed",
+      latencyMs: Date.now() - startedAt,
+    });
+    return null;
   }
 
   // An AI picture must be one of the caller's own live pictures of this fact.

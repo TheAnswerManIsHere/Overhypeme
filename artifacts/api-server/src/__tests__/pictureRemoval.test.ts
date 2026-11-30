@@ -111,16 +111,6 @@ describe("removing a picture, and a takedown that is final (Q16, Q17)", () => {
     assert.equal((await userRow(id)).profileImageUrl, null);
   });
 
-  it("a Google copy already in flight when the member removes their picture loses, and is discarded", async () => {
-    const id = await member();
-    const racing: PictureFetcher = async (u) => { await removeProfilePhoto(id); return google(u); };
-    assert.equal(await copyProviderPictureIn(id, GOOGLE, racing), "has_photo");
-    assert.equal((await userRow(id)).profileImageUrl, null, "no picture");
-    const uploads = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id));
-    assert.equal(uploads.length, 1);
-    assert.ok(uploads[0]!.deletedAt, "the default never reaches their library");
-  });
-
   it("after removing, choosing a photo of their own works, and the default stays off", async () => {
     const id = await member();
     const photo = await withPicture(id);

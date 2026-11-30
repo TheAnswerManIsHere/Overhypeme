@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { uploadUserImage } from "@/lib/image-upload";
+import { PhotoConfirmationCheckbox } from "@/components/photo-confirmation/PhotoConfirmationCheckbox";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -19,20 +20,24 @@ export function FriendPhotoUpload({ photo, onUploaded }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Nothing is sent until the member ticks that they have permission (launch Phase 14, increment 5).
+  const [confirmation, setConfirmation] = useState<string | null>(null);
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.previewUrl); }, [photo]);
 
   const choose = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || !confirmation) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await uploadUserImage(file, { kind: "meme", purpose: "friend" });
+      const res = await uploadUserImage(file, { kind: "meme", purpose: "friend", confirmationVersion: confirmation });
       onUploaded({ objectPath: res.objectPath, previewUrl: URL.createObjectURL(file) });
     } catch (err) {
       onUploaded(null);
       setError((err as Error).message || "That photo didn't upload. Try another.");
     } finally {
       setBusy(false);
+      // Each photo is confirmed for itself: a different one asks again.
+      setConfirmation(null);
       if (input.current) input.current.value = "";
     }
   };
@@ -49,10 +54,11 @@ export function FriendPhotoUpload({ photo, onUploaded }: Props) {
         aria-label="Upload a photo of them"
         data-testid="ai-picture-friend-input"
       />
+      <PhotoConfirmationCheckbox kind="friend" value={confirmation} onChange={setConfirmation} disabled={busy} testId="ai-picture-friend-confirmation" />
       <button
         type="button"
         onClick={() => input.current?.click()}
-        disabled={busy}
+        disabled={busy || !confirmation}
         className="rounded-md border border-white/20 px-4 py-2 text-sm disabled:opacity-50"
         data-testid="ai-picture-friend-upload"
       >

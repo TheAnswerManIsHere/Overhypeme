@@ -35,10 +35,12 @@ async function uploadFixturePhoto(page: Page): Promise<{ status: number; body: R
   return page.evaluate(
     async ({ csrf, photo }) => {
       const bytes = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0));
+      // The member's photo confirmation, as the upload form ticks it (launch Phase 14, increment 5).
+      const wordings = (await (await fetch("/api/photo-confirmation")).json()) as { self: { version: string } };
       const response = await fetch("/api/storage/upload-meme", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": csrf },
+        headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": csrf, "X-Photo-Confirmation": wordings.self.version },
         body: new Blob([bytes], { type: "image/jpeg" }),
       });
       return { status: response.status, body: (await response.json()) as Record<string, unknown> };

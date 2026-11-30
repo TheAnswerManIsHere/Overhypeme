@@ -1,10 +1,10 @@
 /**
- * @purpose The one answer to "may this account build an image from this upload" (and, for an AI picture, "from this picture of theirs"): the upload's metadata row must exist, be live, and belong to the account. Used wherever the server reads a user-named upload into an image it makes, the render routes and saving a meme, so no route can pull bytes the caller does not own.
+ * @purpose The one answer to "may this account build an image from this upload" (and, for a new use, whether the member confirmed it, launch Phase 14, increment 5) (and, for an AI picture, "from this picture of theirs"): the upload's metadata row must exist, be live, and belong to the account. Used wherever the server reads a user-named upload into an image it makes, the render routes and saving a meme, so no route can pull bytes the caller does not own.
  * @subsystem meme-studio
  */
 import { db } from "@workspace/db";
-import { uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { legalAcceptancesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { liveContent } from "./contentVisibility";
 
@@ -25,6 +25,29 @@ export async function userOwnsUpload(uploadKey: string, userId: string | null): 
     .where(and(eq(uploadImageMetadataTable.objectPath, uploadKey), liveContent(uploadImageMetadataTable), isNull(uploadImageMetadataTable.purpose)))
     .limit(1);
   return !!row && row.userId === userId;
+}
+
+/**
+ * May `userId` put `uploadKey` to a new use — a preview or download render, a
+ * saved meme, an Overhype, a subject check (launch Phase 14, increment 5)? It
+ * must be one of their own live photos, as `userOwnsUpload` says, and carry
+ * their photo confirmation. One query, so no new-use caller can check the one
+ * without the other. `unconfirmed` is a photo stored before confirmations
+ * existed: the caller answers 428 and the page asks.
+ */
+export async function ownUploadForUse(uploadKey: string, userId: string | null): Promise<"ok" | "not_owned" | "unconfirmed"> {
+  if (!userId) return "not_owned";
+  const t = uploadImageMetadataTable;
+  const la = legalAcceptancesTable;
+  const [row] = await db
+    .select({
+      confirmed: sql<boolean>`EXISTS (SELECT 1 FROM ${la} WHERE ${la.userId} = ${userId} AND ${la.uploadPath} = ${t.objectPath} AND ${la.document} = 'photo_self')`,
+    })
+    .from(t)
+    .where(and(eq(t.objectPath, uploadKey), eq(t.userId, userId), liveContent(t), isNull(t.purpose)))
+    .limit(1);
+  if (!row) return "not_owned";
+  return row.confirmed ? "ok" : "unconfirmed";
 }
 
 /**

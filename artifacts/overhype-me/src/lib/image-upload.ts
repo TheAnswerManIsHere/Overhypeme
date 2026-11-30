@@ -1,7 +1,9 @@
 /**
- * @purpose Client image prep and upload: downscales to JPEG, or sends the file unchanged with preprocess none (the profile-photo crop editor's square JPEG, a GIF avatar), then POSTs to /api/storage/upload-meme or upload-avatar and throws on a non-OK response.
+ * @purpose Client image prep and upload: downscales to JPEG, or sends the file unchanged with preprocess none (the profile-photo crop editor's square JPEG, a GIF avatar), then POSTs to /api/storage/upload-meme or upload-avatar with the member's photo confirmation in its header, and throws on a non-OK response.
  * @subsystem studio
  */
+import { PHOTO_CONFIRMATION_HEADER } from "@/components/photo-confirmation/photoConfirmationApi";
+
 export const CLIENT_MAX_DIMENSION = 6000;
 export const CLIENT_JPEG_QUALITY = 0.9;
 export const CLIENT_MAX_UPLOAD_MB = 15;
@@ -108,6 +110,12 @@ export interface UploadUserImageOptions {
   maxUploadBytes?: number;
   /** A photo of someone else for one Overhype (plan PLAN_OVERHYPE_WHO.md): never kept in the member's photos. Meme uploads only. */
   purpose?: "friend";
+  /**
+   * The version of the photo confirmation the member ticked (launch Phase 14,
+   * increment 5): the friend wording's for `purpose: "friend"`, the member's
+   * own otherwise. The server refuses an upload without the current one.
+   */
+  confirmationVersion: string;
 }
 
 export interface UploadUserImageResult {
@@ -153,7 +161,7 @@ export async function uploadUserImage(
   const res = await fetch(url, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": contentType },
+    headers: { "Content-Type": contentType, [PHOTO_CONFIRMATION_HEADER]: options.confirmationVersion },
     body,
   });
   if (!res.ok) {

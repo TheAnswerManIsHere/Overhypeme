@@ -26,13 +26,13 @@ export function acceptedLegalVersions(): Readonly<Record<LegalAcceptanceDocument
 /**
  * True for a `usersTable` row that holds an acceptance of every required
  * document at a version that still counts. One EXISTS per document, each on
- * the (user, document, version) index.
+ * the (user, document, version) index, which covers rows with no upload.
  */
 export function legalAcceptedExpr(): SQL<boolean> {
   const accepted = acceptedLegalVersions();
   const clauses = LEGAL_ACCEPTANCE_DOCUMENTS.map(
     (doc) => sql`EXISTS (SELECT 1 FROM ${legalAcceptancesTable} la
-      WHERE la.user_id = ${usersTable.id} AND la.document = ${doc} AND la.version IN (${sql.join(accepted[doc].map((v) => sql`${v}`), sql`, `)}))`,
+      WHERE la.user_id = ${usersTable.id} AND la.upload_path IS NULL AND la.document = ${doc} AND la.version IN (${sql.join(accepted[doc].map((v) => sql`${v}`), sql`, `)}))`,
   );
   return sql<boolean>`(${sql.join(clauses, sql` AND `)})`;
 }

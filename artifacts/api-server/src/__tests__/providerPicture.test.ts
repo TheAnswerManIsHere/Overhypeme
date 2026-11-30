@@ -73,18 +73,14 @@ describe("copying the Google picture in at sign-in", () => {
   }
   const userRow = async (id: string) => (await db.select().from(usersTable).where(eq(usersTable.id, id)))[0]!;
 
-  it("an adult with no photo gets the picture as a real upload, marked as their profile photo", async () => {
+  it("an eligible adult with no photo gets nothing yet: the picture is not fetched, scanned or stored without their confirmation (launch Phase 14, increment 5)", async () => {
     const id = await member();
     const f = fetcher();
-    assert.equal(await copyProviderPictureIn(id, GOOGLE, f), "copied");
-    assert.equal(f.calls[0]!.toString(), "https://lh3.googleusercontent.com/a/ACg8ocK=s1024-c", "asks for a usable size");
-
-    const { profileImageUrl } = await userRow(id);
-    assert.match(profileImageUrl ?? "", /^\/api\/storage\/objects\//, "a first-party photo, never the provider URL");
-    const objectPath = profileImageUrl!.replace("/api/storage", "");
-    const [upload] = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, objectPath));
-    assert.equal(upload!.userId, id, "it is the member's own upload");
-    assert.equal(upload!.isProfile, true, "and their profile photo");
+    assert.equal(await copyProviderPictureIn(id, GOOGLE, f), "needs_confirmation");
+    assert.equal(f.calls.length, 0, "nothing is fetched");
+    assert.equal((await userRow(id)).profileImageUrl, null);
+    const uploads = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id));
+    assert.equal(uploads.length, 0, "no upload is created");
   });
 
   it("a member who already has a photo keeps it, and nothing is fetched", async () => {
@@ -94,23 +90,6 @@ describe("copying the Google picture in at sign-in", () => {
     assert.equal(await copyProviderPictureIn(id, GOOGLE, f), "has_photo");
     assert.equal(f.calls.length, 0);
     assert.equal((await userRow(id)).profileImageUrl, mine);
-  });
-
-  it("a photo the member chooses while the picture is being fetched wins, and the default never reaches their library", async () => {
-    const mine = "/api/storage/objects/uploads/chosen-meanwhile.jpg";
-    const id = await member();
-    // The member's own selection lands between the check and the save.
-    const racing: PictureFetcher = async () => {
-      await db.update(usersTable).set({ profileImageUrl: mine }).where(eq(usersTable.id, id));
-      return { bytes: png, contentType: "image/png" };
-    };
-    assert.equal(await copyProviderPictureIn(id, GOOGLE, racing), "has_photo");
-    assert.equal((await userRow(id)).profileImageUrl, mine, "their choice is kept");
-    const uploads = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id));
-    assert.equal(uploads.length, 1, "the default was stored before the check");
-    assert.equal(uploads[0]!.isProfile, false, "it is not their profile photo");
-    assert.ok(uploads[0]!.deletedAt && uploads[0]!.purgeAfter, "and it is discarded, not left in their library");
-    assert.ok(uploads[0]!.purgeAfter!.getTime() <= Date.now(), "for the purger to remove now");
   });
 
   it("an account that may not add media gets nothing at sign-in, and nothing is fetched", async () => {
@@ -155,16 +134,6 @@ describe("copying the Google picture in at sign-in", () => {
       assert.equal(f.calls.length, 0, bad);
     }
     assert.equal(googlePictureUrl(42), null);
-  });
-
-  it("a fetch that fails, or a picture the pipeline refuses, leaves the member photo-less", async () => {
-    const failing = await member();
-    assert.equal(await copyProviderPictureIn(failing, GOOGLE, async () => { throw new Error("network down"); }), "fetch_failed");
-    assert.equal((await userRow(failing)).profileImageUrl, null);
-
-    const refused = await member();
-    assert.equal(await copyProviderPictureIn(refused, GOOGLE, fetcher({ bytes: Buffer.from("not an image"), contentType: "application/pdf" })), "rejected");
-    assert.equal((await userRow(refused)).profileImageUrl, null);
   });
 
   it("no picture in the claims is no fetch", async () => {

@@ -234,6 +234,7 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await page.getByTestId("ai-picture-someone-name").fill("Mary Jane");
   await page.getByTestId("ai-picture-someone-pronouns").selectOption("she/her");
   await expect(page.getByTestId("ai-picture-fact")).toHaveText("Mary Jane out-lifted the forklift.");
+  await page.getByTestId("ai-picture-friend-confirmation-box").check();
   await page.getByTestId("ai-picture-friend-input").setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: PIXEL });
   await expect(page.getByTestId("ai-picture-consent")).toContainText("I have their permission, and they're 18 or older.");
   expect(uploads.some((u) => u.includes("purpose=friend"))).toBe(true);

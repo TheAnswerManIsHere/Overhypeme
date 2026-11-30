@@ -13,6 +13,13 @@ import {
   getUploadImageMetadata,
   processAndStoreUserUpload,
 } from "../lib/userImageUpload";
+import { PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation";
+
+/** The confirmation version an upload names in its header (launch Phase 14, increment 5). */
+function confirmationVersionOf(req: Request): string | undefined {
+  const v = req.headers[PHOTO_CONFIRMATION_HEADER];
+  return typeof v === "string" ? v : undefined;
+}
 
 export { getUploadImageMetadata } from "../lib/userImageUpload";
 export type { UploadImageMetadata } from "../lib/userImageUpload";
@@ -42,7 +49,7 @@ router.post(
       res,
       req.body as Buffer,
       req.headers["content-type"] ?? "",
-      { variant: "avatar" },
+      { variant: "avatar", confirmationVersion: confirmationVersionOf(req) },
     );
     if (!result) return;
     res.json({ objectPath: result.objectPath });
@@ -71,7 +78,11 @@ router.post(
       req.body as Buffer,
       req.headers["content-type"] ?? "",
       // `?purpose=friend`: a photo of someone else, for one Overhype (plan PLAN_OVERHYPE_WHO.md).
-      { variant: "meme", purpose: req.query["purpose"] === "friend" ? "friend" : undefined },
+      {
+        variant: "meme",
+        purpose: req.query["purpose"] === "friend" ? "friend" : undefined,
+        confirmationVersion: confirmationVersionOf(req),
+      },
     );
     if (!result) return;
     res.json({

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useConfirmPhoto } from "@/components/photo-confirmation/PhotoConfirmProvider";
+import { withPhotoConfirmation } from "@/components/photo-confirmation/photoConfirmationApi";
 import { useLocation } from "wouter";
 import type { AspectRatio, MemeTextOptions, MyImageSource, ViewerContext } from "../../types";
 import {
@@ -101,6 +103,7 @@ export function Step2Image({
   const [pickerTab, setPickerTab] = useState<"photos" | "overhypes">(state.source?.kind === "ai-picture" ? "overhypes" : "photos");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const confirmPhoto = useConfirmPhoto();
 
   const defaultSplitIndex = useMemo(
     () => factSplitTokenIndex ?? intelligentSplit(factText),
@@ -225,12 +228,14 @@ export function Step2Image({
         setSaveError("Pick a photo first.");
         return;
       }
-      const res = await fetch("/api/memes", {
+      // A photo added before confirmations existed is confirmed once, then the
+      // save is tried again (launch Phase 14, increment 5).
+      const res = await withPhotoConfirmation(() => fetch("/api/memes", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      });
+      }), confirmPhoto);
       if (!res.ok) {
         if (res.status === 401) {
           setSaving(false);

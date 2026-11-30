@@ -1,5 +1,5 @@
 /**
- * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants: a meme must decode as a JPEG, while an avatar is accepted on its declared content type without decoding; it then runs the upload moderation checks, stores the bytes (avatar public, meme private) and records upload_image_metadata; on any rejection it has already written the response.
+ * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants: a meme must decode as a JPEG, while an avatar is accepted on its declared content type without decoding; it then records the member's photo confirmation against the upload (refusing one without a current confirmation before anything leaves the server), runs the upload moderation checks, stores the bytes (avatar public, meme private) and records upload_image_metadata; on any rejection it has already written the response.
  * @subsystem studio
  */
 import { randomUUID } from "crypto";
@@ -16,7 +16,8 @@ import { quarantineImage } from "./moderation/quarantine";
 import { checkUploadRateLimit } from "./moderation/uploadRateLimit";
 import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from "./moderation/nsfwClassifier";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
-import { finishAndStore } from "./provenance/records";
+import { finishAndStore, storedObjectPath } from "./provenance/records";
+import { checkPhotoConfirmation, recordPhotoConfirmation } from "./photoConfirmation";
 import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
 
@@ -68,6 +69,14 @@ export interface ProcessAndStoreUploadOptions {
    * and cleaned up once it closes.
    */
   purpose?: "friend";
+  /**
+   * The confirmation wording's version the member ticked (launch Phase 14,
+   * increment 5): `photo_friend`'s for a friend's photo, `photo_self`'s for
+   * every other. Checked against the current one and recorded against the
+   * upload before the photo reaches any third party; missing or stale, the
+   * upload is refused before anything is sent.
+   */
+  confirmationVersion: string | undefined;
 }
 
 export interface UploadImageMetadata {
@@ -376,6 +385,26 @@ export async function processAndStoreUserUpload(
   const probed = await validateAndProbe(req, res, buffer, normalizedContentType, options.variant);
   if (!probed) return null;
 
+  // The member's confirmation is recorded against the upload before the photo
+  // reaches any third party (the scans below send it to Arachnid and fal),
+  // and stays if it is then rejected (plan PLAN_PHASE14_COMPLIANCE.md, 5).
+  // The upload's path is chosen now so the record can name it.
+  const kind = options.purpose === "friend" ? "photo_friend" : "photo_self";
+  const confirmation = checkPhotoConfirmation(options.confirmationVersion, kind);
+  if (!confirmation.ok) {
+    res.status(confirmation.status).json({ error: confirmation.error, code: confirmation.code });
+    return null;
+  }
+  const ext = EXT_BY_CONTENT_TYPE[normalizedContentType] ?? "jpg";
+  const subPath = uploadKey(randomUUID(), ext);
+  try {
+    await recordPhotoConfirmation(req.user.id, storedObjectPath(subPath), kind);
+  } catch (err) {
+    req.log.error({ err }, "[user-upload] recording the photo confirmation failed");
+    res.status(500).json({ error: "Upload failed" });
+    return null;
+  }
+
   const layer1 = await runLayer1Moderation(req, res, buffer, normalizedContentType);
   if (layer1.state === "rejected") return null;
 
@@ -383,8 +412,6 @@ export async function processAndStoreUserUpload(
   if (layer2.state === "rejected") return null;
 
   try {
-    const ext = EXT_BY_CONTENT_TYPE[normalizedContentType] ?? "jpg";
-    const subPath = uploadKey(randomUUID(), ext);
     const visibility: "public" | "private" =
       options.variant === "avatar" ? "public" : "private";
     // Image tracing: the import is recorded with its exact hash, then those

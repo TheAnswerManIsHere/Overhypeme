@@ -16,6 +16,7 @@ import path from "node:path";
 
 import express, { type Express } from "express";
 import request from "supertest";
+import { recordPhotoConfirmation } from "../lib/photoConfirmation.js";
 
 import { db } from "@workspace/db";
 import {
@@ -546,6 +547,8 @@ describe("POST /users/me/profile-image — task #507", () => {
       contentType: "image/jpeg",
       aclPolicy: { owner, visibility: "private" },
     });
+    // The owner confirmed it at upload (launch Phase 14, increment 5).
+    if (owner !== "someone-else") await recordPhotoConfirmation(owner, objectPath, "photo_self");
   }
   async function visibilityOf(objectPath: string): Promise<string | undefined> {
     const { ObjectStorageService } = await import("../lib/objectStorage.js");
@@ -648,6 +651,7 @@ describe("POST /users/me/profile-image — task #507", () => {
     const sid = await bearerForUser(userId);
     const path = `/objects/uploads/${randomUUID()}-gone.jpg`;
     await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId, isProfile: false });
+    await recordPhotoConfirmation(userId, path, "photo_self");
     const res = await request(makeApp()).post("/users/me/profile-image").set("authorization", `Bearer ${sid}`).send({ objectPath: path });
     assert.equal(res.status, 400);
     const [row] = await db.select({ isProfile: uploadImageMetadataTable.isProfile }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, path));

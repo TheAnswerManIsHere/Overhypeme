@@ -2,6 +2,7 @@
  * @purpose The profile-photo zoom-and-crop editor shared by onboarding's photo step and Profile's "Change photo": shows the picked photo in a square stage under a round frame, lets the member drag (mouse, one finger, arrow keys) and zoom (pinch, wheel, slider, +/-) it, and on "Use this photo" hands the parent exactly the framed square as a JPEG of at most 1024 px; the preview and the saved file are drawn from the same still snapshot by the same crop calculation; while the site is paused the confirm is grayed out, and a pause that began while framing refuses it; uploading stays the parent's.
  * @subsystem studio
  */
+import { PhotoConfirmationCheckbox } from "@/components/photo-confirmation/PhotoConfirmationCheckbox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Minus, Plus, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -32,11 +33,13 @@ export interface PhotoCropEditorProps {
   /** The photo the member picked; a new file restarts the editor. */
   file: File;
   /**
-   * Called with the framed square as a JPEG when the member confirms. Never called while
+   * Called with the framed square as a JPEG, and the version of the photo
+   * confirmation the member ticked (launch Phase 14, increment 5), when the
+   * member confirms. Never called while
    * the site is read-only — a pause that began while framing refuses the confirm and
    * cancels instead, checked after the JPEG is encoded, immediately before handing it over.
    */
-  onConfirm: (cropped: File) => void;
+  onConfirm: (cropped: File, confirmationVersion: string) => void;
   /** "Pick a different one" / cancel, and a confirm refused by a pause — nothing is uploaded. */
   onCancel: () => void;
   /** Called when the picked file cannot be decoded; the parent shows its message. */
@@ -48,6 +51,10 @@ export interface PhotoCropEditorProps {
   cancelLabel?: string;
 }
 
+/**
+ * The member's own photo: "Use this photo" stays off until they tick that it
+ * shows them and agree to how it is processed (launch Phase 14, increment 5).
+ */
 export function PhotoCropEditor({
   file,
   onConfirm,
@@ -58,6 +65,7 @@ export function PhotoCropEditor({
   cancelLabel = "Pick a different one",
 }: PhotoCropEditorProps) {
   const [snapshot, setSnapshot] = useState<HTMLCanvasElement | null>(null);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
   const [view, setView] = useState<CropView | null>(null);
   const [encoding, setEncoding] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -189,7 +197,8 @@ export function PhotoCropEditor({
   }
 
   async function confirm() {
-    if (!snapshot || !view || locked) return;
+    if (!snapshot || !view || locked || !confirmation) return;
+    const version = confirmation;
     const forFile = file;
     setEncoding(true);
     try {
@@ -200,7 +209,7 @@ export function PhotoCropEditor({
         onCancel();
         return;
       }
-      onConfirm(cropped);
+      onConfirm(cropped, version);
     } catch {
       if (liveFile.current === forFile) decodeErrorRef.current();
     } finally {
@@ -209,7 +218,7 @@ export function PhotoCropEditor({
   }
 
   const confirmButton = (
-    <Button type="button" onClick={confirm} disabled={locked} className="w-full gap-2" data-testid="photo-crop-confirm">
+    <Button type="button" onClick={confirm} disabled={locked || !confirmation} className="w-full gap-2" data-testid="photo-crop-confirm">
       {busy || encoding ? (
         <>
           <Loader2 className="w-4 h-4 animate-spin" /> {busy ? "Uploading…" : "Preparing…"}
@@ -291,6 +300,7 @@ export function PhotoCropEditor({
 
       {error && <p className="text-destructive text-sm font-medium text-center">{error}</p>}
 
+      <PhotoConfirmationCheckbox kind="self" value={confirmation} onChange={setConfirmation} disabled={busy || encoding} testId="photo-crop-confirmation" />
       <PausedWhenReadOnly className="w-full">{confirmButton}</PausedWhenReadOnly>
 
       <div className="flex justify-center">

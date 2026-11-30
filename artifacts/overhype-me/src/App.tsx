@@ -16,6 +16,7 @@ import { AnalyticsNotice } from "@/components/legal/AnalyticsNotice";
 import { PendingActionRunner, ShareLinkResolver } from "@/hooks/use-identity-gate";
 import { claimWizardStates, clearAllWizardStates } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
+import { PhotoConfirmProvider } from "@/components/photo-confirmation/PhotoConfirmProvider";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
 import SentryFallback from "@/components/SentryFallback";
@@ -332,12 +333,14 @@ function App() {
           <TooltipProvider>
             <PersonNameProvider>
               <FactExpansionProvider>
+                <PhotoConfirmProvider>
                 <ReadOnlyNotice />
                 <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                   <Router />
                 </WouterRouter>
                 <Toaster />
                 <AuthFailedBanner />
+                </PhotoConfirmProvider>
               </FactExpansionProvider>
             </PersonNameProvider>
           </TooltipProvider>

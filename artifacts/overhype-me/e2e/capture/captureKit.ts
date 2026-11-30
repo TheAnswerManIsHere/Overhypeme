@@ -136,6 +136,7 @@ export async function setSlider(slider: Locator, value: number, min: number, max
 export async function openBuilderWithPhoto(page: Page, factId: number, photo = "framing-chart.jpg"): Promise<void> {
   await page.goto(`/facts/${factId}/meme`, { waitUntil: "networkidle" });
   await page.getByText("UPLOAD NEW").click();
+  await page.getByTestId("self-upload-confirmation-box").check();
   await page.locator('input[type="file"]').first().setInputFiles(path.join(FIXTURES, photo));
   await expect(page.getByText(/\d+ × \d+/)).toBeVisible({ timeout: 30_000 });
   await page.getByText("ADJUST THE TEXT").click();

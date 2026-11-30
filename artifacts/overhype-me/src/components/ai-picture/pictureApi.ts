@@ -6,6 +6,7 @@
  * keys the Overhype page, its own page, the builder's picker and My content
  * share, so an Overhype that finishes in one place is re-read in the others.
  */
+import { withPhotoConfirmation } from "@/components/photo-confirmation/photoConfirmationApi";
 import type { AspectRatio } from "@/components/meme-builder/types";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 
@@ -127,14 +128,19 @@ export function readPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck> {
 }
 
 /** Check again: asks for a photo's check once, on the member's press. Answers the photo's state. */
-export function requestPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck> {
-  return fetch("/api/users/me/uploads/subject-check", {
+export async function requestPhotoCheck(
+  uploadKey: string,
+  /** Asks the member to confirm a photo added before confirmations existed (launch Phase 14, increment 5). */
+  confirmPhoto: (path: string) => Promise<boolean> = async () => false,
+): Promise<StoredSubjectCheck> {
+  const r = await withPhotoConfirmation(() => fetch("/api/users/me/uploads/subject-check", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path: uploadKey }),
-  }).then((r) => readJson<{ subjectCheck: StoredSubjectCheck }>(r, "We couldn't check this photo — try again."))
-    .then((b) => b.subjectCheck);
+  }), confirmPhoto);
+  const b = await readJson<{ subjectCheck: StoredSubjectCheck }>(r, "We couldn't check this photo — try again.");
+  return b.subjectCheck;
 }
 
 /** The words of an Overhype's public/private switch, on the Overhype page and its own page. */

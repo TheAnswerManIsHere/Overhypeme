@@ -23,7 +23,8 @@ import { creditBalance, openLots } from "../lib/credits/ledger";
 import { returnedPictures } from "../lib/credits/pictures";
 import { MEMBER_PICTURE_IN_PROGRESS } from "../lib/imagePromptAttempts";
 import { checkMemberPhoto, MemberPictureError, requestMemberPicture, type MemberPictureShape } from "../lib/memberPictures/command";
-import { userOwnsUpload } from "../lib/uploadOwnership";
+import { UNCONFIRMED_PHOTO_MESSAGE, UNCONFIRMED_PHOTO_STATUS, unconfirmedPhotoBody } from "../lib/photoConfirmation";
+import { ownUploadForUse } from "../lib/uploadOwnership";
 import { memberFailureWords } from "../lib/memberPictures/failures";
 import { liveContent } from "../lib/contentVisibility";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
@@ -274,7 +275,9 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
     res.status(handle.created ? 202 : 200).json({ picture: state, credits: await creditBalance(req.user.id) });
   } catch (err) {
     if (err instanceof MemberPictureError) {
-      res.status(err.status).json({ error: err.code, message: err.message });
+      // An unconfirmed photo also names it, as every new-use refusal does (increment 5).
+      const extra = err.code === "photo_unconfirmed" ? { code: "PHOTO_CONFIRMATION_REQUIRED", path: body.data.uploadKey } : {};
+      res.status(err.status).json({ error: err.code, message: err.message, ...extra });
       return;
     }
     throw err;
@@ -294,8 +297,15 @@ router.post("/member-pictures/photo-check", async (req: Request, res: Response) 
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const body = photoCheckBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "invalid_input" }); return; }
-  if (!(await userOwnsUpload(body.data.uploadKey, req.user.id))) {
+  // The check sends the photo to an engine: a new use, so it needs the
+  // member's confirmation as well as ownership (launch Phase 14, increment 5).
+  const use = await ownUploadForUse(body.data.uploadKey, req.user.id);
+  if (use === "not_owned") {
     res.status(403).json({ error: "upload_not_owned", message: "Choose one of your own photos." });
+    return;
+  }
+  if (use === "unconfirmed") {
+    res.status(UNCONFIRMED_PHOTO_STATUS).json({ ...unconfirmedPhotoBody(body.data.uploadKey), error: "photo_unconfirmed", message: UNCONFIRMED_PHOTO_MESSAGE });
     return;
   }
   try {

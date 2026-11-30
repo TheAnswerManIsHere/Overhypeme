@@ -24,6 +24,7 @@ import { randomUUID } from "node:crypto";
 import { createCanvas } from "@napi-rs/canvas";
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
+import { recordPhotoConfirmation } from "../../lib/photoConfirmation.js";
 import { inArray } from "drizzle-orm";
 
 import { ObjectStorageService } from "../../lib/objectStorage.js";
@@ -57,10 +58,11 @@ export function photoBackgrounds() {
     },
 
     /**
-     * Store a JPEG in the double and record it as `ownerId`'s upload. Returns
+     * Store a JPEG in the double and record it as `ownerId`'s upload, confirmed
+     * by them unless `confirmed: false`. Returns
      * the `/objects/...` key an `{ type: "upload", uploadKey }` source names.
      */
-    async seed(ownerId: string | null, opts: { width?: number; height?: number; color?: string } = {}): Promise<string> {
+    async seed(ownerId: string | null, opts: { width?: number; height?: number; color?: string; confirmed?: boolean } = {}): Promise<string> {
       if (!root) throw new Error("photoBackgrounds: call setUp() in the suite's before() first");
       const width = opts.width ?? 800;
       const height = opts.height ?? 450;
@@ -77,6 +79,9 @@ export function photoBackgrounds() {
         fileSizeBytes: buffer.length,
         userId: ownerId,
       });
+      // The owner's photo confirmation (launch Phase 14, increment 5), unless
+      // the test stands for a photo stored before confirmations existed.
+      if (ownerId && opts.confirmed !== false) await recordPhotoConfirmation(ownerId, uploadKey, "photo_self");
       seededKeys.push(uploadKey);
       return uploadKey;
     },

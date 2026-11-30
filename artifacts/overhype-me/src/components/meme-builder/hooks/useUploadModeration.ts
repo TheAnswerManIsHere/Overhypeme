@@ -1,14 +1,15 @@
 /**
- * @purpose Meme-builder upload hook: accepts JPEG, PNG or WebP up to 15 MB client-side, re-encodes a PNG or WebP to JPEG in the browser (a JPEG goes up unchanged) because /api/storage/upload-meme takes JPEG only (#702), refuses a converted file still over 15 MB, previews the bytes it sends, POSTs them, and maps 413, 415, 422, a failed conversion and other failures to the too-large, invalid-format, rejected and network states.
+ * @purpose Meme-builder upload hook: accepts JPEG, PNG or WebP up to 15 MB client-side, re-encodes a PNG or WebP to JPEG in the browser (a JPEG goes up unchanged) because /api/storage/upload-meme takes JPEG only (#702), refuses a converted file still over 15 MB, previews the bytes it sends, POSTs them with the member's photo confirmation, and maps 413, 415, 422, a failed conversion and other failures to the too-large, invalid-format, rejected and network states.
  * @subsystem studio
  */
+import { PHOTO_CONFIRMATION_HEADER } from "@/components/photo-confirmation/photoConfirmationApi";
 import { useCallback, useState } from "react";
 import { preProcessImageFile } from "@/lib/image-upload";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
-export type UploadError = "too-large" | "invalid-format" | "rejected" | "paused" | "network";
+export type UploadError = "too-large" | "invalid-format" | "rejected" | "paused" | "network" | "unconfirmed";
 
 export interface UploadedImage {
   objectPath: string;
@@ -46,7 +47,8 @@ export function useUploadModeration() {
 
   const reset = useCallback(() => setState(INITIAL), []);
 
-  const upload = useCallback(async (file: File): Promise<UploadedImage | null> => {
+  /** `confirmationVersion`: the photo confirmation the member ticked (launch Phase 14, increment 5). */
+  const upload = useCallback(async (file: File, confirmationVersion: string): Promise<UploadedImage | null> => {
     if (!ACCEPTED.has(file.type)) {
       setState({ status: "error", error: "invalid-format", image: null, progress: 0 });
       return null;
@@ -84,9 +86,16 @@ export function useUploadModeration() {
       const res = await fetch("/api/storage/upload-meme", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "image/jpeg" },
+        headers: { "Content-Type": "image/jpeg", [PHOTO_CONFIRMATION_HEADER]: confirmationVersion },
         body: buffer,
       });
+
+      if (res.status === 428 || res.status === 409) {
+        // No current confirmation: nothing was sent on. The wording changed since the page loaded.
+        setState({ status: "error", error: "unconfirmed", image: null, progress: 0 });
+        URL.revokeObjectURL(previewBlobUrl);
+        return null;
+      }
 
       if (res.status === 413) {
         setState({ status: "error", error: "too-large", image: null, progress: 0 });

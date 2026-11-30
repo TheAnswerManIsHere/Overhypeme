@@ -17,7 +17,8 @@ import { NoUsablePhotoError, resolveRenderReviewInput } from "../imagePrompt/res
 import { buildAndEnqueueImagePromptAttempt, TooManyPicturesInProgressError } from "../imagePromptAttempts";
 import { RenderStyleRefusedError } from "../imagePrompt/styleResolution";
 import { analyzeSourceImage } from "../sourceImageAnalysis";
-import { userOwnsUpload } from "../uploadOwnership";
+import { ownUploadForUse } from "../uploadOwnership";
+import { photoConfirmed, UNCONFIRMED_PHOTO_MESSAGE, UNCONFIRMED_PHOTO_STATUS } from "../photoConfirmation";
 import { clampPronouns, PROMPT_IDENTITY_SNAPSHOT_VERSION, reducePromptName, type PromptIdentitySnapshot } from "../imagePrompt/promptIdentity";
 import { creditBalance } from "../credits/ledger";
 import { NoCreditError } from "../credits/pictures";
@@ -31,6 +32,7 @@ import { logger } from "../logger";
 type MemberPictureErrorCode =
   | "request_reused"
   | "upload_not_owned"
+  | "photo_unconfirmed"
   | "fact_unavailable"
   | "gag_unavailable"
   | "look_unavailable"
@@ -52,6 +54,11 @@ export class MemberPictureError extends Error {
     super(message);
     this.name = "MemberPictureError";
   }
+}
+
+/** A member's own photo with no confirmation yet: the page asks for it and tries again (launch Phase 14, increment 5). */
+export function unconfirmedPhoto(): MemberPictureError {
+  return new MemberPictureError("photo_unconfirmed", UNCONFIRMED_PHOTO_MESSAGE, UNCONFIRMED_PHOTO_STATUS);
 }
 
 /** The shape a member's picture is drawn in: the meme builder's three. */
@@ -176,8 +183,14 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     if (!someone.consent) throw new MemberPictureError("consent_required", "Confirm you have permission to use this photo.", 422);
     const state = await friendPhotoState(cmd.uploadKey, cmd.userId);
     if (state !== "open") throw friendPhotoRefusal(state === null ? "not_friend_photo" : "closed");
-  } else if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) {
-    throw new MemberPictureError("upload_not_owned", "Choose one of your own photos.", 403);
+    // A friend's photo carries the permission confirmation its upload recorded
+    // (launch Phase 14, increment 5); one uploaded before that has none.
+    if (!(await photoConfirmed(cmd.userId, cmd.uploadKey, ["photo_friend"]))) throw friendPhotoRefusal("closed");
+  } else {
+    // An Overhype from a member's own photo is a new use of it (increment 5).
+    const use = await ownUploadForUse(cmd.uploadKey, cmd.userId);
+    if (use === "not_owned") throw new MemberPictureError("upload_not_owned", "Choose one of your own photos.", 403);
+    if (use === "unconfirmed") throw unconfirmedPhoto();
   }
 
   // The fact and gag first: only an offered gag can be drawn, never quietly another.

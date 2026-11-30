@@ -10,6 +10,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useConfirmPhoto } from "@/components/photo-confirmation/PhotoConfirmProvider";
+import { withPhotoConfirmation } from "@/components/photo-confirmation/photoConfirmationApi";
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
 import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
@@ -134,6 +136,7 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
 
 function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
+  const confirmPhoto = useConfirmPhoto();
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
   const [who, setWho] = useState<"me" | "someone">("me");
@@ -182,7 +185,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   });
   const check: StoredSubjectCheck | null = photoCheck.data ?? null;
   const checkAgainMutation = useMutation({
-    mutationFn: (key: string) => requestPhotoCheck(key),
+    mutationFn: (key: string) => requestPhotoCheck(key, confirmPhoto),
     onSuccess: (state, key) => queryClient.setQueryData(pictureKeys.photoCheck(key), state),
     onError: () => void photoCheck.refetch(),
   });
@@ -313,12 +316,17 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     };
     const unsure = "We couldn't tell whether this Overhype started. Try again; you won't be charged twice.";
     try {
-      const res = await fetch(`/api/facts/${encodeURIComponent(factId)}/member-pictures`, {
+      const command = pending.current;
+      const send = () => fetch(`/api/facts/${encodeURIComponent(factId)}/member-pictures`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: pending.current.requestId, ...pending.current.body }),
+        body: JSON.stringify({ requestId: command.requestId, ...command.body }),
       });
+      // One of the member's photos added before confirmations existed: confirm
+      // it once, then send the same request again (launch Phase 14, increment 5).
+      // Refused before anything was spent, so the resend cannot spend twice.
+      const res = await withPhotoConfirmation(send, confirmPhoto);
       const body = await res.json().catch(() => null);
       if (res.status >= 400 && res.status < 500) {
         // A refusal is final for this confirmation: the next try is a new request.

@@ -57,6 +57,7 @@ import { giveExampleSet } from "./helpers/gagExampleSets.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
 import request from "supertest";
+import { recordPhotoConfirmation } from "../lib/photoConfirmation.js";
 
 const RUN = randomUUID().slice(0, 8);
 const GPT = "openai/gpt-image-2.6/sunburst/edit";
@@ -884,6 +885,8 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const key = await photos.seed(userId);
     await db.update(uploadImageMetadataTable).set({ purpose: "friend", friendDeadline: sql`now() + interval '24 hours'` })
       .where(eq(uploadImageMetadataTable.objectPath, key));
+    // Its upload recorded the permission confirmation (launch Phase 14, increment 5).
+    await recordPhotoConfirmation(userId, key, "photo_friend");
     return key;
   }
   async function upload(key: string) {

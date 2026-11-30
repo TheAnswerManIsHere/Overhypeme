@@ -212,7 +212,7 @@ export interface ImageStore {
  * The path `uploadObjectBuffer` returns for a sub-path, known before the
  * store so the record names its object and is never edited.
  */
-function storedObjectPath(subPath: string): string {
+export function storedObjectPath(subPath: string): string {
   return `/objects/${subPath}`;
 }
 

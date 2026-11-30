@@ -325,7 +325,7 @@ export default function Onboard() {
     setPhotoError("Could not process that image. Try another one.");
   }
 
-  async function handleUsePhoto(cropped: File) {
+  async function handleUsePhoto(cropped: File, confirmationVersion: string) {
     setPhotoError("");
     setPhotoUploading(true);
     try {
@@ -334,6 +334,7 @@ export default function Onboard() {
       const { objectPath } = await uploadUserImage(cropped, {
         kind: "avatar",
         preprocess: "none",
+        confirmationVersion,
       });
 
       // Task #507: re-tag the new upload as the profile photo. The endpoint

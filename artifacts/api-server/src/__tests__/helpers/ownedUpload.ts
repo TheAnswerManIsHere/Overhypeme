@@ -1,14 +1,15 @@
 /**
- * @purpose Test helper: a photo a user owns, as saving a meme needs it — its upload_image_metadata row naming the owner (#804) and, when storage is pointed at the local double (`photoBackgrounds().setUp()`), the JPEG itself, since a meme is rendered from the photo's bytes at save (plan S16).
+ * @purpose Test helper: a photo a user owns, as saving a meme needs it — its upload_image_metadata row naming the owner (#804), the owner's photo confirmation for it (launch Phase 14, increment 5; `confirmed: false` leaves it out, as for a photo stored before confirmations) and, when storage is pointed at the local double (`photoBackgrounds().setUp()`), the JPEG itself, since a meme is rendered from the photo's bytes at save (plan S16).
  * @subsystem tooling
  */
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
 
 import { ObjectStorageService } from "../../lib/objectStorage.js";
+import { recordPhotoConfirmation } from "../../lib/photoConfirmation.js";
 import { solidJpeg } from "./photoBackground.js";
 
-export async function ownUpload(userId: string, objectPath: string): Promise<string> {
+export async function ownUpload(userId: string, objectPath: string, opts: { confirmed?: boolean } = {}): Promise<string> {
   const bytes = solidJpeg(1200, 800);
   if (process.env.STORAGE_BACKEND === "local-double") {
     try {
@@ -25,5 +26,6 @@ export async function ownUpload(userId: string, objectPath: string): Promise<str
     .insert(uploadImageMetadataTable)
     .values({ objectPath, userId, width: 1200, height: 800, fileSizeBytes: bytes.length })
     .onConflictDoNothing();
+  if (opts.confirmed !== false) await recordPhotoConfirmation(userId, objectPath, "photo_self");
   return objectPath;
 }

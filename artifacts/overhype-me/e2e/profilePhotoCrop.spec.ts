@@ -233,6 +233,8 @@ async function openOnboardingPhotoStep(page: Page): Promise<void> {
 
 async function pickOnboarding(page: Page, name: string, mimeType: string, buffer: Buffer): Promise<void> {
   await page.locator('input[type="file"]:not([capture])').setInputFiles({ name, mimeType, buffer });
+  // "Use this photo" waits for the photo confirmation (launch Phase 14, increment 5).
+  await page.getByTestId("photo-crop-confirmation-box").check();
   await expect(page.getByTestId("photo-crop-confirm")).toBeEnabled();
 }
 
@@ -245,6 +247,14 @@ async function pickProfile(page: Page, name: string, mimeType: string, buffer: B
   await page
     .locator('input[type="file"][accept="image/jpeg,image/png,image/webp,image/gif"]')
     .setInputFiles({ name, mimeType, buffer });
+  // The photo confirmation comes first (launch Phase 14, increment 5): a GIF is
+  // sent from its own dialog once ticked; any other photo opens the editor.
+  if (mimeType === "image/gif") {
+    await page.getByTestId("profile-photo-gif-confirmation-box").check();
+    await page.getByTestId("profile-photo-gif-confirm").click();
+  } else {
+    await page.getByTestId("photo-crop-confirmation-box").check();
+  }
 }
 
 /** Zoom fully in with the slider, then drag the photo as far right and down as it goes. */

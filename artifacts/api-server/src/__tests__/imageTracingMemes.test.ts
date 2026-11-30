@@ -8,6 +8,7 @@ import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import request from "supertest";
+import { PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION_WORDING } from "../lib/photoConfirmation.js";
 import express from "express";
 
 import { db } from "@workspace/db";
@@ -92,7 +93,8 @@ describe("a meme traces back to how it was made, from its link or from the pictu
     app.use((req, _res, next) => { (req as unknown as { log: typeof logger }).log = logger; next(); });
     app.use(buildTestApp({ kind: "authenticated", userId: memberId }, storageRouter));
     const res = await request(app)
-      .post("/api/storage/upload-meme").set("Content-Type", "image/jpeg").send(PHOTO);
+      .post("/api/storage/upload-meme").set("Content-Type", "image/jpeg")
+      .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION_WORDING.photo_self.version).send(PHOTO);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     uploadKey = res.body.objectPath;
     const [rec] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, uploadKey));

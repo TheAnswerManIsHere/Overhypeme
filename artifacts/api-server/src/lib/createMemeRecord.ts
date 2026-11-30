@@ -25,7 +25,8 @@ import { and, eq, gt, count } from "drizzle-orm";
 import { type ImageSource } from "./validators/memeBuilder";
 import { renderPersonalized } from "./renderCanonical";
 import { getConfigInt } from "./adminConfig";
-import { ownedAiPicturePath, userOwnsUpload } from "./uploadOwnership";
+import { ownedAiPicturePath, ownUploadForUse } from "./uploadOwnership";
+import { photoConfirmed, UNCONFIRMED_PHOTO_STATUS, unconfirmedPhotoBody } from "./photoConfirmation";
 import { can, type Principal } from "./featureAccess";
 import { getUploadImageMetadata } from "./userImageUpload";
 import { renderTracedMeme, storeMemeFile } from "./memeBake";
@@ -184,8 +185,13 @@ export async function createMemeRecord(
   // A named upload must be the saver's own (#804): the meme's image is made
   // from these bytes and may be public. An identity source is the account's
   // own profile photo, so it is checked by construction, not here.
-  if (imageSource.type === "upload" && !(await userOwnsUpload(imageSource.uploadKey, userId))) {
-    throw new CreateMemeError(403, { error: "upload_not_owned" });
+  // Saving a meme from it is a new use, so it also needs the member's
+  // confirmation (launch Phase 14, increment 5); serving a meme already saved
+  // never asks: a saved meme is independent of its source.
+  if (imageSource.type === "upload") {
+    const use = await ownUploadForUse(imageSource.uploadKey, userId);
+    if (use === "not_owned") throw new CreateMemeError(403, { error: "upload_not_owned" });
+    if (use === "unconfirmed") throw new CreateMemeError(UNCONFIRMED_PHOTO_STATUS, unconfirmedPhotoBody(imageSource.uploadKey));
   }
   // An AI picture must be one of the saver's own live pictures of this fact,
   // checked here on its own terms: it never passes as an upload, and an
@@ -207,9 +213,10 @@ export async function createMemeRecord(
       throw new CreateMemeError(400, { error: "Add a profile photo to create an identity meme." });
     }
     const uploadKey = profileUrl.slice(PROFILE_PREFIX.length);
+    // The profile photo is a new use too (increment 5).
+    if (!(await photoConfirmed(userId, uploadKey))) throw new CreateMemeError(UNCONFIRMED_PHOTO_STATUS, unconfirmedPhotoBody(uploadKey));
     imageSource = { type: "upload", uploadKey };
   }
-
   // ── Daily save cap ──────────────────────────────────────────────────
   const dailyCapDefault = highRateLimit
     ? LEGENDARY_TIER_DAILY_SAVE_CAP_DEFAULT

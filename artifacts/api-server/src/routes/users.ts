@@ -4,6 +4,7 @@
  */
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
+import { checkPhotoConfirmation, PHOTO_CONFIRMATION_WORDING, photoConfirmed, recordPhotoConfirmation, UNCONFIRMED_PHOTO_STATUS, unconfirmedPhotoBody } from "../lib/photoConfirmation";
 import { readSubjectCheck, requestSubjectCheck } from "../lib/photoSubjectCheck";
 import { isRealAdminRequest } from "../lib/adminIdentity";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -451,6 +452,12 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
+  // Choosing a photo as the profile photo is a new use of it, so it needs the
+  // member's confirmation (launch Phase 14, increment 5).
+  if (!(await photoConfirmed(userId, objectPath))) {
+    res.status(UNCONFIRMED_PHOTO_STATUS).json(unconfirmedPhotoBody(objectPath));
+    return;
+  }
 
   let newProfileImageUrl: string;
   try {
@@ -600,7 +607,37 @@ router.post("/users/me/uploads/subject-check", async (req: Request, res: Respons
   if (!own && friend !== "open") {
     res.status(404).json({ error: "Photo not found" }); return;
   }
+  // A check sends the photo to an engine: it needs the confirmation its kind
+  // carries (launch Phase 14, increment 5).
+  if (!(await photoConfirmed(req.user.id, objectPath, own ? ["photo_self"] : ["photo_friend"]))) {
+    res.status(UNCONFIRMED_PHOTO_STATUS).json(unconfirmedPhotoBody(objectPath)); return;
+  }
   res.json({ path: objectPath, subjectCheck: await requestSubjectCheck(objectPath, req.user.id) });
+});
+
+// GET /photo-confirmation — the wordings a member confirms for a photo and
+// their current versions (launch Phase 14, increment 5). Public: the upload
+// forms show it before anything is sent.
+router.get("/photo-confirmation", (_req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ self: PHOTO_CONFIRMATION_WORDING.photo_self, friend: PHOTO_CONFIRMATION_WORDING.photo_friend });
+});
+
+// POST /users/me/uploads/confirm — body { path, version }: the member confirms
+// one of their own photos stored before confirmations existed, at its first
+// new use (launch Phase 14, increment 5). Only their own live photo; a friend's
+// photo is confirmed at its upload and never here. Idempotent.
+router.post("/users/me/uploads/confirm", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const objectPath = typeof req.body?.path === "string" ? req.body.path.trim() : "";
+  if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
+  const check = checkPhotoConfirmation(req.body?.version, "photo_self");
+  if (!check.ok) { res.status(check.status).json({ error: check.error, code: check.code }); return; }
+  if (!(await userOwnsUpload(objectPath, req.user.id))) {
+    res.status(404).json({ error: "Photo not found" }); return;
+  }
+  await recordPhotoConfirmation(req.user.id, objectPath, "photo_self");
+  res.json({ path: objectPath, confirmed: true });
 });
 
 // DELETE /users/me/ai-images/:id — delete one of the current user's own generated images.

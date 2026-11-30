@@ -54,9 +54,17 @@ function base(url: string, _body: Record<string, unknown> | undefined, method: s
   }
   if (url.startsWith("/api/users/me/uploads")) return { uploads: [upload("/objects/uploads/me.jpg"), upload("/objects/uploads/pet.jpg")], nextCursor: null };
   if (url === "/api/member-pictures") return { pictures: [], credits: 2 };
+  if (url === "/api/photo-confirmation") return { self: { version: "v-self", text: "This photo shows me." }, friend: { version: "v-friend", text: "I have permission." } };
   if (url === "/api/look-styles") return [{ id: "comic", label: "Comic", description: "Bold lines", previewImagePath: "/samples/comic.png" }];
   if (url === "/api/facts/3/picture-options") return options();
   return [404, {}];
+}
+
+/** The friend's-photo permission box above its upload button (launch Phase 14, increment 5): nothing is sent until it is ticked. */
+async function tickFriendConfirmation() {
+  const box = await screen.findByTestId("ai-picture-friend-confirmation-box", {}, S) as HTMLInputElement;
+  await waitFor(() => expect(box.disabled).toBe(false), S);
+  fireEvent.click(box);
 }
 
 function renderFlow(props: Partial<AiPictureFlowProps> = {}) {
@@ -193,8 +201,9 @@ describe("the Overhype page", () => {
     fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
     fireEvent.change(screen.getByTestId("ai-picture-someone-pronouns"), { target: { value: "she/her" } });
     expect(screen.getByTestId("ai-picture-fact").textContent).toBe("Mary Jane lifts cars.");
+    await tickFriendConfirmation();
     fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
-    await waitFor(() => expect(uploadUserImage).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ kind: "meme", purpose: "friend" })), S);
+    await waitFor(() => expect(uploadUserImage).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ kind: "meme", purpose: "friend", confirmationVersion: "v-friend" })), S);
     const box = await screen.findByTestId("ai-picture-consent-box", {}, S);
     expect(screen.getByTestId("ai-picture-consent").textContent).toContain("I have their permission, and they're 18 or older.");
     expect(confirm().hasAttribute("disabled")).toBe(true);
@@ -212,6 +221,7 @@ describe("the Overhype page", () => {
     await ready();
     fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
     fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Biscuit" } });
+    await tickFriendConfirmation();
     fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
     expect((await screen.findByTestId("ai-picture-consent", {}, S)).textContent).toContain("I have permission from their owner to use this photo.");
     expect(screen.queryByTestId("ai-picture-pet-detected")).toBeNull();
@@ -232,6 +242,7 @@ describe("the Overhype page", () => {
     await ready();
     fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
     fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    await tickFriendConfirmation();
     fireEvent.change(screen.getByTestId("ai-picture-friend-input"), { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
     const box = () => screen.getByTestId("ai-picture-consent-box") as HTMLInputElement;
     await screen.findByTestId("ai-picture-consent-box", {}, S);
