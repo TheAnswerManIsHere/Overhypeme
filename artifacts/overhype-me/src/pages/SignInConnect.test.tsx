@@ -1,7 +1,7 @@
 /**
  * The "Already have an account?" step says what each choice does (#1396).
  *
- * @purpose Proves the step tells a returning member which button adds this Google or Apple account to their existing account and a new person which one starts a new account, naming both buttons as labelled; and that the sign-in screen behind "Sign in and connect it" lists the usual ways in and says what happens once they sign in — for either provider.
+ * @purpose Proves the step tells a returning member which button adds this Google or Apple account to their existing account and a new person which one starts a new account, naming both buttons as labelled; and that the sign-in screen behind "Sign in and connect it" lists the usual ways in and says what happens once they sign in — for either provider; and that the step's explainer shows only while its two buttons show, coming back with "Back" (#1400).
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -62,6 +62,22 @@ describe("SignInConnect — the step says what each choice does (#1396)", () => 
         `Sign in to your Overhype.me account the way you usually do: with your email and password, with another ${name} account, or with ${other}. ` +
         `Once you're signed in, we'll connect this ${name} account to that same account.`,
       );
+    });
+
+    it(`shows the step's explainer only while its two buttons show, for ${name} (#1400)`, async () => {
+      pendingFor(provider);
+      render(<SignInConnect />);
+      fireEvent.click(await screen.findByTestId("sign-in-connect-existing"));
+      await waitFor(() => expect(screen.getByTestId("sign-in-connect-choose")).toBeTruthy());
+      // The sign-in screen keeps its own line, not the step's line about buttons it no longer has.
+      expect(screen.queryByTestId("sign-in-connect-explainer")).toBeNull();
+      expect(screen.queryByTestId("sign-in-connect-existing")).toBeNull();
+      expect(screen.getByTestId("sign-in-connect-choose-explainer")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      await waitFor(() => expect(screen.getByTestId("sign-in-connect-explainer")).toBeTruthy());
+      expect(screen.getByTestId("sign-in-connect-existing")).toBeTruthy();
+      expect(screen.queryByTestId("sign-in-connect-choose-explainer")).toBeNull();
     });
   }
 });

@@ -220,11 +220,14 @@ export default function SignInConnect() {
                     <ProviderIcon provider={pending.provider} className="w-4 h-4" />
                     <span>You signed in with {name} as {who}. No Overhype.me account uses it yet.</span>
                   </p>
-                  <p className="text-muted-foreground" data-testid="sign-in-connect-explainer">
-                    Already have an Overhype.me account? Choose <strong className="text-foreground">Sign in and connect it</strong> to add
-                    this {name} account to it, so either one signs you in. New to Overhype.me? Choose{" "}
-                    <strong className="text-foreground">Create a new account</strong> to start a new account with this {name} account.
-                  </p>
+                  {/* Names the two buttons, so it shows only while they do (#1400); the sign-in screen has its own line. */}
+                  {!choosingSignIn && (
+                    <p className="text-muted-foreground" data-testid="sign-in-connect-explainer">
+                      Already have an Overhype.me account? Choose <strong className="text-foreground">Sign in and connect it</strong> to add
+                      this {name} account to it, so either one signs you in. New to Overhype.me? Choose{" "}
+                      <strong className="text-foreground">Create a new account</strong> to start a new account with this {name} account.
+                    </p>
+                  )}
                 </div>
 
                 {error && <ErrorLine message={error} />}
