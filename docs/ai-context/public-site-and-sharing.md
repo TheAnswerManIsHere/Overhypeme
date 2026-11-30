@@ -171,7 +171,7 @@ via one rule for memes and Overhypes alike, `artifacts/api-server/src/lib/memeVi
 (launch Phase 6, increment 1): `itemAccess()` decides per item (viewable,
 private, removed, not found) from its audience (`canViewMeme()`: public, or
 owner, or admin), its liveness and, for a meme, its moderation `status`
-(anything but `live` is an admin's alone); `itemByteAccess()` is its form for the image and file paths (a removed item to its owner alone, uncached); `publiclyListable()` is the same
+(anything but `live` is not found to everyone, admins included, so a viewable public answer is the same for every viewer and safe to cache by address); `itemByteAccess()` is its form for the image and file paths (a removed item to its owner alone, uncached); `publiclyListable()` is the same
 rule as the WHERE clause every public listing uses. Every meme-resolving
 surface goes through it: the meme detail JSON, the rendered image, the file
 read straight from `/storage/objects` (a private or held meme's legacy file

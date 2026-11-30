@@ -215,7 +215,7 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
 - **Meme visibility** — one rule for memes and Overhypes, `memeVisibility.ts`:
   the audience `canViewMeme(meme, req)` = `public OR owner OR admin`, a
   null-creator private item admin-only (fail closed); `itemAccess` adds the
-  item's state (a meme not `live` by moderation status is an admin's alone);
+  item's state (a meme not `live` by moderation status is not found to everyone, admins included);
   `publiclyListable` is the rule as SQL for every public listing. Proven
   surface by surface in `__tests__/phase6.privacyRule.test.ts` (launch Phase 6,
   increment 1), which also fails on a route file that reads memes or

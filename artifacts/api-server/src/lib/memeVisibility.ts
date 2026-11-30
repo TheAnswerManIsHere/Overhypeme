@@ -41,7 +41,7 @@ function isAdmin(req: Request): boolean {
 export interface ItemState extends MemeVisibility {
   /** `liveContent`: not deleted by its owner, and its owner's account is not being deleted. */
   isLive: boolean;
-  /** A meme's moderation status; anything but `live` is an admin's alone. Null for an Overhype, which has none. */
+  /** A meme's moderation status; anything but `live` is not found to everyone, admins included, so a viewable public item is the same for every viewer. Null for an Overhype, which has none. */
   status: string | null;
   /** An Overhype's fact must be active. Null for a meme, which has its own life once baked. */
   factIsActive: boolean | null;
@@ -62,8 +62,14 @@ export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: bo
  *   - `viewable`  — show it;
  *   - `private`   — it is live and private and the caller is not its audience;
  *   - `removed`   — the caller is its audience, but it is no longer live;
- *   - `not_found` — missing, held by moderation, a private item that is no
- *                   longer live, or an Overhype whose fact is not live.
+ *   - `not_found` — missing, held by moderation (to every viewer, admins
+ *                   included: quarantine has no viewer and no release path,
+ *                   docs/ai-context/legal-safety-moderation.md), a private item
+ *                   that is no longer live, or an Overhype whose fact is not live.
+ *
+ * Because no exception admits anyone to a held item, `viewable` on a public
+ * item means every viewer gets it: that is what lets a public answer be
+ * cached at the edge, keyed by address alone (cloudflare/og-router).
  *
  * Callers MUST answer `private` and `not_found` alike on every surface but an
  * item's own detail route, which may say "this is private" and nothing more
@@ -76,7 +82,7 @@ export type ItemAccess = "viewable" | "private" | "removed" | "not_found";
 
 export function itemAccess(item: ItemState | null | undefined, req: Request): ItemAccess {
   if (!item) return "not_found";
-  if (item.status !== null && item.status !== "live" && !isAdmin(req)) return "not_found";
+  if (item.status !== null && item.status !== "live") return "not_found";
   if (item.factIsActive === false) return "not_found";
   if (!canViewMeme(item, req)) return item.isLive ? "private" : "not_found";
   return item.isLive ? "viewable" : "removed";

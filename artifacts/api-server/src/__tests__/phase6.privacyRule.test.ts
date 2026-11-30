@@ -47,7 +47,7 @@ type Access = "viewable" | "private" | "removed" | "not_found";
  */
 function expected(isPublic: boolean, state: State, viewer: Viewer): Access {
   const audience = isPublic || viewer === "owner" || viewer === "admin";
-  if (state === "quarantined") return viewer === "admin" ? (audience ? "viewable" : "private") : "not_found";
+  if (state === "quarantined") return "not_found"; // to every viewer, admins included
   const live = state === "live";
   if (!audience) return live ? "private" : "not_found";
   return live ? "viewable" : "removed";
@@ -161,11 +161,13 @@ const CASES: Array<{ isPublic: boolean; state: State }> = [
 ];
 
 describe("the privacy rule holds on every meme surface", () => {
-  for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }]) {
+  for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }, { isPublic: false, state: "quarantined" as State }]) {
     const label = `${c.isPublic ? "public" : "private"} ${c.state} meme`;
     it(label, async () => {
       const owner = c.state === "leaving" ? leaver : ids.owner!;
       const m = await meme(owner, c.isPublic, c.state);
+      /** Per byte or card surface, each viewer's status and whether it declared public cache intent. */
+      const seen: Record<string, Array<{ v: Viewer; status: number; intent: boolean }>> = { image: [], file: [], card: [] };
       for (const v of VIEWERS) {
         const want = expected(c.isPublic, c.state, v);
         const a = app(asViewer(c.state, v));
@@ -184,17 +186,20 @@ describe("the privacy rule holds on every meme surface", () => {
         assert.equal(image.status, want === "viewable" || ownerSeesDeleted ? 200 : 404, `image: ${who}`);
         if (image.status === 200 && (!c.isPublic || ownerSeesDeleted)) assert.ok(noStore(image), `image no-store: ${who}`);
         if (image.status === 200 && c.isPublic && want === "viewable") assert.ok(publicIntent(image), `public image publicly cacheable: ${who}`);
+        seen.image!.push({ v, status: image.status, intent: publicIntent(image) });
 
         // Its file read straight from storage.
         const file = await request(a).get(`/api/storage${m.filePath}`);
         assert.equal(file.status === 200, want === "viewable" || ownerSeesDeleted, `file: ${who} got ${file.status}`);
         if (file.status === 200 && (!c.isPublic || ownerSeesDeleted)) assert.ok(/no-store/.test(String(file.headers["cache-control"])), `file no-store: ${who}`);
+        seen.file!.push({ v, status: file.status, intent: publicIntent(file) });
 
         // The preview card: rich only when viewable, never naming a hidden meme.
         const card = await request(a).get(`/api/og/m/${m.slug}?noredirect=1`);
         assert.equal(card.status, MEME_STATUS[want], `card: ${who}`);
         if (want !== "viewable") assert.doesNotMatch(card.text, new RegExp(RUN), `card hides it: ${who}`);
         if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(card), `card never publicly cached: ${who}`);
+        seen.card!.push({ v, status: card.status, intent: publicIntent(card) });
 
         if (v === "anon") continue; // the rest need an account
 
@@ -208,6 +213,16 @@ describe("the privacy rule holds on every meme surface", () => {
 
         const heart = await request(a).post(`/api/memes/${m.id}/heart`);
         assert.equal(heart.status, want === "viewable" ? 200 : 404, `heart: ${who}`);
+      }
+
+      // The edge cache keys by address alone (cloudflare/og-router), so whatever
+      // any viewer's answer declares public must be what a signed-out visitor
+      // gets from the same address: no privileged answer is ever cacheable.
+      for (const [surface, rows] of Object.entries(seen)) {
+        const anon = rows.find((r) => r.v === "anon")!;
+        for (const r of rows) {
+          if (r.intent) assert.equal(r.status, anon.status, `${surface}: ${label}, ${r.v}'s public answer is not the signed-out one`);
+        }
       }
 
       // The fact's public listing holds exactly the public, live, unheld memes.
