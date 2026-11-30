@@ -32,7 +32,8 @@ import { stripeProcessedEventsTable, stripeWebhookAuditTable } from "@workspace/
 import type { StripeApi } from "../lib/stripeApi.js";
 import { applyPack, packCreditsOf, preparePackGrant, preparePackReconcile, releasePackPrepared, readDisputes, readRefunds, PACK_SESSION_KEYS, type PackPrepared } from "../lib/credits/pack.js";
 import { takebackFor, unspentOfLot, hasDeficit } from "../lib/credits/reversals.js";
-import { creditBalance } from "../lib/credits/ledger.js";
+import { applyAdminAdjustment, creditBalance, CreditAdjustmentError } from "../lib/credits/ledger.js";
+import { settleDeficits } from "../lib/credits/reversals.js";
 import { openDispute } from "../lib/accountDeletion.js";
 import { processAuthenticEvent } from "../lib/webhookHandlers.js";
 import { runBoundedApply } from "../lib/membershipLease.js";
@@ -310,6 +311,81 @@ describe("refunds and disputes take back in proportion, reconciled not replayed"
     assert.equal(await unspentOfLot(await lotOf(c.pi), db), 20);
     const repays = await db.select().from(creditLedgerTable).where(and(eq(creditLedgerTable.userId, userId), like(creditLedgerTable.kind, "deficit_%")));
     assert.equal(repays.reduce((s, r) => s + r.credits, 0), 0, "repayments come in pairs that do not move the balance");
+  });
+});
+
+describe("deficits settle on every path that adds or frees credits (Codex, PR #1413 round 1)", () => {
+  const admin = { id: "t-admin", label: "Test admin" };
+
+  it("an admin grant pays a deficit at once, and an admin removal never takes the balance below zero", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const { sessionId, pi } = stripe.buy(customer, userId);
+    await grant(stripe, sessionId);
+    await spend(userId, await lotOf(pi), 30);
+    stripe.refund(pi, 499);
+    await reconcile(stripe, pi);
+    assert.equal(await creditBalance(userId), -30);
+    await applyAdminAdjustment({ userId, credits: 40, note: "goodwill", requestId: `adm-${randomUUID()}`, admin });
+    assert.equal(await creditBalance(userId), 10);
+    assert.equal(await hasDeficit(userId, db), false, "the grant repaid the deficit");
+    await assert.rejects(
+      applyAdminAdjustment({ userId, credits: -40, note: "oops", requestId: `adm-${randomUUID()}`, admin }),
+      (e: unknown) => e instanceof CreditAdjustmentError && e.code === "insufficient_balance",
+    );
+    await applyAdminAdjustment({ userId, credits: -10, note: "remove", requestId: `adm-${randomUUID()}`, admin });
+    assert.equal(await creditBalance(userId), 0);
+  });
+
+  it("a won dispute's release travels down a chain of repayments: A=0, B=0, C=10", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const a = stripe.buy(customer, userId, { credits: 10 });
+    await grant(stripe, a.sessionId);
+    const lotA = await lotOf(a.pi);
+    await spend(userId, lotA, 10);
+    const dpA = stripe.dispute(a.pi, 499, "needs_response");
+    await reconcile(stripe, a.pi);
+    const b = stripe.buy(customer, userId, { credits: 10 });
+    await grant(stripe, b.sessionId);
+    const lotB = await lotOf(b.pi);
+    assert.equal(await unspentOfLot(lotB, db), 0, "B repaid A");
+    const c = stripe.buy(customer, userId, { credits: 10 });
+    await grant(stripe, c.sessionId);
+    const lotC = await lotOf(c.pi);
+    stripe.dispute(b.pi, 499, "needs_response");
+    await reconcile(stripe, b.pi);
+    assert.equal(await unspentOfLot(lotC, db), 0, "C repaid B");
+    stripe.setDispute(a.pi, dpA, "won");
+    await reconcile(stripe, a.pi);
+    assert.deepEqual(
+      [await unspentOfLot(lotA, db), await unspentOfLot(lotB, db), await unspentOfLot(lotC, db)],
+      [0, 0, 10],
+      "B is still disputed, so the ten credits are C's",
+    );
+    assert.equal(await creditBalance(userId), 10);
+    assert.equal((await reconcile(stripe, a.pi))?.reconciled, 0, "reconciling again adds nothing");
+  });
+
+  it("a picture credit returned to a lot that was repaid is settled at the account's next ledger event", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    const a = stripe.buy(customer, userId, { credits: 10 });
+    await grant(stripe, a.sessionId);
+    const lotA = await lotOf(a.pi);
+    const ref = `picture:t${RUN}${randomUUID().slice(0, 6)}`;
+    await db.insert(creditLedgerTable).values({ userId, kind: "picture_spend", credits: -10, ref, lotId: lotA });
+    stripe.refund(a.pi, 499);
+    await reconcile(stripe, a.pi);
+    const b = stripe.buy(customer, userId, { credits: 10 });
+    await grant(stripe, b.sessionId);
+    const lotB = await lotOf(b.pi);
+    assert.equal(await unspentOfLot(lotB, db), 0, "B repaid A's deficit");
+    // The picture failed: its credit goes back to A, as the render worker writes it.
+    await db.insert(creditLedgerTable).values({ userId, kind: "picture_return", credits: 10, ref, lotId: lotA });
+    await db.transaction((tx) => settleDeficits(userId, tx));
+    assert.deepEqual([await unspentOfLot(lotA, db), await unspentOfLot(lotB, db)], [0, 10], "A no longer needs B's repayment");
+    assert.equal(await creditBalance(userId), 10);
   });
 });
 

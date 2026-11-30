@@ -2,9 +2,11 @@
  * @purpose An account's credits (launch Phase 7, plan PLAN_PHASE7_IMAGE_OFFERING.md §1): the balance derived from the append-only ledger, its entries, and an admin's adjustment, which draws a debit from the oldest lots first. The one writer of `credit_ledger` in application code (scripts/check-credit-ledger-writer.mjs); the free credit is granted by a database trigger when an account is first verified (migration 0172).
  * @subsystem membership
  */
-import { db, creditLedgerTable, usersTable, CREDIT_LOT_KINDS, type CreditLedgerKind } from "@workspace/db";
+import { db, creditLedgerTable, usersTable, type CreditLedgerKind } from "@workspace/db";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../visualConceptOwner";
+import { lotsWithRemaining } from "./lots";
+import { settleDeficits } from "./reversals";
 
 /** The most one admin adjustment may move, either way: a typo guard, not a policy. */
 export const ADMIN_ADJUSTMENT_MAX = 1000;
@@ -57,19 +59,7 @@ export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, 
     .limit(limit);
 }
 
-/**
- * Every lot of an account, oldest first, with what remains of it: its credits
- * plus every row that names it. Negative for a lot in deficit after a reversal
- * (lib/credits/reversals.ts).
- */
-export async function lotsWithRemaining(userId: string, executor: Executor): Promise<Array<{ lotId: number; remaining: number }>> {
-  const drawn = sql<number>`COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = ${creditLedgerTable.id}), 0)::int`;
-  return executor
-    .select({ lotId: creditLedgerTable.id, remaining: sql<number>`(${creditLedgerTable.credits} + ${drawn})::int` })
-    .from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.userId, userId), isNull(creditLedgerTable.lotId), inArray(creditLedgerTable.kind, [...CREDIT_LOT_KINDS])))
-    .orderBy(asc(creditLedgerTable.id));
-}
+export { lotsWithRemaining };
 
 /** Each lot of an account with credits left, oldest first. */
 export async function openLots(userId: string, executor: Executor): Promise<Array<{ lotId: number; remaining: number }>> {
@@ -123,7 +113,9 @@ export async function applyAdminAdjustment(input: AdminAdjustment): Promise<{ ap
     } else {
       let owed = -input.credits;
       const lots = await openLots(input.userId, tx);
-      if (lots.reduce((s, l) => s + l.remaining, 0) < owed) {
+      // Bounded by the balance as well as the open lots, as a member's spend is
+      // (pictures.ts): a debit never takes the balance below zero (plan §1).
+      if (lots.reduce((s, l) => s + l.remaining, 0) < owed || (await creditBalance(input.userId, tx)) < owed) {
         throw new CreditAdjustmentError("insufficient_balance", "The account does not hold that many credits.");
       }
       for (const lot of lots) {
@@ -134,6 +126,9 @@ export async function applyAdminAdjustment(input: AdminAdjustment): Promise<{ ap
       }
     }
     await tx.insert(creditLedgerTable).values(rows);
+    // A grant pays any deficit at once, so its credits are never both
+    // spendable and owed (Codex, PR #1413 round 1). Under the account lock taken above.
+    if (kind === "admin_grant") await settleDeficits(input.userId, tx);
     return { applied: true, balance: await creditBalance(input.userId, tx) };
   });
 }

@@ -15,7 +15,7 @@
  */
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { creditLedgerTable } from "@workspace/db";
-import { lotsWithRemaining } from "./ledger";
+import { lotsWithRemaining } from "./lots";
 import type { Executor } from "../visualConceptOwner";
 
 /** One rounding rule, on the cumulative amount returned (plan §1): two half refunds equal one whole. */
@@ -55,11 +55,17 @@ export async function takenBack(providerRef: string, lotId: number, tx: Executor
 }
 
 /**
- * Pay every deficit on the account from its lots that still hold credits,
- * oldest deficit first, oldest payer first. Called after anything that can
- * create a deficit (a reversal) or give credits to pay one (a grant, a release).
+ * Bring the account's lots to their settled state: first give back every
+ * repayment no longer needed (`returnSurplusRepayments`), then pay every
+ * deficit from lots that still hold credits, oldest deficit first, oldest
+ * payer first. Called after anything that can create a deficit (a reversal) or
+ * give credits that could pay one or free a repayment (a grant, a release). A
+ * picture credit returned to an older lot is settled here at the account's
+ * next ledger event (Fable, PR #1413 round 1), so the render worker's return
+ * path takes no account lock.
  */
 export async function settleDeficits(userId: string, tx: Executor): Promise<void> {
+  await returnSurplusRepayments(userId, tx);
   for (;;) {
     const lots = await lotsWithRemaining(userId, tx);
     const inDeficit = lots.find((l) => l.remaining < 0);
@@ -86,9 +92,8 @@ export async function settleDeficits(userId: string, tx: Executor): Promise<void
  * Give back repayments a lot received, to the lots that paid them, newest
  * first, as far as the lot is now above zero.
  */
-async function returnRepayments(userId: string, lotId: number, tx: Executor): Promise<void> {
-  const surplus = await lotRemaining(lotId, tx);
-  if (surplus <= 0) return;
+async function returnRepayments(userId: string, lotId: number, surplus: number, tx: Executor): Promise<number> {
+  if (surplus <= 0) return 0;
   // What each paying lot has net paid this lot: its repays and repay-returns under this lot's deficit refs.
   const paid = await tx.select({
     payer: creditLedgerTable.lotId,
@@ -101,7 +106,7 @@ async function returnRepayments(userId: string, lotId: number, tx: Executor): Pr
     ))
     .groupBy(creditLedgerTable.lotId);
   const owing = paid.filter((p) => p.net > 0 && p.payer != null).sort((a, b) => b.last - a.last);
-  if (owing.length === 0) return;
+  if (owing.length === 0) return 0;
   let left = surplus;
   const ref = `deficit:${lotId}#${await nextSeq(`deficit:${lotId}`, tx)}`;
   const rows: Array<typeof creditLedgerTable.$inferInsert> = [];
@@ -115,6 +120,25 @@ async function returnRepayments(userId: string, lotId: number, tx: Executor): Pr
   }
   rows.push({ userId, kind: "deficit_settle_return", credits: -returned, ref, lotId });
   await tx.insert(creditLedgerTable).values(rows);
+  return returned;
+}
+
+/**
+ * Give every repayment back that is no longer needed, until none is: a lot
+ * above zero that still holds credits another lot paid in returns them, and a
+ * payer that receives them may itself be above zero and holding repayments,
+ * so the pass repeats (Codex, PR #1413 round 1: a release must travel down a
+ * chain of repayments). Each return moves credits back along an edge that was
+ * paid, so the total outstanding repayment strictly falls and the loop ends.
+ */
+async function returnSurplusRepayments(userId: string, tx: Executor): Promise<void> {
+  for (;;) {
+    let moved = 0;
+    for (const lot of await lotsWithRemaining(userId, tx)) {
+      if (lot.remaining > 0) moved += await returnRepayments(userId, lot.lotId, lot.remaining, tx);
+    }
+    if (moved === 0) return;
+  }
 }
 
 /**
@@ -136,7 +160,6 @@ export async function reconcileTakeback(
     await tx.insert(creditLedgerTable).values({ userId: input.userId, kind: "reversal", credits: -delta, ref, lotId: input.lotId });
   } else {
     await tx.insert(creditLedgerTable).values({ userId: input.userId, kind: "reversal_release", credits: -delta, ref, lotId: input.lotId });
-    await returnRepayments(input.userId, input.lotId, tx);
   }
   await settleDeficits(input.userId, tx);
   return delta;
