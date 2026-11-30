@@ -31,7 +31,8 @@ import {
   SOURCE_IMAGE_ANALYZER_VERSION,
 } from "@workspace/api-zod";
 import { logger } from "../logger";
-import { runTier3AiVisionFallback, Tier3VisionError } from "./tier3AiVisionFallback";
+import { reportOperationalAlert } from "../operationalAlerts";
+import { photoCheckFailureKind, runTier3AiVisionFallback, Tier3VisionError, type PhotoCheckFailureKind } from "./tier3AiVisionFallback";
 
 let tier3: typeof runTier3AiVisionFallback = runTier3AiVisionFallback;
 /** Test seam: replace the AI vision check (null restores it). */
@@ -39,9 +40,51 @@ export function __setTier3ForTest(fn: typeof runTier3AiVisionFallback | null): v
   tier3 = fn ?? runTier3AiVisionFallback;
 }
 
+/**
+ * The photo check's health (Issue #1204, item 2). The check is the only judge
+ * of every uploaded photo, so when it stops working (a rejected key, an
+ * outage, a withdrawn model) every upload is refused. Consecutive passing
+ * failures on this server are counted, and every `PHOTO_CHECK_ALERT_AFTER`th
+ * one raises the `photo_check_failing` operational alert (Sentry throttles the
+ * push to one per five minutes). Counted, not reported on every failure, so
+ * one dropped request never pages; per server, so a fleet in outage alerts
+ * from each. A check that answers, or a lasting failure (the model answered
+ * about the photo), resets the count.
+ */
+export const PHOTO_CHECK_ALERT_AFTER = 3;
+let consecutivePassingFailures = 0;
+function recordCheckFailed(kind: PhotoCheckFailureKind, err: unknown): void {
+  // A lasting failure means the model was reached and answered about the
+  // photo: the check is working, so it ends a streak like an answer does.
+  if (kind !== "passing") {
+    consecutivePassingFailures = 0;
+    return;
+  }
+  consecutivePassingFailures += 1;
+  if (consecutivePassingFailures % PHOTO_CHECK_ALERT_AFTER !== 0) return;
+  const status = (err as { status?: unknown } | null)?.status;
+  reportOperationalAlert("photo_check_failing", {
+    consecutiveFailures: consecutivePassingFailures,
+    status: typeof status === "number" ? status : null,
+    error: err instanceof Error ? err.name : "unknown",
+  });
+}
+/** Test seam: the count of consecutive passing failures, and a reset. */
+export function __photoCheckFailureStreakForTest(reset = false): number {
+  if (reset) consecutivePassingFailures = 0;
+  return consecutivePassingFailures;
+}
+
+/** What a member reads when the check could not run, by how lasting the failure is. No internal names. */
+export const PHOTO_CHECK_FAILED_WARNING: Record<PhotoCheckFailureKind, string> = {
+  passing: "The photo check is not working right now, so this photo could not be checked. Check it again in a few minutes.",
+  lasting: "This photo could not be opened for checking. Try a different photo.",
+};
+
 /** An unclassified photo: no subject is claimed, so no picture is drawn from it. */
-function notAnalyzed(sha256: string | undefined, warning: string): SourceImageAnalysis {
+function notAnalyzed(sha256: string | undefined, warning: string, checkFailure?: PhotoCheckFailureKind): SourceImageAnalysis {
   return {
+    ...(checkFailure ? { checkFailure } : {}),
     subjectKind: "detection_failed",
     confidence: "low",
     hasUsableHumanFace: false,
@@ -88,8 +131,13 @@ export async function analyzeSourceImage(
   const sha256 = meta?.arachnidSha256Hex ?? undefined;
 
   // 1. Cache hit?
-  if (!opts.bypassCache && meta?.sourceImageAnalysis && meta.sourceImageAnalysisVersion === SOURCE_IMAGE_ANALYZER_VERSION) {
-    return meta.sourceImageAnalysis as SourceImageAnalysis;
+  // A stored check that did not run (photoCheckJob.ts keeps it beside a
+  // failed state so the photo can say why, Issue #1204) is no answer: the
+  // check is asked again. The two go together; remove neither alone.
+  const cached = meta?.sourceImageAnalysis as SourceImageAnalysis | null | undefined;
+  if (!opts.bypassCache && cached && meta?.sourceImageAnalysisVersion === SOURCE_IMAGE_ANALYZER_VERSION
+    && cached.classificationMethod !== "not_analyzed") {
+    return cached;
   }
 
   // The AI vision check is the analysis (David, Q9, Issue #945). The fal
@@ -100,7 +148,7 @@ export async function analyzeSourceImage(
   // Neither a skip nor a failure is cached: a later analysis of the same
   // photo asks the check again rather than inherit "not classified".
   if (opts.skipAiFallback) {
-    return notAnalyzed(sha256, "The AI vision check was skipped, so this photo was not classified.");
+    return notAnalyzed(sha256, "The photo check was skipped, so this photo was not classified.");
   }
   let analysis: SourceImageAnalysis;
   try {
@@ -113,9 +161,12 @@ export async function analyzeSourceImage(
       sourceImageSha256: sha256,
     };
   } catch (err) {
-    logger.warn({ err, expected: err instanceof Tier3VisionError }, "[analyzeSourceImage] AI vision check failed; the photo is not classified");
-    return notAnalyzed(sha256, "The AI vision check is unavailable right now, so this photo could not be classified. Try again shortly.");
+    const kind = photoCheckFailureKind(err);
+    logger.warn({ err, kind, expected: err instanceof Tier3VisionError }, "[analyzeSourceImage] the photo check failed; the photo is not classified");
+    recordCheckFailed(kind, err);
+    return notAnalyzed(sha256, PHOTO_CHECK_FAILED_WARNING[kind], kind);
   }
+  consecutivePassingFailures = 0;
   await opts.onPaidCheck?.();
 
   // 5. Cache write-through.

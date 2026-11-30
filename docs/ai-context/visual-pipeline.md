@@ -604,7 +604,15 @@ suggests the mode from the photo; it is the whole analysis since the fal
 object detector and the heuristics that read it were removed (David, Q9,
 Issue #945: the detector's endpoint no longer existed, so every photo read as
 "no subject" and the check was never reached). A skipped or failed check
-returns the photo unclassified and uncached. A photo it cannot
+returns the photo unclassified and uncached by the analyser. A failure is
+named `lasting` when the model refused this photo as an image it cannot open
+or read (a 400 about the image, not a download timeout) and `passing`
+otherwise; a member reads "try a different photo" for the first and "check it
+again in a few minutes" for the second, and the photo-check job stores the
+unclassified analysis beside its `failed` state so the photo can say which
+(it is never reused as an answer). Every third passing failure in a row on a
+server raises the `photo_check_failing` operational alert, since this check
+alone decides every upload (Issue #1204). A photo it cannot
 use (no clear face or subject) is refused by the render-review path with
 `NoUsablePhotoError` (`no_usable_photo`, the analysis's own reasons), asking
 for a better photo, never drawn as an invented person. The planner's brief

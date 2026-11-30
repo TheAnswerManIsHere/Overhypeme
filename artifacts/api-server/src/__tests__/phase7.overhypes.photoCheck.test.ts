@@ -212,6 +212,26 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     assert.equal((await row(objectPath)).subjectCheckState, "checked", "nothing was queued again");
   });
 
+  it("a check that could not open the photo reads as a lasting failure, and Check again still runs the check (#1204)", async () => {
+    const userId = await member();
+    vision(() => { throw Object.assign(new Error("Error while downloading the image."), { status: 400, code: "invalid_image_url" }); });
+    const objectPath = await seedPhoto(userId);
+    await queued(objectPath);
+    await runLatest(objectPath);
+    assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "failed", lasting: true });
+
+    vision(() => { throw new Error("vision down"); });
+    const app = buildTestApp({ kind: "authenticated", userId }, usersRouter);
+    await request(app).post("/api/users/me/uploads/subject-check").send({ path: objectPath });
+    await runLatest(objectPath);
+    assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "failed" }, "a passing failure replaces it");
+
+    vision(PERSON);
+    await request(app).post("/api/users/me/uploads/subject-check").send({ path: objectPath });
+    await runLatest(objectPath);
+    assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "checked", subject: "person" }, "a stored failure is never reused as an answer");
+  });
+
   it("a failed check is asked again only by Check again, which queues it once; another member's photo is not found", async () => {
     const userId = await member();
     vision(() => { throw new Error("vision down"); });

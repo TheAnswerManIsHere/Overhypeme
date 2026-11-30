@@ -211,6 +211,13 @@ export interface SourceImageAnalysis {
   classificationMethod: ClassificationMethod;
   analyzerVersion: string;
   sourceImageSha256?: string;
+  /**
+   * Only on an analysis whose check did not run (`classificationMethod:
+   * "not_analyzed"`): whether the failure is about this photo and will not
+   * clear on a retry ("lasting"), or about the check itself ("passing").
+   * Issue #1204, item 3.
+   */
+  checkFailure?: "passing" | "lasting";
 }
 
 // ─── Identity policy ──────────────────────────────────────────────────────

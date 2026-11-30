@@ -206,6 +206,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
   const photoUnusable = check?.state === "checked" && check.subject === "unusable" ? check.reason : null;
   const couldNotCheck = photoCheck.isError || check?.state === "failed" || check?.state === "unchecked";
+  // The check reached this photo and could not open it: a retry will not help, another photo may (#1204).
+  const cannotOpen = check?.state === "failed" && check.lasting === true;
 
   // ── The choices: one automatic retry, then a Try again that keeps every selection.
   const options = useQuery({ queryKey: pictureKeys.options(factId), queryFn: () => fetchPictureOptions(factId), retry: 1 });
@@ -309,7 +311,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!uploadKey) return someone ? "Upload a photo of them first." : "Choose a photo of you or your pet first.";
     if (photoCheck.isPending || check?.state === "pending") return "Checking your photo…";
     if (photoUnusable) return photoUnusable;
-    if (!subject) return "We couldn't check this photo. Check it again.";
+    if (!subject) return cannotOpen ? "We couldn't open this photo to check it. Choose a different photo." : "We couldn't check this photo. Check it again.";
     if (isPet && !drawn.name) return "Give your pet's name, for the Overhype.";
     if (options.isPending) return "Loading this fact's Overhypes…";
     // A failed re-read leaves the last answer cached; its cost line may be stale, so it waits for Try again.
@@ -498,14 +500,21 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground">Checking your photo…</p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
-              {uploadKey && couldNotCheck && (
+              {uploadKey && couldNotCheck && (cannotOpen ? (
+                <p role="alert" className="text-sm text-destructive">
+                  We couldn't open this photo to check it. Choose a different photo, or{" "}
+                  <button type="button" className="underline" onClick={checkAgain} disabled={checkingAgain} data-testid="ai-picture-check-again">
+                    {checkingAgain ? "Asking…" : "check it again"}
+                  </button>.
+                </p>
+              ) : (
                 <p role="alert" className="text-sm text-destructive">
                   We couldn't check this photo.{" "}
                   <button type="button" className="underline" onClick={checkAgain} disabled={checkingAgain} data-testid="ai-picture-check-again">
                     {checkingAgain ? "Asking…" : "Check again"}
                   </button>
                 </p>
-              )}
+              ))}
             </div>
             {isPet && (
               <div className="flex gap-2">
