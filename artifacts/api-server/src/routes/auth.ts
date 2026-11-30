@@ -24,6 +24,7 @@ import {
   getSession,
   createSignInSession,
   FRESH_SIGN_IN_MS,
+  type SignInMethod,
   SuspendedAccountError,
   updateSession,
   deleteSession,
@@ -45,6 +46,7 @@ import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import bcrypt from "bcryptjs";
 import {
   connectIdentity,
+  connectUnderProof,
   disconnectSignInMethod,
   hasConnectProof,
   normalizedEmail,
@@ -53,11 +55,11 @@ import {
   resolveProviderSignIn,
   sha256Hex,
   signInMethodsOf,
-  UnverifiedProviderEmailError,
-  type ConnectOutcome,
   type OAuthProvider,
   type ProviderClaims,
+  type ProvenConnectOutcome,
 } from "../lib/signInIdentities";
+import { isConstraintViolation } from "../lib/webhookHandlers";
 
 // Re-exported for back-compat with other route modules that import from "./auth".
 // Canonical home is `lib/auth.ts` so the auth middleware can use it without a
@@ -122,14 +124,33 @@ export const PENDING_IDENTITY_COOKIE = "oh_pending_identity";
 /** Read once by the web app after a successful sign-in, to mark "Last used" on this device only (plan, "Last used"). */
 export const LAST_SIGN_IN_COOKIE = "oh_last_sign_in";
 
+/**
+ * The three short-lived sign-in cookies share one shape, so a clear always
+ * matches its set (a browser ignores a clear whose attributes differ).
+ * SameSite=None like the session cookie (setSessionCookie): the Replit preview
+ * pane is a cross-site frame, and Apple's callback a cross-site POST.
+ */
+const SIGN_IN_COOKIE = { secure: true, sameSite: "none", path: "/" } as const;
+/** How long the binding, pending-identity and "Last used" cookies live: one sign-in journey. */
+const SIGN_IN_COOKIE_MS = 10 * 60 * 1000;
+
+function setSignInCookie(res: Response, name: string, value: string, httpOnly = true): void {
+  res.cookie(name, value, { ...SIGN_IN_COOKIE, httpOnly, maxAge: SIGN_IN_COOKIE_MS });
+}
+
+function clearSignInCookie(res: Response, name: string): void {
+  res.clearCookie(name, { ...SIGN_IN_COOKIE, httpOnly: true });
+}
+
 function setBindingCookie(res: Response): string {
   const value = randomToken();
-  res.cookie(OAUTH_BINDING_COOKIE, value, { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: PENDING_TTL });
+  setSignInCookie(res, OAUTH_BINDING_COOKIE, value);
   return sha256Hex(value);
 }
 
-export function setLastSignInCookie(res: Response, method: "password" | "google" | "apple"): void {
-  res.cookie(LAST_SIGN_IN_COOKIE, method, { httpOnly: false, secure: true, sameSite: "none", path: "/", maxAge: PENDING_TTL });
+/** Readable by the web app, which moves it into this device's storage and clears it. */
+export function setLastSignInCookie(res: Response, method: SignInMethod): void {
+  setSignInCookie(res, LAST_SIGN_IN_COOKIE, method, false);
 }
 
 async function storePendingState(state: string, data: PendingOAuthState): Promise<void> {
@@ -206,10 +227,6 @@ function setSessionCookie(res: Response, sid: string) {
   });
 }
 
-// A provider sign-in whose email the provider did not vouch for, matching an
-// account by email (launch Phase 5, increment 2, S20), is refused in
-// lib/signInIdentities.ts; re-exported for the modules that import it from here.
-export { UnverifiedProviderEmailError, providerEmailVerified };
 
 
 /**
@@ -294,7 +311,7 @@ async function storePendingIdentity(res: Response, claims: ProviderClaims, retur
     returnTo,
     expiresAt: new Date(Date.now() + PENDING_TTL),
   });
-  res.cookie(PENDING_IDENTITY_COOKIE, token, { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: PENDING_TTL });
+  setSignInCookie(res, PENDING_IDENTITY_COOKIE, token);
 }
 
 function linkRedirect(res: Response, returnTo: string, query: string): void {
@@ -303,9 +320,14 @@ function linkRedirect(res: Response, returnTo: string, query: string): void {
   res.redirect(`${basePath}${returnTo}${sep}${query}`);
 }
 
-const LINK_ERROR: Record<Exclude<ConnectOutcome, "connected">, string> = {
-  already_connected: "already_linked",
-  connected_elsewhere: "connected_elsewhere",
+/** The link callback's answer for each outcome of the proven connect, read by Profile. */
+const LINK_RESULT: Record<ProvenConnectOutcome, string> = {
+  connected: "linked=1",
+  already_connected: "link_error=already_linked",
+  connected_elsewhere: "link_error=connected_elsewhere",
+  suspended: "link_error=account_suspended",
+  reauth_required: "link_error=reauth_required",
+  user_not_found: "link_error=user_not_found",
 };
 
 /**
@@ -329,21 +351,8 @@ async function completeLink(req: Request, res: Response, linkUserId: string, ret
     linkRedirect(res, returnTo, "link_error=read_only");
     return;
   }
-  const outcome = await db.transaction(async (tx): Promise<ConnectOutcome | "suspended" | "reauth_required" | "user_not_found"> => {
-    const [target] = await tx
-      .select({ suspendedAt: usersTable.suspendedAt, passwordHash: usersTable.passwordHash })
-      .from(usersTable)
-      .where(eq(usersTable.id, linkUserId))
-      .for("update");
-    if (!target) return "user_not_found";
-    if (target.suspendedAt) return "suspended";
-    if (!hasConnectProof(req.authSession, !!target.passwordHash)) return "reauth_required";
-    return connectIdentity(tx, linkUserId, claims.provider, claims.subject, claims.email);
-  });
-  if (outcome === "connected") linkRedirect(res, returnTo, "linked=1");
-  else if (outcome === "suspended") linkRedirect(res, returnTo, "link_error=account_suspended");
-  else if (outcome === "reauth_required" || outcome === "user_not_found") linkRedirect(res, returnTo, `link_error=${outcome}`);
-  else linkRedirect(res, returnTo, `link_error=${LINK_ERROR[outcome]}`);
+  const outcome = await db.transaction((tx) => connectUnderProof(tx, linkUserId, req.authSession, claims));
+  linkRedirect(res, returnTo, LINK_RESULT[outcome]);
 }
 
 async function handleOAuthCallback(
@@ -360,7 +369,7 @@ async function handleOAuthCallback(
   // The journey must finish in the browser that started it (C5): an unused
   // callback forwarded to another browser yields nothing there.
   const bindingCookie = req.cookies?.[OAUTH_BINDING_COOKIE] as string | undefined;
-  res.clearCookie(OAUTH_BINDING_COOKIE, { httpOnly: true, secure: true, sameSite: "none", path: "/" });
+  clearSignInCookie(res, OAUTH_BINDING_COOKIE);
   const bound = !!pending?.browserBindingHash && typeof bindingCookie === "string" && sha256Hex(bindingCookie) === pending.browserBindingHash;
   if (!pending || !bound) {
     // State expired, never existed, or was started in another browser.
@@ -449,15 +458,10 @@ async function handleOAuthCallback(
   const offeredPicture = provider === "google" ? googlePictureUrl(rawClaims.picture) : null;
 
   // ── Sign-in: resolve the identity to an account (plan, resolution) ─────────
-  let resolution;
-  try {
-    resolution = await resolveProviderSignIn(claims);
-  } catch (err) {
-    if (err instanceof UnverifiedProviderEmailError) {
-      res.redirect(pending.connectPending ? connectStepUrl("unverified_provider_email") : `${basePath}/login?error=unverified_provider_email`);
-      return;
-    }
-    throw err;
+  const resolution = await resolveProviderSignIn(claims);
+  if (resolution.kind === "unverified_email") {
+    res.redirect(pending.connectPending ? connectStepUrl("unverified_provider_email") : `${basePath}/login?error=unverified_provider_email`);
+    return;
   }
 
   if (resolution.kind === "unrecognised") {
@@ -840,9 +844,6 @@ async function claimPendingIdentity(tx: Parameters<Parameters<typeof db.transact
   return row ?? null;
 }
 
-function clearPendingCookie(res: Response): void {
-  res.clearCookie(PENDING_IDENTITY_COOKIE, { httpOnly: true, secure: true, sameSite: "none", path: "/" });
-}
 
 const PENDING_EXPIRED = { error: "That sign-in expired. Try again.", code: "PENDING_EXPIRED" } as const;
 
@@ -856,8 +857,9 @@ router.get("/auth/pending-identity", async (req: Request, res: Response) => {
   if (!pending) { res.status(404).json(PENDING_EXPIRED); return; }
   let signedIn: { email: string | null; needsPassword: boolean } | null = null;
   if (req.isAuthenticated()) {
-    const methods = await signInMethodsOf(req.user.id);
-    signedIn = { email: req.user.email ?? null, needsPassword: !hasConnectProof(req.authSession, !!methods?.hasPassword) && !!methods?.hasPassword };
+    const [account] = await db.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
+    const hasPassword = !!account?.passwordHash;
+    signedIn = { email: req.user.email ?? null, needsPassword: hasPassword && !hasConnectProof(req.authSession, true) };
   }
   res.json({
     provider: pending.provider,
@@ -926,7 +928,7 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
       res.status(409).json({ error: "That account was just connected to another Overhype.me account.", code: "CONNECTED_ELSEWHERE" });
       return;
     }
-    if (isUniqueViolation(err)) {
+    if (isConstraintViolation(err, "users_email_unique")) {
       res.status(409).json({ error: "An account already uses this email. Sign in to it and connect this one.", code: "EMAIL_TAKEN" });
       return;
     }
@@ -934,7 +936,7 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
   }
   if (!result.ok) { res.status(result.status).json(result.body); return; }
   setSessionCookie(res, result.sid);
-  clearPendingCookie(res);
+  clearSignInCookie(res, PENDING_IDENTITY_COOKIE);
   setLastSignInCookie(res, result.pending.provider as OAuthProvider);
   // `signup` tells the web app a provider created this account, so the funnel
   // can count the sign-up once (launch Phase 16, increment 3).
@@ -945,10 +947,6 @@ class IdentityTakenError extends Error {
   constructor() { super("identity connected elsewhere"); this.name = "IdentityTakenError"; }
 }
 
-function isUniqueViolation(err: unknown): boolean {
-  const code = (err as { code?: string; cause?: { code?: string } } | null)?.code ?? (err as { cause?: { code?: string } } | null)?.cause?.code;
-  return code === "23505";
-}
 
 /**
  * Confirms the account's password on this session, as the proof a connection
@@ -961,13 +959,10 @@ async function confirmPasswordOnSession(req: Request, res: Response, userId: str
     res.status(401).json({ error: "That password is not right.", code: "REAUTH_FAILED" });
     return false;
   }
-  if (req.authSessionId) {
-    const session = await getSession(req.authSessionId);
-    if (session) {
-      session.passwordConfirmedAt = Date.now();
-      await updateSession(req.authSessionId, session);
-      req.authSession = session;
-    }
+  // The session the auth middleware loaded for this request.
+  if (req.authSessionId && req.authSession) {
+    req.authSession = { ...req.authSession, passwordConfirmedAt: Date.now() };
+    await updateSession(req.authSessionId, req.authSession);
   }
   return true;
 }
@@ -1005,34 +1000,31 @@ router.post("/auth/pending-identity/connect", async (req: Request, res: Response
   }
 
   type Connected = { ok: true; returnTo: string } | { ok: false; status: number; body: Record<string, string> };
+  const REFUSED: Partial<Record<ProvenConnectOutcome, { status: number; body: Record<string, string> }>> = {
+    user_not_found: { status: 401, body: { error: "Unauthorized" } },
+    suspended: { status: 403, body: { error: "This account is suspended.", code: "ACCOUNT_SUSPENDED" } },
+    reauth_required: { status: 401, body: { error: "Sign in again to connect it.", code: "REAUTH_REQUIRED" } },
+    connected_elsewhere: { status: 409, body: { error: "That account is connected to a different Overhype.me account.", code: "CONNECTED_ELSEWHERE" } },
+  };
   const result = await db.transaction(async (tx): Promise<Connected> => {
-    const [target] = await tx
-      .select({ suspendedAt: usersTable.suspendedAt, passwordHash: usersTable.passwordHash })
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .for("update");
-    if (!target) return { ok: false, status: 401, body: { error: "Unauthorized" } };
-    if (target.suspendedAt) return { ok: false, status: 403, body: { error: "This account is suspended.", code: "ACCOUNT_SUSPENDED" } };
-    if (!hasConnectProof(req.authSession, !!target.passwordHash)) {
-      return { ok: false, status: 401, body: { error: "Sign in again to connect it.", code: "REAUTH_REQUIRED" } };
-    }
     const pending = await claimPendingIdentity(tx, hash);
     if (!pending) return { ok: false, status: 404, body: PENDING_EXPIRED };
-    const outcome = await connectIdentity(tx, userId, pending.provider as OAuthProvider, pending.subject, pending.email);
-    if (outcome === "connected_elsewhere") {
-      // The pending attempt stays until it expires; nothing else changed.
-      return { ok: false, status: 409, body: { error: "That account is connected to a different Overhype.me account.", code: "CONNECTED_ELSEWHERE" } };
-    }
+    const outcome = await connectUnderProof(tx, userId, req.authSession, {
+      provider: pending.provider as OAuthProvider,
+      subject: pending.subject,
+      email: pending.email,
+    });
+    const refused = REFUSED[outcome];
+    // A refusal writes nothing and keeps the pending attempt until it expires.
+    if (refused) return { ok: false, ...refused };
     await tx.delete(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.tokenHash, hash));
     return { ok: true, returnTo: pending.returnTo };
   });
   if (!result.ok) {
-    // A rolled-back claim keeps the pending attempt; the conflict above
-    // returned without throwing, so its claim is undone by not deleting it.
     res.status(result.status).json(result.body);
     return;
   }
-  clearPendingCookie(res);
+  clearSignInCookie(res, PENDING_IDENTITY_COOKIE);
   res.json({ connected: true, returnTo: result.returnTo });
 });
 

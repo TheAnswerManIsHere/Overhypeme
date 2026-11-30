@@ -63,7 +63,7 @@ const USER_PREFIX = "tlink-";
 interface AppOptions {
   /** The session's proof: when it signed in and how, and any password confirmation. */
   session?: Partial<SessionData>;
-  eligibility?: string;
+  eligibility?: "eligible" | "unonboarded";
 }
 
 /**

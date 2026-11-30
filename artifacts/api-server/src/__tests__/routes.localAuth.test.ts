@@ -31,6 +31,7 @@ import {
 import { eq, like, sql, and } from "drizzle-orm";
 
 import localAuthRouter from "../routes/localAuth.js";
+import authRouter from "../routes/auth.js";
 import { createApp } from "../app.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData, BOOTSTRAP_ADMIN_EMAIL } from "../lib/auth.js";
@@ -826,7 +827,16 @@ describe("POST /auth/set-password", () => {
   });
 });
 
+// Disconnecting lives in routes/auth.ts with the rest of linked sign-in
+// methods (Issue #846); the identity-level cases are linkedSignIn.test.ts.
 describe("DELETE /auth/unlink-provider", () => {
+  const makeApp = (): Express => {
+    const app = express();
+    app.use(express.json());
+    app.use(authMiddleware);
+    app.use(authRouter);
+    return app;
+  };
 
   it("returns 401 when unauthenticated", async () => {
     const res = await request(makeApp()).delete("/auth/unlink-provider");
@@ -872,7 +882,7 @@ describe("DELETE /auth/unlink-provider", () => {
       .set("content-type", "application/json")
       .send({ provider: "google" });
     assert.equal(res.status, 200);
-    assert.match(res.body.message, /Sign-in method unlinked successfully/);
+    assert.match(res.body.message, /Sign-in method disconnected/);
     const [row] = await db.select().from(usersTable).where(eq(usersTable.id, id));
     assert.equal(row.googleLinked, false);
   });

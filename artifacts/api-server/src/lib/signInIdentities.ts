@@ -138,17 +138,13 @@ async function legacyDisconnected(tx: Executor, userId: string, provider: OAuthP
   return !!row;
 }
 
-/** Why an ordinary provider sign-in was refused, before anything was written. */
-export class UnverifiedProviderEmailError extends Error {
-  constructor() {
-    super("Provider email not verified for an existing account");
-    this.name = "UnverifiedProviderEmailError";
-  }
-}
-
 export type Resolution =
   | { kind: "account"; user: UserRow }
-  | { kind: "unrecognised" };
+  | { kind: "unrecognised" }
+  /** S20: an unseen identity claimed an existing account's email without the provider vouching for it. Nothing was written. */
+  | { kind: "unverified_email" };
+
+const UNRECOGNISED = { kind: "unrecognised" } as const;
 
 export interface ProviderClaims {
   provider: OAuthProvider;
@@ -166,7 +162,7 @@ export interface ProviderClaims {
  * is part of signing in, not an action: it applies sign-in's refusals and not
  * the eligible-actor gate or read-only mode. Suspension is refused by the
  * caller's `createSignInSession`, under the share lock; an unverified claim
- * matching an existing account by email is refused here (S20).
+ * matching an existing account by email is answered `unverified_email` (S20).
  *
  *   1. A connected identity names its account, whatever the email, verified or not (C6).
  *   2. A disconnected identity is never reattached by email: unrecognised.
@@ -182,18 +178,18 @@ export async function resolveProviderSignIn(claims: ProviderClaims): Promise<Res
     let user: UserRow | undefined;
     if (identity && !identity.disconnectedAt) {
       [user] = await tx.select().from(usersTable).where(eq(usersTable.id, identity.userId)).limit(1);
-      if (!user) return { kind: "unrecognised" };
+      if (!user) return UNRECOGNISED;
       await tx.update(userSignInIdentitiesTable)
         .set({ lastSignInAt: new Date(), ...(email ? { email } : {}) })
         .where(eq(userSignInIdentitiesTable.id, identity.id));
     } else if (identity) {
-      return { kind: "unrecognised" };
+      return UNRECOGNISED;
     } else {
-      if (!email) return { kind: "unrecognised" };
+      if (!email) return UNRECOGNISED;
       [user] = await tx.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
-      if (!user) return { kind: "unrecognised" };
-      if (!emailVerified) throw new UnverifiedProviderEmailError();
-      if (await legacyDisconnected(tx, user.id, provider)) return { kind: "unrecognised" };
+      if (!user) return UNRECOGNISED;
+      if (!emailVerified) return { kind: "unverified_email" };
+      if (await legacyDisconnected(tx, user.id, provider)) return UNRECOGNISED;
       // A suspended account changes nothing at sign-in: not even its first attach.
       if (user.suspendedAt) return { kind: "account", user };
       const outcome = await connectIdentity(tx, user.id, provider, subject, email);
@@ -201,9 +197,9 @@ export async function resolveProviderSignIn(claims: ProviderClaims): Promise<Res
         // Attached to another account between our read and the insert: that
         // account owns it now, and this sign-in reaches it (step 1).
         const owner = await identityBySubject(tx, provider, subject);
-        if (!owner || owner.disconnectedAt) return { kind: "unrecognised" };
+        if (!owner || owner.disconnectedAt) return UNRECOGNISED;
         [user] = await tx.select().from(usersTable).where(eq(usersTable.id, owner.userId)).limit(1);
-        if (!user) return { kind: "unrecognised" };
+        if (!user) return UNRECOGNISED;
       }
     }
 
@@ -330,4 +326,31 @@ export function hasConnectProof(session: SessionData | null | undefined, hasPass
     return fresh(session.passwordConfirmedAt) || (session.signInMethod === "password" && fresh(session.signedInAt));
   }
   return fresh(session.signedInAt);
+}
+
+export type ProvenConnectOutcome = ConnectOutcome | "suspended" | "reauth_required" | "user_not_found";
+
+/**
+ * Every explicit connection's write (Profile's Connect and Confirm at the
+ * callback, and "Sign in and connect it"): under the account's row lock, the
+ * account exists and is not suspended, the session still holds the proof, and
+ * then the one ownership transition. The eligible-actor and read-only checks
+ * are the callers' (the gate's middleware, or the link callback, which the
+ * middleware lets through).
+ */
+export async function connectUnderProof(
+  tx: DbTransaction,
+  userId: string,
+  session: SessionData | null | undefined,
+  identity: { provider: OAuthProvider; subject: string; email: string | null },
+): Promise<ProvenConnectOutcome> {
+  const [target] = await tx
+    .select({ suspendedAt: usersTable.suspendedAt, passwordHash: usersTable.passwordHash })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .for("update");
+  if (!target) return "user_not_found";
+  if (target.suspendedAt) return "suspended";
+  if (!hasConnectProof(session, !!target.passwordHash)) return "reauth_required";
+  return connectIdentity(tx, userId, identity.provider, identity.subject, identity.email);
 }

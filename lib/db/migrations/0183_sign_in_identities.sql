@@ -28,6 +28,9 @@
 --    connect it" step's sign-in, so an unrecognised result must not replace the
 --    pending identity the person is connecting.
 --
+-- The CHECKs are written in the form PostgreSQL prints back, so a dump and
+-- restore compares equal to a migrated database (0156's practice).
+--
 -- Row states: old accounts have no identity rows. An account with a legacy
 -- flag and no row is "unconverted" and converts on its next matching sign-in
 -- or by Profile's Confirm. Partial, failed and skipped states cannot arise:
@@ -47,7 +50,7 @@ CREATE TABLE IF NOT EXISTS "user_sign_in_identities" (
 );
 
 DO $$ BEGIN
-  ALTER TABLE "user_sign_in_identities" ADD CONSTRAINT "usii_provider_chk" CHECK ("provider" IN ('google', 'apple'));
+  ALTER TABLE "user_sign_in_identities" ADD CONSTRAINT "usii_provider_chk" CHECK (((provider)::text = ANY ((ARRAY['google'::character varying, 'apple'::character varying])::text[])));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -71,7 +74,7 @@ CREATE TABLE IF NOT EXISTS "pending_sign_in_identities" (
 );
 
 DO $$ BEGIN
-  ALTER TABLE "pending_sign_in_identities" ADD CONSTRAINT "psii_provider_chk" CHECK ("provider" IN ('google', 'apple'));
+  ALTER TABLE "pending_sign_in_identities" ADD CONSTRAINT "psii_provider_chk" CHECK (((provider)::text = ANY ((ARRAY['google'::character varying, 'apple'::character varying])::text[])));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE INDEX IF NOT EXISTS "psii_expires_idx" ON "pending_sign_in_identities" ("expires_at");
