@@ -76,4 +76,22 @@ describe("the reduced-motion still", () => {
       expect(onFigure(), `${figure}: after a re-lay`).toBeGreaterThan(0.97);
     }
   });
+
+  it("paints the finished picture once it loads, survives a re-lay, and schedules no frame (PR #1395 round 1)", () => {
+    const raf = vi.spyOn(window, "requestAnimationFrame");
+    const picture = { naturalWidth: 800, naturalHeight: 1000 } as HTMLImageElement;
+    for (const anim of ["vortex", "sketch", "neon", "mist", "tuning"] as const) {
+      const s = createShow(mainCanvas(), anim, "human");
+      s.still();
+      calls = []; s.finished();
+      expect(drawn(), `${anim}: nothing to paint before the picture loads`).toBe(0);
+      s.setPicture(picture);
+      calls = []; s.finished();
+      const fullFrame = () => calls.filter((c) => c.name === "drawImage" && c.args.length === 5 && c.args[1] === 0 && c.args[2] === 0 && c.args[3] === W && c.args[4] === H).length;
+      expect(fullFrame(), `${anim}: the finished picture is drawn across the frame`).toBeGreaterThan(0);
+      calls = []; s.resize();
+      expect(fullFrame(), `${anim}: and repainted after a re-lay`).toBeGreaterThan(0);
+    }
+    expect(raf).not.toHaveBeenCalled();
+  });
 });

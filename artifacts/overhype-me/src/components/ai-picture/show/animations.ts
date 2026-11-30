@@ -112,6 +112,12 @@ export interface ShowRenderer {
   frame(c: number, r: number, t: number, dt: number): void;
   /** Reduced motion: the formed figure, once, with nothing left for a later frame to finish. */
   still(): void;
+  /**
+   * Reduced motion, once the finished picture has loaded: the frame with its
+   * reveal complete, drawn once. A re-lay repaints it. Draws nothing until
+   * `setPicture` has a loaded picture (Issue #1394; PR #1395 round 1).
+   */
+  finished(): void;
   /** The finished picture, once loaded; the reveal draws into it. */
   setPicture(img: HTMLImageElement | null): void;
   /** Re-lay the show for the canvas's new size, and repaint the last frame drawn, which the re-lay clears. */
@@ -498,6 +504,7 @@ export function createShow(cv: HTMLCanvasElement, animation: AnimationId, figure
   return {
     frame(c, r, t, dt) { draw(c, r, t, dt); },
     still() { draw(0.85, 0, 0, 0, true); },
+    finished() { if (hasTarget) draw(1, 1, 0, 0, true); },
     setPicture(img) { picture = img; paintTarget(); },
     resize,
   };

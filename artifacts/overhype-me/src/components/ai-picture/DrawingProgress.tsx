@@ -176,14 +176,23 @@ function ShowCanvas({ animation, figure, bar, reveal, imageUrl, still }: CanvasP
     return () => { cancelAnimationFrame(raf); cancelAnimationFrame(pending); window.removeEventListener("resize", onResize); show.current = null; };
   }, [animation, figure, still]);
 
+  // Reduced motion has no frame loop to reveal the picture, so once it loads it
+  // is painted finished, at full strength, in one static step; an image that
+  // never loads leaves the still figure (Issue #1394; PR #1395 round 1).
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!imageUrl) return;
     let cancelled = false;
     const img = new Image();
-    img.onload = () => { if (!cancelled) show.current?.setPicture(img); };
+    img.onload = () => {
+      if (cancelled || !show.current) return;
+      show.current.setPicture(img);
+      if (still) { show.current.finished(); setShown(true); }
+    };
     img.src = imageUrl;
     return () => { cancelled = true; };
-  }, [imageUrl]);
+  }, [imageUrl, still]);
 
-  return <canvas ref={ref} className="block h-full w-full" style={{ opacity: still ? 0.6 : 1 }} data-testid="ai-picture-show-canvas" />;
+  return <canvas ref={ref} className="block h-full w-full" style={{ opacity: still && !shown ? 0.6 : 1 }}
+    data-testid="ai-picture-show-canvas" data-finished={shown ? "1" : undefined} />;
 }
