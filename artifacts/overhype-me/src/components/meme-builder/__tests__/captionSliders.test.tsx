@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { captionLayout, memeCaption, type CaptionLayout } from "@workspace/api-zod";
+import { captionFontSize, captionLayout, memeCaption, type CaptionLayout } from "@workspace/api-zod";
 import { sliderRange } from "../captionLayout";
 import { AdjustTextSheet } from "../wizard/step2-image/AdjustTextSheet";
 
@@ -59,14 +59,19 @@ describe("sliderRange", () => {
 });
 
 describe("AdjustTextSheet position sliders", () => {
-  const open = (layout: CaptionLayout | null, onTextOptionsChange = vi.fn()) => {
+  const open = (
+    layout: CaptionLayout | null,
+    onTextOptionsChange = vi.fn(),
+    textOptions: { topY: number; bottomY: number; fontSize?: number } = { topY: 51, bottomY: 72 },
+  ) => {
     render(
       <AdjustTextSheet
         factText={`${topText} ${bottomText}`}
         defaultSplitIndex={10}
         splitIndex={10}
         onSplitChange={() => {}}
-        textOptions={{ topY: 51, bottomY: 72 }}
+        textOptions={textOptions}
+        aspectRatio="portrait"
         onTextOptionsChange={onTextOptionsChange}
         captionLayout={layout}
       />,
@@ -110,5 +115,25 @@ describe("AdjustTextSheet position sliders", () => {
     expect(font.getAttribute("aria-valuemax")).toBe("120");
     fireEvent.keyDown(font, { key: "End" });
     expect(onTextOptionsChange).toHaveBeenLastCalledWith(expect.objectContaining({ fontSize: 120, topY: 51, bottomY: 72 }));
+  });
+
+  // #1271: before it was touched the number read 64 px, a size the caption is drawn at in no aspect ratio.
+  it("shows the size the caption is drawn at before the font size has been chosen", () => {
+    const layout = layoutAt(51, 72);
+    const font = open(layout)[1]!;
+    expect(font.getAttribute("aria-valuenow")).toBe(String(layout.fontSize));
+    expect(screen.getByTestId("font-size-control").textContent).toContain(`${layout.fontSize}px`);
+  });
+
+  it("shows the size the caption will be drawn at while the caption face is still loading", () => {
+    const font = open(null)[1]!;
+    const drawn = captionFontSize({}, "portrait");
+    expect(drawn).not.toBe(64);
+    expect(font.getAttribute("aria-valuenow")).toBe(String(drawn));
+  });
+
+  it("shows the size that was chosen once the font size has been moved", () => {
+    const font = open(layoutAt(51, 72), vi.fn(), { topY: 51, bottomY: 72, fontSize: 40 })[1]!;
+    expect(font.getAttribute("aria-valuenow")).toBe("40");
   });
 });

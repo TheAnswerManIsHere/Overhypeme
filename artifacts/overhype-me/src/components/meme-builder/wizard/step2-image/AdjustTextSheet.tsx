@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { DEFAULT_BOTTOM_Y, DEFAULT_TOP_Y, type MemeTextOptions } from "../../types";
+import { DEFAULT_BOTTOM_Y, DEFAULT_TOP_Y, type AspectRatio, type MemeTextOptions } from "../../types";
 import { FontSizeSlider } from "./sliders/FontSizeSlider";
 import { SplitSlider } from "./sliders/SplitSlider";
 import { VerticalPositionSlider } from "./sliders/VerticalPositionSlider";
-import type { CaptionLayout } from "@workspace/api-zod";
+import { captionFontSize, type CaptionLayout } from "@workspace/api-zod";
 import { sliderRange } from "../../captionLayout";
 import { getWords, intelligentSplit } from "./sliders/splitLogic";
 
@@ -20,6 +20,8 @@ interface Props {
    * their percentages from it (#1260).
    */
   captionLayout: CaptionLayout | null;
+  /** The picture's shape, which sets the caption's size until one is chosen. */
+  aspectRatio: AspectRatio;
 }
 
 /**
@@ -36,6 +38,7 @@ export function AdjustTextSheet({
   textOptions,
   onTextOptionsChange,
   captionLayout,
+  aspectRatio,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -55,6 +58,11 @@ export function AdjustTextSheet({
   const bottom = sliderRange(bottomBlock) ?? {
     min: 0, max: 100, value: textOptions.bottomY ?? DEFAULT_BOTTOM_Y,
   };
+
+  // Until a size is chosen the number reads the size the caption is drawn at
+  // (#1271): the layout's, which shrinks a caption too tall for the picture,
+  // or before the face has loaded the size it will be drawn at.
+  const fontSize = textOptions.fontSize ?? captionLayout?.fontSize ?? captionFontSize(textOptions, aspectRatio);
 
   return (
     <div className="rounded-md border border-border">
@@ -83,7 +91,7 @@ export function AdjustTextSheet({
           />
 
           <FontSizeSlider
-            value={textOptions.fontSize ?? 64}
+            value={fontSize}
             onChange={(n) => onTextOptionsChange({ ...textOptions, fontSize: n })}
           />
 
