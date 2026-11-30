@@ -75,9 +75,13 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
     return () => {
       window.fetch = original;
       baseFetch.current = null;
-      finish(null);
+      // A question still open answers "cancel"; no state is set here, since
+      // React also runs this cleanup in development's double mount.
+      const open = askRef.current;
+      askRef.current = null;
+      open?.resolve(null);
     };
-  }, [finish]);
+  }, []);
 
   useEffect(() => {
     if (ask && !wording) void loadWording();
