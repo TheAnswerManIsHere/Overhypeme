@@ -25,6 +25,8 @@ import { MEMBER_PICTURE_IN_PROGRESS } from "../lib/imagePromptAttempts";
 import { checkMemberPhoto, MemberPictureError, requestMemberPicture, type MemberPictureShape } from "../lib/memberPictures/command";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { memberFailureWords } from "../lib/memberPictures/failures";
+import type { MemberPacing } from "../lib/memberPictures/pacing";
+import { showOrdinals, showSeed } from "../lib/memberPictures/show";
 import { liveContent } from "../lib/contentVisibility";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { sendStorageBody } from "../lib/sendStorageBody";
@@ -103,6 +105,22 @@ export interface MemberPictureState {
   gagId: number | null;
   /** Who it draws, in full, when recorded (C2); null on older pictures. */
   subject: { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null } | null;
+  /**
+   * The drawing screen's show (plan PLAN_DRAWING_SHOW.md). `pacing` is the
+   * typical time its engine had when it was asked for, stored then and never
+   * changed; null when the engine was not yet measured. `serverNow` lets the
+   * screen count elapsed time without trusting the device clock. `showOrdinal`
+   * is its zero-based place among the member's pictures since the show began,
+   * which deals its animation and phrase set from the member's own shuffle,
+   * `showSeed`; null for an older picture.
+   * `figure` is what its animation forms: a pet for any picture of an animal,
+   * a friend's pet included.
+   */
+  pacing: MemberPacing | null;
+  serverNow: string;
+  showOrdinal: number | null;
+  showSeed: number;
+  figure: "human" | "pet";
 }
 
 function shapeOf(renderControls: unknown): Shape {
@@ -123,6 +141,8 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
     memberSubject: imagePromptAttemptsTable.memberSubject,
     gagId: imagePromptAttemptsTable.gagId,
     createdAt: imagePromptAttemptsTable.createdAt,
+    memberPacing: imagePromptAttemptsTable.memberPacing,
+    subjectRenderMode: imagePromptAttemptsTable.subjectRenderMode,
   };
   const mine = and(eq(imagePromptAttemptsTable.userId, userId), isNotNull(imagePromptAttemptsTable.memberRequestId));
   let rows;
@@ -145,13 +165,16 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
   rows.sort((a, b) => b.id - a.id);
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [delivered, submitted, returned] = await Promise.all([
+  const [delivered, submitted, returned, ordinals] = await Promise.all([
     db.select({ id: userAiImagesTable.id, attemptId: userAiImagesTable.attemptId, storagePath: userAiImagesTable.storagePath, slug: userAiImagesTable.permalinkSlug, isLive: liveContent(userAiImagesTable) })
       .from(userAiImagesTable).where(inArray(userAiImagesTable.attemptId, ids)),
     db.select({ attemptId: imageGenerationRequestsTable.attemptId })
       .from(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.attemptId, ids)),
     returnedPictures(ids, db),
+    showOrdinals(userId, ids),
   ]);
+  const serverNow = new Date().toISOString();
+  const seed = showSeed(userId);
   const deliveredBy = new Map(delivered.map((d) => [d.attemptId, d]));
   const drawing = new Set(submitted.map((s) => s.attemptId));
   const out: MemberPictureState[] = [];
@@ -161,6 +184,8 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
       attemptId: r.id, factId: r.factId, createdAt: r.createdAt.toISOString(), aiImageId: null, imageUrl: null, reason: null, creditReturned: false,
       aspectRatio: shapeOf(r.renderControls), caption: r.memberCaption ?? null, slug: null,
       gagId: r.gagId ?? null, subject: r.memberSubject ?? null,
+      pacing: r.memberPacing ?? null, serverNow, showOrdinal: ordinals.get(r.id) ?? null, showSeed: seed,
+      figure: r.subjectRenderMode === "nonhuman_subject_i2i" ? "pet" as const : "human" as const,
     };
     if (d) {
       out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/memes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null, slug: d.isLive ? d.slug : null });

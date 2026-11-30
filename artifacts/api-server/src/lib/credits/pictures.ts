@@ -12,7 +12,13 @@ import { creditLedgerTable, usersTable } from "@workspace/db";
 import type { Executor } from "../visualConceptOwner";
 import { creditBalance, openLots } from "./ledger";
 
-const pictureRef = (attemptId: number): string => `picture:${attemptId}`;
+/** A picture's ledger ref: how its spend and return rows name it. */
+export const pictureRef = (attemptId: number): string => `picture:${attemptId}`;
+/** The attempt a picture ledger ref names, or null for any other ref. */
+export function attemptIdOfRef(ref: string): number | null {
+  const m = /^picture:(\d+)$/.exec(ref);
+  return m ? Number(m[1]) : null;
+}
 
 /**
  * SQL over a query's attempt-id column: this picture's credit has a spend, or

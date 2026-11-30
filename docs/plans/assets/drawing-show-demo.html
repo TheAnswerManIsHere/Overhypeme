@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overhype drawing screen — eight animations, twelve phrase sets</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;600&display=swap">
+<style>
+  :root { --orange:#ff6b35; --bg:#111; --line:rgba(255,255,255,.1); --muted:rgba(255,255,255,.55); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#fff; font-family:Inter,system-ui,sans-serif; }
+  header { border-bottom:1px solid var(--line); padding:14px 16px; text-align:center; }
+  header h1 { margin:0; font:600 22px Oswald,Impact,sans-serif; letter-spacing:.04em; }
+  header p { margin:4px 0 0; font-size:12px; color:var(--muted); }
+  .controls { max-width:760px; margin:0 auto; padding:14px 16px 0; display:grid; gap:10px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .row > span { font-size:12px; color:var(--muted); width:118px; flex:none; }
+  button { font:600 13px Inter,sans-serif; color:#fff; background:transparent; border:1px solid rgba(255,255,255,.22);
+    border-radius:999px; padding:7px 13px; cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--orange); border-color:var(--orange); color:#111; }
+  button.replay { border-color:var(--orange); color:var(--orange); }
+  main { max-width:760px; margin:0 auto; padding:18px 16px 60px; }
+  .fact { font:500 26px/1.25 Oswald,Impact,sans-serif; margin:0 0 6px; }
+  .fact b { color:var(--orange); font-weight:500; }
+  .estimate { font-size:14px; color:var(--muted); margin:0 0 14px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .frame { position:relative; width:min(100%,400px); aspect-ratio:4/5; margin:0 auto 16px; border-radius:6px; overflow:hidden; background:#0a0a0a; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .phrase { text-align:center; font:500 24px Oswald,Impact,sans-serif; letter-spacing:.01em; min-height:34px; margin:0 0 14px;
+    transition:opacity .25s; }
+  .phrase.done { color:var(--orange); }
+  .bar { height:8px; border-radius:99px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--orange); border-radius:99px; }
+  .ticks { display:flex; justify-content:space-between; font-size:14px; margin:12px 0 0; padding:0; list-style:none; color:rgba(255,255,255,.4); }
+  .ticks li { display:flex; align-items:center; gap:6px; }
+  .ticks li::before { content:""; width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.3); }
+  .ticks li.cur { color:#fff; font-weight:600; } .ticks li.cur::before { background:var(--orange); }
+  .ticks li.ok { color:rgba(255,255,255,.8); } .ticks li.ok::before { content:"✓"; background:none; color:var(--orange); width:auto; height:auto; font-size:13px; }
+  .foot { font-size:13px; color:var(--muted); margin:12px 0 0; min-height:18px; }
+  .what { font-size:13px; color:var(--muted); margin:10px 0 0; line-height:1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>OVERHYPE ME</h1>
+  <p>Design demo of the drawing screen: 8 animations × 12 phrase sets. Stand-in picture, simulated timing — not the real app.</p>
+</header>
+
+<div class="controls">
+  <div class="row"><span>Animation</span>
+    <button data-g="anim" data-v="0">1 · Vortex</button>
+    <button data-g="anim" data-v="1">2 · Mist</button>
+    <button data-g="anim" data-v="2">3 · Smoke sketch</button>
+    <button data-g="anim" data-v="3">4 · Constellation</button>
+    <button data-g="anim" data-v="4">5 · Shards</button>
+    <button data-g="anim" data-v="5">6 · Neon sign</button>
+    <button data-g="anim" data-v="6">7 · Tuning in</button>
+    <button data-g="anim" data-v="7">8 · Gold dust</button>
+  </div>
+  <div class="row"><span>Phrases</span>
+    <button data-g="set" data-v="0">The artist</button>
+    <button data-g="set" data-v="1">The hype machine</button>
+    <button data-g="set" data-v="2">The film crew</button>
+    <button data-g="set" data-v="3">The physicist</button>
+    <button data-g="set" data-v="4">The chef</button>
+    <button data-g="set" data-v="5">The trainer</button>
+    <button data-g="set" data-v="6">The wizard</button>
+    <button data-g="set" data-v="7">The newsroom</button>
+    <button data-g="set" data-v="8">Mission control</button>
+    <button data-g="set" data-v="9">The sculptor</button>
+    <button data-g="set" data-v="10">The red carpet</button>
+    <button data-g="set" data-v="11">The historian</button>
+  </div>
+  <div class="row"><span>Who it draws</span>
+    <button data-g="who" data-v="me">Me</button>
+    <button data-g="who" data-v="someone">Someone else</button>
+    <button data-g="who" data-v="pet">My pet</button>
+  </div>
+  <div class="row"><span>Typical time</span>
+    <button data-g="typ" data-v="15">15 s</button>
+    <button data-g="typ" data-v="30">30 s</button>
+    <button data-g="typ" data-v="60">60 s</button>
+  </div>
+  <div class="row"><span>This one finishes</span>
+    <button data-g="fac" data-v="0.6">Early</button>
+    <button data-g="fac" data-v="1">On time</button>
+    <button data-g="fac" data-v="2.4">Very late</button>
+    <button class="replay" id="replay">↻ Replay</button>
+    <button class="replay" id="surprise">✦ Surprise me</button>
+  </div>
+</div>
+
+<main>
+  <p class="fact"><b>Jared Cooper</b>'s computer has no "backspace" button, <b>Jared Cooper</b> doesn't make mistakes.</p>
+  <p class="estimate" id="estimate"></p>
+  <section class="card">
+    <div class="frame"><canvas id="cv"></canvas></div>
+    <p class="phrase" id="phrase"></p>
+    <div class="bar"><i id="fill"></i></div>
+    <ol class="ticks"><li id="t0">Queued</li><li id="t1">Drawing</li><li id="t2">Ready</li></ol>
+    <p class="foot" id="foot"></p>
+  </section>
+  <p class="what" id="what"></p>
+</main>
+
+<script>
+(() => {
+"use strict";
+const ORANGE = [255,107,53];
+const $ = id => document.getElementById(id);
+const clamp = (x,a=0,b=1) => Math.min(b, Math.max(a, x));
+const lerp = (a,b,t) => a + (b-a)*t;
+const smooth = t => { t = clamp(t); return t*t*(3-2*t); };
+
+/* ───── settings ───── */
+const S = { anim:0, set:0, who:"me", typ:15, fac:1 };
+const WHAT = [
+  "Vortex — smoke spirals in from every side and is pulled, tighter and hotter, into a glowing mass.",
+  "Mist — a slow bank of fog thickens and smoulders until the picture develops out of it.",
+  "Smoke sketch — wisps of smoke draw a stick figure, the stick figure bulks up into a hero, then light breaks out behind it.",
+  "Constellation — scattered stars drift into place, lines join them into a hero in the night sky, and the figure fills with light.",
+  "Shards — tumbling fragments of a shattered picture fly back together, an explosion run in reverse.",
+  "Neon sign — a dark sign sputters to life one tube at a time, each flickering before it holds.",
+  "Tuning in — pure static, a rolling picture, then the signal locks and the colour comes up.",
+  "Gold dust — grains pour down and pile up from the ground into a golden statue.",
+];
+
+/* ───── phrases: fixed order, tied to how far the bar is ───── */
+const WORDS = {
+  me:      { o:"you",           p:"your",  lead:"it's you" },
+  someone: { o:"them",          p:"their", lead:"it's them" },
+  pet:     { o:"your sidekick", p:"their", lead:"four legs, no notes" },
+};
+const SETS = [
+  w => [`Checking ${w.o} out`, `Looking ${w.o} up and down`, "Building the scene", "Drawing with stick figures",
+        "Adding details", "Enhancing the awesomeness", "Rendering perfection"],
+  w => ["Warming up the hype machine", `Studying ${w.p} legend`, "Exaggerating responsibly", "Exaggerating irresponsibly",
+        "Adding dramatic lighting", "Turning it up to eleven", "Polishing the legend"],
+  w => ["Scouting the location", `Casting the lead (${w.lead})`, "Hiring stunt doubles", "Firing the stunt doubles",
+        "Cueing the explosions", "Walking away in slow motion", "Calling it a masterpiece"],
+  w => [`Measuring ${w.p} awesomeness`, "Recalibrating the instruments", "Bending the laws of physics", "Apologizing to physics",
+        "Adding lens flare", "Removing all traces of weakness", "Signing the masterpiece"],
+  w => ["Preheating the legend", "Chopping up the ordinary", "Adding a pinch of thunder", "Seasoning with confidence",
+        "Letting the glory simmer", "Garnishing with lightning", "Plating perfection"],
+  w => ["Stretching the truth", `Warming ${w.o} up`, "Lifting the impossible", "Adding one more rep",
+        "Skipping nothing. Especially leg day", "Flexing for the camera", "Towelling off the glory"],
+  w => ["Lighting the candles", "Consulting the ancient scrolls", `Summoning ${w.p} legend`, "Stirring the cauldron",
+        "Adding a dash of dragon", "Ignoring the safety warnings", "Sealing the spell"],
+  w => ["Stopping the presses", "Verifying the unbelievable", "Interviewing eyewitnesses", "Eyewitnesses still speechless",
+        "Writing the headline", "Making the headline bigger", "Going to print"],
+  w => ["Running pre-flight checks", "Fueling the legend", "Counting down from ten", "Skipping straight to liftoff",
+        "Leaving the atmosphere", "Planting the flag", "Radioing back the good news"],
+  w => ["Finding a big enough block of marble", "Chiseling the heroic pose", "Adding extra muscles", "Running out of room for muscles",
+        "Polishing to a blinding shine", "Building a taller pedestal", "Unveiling the statue"],
+  w => ["Rolling out the red carpet", "Fitting the cape", "Starting the wind machine", "Turning the wind machine up",
+        "Briefing the paparazzi", "Practicing the hero pose", "Cueing the spotlight"],
+  w => ["Opening the history books", `Finding ${w.p} chapter`, "Making the chapter longer", "Adding footnotes nobody will believe",
+        "Carving it in stone", "Notifying the other legends", "Updating the record books"],
+];
+const QUEUED = "Sharpening the pencils";
+const OVERRUN = ["Perfection takes a moment", "Still adding awesome. There's a lot of it", "One more pass. The artist insists"];
+const CUTS = [0, .14, .28, .42, .56, .70, .82];   // bar fraction at which each phrase starts
+
+/* ───── the bar: straight line to 80% at the typical time, then an asymptote ───── */
+function barAt(tSec, typical, p90) {
+  const u = tSec / typical;
+  if (u <= 1) return 0.8 * u;
+  const tail = Math.max(0.2, (p90 - typical) / typical);
+  return 0.8 + 0.17 * (1 - Math.exp(-(u - 1) / tail));
+}
+function roundTypical(s) {
+  if (s < 60) return `about ${Math.max(5, Math.round(s/5)*5)} seconds`;
+  const m = Math.round(s/30)/2;
+  return m === 1 ? "about a minute" : `about ${m} minutes`;
+}
+
+/* ───── canvas ───── */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W = 400, H = 500, DPR = 1;
+function size() {
+  const r = cv.getBoundingClientRect();
+  DPR = Math.min(1.5, window.devicePixelRatio || 1);
+  W = Math.max(200, Math.round(r.width)); H = Math.round(W * 1.25);
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  buildTarget(); initAll();
+}
+
+/* stand-in for the finished picture */
+const target = document.createElement("canvas");
+const HERO = { // unit coordinates in the frame
+  head:[.5,.25,.075],
+  torso:[[.29,.36],[.71,.36],[.585,.63],[.415,.63]],
+  limbs:[ [[.29,.38],[.15,.40],[.21,.23]], [[.71,.38],[.85,.40],[.79,.23]],
+          [[.44,.63],[.36,.92]], [[.56,.63],[.64,.92]] ],
+};
+const STICK = {
+  head:[.5,.29,.06],
+  limbs:[ [[.5,.35],[.5,.60]], [[.5,.43],[.33,.53]], [[.5,.43],[.67,.53]], [[.5,.60],[.39,.84]], [[.5,.60],[.61,.84]] ],
+};
+function heroPath(c, w, h) {
+  c.beginPath(); c.arc(HERO.head[0]*w, HERO.head[1]*h, HERO.head[2]*w, 0, 7);
+  c.moveTo(HERO.torso[0][0]*w, HERO.torso[0][1]*h); HERO.torso.slice(1).forEach(p => c.lineTo(p[0]*w, p[1]*h)); c.closePath();
+}
+function buildTarget() {
+  target.width = W; target.height = H;
+  const c = target.getContext("2d");
+  const g = c.createRadialGradient(W*.5, H*.62, 10, W*.5, H*.62, H*.85);
+  g.addColorStop(0, "#ffd9a0"); g.addColorStop(.18, "#ff8a3d"); g.addColorStop(.55, "#7a1f12"); g.addColorStop(1, "#12060a");
+  c.fillStyle = g; c.fillRect(0,0,W,H);
+  c.save(); c.translate(W*.5, H*.62); c.globalAlpha = .16; c.fillStyle = "#fff";
+  for (let i=0;i<18;i++){ c.rotate(Math.PI/9); c.beginPath(); c.moveTo(0,0); c.lineTo(-W*.07,-H); c.lineTo(W*.07,-H); c.fill(); }
+  c.restore();
+  c.fillStyle = "#140a0c"; c.fillRect(0, H*.9, W, H*.1);
+  c.fillStyle = "#16090b"; c.strokeStyle = "#16090b"; c.lineCap = "round"; c.lineJoin = "round";
+  heroPath(c, W, H); c.fill();
+  HERO.limbs.forEach((l,i) => { c.lineWidth = W*(i<2 ? .075 : .085); c.beginPath(); c.moveTo(l[0][0]*W,l[0][1]*H); l.slice(1).forEach(p=>c.lineTo(p[0]*W,p[1]*H)); c.stroke(); });
+  c.strokeStyle = "rgba(255,190,120,.55)"; c.lineWidth = 2; heroPath(c, W, H); c.stroke();
+  c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(0, 0, W, H*.1);
+  c.fillStyle = "#fff"; c.textAlign = "center"; c.font = `600 ${Math.round(W*.05)}px Oswald, Impact, sans-serif`;
+  c.fillText("STAND-IN FOR THE FINISHED PICTURE", W/2, H*.066);
+}
+
+/* soft puff sprites in three temperatures */
+function sprite(r,g,b) {
+  const s = document.createElement("canvas"); s.width = s.height = 64;
+  const c = s.getContext("2d"), gr = c.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(.45, `rgba(${r},${g},${b},.35)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  c.fillStyle = gr; c.fillRect(0,0,64,64); return s;
+}
+const SP = [sprite(190,195,210), sprite(255,107,53), sprite(255,214,160)];
+function puff(x, y, d, a, heat) {       // heat 0 smoke → 1 ember → 2 white-hot
+  if (a <= 0.003) return;
+  const i = Math.min(1, Math.floor(heat)), f = clamp(heat - i);
+  ctx.globalAlpha = a*(1-f); ctx.drawImage(SP[i], x-d/2, y-d/2, d, d);
+  if (f > 0.02) { ctx.globalAlpha = a*f; ctx.drawImage(SP[i+1], x-d/2, y-d/2, d, d); }
+}
+function drawTarget(alpha) { if (alpha <= 0) return; ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = clamp(alpha); ctx.drawImage(target, 0, 0, W, H); }
+function flash(r) { // the beat between smoke and picture
+  const k = Math.sin(clamp(r/0.45)*Math.PI);
+  if (k <= 0) return;
+  ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = k*.6;
+  const g = ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,H*.75);
+  g.addColorStop(0,"rgba(255,235,200,1)"); g.addColorStop(.5,"rgba(255,107,53,.5)"); g.addColorStop(1,"rgba(255,107,53,0)");
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+}
+
+/* cheap value noise */
+const PERM = new Uint8Array(512); { let s = 7; for (let i=0;i<256;i++){ s = (s*1103515245+12345)&0x7fffffff; PERM[i]=PERM[i+256]=(s>>16)&255; } }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x-xi, yf = y-yi, X = xi&255, Y = yi&255;
+  const u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf);
+  const a = PERM[PERM[X]+Y], b = PERM[PERM[X+1]+Y], c = PERM[PERM[X]+Y+1], d = PERM[PERM[X+1]+Y+1];
+  return (a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v) / 255;
+}
+
+/* ── 1 · Vortex ── */
+let V = [];
+function initVortex() {
+  V = []; const n = 760;
+  for (let i=0;i<n;i++) V.push({ hx:Math.random(), hy:Math.random(), a:Math.random()*6.283, r:.35+Math.random()*.75,
+    w:(.25+Math.random()*.5)*(Math.random()<.5?1:.8), s:Math.random(), z:.6+Math.random()*.8 });
+}
+function drawVortex(c, r, t) {
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.fillStyle = "#0a0a0a"; ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation = "lighter";
+  const fade = 1 - smooth(r/0.6), M = Math.max(W,H);
+  for (const p of V) {
+    const k = smooth((c - .38 - p.s*.3)/.32), k2 = k*k;
+    const ang = p.a + t*p.w*(.35 + c*2.2), rad = p.r*M*(1 - .68*smooth(c));
+    const ox = W/2 + Math.cos(ang)*rad*.8, oy = H/2 + Math.sin(ang)*rad;
+    const x = lerp(ox, p.hx*W, k2), y = lerp(oy, p.hy*H, k2);
+    puff(x, y, lerp(95,58,k)*p.z*(W/400), lerp(.04,.075,k)*fade, c*.9 + k*.75);
+  }
+  flash(r); drawTarget(smooth((r-.25)/.6));
+}
+
+/* ── 2 · Mist ── */
+const BW = 72, BH = 90, mist = document.createElement("canvas"); mist.width = BW; mist.height = BH;
+const mctx = mist.getContext("2d"), mimg = mctx.createImageData(BW, BH);
+let tpix = null;
+function initMist() { const c = document.createElement("canvas"); c.width = BW; c.height = BH; const x = c.getContext("2d"); x.drawImage(target,0,0,BW,BH); tpix = x.getImageData(0,0,BW,BH).data; }
+function drawMist(c, r, t) {
+  const d = mimg.data, soft = lerp(.8,.35,smooth(c)), reach = lerp(1.3,1.12,smooth(c)), gain = lerp(.6,.95,c), heat = smooth((c-.25)/.6);
+  for (let y=0, i=0; y<BH; y++) for (let x=0; x<BW; x++, i+=4) {
+    const nx = x/BW, ny = y/BH;
+    const wx = vnoise(nx*2.2 + t*.05, ny*2.2 - t*.04), wy = vnoise(nx*2.2 - t*.03 + 9, ny*2.2 + t*.05 + 4);
+    const qx = nx*3.2 + wx*1.6, qy = ny*4 + wy*1.6 - t*.07;
+    const n = vnoise(qx,qy)*.55 + vnoise(qx*2.1+t*.09, qy*2.1)*.3 + vnoise(qx*4.3, qy*4.3-t*.12)*.15;
+    const e = Math.max(Math.abs(nx-.5), Math.abs(ny-.5))*2;                    // 0 centre → 1 frame edge
+    const mask = 1 - smooth((e - (reach - soft)) / soft);
+    let den = clamp(Math.pow(n, lerp(1.7,1.0,c)) * gain * mask * lerp(1.5,1.0,c) * lerp(1, 1.35 - e*.7, c));
+    // continuous ramp: cool smoke, or (as it heats) ember red → orange → pale gold at the densest cores
+    const m1 = clamp(den/.6), m2 = clamp((den-.6)/.4);
+    const hr = lerp(lerp(0,255,m1),255,m2), hg = lerp(lerp(0,107,m1*m1),225,m2*m2), hb = lerp(lerp(0,53,m1*m1),170,m2*m2*m2);
+    let R = lerp(175*den, hr, heat), G = lerp(180*den, hg, heat), B = lerp(195*den, hb, heat);
+    if (r > 0) { const a = smooth((r*1.5 - n*.9) / .3); R = lerp(R, tpix[i], a); G = lerp(G, tpix[i+1], a); B = lerp(B, tpix[i+2], a); }
+    d[i] = R; d[i+1] = G; d[i+2] = B; d[i+3] = 255;
+  }
+  mctx.putImageData(mimg, 0, 0);
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(mist, 0, 0, W, H);
+  drawTarget(smooth((r-.45)/.5));
+}
+
+/* ── 3 · Smoke sketch ── */
+let K = [], stickPts = [], heroPts = [];
+function along(pts, n, jit) { // n points spread along a polyline
+  const seg = [], out = []; let L = 0;
+  for (let i=1;i<pts.length;i++){ const l = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); seg.push(l); L += l; }
+  for (let k=0;k<n;k++){ let d = Math.random()*L, i = 0; while (d > seg[i] && i < seg.length-1) { d -= seg[i]; i++; }
+    const f = d/seg[i]; out.push([lerp(pts[i][0],pts[i+1][0],f)+(Math.random()-.5)*jit, lerp(pts[i][1],pts[i+1][1],f)+(Math.random()-.5)*jit]); }
+  return out;
+}
+function ring(h, n, jit) { const o = []; for (let k=0;k<n;k++){ const a = Math.random()*6.283; o.push([h[0]+Math.cos(a)*h[2]+(Math.random()-.5)*jit, h[1]+Math.sin(a)*h[2]*.8+(Math.random()-.5)*jit]); } return o; }
+function initSketch() {
+  const n = 460;
+  stickPts = ring(STICK.head, 70, .008); STICK.limbs.forEach(l => stickPts.push(...along(l, 78, .008)));
+  heroPts = ring(HERO.head, 60, .03); heroPts.push(...along([...HERO.torso, HERO.torso[0]], 130, .03));
+  for (let k=0;k<70;k++){ const u = Math.random(), v = Math.random(); heroPts.push([lerp(lerp(.29,.71,u), lerp(.415,.585,u), v), lerp(.36,.63,v)]); }
+  HERO.limbs.forEach(l => heroPts.push(...along(l, 50, .05)));
+  K = []; for (let i=0;i<n;i++) K.push({ x:Math.random()*W, y:Math.random()*H, vx:0, vy:0, s:stickPts[i % stickPts.length], h:heroPts[i % heroPts.length], ph:Math.random()*6.283 });
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.fillStyle = "#0a0a0a"; ctx.fillRect(0,0,W,H);
+}
+function drawSketch(c, r, t, dt) {
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = lerp(.10,.2,c); ctx.fillStyle = "#0a0a0a"; ctx.fillRect(0,0,W,H);
+  const pull = smooth((c-.12)/.25), morph = smooth((c-.5)/.25), glow = smooth((c-.78)/.2), fade = 1 - smooth(r/.6);
+  if (glow > 0) { // light breaking out behind the figure
+    ctx.globalCompositeOperation = "lighter"; ctx.save(); ctx.translate(W/2, H*.5); ctx.rotate(t*.08);
+    ctx.globalAlpha = glow*.022*fade; ctx.fillStyle = "#ff8a3d";
+    for (let i=0;i<14;i++){ ctx.rotate(6.283/14); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-W*.06,-H); ctx.lineTo(W*.06,-H); ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = "lighter";
+  const step = Math.min(2, dt*60);
+  for (const p of K) {
+    const tx = lerp(p.s[0], p.h[0], morph)*W, ty = lerp(p.s[1], p.h[1], morph)*H;
+    const a = vnoise(p.x*.008 + t*.12, p.y*.008 + p.ph)*12.566, wander = lerp(.5,.06,pull);
+    p.vx += (Math.cos(a)*wander + (tx-p.x)*.012*pull)*step; p.vy += (Math.sin(a)*wander - .05*(1-pull) + (ty-p.y)*.012*pull)*step;
+    p.vx *= .9; p.vy *= .9; p.x += p.vx*step; p.y += p.vy*step;
+    if (pull < .05) { if (p.x < -20) p.x = W+20; if (p.x > W+20) p.x = -20; if (p.y < -20) p.y = H+20; if (p.y > H+20) p.y = -20; }
+    puff(p.x, p.y, lerp(30,11,pull)*lerp(1,1.9,morph)*(W/400), lerp(.10,.3,pull)*fade, morph*1.1 + glow*.9);
+  }
+  flash(r); drawTarget(smooth((r-.25)/.6));
+}
+
+
+/* shared: the hero as a solid shape, a mask, fill points and outline strokes */
+function heroSolid(c, w, h) {
+  c.lineCap = "round"; c.lineJoin = "round"; heroPath(c, w, h); c.fill();
+  HERO.limbs.forEach((l,i) => { c.lineWidth = w*(i<2 ? .075 : .085); c.beginPath(); c.moveTo(l[0][0]*w,l[0][1]*h); l.slice(1).forEach(p=>c.lineTo(p[0]*w,p[1]*h)); c.stroke(); });
+}
+const MW = 80, MH = 100; let maskData = null;
+function buildMask() {
+  const m = document.createElement("canvas"); m.width = MW; m.height = MH; const c = m.getContext("2d");
+  c.fillStyle = "#000"; c.fillRect(0,0,MW,MH); c.fillStyle = c.strokeStyle = "#fff"; heroSolid(c, MW, MH);
+  maskData = c.getImageData(0,0,MW,MH).data;
+}
+const inside = (u,v) => { const x = Math.floor(u*MW), y = Math.floor(v*MH); return x>=0 && y>=0 && x<MW && y<MH && maskData[(y*MW+x)*4] > 127; };
+function heroFill(n) { const o = []; while (o.length < n) { const u = Math.random(), v = Math.random(); if (inside(u,v)) o.push([u,v]); } return o; }
+function heroStrokes() {
+  const hd = []; for (let i=0;i<=18;i++){ const a = i/18*6.283; hd.push([HERO.head[0]+Math.cos(a)*HERO.head[2], HERO.head[1]+Math.sin(a)*HERO.head[2]*.8]); }
+  return [hd, [...HERO.torso, HERO.torso[0]], ...HERO.limbs];
+}
+function clear(col) { ctx.shadowBlur = 0; ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.fillRect(0,0,W,H); }
+function heroGlow(a) { if (a <= 0) return; ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = a; ctx.fillStyle = ctx.strokeStyle = "#ff6b35"; heroSolid(ctx, W, H); }
+
+/* ── 4 · Constellation ── */
+let CS = { stars:[], nodes:[], edges:[] };
+function initConst() {
+  const stars = []; for (let i=0;i<150;i++) stars.push({ x:Math.random(), y:Math.random(), p:Math.random()*6.283, z:.4+Math.random() });
+  const nodes = [], edges = [];
+  heroStrokes().forEach((st, si) => {
+    const pts = si === 0 ? st.filter((_,i) => i%3 === 0 && i < 18) : st.slice(0, si === 1 ? -1 : undefined);
+    let first = -1, prev = -1;
+    pts.forEach(p => { const idx = nodes.length; nodes.push({ hx:p[0], hy:p[1], sx:Math.random(), sy:Math.random(), p:Math.random()*6.283 });
+      if (first < 0) first = idx; if (prev >= 0) edges.push([prev, idx]); prev = idx; });
+    if (si < 2) edges.push([prev, first]);
+  });
+  CS = { stars, nodes, edges };
+}
+function drawConst(c, r, t) {
+  clear("#080a14");
+  ctx.globalCompositeOperation = "lighter";
+  const fade = 1 - smooth(r/.6), k = W/400, gather = smooth((c-.04)/.36);
+  for (const s of CS.stars) puff(s.x*W, s.y*H, 7*s.z*k+3, (.22+.4*(.5+.5*Math.sin(t*1.7*s.z+s.p)))*lerp(1,.5,c)*fade, 0);
+  const pos = CS.nodes.map(n => [lerp(n.sx,n.hx,gather)*W + Math.sin(t*.6+n.p)*14*(1-gather), lerp(n.sy,n.hy,gather)*H + Math.cos(t*.5+n.p)*14*(1-gather)]);
+  const prog = clamp((c-.36)/.42)*CS.edges.length;
+  ctx.strokeStyle = "rgba(255,226,185,.95)"; ctx.lineWidth = 1.6*k; ctx.lineCap = "round"; ctx.shadowColor = "#ff6b35"; ctx.shadowBlur = 12;
+  CS.edges.forEach((e, j) => { const f = clamp(prog - j); if (f <= 0) return; const A = pos[e[0]], B = pos[e[1]];
+    ctx.globalAlpha = .85*fade; ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(lerp(A[0],B[0],f), lerp(A[1],B[1],f)); ctx.stroke(); });
+  ctx.shadowBlur = 0;
+  CS.nodes.forEach((n,i) => puff(pos[i][0], pos[i][1], lerp(14,24,gather)*k, lerp(.55,1,gather)*(.8+.2*Math.sin(t*2+n.p))*fade, 2));
+  heroGlow(smooth((c-.8)/.2)*.4*fade);
+  flash(r); drawTarget(smooth((r-.25)/.6));
+}
+
+/* ── 5 · Shards ── */
+let SH = [];
+function initShards() {
+  SH = []; const nx = 8, ny = 10, P = [];
+  for (let j=0;j<=ny;j++){ P.push([]); for (let i=0;i<=nx;i++){ const e = i===0||i===nx, f = j===0||j===ny;
+    P[j].push([(i+(e?0:(Math.random()-.5)*.62))/nx, (j+(f?0:(Math.random()-.5)*.62))/ny]); } }
+  for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) {
+    const a = P[j][i], b = P[j][i+1], d = P[j+1][i], e = P[j+1][i+1];
+    for (const v of (Math.random()<.5 ? [[a,b,e],[a,e,d]] : [[a,b,d],[b,e,d]])) {
+      const cx = (v[0][0]+v[1][0]+v[2][0])/3, cy = (v[0][1]+v[1][1]+v[2][1])/3, hero = inside(cx,cy), dist = Math.hypot(cx-.5,(cy-.55)*1.25);
+      const col = hero ? `hsl(${8+Math.random()*10},45%,${6+Math.random()*6}%)` : `hsl(${14+Math.random()*18},${90}%,${Math.max(7, 62-dist*78+Math.random()*9)}%)`;
+      const ang = Math.atan2(cy-.5,cx-.5) + (Math.random()-.5)*1.6, far = .12+Math.random()*.5;
+      SH.push({ v, cx, cy, col, ox:cx+Math.cos(ang)*far, oy:cy+Math.sin(ang)*far, rot:(Math.random()-.5)*8, sp:(Math.random()-.5)*1.4, s:clamp(dist/.75)*.5+Math.random()*.2, ph:Math.random()*6.283 });
+    }
+  }
+}
+function drawShards(c, r, t) {
+  clear("#0a0a0a");
+  const fade = 1 - smooth((r-.2)/.5);
+  for (let pass=0; pass<2; pass++) for (const q of SH) {
+    const k = smooth((c - q.s*.78)/.28); if ((k >= 1) !== (pass === 0)) continue;
+    const e = 1 - Math.pow(1-k, 3), x = lerp(q.ox + Math.sin(t*.5+q.ph)*.025, q.cx, e)*W, y = lerp(q.oy + Math.cos(t*.4+q.ph)*.025, q.cy, e)*H, sc = lerp(.6,1,e);
+    ctx.save(); ctx.translate(x,y); ctx.rotate((q.rot + t*q.sp)*(1-e)); ctx.scale(sc,sc);
+    ctx.globalAlpha = lerp(.5,1,e)*fade; ctx.beginPath(); q.v.forEach((p,i) => ctx[i?"lineTo":"moveTo"]((p[0]-q.cx)*W, (p[1]-q.cy)*H)); ctx.closePath();
+    ctx.fillStyle = q.col; ctx.fill(); ctx.strokeStyle = k < 1 ? "rgba(255,200,150,.35)" : "rgba(0,0,0,.35)"; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+  }
+  flash(r); drawTarget(smooth((r-.25)/.6));
+}
+
+/* ── 6 · Neon sign ── */
+let NE = [];
+function initNeon() {
+  const m = .06, st = heroStrokes(), th = [.66, .32, .44, .54, .10, .21];
+  NE = st.map((pts,i) => ({ pts, col:"#ff6b35", th:th[i] }));
+  NE.push({ pts:[[m,m*.8],[1-m,m*.8],[1-m,1-m*.8],[m,1-m*.8],[m,m*.8]], col:"#ffd9a0", th:.8 });
+}
+function drawNeon(c, r, t) {
+  clear("#0b0a0c");
+  const fade = 1 - smooth(r/.6), k = W/400; let lit = 0;
+  const state = NE.map((n,j) => { const d = c - n.th; if (d < 0) return 0;
+    const on = d > .07 ? 1 : (vnoise(t*14 + j*13.7, j*3.1) > lerp(.62,.28,d/.07) ? 1 : 0); lit += on; return on * (.9 + .1*Math.sin(t*40+j)); });
+  ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .16*(lit/NE.length)*fade;
+  const g = ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,H*.7); g.addColorStop(0,"#ff6b35"); g.addColorStop(1,"rgba(255,107,53,0)"); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  NE.forEach((n,j) => {
+    const path = () => { ctx.beginPath(); n.pts.forEach((p,i) => ctx[i?"lineTo":"moveTo"](p[0]*W, p[1]*H)); ctx.stroke(); };
+    if (!state[j]) { ctx.globalCompositeOperation = "source-over"; ctx.shadowBlur = 0; ctx.globalAlpha = fade; ctx.strokeStyle = "rgba(255,255,255,.09)"; ctx.lineWidth = 4*k; path(); return; }
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = state[j]*fade;
+    ctx.shadowColor = n.col; ctx.shadowBlur = 30; ctx.strokeStyle = n.col; ctx.lineWidth = 6*k; path();
+    ctx.shadowBlur = 8; ctx.strokeStyle = "#fff3e0"; ctx.lineWidth = 2*k; path();
+  });
+  ctx.shadowBlur = 0;
+  flash(r); drawTarget(smooth((r-.25)/.6));
+}
+
+/* ── 7 · Tuning in ── */
+let tmask = null, seed = 1;
+const rnd = () => { seed = (seed*1664525 + 1013904223) >>> 0; return seed/4294967296; };
+function initTune() { tmask = new Uint8Array(BW*BH); for (let y=0;y<BH;y++) for (let x=0;x<BW;x++) tmask[y*BW+x] = inside((x+.5)/BW,(y+.5)/BH) ? 1 : 0; }
+function drawTune(c, r, t) {
+  const d = mimg.data, a = Math.pow(smooth((c-.05)/.85), 1.4), sat = smooth((c-.45)/.4), roll = (1 - smooth(c/.5))*t*.3, tear = (1-c)*(1-c)*.28;
+  const gy = vnoise(t*1.3, 5) < .4*(1-c) ? Math.floor(vnoise(t*3, 9)*BH) : -99, rr = smooth(r/.6);
+  for (let y=0, i=0; y<BH; y++) {
+    const shift = tear*(vnoise(y*.12, t*2.2)-.5)*2 + (Math.abs(y-gy) < 4 ? .22 : 0);
+    for (let x=0; x<BW; x++, i+=4) {
+      let u = (x+.5)/BW + shift; u -= Math.floor(u); let v = (y+.5)/BH + roll; v -= Math.floor(v);
+      const dist = Math.hypot(u-.5, (v-.6)*1.25), g = clamp(1.15 - dist*1.5);
+      let R, G, B; if (tmask[Math.floor(v*BH)*BW + Math.floor(u*BW)]) { R = 22; G = 10; B = 12; } else { R = 255*g; G = (70+120*g)*g; B = (30+70*g)*g; }
+      const lum = R*.5 + G*.4 + B*.1; R = lerp(lum,R,sat); G = lerp(lum,G,sat); B = lerp(lum,B,sat);
+      const n = rnd()*230*lerp(.8,.3,c);
+      R = lerp(n,R,a); G = lerp(n,G,a); B = lerp(n,B,a);
+      if (rr > 0) { R = lerp(R,tpix[i],rr); G = lerp(G,tpix[i+1],rr); B = lerp(B,tpix[i+2],rr); }
+      d[i] = R; d[i+1] = G; d[i+2] = B; d[i+3] = 255;
+    }
+  }
+  mctx.putImageData(mimg, 0, 0);
+  ctx.shadowBlur = 0; ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false; ctx.drawImage(mist, 0, 0, W, H); ctx.imageSmoothingEnabled = true;
+  ctx.globalAlpha = .22*(1-rr); ctx.fillStyle = "#000"; for (let y=0; y<H; y+=4) ctx.fillRect(0, y, W, 1.5);
+  drawTarget(smooth((r-.3)/.6));
+}
+
+/* ── 8 · Gold dust ── */
+let GD = [];
+function initDust() {
+  const pts = heroFill(1000).sort((a,b) => b[1]-a[1]);
+  GD = pts.map((p,i) => ({ x:p[0], y:p[1], th:(i/pts.length)*.8 + Math.random()*.03, sx:(Math.random()-.5)*.5, top:-.05-Math.random()*.25, ph:Math.random()*6.283 }));
+}
+function drawDust(c, r, t) {
+  clear("#0b0908");
+  ctx.globalCompositeOperation = "lighter";
+  const fade = 1 - smooth(r/.6), k = W/400;
+  for (let i=0;i<70;i++) puff(vnoise(i*3.1, t*.06)*W*1.2 - W*.1, vnoise(t*.05, i*5.7)*H*1.2 - H*.1, 6*k, lerp(.35,.08,c)*(.5+.5*Math.sin(t+i))*fade, 2);
+  for (const p of GD) {
+    const f = clamp((c - p.th)/.1); if (f <= 0) continue;
+    const landed = f >= 1, x = (p.x + p.sx*(1-f)*(1-f) + Math.sin(t*3+p.ph)*.012*(1-f))*W, y = lerp(p.top, p.y, f*f)*H;
+    puff(x, y, (landed ? 10 : 7)*k, (landed ? .42+.16*Math.sin(t*2+p.ph) : .75)*fade, landed ? 1.55+.4*Math.sin(t*1.3+p.ph) : 2);
+  }
+  heroGlow(smooth((c-.85)/.15)*.3*fade);
+  flash(r); drawTarget(smooth((r-.25)/.6));
+}
+
+function initAll() { buildMask(); [initVortex, initMist, initSketch, initConst, initShards, initNeon, initTune, initDust][S.anim](); if (S.anim === 6) initMist(); }
+
+/* ───── the simulated render ───── */
+let t0 = performance.now(), last = t0, doneAt = null, shown = "";
+function restart() { t0 = performance.now(); last = t0; doneAt = null; initAll(); }
+function say(text, done) {
+  if (text === shown) return; shown = text;
+  const el = $("phrase"); el.style.opacity = 0;
+  setTimeout(() => { el.textContent = text; el.classList.toggle("done", !!done); el.style.opacity = 1; }, 180);
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - last)/1000); last = now;
+  const t = (now - t0)/1000, total = S.typ*S.fac, queuedFor = Math.min(3, S.typ*.08);
+  const status = t < queuedFor ? "queued" : t < total ? "drawing" : "done";
+  if (status === "done" && doneAt === null) doneAt = now;
+  const since = doneAt === null ? 0 : (now - doneAt)/1000;
+  const held = barAt(Math.min(t, total), S.typ, S.typ*1.6);
+  const bar = doneAt === null ? held : lerp(held, 1, smooth(since/.6));
+  const r = doneAt === null ? 0 : clamp((since - .3)/1.6);
+
+  $("fill").style.width = (bar*100).toFixed(2) + "%";
+  $("t0").className = status === "queued" ? "cur" : "ok";
+  $("t1").className = status === "drawing" ? "cur" : status === "done" ? "ok" : "";
+  $("t2").className = status === "done" ? "cur" : "";
+  const list = SETS[S.set](WORDS[S.who]);
+  if (status === "done") say("Overhype complete!", true);
+  else if (status === "queued") say(QUEUED + "…");
+  else if (t > S.typ*1.25) say(OVERRUN[Math.floor((t - S.typ*1.25)/6) % OVERRUN.length] + "…");
+  else { let i = 0; while (i < CUTS.length-1 && bar >= CUTS[i+1]) i++; say(list[i] + "…"); }
+  $("foot").textContent = status === "done" ? "" : t > S.typ*1.6
+    ? "Taking longer than usual — it'll keep going. You can leave; it will be in your Library." : "";
+
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const c = clamp(bar/.97);
+  [drawVortex, drawMist, drawSketch, drawConst, drawShards, drawNeon, drawTune, drawDust][S.anim](c, r, t, dt);
+  requestAnimationFrame(frame);
+}
+
+/* ───── controls ───── */
+function paint() {
+  document.querySelectorAll("button[data-g]").forEach(b => b.setAttribute("aria-pressed", String(S[b.dataset.g]) === b.dataset.v));
+  $("estimate").textContent = `Usually takes ${roundTypical(S.typ)}.`;
+  $("what").textContent = WHAT[S.anim];
+}
+document.querySelectorAll("button[data-g]").forEach(b => b.addEventListener("click", () => {
+  const g = b.dataset.g; S[g] = (g === "who") ? b.dataset.v : Number(b.dataset.v); paint(); restart();
+}));
+$("replay").addEventListener("click", restart);
+$("surprise").addEventListener("click", () => { S.anim = Math.floor(Math.random()*8); S.set = Math.floor(Math.random()*SETS.length); paint(); restart(); });
+window.addEventListener("resize", () => { size(); });
+window.demo = { S, paint, restart, jump: s => { t0 -= s*1000; } };
+paint(); size(); requestAnimationFrame(frame);
+(document.fonts && document.fonts.ready || Promise.resolve()).then(() => buildTarget());
+})();
+</script>
+</body>
+</html>
