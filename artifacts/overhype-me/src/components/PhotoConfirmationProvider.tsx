@@ -2,18 +2,8 @@
  * @purpose The photo confirmation the member gives before a photo is uploaded or a stored one is first reused (launch Phase 14, increment 5): installs the confirming `fetch` (lib/photoConfirmationFetch.ts) for the whole app, and shows the one dialog it asks through — the wording the server serves at GET /api/photo-confirmation, a link to the Privacy page, and an explicit Confirm.
  * @subsystem accounts-auth
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/Button";
 import { withPhotoConfirmation, type PhotoConfirmationKind } from "@/lib/photoConfirmationFetch";
 
 interface Wording {
@@ -26,6 +16,8 @@ interface OpenAsk {
   kind: PhotoConfirmationKind;
   resolve: (version: string | null) => void;
 }
+
+const PhotoConfirmationDialog = lazy(() => import("./PhotoConfirmationDialog"));
 
 const TITLES: Record<PhotoConfirmationKind, string> = {
   photo: "Confirm your photo",
@@ -92,45 +84,23 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
   return (
     <>
       {children}
-      {/* Mounted only while a question is open: an always-mounted dialog here,
-          above every page, set off React's "state update on a component that
-          hasn't mounted yet" warning on pages that open dialogs of their own. */}
+      {/* Loaded and mounted only while a question is open. Kept out of the
+          app's first bundle: loading the dialog and button modules with every
+          page set off React's "state update on a component that hasn't mounted
+          yet" warning on the admin moderation screen on a cold load (measured
+          with the route-load smoke suite). */}
       {ask ? (
-      <Dialog open onOpenChange={(open) => { if (!open) finish(null); }}>
-        <DialogContent className="z-[70]" data-testid="photo-confirmation">
-          <DialogHeader>
-            <DialogTitle>{TITLES[ask.kind]}</DialogTitle>
-            <DialogDescription asChild>
-              <div className="space-y-3 text-sm text-muted-foreground">
-                {text ? <p data-testid="photo-confirmation-text">{text}</p> : null}
-                {!text && !failed ? <p>Loading…</p> : null}
-                {failed ? <p role="alert">The confirmation could not be loaded. Check your connection and try again.</p> : null}
-                <p>
-                  <Link href="/privacy" className="underline" onClick={() => finish(null)}>
-                    Read the Privacy Policy
-                  </Link>
-                </p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => finish(null)} data-testid="photo-confirmation-cancel">
-              Cancel
-            </Button>
-            {failed ? (
-              <Button onClick={() => void loadWording()} data-testid="photo-confirmation-retry">Try again</Button>
-            ) : (
-              <Button
-                disabled={!wording}
-                onClick={() => wording && finish(wording.version)}
-                data-testid="photo-confirmation-confirm"
-              >
-                Confirm
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <Suspense fallback={null}>
+          <PhotoConfirmationDialog
+            title={TITLES[ask.kind]}
+            text={text}
+            failed={failed}
+            ready={!!wording}
+            onCancel={() => finish(null)}
+            onRetry={() => void loadWording()}
+            onConfirm={() => wording && finish(wording.version)}
+          />
+        </Suspense>
       ) : null}
     </>
   );
