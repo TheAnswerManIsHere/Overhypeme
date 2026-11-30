@@ -25,6 +25,16 @@
  * enforced in a later, separate change, once a measured window of real
  * traffic has reported clean (the plan's increment 3f).
  *
+ * Caching (Issue #596, Phase One): a file under /assets/ whose name carries
+ * Vite's content hash (`index-WhbB9sA6.js`) is cached by the browser for a
+ * year as immutable — its name changes whenever its bytes do. Everything else,
+ * index.html above all, stays `private` with no lifetime, so a new build is
+ * picked up on the next page load. Google's front end rewrites `public` to
+ * `private` on the way out, which keeps shared caches away but does not stop
+ * a browser honouring max-age and immutable (measured 2026-08-29). These
+ * files carry no X-Origin-Cache-Control: edge-caching them is #596's
+ * deferred Phase Three, so the worker treats them as private.
+ *
  * Node built-ins only, and no build step: the published run command starts
  * it directly, so it depends on nothing the API's build produces. The
  * workspace preview is unchanged: development still runs Vite.
@@ -70,6 +80,17 @@ const REPLIT_HOST = /\.replit\.app$/;
 /** The explanation page Cloudflare's country rule sends a refused visitor to; a script-free file in the build. Same path as the API's lib/geography.ts. */
 const EXPLANATION_PATH = "/unavailable";
 const EXPLANATION_FILE = "/unavailable.html";
+
+/** Cache-Control for a content-hashed build file; matches CACHE.STATIC_IMMUTABLE in the API's lib/cacheHeaders.ts. */
+export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+
+/** A Vite build file: under /assets/, named `<name>-<8-character hash>.<ext>`. */
+const HASHED_ASSET = /^\/assets\/(?:[^/]+\/)*[^/]+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$/;
+
+/** True when the path names a content-hashed build file, safe to cache forever. */
+export function isHashedAsset(urlPath) {
+  return HASHED_ASSET.test(urlPath);
+}
 
 /** Paths whose missing files answer 404 rather than the app's page. */
 const FILE_ONLY_PREFIXES = ["/assets/", "/fonts/"];
@@ -181,13 +202,13 @@ function fileAt(root, urlPath) {
   }
 }
 
-function send(req, res, { file, stat }, base, denyFraming) {
+function send(req, res, { file, stat }, base, denyFraming, cacheControl = "private") {
   const contentType = CONTENT_TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream";
   const headers = {
     ...base,
     "content-type": contentType,
     "content-length": stat.size,
-    "cache-control": "private",
+    "cache-control": cacheControl,
     "last-modified": stat.mtime.toUTCString(),
   };
   if (contentType.startsWith("text/html")) {
@@ -242,7 +263,7 @@ export function createHandler(root, options = {}) {
       if (page) return send(req, res, page, base, denyFraming);
     }
     const hit = urlPath.endsWith("/") ? null : fileAt(absoluteRoot, urlPath);
-    if (hit) return send(req, res, hit, base, denyFraming);
+    if (hit) return send(req, res, hit, base, denyFraming, isHashedAsset(urlPath) ? IMMUTABLE_CACHE : "private");
     if (FILE_ONLY_PREFIXES.some((p) => urlPath.startsWith(p))) {
       res.writeHead(404, { ...base, "content-type": "text/plain; charset=utf-8", "cache-control": "private" });
       return res.end("Not found");

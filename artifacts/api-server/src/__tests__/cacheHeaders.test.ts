@@ -8,6 +8,7 @@ import {
   setPublicCache,
   checkConditional,
   setPublicCors,
+  ORIGIN_CACHE_INTENT_HEADER,
 } from "../lib/cacheHeaders.js";
 
 interface MockRes {
@@ -15,6 +16,7 @@ interface MockRes {
   statusCode: number;
   ended: boolean;
   setHeader(key: string, value: string): void;
+  removeHeader(key: string): void;
   status(code: number): MockRes;
   end(): MockRes;
 }
@@ -26,6 +28,9 @@ function makeRes(): MockRes {
     ended: false,
     setHeader(key, value) {
       this.headers[key] = value;
+    },
+    removeHeader(key) {
+      delete this.headers[key];
     },
     status(code) {
       this.statusCode = code;
@@ -94,6 +99,44 @@ describe("setPublicCache", () => {
     assert.equal(res.headers["Cache-Control"], CACHE.MEME_IMAGE);
     assert.equal(res.headers["ETag"], '"abc123"');
   });
+});
+
+describe("the origin cache-intent header (Issue #596, Phase One)", () => {
+  it("can only be declared for a public policy (a compile-time check)", () => {
+    const res = makeRes();
+    // @ts-expect-error a private policy is not a PublicCachePolicy
+    setPublicCache(res as unknown as Response, CACHE.PRIVATE_OBJECT);
+    // @ts-expect-error nor is no-store
+    setPublicCache(res as unknown as Response, CACHE.NO_STORE);
+  });
+
+  it("is named X-Origin-Cache-Control", () => {
+    assert.equal(ORIGIN_CACHE_INTENT_HEADER, "X-Origin-Cache-Control");
+  });
+
+  it("carries the true public policy for every public constant", () => {
+    for (const policy of [CACHE.MEME_IMAGE, CACHE.PUBLIC_OBJECT, CACHE.OG_SHELL, CACHE.STATIC_IMMUTABLE]) {
+      const res = makeRes();
+      setPublicCache(res as unknown as Response, policy);
+      assert.equal(res.headers[ORIGIN_CACHE_INTENT_HEADER], policy);
+    }
+  });
+
+  it("is withdrawn when a response is later marked no-store", () => {
+    const res = makeRes();
+    setPublicCache(res as unknown as Response, CACHE.OG_SHELL);
+    setNoStore(res as unknown as Response);
+    assert.equal(res.headers["Cache-Control"], "no-store");
+    assert.equal(res.headers[ORIGIN_CACHE_INTENT_HEADER], undefined);
+  });
+
+  it("is withdrawn by the noStore middleware too", () => {
+    const res = makeRes();
+    setPublicCache(res as unknown as Response, CACHE.MEME_IMAGE);
+    noStore({} as Request, res as unknown as Response, () => {});
+    assert.equal(res.headers[ORIGIN_CACHE_INTENT_HEADER], undefined);
+  });
+
 });
 
 describe("checkConditional", () => {

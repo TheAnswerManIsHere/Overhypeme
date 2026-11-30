@@ -16,20 +16,46 @@ export const CACHE = {
   //   s-maxage=86400 → Cloudflare/CDN cache 24h
   MEME_IMAGE: "public, max-age=3600, s-maxage=86400",
   PUBLIC_OBJECT: "public, max-age=3600, s-maxage=86400",
+  // Open Graph shells for crawlers (routes/og.ts): deterministic per slug at a
+  // given moment, so an hour everywhere.
+  OG_SHELL: "public, max-age=3600, s-maxage=3600",
   PRIVATE_OBJECT: "private, max-age=3600",
 } as const;
 
+/**
+ * The origin's true caching intent, copied beside Cache-Control (Issue #596,
+ * Phase One). Google's front end rewrites a `public` Cache-Control to
+ * `private` on every response but passes custom headers untouched (measured
+ * 2026-08-29, re-measured 2026-11-30), so the Cloudflare worker cannot tell a
+ * public response from a private one by Cache-Control alone. This header
+ * says which it is. It is set ONLY by setPublicCache and removed by
+ * setNoStore; its absence means private. Inert until the worker reads it
+ * (Phase Two).
+ */
+export const ORIGIN_CACHE_INTENT_HEADER = "X-Origin-Cache-Control";
+
 export function noStore(_req: Request, res: Response, next: NextFunction): void {
-  res.setHeader("Cache-Control", CACHE.NO_STORE);
+  setNoStore(res);
   next();
 }
 
+/** Marks a response uncacheable, withdrawing any public intent an earlier setPublicCache declared. */
 export function setNoStore(res: Response): void {
   res.setHeader("Cache-Control", CACHE.NO_STORE);
+  res.removeHeader(ORIGIN_CACHE_INTENT_HEADER);
 }
 
-export function setPublicCache(res: Response, cacheControl: string, etagSeed?: string): void {
+/** The CACHE policies that are public; only these may declare public intent. */
+export type PublicCachePolicy = (typeof CACHE)[Exclude<keyof typeof CACHE, "NO_STORE" | "PRIVATE_OBJECT">];
+
+/**
+ * Marks a response publicly cacheable and declares that intent in
+ * ORIGIN_CACHE_INTENT_HEADER. Typed to the public CACHE constants, so a
+ * private or no-store policy cannot be declared public.
+ */
+export function setPublicCache(res: Response, cacheControl: PublicCachePolicy, etagSeed?: string): void {
   res.setHeader("Cache-Control", cacheControl);
+  res.setHeader(ORIGIN_CACHE_INTENT_HEADER, cacheControl);
   if (etagSeed) {
     res.setHeader("ETag", `"${etagSeed}"`);
   }
