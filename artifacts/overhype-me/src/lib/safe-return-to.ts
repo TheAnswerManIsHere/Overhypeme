@@ -50,7 +50,7 @@ export function getSafeReturnTo(value: unknown): string | null {
  * signing in would be a dead end, so a sign-in link from them carries no
  * destination and lands on the home page as before.
  */
-const SIGN_IN_FLOW_ROOTS = ["/login", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"];
+const SIGN_IN_FLOW_ROOTS = ["/login", "/sign-in/connect", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"];
 
 /**
  * The sign-in link that brings you back to `location` afterwards (David, Q6,

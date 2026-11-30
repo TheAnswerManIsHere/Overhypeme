@@ -3,15 +3,18 @@
  * Increment 3b, #795): each provider through the fake sign-in page the
  * production-mode launcher serves when given E2E_FAKE_OAUTH_PORT
  * (artifacts/api-server/src/testing/fakeOAuthIssuer.ts). The server's real
- * callback, account upsert, session and redirect code run; only the provider is
- * fake.
+ * callback, identity resolution, session and redirect code run; only the provider
+ * is fake. Linked sign-in methods (Issue #846): a provider account the site has
+ * not seen stops at "Already have an account?", where "Create a new account"
+ * makes the account and "Sign in and connect it" connects it to an existing one.
  *
- * @purpose Proves in a browser that a Google sign-up the provider vouches for goes straight to the one set-up screen (a reload brings the draft back) and can then act; that one it does not vouch for is refused until the emailed link verifies it, then sets up and acts; that Apple's string-valued claim works the same; and that an unvouched claim matching an existing account is refused with the way back in named.
+ * @purpose Proves in a browser that a Google sign-up the provider vouches for goes, through "Create a new account", to the one set-up screen (a reload brings the draft back) and can then act; that one it does not vouch for is refused until the emailed link verifies it, then sets up and acts; that Apple's string-valued claim works the same; that an unvouched claim from an unseen Google account matching an existing account is refused with the way back in named, while the connected Google account itself still signs in; that a provider account with a different email, connected from Profile, then opens that account; that "Sign in and connect it" works through the other provider, another account of the same provider, and a password; and that "Last used" marks the method of the last successful sign-in only.
  * @subsystem accounts-auth
  */
 import { expect, test, type Page } from "@playwright/test";
 
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
+import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD } from "./helpers/testAccounts";
 
 async function currentUser(page: Page): Promise<Record<string, unknown> | null> {
   const res = await page.request.get("/api/auth/user");
@@ -31,16 +34,22 @@ async function patchPronouns(page: Page, pronouns: string): Promise<{ status: nu
   }, pronouns);
 }
 
+/** Fills the fake provider's page: the email, optionally its permanent account id, and whether it vouches. */
+async function approveOnFakeProvider(page: Page, provider: "Google" | "Apple", email: string, vouched: "yes" | "no", subject?: string): Promise<void> {
+  await expect(page.getByRole("heading", { name: new RegExp(`fake ${provider}`, "i") })).toBeVisible();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  if (subject) await page.getByLabel("Account id (optional)").fill(subject);
+  await page.getByLabel("Provider vouches for the email").selectOption({ label: vouched });
+}
+
 /** Starts a provider sign-in from the login page and approves it on the fake provider's page. */
-async function signInWith(page: Page, provider: "Google" | "Apple", email: string, vouched: "yes" | "no", expectClose = true): Promise<Page> {
+async function signInWith(page: Page, provider: "Google" | "Apple", email: string, vouched: "yes" | "no", expectClose = true, subject?: string): Promise<Page> {
   await page.goto("/login");
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: new RegExp(`continue with ${provider}`, "i") }).click();
   const popup = await popupPromise;
   await popup.waitForLoadState("domcontentloaded");
-  await expect(popup.getByRole("heading", { name: new RegExp(`fake ${provider}`, "i") })).toBeVisible();
-  await popup.getByLabel("Email", { exact: true }).fill(email);
-  await popup.getByLabel("Provider vouches for the email").selectOption({ label: vouched });
+  await approveOnFakeProvider(popup, provider, email, vouched, subject);
   // On success the callback page sends the opener on and closes the popup; a
   // refusal is a redirect, so it lands in the popup itself. The close listener
   // is attached before the click: the callback can close the popup before the
@@ -51,8 +60,29 @@ async function signInWith(page: Page, provider: "Google" | "Apple", email: strin
     // The popup closing under the click is the success being waited for.
     if (!(closed && popup.isClosed())) throw err;
   });
-  if (closed) await closed;
+  if (closed) {
+    await closed;
+    // The callback page sent this window on: wait for it to leave the sign-in page.
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
+    await page.waitForLoadState("load");
+  }
   return popup;
+}
+
+/** A provider account the site has not seen stops at the step; "Create a new account" makes it. */
+async function createAtStep(page: Page): Promise<void> {
+  await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /already have an account\?/i })).toBeVisible();
+  expect(await currentUser(page), "nothing is signed in, or created, before the choice").toBeNull();
+  await page.getByTestId("sign-in-connect-create").click();
+}
+
+/** Signs out through the browser's own cookies, without racing a page that is still navigating. */
+async function signOut(page: Page): Promise<void> {
+  const csrf = (await page.context().cookies()).find((c) => c.name === "csrf_token")?.value;
+  const res = await page.request.post("/api/auth/logout", { headers: csrf ? { "X-CSRF-Token": csrf } : {} });
+  expect(res.ok(), `sign-out (${res.status()})`).toBe(true);
+  await expect.poll(() => currentUser(page)).toBeNull();
 }
 
 async function finishSetUp(page: Page): Promise<void> {
@@ -80,13 +110,16 @@ test.describe.configure({ mode: "serial" });
 
 const run = Date.now();
 const vouchedGoogle = `oauth-google+${run}@example.test`;
+// The vouched Google account's permanent id: the fake provider's default pairs it with the email.
+const vouchedGoogleSubject = `google|${vouchedGoogle}`;
 
 test.beforeAll(() => {
   mailSinkDir(); // fail fast, with the reason, when not given the production-mode stack
 });
 
-test("Google, email vouched for: straight to set-up, then the account acts", async ({ page }) => {
+test("Google, email vouched for: \"Create a new account\", then set-up, then the account acts", async ({ page }) => {
   await signInWith(page, "Google", vouchedGoogle, "yes");
+  await createAtStep(page);
   await page.waitForURL(/\/onboard/, { timeout: 30_000 });
   expect((await currentUser(page))?.["eligibility"]).toBe("unonboarded");
   expect((await patchPronouns(page, "she/her")).code, "nothing writes before set-up").toBe("ONBOARDING_REQUIRED");
@@ -98,6 +131,7 @@ test("Google, email vouched for: straight to set-up, then the account acts", asy
 test("Google, email not vouched for: refused until the emailed link verifies it, then set-up, then acts", async ({ page }) => {
   const email = `oauth-unvouched+${run}@example.test`;
   await signInWith(page, "Google", email, "no");
+  await createAtStep(page);
   await page.waitForURL(/\/check-email/, { timeout: 30_000 });
   expect((await currentUser(page))?.["eligibility"]).toBe("unverified");
   expect((await patchPronouns(page, "she/her")).code).toBe("EMAIL_VERIFICATION_REQUIRED");
@@ -112,16 +146,101 @@ test("Google, email not vouched for: refused until the emailed link verifies it,
 
 test("Apple, email vouched for (Apple's string claim): straight to set-up, then the account acts", async ({ page }) => {
   await signInWith(page, "Apple", `oauth-apple+${run}@example.test`, "yes");
+  await createAtStep(page);
   await page.waitForURL(/\/onboard/, { timeout: 30_000 });
   await finishSetUp(page);
   await expect.poll(async () => (await currentUser(page))?.["eligibility"]).toBe("eligible");
   expect((await patchPronouns(page, "he/him")).status).toBe(200);
 });
 
-test("an unvouched claim on an existing account is refused, naming the way back in", async ({ page }) => {
-  const popup = await signInWith(page, "Google", vouchedGoogle, "no", false);
+test("an unvouched claim from an unseen Google account, matching an existing account, is refused, naming the way back in", async ({ page }) => {
+  const popup = await signInWith(page, "Google", vouchedGoogle, "no", false, `google|someone-else-${run}`);
   // The refusal is a redirect, so it shows in the sign-in window itself.
   await popup.waitForURL(/\/login\?error=unverified_provider_email/, { timeout: 30_000 });
   await expect(popup.getByText(/didn't confirm your email address/i)).toBeVisible();
   expect(await currentUser(page)).toBeNull();
+});
+
+test("the connected Google account itself still signs in when the provider reports its email unverified (C6)", async ({ page }) => {
+  await signInWith(page, "Google", vouchedGoogle, "no", true, vouchedGoogleSubject);
+  await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(vouchedGoogle);
+});
+
+test("\"Last used\" marks the method of the last successful sign-in, and a cancelled attempt changes nothing", async ({ page }) => {
+  await signInWith(page, "Google", vouchedGoogle, "yes");
+  await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(vouchedGoogle);
+  await signOut(page);
+  await page.goto("/login");
+  await expect(page.getByTestId("last-used-google")).toBeVisible();
+  await expect(page.getByTestId("last-used-apple")).toHaveCount(0);
+  // Start an Apple sign-in and close the window without approving.
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /continue with apple/i }).click();
+  await (await popupPromise).close();
+  await page.reload();
+  await expect(page.getByTestId("last-used-google")).toBeVisible();
+});
+
+test("a Google account with a different email, connected from Profile, then opens the account", async ({ page }) => {
+  // The vouched Google account's own account: a fresh sign-in is its proof (it has no password).
+  await signInWith(page, "Google", vouchedGoogle, "yes");
+  await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(vouchedGoogle);
+  await page.goto("/profile");
+  await page.getByTestId("sign-in-connect-apple").click();
+  const hidden = `hidden-${run}@privaterelay.example.test`;
+  await approveOnFakeProvider(page, "Apple", hidden, "yes", `apple|relay-${run}`);
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.waitForURL(/\/profile/, { timeout: 30_000 });
+  await expect(page.getByText(new RegExp(`Connected as ${hidden.replace(/[.+]/g, "\\$&")}`))).toBeVisible({ timeout: 30_000 });
+  await signOut(page);
+  await signInWith(page, "Apple", hidden, "yes", true, `apple|relay-${run}`);
+  await expect.poll(async () => (await currentUser(page))?.["email"], "the same account, not a new one").toBe(vouchedGoogle);
+});
+
+test("\"Sign in and connect it\": an unseen Apple account connects through the account's Google sign-in", async ({ page }) => {
+  await signInWith(page, "Apple", `another-apple-${run}@example.test`, "yes", true, `apple|another-${run}`);
+  await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
+  await page.getByTestId("sign-in-connect-existing").click();
+  await page.getByRole("button", { name: /^sign in with google$/i }).click();
+  await approveOnFakeProvider(page, "Google", vouchedGoogle, "yes", vouchedGoogleSubject);
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByTestId("sign-in-connect-confirm")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("sign-in-connect-confirm-button").click();
+  await page.waitForURL(/\/profile/, { timeout: 30_000 });
+  await signOut(page);
+  await signInWith(page, "Apple", `another-apple-${run}@example.test`, "yes", true, `apple|another-${run}`);
+  await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(vouchedGoogle);
+});
+
+test("\"Sign in and connect it\": an unseen Google account connects through another Google account of the same person", async ({ page }) => {
+  const second = `second-google-${run}@example.test`;
+  await signInWith(page, "Google", second, "yes", true, `google|second-${run}`);
+  await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
+  await page.getByTestId("sign-in-connect-existing").click();
+  await page.getByRole("button", { name: /sign in with another google account/i }).click();
+  await approveOnFakeProvider(page, "Google", vouchedGoogle, "yes", vouchedGoogleSubject);
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByTestId("sign-in-connect-confirm-button").click({ timeout: 30_000 });
+  await page.waitForURL(/\/profile/, { timeout: 30_000 });
+  await signOut(page);
+  await signInWith(page, "Google", second, "yes", true, `google|second-${run}`);
+  await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(vouchedGoogle);
+});
+
+test("\"Sign in and connect it\" with a password: the password sign-in is the proof", async ({ page }) => {
+  const subject = `google|password-path-${run}`;
+  await signInWith(page, "Google", `password-path-${run}@example.test`, "yes", true, subject);
+  await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
+  await page.getByTestId("sign-in-connect-existing").click();
+  const choose = page.getByTestId("sign-in-connect-choose");
+  await choose.getByLabel("Email").fill(FREE_ACCOUNT.email);
+  await choose.getByLabel("Password").fill(TEST_ACCOUNT_PASSWORD);
+  await choose.getByRole("button", { name: /^sign in$/i }).click();
+  await expect(page.getByTestId("sign-in-connect-confirm")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel(/your overhype\.me password/i), "a password sign-in already proved it").toHaveCount(0);
+  await page.getByTestId("sign-in-connect-confirm-button").click();
+  await page.waitForURL(/\/profile/, { timeout: 30_000 });
+  await signOut(page);
+  await signInWith(page, "Google", `password-path-${run}@example.test`, "yes", true, subject);
+  await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(FREE_ACCOUNT.email);
 });

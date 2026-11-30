@@ -126,7 +126,7 @@ describe("loginHrefFrom", () => {
  */
 describe("every sign-in entry point carries the page you were on", () => {
   const SRC = join(__dirname, "..");
-  const FLOW_PAGES = new Set(["pages/ForgotPassword.tsx", "pages/CheckEmail.tsx", "pages/Login.tsx"]);
+  const FLOW_PAGES = new Set(["pages/ForgotPassword.tsx", "pages/CheckEmail.tsx", "pages/Login.tsx", "pages/SignInConnect.tsx"]);
   function sources(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
       const full = join(dir, name);

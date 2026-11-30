@@ -57,6 +57,7 @@ const MemePage = lazy(() => import("@/pages/MemePage"));
 const OverhypePage = lazy(() => import("@/pages/OverhypePage"));
 const Pricing = lazy(() => import("@/pages/Pricing"));
 const Login = lazy(() => import("@/pages/Login"));
+const SignInConnect = lazy(() => import("@/pages/SignInConnect"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const Support = lazy(() => import("@/pages/Support"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
@@ -310,6 +311,7 @@ function Router() {
         <Route path="/o/:slug" component={OverhypePage} />
         <Route path="/pricing" component={Pricing} />
         <Route path="/login" component={Login} />
+        <Route path="/sign-in/connect" component={SignInConnect} />
         <Route path="/forgot-password" component={ForgotPassword} />
         <Route path="/support" component={Support} />
         <Route path="/reset-password" component={ResetPassword} />
