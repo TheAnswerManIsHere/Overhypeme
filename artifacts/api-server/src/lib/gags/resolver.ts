@@ -183,6 +183,15 @@ async function readPublishedGags(factId: number, executor: Executor): Promise<Av
   });
 }
 
+/**
+ * The public address of an offered gag's approved example image. The route
+ * behind it serves an attempt only while `availableGags` offers it, to anyone,
+ * signed in or not (Launch Phase 7, increment 3, "Examples in public").
+ */
+export function exampleImagePath(attemptId: number): string {
+  return `/api/member-pictures/examples/${attemptId}/image`;
+}
+
 export class GagNotAvailableError extends Error {
   constructor(public readonly factId: number, public readonly gagId: number | null) {
     super(gagId == null ? `Fact ${factId} has no available gag.` : `Gag ${gagId} is not available on fact ${factId}.`);

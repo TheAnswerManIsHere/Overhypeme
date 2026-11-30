@@ -481,13 +481,18 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
                   forSomeoneElse={{
                     uploadSlot: (
-                      <FriendPhotoUpload photo={friendPhoto} onUploaded={(p) => { setFriendPhoto(p); if (p) setSomeoneStored(null); }} />
+                      <FriendPhotoUpload
+                        photo={friendPhoto}
+                        // A new upload drops the photo it replaces, and with it that photo's check (#1393).
+                        onUploadStart={() => { setFriendPhoto(null); setSomeoneStored(null); }}
+                        onUploaded={(p) => { setFriendPhoto(p); if (p) setSomeoneStored(null); }}
+                      />
                     ),
                   }}
                 />
               </>
             ) : (
-              <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} />
+              <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground">Checking your photo…</p>}

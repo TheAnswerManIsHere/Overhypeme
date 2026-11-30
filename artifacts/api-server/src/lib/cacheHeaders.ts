@@ -19,6 +19,9 @@ export const CACHE = {
   // Open Graph shells for crawlers (routes/og.ts): deterministic per slug at a
   // given moment, so an hour everywhere.
   OG_SHELL: "public, max-age=3600, s-maxage=3600",
+  // A gag's public example (routes/memberPictures.ts): served only while the
+  // gag is offered, so five minutes bounds how long a withdrawn one lingers.
+  GAG_EXAMPLE: "public, max-age=300, s-maxage=300",
   PRIVATE_OBJECT: "private, max-age=3600",
 } as const;
 

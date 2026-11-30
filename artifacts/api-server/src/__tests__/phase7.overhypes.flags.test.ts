@@ -9,10 +9,12 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import request from "supertest";
 
-import { db, factsTable, factGagsTable, usersTable } from "@workspace/db";
+import { db, factsTable, factGagsTable, factGagExamplesTable, usersTable } from "@workspace/db";
+import { imagePromptAttemptsTable } from "@workspace/db/schema";
+import { giveExampleSet, giveReviewedDescription } from "./helpers/gagExampleSets.js";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import {
   EMPTY_VISUAL_STRATEGY_OVERRIDE, PLACEHOLDER_CORE_SCENE_OVERRIDE, buildPlaceholderFactEnrichment,
@@ -45,7 +47,10 @@ before(async () => {
 });
 after(async () => {
   await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
+  const gagIds = (await db.select({ id: factGagsTable.id }).from(factGagsTable).where(inArray(factGagsTable.factId, factIds))).map((r) => r.id);
+  if (gagIds.length) await db.delete(factGagExamplesTable).where(inArray(factGagExamplesTable.gagId, gagIds));
   await db.delete(factGagsTable).where(inArray(factGagsTable.factId, factIds));
+  await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.factId, factIds));
   await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(usersTable).where(inArray(usersTable.id, userIds));
 });
@@ -61,5 +66,40 @@ describe("the public fact detail says whether the fact can be Overhyped", () => 
     const b = await request(anon).get(`/api/facts/${standIn}`);
     assert.equal(b.body.canOverhype, false);
     assert.equal(a.body.credits, undefined, "no account data on the public detail");
+  });
+});
+
+describe("the public fact detail carries each offered gag's example (Launch Phase 7, increment 3)", () => {
+  it("one entry per offered gag with its male example, default first, to a signed-out reader; none for a draft or removed gag", async () => {
+    const f = await insertLiveFact({ text: `{NAME} juggles ${RUN} ${randomUUID().slice(0, 6)}.`, enrichment: buildPlaceholderFactEnrichment() }, gag("{NAME} juggles comets."));
+    factIds.push(f.id);
+    const first = f.gags[0]!.id;
+    const [second] = await db.insert(factGagsTable).values({ factId: f.id, slot: 2, approvedContent: gag("{NAME} juggles suns.") as never, approvedCarriedOver: true }).returning({ id: factGagsTable.id });
+    // A draft-only gag: new content waiting for its first approval, with draft examples.
+    const [third] = await db.insert(factGagsTable).values({ factId: f.id, slot: 3, pendingContent: gag("{NAME} juggles moons.") as never }).returning({ id: factGagsTable.id });
+    const a = await giveExampleSet(f.id, first, {}, "approved");
+    const b = await giveExampleSet(f.id, second!.id, {}, "approved");
+    await giveExampleSet(f.id, third!.id, {}, "pending");
+    const [published] = await db.select({ content: factGagsTable.approvedContent }).from(factGagsTable).where(eq(factGagsTable.id, first));
+    await giveReviewedDescription(first, published!.content, db, "{NAME} juggles comets.");
+    const anon = buildTestApp({ kind: "unauthenticated" }, factsRouter);
+    const res = await request(anon).get(`/api/facts/${f.id}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(
+      res.body.overhypeExamples.map((e: { gagId: number; imageUrl: string }) => [e.gagId, e.imageUrl]),
+      [[first, `/api/member-pictures/examples/${a.male}/image`], [second!.id, `/api/member-pictures/examples/${b.male}/image`]],
+      "the default gag first, only the male example, and nothing for a gag with only draft examples",
+    );
+    assert.equal(res.body.overhypeExamples[0].description, "{NAME} juggles comets.", "the reviewed description, tokens unrendered");
+    assert.equal(res.body.overhypeExamples[1].description, null, "null while the published content has no reviewed description");
+    await db.update(factGagsTable).set({ removedAt: new Date() }).where(eq(factGagsTable.id, second!.id));
+    const after = await request(anon).get(`/api/facts/${f.id}`);
+    assert.deepEqual(after.body.overhypeExamples.map((e: { gagId: number }) => e.gagId), [first]);
+  });
+
+  it("an empty list for a fact whose gags have no examples", async () => {
+    const id = await fact(gag("{NAME} signs a thing."));
+    const res = await request(buildTestApp({ kind: "unauthenticated" }, factsRouter)).get(`/api/facts/${id}`);
+    assert.deepEqual(res.body.overhypeExamples, []);
   });
 });

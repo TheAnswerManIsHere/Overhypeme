@@ -9,21 +9,24 @@ import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 
 interface Props {
   onUploaded: (objectPath: string) => void;
+  /** A new file was chosen and its upload starts: anything said about the previous photo is now stale (#1393). */
+  onUploadStart?: () => void;
   /** Allow uploading a replacement when an image is already selected. */
   allowReplace?: boolean;
 }
 
-export function SelfUploadZone({ onUploaded, allowReplace = true }: Props) {
+export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { status, error, image, upload, reset } = useUploadModeration();
 
   const handleFile = useCallback(
     async (file: File) => {
+      onUploadStart?.();
       const result = await upload(file);
       if (result) onUploaded(result.objectPath);
     },
-    [upload, onUploaded],
+    [upload, onUploaded, onUploadStart],
   );
 
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {

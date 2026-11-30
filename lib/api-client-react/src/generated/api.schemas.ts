@@ -193,10 +193,23 @@ export interface ExternalLink {
   createdAt: string;
 }
 
+export interface OverhypeExample {
+  gagId: number;
+  /**
+   * The gag's reviewed one-line description, personalization tokens unrendered; null while it has none.
+   * @nullable
+   */
+  description: string | null;
+  /** The public, cacheable address of the gag's approved male example. */
+  imageUrl: string;
+}
+
 export type FactDetail = FactSummary & {
   links?: ExternalLink[];
   /** Whether the fact offers at least one gag a member can make an Overhype of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
   canOverhype?: boolean;
+  /** What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background. */
+  overhypeExamples?: OverhypeExample[];
 };
 
 export interface FactListResponse {

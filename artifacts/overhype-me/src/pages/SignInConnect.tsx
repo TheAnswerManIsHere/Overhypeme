@@ -220,6 +220,19 @@ export default function SignInConnect() {
                     <ProviderIcon provider={pending.provider} className="w-4 h-4" />
                     <span>You signed in with {name} as {who}. No Overhype.me account uses it yet.</span>
                   </p>
+                  {!choosingSignIn ? (
+                    <p className="text-muted-foreground" data-testid="sign-in-connect-explainer">
+                      Already have an Overhype.me account? Choose <strong className="text-foreground">Sign in and connect it</strong> to add
+                      this {name} account to it, so either one signs you in. New to Overhype.me? Choose{" "}
+                      <strong className="text-foreground">Create a new account</strong> to start a new account with this {name} account.
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground" data-testid="sign-in-connect-choose-explainer">
+                      Sign in to your Overhype.me account the way you usually do: with your email and password, with another {name} account,
+                      or with {PROVIDER_NAME[pending.provider === "google" ? "apple" : "google"]}. Once you're signed in, we'll connect
+                      this {name} account to that same account.
+                    </p>
+                  )}
                 </div>
 
                 {error && <ErrorLine message={error} />}
@@ -237,7 +250,6 @@ export default function SignInConnect() {
                   </div>
                 ) : (
                   <div className="space-y-5" data-testid="sign-in-connect-choose">
-                    <p className="text-sm text-muted-foreground">Sign in to your Overhype.me account the way you usually do. Then confirm, and {name} is connected to it.</p>
                     <form onSubmit={signInWithPassword} className="space-y-3">
                       <Input type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Email" />
                       <Input type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
