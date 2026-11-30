@@ -100,6 +100,10 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     personal: "the account being linked, during a Google or Apple sign-in",
     rules: [{ kind: "job", job: "expired-sign-in-states", window: "10 minutes" }, { kind: "account-deletion", effect: "deleted" }],
   },
+  pending_sign_in_identities: {
+    personal: "a Google or Apple sign-in that matched no account yet: the provider's account id, email and name, while the person chooses to connect it or create an account",
+    rules: [{ kind: "job", job: "expired-sign-in-states", window: "10 minutes" }],
+  },
   account_deletion_requests: {
     personal: "the account, who asked, and any hold reason",
     rules: [{ kind: "account-deletion", effect: "deleted" }],
@@ -173,6 +177,13 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     personal: "which version of the Terms and the Privacy page an account accepted, and when; and each photo an account confirmed, with the wording version and when",
     rules: [
       { kind: "kept", reason: "the evidence of what each account agreed to, and of each photo's confirmation (launch Phase 14, increments 4 and 5; plan S-b)" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
+  user_sign_in_identities: {
+    personal: "each Google or Apple account connected to an account: the provider's account id and its email, and when it was connected, last used and disconnected",
+    rules: [
+      { kind: "kept", reason: "while the account exists: which Google or Apple sign-in opens it, and which it disconnected (plan PLAN_LINKED_SIGN_IN.md)" },
       { kind: "account-deletion", effect: "deleted" },
     ],
   },

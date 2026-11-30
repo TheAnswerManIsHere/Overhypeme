@@ -7,6 +7,7 @@ import { FactCard } from "@/components/facts/FactCard";
 import { Button } from "@/components/ui/Button";
 import { SubscriptionPanel } from "@/components/SubscriptionPanel";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
+import { SignInMethods } from "@/components/account/SignInMethods";
 import { ShieldAlert, ShieldCheck, ShieldOff, LogOut, Clock, ThumbsUp, FileText, Hash, Star, X, Pencil, Check, Mail, AlertTriangle, CheckCircle, Camera, Loader2, Images, ImageIcon, Eraser, ChevronLeft, ChevronRight, KeyRound, Eye, EyeOff, Bell, Crown } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { Link, useLocation } from "wouter";
@@ -213,10 +214,6 @@ export default function Profile() {
   const [passwordSuccess, setPasswordSuccess] = useState("");
   const [passwordLoading, setPasswordLoading] = useState(false);
 
-  const [unlinkLoading, setUnlinkLoading] = useState(false);
-  const [unlinkError, setUnlinkError] = useState("");
-  const [unlinkSuccess, setUnlinkSuccess] = useState("");
-  const [unlinkConfirmProvider, setUnlinkConfirmProvider] = useState<"google" | "apple" | null>(null);
   const [linkSuccess, setLinkSuccess] = useState("");
   const [linkError, setLinkError] = useState("");
 
@@ -225,32 +222,6 @@ export default function Profile() {
   const [notifSaving, setNotifSaving] = useState(false);
   const [notifError, setNotifError] = useState("");
   const [notifSuccess, setNotifSuccess] = useState("");
-
-  async function handleUnlinkProvider(provider: "google" | "apple") {
-    setUnlinkError("");
-    setUnlinkSuccess("");
-    setUnlinkLoading(true);
-    try {
-      const res = await fetch(`${BASE_URL}api/auth/unlink-provider`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ provider }),
-      });
-      const data = await res.json() as { message?: string; error?: string };
-      if (!res.ok) {
-        setUnlinkError(data.error ?? "Failed to unlink sign-in method.");
-        return;
-      }
-      setUnlinkSuccess(data.message ?? "Sign-in method unlinked successfully.");
-      setUnlinkConfirmProvider(null);
-      await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-    } catch {
-      setUnlinkError("Network error. Please try again.");
-    } finally {
-      setUnlinkLoading(false);
-    }
-  }
 
   async function handleSetPassword() {
     setPasswordError("");
@@ -341,8 +312,12 @@ export default function Profile() {
     const linkErr = params.get("link_error");
     if (linkErr) {
       const messages: Record<string, string> = {
-        already_linked: "This account already has a linked sign-in method.",
-        email_mismatch: "The OAuth account email does not match your account email.",
+        already_linked: "That account is already connected here.",
+        connected_elsewhere: "That account is connected to a different Overhype.me account, so it can't be connected here.",
+        reauth_required: "Confirm it's you first, then connect it within 10 minutes.",
+        session_changed: "You signed in as someone else while connecting. Please try again.",
+        account_state: "Finish setting up your account before connecting a sign-in method.",
+        read_only: "Connecting sign-in methods is paused for a short while. Please try again shortly.",
         user_not_found: "Account not found. Please try again.",
         account_suspended: "This account is suspended.",
       };
@@ -1399,12 +1374,8 @@ export default function Profile() {
 
         {/* Sign-in Method & Password */}
         {(() => {
-          const linkedProviders = profile?.linkedProviders ?? [];
-          const appleLinked = linkedProviders.includes("apple");
-          const googleLinked = linkedProviders.includes("google");
           const hasPassword = profile?.hasPassword ?? false;
-          const canUnlinkApple = hasPassword || googleLinked;
-          const canUnlinkGoogle = hasPassword || appleLinked;
+          const linkedProviders = profile?.linkedProviders ?? [];
           return (
             <div className="bg-card border-2 border-border p-6 rounded-sm shadow mb-8">
               <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
@@ -1426,149 +1397,8 @@ export default function Profile() {
               )}
 
               <div className="flex flex-col gap-3 mb-5">
-                {/* Apple row */}
-                <div className={`flex items-center gap-3 px-4 py-3 rounded-sm border ${appleLinked ? "border-gray-400/40 bg-gray-400/5" : "border-border bg-secondary/30"}`}>
-                  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-                  </svg>
-                  <div className="flex-1">
-                    <p className="font-bold text-sm text-foreground">Apple</p>
-                    <p className="text-xs text-muted-foreground">{appleLinked ? "Connected — use Apple to sign in" : "Not linked"}</p>
-                  </div>
-                  {appleLinked && (
-                    <span className="text-xs bg-gray-400/20 text-gray-300 border border-gray-400/40 px-2 py-0.5 rounded-sm font-bold">Active</span>
-                  )}
-                  {appleLinked && canUnlinkApple && unlinkConfirmProvider !== "apple" && (
-                    <PausedWhenReadOnly>
-                    <button
-                      onClick={() => { setUnlinkConfirmProvider("apple"); setUnlinkError(""); setUnlinkSuccess(""); }}
-                      className="text-xs text-muted-foreground hover:text-destructive transition-colors underline shrink-0 ml-1"
-                    >
-                      Unlink
-                    </button>
-                    </PausedWhenReadOnly>
-                  )}
-                  {appleLinked && !canUnlinkApple && (
-                    <span className="text-xs text-amber-500/80 shrink-0 ml-1">Set a password to enable unlinking</span>
-                  )}
-                  {!appleLinked && (
-                    <PausedWhenReadOnly>
-                    <a
-                      href={`${BASE_URL}api/link/apple?returnTo=/profile`}
-                      onClick={(e) => { e.preventDefault(); const href = e.currentTarget.href; void confirmNotReadOnly().then((ok) => { if (ok) window.location.href = href; }); }}
-                      className="text-xs text-muted-foreground hover:text-primary transition-colors underline shrink-0 ml-1"
-                    >
-                      Link
-                    </a>
-                    </PausedWhenReadOnly>
-                  )}
-                </div>
-
-                {/* Apple unlink confirmation */}
-                {unlinkConfirmProvider === "apple" && (
-                  <div className="border border-destructive/40 bg-destructive/5 rounded-sm p-4 space-y-3">
-                    <p className="text-sm text-foreground font-medium">Remove Apple sign-in from your account?</p>
-                    <p className="text-xs text-muted-foreground">
-                      {googleLinked || hasPassword
-                        ? "You'll still be able to sign in via your other linked method."
-                        : "You'll only be able to sign in with your email and password going forward."}
-                    </p>
-                    {unlinkError && <p className="text-xs text-destructive font-medium">{unlinkError}</p>}
-                    <div className="flex gap-3">
-                      <PausedWhenReadOnly>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleUnlinkProvider("apple")}
-                        disabled={unlinkLoading}
-                        className="gap-2 border-destructive/60 text-destructive hover:bg-destructive/10"
-                      >
-                        {unlinkLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Unlinking…</> : "Yes, Unlink Apple"}
-                      </Button>
-                      </PausedWhenReadOnly>
-                      <Button variant="outline" size="sm" onClick={() => { setUnlinkConfirmProvider(null); setUnlinkError(""); }}>
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Google row */}
-                <div className={`flex items-center gap-3 px-4 py-3 rounded-sm border ${googleLinked ? "border-blue-500/40 bg-blue-500/5" : "border-border bg-secondary/30"}`}>
-                  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  <div className="flex-1">
-                    <p className="font-bold text-sm text-foreground">Google</p>
-                    <p className="text-xs text-muted-foreground">{googleLinked ? "Connected — use Google to sign in" : "Not linked"}</p>
-                  </div>
-                  {googleLinked && (
-                    <span className="text-xs bg-blue-500/20 text-blue-400 border border-blue-500/40 px-2 py-0.5 rounded-sm font-bold">Active</span>
-                  )}
-                  {googleLinked && canUnlinkGoogle && unlinkConfirmProvider !== "google" && (
-                    <PausedWhenReadOnly>
-                    <button
-                      onClick={() => { setUnlinkConfirmProvider("google"); setUnlinkError(""); setUnlinkSuccess(""); }}
-                      className="text-xs text-muted-foreground hover:text-destructive transition-colors underline shrink-0 ml-1"
-                    >
-                      Unlink
-                    </button>
-                    </PausedWhenReadOnly>
-                  )}
-                  {googleLinked && !canUnlinkGoogle && (
-                    <span className="text-xs text-amber-500/80 shrink-0 ml-1">Set a password to enable unlinking</span>
-                  )}
-                  {!googleLinked && (
-                    <PausedWhenReadOnly>
-                    <a
-                      href={`${BASE_URL}api/link/google?returnTo=/profile`}
-                      onClick={(e) => { e.preventDefault(); const href = e.currentTarget.href; void confirmNotReadOnly().then((ok) => { if (ok) window.location.href = href; }); }}
-                      className="text-xs text-muted-foreground hover:text-primary transition-colors underline shrink-0 ml-1"
-                    >
-                      Link
-                    </a>
-                    </PausedWhenReadOnly>
-                  )}
-                </div>
-
-                {/* Google unlink confirmation */}
-                {unlinkConfirmProvider === "google" && (
-                  <div className="border border-destructive/40 bg-destructive/5 rounded-sm p-4 space-y-3">
-                    <p className="text-sm text-foreground font-medium">Remove Google sign-in from your account?</p>
-                    <p className="text-xs text-muted-foreground">
-                      {appleLinked || hasPassword
-                        ? "You'll still be able to sign in via your other linked method."
-                        : "You'll only be able to sign in with your email and password going forward."}
-                    </p>
-                    {unlinkError && <p className="text-xs text-destructive font-medium">{unlinkError}</p>}
-                    <div className="flex gap-3">
-                      <PausedWhenReadOnly>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleUnlinkProvider("google")}
-                        disabled={unlinkLoading}
-                        className="gap-2 border-destructive/60 text-destructive hover:bg-destructive/10"
-                      >
-                        {unlinkLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Unlinking…</> : "Yes, Unlink Google"}
-                      </Button>
-                      </PausedWhenReadOnly>
-                      <Button variant="outline" size="sm" onClick={() => { setUnlinkConfirmProvider(null); setUnlinkError(""); }}>
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {unlinkSuccess && (
-                  <div className="flex items-center gap-3 bg-green-500/20 border border-green-500/40 rounded-sm p-3">
-                    <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
-                    <p className="text-sm text-foreground">{unlinkSuccess}</p>
-                  </div>
-                )}
+                {/* Google and Apple: each connected account, Confirm for an older link, Connect (Issue #846) */}
+                <SignInMethods hasPassword={hasPassword} onChanged={() => { void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); }} />
 
                 {/* Email + Password badge */}
                 <div className={`flex items-center gap-3 px-4 py-3 rounded-sm border ${hasPassword ? "border-green-500/40 bg-green-500/5" : "border-border bg-secondary/30 opacity-60"}`}>
@@ -1601,7 +1431,7 @@ export default function Profile() {
                   </Button>
                   </PausedWhenReadOnly>
                   {linkedProviders.length > 0 && !hasPassword && (
-                    <p className="text-xs text-amber-500/80">Setting a password also lets you unlink your social sign-in later.</p>
+                    <p className="text-xs text-amber-500/80">Setting a password also lets you disconnect your social sign-in later.</p>
                   )}
                 </div>
               ) : (
@@ -1613,7 +1443,7 @@ export default function Profile() {
                     <div className="space-y-1">
                       <p className="text-xs text-muted-foreground">Adding a password lets you sign in with your email and password in addition to any linked social accounts.</p>
                       {linkedProviders.length > 0 && (
-                        <p className="text-xs text-amber-500/80">Setting a password also lets you unlink your social sign-in later.</p>
+                        <p className="text-xs text-amber-500/80">Setting a password also lets you disconnect your social sign-in later.</p>
                       )}
                     </div>
                   )}

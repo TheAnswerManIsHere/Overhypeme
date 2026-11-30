@@ -43,6 +43,11 @@ export type RouteKey = `${"GET" | "POST" | "PUT" | "PATCH" | "DELETE"} /${string
  */
 const RECOVERY: readonly RouteKey[] = [
   "POST /auth/register",
+  // "Create a new account" from a Google or Apple sign-in that matched none
+  // (Issue #846): a sign-up, like registering; it signs in the new account.
+  "POST /auth/pending-identity/create",
+  // "Not now" at that step: drops the waiting sign-in, nothing else.
+  "POST /auth/pending-identity/cancel",
   "POST /auth/local-login",
   "POST /auth/forgot-password",
   "POST /auth/reset-password",

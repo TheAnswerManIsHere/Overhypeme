@@ -27,9 +27,22 @@ Three, all converging on the same server-side session:
    (`localAuth.ts:84-218`), login `POST /auth/local-login`
    (`localAuth.ts:220-311`).
 
-Both OAuth providers share `handleOAuthCallback()` (`auth.ts:209-395`), which
-upserts a `usersTable` row keyed by lowercased email (`upsertUser`,
-`auth.ts:136-207`) and creates a session.
+Both OAuth providers share `handleOAuthCallback()` (`routes/auth.ts`). Since
+Issue #846 (plan [`PLAN_LINKED_SIGN_IN.md`](../plans/PLAN_LINKED_SIGN_IN.md))
+it resolves the sign-in by the provider's permanent subject, not by email
+(`resolveProviderSignIn`, `artifacts/api-server/src/lib/signInIdentities.ts`):
+
+1. A connected `user_sign_in_identities` row names the account, whatever the email.
+2. A disconnected row is never reattached.
+3. An unseen identity attaches by the verified-email rule (S7/S20).
+4. Anything else creates nothing. It waits on the "Already have an account?"
+   step (`/sign-in/connect`, a `pending_sign_in_identities` row bound to the
+   browser), where "Create a new account" or "Sign in and connect it" completes
+   it in one transaction with the session.
+
+Every journey is bound to the browser that started it (`oauth_pending_states.browser_binding_hash`).
+`users.google_linked` / `apple_linked` stay true exactly while the account has a
+connected identity of that provider, or is still unconverted for it.
 
 **There is no magic-link/passwordless sign-in.** The password-reset email
 link is a *reset* mechanic (§ Password reset), not a login mechanic. Email

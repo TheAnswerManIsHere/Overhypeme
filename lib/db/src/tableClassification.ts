@@ -114,6 +114,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   email_verification_tokens: { class: "excluded", excluded: "sessions" },
   password_reset_tokens: { class: "excluded", excluded: "sessions" },
   oauth_pending_states: { class: "excluded", excluded: "sessions" },
+  // A provider sign-in waiting on "Sign in and connect it" or "Create" (0183, Issue #846).
+  pending_sign_in_identities: { class: "excluded", excluded: "sessions" },
   async_jobs: { class: "excluded", excluded: "jobs" },
   // The fold's reversal record (0147): names gags by this environment's ids.
   fact_gag_fold_archive: { class: "excluded", excluded: "jobs" },
@@ -168,6 +170,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   search_history: { class: "product" },
   share_intents: { class: "product" },
   legal_acceptances: { class: "product" },
+  // Google and Apple identities connected to an account (0183, Issue #846).
+  user_sign_in_identities: { class: "product" },
   support_requests: { class: "product" },
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },

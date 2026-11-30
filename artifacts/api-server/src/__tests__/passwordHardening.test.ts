@@ -23,7 +23,7 @@ import adminRouter from "../routes/admin.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, SESSION_COOKIE, type SessionData } from "../lib/auth.js";
 import { createApp } from "../app.js";
-import { providerEmailVerified } from "../routes/auth.js";
+import { providerEmailVerified } from "../lib/signInIdentities.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 

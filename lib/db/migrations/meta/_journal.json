@@ -1282,6 +1282,13 @@
       "when": 1791500000000,
       "tag": "0182_photo_confirmation",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1791600000000,
+      "tag": "0183_sign_in_identities",
+      "breakpoints": true
     }
   ]
 }

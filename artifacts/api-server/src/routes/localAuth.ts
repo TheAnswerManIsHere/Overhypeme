@@ -11,7 +11,7 @@ import { createSession, createSignInSession, SuspendedAccountError, updateSessio
 import { isDevAdminLoginEnabled } from "../lib/devAdminLogin";
 import { previewKeyAdmits, refuseDevPreview } from "../middlewares/devPreviewGate";
 import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
-import { isAdminById } from "./auth";
+import { isAdminById, setLastSignInCookie } from "./auth";
 import { sendEmail, buildPasswordResetEmail, buildEmailVerificationEmail, buildEmailChangeVerificationEmail } from "../lib/email";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { checkSharedRateLimit, refundSharedRateLimit } from "../lib/sharedRateLimiter";
@@ -331,6 +331,8 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
     },
     access_token: "",
     isAdmin: user.isAdmin || isAdminById(user.id),
+    // A password sign-in is a password confirmation at signedInAt (Issue #846).
+    signInMethod: "password",
   };
 
   // Refused before a session exists, decided under the row lock suspension
@@ -346,6 +348,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
     throw err;
   }
   setSessionCookie(res, sid);
+  setLastSignInCookie(res, "password");
 
   res.json({
     user: {
@@ -867,60 +870,8 @@ router.post("/auth/set-password", async (req: Request, res: Response) => {
   res.status(200).json({ message: "Password updated successfully." });
 });
 
-// ── Unlink OAuth provider ─────────────────────────────────────────────────────
-// Only allowed when the user has at least one remaining sign-in method
-// (password or another linked provider) to prevent account lockout.
-router.delete("/auth/unlink-provider", async (req: Request, res: Response) => {
-  if (!req.isAuthenticated()) {
-    res.status(401).json({ error: "Not authenticated" });
-    return;
-  }
-
-  const provider = (req.body as { provider?: string } | null | undefined)?.provider;
-  if (provider !== "google" && provider !== "apple") {
-    res.status(400).json({ error: "provider must be \"google\" or \"apple\"" });
-    return;
-  }
-
-  const [user] = await db
-    .select({
-      passwordHash: usersTable.passwordHash,
-      googleLinked: usersTable.googleLinked,
-      appleLinked: usersTable.appleLinked,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, req.user.id))
-    .limit(1);
-
-  if (!user) {
-    res.status(404).json({ error: "User not found" });
-    return;
-  }
-
-  const isLinked = provider === "google" ? user.googleLinked : user.appleLinked;
-  if (!isLinked) {
-    res.status(400).json({ error: "No linked social account to remove" });
-    return;
-  }
-
-  // Prevent lockout: user must have another auth method remaining after unlink.
-  const otherProviderLinked = provider === "google" ? user.appleLinked : user.googleLinked;
-  if (!user.passwordHash && !otherProviderLinked) {
-    res.status(400).json({ error: "You must set a password or link another provider before unlinking your only social account." });
-    return;
-  }
-
-  const updates: Record<string, unknown> = provider === "google"
-    ? { googleLinked: false }
-    : { appleLinked: false };
-
-  await db
-    .update(usersTable)
-    .set(updates)
-    .where(eq(usersTable.id, req.user.id));
-
-  res.status(200).json({ message: "Sign-in method unlinked successfully." });
-});
+// Disconnecting a Google or Apple sign-in lives in routes/auth.ts with the
+// rest of linked sign-in methods (Issue #846): DELETE /auth/unlink-provider.
 
 // ── Secret admin login ────────────────────────────────────────────────────────
 // Triple-tap the wordmark to switch into the admin account (development only).

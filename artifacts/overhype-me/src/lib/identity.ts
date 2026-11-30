@@ -14,7 +14,7 @@ export type IdentityAuthState = "loading" | "signedOut" | "signedIn";
  * signed-out suspended member included, without a name first: #1098):
  * `/login` and `/login/x` are suppressed, `/loginx` is not.
  */
-const SUPPRESSED_ROOTS: readonly string[] = ["login", "onboard", "forgot-password", "reset-password", "verify-email", "admin", "account", "support", ...LEGAL_SLUGS];
+const SUPPRESSED_ROOTS: readonly string[] = ["login", "sign-in", "onboard", "forgot-password", "reset-password", "verify-email", "admin", "account", "support", ...LEGAL_SLUGS];
 
 function segments(path: string): string[] {
   const clean = path.split(/[?#]/)[0] ?? "";

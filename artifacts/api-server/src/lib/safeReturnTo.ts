@@ -46,7 +46,7 @@ export function parseSafeReturnTo(value: unknown): string | null {
  * to. Mirrors the client's list in `artifacts/overhype-me/src/lib/safe-return-to.ts`
  * (PR #1199, Q6); keep the two in step.
  */
-export const SIGN_IN_FLOW_ROOTS = ["/login", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"] as const;
+export const SIGN_IN_FLOW_ROOTS = ["/login", "/sign-in/connect", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"] as const;
 
 /**
  * The page an email-and-password sign-up should return to after set-up

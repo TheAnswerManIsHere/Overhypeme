@@ -28,6 +28,10 @@ const ROUTES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "routes")
 // from the middleware, so a change to either side is a visible decision.
 const RECOVERY = [
   "POST /auth/register",
+  // Issue #846 (plan PLAN_LINKED_SIGN_IN.md): "Create a new account" from a
+  // Google or Apple sign-in that matched none is a sign-up, like registering.
+  "POST /auth/pending-identity/create",
+  "POST /auth/pending-identity/cancel",
   "POST /auth/local-login",
   "POST /auth/forgot-password",
   "POST /auth/reset-password",

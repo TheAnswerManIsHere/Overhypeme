@@ -34,6 +34,9 @@ import { usersTable, sessionsTable, adminConfigTable } from "@workspace/db/schem
 import { eq, like } from "drizzle-orm";
 
 import authRouter, {
+  OAUTH_BINDING_COOKIE,
+  PENDING_IDENTITY_COOKIE,
+  TEST_OAUTH_BINDING,
   _storePendingStateForTest,
   _setAuthCodeGrantForTest,
   _resetAuthCodeGrantForTest,
@@ -64,6 +67,8 @@ function makeApp(): Express {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
+  // This app is the browser that started each journey (Issue #846, C5).
+  app.use((req, _res, next) => { req.cookies[OAUTH_BINDING_COOKIE] ??= TEST_OAUTH_BINDING; next(); });
   app.use((req, _res, next) => {
     req.isAuthenticated = function (this: typeof req) {
       return this.user != null;
@@ -73,6 +78,21 @@ function makeApp(): Express {
   app.use("/api", authRouter);
   return app;
 }
+
+/**
+ * A first Google sign-in stops at the "Already have an account?" step and
+ * creates nothing (Issue #846); "Create a new account" there makes the account.
+ */
+async function createAtStep(res: request.Response): Promise<request.Response> {
+  assert.equal(res.status, 302, `the callback redirects (${res.status})`);
+  assert.match(res.headers["location"] ?? "", /\/sign-in\/connect$/, "a first sign-in goes to the step");
+  const cookie = ([res.headers["set-cookie"] ?? []].flat() as string[]).find((c) => c.startsWith(`${PENDING_IDENTITY_COOKIE}=`));
+  assert.ok(cookie, "a pending identity is stored for this browser");
+  return request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", cookie.split(";")[0]!);
+}
+
+const setsSid = (res: request.Response): boolean =>
+  ([res.headers["set-cookie"] ?? []].flat() as string[]).some((c) => c.startsWith("sid="));
 
 async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.email, `${USER_PREFIX}%`));
@@ -170,7 +190,7 @@ describe("GET /api/callback/google", () => {
     }
   });
 
-  it("completes sign-in: no 500, session cookie set", async () => {
+  it("a first sign-in creates nothing at the callback; \"Create a new account\" signs in the new account", async () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
     _setAuthCodeGrantForTest(
@@ -195,15 +215,11 @@ describe("GET /api/callback/google", () => {
         res.status, 500,
         `Expected no 500, got ${res.status}: ${JSON.stringify(res.body)}`,
       );
-      assert.equal(res.status, 302, `Expected 302 redirect, got ${res.status}`);
-
-      const setCookie = res.headers["set-cookie"];
-      assert.ok(
-        Array.isArray(setCookie)
-          ? setCookie.some((c: string) => c.startsWith("sid="))
-          : typeof setCookie === "string" && setCookie.startsWith("sid="),
-        "Response must set a 'sid' session cookie",
-      );
+      assert.ok(!setsSid(res), "no session before the person chooses");
+      const created = await createAtStep(res);
+      assert.equal(created.status, 200, JSON.stringify(created.body));
+      assert.match(created.body.redirect, /^\/onboard\?returnTo=%2F&signup=google$/);
+      assert.ok(setsSid(created), "Create must set a 'sid' session cookie");
     } finally {
       restoreEnv();
     }
@@ -226,9 +242,11 @@ describe("GET /api/callback/google", () => {
 
     try {
       const app = makeApp();
-      await request(app)
+      const res = await request(app)
         .get("/api/callback/google")
         .query({ code: "fake-google-code-2", state });
+      assert.equal((await db.select().from(usersTable).where(eq(usersTable.email, testEmail))).length, 0, "nothing exists before Create");
+      assert.equal((await createAtStep(res)).status, 200);
 
       const users = await db
         .select()
@@ -321,7 +339,7 @@ describe("GET /api/callback/google", () => {
         .query({ code: "fake-google-code-returning-1", state: state1 });
 
       assert.notEqual(res1.status, 500, `First sign-in: expected no 500, got ${res1.status}`);
-      assert.equal(res1.status, 302);
+      assert.equal((await createAtStep(res1)).status, 200);
 
       const usersAfterFirst = await db
         .select()
@@ -336,7 +354,7 @@ describe("GET /api/callback/google", () => {
         .where(eq(sessionsTable.userId, userId));
       assert.equal(sessionsAfterFirst.length, 1, "Exactly one session row after first sign-in");
 
-      // ── Second sign-in with same email (hits ON CONFLICT DO UPDATE branch) ──
+      // ── Second sign-in with the same email: the verified-email rule (S7) reaches the account ──
       const state2 = randomUUID();
       await _storePendingStateForTest(state2, {
         codeVerifier: "test-verifier-returning-2",
@@ -462,22 +480,24 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
       restoreEnv();
     }
   }
+  /** A first sign-in, completed with "Create a new account" at the step. */
+  const signUp = async (email: string, emailVerified: boolean | "absent") => createAtStep(await signIn(email, emailVerified));
   const row = async (email: string) =>
     (await db.select().from(usersTable).where(eq(usersTable.email, email)))[0];
 
   it("a new account with a verified claim is created verified", async () => {
     const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-    const res = await signIn(email, true);
-    assert.equal(res.status, 302);
+    const res = await signUp(email, true);
+    assert.equal(res.status, 200);
     assert.ok((await row(email))?.emailVerifiedAt, "email_verified_at is set");
   });
 
   it("a new account whose claim is absent or false is created unverified and still signs in", async () => {
     for (const claim of ["absent", false] as const) {
       const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-      const res = await signIn(email, claim);
-      assert.equal(res.status, 302);
-      assert.doesNotMatch(res.headers["location"] ?? "", /unverified_provider_email/);
+      const res = await signUp(email, claim);
+      assert.equal(res.status, 200);
+      assert.ok(setsSid(res), "it signs in");
       const u = await row(email);
       assert.ok(u, "the account exists");
       assert.equal(u.emailVerifiedAt, null);
@@ -522,6 +542,8 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
       await _storePendingStateForTest(state, { codeVerifier: "v", nonce: "n", returnTo: "/", isPopup: false });
       const res = await request(makeApp()).get("/api/callback/google").query({ code: "c", state });
       assert.equal(res.status, 302, `sign-in proceeds (${res.status})`);
+      // The first sign-in creates the account at the step; a later one signs in.
+      if (/\/sign-in\/connect$/.test(res.headers["location"] ?? "")) assert.equal((await createAtStep(res)).status, 200);
       const [row] = await db.select().from(usersTable).where(eq(usersTable.email, email));
       return row!;
     };
@@ -558,6 +580,7 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
       await _storePendingStateForTest(state, { codeVerifier: "v", nonce: "n", returnTo: "/", isPopup: false });
       const res = await request(makeApp()).get("/api/callback/google").query({ code: "c", state });
       assert.equal(res.status, 302, `sign-in proceeds (${res.status})`);
+      assert.equal((await createAtStep(res)).status, 200, "Create proceeds");
       const [row] = await db.select().from(usersTable).where(eq(usersTable.email, email));
       assert.equal(row!.firstName, null, "a denylisted provider name is not stored");
       assert.equal(row!.lastName, "Franklin", "a name the denylist admits is kept");
@@ -572,7 +595,8 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
 
   // Launch Phase 16, read-only mode, Q3: 1: a pause stops public writes, and
   // creating an account is one by any route. A first provider sign-in creates
-  // the account, so it is refused; an existing account still signs in.
+  // nothing at the callback (Issue #846), and "Create a new account" is
+  // refused; an existing account still signs in.
   describe("while read-only mode is on", () => {
     const pause = () => __acceptForTests({ on: true, updatedAt: Date.now(), confirmedAt: Date.now() });
     const callback = async (email: string) => {
@@ -582,17 +606,18 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
       return request(makeApp()).get("/api/callback/google").query({ code: "c", state });
     };
 
-    it("refuses a first sign-in, which would create the account: no user, no session", async () => {
+    it("refuses \"Create a new account\" for a first sign-in: no user, no session", async () => {
       const restoreEnv = applyFakeGoogleEnv();
       _setClientDiscoveryForTest(makeFakeDiscovery());
       const email = `${USER_PREFIX}${randomUUID()}@test.local`;
       try {
         pause();
         const res = await callback(email);
-        assert.equal(res.status, 302);
-        assert.match(res.headers["location"] ?? "", /\/login\?error=read_only_signup$/);
-        const setCookie = [res.headers["set-cookie"] ?? []].flat() as string[];
-        assert.ok(!setCookie.some((c) => c.startsWith("sid=")), "no session is minted");
+        assert.ok(!setsSid(res), "no session is minted at the callback");
+        const created = await createAtStep(res);
+        assert.equal(created.status, 503);
+        assert.equal(created.body.code, "READ_ONLY_MODE");
+        assert.ok(!setsSid(created), "no session is minted");
         const rows = await db.select().from(usersTable).where(eq(usersTable.email, email));
         assert.equal(rows.length, 0, "no account is created");
       } finally {
@@ -605,7 +630,7 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
       _setClientDiscoveryForTest(makeFakeDiscovery());
       const email = `${USER_PREFIX}${randomUUID()}@test.local`;
       try {
-        assert.equal((await callback(email)).status, 302, "created before the pause");
+        assert.equal((await createAtStep(await callback(email))).status, 200, "created before the pause");
         pause();
         const res = await callback(email);
         assert.equal(res.status, 302);
