@@ -68,4 +68,4 @@ function main() {
   console.log("✓ setup-node: every step either installs pnpm first or turns its package cache off.");
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
