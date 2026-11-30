@@ -21,6 +21,7 @@ import {
   collapseNameSubjectConjugationPairs,
   expandSubjectContractions,
   hasPlainSubjectReference,
+  lowercaseMidSentencePronounTokens,
   repairGluedConjugationSuffixes,
   validateTemplate,
 } from "./templateGrammar";
@@ -147,7 +148,8 @@ export function stripUnknownTokens(template: string): string {
  *   2-6. the shared deterministic sequence from `applyDeterministicGrammar`
  *      (collapse {NAME}-subject pairs, expand subject-pronoun contractions,
  *      auto-conjugate missed person-subject verbs, collapse identical
- *      conjugation branches, capitalize sentence-initial pronoun tokens) — run pass-by-pass here (not via one opaque call)
+ *      conjugation branches, lower-case a capitalized pronoun token written
+ *      mid-sentence, capitalize sentence-initial pronoun tokens) — run pass-by-pass here (not via one opaque call)
  *      so each pass can report its own flag, but in the EXACT SAME ORDER, so
  *      this route and every other template-writing ingress can never drift.
  *
@@ -155,8 +157,9 @@ export function stripUnknownTokens(template: string): string {
  * can log each independently: `nameCollapsed` (a {NAME}-subject pair was
  * collapsed to its singular branch), `contractionExpanded` (a `{Subj}'s`/
  * `{SUBJ}'s` was expanded to an {is|are} or {has|have} pair), `conjugated` (the net wrapped
- * a missed verb), `collapsed` (a duplicate pair was dropped), and
- * `capitalized` (a sentence-initial pronoun token was capitalized). No flag is
+ * a missed verb), `collapsed` (a duplicate pair was dropped), `lowercased` (a capitalized
+ * pronoun token written mid-sentence was lower-cased: "The second time
+ * {Subj} did it" → "{SUBJ}", #1193), and `capitalized` (a sentence-initial pronoun token was capitalized). No flag is
  * overloaded to mean "anything changed" — a raw `{can|can}` collapses with
  * `conjugated: false, collapsed: true`.
  */
@@ -168,6 +171,7 @@ export function postProcessTokenizedTemplate(
   contractionExpanded: boolean;
   conjugated: boolean;
   collapsed: boolean;
+  lowercased: boolean;
   capitalized: boolean;
 } {
   const stripped = repairGluedConjugationSuffixes(stripUnknownTokens(raw));
@@ -175,14 +179,16 @@ export function postProcessTokenizedTemplate(
   const contractionsExpandedTemplate = expandSubjectContractions(nameSubjectCollapsed);
   const conjugatedTemplate = autoConjugatePersonSubjectVerbs(contractionsExpandedTemplate);
   const collapsedTemplate = collapseIdenticalConjugationBranches(conjugatedTemplate);
-  const capitalizedTemplate = capitalizeSentenceInitialPronounTokens(collapsedTemplate);
+  const lowercasedTemplate = lowercaseMidSentencePronounTokens(collapsedTemplate);
+  const capitalizedTemplate = capitalizeSentenceInitialPronounTokens(lowercasedTemplate);
   return {
     template: capitalizedTemplate,
     nameCollapsed: nameSubjectCollapsed !== stripped,
     contractionExpanded: contractionsExpandedTemplate !== nameSubjectCollapsed,
     conjugated: conjugatedTemplate !== contractionsExpandedTemplate,
     collapsed: collapsedTemplate !== conjugatedTemplate,
-    capitalized: capitalizedTemplate !== collapsedTemplate,
+    lowercased: lowercasedTemplate !== collapsedTemplate,
+    capitalized: capitalizedTemplate !== lowercasedTemplate,
   };
 }
 
@@ -222,6 +228,7 @@ export interface TokenizeCoreResult {
     contractionExpanded: boolean;
     conjugated: boolean;
     collapsed: boolean;
+    lowercased: boolean;
     capitalized: boolean;
   };
   usedLlm: boolean;
@@ -294,14 +301,14 @@ export async function tokenizePlainTextToTemplate(
     }
   }
 
-  const { template, nameCollapsed, contractionExpanded, conjugated, collapsed, capitalized } =
+  const { template, nameCollapsed, contractionExpanded, conjugated, collapsed, lowercased, capitalized } =
     postProcessTokenizedTemplate(rawTemplate);
   const grammarResult = validateTemplate(template);
 
   return {
     rawTemplate,
     template,
-    passes: { nameCollapsed, contractionExpanded, conjugated, collapsed, capitalized },
+    passes: { nameCollapsed, contractionExpanded, conjugated, collapsed, lowercased, capitalized },
     usedLlm,
     grammarError: grammarResult.valid ? undefined : grammarResult.error,
   };

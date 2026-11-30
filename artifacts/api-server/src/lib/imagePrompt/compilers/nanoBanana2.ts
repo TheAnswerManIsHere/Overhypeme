@@ -48,9 +48,9 @@ const MAX_PROMPT_CHARS = 10150;
  * engine. No-op when no subject is supplied. A pronoun token's case follows
  * its place in the sentence first, so a gag written "What {is|are} {Subj}
  * listening to?" draws "What is he listening to?" (#1358). Generator-written
- * gag text passes the tokenizer's grammar at write, which capitalizes a
- * sentence-initial token but never lower-cases a mid-sentence one, and a gag
- * edited by hand reaches here as written; the stored text is never rewritten.
+ * gag text passes the tokenizer's grammar at write, which applies the same
+ * rule since #1193; this pass covers text stored before then and a gag edited
+ * by hand, which reaches here as written. The stored text is never rewritten.
  */
 function renderIdentityTokens(text: string, subject?: { name: string; pronouns: string | null }): string {
   if (!subject || !text) return text;
