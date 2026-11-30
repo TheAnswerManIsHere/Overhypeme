@@ -229,9 +229,8 @@ router.get("/facts/:factId", async (req: Request, res: Response) => {
   // What each offered gag looks like, shown to anyone on the fact page (Launch
   // Phase 7, increment 3). Only the male example: the one every gag has, and
   // the one the Overhype page shows (plan PLAN_PHASE7_OVERHYPES.md §3, §6).
-  const overhypeExamples = offered
-    .filter((g) => g.examples.male != null)
-    .map((g) => ({ gagId: g.gagId, description: g.description, imageUrl: exampleImagePath(g.examples.male!) }));
+  const overhypeExamples = offered.flatMap((g) => g.examples.male == null ? []
+    : [{ gagId: g.gagId, description: g.description, imageUrl: exampleImagePath(g.examples.male) }]);
   res.json({ ...summary, rank, links, canOverhype: offered.length > 0, overhypeExamples });
 });
 
