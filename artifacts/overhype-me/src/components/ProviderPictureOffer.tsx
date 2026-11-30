@@ -1,8 +1,10 @@
 /**
- * @purpose After a Google sign-in, asks once "Use your Google picture as your photo?" with the photo confirmation (launch Phase 14, increment 5, Q28 → 1), through the app's one confirmation dialog (PhotoConfirmationProvider). The server says whether there is an offer (GET /api/users/me/provider-picture-offer) and fetches the picture only once the member confirms; Cancel ends the offer for this sign-in. Shows progress and outcome as toasts.
+ * @purpose After a Google sign-in, asks once "Use your Google picture as your photo?" with the photo confirmation (launch Phase 14, increment 5, Q28 → 1), through the app's one confirmation dialog (PhotoConfirmationProvider). The server says whether there is an offer (GET /api/users/me/provider-picture-offer) and fetches the picture only once the member confirms; Cancel ends the offer for this sign-in. Shows progress and outcome as toasts; a copied picture re-reads the profile, which the header's avatar reads, so it shows without a reload (#1389).
  * @subsystem accounts-auth
  */
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 
 import { toast } from "@/hooks/use-toast";
@@ -25,6 +27,7 @@ const couldNotUse = (description: string) =>
 export function ProviderPictureOffer() {
   const { isAuthenticated, isLoading, user, refreshUser } = useAuth();
   const ask = usePhotoConfirmation();
+  const queryClient = useQueryClient();
   const answered = useRef(false);
 
   // Asked again when the account's set-up state changes: an offer made at
@@ -50,6 +53,13 @@ export function ProviderPictureOffer() {
         if (done.ok && result.outcome === "copied") {
           toast({ title: "Your Google picture is your photo now." });
           void refreshUser();
+          // The header's avatar reads the profile, not the auth user (#1389);
+          // the picker and the Library list the new upload too.
+          void Promise.all([
+            queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }),
+            queryClient.invalidateQueries({ queryKey: ["my-uploads-for-profile-picker"] }),
+            queryClient.invalidateQueries({ queryKey: ["my-uploads"] }),
+          ]).catch(() => {});
         } else {
           couldNotUse("You can upload a photo from your profile instead.");
         }
@@ -59,7 +69,7 @@ export function ProviderPictureOffer() {
       }
     })();
     return () => { live = false; };
-  }, [isAuthenticated, isLoading, user?.id, user?.eligibility, ask, refreshUser]);
+  }, [isAuthenticated, isLoading, user?.id, user?.eligibility, ask, refreshUser, queryClient]);
 
   return null;
 }

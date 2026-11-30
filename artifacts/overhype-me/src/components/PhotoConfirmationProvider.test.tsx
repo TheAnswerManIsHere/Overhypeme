@@ -3,6 +3,14 @@ import { act, render, screen, waitFor, fireEvent } from "@testing-library/react"
 
 import { PhotoConfirmationProvider, usePhotoConfirmation, type AskPhotoConfirmationWithTitle } from "./PhotoConfirmationProvider";
 import { ProviderPictureOffer } from "./ProviderPictureOffer";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+/** The offer as the app mounts it, inside the app's query client. */
+const withOffer = () => (
+  <QueryClientProvider client={new QueryClient()}>
+    <PhotoConfirmationProvider><ProviderPictureOffer /></PhotoConfirmationProvider>
+  </QueryClientProvider>
+);
 
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false, user: { id: "u1", eligibility: "eligible" }, refreshUser: async () => true }),
@@ -48,7 +56,7 @@ describe("PhotoConfirmationProvider: each question is answered only by its own d
     let release!: () => void;
     const { calls, base } = server({ releaseOffer: new Promise<void>((r) => { release = r; }) });
     window.fetch = base as typeof fetch;
-    render(<PhotoConfirmationProvider><ProviderPictureOffer /></PhotoConfirmationProvider>);
+    render(withOffer());
 
     const upload = window.fetch("/api/storage/upload-meme", { method: "POST", body: "\"bytes\"" });
     expect(await screen.findByText("Confirm your photo")).toBeTruthy();
@@ -66,7 +74,7 @@ describe("PhotoConfirmationProvider: each question is answered only by its own d
   it("the Google question open when a stored photo is refused: answering Google records nothing for that photo; its own question follows", async () => {
     const { calls, base } = server({ releaseOffer: Promise.resolve(), refuseStored: true });
     window.fetch = base as typeof fetch;
-    render(<PhotoConfirmationProvider><ProviderPictureOffer /></PhotoConfirmationProvider>);
+    render(withOffer());
     expect(await screen.findByText(GOOGLE)).toBeTruthy();
     await screen.findByTestId("photo-confirmation-text");
 
