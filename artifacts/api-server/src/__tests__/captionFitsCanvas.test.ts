@@ -131,6 +131,33 @@ describe("caption fits the canvas: the shared drawing", () => {
     assert.equal(checked, RATIOS.length * FONT_SIZES.length * 16 * POSITIONS.length * POSITIONS.length);
   });
 
+  // #1380 (David, Q20): a caption too tall at its size is drawn at the largest size that fits, and the layout says what that is,
+  // so the builder's Font size slider can end there and show exactly the size drawn.
+  it("draws a caption too tall at its size at the largest size that fits, and reports that size", () => {
+    let shrunk = 0;
+    for (const aspectRatio of RATIOS) {
+      for (const words of LENGTHS) {
+        const text = Array.from({ length: words }, (_, i) => `word${i}`).join(" ");
+        const caption = memeCaption(text, { topText: text, bottomText: text }, "David", "he/him");
+        const at = (fontSize: number) => captionLayout(measure, { aspectRatio, caption, style: { fontSize } });
+        const where = `${aspectRatio}, ${words} words`;
+        const fit = at(120).largestFit;
+        assert.ok(fit >= 14 && fit <= 120, `${where}: largest fit ${fit}`);
+        assert.equal(at(fit).fontSize, fit, `${where}: the largest fit is drawn at that size`);
+        if (fit < 120) {
+          shrunk++;
+          assert.ok(at(fit + 1).fontSize < fit + 1, `${where}: one size up does not fit`);
+          assert.equal(at(120).fontSize, fit, `${where}: a size too big is drawn at the largest that fits`);
+        }
+        for (const fontSize of [32, 64, 120].filter((n) => n <= fit)) {
+          assert.equal(at(fontSize).fontSize, fontSize, `${where}: a size that fits is drawn at that size`);
+          assert.equal(at(fontSize).largestFit, fit, `${where}: the largest fit does not depend on the size asked for`);
+        }
+      }
+    }
+    assert.ok(shrunk > 0, "some captions were too tall at 120");
+  });
+
   it("fits the two longest halves the save validator accepts, in every ratio", () => {
     const half = "wwww ".repeat(100).trim(); // 499 characters
     for (const aspectRatio of RATIOS) {

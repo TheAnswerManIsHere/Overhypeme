@@ -59,10 +59,11 @@ export function AdjustTextSheet({
     min: 0, max: 100, value: textOptions.bottomY ?? DEFAULT_BOTTOM_Y,
   };
 
-  // Until a size is chosen the number reads the size the caption is drawn at
-  // (#1271): the layout's, which shrinks a caption too tall for the picture,
-  // or before the face has loaded the size it will be drawn at.
-  const fontSize = textOptions.fontSize ?? captionLayout?.fontSize ?? captionFontSize(textOptions, aspectRatio);
+  // The number and the thumb read the size the caption is drawn at, chosen or
+  // not (#1271, #1380): the layout's, which draws a caption too tall for the
+  // picture at the largest size that fits; before the face has loaded, the
+  // size it will be drawn at. The track ends at that largest size (David, Q20).
+  const fontSize = captionLayout?.fontSize ?? captionFontSize(textOptions, aspectRatio);
 
   return (
     <div className="rounded-md border border-border">
@@ -92,6 +93,7 @@ export function AdjustTextSheet({
 
           <FontSizeSlider
             value={fontSize}
+            max={captionLayout?.largestFit}
             onChange={(n) => onTextOptionsChange({ ...textOptions, fontSize: n })}
           />
 
