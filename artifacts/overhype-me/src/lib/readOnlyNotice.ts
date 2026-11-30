@@ -32,6 +32,12 @@ type Listener = (on: boolean) => void;
 let on = false;
 /** Until when a background read that contradicts this tab's own save is ignored (Issue #1114). */
 let heldUntil = 0;
+/**
+ * The value this tab last saved. Kept apart from `on`, which a refused request
+ * can change during the hold: reads are judged against what was saved, never
+ * against what the notice currently shows (PR #1422, review round 1).
+ */
+let saved = false;
 const listeners = new Set<Listener>();
 const refusalListeners = new Set<() => void>();
 
@@ -61,6 +67,7 @@ export const SAVE_HOLD_MS = 35_000;
  * SAVE_HOLD_MS (Issue #1114). A refused request still shows the notice.
  */
 export function noteReadOnlySaved(next: boolean): void {
+  saved = next;
   heldUntil = Date.now() + SAVE_HOLD_MS;
   setReadOnlyNow(next);
 }
@@ -69,10 +76,13 @@ export function noteReadOnlySaved(next: boolean): void {
  * A background read of the switch (the notice's own once-a-minute read, or
  * the tab returning). Within SAVE_HOLD_MS of this tab's own save, a value that
  * contradicts the save came from a server that has not picked it up yet, so
- * it is ignored; an agreeing value, or any value after the hold, is taken.
+ * it is ignored; a value agreeing with the save, or any value after the hold,
+ * is taken. The comparison is with the saved value, not the notice: a refusal
+ * during the hold turns the notice on, and a later read agreeing with a saved
+ * "off" must still clear it.
  */
 export function applyReadOnlyRead(flag: boolean): void {
-  if (flag !== on && Date.now() < heldUntil) return;
+  if (flag !== saved && Date.now() < heldUntil) return;
   setReadOnlyNow(flag);
 }
 
@@ -156,6 +166,7 @@ export async function fetchReadOnlyFlag(): Promise<boolean | null> {
 export function __resetReadOnlyNoticeForTests(): void {
   on = false;
   heldUntil = 0;
+  saved = false;
   listeners.clear();
   refusalListeners.clear();
 }

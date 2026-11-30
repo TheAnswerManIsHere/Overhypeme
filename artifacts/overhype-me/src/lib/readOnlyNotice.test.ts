@@ -134,6 +134,35 @@ describe("a background read after this tab saved the switch (Issue #1114)", () =
     expect(isReadOnlyNow()).toBe(true);
   });
 
+  it("clears the notice on a read agreeing with a saved \"off\", after a refusal turned it on during the hold", () => {
+    at(6_000_000);
+    noteReadOnlySaved(false);
+    noteReadOnlyRefusal();
+    expect(isReadOnlyNow()).toBe(true);
+    at(6_000_000 + 10_000);
+    applyReadOnlyRead(false);
+    expect(isReadOnlyNow()).toBe(false);
+  });
+
+  it("still holds a saved \"on\" against a stale \"off\" read after a refusal: a refusal does not end the hold", () => {
+    at(7_000_000);
+    noteReadOnlySaved(true);
+    noteReadOnlyRefusal();
+    at(7_000_000 + 10_000);
+    applyReadOnlyRead(false);
+    expect(isReadOnlyNow()).toBe(true);
+  });
+
+  it("forgets the saved value on reset", () => {
+    at(8_000_000);
+    noteReadOnlySaved(true);
+    __resetReadOnlyNoticeForTests();
+    applyReadOnlyRead(false);
+    expect(isReadOnlyNow()).toBe(false);
+    applyReadOnlyRead(true);
+    expect(isReadOnlyNow()).toBe(true);
+  });
+
   it("leaves setReadOnlyNow itself unheld", () => {
     at(5_000_000);
     noteReadOnlySaved(true);
