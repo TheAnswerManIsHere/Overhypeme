@@ -586,22 +586,31 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   transaction moves the `is_profile` marker and points the account at it, so
   the shown photo, the Profile-marked photo and the deletion-protected photo are
   one. `PATCH /users/me` refuses a picture.
-- **Google's picture is copied in.** At a Google sign-in, an adult member with
-  no photo gets the Google picture as a real upload marked as their profile
-  photo (`artifacts/api-server/src/lib/providerPicture.ts`): Google's image host over https
-  only, no redirects, a timeout and a 5 MB cap, then the full upload pipeline.
-  The provider URL is never stored. A member without an adult date of birth is
-  skipped (photo uploads are for adults), so a brand-new Google member, who has
-  no date of birth until onboarding, gets the copy at a later Google sign-in if
-  they still have no photo. An account the verified-actor gate would refuse
-  (suspended, under age, awaiting deletion, unverified, not onboarded or
-  behind on the Terms) gets nothing: signing in does not let it add media. The
-  copy sets the picture only if the member still has none when it saves: every
-  selection takes the owner's content lock and the account row first
-  (`artifacts/api-server/src/lib/profilePhoto.ts`), so a photo the member
-  chooses while the picture is being fetched wins, and the copied upload is
-  discarded for the purger. Apple sends no picture. Nothing waits on the copy,
-  and a failure leaves the member photo-less.
+- **Google's picture is offered, then copied in on Confirm.** A Google
+  sign-in keeps the picture's address in its server-side session only
+  (`SessionData.providerPicture`, `artifacts/api-server/src/routes/auth.ts`);
+  nothing is fetched then. The web app asks `GET /users/me/provider-picture-offer`
+  and, when it answers `offer: true`, asks once "Use your Google picture as your
+  photo?" with the photo confirmation (launch Phase 14, increment 5; David's
+  Q28 → 1). Only `POST /users/me/provider-picture-offer` with `accept: true` and
+  the current confirmation version fetches it
+  (`artifacts/api-server/src/lib/providerPicture.ts`): Google's image host over
+  https only, no redirects, a timeout and a 5 MB cap, then the full upload
+  pipeline, which records the confirmation before the moderation scans. Either
+  answer ends the offer for that sign-in, and "Cancel" changes nothing on the
+  account, so a later Google sign-in may offer again. The provider URL is never
+  stored on the account or served. The offer is made only to a member it could
+  apply to: an adult with no photo who never removed one or had one taken
+  down. An account the verified-actor gate would refuse (suspended, under age,
+  awaiting deletion, unverified, not onboarded or behind on the Terms) is not
+  offered it yet, and the offer waits in the session until the account is set
+  up, so a brand-new Google member is asked after onboarding. An offer that can
+  no longer apply is dropped. The copy sets the picture only if the member
+  still has none when it saves: every selection takes the owner's content lock
+  and the account row first (`artifacts/api-server/src/lib/profilePhoto.ts`),
+  so a photo chosen meanwhile wins, and the copied upload is discarded for the
+  purger. Apple sends no picture. A failure leaves the member photo-less and
+  says so.
 - **Removing a picture, and a takedown, end the copy for good** (plan
   `docs/plans/PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md`; David, Q16, Q17 and Q18
   2026-11-24). "Remove my picture" on Profile (`DELETE

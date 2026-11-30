@@ -1,5 +1,5 @@
 /**
- * @purpose Google sign-in's picture becomes the member's first photo (plan docs/plans/PLAN_PHOTO_IS_YOUR_PICTURE.md, David's Q13): when a member signing in with Google holds an adult date of birth, has no profile photo and has never removed one or had one taken down (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md), the picture is fetched from Google's image host at a larger size, put through the same upload pipeline every photo meets (type and size, the moderation scans, rate limit), stored as a first-party object and made their profile photo. The raw provider URL is never stored or served. Any failure leaves the member photo-less and never affects the sign-in.
+ * @purpose Google sign-in's picture as the member's first photo (plan docs/plans/PLAN_PHOTO_IS_YOUR_PICTURE.md, David's Q13; launch Phase 14, increment 5, Q28 → 1): a member signing in with Google who holds an adult date of birth, has no profile photo and has never removed one or had one taken down (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md) is offered the picture once after sign-in; only when they confirm it is it fetched from Google's image host at a larger size, put through the same upload pipeline every photo meets (type and size, the confirmation, the moderation scans, rate limit), stored as a first-party object and made their profile photo. The raw provider URL is never stored on the account or served. Any failure leaves the member photo-less and never affects the sign-in.
  * @subsystem accounts-auth
  */
 import type { Request, Response } from "express";
@@ -67,6 +67,16 @@ export const fetchPicture: PictureFetcher = async (url) => {
   return { bytes, contentType };
 };
 
+/** The fetch the offer's route uses; tests point it at a double. */
+let offerFetcher: PictureFetcher = fetchPicture;
+export function offerPictureFetcher(): PictureFetcher { return offerFetcher; }
+/** Points the offer's fetch at `fake`; returns the restore. */
+export function __setOfferPictureFetcherForTests(fake: PictureFetcher): () => void {
+  const prior = offerFetcher;
+  offerFetcher = fake;
+  return () => { offerFetcher = prior; };
+}
+
 /**
  * The upload pipeline answers a person over HTTP; here nobody is waiting, so
  * its request is the member's and its response only records whether it
@@ -91,6 +101,49 @@ function pipelineContext(user: typeof usersTable.$inferSelect): { req: Request; 
   return { req, res, refused: () => status };
 }
 
+/**
+ * Reasons an offer waits rather than ends: the account is still being set up
+ * (onboarding, the Terms) or the check itself failed. Every other reason means
+ * the picture can no longer become the member's photo.
+ */
+const OFFER_WAITS: ReadonlySet<CopyOutcome> = new Set(["not_eligible", "failed"]);
+export function offerWaits(outcome: CopyOutcome): boolean { return OFFER_WAITS.has(outcome); }
+
+type Blocked = { blocked: CopyOutcome };
+type Clear = { blocked: null; user: typeof usersTable.$inferSelect; url: URL };
+
+/**
+ * Whether Google's picture could become this member's photo right now, read
+ * without fetching anything: the offer after sign-in asks only when it could
+ * (routes/users.ts), and the copy checks it again.
+ */
+export async function providerPictureCheck(userId: string, rawPicture: unknown): Promise<Blocked | Clear> {
+  const [row] = await db
+    .select({ user: usersTable, deletionPending: userLeaving(), legalAccepted: legalAcceptedExpr() })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  if (!row) return { blocked: "failed" };
+  const { user } = row;
+  if (profilePictureUrl(user.profileImageUrl)) return { blocked: "has_photo" };
+  // The member removed their picture, or an admin took it down (Q16, Q17):
+  // no automatic picture ever again. Checked again under the lock when the
+  // copy is set, which is what makes it hold against a copy in flight.
+  if (user.noAutoPicture) return { blocked: "declined" };
+  // Signing in does not make an account able to add media: one suspended,
+  // under age, awaiting deletion, unverified, not yet onboarded or behind on
+  // the Terms gets nothing, by the same rule the verified-actor gate enforces.
+  const eligibility = eligibilityOf({ ...user, deletionPending: row.deletionPending, legalAccepted: row.legalAccepted });
+  if (eligibility !== "eligible") return { blocked: "not_eligible" };
+  // Photo uploads are for members 18 and over (plan S12); this is one.
+  const age = ageInYears(user.dateOfBirth);
+  if (age == null || age < MINIMUM_AGE) return { blocked: "not_adult" };
+  if (rawPicture == null || rawPicture === "") return { blocked: "no_picture" };
+  const url = googlePictureUrl(rawPicture);
+  if (!url) return { blocked: "refused_url" };
+  return { blocked: null, user, url };
+}
+
 export async function copyProviderPictureIn(
   userId: string,
   rawPicture: unknown,
@@ -99,35 +152,14 @@ export async function copyProviderPictureIn(
   opts: { confirmation?: string } = {},
 ): Promise<CopyOutcome> {
   try {
-    const [row] = await db
-      .select({ user: usersTable, deletionPending: userLeaving(), legalAccepted: legalAcceptedExpr() })
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .limit(1);
-    if (!row) return "failed";
-    const { user } = row;
-    if (profilePictureUrl(user.profileImageUrl)) return "has_photo";
-    // The member removed their picture, or an admin took it down (Q16, Q17):
-    // no automatic picture ever again. Checked again under the lock when the
-    // copy is set, which is what makes it hold against a copy in flight.
-    if (user.noAutoPicture) return "declined";
-    // Signing in does not make an account able to add media: one suspended,
-    // under age, awaiting deletion, unverified, not yet onboarded or behind on
-    // the Terms gets nothing, by the same rule the verified-actor gate enforces.
-    const eligibility = eligibilityOf({ ...user, deletionPending: row.deletionPending, legalAccepted: row.legalAccepted });
-    if (eligibility !== "eligible") return "not_eligible";
-    // Photo uploads are for members 18 and over (plan S12); this is one.
-    const age = ageInYears(user.dateOfBirth);
-    if (age == null || age < MINIMUM_AGE) return "not_adult";
-    if (rawPicture == null || rawPicture === "") return "no_picture";
+    const check = await providerPictureCheck(userId, rawPicture);
+    if (check.blocked) return check.blocked;
+    const { user, url } = check;
     // No photo reaches an outside service without the member's recorded
     // confirmation (launch Phase 14, increment 5), and the moderation scans a
-    // copy-in goes through are outside services. Sign-in carries no
-    // confirmation, so the copy is held until the member gives one; how they
-    // are asked is Q28 on Issue #1030.
+    // copy-in goes through are outside services. The member gives it by
+    // accepting the offer after sign-in (Q28 → 1).
     if (!opts.confirmation) return "not_confirmed";
-    const url = googlePictureUrl(rawPicture);
-    if (!url) return "refused_url";
 
     const picture = await fetcher(url).catch(() => null);
     if (!picture) return "fetch_failed";

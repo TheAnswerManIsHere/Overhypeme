@@ -1,0 +1,65 @@
+/**
+ * @purpose After a Google sign-in, asks once "Use your Google picture as your photo?" with the photo confirmation (launch Phase 14, increment 5, Q28 → 1), through the app's one confirmation dialog (PhotoConfirmationProvider). The server says whether there is an offer (GET /api/users/me/provider-picture-offer) and fetches the picture only once the member confirms; Cancel ends the offer for this sign-in. Shows progress and outcome as toasts.
+ * @subsystem accounts-auth
+ */
+import { useEffect, useRef } from "react";
+import { useAuth } from "@workspace/replit-auth-web";
+
+import { toast } from "@/hooks/use-toast";
+import { usePhotoConfirmation } from "@/components/PhotoConfirmationProvider";
+
+const OFFER = "/api/users/me/provider-picture-offer";
+const TITLE = "Use your Google picture as your photo?";
+
+const answerOffer = (body: { accept: boolean; version?: string }) =>
+  fetch(OFFER, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+const couldNotUse = (description: string) =>
+  toast({ title: "Your Google picture could not be used.", description, variant: "destructive" });
+
+export function ProviderPictureOffer() {
+  const { isAuthenticated, isLoading, user, refreshUser } = useAuth();
+  const ask = usePhotoConfirmation();
+  const answered = useRef(false);
+
+  // Asked again when the account's set-up state changes: an offer made at
+  // sign-in waits until onboarding and the Terms are done.
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || !user?.id || answered.current) return;
+    let live = true;
+    void (async () => {
+      const res = await fetch(OFFER, { credentials: "include" }).catch(() => null);
+      const body = res?.ok ? ((await res.json().catch(() => null)) as { offer?: boolean } | null) : null;
+      if (!live || !body?.offer || answered.current) return;
+      answered.current = true;
+      const version = await ask("photo", TITLE);
+      if (!version) {
+        void answerOffer({ accept: false }).catch(() => {});
+        return;
+      }
+      const progress = toast({ title: "Adding your Google picture…", description: "This takes a few seconds." });
+      try {
+        const done = await answerOffer({ accept: true, version });
+        const result = (await done.json().catch(() => ({}))) as { outcome?: string };
+        progress.dismiss();
+        if (done.ok && result.outcome === "copied") {
+          toast({ title: "Your Google picture is your photo now." });
+          void refreshUser();
+        } else {
+          couldNotUse("You can upload a photo from your profile instead.");
+        }
+      } catch {
+        progress.dismiss();
+        couldNotUse("Check your connection, then upload a photo from your profile.");
+      }
+    })();
+    return () => { live = false; };
+  }, [isAuthenticated, isLoading, user?.id, user?.eligibility, ask, refreshUser]);
+
+  return null;
+}
