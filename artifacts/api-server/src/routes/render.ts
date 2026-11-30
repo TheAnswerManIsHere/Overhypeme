@@ -20,6 +20,7 @@
  * and template backgrounds, deleted in launch Phase 4 (removals 5 and 6).
  */
 
+import { sendRefusal, unconfirmedRefusalFor } from "../lib/photoConfirmation";
 import { ownedAiPicturePath, userOwnsUpload } from "../lib/uploadOwnership";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
@@ -142,6 +143,18 @@ async function validateAndResolve(
     return null;
   }
 
+  // A preview or a download is a new use of the photo it is drawn from, named
+  // directly or as the profile photo, so it must carry the member's
+  // confirmation (launch Phase 14, increment 5). Read beside ownership; acted
+  // on only once ownership passes. No profile photo is the composer's own
+  // refusal, unchanged.
+  const photoPath = parsed.data.imageSource.type === "upload"
+    ? parsed.data.imageSource.uploadKey
+    : parsed.data.imageSource.type === "identity" ? profileImageObjectPath : null;
+  const unconfirmed = photoPath ? unconfirmedRefusalFor(userId ?? "", photoPath) : Promise.resolve(null);
+  // An early refusal below returns without awaiting it; a failure it holds is then read nowhere.
+  unconfirmed.catch(() => {});
+
   // For uploaded assets, confirm ownership matches the authenticated user
   // and the upload is not soft-deleted. Cross-user / orphaned uploads are
   // rejected — never let the renderer pull bytes a user does not own.
@@ -161,6 +174,22 @@ async function validateAndResolve(
       });
       return null;
     }
+  }
+
+  const refusal = await unconfirmed;
+  if (refusal) {
+    sendRefusal(res, refusal);
+    void logTransientRender({
+      endpoint,
+      factId: fact.id,
+      userId,
+      ip,
+      mode,
+      result: "rejected",
+      rejectionReason: "photo_confirmation_required",
+      latencyMs: Date.now() - startedAt,
+    });
+    return null;
   }
 
   // The watermark is on unless a member allowed to remove it unticked it (Q41).

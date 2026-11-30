@@ -7,6 +7,7 @@
  * prompt except the name and pronouns of the subject, which go through the
  * same personalisation and prompt-name reduction every render uses.
  */
+import { isPhotoConfirmed } from "../photoConfirmation";
 import { verdictOf } from "../photoSubjectCheck";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -36,6 +37,7 @@ type MemberPictureErrorCode =
   | "gag_unavailable"
   | "look_unavailable"
   | "photo_unusable"
+  | "photo_confirmation_required"
   | "photo_subject_mismatch"
   | "photo_check_failed"
   | "private_not_allowed"
@@ -196,6 +198,13 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     throw new MemberPictureError("upload_not_owned", "Choose one of your own photos.", 403);
   }
   const storedSomeone = !!someone && !friend;
+  // No photo is sent to an outside service without the member's recorded
+  // confirmation (launch Phase 14, increment 5). Checked here, before the
+  // stored-photo engine copy below, as well as at the engine boundary
+  // (`analyzeMemberPhoto`), which every later send passes.
+  if (!(await isPhotoConfirmed(cmd.userId, cmd.uploadKey))) {
+    throw new MemberPictureError("photo_confirmation_required", "Confirm this photo before using it.", 409);
+  }
 
   // The fact and gag first: only an offered gag can be drawn, never quietly another.
   const [fact] = await db.select({ id: factsTable.id, text: factsTable.text, enrichment: factsTable.enrichment })
@@ -392,6 +401,13 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
 }> {
+  // Every send of a stored photo to an outside service passes here, and none
+  // goes without the member's recorded confirmation for that photo (launch
+  // Phase 14, increment 5): an Overhype, its photo check, the background
+  // subject check. A friend's photo is confirmed at its upload like any other.
+  if (!(await isPhotoConfirmed(userId, uploadKey))) {
+    throw new MemberPictureError("photo_confirmation_required", "Confirm this photo before using it.", 409);
+  }
   // The member's photo, at the size the engines are priced for, where the
   // photo check and the engine can fetch it. A friend's photo has one tracked
   // copy on its own short lifetime, and none once it closes (plan PLAN_OVERHYPE_WHO.md, C3).

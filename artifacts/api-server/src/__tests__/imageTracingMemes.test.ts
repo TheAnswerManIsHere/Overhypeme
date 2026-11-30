@@ -2,6 +2,7 @@
  * @purpose Image tracing, increment 2 (plan docs/plans/PLAN_IMAGE_TRACING.md; #912), end to end through the real producers: a member uploads a photo through the real upload route and saves a meme from it through the real save; the meme is then traced by its link, by its own file, and — after the copy has lost its metadata, been recompressed and resized as a social feed would, and been screenshotted with bars round it — by its invisible watermark alone; every route finds the one meme record, chained to the upload's record. A photo that never passed through Overhype.me finds nothing.
  * @subsystem provenance
  */
+import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -92,7 +93,7 @@ describe("a meme traces back to how it was made, from its link or from the pictu
     app.use((req, _res, next) => { (req as unknown as { log: typeof logger }).log = logger; next(); });
     app.use(buildTestApp({ kind: "authenticated", userId: memberId }, storageRouter));
     const res = await request(app)
-      .post("/api/storage/upload-meme").set("Content-Type", "image/jpeg").send(PHOTO);
+      .post("/api/storage/upload-meme").set("Content-Type", "image/jpeg").set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version).send(PHOTO);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     uploadKey = res.body.objectPath;
     const [rec] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, uploadKey));

@@ -933,6 +933,18 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     assert.deepEqual(lifecycles, [{ expiresIn: FRIEND_REFERENCE_LIFETIME_SECONDS }], "made once, on the friend's-photo lifetime");
   });
 
+  it("an unconfirmed stored photo is refused before any engine copy is made, for me and for Someone Else (launch Phase 14, increment 5)", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const legacy = await photos.seed(userId, { confirmed: false });
+    for (const subject of [someone(), { kind: "me" as const }]) {
+      await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: legacy, subject })),
+        (e: unknown) => e instanceof MemberPictureError && e.code === "photo_confirmation_required" && e.status === 409, subject.kind);
+    }
+    assert.deepEqual(lifecycles, [], "no engine copy was made");
+    assert.equal(await creditBalance(userId), 2, "nothing spent");
+  });
+
   it("Someone Else from a stored photo (PLAN_OVERHYPE_WHO_2.md): the photo stays in the library, its engine copy is tracked on the attempt and deleted once the attempt settles", async () => {
     const userId = await newMember(2);
     const { factId } = await liveFact();

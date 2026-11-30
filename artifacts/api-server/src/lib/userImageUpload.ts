@@ -16,7 +16,8 @@ import { quarantineImage } from "./moderation/quarantine";
 import { checkUploadRateLimit } from "./moderation/uploadRateLimit";
 import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from "./moderation/nsfwClassifier";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
-import { finishAndStore } from "./provenance/records";
+import { finishAndStore, storedObjectPath } from "./provenance/records";
+import { checkConfirmationVersion, recordPhotoConfirmation, sendRefusal } from "./photoConfirmation";
 import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
 
@@ -68,6 +69,14 @@ export interface ProcessAndStoreUploadOptions {
    * and cleaned up once it closes.
    */
   purpose?: "friend";
+  /**
+   * The photo-confirmation wording version the member confirmed for this
+   * photo (launch Phase 14, increment 5), as the request carried it. Checked
+   * against the current version and recorded against the upload before the
+   * bytes reach any outside service; an upload without the current one is
+   * refused with 409 and nothing is sent.
+   */
+  confirmation: string | undefined;
 }
 
 export interface UploadImageMetadata {
@@ -373,8 +382,29 @@ export async function processAndStoreUserUpload(
 
   const normalizedContentType = (contentType ?? "").split(";")[0].trim().toLowerCase();
 
+  // Type and size are checked here, on this server; nothing has left it yet.
   const probed = await validateAndProbe(req, res, buffer, normalizedContentType, options.variant);
   if (!probed) return null;
+
+  const refusal = checkConfirmationVersion(options.confirmation);
+  if (refusal) {
+    sendRefusal(res, refusal);
+    return null;
+  }
+
+  // The photo's address is chosen now, so its confirmation can be recorded
+  // against it before the moderation scans send the bytes anywhere: an upload
+  // they then refuse keeps its confirmation and never gets an upload row
+  // (plan PLAN_PHASE14_COMPLIANCE.md, Proposed Design 5).
+  const ext = EXT_BY_CONTENT_TYPE[normalizedContentType] ?? "jpg";
+  const subPath = uploadKey(randomUUID(), ext);
+  try {
+    await recordPhotoConfirmation(req.user.id, storedObjectPath(subPath), options.purpose === "friend" ? "friend_photo" : "photo");
+  } catch (err) {
+    req.log.error({ err }, `[user-upload] the photo confirmation could not be recorded (${options.variant})`);
+    res.status(500).json({ error: "Upload failed" });
+    return null;
+  }
 
   const layer1 = await runLayer1Moderation(req, res, buffer, normalizedContentType);
   if (layer1.state === "rejected") return null;
@@ -383,8 +413,6 @@ export async function processAndStoreUserUpload(
   if (layer2.state === "rejected") return null;
 
   try {
-    const ext = EXT_BY_CONTENT_TYPE[normalizedContentType] ?? "jpg";
-    const subPath = uploadKey(randomUUID(), ext);
     const visibility: "public" | "private" =
       options.variant === "avatar" ? "public" : "private";
     // Image tracing: the import is recorded with its exact hash, then those

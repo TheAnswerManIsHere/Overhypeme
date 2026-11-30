@@ -12,6 +12,7 @@
  * gives that answer is held by the API suite (`phase7.memberPictures.test.ts`,
  * `phase7.overhypes.*.test.ts`).
  */
+import { confirmPhoto } from "./helpers/photoConfirmation";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
@@ -237,6 +238,7 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   // The stored photos come first (PLAN_OVERHYPE_WHO_2.md); a new photo is the second tab.
   await page.getByRole("button", { name: "Upload new" }).click();
   await page.getByTestId("ai-picture-friend-input").setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: PIXEL });
+  await confirmPhoto(page);
   await expect(page.getByTestId("ai-picture-consent")).toContainText("I have their permission, and they're 18 or older.");
   expect(uploads.some((u) => u.includes("purpose=friend"))).toBe(true);
   await expect(page.getByTestId("ai-picture-confirm")).toBeDisabled();

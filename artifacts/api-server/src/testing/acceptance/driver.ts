@@ -37,6 +37,7 @@
  * are removed with it (David, 2026-10-17, `docs/ai-context/decisions.md`,
  * *Verification work tied to the legacy meme studio is killed*).
  */
+import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../../lib/photoConfirmationWording";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -154,6 +155,8 @@ export class Session {
     let payload: Uint8Array | string | undefined;
     if (body instanceof Buffer) {
       headers["Content-Type"] = contentType;
+      // A photo's bytes: the member confirms it as they upload (launch Phase 14, increment 5).
+      if (contentType.startsWith("image/")) headers[PHOTO_CONFIRMATION_HEADER] = PHOTO_CONFIRMATION.version;
       payload = new Uint8Array(body);
     } else if (body !== undefined) {
       headers["Content-Type"] = "application/json";

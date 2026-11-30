@@ -1,6 +1,7 @@
 /**
  * @purpose "Remove my picture" and a final takedown (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Issue #849, Q16 and Q17): removing returns the member to their initial, keeps every photo in their library (the former picture loses only its Profile marker, so it can be deleted), and turns Google's automatic picture off for good; an admin takedown of the profile photo does the same; a picture the member chooses afterwards still works and leaves the default off; a taken-down photo cannot be chosen, even by a selection that checked before the takedown; another member's picture is untouched.
  */
+import { PHOTO_CONFIRMATION, recordPhotoConfirmation } from "../lib/photoConfirmation.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -114,7 +115,7 @@ describe("removing a picture, and a takedown that is final (Q16, Q17)", () => {
   it("a Google copy already in flight when the member removes their picture loses, and is discarded", async () => {
     const id = await member();
     const racing: PictureFetcher = async (u) => { await removeProfilePhoto(id); return google(u); };
-    assert.equal(await copyProviderPictureIn(id, GOOGLE, racing), "has_photo");
+    assert.equal(await copyProviderPictureIn(id, GOOGLE, racing, { confirmation: PHOTO_CONFIRMATION.version }), "has_photo");
     assert.equal((await userRow(id)).profileImageUrl, null, "no picture");
     const uploads = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id));
     assert.equal(uploads.length, 1);

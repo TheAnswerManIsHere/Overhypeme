@@ -13,6 +13,7 @@ import {
   getUploadImageMetadata,
   processAndStoreUserUpload,
 } from "../lib/userImageUpload";
+import { confirmationFromRequest } from "../lib/photoConfirmation";
 
 export { getUploadImageMetadata } from "../lib/userImageUpload";
 export type { UploadImageMetadata } from "../lib/userImageUpload";
@@ -42,7 +43,7 @@ router.post(
       res,
       req.body as Buffer,
       req.headers["content-type"] ?? "",
-      { variant: "avatar" },
+      { variant: "avatar", confirmation: confirmationFromRequest(req) },
     );
     if (!result) return;
     res.json({ objectPath: result.objectPath });
@@ -71,7 +72,11 @@ router.post(
       req.body as Buffer,
       req.headers["content-type"] ?? "",
       // `?purpose=friend`: a photo of someone else, for one Overhype (plan PLAN_OVERHYPE_WHO.md).
-      { variant: "meme", purpose: req.query["purpose"] === "friend" ? "friend" : undefined },
+      {
+        variant: "meme",
+        purpose: req.query["purpose"] === "friend" ? "friend" : undefined,
+        confirmation: confirmationFromRequest(req),
+      },
     );
     if (!result) return;
     res.json({

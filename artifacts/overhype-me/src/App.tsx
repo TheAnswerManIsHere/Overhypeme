@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sentry, sentryUserFor } from "@/lib/sentry";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { PhotoConfirmationProvider } from "@/components/PhotoConfirmationProvider";
 import { page, trackRouteVisit, getTopRoutes, identify, resetIdentity } from "@/lib/analytics";
 import { PersonNameProvider } from "@/hooks/use-person-name";
 import { WelcomeModal } from "@/components/WelcomeModal";
@@ -334,7 +335,10 @@ function App() {
               <FactExpansionProvider>
                 <ReadOnlyNotice />
                 <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-                  <Router />
+                  {/* Inside the router: its dialog links to the Privacy page. */}
+                  <PhotoConfirmationProvider>
+                    <Router />
+                  </PhotoConfirmationProvider>
                 </WouterRouter>
                 <Toaster />
                 <AuthFailedBanner />
