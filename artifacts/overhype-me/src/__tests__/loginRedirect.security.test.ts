@@ -60,17 +60,17 @@ function restoreWindowLocation() {
   });
 }
 
-/** A successful /api/auth/local-login response. */
-function stubSuccessfulLogin() {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ ok: true }),
-  }));
+/** A successful /api/auth/local-login response; this browser holds a waiting Google or Apple sign-in only when `pendingIdentity`. */
+function stubSuccessfulLogin(pendingIdentity: boolean) {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+    String(url).includes("/api/auth/pending-identity")
+      ? { ok: pendingIdentity, status: pendingIdentity ? 200 : 404, json: async () => ({}) }
+      : { ok: true, json: async () => ({ ok: true }) }));
 }
 
-async function submitLogin(search: string) {
+async function submitLogin(search: string, pendingIdentity = false) {
   stubWindowLocation(search);
-  stubSuccessfulLogin();
+  stubSuccessfulLogin(pendingIdentity);
   const { default: Login } = await import("@/pages/Login");
   render(React.createElement(Login));
 
@@ -128,6 +128,10 @@ describe("Login.tsx — post-login redirect target", () => {
 
   it("falls back to / when no from param is present", async () => {
     expect(await submitLogin("")).toBe("/");
+  });
+
+  it("a browser holding a waiting Google or Apple sign-in resumes the connect step instead (Issue #846)", async () => {
+    expect(await submitLogin("?from=/facts/123", true)).toBe("/sign-in/connect");
   });
 
   it("honours /profile exactly: submitting the login form at /login?from=/profile assigns location.href /profile", async () => {

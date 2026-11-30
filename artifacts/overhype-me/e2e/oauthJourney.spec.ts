@@ -14,7 +14,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
-import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD } from "./helpers/testAccounts";
+import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, submitLoginForm } from "./helpers/testAccounts";
 
 async function currentUser(page: Page): Promise<Record<string, unknown> | null> {
   const res = await page.request.get("/api/auth/user");
@@ -43,8 +43,8 @@ async function approveOnFakeProvider(page: Page, provider: "Google" | "Apple", e
 }
 
 /** Starts a provider sign-in from the login page and approves it on the fake provider's page. */
-async function signInWith(page: Page, provider: "Google" | "Apple", email: string, vouched: "yes" | "no", expectClose = true, subject?: string): Promise<Page> {
-  await page.goto("/login");
+async function signInWith(page: Page, provider: "Google" | "Apple", email: string, vouched: "yes" | "no", expectClose = true, subject?: string, from?: string): Promise<Page> {
+  await page.goto(from ? `/login?from=${encodeURIComponent(from)}` : "/login");
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: new RegExp(`continue with ${provider}`, "i") }).click();
   const popup = await popupPromise;
@@ -198,7 +198,8 @@ test("a Google account with a different email, connected from Profile, then open
 });
 
 test("\"Sign in and connect it\": an unseen Apple account connects through the account's Google sign-in", async ({ page }) => {
-  await signInWith(page, "Apple", `another-apple-${run}@example.test`, "yes", true, `apple|another-${run}`);
+  // Started from the Library: connecting returns there.
+  await signInWith(page, "Apple", `another-apple-${run}@example.test`, "yes", true, `apple|another-${run}`, "/library");
   await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
   await page.getByTestId("sign-in-connect-existing").click();
   await page.getByRole("button", { name: /^sign in with google$/i }).click();
@@ -206,7 +207,7 @@ test("\"Sign in and connect it\": an unseen Apple account connects through the a
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("sign-in-connect-confirm")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("sign-in-connect-confirm-button").click();
-  await page.waitForURL(/\/profile/, { timeout: 30_000 });
+  await page.waitForURL((url) => url.pathname === "/library", { timeout: 30_000 });
   await signOut(page);
   await signInWith(page, "Apple", `another-apple-${run}@example.test`, "yes", true, `apple|another-${run}`);
   await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(vouchedGoogle);
@@ -221,7 +222,7 @@ test("\"Sign in and connect it\": an unseen Google account connects through anot
   await approveOnFakeProvider(page, "Google", vouchedGoogle, "yes", vouchedGoogleSubject);
   await page.getByRole("button", { name: "Approve" }).click();
   await page.getByTestId("sign-in-connect-confirm-button").click({ timeout: 30_000 });
-  await page.waitForURL(/\/profile/, { timeout: 30_000 });
+  await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000 });
   await signOut(page);
   await signInWith(page, "Google", second, "yes", true, `google|second-${run}`);
   await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(vouchedGoogle);
@@ -239,8 +240,19 @@ test("\"Sign in and connect it\" with a password: the password sign-in is the pr
   await expect(page.getByTestId("sign-in-connect-confirm")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByLabel(/your overhype\.me password/i), "a password sign-in already proved it").toHaveCount(0);
   await page.getByTestId("sign-in-connect-confirm-button").click();
-  await page.waitForURL(/\/profile/, { timeout: 30_000 });
+  await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000 });
   await signOut(page);
   await signInWith(page, "Google", `password-path-${run}@example.test`, "yes", true, subject);
   await expect.poll(async () => (await currentUser(page))?.["email"]).toBe(FREE_ACCOUNT.email);
+});
+
+test("a password sign-in on the sign-in page resumes a waiting connection (the reset detour ends there), and \"Not now\" leaves it", async ({ page }) => {
+  await signInWith(page, "Google", `resume-${run}@example.test`, "yes", true, `google|resume-${run}`);
+  await page.waitForURL(/\/sign-in\/connect/, { timeout: 30_000 });
+  // As after "Forgot password" and its reset: the person signs in on the ordinary sign-in page.
+  await submitLoginForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await expect(page.getByTestId("sign-in-connect-confirm")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("sign-in-connect-not-now").click();
+  await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000 });
+  expect((await page.request.get("/api/auth/pending-identity")).status(), "the waiting sign-in is dropped").toBe(404);
 });

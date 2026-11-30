@@ -195,6 +195,10 @@ export default function Login() {
         return;
       }
 
+      // A browser holding a Google or Apple sign-in waiting to be connected
+      // resumes that step: the password-reset detour ends here (Issue #846).
+      const pending = await fetch("/api/auth/pending-identity", { credentials: "include" }).catch(() => null);
+      if (pending?.ok) { window.location.href = "/sign-in/connect"; return; }
       window.location.href = getFromParam() ?? "/";
     } catch {
       setError("Network error. Please try again.");

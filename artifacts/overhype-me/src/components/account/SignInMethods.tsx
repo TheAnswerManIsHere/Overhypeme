@@ -22,7 +22,7 @@ interface Methods {
 /** What Connect or Confirm is waiting on: the password, or a fresh sign-in. */
 type Proving = { provider: SignInProvider; step: "password" | "sign-in-again" } | null;
 
-export function SignInMethods({ onChanged }: { onChanged?: () => void }) {
+export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolean; onChanged?: () => void }) {
   const [methods, setMethods] = useState<Methods | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [proving, setProving] = useState<Proving>(null);
@@ -43,7 +43,9 @@ export function SignInMethods({ onChanged }: { onChanged?: () => void }) {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  // Refetched when the account's password changes on this screen (setting the
+  // first one makes Disconnect possible and changes what Connect asks for).
+  useEffect(() => { void refresh(); }, [refresh, hasPassword]);
 
   const goLink = async (provider: SignInProvider) => {
     if (!(await confirmNotReadOnly())) return;

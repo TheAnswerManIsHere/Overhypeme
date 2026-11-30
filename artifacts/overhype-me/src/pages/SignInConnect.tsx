@@ -22,6 +22,26 @@ interface PendingIdentity {
 
 type Load = { state: "loading" } | { state: "expired" } | { state: "ready"; pending: PendingIdentity };
 
+/**
+ * The eligible-actor gate's codes for an account that cannot act yet. A refused
+ * connect reloads the step, and the shell's set-up redirect (lib/setup-redirect.ts)
+ * sends the account to its screen, which comes back here (Issue #846, plan:
+ * "sends the member to the matching account-state screen").
+ */
+const ACCOUNT_STATE_CODES = new Set([
+  "EMAIL_VERIFICATION_REQUIRED",
+  "ONBOARDING_REQUIRED",
+  "TERMS_ACCEPTANCE_REQUIRED",
+  "UNDER_AGE",
+  "DELETION_PENDING",
+  "ACCOUNT_SUSPENDED",
+]);
+
+/** Reloads the step, so the shell routes an account that cannot act yet to its screen. */
+function reloadStep(): void {
+  window.location.assign(`${BASE_URL}sign-in/connect`);
+}
+
 const STEP_ERRORS: Record<string, string> = {
   not_recognised: "That sign-in doesn't match an Overhype.me account either. Try another way in, or create a new account.",
   unverified_provider_email: "That sign-in didn't confirm its email address. Use your password, or reset it from \"Forgot password\".",
@@ -76,7 +96,9 @@ export default function SignInConnect() {
       const { ok, data } = await postJson("api/auth/local-login", { email: email.trim(), password });
       if (!ok) { setError(typeof data.error === "string" ? data.error : "That didn't work. Please try again."); return; }
       setPassword("");
-      await refresh();
+      // A full load: an account that still needs set-up is sent to its screen,
+      // which returns here; otherwise the step shows its confirmation.
+      reloadStep();
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -106,14 +128,22 @@ export default function SignInConnect() {
     try {
       const body = load.state === "ready" && load.pending.signedIn?.needsPassword ? { password: confirmPassword } : {};
       const { ok, data } = await postJson("api/auth/pending-identity/connect", body);
-      if (ok) { window.location.href = `${BASE_URL}profile?linked=1`; return; }
+      // Back to where the sign-in began: the server returns the pending sign-in's safe destination.
+      if (ok) { window.location.href = typeof data.returnTo === "string" ? data.returnTo : BASE_URL; return; }
       if (data.code === "PENDING_EXPIRED") { setLoad({ state: "expired" }); return; }
+      if (typeof data.code === "string" && ACCOUNT_STATE_CODES.has(data.code)) { reloadStep(); return; }
       setError(typeof data.error === "string" ? data.error : "That didn't work. Please try again.");
     } catch {
       setError("Network error. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  /** "Not now": drops this browser's pending sign-in, creating and connecting nothing. */
+  async function notNow() {
+    await postJson("api/auth/pending-identity/cancel").catch(() => undefined);
+    window.location.href = BASE_URL;
   }
 
   async function signOut() {
@@ -169,6 +199,12 @@ export default function SignInConnect() {
                   <PausedWhenReadOnly>
                     <Button type="submit" variant="primary" className="w-full" isLoading={busy} data-testid="sign-in-connect-confirm-button">CONNECT {name.toUpperCase()}</Button>
                   </PausedWhenReadOnly>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    {pending.signedIn.needsPassword ? (
+                      <Link href="/forgot-password" className="underline hover:text-primary">Forgot password?</Link>
+                    ) : <span />}
+                    <button type="button" className="underline hover:text-primary" onClick={() => void notNow()} data-testid="sign-in-connect-not-now">Not now</button>
+                  </div>
                   <p className="text-xs text-muted-foreground text-center">
                     Not your account? <button type="button" className="underline hover:text-primary" onClick={() => void signOut()}>Sign out</button>
                   </p>

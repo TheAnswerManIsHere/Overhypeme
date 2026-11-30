@@ -970,6 +970,16 @@ async function confirmPasswordOnSession(req: Request, res: Response, userId: str
   return true;
 }
 
+// POST /auth/pending-identity/cancel — "Not now": drops this browser's
+// pending sign-in, so a sign-in that resumes the step can be left. Creates and
+// connects nothing.
+router.post("/auth/pending-identity/cancel", async (req: Request, res: Response) => {
+  const hash = pendingTokenHash(req);
+  if (hash) await db.delete(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.tokenHash, hash));
+  clearSignInCookie(res, PENDING_IDENTITY_COOKIE);
+  res.json({ cancelled: true });
+});
+
 // POST /auth/connect-proof — body { password }. Profile's Connect and Confirm,
 // for an account with a password: confirms it on this session, which
 // `/link/:provider` and its callback then accept for the proof window.

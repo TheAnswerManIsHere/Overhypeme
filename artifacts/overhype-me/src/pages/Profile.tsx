@@ -1398,7 +1398,7 @@ export default function Profile() {
 
               <div className="flex flex-col gap-3 mb-5">
                 {/* Google and Apple: each connected account, Confirm for an older link, Connect (Issue #846) */}
-                <SignInMethods onChanged={() => { void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); }} />
+                <SignInMethods hasPassword={hasPassword} onChanged={() => { void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); }} />
 
                 {/* Email + Password badge */}
                 <div className={`flex items-center gap-3 px-4 py-3 rounded-sm border ${hasPassword ? "border-green-500/40 bg-green-500/5" : "border-border bg-secondary/30 opacity-60"}`}>

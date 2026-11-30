@@ -31,6 +31,7 @@ const RECOVERY = [
   // Issue #846 (plan PLAN_LINKED_SIGN_IN.md): "Create a new account" from a
   // Google or Apple sign-in that matched none is a sign-up, like registering.
   "POST /auth/pending-identity/create",
+  "POST /auth/pending-identity/cancel",
   "POST /auth/local-login",
   "POST /auth/forgot-password",
   "POST /auth/reset-password",

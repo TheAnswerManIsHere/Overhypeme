@@ -185,6 +185,8 @@ test("read-only mode: the picture menu's Delete explains itself above the menu; 
     await expect(pausedPhoto).toBeVisible();
     const box = await pausedPhoto.boundingBox();
     expect(box && Math.round(box.width) >= 118 && Math.round(box.height) >= 118, `paused photo box ${JSON.stringify(box)}`).toBe(true);
+    // The open password form can leave the photo under the sticky header; bring it into view so the hover reaches it.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await desktopPhoto.hover({ force: true });
     await expect(page.getByTestId("read-only-explanation")).toHaveText(EXPLANATION);
     expect(await explanationIsOnTop(page), "the photo's explanation is drawn on top").toBe(true);

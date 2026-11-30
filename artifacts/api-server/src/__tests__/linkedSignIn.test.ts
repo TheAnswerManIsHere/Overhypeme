@@ -249,6 +249,19 @@ describe("each journey is bound to the browser that started it (C5)", () => {
     assert.equal((await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${PENDING_IDENTITY_COOKIE}=guess`)).status, 404);
   });
 
+  it("\"Not now\" drops the waiting sign-in: nothing is created and the attempt cannot be completed afterwards", async () => {
+    fakeGoogle();
+    const addr = email();
+    const res = await googleCallback(tokens(`${PREFIX}${randomUUID()}`, addr));
+    const cookie = pendingCookieOf(res)!;
+    const cancelled = await request(makeApp()).post("/api/auth/pending-identity/cancel").set("Cookie", cookie);
+    assert.equal(cancelled.status, 200);
+    assert.match(String(cancelled.headers["set-cookie"]), new RegExp(`${PENDING_IDENTITY_COOKIE}=;`));
+    assert.equal((await db.select().from(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.email, addr))).length, 0);
+    assert.equal((await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", cookie)).status, 404);
+    assert.equal((await usersWithEmail(addr)).length, 0);
+  });
+
   it("an expired pending identity does nothing", async () => {
     fakeGoogle();
     const addr = email();

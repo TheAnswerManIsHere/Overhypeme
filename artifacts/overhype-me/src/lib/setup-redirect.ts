@@ -6,7 +6,7 @@ import { LEGAL_SLUGS } from "@/generated/legal";
 import { ADULTS_ONLY_PATH } from "@/lib/age-refusal";
 
 /** Where an account that cannot act yet may be without being sent on. */
-const SETUP_EXEMPT_ROOTS = ["/onboard", "/check-email", "/verify-email", "/login", "/sign-in/connect", "/forgot-password", "/reset-password", "/account/deletion", "/account/suspended", ADULTS_ONLY_PATH, "/account/terms",
+const SETUP_EXEMPT_ROOTS = ["/onboard", "/check-email", "/verify-email", "/login", "/forgot-password", "/reset-password", "/account/deletion", "/account/suspended", ADULTS_ONLY_PATH, "/account/terms",
   // Asking for help works from every account state (launch Phase 16, increment 5).
   "/support", ...LEGAL_SLUGS.map((s) => `/${s}`)];
 

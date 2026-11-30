@@ -41,6 +41,11 @@ describe("setupRedirectFor", () => {
     expect(currentDestination("/search", "")).toBe("/search");
     expect(setupRedirectFor("unonboarded", currentDestination("/search", "?q=space"))).toBe("/onboard?returnTo=%2Fsearch%3Fq%3Dspace");
   });
+  it("the connect step is not a set-up page: an account that still owes a step is sent there first, and comes back (Issue #846)", () => {
+    expect(setupRedirectFor("unonboarded", "/sign-in/connect")).toBe("/onboard?returnTo=%2Fsign-in%2Fconnect");
+    expect(setupRedirectFor("suspended", "/sign-in/connect")).toBe("/account/suspended");
+    expect(setupRedirectFor("eligible", "/sign-in/connect")).toBeNull();
+  });
   it("a path that only starts with a set-up page's name is not exempt", () => {
     expect(setupRedirectFor("unonboarded", "/onboarding-tips")).toBe("/onboard?returnTo=%2Fonboarding-tips");
   });
