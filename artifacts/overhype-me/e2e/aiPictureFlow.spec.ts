@@ -105,7 +105,8 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   finish();
 
-  // Done, it opens its own page.
+  // Done, it holds on the finished picture; Continue opens its own page (#1394).
+  await page.getByTestId("ai-picture-continue").click();
   await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, aspectRatio: "landscape", isPublic: true });
@@ -246,6 +247,7 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await page.getByTestId("ai-picture-confirm").click();
   await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   finish();
+  await page.getByTestId("ai-picture-continue").click();
 
   await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
   expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person" } });
@@ -280,7 +282,9 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
   await page.locator('img[src*="mary.jpg"]').click();
   await page.getByTestId("ai-picture-consent-box").check();
   await page.getByTestId("ai-picture-confirm").click();
+  await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   finish();
+  await page.getByTestId("ai-picture-continue").click();
   await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
   expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person" } });
   expect(commands[0]!["watermark"]).toBeUndefined();

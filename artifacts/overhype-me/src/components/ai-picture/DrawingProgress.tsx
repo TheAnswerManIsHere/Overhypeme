@@ -16,8 +16,13 @@ import { PHRASE_SETS, phraseAt } from "./show/phrases";
 import { ANIMATIONS, createShow, type ShowRenderer } from "./show/animations";
 import { clamp, smooth } from "./show/math";
 
-/** How long the reveal plays before the flow moves on: also the upper bound, whatever loaded. */
+/** How long the reveal plays before Continue appears, whatever loaded. */
 const REVEAL_MS = 2_400;
+/**
+ * Continue counts down from this many seconds, then moves on by itself (David,
+ * Issue #1394): the member sees the finished picture here before its page opens.
+ */
+const CONTINUE_SECONDS = 10;
 const STAGES: Array<{ key: "queued" | "drawing" | "done"; label: string }> = [
   { key: "queued", label: "Queued" },
   { key: "drawing", label: "Drawing" },
@@ -33,11 +38,14 @@ interface Props {
   picture: MemberPictureState;
   /** The last status read failed; the page is still retrying. */
   readFailed: boolean;
-  /** The reveal has played (or its time ran out): the flow may open the picture. Never called before `done`. */
-  onRevealed?: () => void;
+  /**
+   * The member tapped Continue, or its countdown ran out: the flow may open the
+   * picture. Never called before `done`; never called after this screen is gone.
+   */
+  onContinue?: () => void;
 }
 
-export function DrawingProgress({ picture, readFailed, onRevealed }: Props) {
+export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
   const reduced = useReducedMotion() ?? false;
   const pacing = picture.pacing ?? null;
   const ordinal = picture.showOrdinal ?? null;
@@ -70,12 +78,15 @@ export function DrawingProgress({ picture, readFailed, onRevealed }: Props) {
   const held = barAt(elapsed, pacing);
   const bar = done ? held + (1 - held) * smooth(sinceDone / 0.6) : held;
 
-  // The reveal belongs to this picture: its timer dies with this screen.
+  // After the reveal, Continue counts down and then moves on by itself. Both
+  // belong to this picture: the timer dies with this screen.
+  const revealMs = reduced ? 0 : REVEAL_MS;
+  const afterReveal = done ? sinceDone * 1000 - revealMs : -1;
   useEffect(() => {
-    if (!done || !onRevealed) return;
-    const t = setTimeout(onRevealed, reduced ? 0 : REVEAL_MS);
+    if (!done || !onContinue) return;
+    const t = setTimeout(onContinue, revealMs + CONTINUE_SECONDS * 1000);
     return () => clearTimeout(t);
-  }, [done, onRevealed, reduced]);
+  }, [done, onContinue, revealMs]);
 
   const phrase = phraseAt({ set, subject: picture.subject ?? null, status: picture.status, bar, elapsedMs: elapsed, medianMs: (pacing ?? DEFAULT_PACING).medianMs });
   const reached = done ? 2 : picture.status === "drawing" ? 1 : 0;
@@ -95,6 +106,12 @@ export function DrawingProgress({ picture, readFailed, onRevealed }: Props) {
       <div className="h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden>
         <div className="h-full rounded-full bg-primary" style={{ width: `${(bar * 100).toFixed(2)}%` }} data-testid="ai-picture-bar" />
       </div>
+      {onContinue && afterReveal >= 0 && (
+        <button type="button" onClick={onContinue} data-testid="ai-picture-continue"
+          className="w-full rounded-md bg-primary px-4 py-3 font-display text-lg uppercase tracking-wide text-primary-foreground">
+          Continue ({Math.max(1, CONTINUE_SECONDS - Math.floor(afterReveal / 1000))})
+        </button>
+      )}
       <ol className="flex justify-between text-sm" data-testid="ai-picture-drawing-stages">
         {STAGES.map((stage, i) => {
           const isDone = i < reached;
@@ -159,14 +176,23 @@ function ShowCanvas({ animation, figure, bar, reveal, imageUrl, still }: CanvasP
     return () => { cancelAnimationFrame(raf); cancelAnimationFrame(pending); window.removeEventListener("resize", onResize); show.current = null; };
   }, [animation, figure, still]);
 
+  // Reduced motion has no frame loop to reveal the picture, so once it loads it
+  // is painted finished, at full strength, in one static step; an image that
+  // never loads leaves the still figure (Issue #1394; PR #1395 round 1).
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!imageUrl) return;
     let cancelled = false;
     const img = new Image();
-    img.onload = () => { if (!cancelled) show.current?.setPicture(img); };
+    img.onload = () => {
+      if (cancelled || !show.current) return;
+      show.current.setPicture(img);
+      if (still) { show.current.finished(); setShown(true); }
+    };
     img.src = imageUrl;
     return () => { cancelled = true; };
-  }, [imageUrl]);
+  }, [imageUrl, still]);
 
-  return <canvas ref={ref} className="block h-full w-full" style={{ opacity: still ? 0.6 : 1 }} data-testid="ai-picture-show-canvas" />;
+  return <canvas ref={ref} className="block h-full w-full" style={{ opacity: still && !shown ? 0.6 : 1 }}
+    data-testid="ai-picture-show-canvas" data-finished={shown ? "1" : undefined} />;
 }

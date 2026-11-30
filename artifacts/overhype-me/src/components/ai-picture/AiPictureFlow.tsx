@@ -266,18 +266,19 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     void queryClient.invalidateQueries({ queryKey: pictureKeys.list });
     void queryClient.invalidateQueries({ queryKey: pictureKeys.finished(factId) });
   }, [finishedStatus, factId, queryClient]);
-  // ── The reveal (plan PLAN_DRAWING_SHOW.md): a picture this page watched
-  // drawing plays its reveal into the finished picture before it is opened; one
-  // already finished when it was opened goes straight to its result. The
-  // reveal belongs to its picture: switching or leaving cancels it.
+  // ── The reveal and Continue (plan PLAN_DRAWING_SHOW.md; Issue #1394): a
+  // picture this page watched drawing plays its reveal and holds on the finished
+  // picture until the member continues, or Continue's countdown runs out; one
+  // already finished when it was opened goes straight to its result. Both belong
+  // to the picture: switching or leaving cancels them.
   const watchedDrawing = useRef(new Set<number>());
   useEffect(() => {
     if (picture && isInFlight(picture)) watchedDrawing.current.add(picture.attemptId);
   }, [picture]);
-  const [revealedId, setRevealedId] = useState<number | null>(null);
-  const revealing = picture?.status === "done" && watchedDrawing.current.has(picture.attemptId) && revealedId !== picture.attemptId;
-  const onRevealed = useCallback(() => setRevealedId(picture?.attemptId ?? null), [picture?.attemptId]);
-  const finishedSlug = picture?.status === "done" && !revealing ? picture.slug ?? null : null;
+  const [continuedId, setContinuedId] = useState<number | null>(null);
+  const holding = picture?.status === "done" && watchedDrawing.current.has(picture.attemptId) && continuedId !== picture.attemptId;
+  const onContinue = useCallback(() => setContinuedId(picture?.attemptId ?? null), [picture?.attemptId]);
+  const finishedSlug = picture?.status === "done" && !holding ? picture.slug ?? null : null;
   // Opened once per finished Overhype, however often the parent re-renders.
   const opened = useRef<string | null>(null);
   useEffect(() => {
@@ -409,11 +410,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         </div>
       ))}
 
-      {picture && (isInFlight(picture) || revealing) && (
-        <DrawingProgress key={picture.attemptId} picture={picture} readFailed={active.isError} onRevealed={onRevealed} />
+      {picture && (isInFlight(picture) || holding) && (
+        <DrawingProgress key={picture.attemptId} picture={picture} readFailed={active.isError} onContinue={onContinue} />
       )}
 
-      {picture && !isInFlight(picture) && !revealing && (
+      {picture && !isInFlight(picture) && !holding && (
         <section className="space-y-3 rounded-md border border-white/10 p-4" role="status" aria-live="polite" data-testid="ai-picture-status">
           <p className="text-sm">{STATUS_WORDS[picture.status]}</p>
           {picture.status === "failed" && (
