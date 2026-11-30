@@ -23,7 +23,7 @@ import { memesTable, shareIntentsTable, SHARE_INTENT_PLATFORMS } from "@workspac
 import type { ShareIntentPlatform } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
-import { itemAccess } from "../lib/memeVisibility";
+import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 
 const router: IRouter = Router();
@@ -65,7 +65,7 @@ router.post("/share-intents", async (req: Request, res: Response) => {
   // Private (owner-only) memes: don't confirm existence or log an intent for a
   // non-owner — 404, indistinguishable from a missing meme. BEFORE the
   // not-live branch so a deleted private meme doesn't leak via a 410 either.
-  const access = itemAccess(meme, req);
+  const access = itemAccess(memeItem(meme), req);
   if (access === "private" || access === "not_found") {
     res.status(404).json({ error: "Meme not found" });
     return;

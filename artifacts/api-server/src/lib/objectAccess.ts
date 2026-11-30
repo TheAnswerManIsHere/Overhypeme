@@ -10,25 +10,32 @@ import { sql, and, eq, inArray } from "drizzle-orm";
 import type { ObjectStorageService } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
 import { aiImageIsOwnersOwn, liveContent } from "./contentVisibility";
+import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
- * `{ isLive, ownerId }` (and, for a meme, its audience `isPublic` and moderation `status`), or null when no meme, upload or generated image names
- * it. One statement on the object-serving path. A file several generated-image
+ * a meme as the privacy rule reads it, or another content row's `{ isLive,
+ * ownerId }`, or null when no meme, upload or generated image names it. One statement on the object-serving path. A file several generated-image
  * rows name (a mirror per request) is live while any of them is, and a fact
  * gallery's background always is.
  */
-export async function contentRowOfObject(objectPath: string): Promise<{ isLive: boolean; ownerId: string | null; isPublic?: boolean; status?: string } | null> {
+export type ContentRowOfObject =
+  | { kind: "meme"; item: ItemState }
+  | { kind: "other"; isLive: boolean; ownerId: string | null };
+
+export async function contentRowOfObject(objectPath: string): Promise<ContentRowOfObject | null> {
   const memeSlug = memeSlugOfObjectPath(objectPath);
-  const result = memeSlug
-    ? await db
-        .select({ isLive: liveContent(memesTable), ownerId: memesTable.createdById, isPublic: memesTable.isPublic, status: memesTable.status })
-        .from(memesTable)
-        .where(eq(memesTable.permalinkSlug, memeSlug))
-        .limit(1)
-    : await db.execute<{ is_live: boolean; owner_id: string | null }>(sql`
+  if (memeSlug) {
+    const [m] = await db
+      .select({ isLive: liveContent(memesTable), createdById: memesTable.createdById, isPublic: memesTable.isPublic, status: memesTable.status })
+      .from(memesTable)
+      .where(eq(memesTable.permalinkSlug, memeSlug))
+      .limit(1);
+    return m ? { kind: "meme", item: memeItem(m) } : null;
+  }
+  const result = await db.execute<{ is_live: boolean; owner_id: string | null }>(sql`
         SELECT ${liveContent(uploadImageMetadataTable)} AS is_live, ${uploadImageMetadataTable.userId} AS owner_id
         FROM ${uploadImageMetadataTable} WHERE ${uploadImageMetadataTable.objectPath} = ${objectPath}
         UNION ALL
@@ -38,7 +45,7 @@ export async function contentRowOfObject(objectPath: string): Promise<{ isLive: 
         FROM ${userAiImagesTable} WHERE ${userAiImagesTable.storagePath} = ${objectPath}
         HAVING count(*) > 0
         LIMIT 1
-      `).then((r) => r.rows.map((x) => ({ isLive: Boolean(x.is_live), ownerId: x.owner_id })));
+      `).then((r) => r.rows.map((x) => ({ kind: "other" as const, isLive: Boolean(x.is_live), ownerId: x.owner_id })));
   return result[0] ?? null;
 }
 

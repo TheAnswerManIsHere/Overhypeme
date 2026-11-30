@@ -27,6 +27,7 @@ import shareCopyRouter, { __resetShareCopyRateLimitForTests } from "../routes/sh
 import shareIntentsRouter from "../routes/shareIntents.js";
 import storageRouter from "../routes/storage.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
+import { deletionStamp } from "../lib/contentVisibility.js";
 import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
@@ -58,11 +59,21 @@ let factId = 0;
 const factIds: number[] = [];
 const photos = photoBackgrounds();
 
+const apps = new Map<Viewer | "leaver", ReturnType<typeof buildTestApp>>();
+/** One app per viewer, built once: each caches its user. */
 function app(viewer: Viewer | "leaver") {
-  const userId = viewer === "leaver" ? leaver : ids[viewer];
-  const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-  return buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, ogRouter, shareCopyRouter, shareIntentsRouter, storageRouter));
+  let a = apps.get(viewer);
+  if (!a) {
+    const userId = viewer === "leaver" ? leaver : ids[viewer];
+    const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
+    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, ogRouter, shareCopyRouter, shareIntentsRouter, storageRouter));
+    apps.set(viewer, a);
+  }
+  return a;
 }
+
+/** What each meme surface answers for each outcome of the rule. */
+const MEME_STATUS = { viewable: 200, private: 404, removed: 410, not_found: 404 } as const;
 
 async function user(name: string, isAdmin = false): Promise<string> {
   const id = `${PREFIX}${randomUUID()}`;
@@ -78,12 +89,13 @@ interface Item { slug: string; id: number; filePath?: string }
 /** A meme whose file sits where a legacy meme's does, written with the public ACL legacy memes carried. */
 async function meme(ownerId: string, isPublic: boolean, state: State): Promise<Item> {
   const slug = `p6${randomUUID().replace(/-/g, "").slice(0, 10)}`;
-  const filePath = await new ObjectStorageService().uploadObjectBuffer({ subPath: `memes/${slug}.jpg`, buffer: solidJpeg(64, 64), contentType: "image/jpeg" });
-  await new ObjectStorageService().trySetObjectEntityAclPolicy(filePath, { owner: ownerId, visibility: "public" });
+  const storage = new ObjectStorageService();
+  const filePath = await storage.uploadObjectBuffer({ subPath: `memes/${slug}.jpg`, buffer: solidJpeg(64, 64), contentType: "image/jpeg" });
+  await storage.trySetObjectEntityAclPolicy(filePath, { owner: ownerId, visibility: "public" });
   const [row] = await db.insert(memesTable).values({
     factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Owner Name lifts ${RUN}`, imageUrl: `/api/memes/${slug}/image`,
     permalinkSlug: slug, isPublic,
-    ...(state === "deleted" ? { deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) } : {}),
+    ...(state === "deleted" ? await deletionStamp() : {}),
     ...(state === "quarantined" ? { status: "quarantined" } : {}),
   } as never).returning({ id: memesTable.id });
   return { slug, id: row!.id, filePath };
@@ -101,7 +113,7 @@ async function overhype(ownerId: string, isPublic: boolean, state: State): Promi
   const slug = generatePermalinkSlug();
   const [row] = await db.insert(userAiImagesTable).values({
     userId: ownerId, factId, gender: "neutral", storagePath, imageType: "member_picture", attemptId: attempt!.id,
-    permalinkSlug: slug, isPublic, ...(state === "deleted" ? { deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) } : {}),
+    permalinkSlug: slug, isPublic, ...(state === "deleted" ? await deletionStamp() : {}),
   }).returning({ id: userAiImagesTable.id });
   return { slug, id: row!.id };
 }
@@ -180,7 +192,7 @@ describe("the privacy rule holds on every meme surface", () => {
 
         // The preview card: rich only when viewable, never naming a hidden meme.
         const card = await request(a).get(`/api/og/m/${m.slug}?noredirect=1`);
-        assert.equal(card.status, { viewable: 200, private: 404, removed: 410, not_found: 404 }[want], `card: ${who}`);
+        assert.equal(card.status, MEME_STATUS[want], `card: ${who}`);
         if (want !== "viewable") assert.doesNotMatch(card.text, new RegExp(RUN), `card hides it: ${who}`);
         if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(card), `card never publicly cached: ${who}`);
 
@@ -188,7 +200,7 @@ describe("the privacy rule holds on every meme surface", () => {
 
         __resetShareCopyRateLimitForTests();
         const copy = await request(a).get(`/api/share-copy/${m.slug}/copy_link`);
-        assert.equal(copy.status, { viewable: 200, private: 404, removed: 410, not_found: 404 }[want], `share copy: ${who}`);
+        assert.equal(copy.status, MEME_STATUS[want], `share copy: ${who}`);
 
         const intent = await request(a).post("/api/share-intents").send({ memeId: m.slug, platform: "copy_link" });
         assert.equal(intent.status < 300, want === "viewable", `share intent: ${who} got ${intent.status}`);

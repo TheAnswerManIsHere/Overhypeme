@@ -32,7 +32,7 @@ import { and, eq, getTableColumns } from "drizzle-orm";
 import { getConfigString } from "../lib/adminConfig";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
-import { itemAccess } from "../lib/memeVisibility";
+import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
 
@@ -136,7 +136,7 @@ async function resolveMeme(slug: string, req: Request): Promise<ResolvedMeme> {
   // Private (owner-only) memes: a non-owner gets nothing — report not_found so
   // the private meme's existence and content stay hidden. BEFORE the not-live
   // branch so a deleted private meme is also indistinguishable from missing.
-  const access = itemAccess(meme, req);
+  const access = itemAccess(memeItem(meme), req);
   if (access === "private" || access === "not_found") {
     return { status: "not_found", creatorName: "", factText: "", permalink };
   }

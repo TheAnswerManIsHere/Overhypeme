@@ -1,11 +1,12 @@
 /**
- * @purpose The privacy rule for member-made items: who may see a meme or an Overhype, per row (`itemAccess`, and its audience half `canViewMeme`) and as the SQL filter every public listing uses (`publiclyListable`). One rule for both kinds (decisions.md 2026-11-28, Q21: 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1). Every surface that can reach someone other than an item's owner is listed in `__tests__/phase6.privacyRule.test.ts`, which proves the rule on each.
+ * @purpose The privacy rule for member-made items: who may see a meme or an Overhype, per row (`itemAccess`; its byte-path form `itemByteAccess`; its audience half `canViewMeme`) and as the SQL filter every public listing uses (`publiclyListable`). One rule for both kinds (decisions.md 2026-11-28, Q21: 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1). Every surface that can reach someone other than an item's owner is listed in `__tests__/phase6.privacyRule.test.ts`, which proves the rule on each.
  * @subsystem studio
  */
 import type { Request } from "express";
 import { and, eq, type SQL } from "drizzle-orm";
 import { memesTable, userAiImagesTable } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
+import { isRealAdminRequest } from "./adminIdentity";
 
 /** The fields of an item needed to decide who is its audience. */
 export interface MemeVisibility {
@@ -20,27 +21,36 @@ export interface MemeVisibility {
  * explicit owner choice, behind the `meme_private_visibility` entitlement) is
  * **owner-only**: its creator or an admin. A private item with no creator
  * (`createdById === null`, its account gone) is admin-only — fail closed.
- *
- * Most routes want `itemAccess`, which adds the item's state. This half stays
- * exported for the byte path, which pairs it with `byteAccess` so an owner
- * still reaches their deleted item in Recently deleted.
  */
 export function canViewMeme(meme: MemeVisibility, req: Request): boolean {
   if (meme.isPublic) return true;
   const userId = req.user?.id;
   if (userId && userId === meme.createdById) return true;
-  if (req.user?.isRealAdmin === true) return true;
-  return false;
+  return isRealAdminRequest(req);
 }
 
-/** An item's audience plus its state: what `itemAccess` decides from. */
+/**
+ * An item's audience plus its state: what the rule decides from. Every field
+ * is required, so a caller that did not select one fails to compile rather
+ * than skipping that part of the rule; `memeItem` and `overhypeItem` build it.
+ */
 export interface ItemState extends MemeVisibility {
   /** `liveContent`: not deleted by its owner, and its owner's account is not being deleted. */
   isLive: boolean;
-  /** A meme's moderation status; anything but `live` is shown to admins only. Overhypes have none. */
-  status?: string | null;
-  /** An Overhype's fact must be active; a baked meme has its own life and passes none. */
-  factIsActive?: boolean;
+  /** A meme's moderation status; anything but `live` is an admin's alone. Null for an Overhype, which has none. */
+  status: string | null;
+  /** An Overhype's fact must be active. Null for a meme, which has its own life once baked. */
+  factIsActive: boolean | null;
+}
+
+/** A meme row, as the rule reads it. */
+export function memeItem(m: { isPublic: boolean; createdById: string | null; isLive: boolean; status: string }): ItemState {
+  return { isPublic: m.isPublic, createdById: m.createdById, isLive: m.isLive, status: m.status, factIsActive: null };
+}
+
+/** An Overhype, as the rule reads it. */
+export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: boolean; factIsActive: boolean }): ItemState {
+  return { isPublic: o.isPublic, createdById: o.ownerId, isLive: o.isLive, status: null, factIsActive: o.factIsActive };
 }
 
 /**
@@ -62,12 +72,23 @@ export type ItemAccess = "viewable" | "private" | "removed" | "not_found";
 
 export function itemAccess(item: ItemState | null | undefined, req: Request): ItemAccess {
   if (!item) return "not_found";
-  const isAdmin = req.user?.isRealAdmin === true;
-  if (item.status != null && item.status !== "live" && !isAdmin) return "not_found";
-  if (!canViewMeme(item, req)) return item.isLive && item.factIsActive !== false ? "private" : "not_found";
-  if (!item.isLive) return "removed";
+  if (item.status !== null && item.status !== "live" && !isRealAdminRequest(req)) return "not_found";
   if (item.factIsActive === false) return "not_found";
-  return "viewable";
+  if (!canViewMeme(item, req)) return item.isLive ? "private" : "not_found";
+  return item.isLive ? "viewable" : "removed";
+}
+
+/**
+ * The rule on a byte path (an item's image, its file): `serve` publicly,
+ * `serve-uncached` (to its audience only, never into a shared cache), or
+ * `refuse` like a missing object. A removed item's bytes go to its owner
+ * alone, who sees it in Recently deleted (plan S17).
+ */
+export function itemByteAccess(item: ItemState | null | undefined, req: Request): "serve" | "serve-uncached" | "refuse" {
+  const access = itemAccess(item, req);
+  if (access === "viewable") return item!.isPublic ? "serve" : "serve-uncached";
+  if (access === "removed" && req.user?.id != null && req.user.id === item!.createdById) return "serve-uncached";
+  return "refuse";
 }
 
 /**
@@ -77,6 +98,5 @@ export function itemAccess(item: ItemState | null | undefined, req: Request): It
  * a listing of Overhypes adds `factsTable.isActive`.
  */
 export function publiclyListable(table: typeof memesTable | typeof userAiImagesTable): SQL {
-  if (table === memesTable) return and(eq(memesTable.isPublic, true), liveContent(memesTable), eq(memesTable.status, "live"))!;
-  return and(eq(userAiImagesTable.isPublic, true), liveContent(userAiImagesTable))!;
+  return and(eq(table.isPublic, true), liveContent(table), table === memesTable ? eq(memesTable.status, "live") : undefined)!;
 }

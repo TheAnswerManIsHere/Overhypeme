@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
-import { itemAccess } from "./memeVisibility";
+import { itemAccess, overhypeItem } from "./memeVisibility";
 import { renderPersonalized } from "./renderCanonical";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { servedPathOf } from "./objectAccess";
@@ -105,10 +105,9 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
 export type OverhypeAccess = { status: "viewable"; overhype: OverhypeRecord } | { status: "private" } | { status: "not_found" };
 
 export function accessOf(overhype: OverhypeRecord | null, req: Request): OverhypeAccess {
-  if (!overhype) return { status: "not_found" };
-  // The shared rule; an Overhype's page answers "removed" as not found.
-  const access = itemAccess({ isPublic: overhype.isPublic, createdById: overhype.ownerId, isLive: overhype.isLive, factIsActive: overhype.factIsActive }, req);
-  if (access === "viewable") return { status: "viewable", overhype };
+  // The shared rule; an Overhype's surfaces answer "removed" as not found.
+  const access = itemAccess(overhype && overhypeItem(overhype), req);
+  if (access === "viewable") return { status: "viewable", overhype: overhype! };
   return { status: access === "private" ? "private" : "not_found" };
 }
 
