@@ -332,6 +332,7 @@ export function Step2Image({
         textOptions={textOptions}
         onTextOptionsChange={setTextOptions}
         captionLayout={captionLayout}
+        aspectRatio={aspectRatio}
       />
 
       <AdvancedOptionsSheet value={textOptions} onChange={setTextOptions} />
