@@ -48,14 +48,15 @@ describe("the Google picture offer after sign-in (Q28 → 1)", () => {
   const calls: URL[] = [];
   const fetcher: PictureFetcher = async (url) => { calls.push(url); return { bytes: png, contentType: "image/png" }; };
 
+  let restoreFetcher: () => void = () => {};
   before(async () => {
     for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
     for (const k of unset) { saved[k] = process.env[k]; delete process.env[k]; }
     png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#3c3" } }).png().toBuffer();
-    __setOfferPictureFetcherForTests(fetcher);
+    restoreFetcher = __setOfferPictureFetcherForTests(fetcher);
   });
   after(async () => {
-    __setOfferPictureFetcherForTests(null);
+    restoreFetcher();
     await db.delete(legalAcceptancesTable).where(like(legalAcceptancesTable.userId, `${PREFIX}%`));
     await db.delete(accountDeletionRequestsTable).where(like(accountDeletionRequestsTable.userId, `${PREFIX}%`));
     await db.delete(uploadImageMetadataTable).where(like(uploadImageMetadataTable.userId, `${PREFIX}%`));
@@ -119,6 +120,18 @@ describe("the Google picture offer after sign-in (Q28 → 1)", () => {
     assert.deepEqual((await offer(sid)).body, { offer: false }, "the offer is made once");
     assert.equal((await answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version })).status, 404);
     assert.equal(calls.length, 1);
+  });
+
+  it("two answers to the same offer at once: only one takes it", async () => {
+    const id = await member();
+    const sid = await signedIn(id);
+    calls.length = 0;
+    const [a, b] = await Promise.all([
+      answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version }),
+      answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version }),
+    ]);
+    assert.deepEqual([a.status, b.status].sort(), [200, 404]);
+    assert.equal(calls.length, 1, "the picture is fetched once");
   });
 
   it("'not now' ends the offer and fetches nothing; the account is unchanged", async () => {

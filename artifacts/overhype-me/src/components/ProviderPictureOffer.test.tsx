@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 
 import { ProviderPictureOffer } from "./ProviderPictureOffer";
+import { PhotoConfirmationProvider } from "./PhotoConfirmationProvider";
 
 const refreshUser = vi.fn(async () => true);
 vi.mock("@workspace/replit-auth-web", () => ({
@@ -34,7 +35,7 @@ describe("ProviderPictureOffer (Q28 → 1)", () => {
 
   it("asks with the confirmation wording, and Confirm sends the current version", async () => {
     const calls = serve(true);
-    render(<ProviderPictureOffer />);
+    render(<PhotoConfirmationProvider><ProviderPictureOffer /></PhotoConfirmationProvider>);
     expect(await screen.findByText("Use your Google picture as your photo?")).toBeTruthy();
     expect((await screen.findByTestId("photo-confirmation-text")).textContent).toBe(WORDING.photo);
     fireEvent.click(screen.getByTestId("photo-confirmation-confirm"));
@@ -46,7 +47,7 @@ describe("ProviderPictureOffer (Q28 → 1)", () => {
 
   it("Cancel ends the offer without the confirmation", async () => {
     const calls = serve(true);
-    render(<ProviderPictureOffer />);
+    render(<PhotoConfirmationProvider><ProviderPictureOffer /></PhotoConfirmationProvider>);
     await screen.findByTestId("photo-confirmation-text");
     fireEvent.click(screen.getByTestId("photo-confirmation-cancel"));
     await waitFor(() => expect(calls.some((c) => c.init?.method === "POST")).toBe(true));
@@ -57,14 +58,14 @@ describe("ProviderPictureOffer (Q28 → 1)", () => {
 
   it("shows nothing when there is no offer", async () => {
     const calls = serve(false);
-    render(<ProviderPictureOffer />);
+    render(<PhotoConfirmationProvider><ProviderPictureOffer /></PhotoConfirmationProvider>);
     await waitFor(() => expect(calls.length).toBe(1));
     expect(screen.queryByTestId("photo-confirmation")).toBeNull();
   });
 
   it("a picture that could not be used says so", async () => {
     serve(true, "rejected");
-    render(<ProviderPictureOffer />);
+    render(<PhotoConfirmationProvider><ProviderPictureOffer /></PhotoConfirmationProvider>);
     await screen.findByTestId("photo-confirmation-text");
     fireEvent.click(screen.getByTestId("photo-confirmation-confirm"));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Your Google picture could not be used." })));

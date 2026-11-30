@@ -68,9 +68,14 @@ export const fetchPicture: PictureFetcher = async (url) => {
 };
 
 /** The fetch the offer's route uses; tests point it at a double. */
-let offerFetcher: PictureFetcher | null = null;
-export function offerPictureFetcher(): PictureFetcher { return offerFetcher ?? fetchPicture; }
-export function __setOfferPictureFetcherForTests(f: PictureFetcher | null): void { offerFetcher = f; }
+let offerFetcher: PictureFetcher = fetchPicture;
+export function offerPictureFetcher(): PictureFetcher { return offerFetcher; }
+/** Points the offer's fetch at `fake`; returns the restore. */
+export function __setOfferPictureFetcherForTests(fake: PictureFetcher): () => void {
+  const prior = offerFetcher;
+  offerFetcher = fake;
+  return () => { offerFetcher = prior; };
+}
 
 /**
  * The upload pipeline answers a person over HTTP; here nobody is waiting, so
@@ -96,13 +101,21 @@ function pipelineContext(user: typeof usersTable.$inferSelect): { req: Request; 
   return { req, res, refused: () => status };
 }
 
+/**
+ * Reasons an offer waits rather than ends: the account is still being set up
+ * (onboarding, the Terms) or the check itself failed. Every other reason means
+ * the picture can no longer become the member's photo.
+ */
+const OFFER_WAITS: ReadonlySet<CopyOutcome> = new Set(["not_eligible", "failed"]);
+export function offerWaits(outcome: CopyOutcome): boolean { return OFFER_WAITS.has(outcome); }
+
 type Blocked = { blocked: CopyOutcome };
 type Clear = { blocked: null; user: typeof usersTable.$inferSelect; url: URL };
 
 /**
  * Whether Google's picture could become this member's photo right now, read
  * without fetching anything: the offer after sign-in asks only when it could
- * (routes/providerPictureOffer.ts), and the copy checks it again.
+ * (routes/users.ts), and the copy checks it again.
  */
 export async function providerPictureCheck(userId: string, rawPicture: unknown): Promise<Blocked | Clear> {
   const [row] = await db

@@ -27,7 +27,7 @@ export interface SessionData {
    * The picture Google sent at this sign-in, kept here until the member
    * answers the offer to use it as their photo (launch Phase 14, increment 5,
    * Q28 → 1). Held server-side only: never stored on the account, never served,
-   * and fetched only after the member confirms (`routes/providerPictureOffer.ts`).
+   * and fetched only after the member confirms (`routes/users.ts`, the provider-picture offer).
    */
   providerPicture?: string;
 }
@@ -217,6 +217,22 @@ export async function updateSession(
       expire: new Date(Date.now() + SESSION_TTL),
     })
     .where(eq(sessionsTable.sid, sid));
+}
+
+/**
+ * Removes the offered provider picture from a session and returns it, in one
+ * statement: of two requests answering the same offer, only one gets it.
+ */
+export async function takeProviderPicture(sid: string): Promise<string | null> {
+  const result = await db.execute(sql`
+    UPDATE ${sessionsTable} AS s
+       SET sess = s.sess - 'providerPicture'
+      FROM (SELECT sid, sess ->> 'providerPicture' AS picture
+              FROM ${sessionsTable} WHERE sid = ${sid} FOR UPDATE) AS old
+     WHERE s.sid = old.sid AND old.picture IS NOT NULL
+ RETURNING old.picture AS picture`);
+  const row = (result.rows as Array<{ picture: string | null }>)[0];
+  return row?.picture ?? null;
 }
 
 export async function deleteSession(sid: string): Promise<void> {

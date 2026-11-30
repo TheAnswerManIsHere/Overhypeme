@@ -15,6 +15,7 @@ import {
   isAdminById,
   isAdminByEmail,
 } from "../lib/auth";
+import type { SessionData } from "../lib/auth";
 import { deriveUserRole } from "../lib/userRole";
 import { effectiveTierExpr } from "../lib/membershipState";
 import { identityFieldsOf } from "../lib/eligibility";
@@ -38,6 +39,9 @@ declare global {
        * that token is stale and the cookie is what authenticated.
        */
       authSessionId?: string | undefined;
+
+      /** The session row's data as this request read it, set alongside `authSessionId`. */
+      authSession?: SessionData | undefined;
     }
 
     export interface AuthedRequest {
@@ -161,6 +165,7 @@ export async function authMiddleware(
       realUserRole: deriveUserRole(dbUser.membershipTier, isRealAdmin),
     };
     req.authSessionId = sid;
+    req.authSession = session;
 
     next();
     return;

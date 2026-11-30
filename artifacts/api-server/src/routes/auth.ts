@@ -236,7 +236,7 @@ async function upsertUser(
     updatedAt: new Date(),
   };
   // The provider's picture is never stored as a URL: Google's is copied in as
-  // a real upload once the member confirms the offer (routes/providerPictureOffer.ts), and Apple sends none.
+  // a real upload once the member confirms the offer (routes/users.ts), and Apple sends none.
   if (!existingFirstName && oidcFirstName) conflictSet.firstName = oidcFirstName;
   if (!existingLastName && oidcLastName) conflictSet.lastName = oidcLastName;
   // A provider that vouches for the address verifies it, on a new account and
