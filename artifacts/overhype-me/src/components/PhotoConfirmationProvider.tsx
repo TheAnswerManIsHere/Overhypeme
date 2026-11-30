@@ -42,7 +42,8 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
   const [ask, setAsk] = useState<OpenAsk | null>(null);
   const [wording, setWording] = useState<Wording | null>(null);
   const [failed, setFailed] = useState(false);
-  const askRef = useRef<OpenAsk | null>(null);
+  /** The open question first, then those waiting their turn. */
+  const queueRef = useRef<OpenAsk[]>([]);
   const baseFetch = useRef<typeof fetch | null>(null);
 
   const loadWording = useCallback(async (): Promise<void> => {
@@ -56,22 +57,20 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
     }
   }, []);
 
-  // One question at a time: a second ask while one is open waits for its answer.
+  // One question at a time, each answered only by its own dialog: an ask
+  // arriving while one is open waits its turn and is shown with its own title
+  // and wording. No answer is ever shared between two asks here (the same
+  // photo's repeated refusals are merged one level down, by photo, in
+  // photoConfirmationFetch).
   const askMember = useCallback<AskPhotoConfirmationWithTitle>((kind, title) =>
     new Promise<string | null>((resolve) => {
-      if (askRef.current) {
-        const prior = askRef.current;
-        askRef.current = { ...prior, resolve: (v) => { prior.resolve(v); resolve(v); } };
-        return;
-      }
-      askRef.current = { kind, title, resolve };
-      setAsk(askRef.current);
+      queueRef.current.push({ kind, title, resolve });
+      if (queueRef.current.length === 1) setAsk(queueRef.current[0]!);
     }), []);
 
   const finish = useCallback((version: string | null) => {
-    const open = askRef.current;
-    askRef.current = null;
-    setAsk(null);
+    const open = queueRef.current.shift();
+    setAsk(queueRef.current[0] ?? null);
     open?.resolve(version);
   }, []);
 
@@ -82,11 +81,10 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
     return () => {
       window.fetch = original;
       baseFetch.current = null;
-      // A question still open answers "cancel"; no state is set here, since
-      // React also runs this cleanup in development's double mount.
-      const open = askRef.current;
-      askRef.current = null;
-      open?.resolve(null);
+      // Every question still open or waiting answers "cancel"; no state is set
+      // here, since React also runs this cleanup in development's double mount.
+      const waiting = queueRef.current.splice(0);
+      for (const w of waiting) w.resolve(null);
     };
   }, [askMember]);
 
