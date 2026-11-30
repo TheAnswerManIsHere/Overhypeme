@@ -127,8 +127,8 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9
+        # No version here: the action reads package.json's packageManager pin, the one
+        # pnpm Dependabot, the Repl and Codex use too (#1376).
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -215,6 +215,13 @@ jobs:
       # live check itself reads Cloudflare and is run by hand, not in CI.
       - name: Check the Cloudflare check's logic
         run: node --test scripts/__tests__/check-cloudflare.test.mjs
+
+      # Every setup-node step must survive package.json's pnpm packageManager pin:
+      # it installs pnpm first in its job or turns its package cache off. On
+      # 2026-11-30 the review gate failed this way on every PR, and no PR's own CI
+      # could show it, since the gate reads main (#1376).
+      - name: Check every setup-node step survives the pnpm pin
+        run: node --test scripts/__tests__/check-setup-node-cache.test.mjs && node scripts/check-setup-node-cache.mjs
 
       # Every agent session builds its test database with this script; on a
       # fresh container it failed before Postgres started because it installed
@@ -385,8 +392,8 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9
+        # No version here: the action reads package.json's packageManager pin, the one
+        # pnpm Dependabot, the Repl and Codex use too (#1376).
 
       # Node 22 (not 20): the test runner passes a glob (src/__tests__/**/*.test.ts)
       # to `node --test`, which only expands globs on Node 21+. Node 20 finds 0
@@ -486,8 +493,8 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9
+        # No version here: the action reads package.json's packageManager pin, the one
+        # pnpm Dependabot, the Repl and Codex use too (#1376).
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -574,8 +581,8 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9
+        # No version here: the action reads package.json's packageManager pin, the one
+        # pnpm Dependabot, the Repl and Codex use too (#1376).
 
       - name: Set up Node
         uses: actions/setup-node@v7
