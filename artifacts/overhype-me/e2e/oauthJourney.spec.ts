@@ -191,7 +191,7 @@ test("a Google account with a different email, connected from Profile, then open
   await approveOnFakeProvider(page, "Apple", hidden, "yes", `apple|relay-${run}`);
   await page.getByRole("button", { name: "Approve" }).click();
   await page.waitForURL(/\/profile/, { timeout: 30_000 });
-  await expect(page.getByText(new RegExp(`Connected as ${hidden.replace(/[.+]/g, "\\$&")}`))).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(`Connected as ${hidden}`)).toBeVisible({ timeout: 30_000 });
   await signOut(page);
   await signInWith(page, "Apple", hidden, "yes", true, `apple|relay-${run}`);
   await expect.poll(async () => (await currentUser(page))?.["email"], "the same account, not a new one").toBe(vouchedGoogle);

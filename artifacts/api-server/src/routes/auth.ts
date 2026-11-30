@@ -769,9 +769,12 @@ router.get("/link/:provider", async (req: Request, res: Response) => {
   res.redirect(redirectTo.href);
 });
 
+/** A callback parameter is one non-empty string; a repeated parameter (an array) is refused. */
+const oneString = (value: unknown): string | null => (typeof value === "string" && value.length > 0 ? value : null);
+
 router.get("/callback/google", async (req: Request, res: Response) => {
-  const code = req.query.code as string;
-  const state = req.query.state as string;
+  const code = oneString(req.query.code);
+  const state = oneString(req.query.state);
   if (!code || !state) {
     res.redirect("/api/login/google");
     return;
@@ -780,8 +783,8 @@ router.get("/callback/google", async (req: Request, res: Response) => {
 });
 
 router.post("/callback/apple", async (req: Request, res: Response) => {
-  const code = req.body?.code as string;
-  const state = req.body?.state as string;
+  const code = oneString(req.body?.code);
+  const state = oneString(req.body?.state);
   if (!code || !state) {
     res.redirect("/api/login/apple");
     return;
