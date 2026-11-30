@@ -8,7 +8,7 @@
 // Overhype has a visibility; a lost response is retried as the same request;
 // a finished Overhype opens its own page.
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
 
@@ -83,6 +83,8 @@ function tile(name: string) {
 }
 
 beforeEach(() => {
+  // jsdom draws no canvas; the show's animation then simply does not draw.
+  HTMLCanvasElement.prototype.getContext = (() => null) as never;
   window.sessionStorage.clear();
   checks = {};
   gags = [gag(0, { description: "{NAME} lifts {POSS} own car." })];
@@ -246,18 +248,89 @@ describe("the Overhype page", () => {
     expect(confirm().hasAttribute("disabled")).toBe(true);
   });
 
-  it("the drawing screen shows Queued → Drawing → Ready, the attempt's own example, and a timer from when it was asked for", async () => {
+  it("the drawing screen shows Queued → Drawing → Ready, the measured typical time, a dealt animation and phrase, and no clock or example (plan PLAN_DRAWING_SHOW.md)", async () => {
     gags = [gag(0), gag(1)];
-    const createdAt = new Date(Date.now() - 95_000).toISOString();
-    stub((url) => (url === "/api/member-pictures" ? { pictures: [picture("drawing", { gagId: 11, createdAt })], credits: 1 }
-      : url === "/api/member-pictures/5" ? { picture: picture("drawing", { gagId: 11, createdAt }), credits: 1 } : undefined));
+    const serverNow = "2026-11-27T00:00:20Z";
+    const state = picture("drawing", { gagId: 11, serverNow, pacing: { medianMs: 40_000, p90Ms: 70_000 }, showOrdinal: 0, showSeed: 7, figure: "human" });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [state], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state, credits: 1 } : undefined));
+    renderFlow();
+    const screenEl = await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    expect(screen.getByTestId("ai-picture-stage-drawing").getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("ai-picture-typical").textContent).toBe("Usually takes about 40 seconds.");
+    expect(screen.queryByTestId("ai-picture-drawing-example")).toBeNull();
+    expect(screen.queryByTestId("ai-picture-elapsed")).toBeNull();
+    expect(screen.queryByTestId("ai-picture-long-wait")).toBeNull();
+    expect(screenEl.getAttribute("data-animation")).toBeTruthy();
+    expect(screen.getByTestId("ai-picture-phrase").textContent).toMatch(/…$/);
+    // 20 s of a 40 s typical time: the bar is at 40%, counted on the server's clock.
+    const width = parseFloat((screen.getByTestId("ai-picture-bar") as HTMLElement).style.width);
+    expect(width).toBeGreaterThan(39);
+    expect(width).toBeLessThan(46);
+  });
+
+  it("elapsed time is the server's, never the device's: a device clock far ahead claims no long wait", async () => {
+    const state = picture("drawing", { createdAt: "2020-01-01T00:00:00Z", serverNow: "2020-01-01T00:00:05Z", pacing: { medianMs: 40_000, p90Ms: 70_000 }, showOrdinal: 0, showSeed: 1 });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [state], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state, credits: 1 } : undefined));
     renderFlow();
     await screen.findByTestId("ai-picture-drawing-progress", {}, S);
-    expect(screen.getByTestId("ai-picture-stage-drawing").getAttribute("aria-current")).toBe("step");
-    expect((screen.getByTestId("ai-picture-drawing-example") as HTMLImageElement).getAttribute("src")).toBe("/ex/1/m");
-    expect(screen.getByTestId("ai-picture-elapsed").textContent).toMatch(/^1:3\d$/);
-    expect(screen.getByTestId("ai-picture-long-wait")).toBeTruthy();
-    expect(screen.queryByText(/usually takes under a minute/)).toBeNull();
+    expect(parseFloat((screen.getByTestId("ai-picture-bar") as HTMLElement).style.width)).toBeLessThan(20);
+    expect(screen.queryByTestId("ai-picture-long-wait")).toBeNull();
+  });
+
+  it("past the stored 90th percentile it says longer than usual; with no measured time it shows no number and never says it (David, Q7: 2)", async () => {
+    const slow = picture("drawing", { serverNow: "2026-11-27T00:01:20Z", pacing: { medianMs: 40_000, p90Ms: 70_000 }, showOrdinal: 0, showSeed: 1 });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [slow], credits: 1 } : url === "/api/member-pictures/5" ? { picture: slow, credits: 1 } : undefined));
+    renderFlow();
+    await screen.findByTestId("ai-picture-long-wait", {}, S);
+    expect(screen.getByTestId("ai-picture-phrase").textContent).toMatch(/Perfection takes a moment|Still adding awesome|One more pass/);
+  });
+
+  it("with no measured time: no typical line and no long-wait line, however long it runs", async () => {
+    const unmeasured = picture("drawing", { serverNow: "2026-11-27T00:10:00Z", pacing: null, showOrdinal: null, showSeed: 1 });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [unmeasured], credits: 1 } : url === "/api/member-pictures/5" ? { picture: unmeasured, credits: 1 } : undefined));
+    renderFlow();
+    await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    expect(screen.queryByTestId("ai-picture-typical")).toBeNull();
+    expect(screen.queryByTestId("ai-picture-long-wait")).toBeNull();
+  });
+
+  it("a picture watched while drawing plays its reveal before its page opens; one already done when opened goes straight there", async () => {
+    let status = "drawing";
+    const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: { medianMs: 40_000, p90Ms: 70_000 }, showOrdinal: 2, showSeed: 3,
+      ...(status === "done" ? { aiImageId: 70, imageUrl: "/img/70", slug: "abc123" } : {}) });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [state()], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state(), credits: 1 } : undefined));
+    const { onFinished } = renderFlow();
+    await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    status = "done";
+    await screen.findByText("Overhype complete!", {}, { timeout: 6000 });
+    expect(onFinished).not.toHaveBeenCalled();
+    await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), { timeout: 6000 });
+  }, 15000);
+
+  it("leaving during the reveal opens nothing", async () => {
+    let status = "drawing";
+    const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: null, showOrdinal: 0, showSeed: 3,
+      ...(status === "done" ? { aiImageId: 70, imageUrl: "/img/70", slug: "abc123" } : {}) });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [state()], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state(), credits: 1 } : undefined));
+    const { onFinished } = renderFlow();
+    await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    status = "done";
+    await screen.findByText("Overhype complete!", {}, { timeout: 6000 });
+    cleanup();
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(onFinished).not.toHaveBeenCalled();
+  }, 15000);
+
+  it("the same picture shows the same animation and phrase set when the member comes back", async () => {
+    const state = picture("drawing", { serverNow: "2026-11-27T00:00:10Z", pacing: null, showOrdinal: 5, showSeed: 99 });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [state], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state, credits: 1 } : undefined));
+    renderFlow();
+    const first = await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    const seen = [first.getAttribute("data-animation"), first.getAttribute("data-phrase-set")];
+    cleanup();
+    renderFlow();
+    const again = await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    expect([again.getAttribute("data-animation"), again.getAttribute("data-phrase-set")]).toEqual(seen);
   });
 
   it("is public by default; private needs the entitlement", async () => {

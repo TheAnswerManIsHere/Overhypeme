@@ -311,6 +311,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     memberSubject: "drop",
     memberConsent: "drop",
     memberFriendUpload: "drop",
+    memberDeliveredAt: "drop",
+    memberPacing: "drop",
     renderJobId: "synthetic:opaque-id",
     generationMode: "keep",
     subjectRenderMode: "keep",

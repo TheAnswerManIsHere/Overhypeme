@@ -28,6 +28,7 @@ import { lookClassOfSelection, resolveImageEngine } from "./imageEngineRouting";
 import { FROZEN_FALLBACK_KEY, freezeFallbackChoice } from "./engineFallback";
 import { isValidRenderStyleSnapshot, resolveAndFreezeRenderStyle, type ResolvedRenderStyleSnapshot } from "./imagePrompt/styleResolution";
 import { engineFamilyOf, liveRecipeVersionIdForFamily } from "./imagePrompt/recipeStore";
+import { currentEnginePacing } from "./memberPictures/pacing";
 import { assertCanSpendPicture, lockAccountForSpend, pictureHasLedgerRow, spendPictureCredit } from "./credits/pictures";
 
 /** RenderControls plus the route-attached fields `imagePromptJobs` reads. */
@@ -217,7 +218,13 @@ export async function buildAndEnqueueImagePromptAttempt(
     : await liveRecipeVersionIdForFamily(engineFamilyOf(imageEngine.id));
   // The photoreal fallback is chosen here too, beside the routing, so a recipe
   // promotion never changes queued work (plan PLAN_NB_FALLBACK.md).
-  const fallbackChoice = await freezeFallbackChoice(imageEngine.id);
+  // A member's picture also keeps the typical time its engine had when it was
+  // asked for, so the drawing screen's pace never changes under it (plan
+  // PLAN_DRAWING_SHOW.md). Read before the transaction: a statistic, not a lock.
+  const [fallbackChoice, memberPacing] = await Promise.all([
+    freezeFallbackChoice(imageEngine.id),
+    args.memberPicture ? currentEnginePacing(imageEngine.id) : null,
+  ]);
   if (fallbackChoice) (renderControls as unknown as Record<string, unknown>)[FROZEN_FALLBACK_KEY] = fallbackChoice;
   const renderJobId = randomUUID();
   // The attempt and its planner job land together, in one transaction that a
@@ -270,6 +277,7 @@ export async function buildAndEnqueueImagePromptAttempt(
       memberSubject: member?.subject ?? null,
       memberConsent: member?.consent ?? null,
       memberFriendUpload: member?.friendUpload ?? null,
+      memberPacing,
     })
     .returning({ id: imagePromptAttemptsTable.id });
 
