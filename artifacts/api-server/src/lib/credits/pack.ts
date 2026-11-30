@@ -134,7 +134,11 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
     return { kind: "noop", reason: verified.code };
   }
   const meta = verified.session.metadata ?? {};
-  if (!isPackSession(verified.session) || verified.isMembershipProduct) return { kind: "noop", reason: "not_credit_pack" };
+  // Classified by the snapshot this server wrote at checkout, which it writes
+  // only after refusing a membership product; the product's live tags never
+  // veto a paid pack (plan §4: a later metadata change affects future sales
+  // only; Codex, PR #1413 round 6).
+  if (!isPackSession(verified.session)) return { kind: "noop", reason: "not_credit_pack" };
   const credits = Number(meta[PACK_SESSION_KEYS.credits]);
   const amountCents = Number(meta[PACK_SESSION_KEYS.amount]);
   const priceId = meta[PACK_SESSION_KEYS.price] ?? "";

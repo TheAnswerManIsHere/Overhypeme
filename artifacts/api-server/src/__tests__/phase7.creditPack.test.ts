@@ -196,6 +196,18 @@ describe("buying a pack", () => {
     assert.deepEqual([purchase!.credits, purchase!.amountCents, purchase!.currency, purchase!.kind], [30, 499, "usd", "pack"]);
   });
 
+  it("a pack retagged after checkout is still granted on its frozen terms, once, with no membership (Codex, PR #1413 round 6)", async () => {
+    const stripe = new FakeStripe();
+    const { userId, customer } = await account();
+    // At fulfilment the product says membership, a different count, and no pack mark.
+    const { sessionId } = stripe.buy(customer, userId, { credits: 30, productMeta: { overhype_membership: "true", overhype_credits: "999" } });
+    assert.equal((await grant(stripe, sessionId, { expectedUserId: userId }))?.granted, true);
+    assert.equal((await grant(stripe, sessionId))?.granted, false, "the webhook after the confirm grants nothing more");
+    assert.equal(await creditBalance(userId), 30);
+    const [user] = await db.select({ tier: usersTable.membershipTier }).from(usersTable).where(eq(usersTable.id, userId));
+    assert.equal(user!.tier, "registered", "a pack never touches the tier");
+  });
+
   it("grants nothing for a session of another account, a payment that differs from the frozen terms, or a non-pack session", async () => {
     const stripe = new FakeStripe();
     const a = await account();
