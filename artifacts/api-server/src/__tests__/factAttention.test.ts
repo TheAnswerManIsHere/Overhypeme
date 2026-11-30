@@ -40,6 +40,7 @@ import adminRouter from "../routes/admin.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { ATTENTION_REASONS, ATTENTION_FAIL_MAX_AGE_DAYS, ATTENTION_FAIL_MIN, ATTENTION_FAIL_WINDOW, UNRECORDED_PLANLESS_GENERATION, type AttentionReason } from "../lib/factAttention.js";
 import { assertFingerprintFillWorked, backfillEmbeddings } from "../lib/embeddings.js";
+import { redrawTargets } from "../lib/factBulk.js";
 import { IMAGE_ENGINE_IDS, fallbackEngineIdFor } from "../lib/imageEngineRouting.js";
 
 const RUN = randomUUID().slice(0, 8);
@@ -247,6 +248,41 @@ describe("the needs-attention checks (2C)", () => {
       const planned = await liveFact();
       await publishSet(planned.factId, planned.gagId, [{ generation: null, plan: true }]);
       await expectReasons(planned.factId, ["example_stale"]);
+    });
+
+    /** Approve `kinds`' replacement picks into the gag's draft (Issue #1366): pending content, then a pending row per kind. */
+    async function pickReplacements(factId: number, gagId: number, kinds: readonly string[], o: RenderOpts = {}): Promise<void> {
+      const ids: number[] = [];
+      for (let i = 0; i < kinds.length; i++) ids.push(await render(factId, gagId, o));
+      await db.transaction(async (tx) => {
+        await tx.update(factGagsTable).set({ pendingContent: sql`${factGagsTable.approvedContent}`, pendingBy: adminId, pendingAt: new Date() }).where(eq(factGagsTable.id, gagId));
+        await tx.insert(factGagExamplesTable).values(kinds.map((k, i) => ({ gagId, subjectKind: k as never, stage: "pending" as const, attemptId: ids[i]!, approvedBy: adminId })));
+      });
+    }
+
+    it("clears once a current replacement for the stale kind is approved into the draft, before Publish (Issue #1366)", async () => {
+      const { factId, gagId } = await liveFact();
+      await publishSet(factId, gagId, [{ engine: "nano-banana-2" }]);
+      await expectReasons(factId, ["example_stale"]);
+      await pickReplacements(factId, gagId, [GAG_EXAMPLE_KINDS[0]!]);
+      await expectReasons(factId, []);
+      // The bulk redraw agrees: nothing is left to redraw on this fact.
+      assert.deepEqual(await redrawTargets([factId]), []);
+      // Members still see the published, stale example until Publish changes.
+      const published = await db.select({ attemptId: factGagExamplesTable.attemptId }).from(factGagExamplesTable)
+        .where(sql`${factGagExamplesTable.gagId} = ${gagId} AND ${factGagExamplesTable.stage} = 'approved' AND ${factGagExamplesTable.subjectKind} = ${GAG_EXAMPLE_KINDS[0]!}`);
+      assert.equal(published.length, 1);
+    });
+
+    it("stays stale when the draft's replacement is itself stale, or is for another kind", async () => {
+      const staleReplacement = await liveFact();
+      await publishSet(staleReplacement.factId, staleReplacement.gagId, [{ engine: "nano-banana-2" }]);
+      await pickReplacements(staleReplacement.factId, staleReplacement.gagId, [GAG_EXAMPLE_KINDS[0]!], { engine: "nano-banana-2" });
+      await expectReasons(staleReplacement.factId, ["example_stale"]);
+      const otherKind = await liveFact();
+      await publishSet(otherKind.factId, otherKind.gagId, [{ engine: "nano-banana-2" }]);
+      await pickReplacements(otherKind.factId, otherKind.gagId, [GAG_EXAMPLE_KINDS[1]!]);
+      await expectReasons(otherKind.factId, ["example_stale"]);
     });
 
     it("covers a deactivated fact, and ignores a removed gag's examples", async () => {
