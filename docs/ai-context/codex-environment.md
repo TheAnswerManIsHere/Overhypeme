@@ -14,11 +14,17 @@ hook, Replit uses its own workflows, and CI uses
 
 ## Why it looks the way it does
 
-**pnpm 9, pinned.** CI pins `pnpm/action-setup@v6` to version 9, so Codex
-resolving with 9 gets the same tree CI does. `pnpm-workspace.yaml` carries
-`overrides`, `onlyBuiltDependencies` and `minimumReleaseAge`; a frozen install
-under 9.15.9 accepts the lockfile unchanged ("Lockfile is up to date"). Bumping
-Codex without bumping CI in the same change re-opens that gap.
+**One pnpm, pinned in `package.json`.** The root `packageManager` field
+(`pnpm@10.28.0`) is the one version CI (`pnpm/action-setup@v6` with no
+`version`), Dependabot (through corepack), the Repl and this script
+(`corepack prepare --activate`) all run, so Codex resolves the same tree CI
+does (#1376). Change the pin there, never a version in a workflow or here.
+The overrides every one of them applies are `package.json`'s
+`pnpm.overrides`; under the pinned pnpm the `overrides:` block in
+`pnpm-workspace.yaml` is not read, and a pnpm that does read it (11 and later)
+writes a lockfile CI refuses, which is how grouped Dependabot pull requests
+failed before the pin. `onlyBuiltDependencies` and `minimumReleaseAge` are
+read from `pnpm-workspace.yaml`.
 
 **`--ignore-scripts` is safe here.** The four allowlisted build deps
 (`@swc/core`, `esbuild`, `msw`, `unrs-resolver`) all resolve native binaries

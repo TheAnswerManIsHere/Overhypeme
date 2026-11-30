@@ -195,7 +195,8 @@ function scheduleTransientRenderPurger() {
 // so a backlog drains promptly. Safe on several instances at once: batches
 // take their rows FOR UPDATE SKIP LOCKED.
 // Every minute: settle members' AI pictures that will not be delivered (failed,
-// abandoned or stranded), returning their credits. Settlement never waits on
+// abandoned or stranded), returning their credits, and end stranded moderation
+// renders. Settlement never waits on
 // the queue's best-effort abandonment hook (launch Phase 7, increment 2).
 function scheduleMemberPictureSettlement() {
   scheduleRecurringTask({
@@ -208,6 +209,17 @@ function scheduleMemberPictureSettlement() {
           await runMemberPictureSettlementPass();
         },
         failureMessage: "member picture settlement pass failed",
+      },
+      // A moderation render the queue gave up on, whose failure was never
+      // written (a crash at that moment), ends instead of reading "Drawing…"
+      // for good (Issue #1020).
+      {
+        id: "stranded_render_pass",
+        run: async () => {
+          const { runStrandedRenderPass } = await import("./lib/strandedRenders");
+          await runStrandedRenderPass();
+        },
+        failureMessage: "stranded render pass failed",
       },
     ],
   });

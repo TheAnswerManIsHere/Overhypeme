@@ -1,5 +1,5 @@
 /**
- * @purpose After a Google sign-in, asks once "Use your Google picture as your photo?" with the photo confirmation (launch Phase 14, increment 5, Q28 → 1), through the app's one confirmation dialog (PhotoConfirmationProvider). The server says whether there is an offer (GET /api/users/me/provider-picture-offer) and fetches the picture only once the member confirms; Cancel ends the offer for this sign-in. Shows progress and outcome as toasts; a copied picture re-reads the profile, which the header's avatar reads, so it shows without a reload (#1389).
+ * @purpose After a Google sign-in, asks once "Use your Google picture as your photo?" with the photo confirmation (launch Phase 14, increment 5, Q28 → 1), through the app's one confirmation dialog (PhotoConfirmationProvider). The server says whether there is an offer (GET /api/users/me/provider-picture-offer) and fetches the picture only once the member confirms; No thanks ends the offer for this sign-in. Shows progress and outcome as toasts; a copied picture re-reads the profile, which the header's avatar reads, so it shows without a reload (#1389).
  * @subsystem accounts-auth
  */
 import { useEffect, useRef } from "react";
@@ -12,6 +12,8 @@ import { usePhotoConfirmation } from "@/components/PhotoConfirmationProvider";
 
 const OFFER = "/api/users/me/provider-picture-offer";
 const TITLE = "Use your Google picture as your photo?";
+/** The offer's answers, in David's words (#1388); uploads keep Cancel and Confirm. */
+const BUTTONS = { cancel: "No thanks", confirm: "Yes please" };
 
 const answerOffer = (body: { accept: boolean; version?: string }) =>
   fetch(OFFER, {
@@ -40,7 +42,7 @@ export function ProviderPictureOffer() {
       const body = res?.ok ? ((await res.json().catch(() => null)) as { offer?: boolean } | null) : null;
       if (!live || !body?.offer || answered.current) return;
       answered.current = true;
-      const version = await ask("photo", TITLE);
+      const version = await ask("photo", TITLE, BUTTONS);
       if (!version) {
         void answerOffer({ accept: false }).catch(() => {});
         return;

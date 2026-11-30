@@ -173,8 +173,10 @@ export function overhypePagePath(factId: string | number, opts: { gagId?: number
 export interface OverhypeView {
   slug: string;
   factId: number;
-  /** The fact, read in the name and pronouns it was drawn with. */
+  /** The fact, read in the name and pronouns it was drawn with: the share copy's and the image's alt text. */
   factText: string;
+  /** What `factText` was rendered from, for the shared renderer (#1384); null when `factText` is the neutral text. */
+  factReading?: { template: string; name: string; pronouns: string } | null;
   imageUrl: string;
   /** "Made with AI" is drawn into the picture; false only for one made before marked copies (#1398). */
   marked?: boolean;
