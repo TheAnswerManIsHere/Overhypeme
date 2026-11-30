@@ -10,6 +10,7 @@ import { liveContent } from "./contentVisibility";
 import { canViewMeme } from "./memeVisibility";
 import { renderPersonalized } from "./renderCanonical";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+import { servedPathOf } from "./objectAccess";
 
 export type OverhypeShape = "portrait" | "landscape" | "square";
 
@@ -80,7 +81,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null,
     isPublic: row.isPublic, isLive: row.isLive, factId: row.factId, factIsActive: row.factIsActive,
-    storagePath: row.storagePath, servedPath: row.markedPath ?? row.storagePath, createdAt: row.createdAt, shape: shapeOf(row.renderControls), drawnAs,
+    storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, shape: shapeOf(row.renderControls), drawnAs,
     factText: drawnAs && template ? renderPersonalized(template, drawnAs.name, drawnAs.pronouns) : (row.factCanonical ?? template),
   };
 }

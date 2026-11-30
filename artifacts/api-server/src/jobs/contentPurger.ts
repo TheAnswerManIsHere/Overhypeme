@@ -11,6 +11,7 @@ import { aiImageIsOwnersOwn, lockOwnerContent, ownerStaying, purgeDue, type Cont
 import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { memeObjectPaths } from "../lib/storageKeys";
+import { aiImageObjectPaths } from "../lib/objectAccess";
 
 const BATCH = 50;
 
@@ -148,11 +149,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
         })
         .from(generated)
         .where(eq(generated.id, id));
-      if (row && row.own && row.others === 0) {
-        await storage.deleteObject(row.storagePath);
-        // An Overhype's marked copy is its alone (plan PLAN_OVERHYPE_WHO_2.md).
-        if (row.markedPath) await storage.deleteObject(row.markedPath);
-      }
+      if (row && row.own && row.others === 0) await Promise.all(aiImageObjectPaths(row).map((p) => storage.deleteObject(p)));
       await tx.delete(generated).where(eq(generated.id, id));
     },
   }, now, result.generated);

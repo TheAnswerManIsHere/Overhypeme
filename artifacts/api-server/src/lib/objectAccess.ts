@@ -110,23 +110,28 @@ export async function userCanReadObject(
  * one member's to be served as theirs.
  */
 /**
- * The file a member is served for one of their own AI pictures (plan
- * PLAN_OVERHYPE_WHO_2.md): an Overhype's marked copy, so the untouched
- * original never reaches a browser; the stored path itself for a picture
- * with no marked copy (older ones, and reference images).
+ * The file anyone is served for an AI picture (plan PLAN_OVERHYPE_WHO_2.md):
+ * an Overhype's marked copy, so the untouched original never reaches a
+ * browser; the stored path itself for a picture with no marked copy (older
+ * ones, and reference images). Every serving route reads it through here.
  */
-export async function servedPathOfAiImage(storagePath: string): Promise<string> {
-  const [row] = await db
-    .select({ markedPath: userAiImagesTable.markedPath })
-    .from(userAiImagesTable)
-    .where(eq(userAiImagesTable.storagePath, storagePath))
-    .limit(1);
-  return row?.markedPath ?? storagePath;
+/** Every file a user_ai_images row owns: its picture and, for an Overhype, its marked copy. Deleting the row deletes all of them. */
+export function aiImageObjectPaths(row: { storagePath: string; markedPath: string | null }): string[] {
+  return row.markedPath ? [row.storagePath, row.markedPath] : [row.storagePath];
+}
+
+export function servedPathOf(row: { storagePath: string; markedPath: string | null }): string {
+  return row.markedPath ?? row.storagePath;
 }
 
 export async function userOwnsAiReferenceImage(userId: string, storagePath: string): Promise<boolean> {
+  return (await ownedAiImageServedPath(userId, storagePath)) !== null;
+}
+
+/** The file to serve the owner for one of their own AI pictures (`servedPathOf`), or null when it is not theirs: one query for both. */
+export async function ownedAiImageServedPath(userId: string, storagePath: string): Promise<string | null> {
   const rows = await db
-    .select({ id: userAiImagesTable.id })
+    .select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath })
     .from(userAiImagesTable)
     .where(
       and(
@@ -137,5 +142,5 @@ export async function userOwnsAiReferenceImage(userId: string, storagePath: stri
       ),
     )
     .limit(1);
-  return rows.length > 0;
+  return rows[0] ? servedPathOf(rows[0]) : null;
 }

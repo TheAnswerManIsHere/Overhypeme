@@ -13,7 +13,7 @@ import {
 import { createMemeRecord, CreateMemeError } from "../lib/createMemeRecord";
 import { z } from "zod";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { servedPathOfAiImage, userOwnsAiReferenceImage } from "../lib/objectAccess";
+import { ownedAiImageServedPath } from "../lib/objectAccess";
 import { getConfigInt } from "../lib/adminConfig";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { memeObjectPaths } from "../lib/storageKeys";
@@ -415,13 +415,14 @@ router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
 
   // Verify ownership — the shared AI-reference ownership check
   // (see lib/objectAccess.ts).
-  if (!(await userOwnsAiReferenceImage(req.user.id, storagePath))) {
+  const servedPath = await ownedAiImageServedPath(req.user.id, storagePath);
+  if (!servedPath) {
     res.status(403).json({ error: "Image not found or not owned by you" }); return;
   }
 
   try {
     // An Overhype is served as its marked copy, never its untouched original (plan PLAN_OVERHYPE_WHO_2.md).
-    const normalized = objectStorageService.normalizeObjectEntityPath(await servedPathOfAiImage(storagePath));
+    const normalized = objectStorageService.normalizeObjectEntityPath(servedPath);
     const objectFile = await objectStorageService.getObjectEntityFile(normalized);
     const response = await objectStorageService.downloadObject(objectFile, 3600);
     // The format the image was stored as (image tracing saves engine output

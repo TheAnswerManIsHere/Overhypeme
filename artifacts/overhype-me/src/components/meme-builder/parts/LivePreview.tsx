@@ -91,40 +91,10 @@ export function LivePreview({
   const { status: fontStatus } = useCaptionFont(fontId);
   const { status: watermarkStatus } = useCaptionFont(WATERMARK_FONT_ID);
 
-  // Cache the background image by URL so we don't recreate an `Image` on
-  // every redraw (which would also re-fire `onload` and flicker).
-  const [bgImage, setBgImage] = useState<HTMLImageElement | null>(null);
-  const serverUrl = serverPreview?.url ?? null;
-  const [serverImage, setServerImage] = useState<HTMLImageElement | null>(null);
-  useEffect(() => {
-    if (!serverUrl) { setServerImage(null); return; }
-    let cancelled = false;
-    const img = new Image();
-    img.onload = () => { if (!cancelled) setServerImage(img); };
-    img.src = serverUrl;
-    return () => { cancelled = true; };
-  }, [serverUrl]);
-
-  useEffect(() => {
-    if (serverPreview) { setBgImage(null); return; }
-    if (!backgroundUrl) {
-      setBgImage(null);
-      return;
-    }
-    let cancelled = false;
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (!cancelled) setBgImage(img);
-    };
-    img.onerror = () => {
-      if (!cancelled) setBgImage(null);
-    };
-    img.src = backgroundUrl;
-    return () => {
-      cancelled = true;
-    };
-  }, [backgroundUrl, serverPreview]);
+  // One image at a time: the server's picture of an Overhype meme, else the
+  // background drawn here. Cached by URL so redraws do not reload it.
+  const serverImage = useLoadedImage(serverPreview ? serverPreview.url : null);
+  const bgImage = useLoadedImage(serverPreview ? null : backgroundUrl);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -203,4 +173,20 @@ export function LivePreview({
       )}
     </div>
   );
+}
+
+/** An image loaded once per URL, so redraws never recreate it (which would re-fire `onload` and flicker). */
+function useLoadedImage(url: string | null): HTMLImageElement | null {
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!url) { setImage(null); return; }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => { if (!cancelled) setImage(img); };
+    img.onerror = () => { if (!cancelled) setImage(null); };
+    img.src = url;
+    return () => { cancelled = true; };
+  }, [url]);
+  return image;
 }

@@ -25,7 +25,7 @@ import { getConfigInt } from "../adminConfig";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
 import { recordCost } from "../budgetGate";
 import { uploadMemberReference } from "./reference";
-import { admitFriendPhoto, deleteMemberReference, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
+import { admitFriendPhoto, deleteVendorFile, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
 import { logger } from "../logger";
 
@@ -323,7 +323,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     }
   } finally {
     if (!referenceRecorded) {
-      await deleteMemberReference(referenceImageUrl).catch((err) => logger.warn({ err }, "[memberPictures] an unrecorded engine copy could not be deleted; it expires on its own"));
+      await deleteVendorFile(referenceImageUrl).catch((err) => logger.warn({ err }, "[memberPictures] an unrecorded engine copy could not be deleted; it expires on its own"));
     }
   }
 }

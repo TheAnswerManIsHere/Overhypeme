@@ -48,7 +48,7 @@ import { registerJobHandler, enqueueJob, terminalFailure, type JobHandler, type 
 import { assertJobOwnership, fencedTransaction, rethrowIfOwnershipLost } from "./jobFence";
 import { lockFactRow } from "./reviewLocks";
 import { drawOrCollect } from "./renderRequestRecovery";
-import { finishAndStore, recordGenerationRequest } from "./provenance/records";
+import { finishAndStore, newProvenanceId, recordGenerationRequest } from "./provenance/records";
 import { vendorContext } from "./provenance/vendorContext";
 import { attemptProvenanceContext } from "./provenance/attemptActor";
 import { attemptImageEngineId, ImageEngineRoutingError, resolveImageEngine } from "./imageEngineRouting";
@@ -525,8 +525,8 @@ export const imageGenerationHandler: JobHandler = {
     const vendor = await vendorContext(falInput, vendorData);
     const stamp = Date.now();
     const subPathFor = (ext: string) => `ai-bg-v2/${attempt.factId}/${attempt.id}-${stamp}.${ext}`;
-    const storeFinished = async () => {
-      return finishAndStore({
+    const storeFinished = (id?: number) => finishAndStore({
+        ...(id !== undefined ? { id } : {}),
         store: objectStorage,
         subPathFor,
         bytes: buf,
@@ -556,21 +556,22 @@ export const imageGenerationHandler: JobHandler = {
           ...vendor,
         },
       });
-    };
-    const store = async () => (await storeFinished()).objectPath;
 
     if (memberPicture) {
       let storedPath: string;
       let markedPath: string;
       try {
-        const original = await storeFinished();
-        storedPath = original.objectPath;
-        // The marked copy every member and public read serves (plan
-        // PLAN_OVERHYPE_WHO_2.md), drawn before the delivery transaction opens.
-        markedPath = await storeMarkedCopy({
-          store: objectStorage, original: buf, sourceProvenanceId: original.provenanceId, originalSubPath: subPathFor,
-          watermark: attempt.memberWatermark !== false, actor: provenance.actor, attemptId: p.attemptId, factId: attempt.factId,
-        });
+        // The original and the marked copy every member and public read serves
+        // (plan PLAN_OVERHYPE_WHO_2.md), side by side and before the delivery
+        // transaction opens; the copy's record names the original's id.
+        const originalId = newProvenanceId();
+        [storedPath, markedPath] = await Promise.all([
+          storeFinished(originalId).then((f) => f.objectPath),
+          storeMarkedCopy({
+            store: objectStorage, original: buf, sourceProvenanceId: originalId, originalSubPath: subPathFor,
+            watermark: attempt.memberWatermark !== false, actor: provenance.actor, attemptId: p.attemptId, factId: attempt.factId,
+          }),
+        ]);
       } catch (err) {
         return retryRender(p.attemptId, `the finished picture could not be saved (${err instanceof Error ? err.message : String(err)})`);
       }
@@ -613,7 +614,7 @@ export const imageGenerationHandler: JobHandler = {
       if (!still) return { gone: true as const };
       let storedPath: string;
       try {
-        storedPath = await store();
+        storedPath = (await storeFinished()).objectPath;
       } catch (err) {
         rethrowIfOwnershipLost(err);
         return { failed: `the finished picture could not be saved (${err instanceof Error ? err.message : String(err)})` };

@@ -77,6 +77,8 @@ export function Step2Image({
   const canRemoveWatermark = viewerContext.entitlements?.["remove_watermark"]?.allowed === true;
   // "Include Overhype.me watermark" (Q41): ticked every time a meme is started, never remembered.
   const [includeWatermark, setIncludeWatermark] = useState(true);
+  // What is drawn: an account that may not remove it always gets it.
+  const watermark = includeWatermark || !canRemoveWatermark;
 
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeContext, setUpgradeContext] = useState<UpgradeModalContext>("private-meme");
@@ -224,7 +226,7 @@ export function Step2Image({
           isPublic,
         } as WizardRuntimeState,
         factId: Number(factId),
-        watermark: includeWatermark || !canRemoveWatermark,
+        watermark,
       });
       if (!payload) {
         setSaving(false);
@@ -279,9 +281,9 @@ export function Step2Image({
     return buildSaveMemePayload({
       state: { ...state, source: { kind: "ai-picture", ...aiPicture }, aspectRatio, framingOffset, name, pronouns, textOptions: memeTextOptions, isPublic } as WizardRuntimeState,
       factId: Number(factId),
-      watermark: includeWatermark || !canRemoveWatermark,
+      watermark,
     });
-  }, [aiPicture, state, aspectRatio, framingOffset, name, pronouns, memeTextOptions, isPublic, factId, includeWatermark, canRemoveWatermark]);
+  }, [aiPicture, state, aspectRatio, framingOffset, name, pronouns, memeTextOptions, isPublic, factId, watermark]);
   const previewBody = useMemo(() => {
     if (!serverPreviewBody) return null;
     const { isPublic: _p, ...render } = serverPreviewBody;
@@ -300,7 +302,7 @@ export function Step2Image({
       framingOffset={framingOffset}
       onFramingChange={setFramingOffset}
       fill={wide}
-      includeWatermark={includeWatermark || !canRemoveWatermark}
+      includeWatermark={watermark}
       serverPreview={aiPicture ? serverPreview : null}
     />
   );

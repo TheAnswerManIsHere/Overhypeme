@@ -36,7 +36,7 @@ import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "
 import { requestMemberPicture, MemberPictureError, type MemberPictureCommand } from "../lib/memberPictures/command.js";
 import { runFriendPhotoCleanup, __setFriendVendorDeleteForTest, FRIEND_REFERENCE_LIFETIME_SECONDS } from "../lib/memberPictures/friendPhoto.js";
 import { userOwnsUpload } from "../lib/uploadOwnership.js";
-import { servedPathOfAiImage } from "../lib/objectAccess.js";
+import { ownedAiImageServedPath } from "../lib/objectAccess.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { makeProfilePhoto, PhotoNotAvailableError } from "../lib/profilePhoto.js";
 import { loadOverhype } from "../lib/overhypes.js";
@@ -1125,7 +1125,7 @@ describe("The Overhype's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
     assert.ok((await bytesAt(row.storagePath)).equals(png), "the original is exactly the engine's bytes: no stamp spliced in");
     const marked = await bytesAt(row.markedPath!);
     assert.equal((await sharp(marked).metadata()).format, "jpeg");
-    assert.equal(await servedPathOfAiImage(row.storagePath), row.markedPath, "the owner's AI-picture route serves the marked copy");
+    assert.equal(await ownedAiImageServedPath(userId, row.storagePath), row.markedPath, "the owner's AI-picture route serves the marked copy");
     assert.equal((await loadOverhype(row.permalinkSlug!))!.servedPath, row.markedPath, "the Overhype's image route serves it too");
     const [original] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.storagePath));
     const [copy] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.markedPath!));

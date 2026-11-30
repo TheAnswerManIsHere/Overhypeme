@@ -115,13 +115,9 @@ let vendorDeleteOverride: VendorDelete | null = null;
 /** Tests replace the vendor's delete call. */
 export function __setFriendVendorDeleteForTest(fn: VendorDelete | null): void { vendorDeleteOverride = fn; }
 
-async function deleteVendorFile(fileUrl: string): Promise<void> {
+/** Delete one engine copy from the vendor (tests replace the call). */
+export async function deleteVendorFile(fileUrl: string): Promise<void> {
   return vendorDeleteOverride ? vendorDeleteOverride(fileUrl) : deleteFalFile(fileUrl);
-}
-
-/** Delete one engine copy from the vendor: a stored photo's copy the command could not record. */
-export async function deleteMemberReference(fileUrl: string): Promise<void> {
-  return deleteVendorFile(fileUrl);
 }
 
 export interface FriendPhotoCleanupResult {
