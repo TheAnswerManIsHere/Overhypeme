@@ -276,7 +276,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   }, [picture]);
   const [revealedId, setRevealedId] = useState<number | null>(null);
   const revealing = picture?.status === "done" && watchedDrawing.current.has(picture.attemptId) && revealedId !== picture.attemptId;
-  const onRevealed = useCallback(() => setRevealedId(picture?.attemptId ?? null), [picture?.attemptId]);
+  const onContinue = useCallback(() => setRevealedId(picture?.attemptId ?? null), [picture?.attemptId]);
   const finishedSlug = picture?.status === "done" && !revealing ? picture.slug ?? null : null;
   // Opened once per finished Overhype, however often the parent re-renders.
   const opened = useRef<string | null>(null);
@@ -410,7 +410,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       ))}
 
       {picture && (isInFlight(picture) || revealing) && (
-        <DrawingProgress key={picture.attemptId} picture={picture} readFailed={active.isError} onRevealed={onRevealed} />
+        <DrawingProgress key={picture.attemptId} picture={picture} readFailed={active.isError} onContinue={onContinue} />
       )}
 
       {picture && !isInFlight(picture) && !revealing && (

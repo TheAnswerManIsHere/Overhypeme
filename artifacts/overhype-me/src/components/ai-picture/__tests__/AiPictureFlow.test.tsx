@@ -344,7 +344,7 @@ describe("the Overhype page", () => {
     expect(screen.queryByTestId("ai-picture-long-wait")).toBeNull();
   });
 
-  it("a picture watched while drawing plays its reveal before its page opens; one already done when opened goes straight there", async () => {
+  it("a picture watched while drawing plays its reveal and holds there; Continue, counting down from 10, opens its page (#1394)", async () => {
     let status = "drawing";
     const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: { medianMs: 40_000, p90Ms: 70_000 }, showOrdinal: 2, showSeed: 3,
       ...(status === "done" ? { aiImageId: 70, imageUrl: "/img/70", slug: "abc123" } : {}) });
@@ -353,9 +353,13 @@ describe("the Overhype page", () => {
     await screen.findByTestId("ai-picture-drawing-progress", {}, S);
     status = "done";
     await screen.findByText("Overhype complete!", {}, { timeout: 6000 });
+    const button = await screen.findByTestId("ai-picture-continue", {}, { timeout: 6000 });
+    expect(button.textContent).toBe("Continue (10)");
+    await waitFor(() => expect(screen.getByTestId("ai-picture-continue").textContent).toBe("Continue (9)"), { timeout: 3000 });
     expect(onFinished).not.toHaveBeenCalled();
-    await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), { timeout: 6000 });
-  }, 15000);
+    fireEvent.click(screen.getByTestId("ai-picture-continue"));
+    await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), S);
+  }, 20000);
 
   it("a picture that fails while watched plays no reveal: its reason, the credit returned and Make another show as before", async () => {
     let status = "drawing";
@@ -453,8 +457,9 @@ describe("the Overhype page", () => {
     const { onFinished } = renderFlow();
     await ready();
     fireEvent.click(confirm());
-    await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), { timeout: 8000 });
-  }, 12000);
+    fireEvent.click(await screen.findByTestId("ai-picture-continue", {}, { timeout: 8000 }));
+    await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), S);
+  }, 15000);
 
   it("a signed-out visitor sees the sign-up panel and an unverified one the verify line", () => {
     stub();
