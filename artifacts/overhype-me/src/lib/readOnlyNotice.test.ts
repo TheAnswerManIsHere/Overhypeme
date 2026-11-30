@@ -13,11 +13,18 @@ import {
   onReadOnlyRefusal,
   confirmNotReadOnly,
   isReadOnlyRefusal,
+  applyReadOnlyRead,
+  noteReadOnlySaved,
+  setReadOnlyNow,
+  SAVE_HOLD_MS,
 } from "./readOnlyNotice";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-afterEach(() => __resetReadOnlyNoticeForTests());
+afterEach(() => {
+  vi.restoreAllMocks();
+  __resetReadOnlyNoticeForTests();
+});
 
 describe("a refused request", () => {
   it("turns the notice on and announces the refusal; the caller still reads the body", async () => {
@@ -79,5 +86,58 @@ describe("confirmNotReadOnly (#1109 D8)", () => {
     expect(await confirmNotReadOnly()).toBe(true);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
     expect(await confirmNotReadOnly()).toBe(true);
+  });
+});
+
+// Issue #1114: on a live site with more than one server, a server that has not
+// picked up this tab's save answers the old value for up to 30 s.
+describe("a background read after this tab saved the switch (Issue #1114)", () => {
+  const at = (ms: number) => vi.spyOn(Date, "now").mockReturnValue(ms);
+
+  it("holds the saved value against a contradicting read, in both directions", () => {
+    at(1_000_000);
+    noteReadOnlySaved(true);
+    at(1_000_000 + SAVE_HOLD_MS - 1);
+    applyReadOnlyRead(false);
+    expect(isReadOnlyNow()).toBe(true);
+
+    noteReadOnlySaved(false);
+    at(1_000_000 + 2 * SAVE_HOLD_MS - 2);
+    applyReadOnlyRead(true);
+    expect(isReadOnlyNow()).toBe(false);
+  });
+
+  it("covers the servers' 30 s refresh with room for the answer in flight", () => {
+    expect(SAVE_HOLD_MS).toBeGreaterThan(30_000);
+  });
+
+  it("takes any read once the hold has passed, so a change saved elsewhere still arrives", () => {
+    at(2_000_000);
+    noteReadOnlySaved(true);
+    at(2_000_000 + SAVE_HOLD_MS);
+    applyReadOnlyRead(false);
+    expect(isReadOnlyNow()).toBe(false);
+  });
+
+  it("takes every read when this tab saved nothing", () => {
+    at(3_000_000);
+    applyReadOnlyRead(true);
+    expect(isReadOnlyNow()).toBe(true);
+    applyReadOnlyRead(false);
+    expect(isReadOnlyNow()).toBe(false);
+  });
+
+  it("still shows the notice when a request is refused during the hold", () => {
+    at(4_000_000);
+    noteReadOnlySaved(false);
+    noteReadOnlyRefusal();
+    expect(isReadOnlyNow()).toBe(true);
+  });
+
+  it("leaves setReadOnlyNow itself unheld", () => {
+    at(5_000_000);
+    noteReadOnlySaved(true);
+    setReadOnlyNow(false);
+    expect(isReadOnlyNow()).toBe(false);
   });
 });

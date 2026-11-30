@@ -159,4 +159,25 @@ describe("Operations page", () => {
     expect(screen.queryByTestId("read-only-notice")).toBeNull();
     expect(configReads.length, "no read of the switch was needed").toBe(1);
   });
+  it("keeps the notice in this tab when a server that has not picked the save up answers the next read (Issue #1114)", async () => {
+    const readOnly = (enforcing: "on" | "off") => ({ instanceId: "abcdef0123", enforcing, status: "ok", confirmedAt: new Date().toISOString(), savedAt: new Date().toISOString(), refreshSeconds: 30 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      // Every read of the public config reaches a server still holding "off".
+      if (url.includes("/api/config")) return new Response(JSON.stringify({ readOnlyMode: false }), { status: 200 });
+      if (url.includes("/read-only") && init?.method === "PUT") return new Response(JSON.stringify({ readOnly: readOnly("on") }), { status: 200 });
+      return new Response(JSON.stringify({ checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [] }, incidents: { status: "ok", incidents: [] }, readOnly: readOnly("off") }), { status: 200 });
+    }));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<><ReadOnlyNotice /><AdminOperations /></>);
+    fireEvent.click(await screen.findByTestId("read-only-toggle"));
+    await waitFor(() => expect(screen.getByTestId("read-only-notice")).toBeTruthy());
+
+    // The tab returns to view a moment later: the notice reads the switch again.
+    const reads = vi.mocked(fetch).mock.calls.filter(([u]) => String(u).includes("/api/config")).length;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([u]) => String(u).includes("/api/config")).length).toBe(reads + 1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByTestId("read-only-notice"), "the stale answer did not take the notice away").toBeTruthy();
+  });
 });
