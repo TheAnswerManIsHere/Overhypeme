@@ -38,6 +38,8 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     // What factText was rendered from, so the page draws it through the shared renderer (#1384).
     factReading: o.factReading,
     imageUrl: imageUrlOf(o.slug),
+    // The picture carries "Made with AI" drawn in, so the page lays no label over it (#1398).
+    marked: o.servedPath !== o.storagePath,
     aspectRatio: o.shape,
     isPublic: o.isPublic,
     ownerName: o.ownerName,

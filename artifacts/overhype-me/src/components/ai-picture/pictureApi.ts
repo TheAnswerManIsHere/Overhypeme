@@ -178,6 +178,8 @@ export interface OverhypeView {
   /** What `factText` was rendered from, for the shared renderer (#1384); null when `factText` is the neutral text. */
   factReading?: { template: string; name: string; pronouns: string } | null;
   imageUrl: string;
+  /** "Made with AI" is drawn into the picture; false only for one made before marked copies (#1398). */
+  marked?: boolean;
   aspectRatio: AspectRatio;
   isPublic: boolean;
   ownerName: string | null;
