@@ -13,9 +13,10 @@
  * timers stay: they are harmless beside this (every job is safe to run twice
  * at once) and keep a busy site tidier than once a day.
  *
- * Increment 7 adds the child-safety recovery and evidence purge to this list;
- * a later step records each run in the database (until then, the response and
- * the log line are the record).
+ * Increment 7 added the child-safety recovery (a missing report row, the
+ * daily re-alert) and the evidence purge, and records each run in
+ * `maintenance_runs`, which the Safety screen reads for the last successful
+ * run.
  */
 import { logger } from "./logger";
 
@@ -49,6 +50,8 @@ export const MAINTENANCE_JOB_NAMES = [
   "content-purge",
   "account-deletion",
   "media-backup",
+  "child-safety-recovery",
+  "child-safety-evidence-purge",
 ] as const;
 export type MaintenanceJobName = (typeof MAINTENANCE_JOB_NAMES)[number];
 
@@ -141,6 +144,13 @@ const mediaBackupFailure: FailureJudge = (result) => {
   return unrecognised(result);
 };
 
+/** The evidence purge: a due case whose evidence it could not delete. */
+const evidencePurgeFailure: FailureJudge = (result) => {
+  if (!hasShape(result, ["selected", "deleted", "skipped", "failed"])) return unrecognised(result);
+  const failed = result.failed as number;
+  return failed > 0 ? `could not delete the evidence of ${failed} filed case(s)` : null;
+};
+
 interface MaintenanceJob {
   run: JobRunner;
   failure: FailureJudge;
@@ -180,6 +190,11 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
       const { getRegisteredQueues, purgeTerminalJobs } = await import("./asyncJobs");
       const deleted: Record<string, number> = {};
       for (const queue of getRegisteredQueues()) deleted[queue] = await purgeTerminalJobs(db, queue);
+      // This run's own records past 90 days (0185).
+      const { maintenanceRunsTable } = await import("@workspace/db/schema");
+      const { sql } = await import("drizzle-orm");
+      const runs = await db.delete(maintenanceRunsTable).where(sql`${maintenanceRunsTable.finishedAt} < now() - interval '90 days'`).returning({ id: maintenanceRunsTable.id });
+      deleted["maintenance_runs"] = runs.length;
       return { deleted };
     },
     failure: finishedJobsFailure,
@@ -228,6 +243,18 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
     },
     failure: mediaBackupFailure,
   },
+  "child-safety-recovery": {
+    // A case preserved with no report row gets one; every unfiled case not
+    // alerted in the last day is alerted again (launch Phase 14, increment 7).
+    // A failed alert throws, so the run reports it.
+    run: async () => (await import("./moderation/safetyCases")).recoverChildSafetyCases(),
+    failure: shapeOnly(["recovered", "unfiled", "alerted"]),
+  },
+  "child-safety-evidence-purge": {
+    // The only deleter of restricted evidence: filed cases past their date, no hold.
+    run: async () => (await import("./moderation/safetyCases")).purgeChildSafetyEvidence(),
+    failure: evidencePurgeFailure,
+  },
 };
 
 /** A job's judgement of a result: a plain reason it failed, or null. Exported for tests. */
@@ -264,6 +291,14 @@ export async function runDailyMaintenance(
     finishedAt: new Date().toISOString(),
     jobs: outcomes,
   };
+  // The run's record. A failure to record is logged, never a failed run: the
+  // jobs did what they did, and a missing record is what Phase 16 alerts on.
+  try {
+    const { recordMaintenanceRun } = await import("./moderation/safetyCases");
+    await recordMaintenanceRun({ ...out, jobs: outcomes.map((o) => ({ job: o.job, ok: o.ok, ms: o.ms, error: o.error ?? null })) });
+  } catch (err) {
+    logger.error({ err }, "[maintenance] could not record the run");
+  }
   const failed = outcomes.filter((o) => !o.ok).map((o) => ({ job: o.job, error: o.error, result: o.result }));
   if (out.ok) logger.info({ jobs: outcomes.map((o) => ({ job: o.job, ms: o.ms })) }, "[maintenance] daily run completed");
   else logger.error({ failed }, "[maintenance] daily run had failures");

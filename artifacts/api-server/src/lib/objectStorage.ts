@@ -182,14 +182,16 @@ export class ObjectStorageService {
    * never copied there.
    *
    * Refuses to delete `restricted/...` paths unless `force: true` is passed.
-   * Quarantined evidence is preserved by `ncmec_reports.evidence_retention_until`
-   * — only a future retention worker should ever pass `force`.
+   * Quarantined evidence is deleted only by the child-safety evidence purge
+   * (`moderation/safetyCases.ts`), the one caller that passes `force`, and
+   * only for a filed case past `ncmec_reports.evidence_retention_until` with
+   * no hold. Any other caller passing `force` bypasses that floor.
    */
   async deleteObject(objectPath: string, opts: { force?: boolean } = {}): Promise<void> {
     if (objectPath.includes("/restricted/") && !opts.force) {
       throw new Error(
         `Refusing to delete restricted/quarantine evidence at "${objectPath}". ` +
-          `Pass { force: true } only from the retention worker after preservation expiry.`,
+          `Only the child-safety evidence purge passes { force: true }.`,
       );
     }
     let target: { bucketName: string; objectName: string };

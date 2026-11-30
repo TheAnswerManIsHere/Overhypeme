@@ -48,12 +48,14 @@ export const quarantinedMemesTable = pgTable("quarantined_memes", {
    */
   contentOrigin: varchar("content_origin", { length: 16 }).$type<ContentOrigin>(),
   /**
-   * The reportability decision as of quarantine time, frozen.
+   * "A report is owed for this case": the reportability decision as of
+   * quarantine time, frozen, written with the evidence before the report row
+   * is attempted (launch Phase 14, increment 7). The daily recovery creates a
+   * missing report row from this row alone.
    *
-   * Nullable, and **null is not false**: it means "pre-migration, intent
-   * unknowable". Null intent splits by `source` — `arachnid` rows are still
-   * recovered by the orphan sweep (that rule never depended on config), every
-   * other source is skipped and surfaced to an operator instead.
+   * 0185 backfilled every existing row. Null can still arrive from a release
+   * older than increment 7 during a rollout; it is read by `source`
+   * (`isReportOwedSql`), as the code that wrote it would have decided.
    */
   reportIntent: boolean("report_intent"),
   /** Uploader identity as of quarantine time. Frozen here first, then copied to the report. */
@@ -93,10 +95,13 @@ export const ncmecReportsTable = pgTable("ncmec_reports", {
   matchSource: varchar("match_source", { length: 16 }).notNull(),
   /** Path to preserved evidence in the restricted prefix. Must NOT be publicly readable. */
   evidenceUri: text("evidence_uri").notNull(),
-  /** Earliest moment the evidence may be deleted (default now() + 90 days). */
-  evidenceRetentionUntil: timestamp("evidence_retention_until", { withTimezone: true })
-    .notNull()
-    .default(sql`now() + interval '90 days'`),
+  /**
+   * Earliest moment the evidence may be deleted. Empty until the case is filed;
+   * then the filing date plus the retention period (0185; Q8: one year and 30
+   * days, `EVIDENCE_RETENTION_AFTER_FILING`). Nothing deletes evidence for a
+   * row where it is empty.
+   */
+  evidenceRetentionUntil: timestamp("evidence_retention_until", { withTimezone: true }),
   userId: varchar("user_id").references(() => usersTable.id, { onDelete: "set null" }),
   requestMetadata: jsonb("request_metadata"),
   submissionStatus: varchar("submission_status", { length: 16 })
@@ -192,6 +197,19 @@ export const ncmecReportsTable = pgTable("ncmec_reports", {
    */
   manualReportId: varchar("manual_report_id", { length: 64 }),
 
+  // ─── The manual path (0185, launch Phase 14 increment 7) ──────────────────
+
+  /** A hold stops the evidence purge. On hold while placed and not released. */
+  holdPlacedAt: timestamp("hold_placed_at", { withTimezone: true }),
+  holdReleasedAt: timestamp("hold_released_at", { withTimezone: true }),
+  holdReason: text("hold_reason"),
+  /** When the evidence purge deleted this case's preserved bytes. */
+  evidenceDeletedAt: timestamp("evidence_deleted_at", { withTimezone: true }),
+  /** The purge's last failure for this case, cleared when it succeeds. */
+  evidenceDeletionError: text("evidence_deletion_error"),
+  /** When an alert about this unfiled case was last sent; the daily re-alert reads it. */
+  lastAlertedAt: timestamp("last_alerted_at", { withTimezone: true }),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("IDX_ncmec_status_created").on(t.submissionStatus, t.createdAt),
@@ -219,6 +237,10 @@ export const ncmecReportsTable = pgTable("ncmec_reports", {
   check(
     "ncmec_reports_submission_status_check",
     sql`${t.submissionStatus} IN ('pending','in_progress','submitted','filed_manually','failed','not_reportable')`,
+  ),
+  check(
+    "ncmec_reports_filed_has_retention_check",
+    sql`${t.manuallyFiledAt} IS NULL OR ${t.evidenceRetentionUntil} IS NOT NULL`,
   ),
   check(
     "ncmec_reports_content_origin_check",
@@ -301,6 +323,11 @@ export const NCMEC_AUDIT_ACTIONS = [
   "correct_manual_filing",
   "reopen",
   "config_write",
+  // 0185
+  "place_hold",
+  "release_hold",
+  "evidence_deleted",
+  "evidence_transferred",
 ] as const;
 export type NcmecAuditAction = typeof NCMEC_AUDIT_ACTIONS[number];
 
@@ -362,10 +389,10 @@ export const ncmecSafetyAuditLogTable = pgTable("ncmec_safety_audit_log", {
   // `drizzle-kit push --force` reconciles the live database against THIS definition, so a
   // constraint that exists only in the migration is a data-loss statement a forced push will
   // auto-approve — dropped, and never recreated once 0097's hash is already recorded.
-  // Keep the value list in lockstep with NCMEC_AUDIT_ACTIONS above and with 0097.
+  // Keep the value list in lockstep with NCMEC_AUDIT_ACTIONS above and with 0185 (which rebuilt 0097's).
   check(
     "ncmec_safety_audit_log_action_check",
-    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write')`,
+    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transferred')`,
   ),
 ]);
 
@@ -375,3 +402,23 @@ export type InsertNcmecSafetyAuditEntry = typeof ncmecSafetyAuditLogTable.$infer
 /** Meme moderation lifecycle. Mirrors the CHECK constraint in 0043. */
 export const MEME_STATUSES = ["live", "quarantined", "rejected"] as const;
 export type MemeStatus = typeof MEME_STATUSES[number];
+
+/**
+ * One row per daily maintenance run (launch Phase 14, increment 6b's run
+ * record, built with increment 7; 0185). The Safety screen shows the last
+ * successful run; Phase 16 alerts on a missing one. The run's own
+ * `finished-jobs` step deletes rows older than 90 days.
+ */
+export const maintenanceRunsTable = pgTable("maintenance_runs", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }).notNull(),
+  ok: boolean("ok").notNull(),
+  /** Each job's outcome: name, ok, duration, its error when it failed. */
+  jobs: jsonb("jobs").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("IDX_maintenance_runs_ok_finished").on(t.ok, t.finishedAt.desc()),
+]);
+
+export type MaintenanceRunRow = typeof maintenanceRunsTable.$inferSelect;

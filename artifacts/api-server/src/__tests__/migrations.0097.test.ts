@@ -178,19 +178,19 @@ describe("migration 0097 — static contract", () => {
   });
 
   it("ncmec_safety_audit_log's action CHECK is in lockstep with NCMEC_AUDIT_ACTIONS", () => {
-    const match = MIGRATION_SQL.match(
-      /ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*CHECK \("action" IN \(([^)]*)\)\)/,
-    );
-    assert.ok(match?.[1], "could not find the action CHECK in 0097");
-    const inSql = match[1]
-      .split(",")
-      .map((s) => s.trim().replace(/^'|'$/g, ""))
-      .sort();
-    assert.deepEqual(
-      inSql,
-      [...NCMEC_AUDIT_ACTIONS].sort(),
-      "the SQL CHECK and NCMEC_AUDIT_ACTIONS have drifted",
-    );
+    // The latest migration to rebuild the CHECK is the one the schema mirrors:
+    // 0185 widened 0097's vocabulary for the manual child-safety path, and
+    // 0097's own list must stay a subset of it.
+    const actionsIn = (sqlText: string, tag: string) => {
+      const match = sqlText.match(
+        /ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*CHECK \("action" IN \(([^)]*)\)\)/,
+      );
+      assert.ok(match?.[1], `could not find the action CHECK in ${tag}`);
+      return match[1].split(",").map((s) => s.trim().replace(/^'|'$/g, "")).sort();
+    };
+    const latest = actionsIn(fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8"), "0185");
+    assert.deepEqual(latest, [...NCMEC_AUDIT_ACTIONS].sort(), "the SQL CHECK and NCMEC_AUDIT_ACTIONS have drifted");
+    for (const a of actionsIn(MIGRATION_SQL, "0097")) assert.ok(latest.includes(a), `0185 dropped 0097's action ${a}`);
   });
 
   it("content_origin CHECKs are in lockstep with CONTENT_ORIGINS, on both tables", () => {
@@ -350,7 +350,16 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
   });
 
   after(async () => {
-    // The shared pool is closed by the suite's own teardown; nothing to do.
+    // Several cases below re-run 0097's action check block, or all of 0097,
+    // against the shared database, which narrows the vocabulary back to
+    // 0097's nine actions. Restore the latest one (0185's) so a suite running
+    // after this one on the same database sees the schema the code expects.
+    if (!pool) return;
+    const sql0185 = fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8");
+    const start = sql0185.indexOf("-- >>> ncmec-0185 action check block (start)");
+    const end = sql0185.indexOf("-- <<< ncmec-0185 action check block (end)");
+    assert.ok(start >= 0 && end > start, "0185's action check sentinels are missing");
+    await pool.query(sql0185.slice(start, end));
   });
 
   /** Run `fn` on a dedicated client inside a transaction that always rolls back. */

@@ -7,20 +7,25 @@
  *      prefix (private ACL, blocked from `/storage/objects/*` and
  *      `/storage/public-objects/*`).
  *   2. INSERT a `quarantined_memes` row (audit trail).
- *   3. For Arachnid hits — and any other reportable signal — INSERT an
- *      `ncmec_reports` row via {@link submitNcmecReport}, which schedules
- *      90-day preservation and emails admins.
+ *      Whether a report is owed, the uploader's details a report needs and
+ *      the request context are written on that row, with the evidence and
+ *      before any report row is attempted, so the daily recovery can rebuild
+ *      a missing report from this row alone — even after the account is
+ *      deleted (launch Phase 14, increment 7).
+ *   3. When a report is owed, INSERT an `ncmec_reports` row via
+ *      {@link submitNcmecReport}, which alerts the safety address and admins.
  *
- * Soft-delete only. Rows live forever in the DB; the bytes survive at least
- * `quarantine_evidence_retention_days` per `objectStorage.deleteObject`'s
- * restricted-prefix guard.
+ * Soft-delete only. Rows live forever in the DB; the bytes of a reported case
+ * are deleted only by the evidence purge, once the case is filed and its
+ * retention date has passed with no hold (`safetyCases.ts`).
  *
- * @purpose quarantineImage: stores rejected image bytes under the restricted quarantine prefix with a quarantined_memes audit row, then files the NCMEC report stub when reportToNcmec is set (by default only for Arachnid); throws if the storage or audit write fails, while a report failure is only logged.
+ * @purpose quarantineImage: stores rejected image bytes under the restricted quarantine prefix with a quarantined_memes case row carrying whether a report is owed, the uploader snapshot and the request context, then creates the report row when one is owed; throws if the storage or case write fails, while a report-row failure is only logged and left to the daily recovery.
  * @subsystem legal-safety
  */
 
 import { randomUUID } from "node:crypto";
-import { db } from "@workspace/db";
+import { db, usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { quarantinedMemesTable, type QuarantineSource } from "@workspace/db/schema";
 import { ObjectStorageService } from "../objectStorage";
 import { logger } from "../logger";
@@ -83,6 +88,18 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
   });
 
   const evidenceObjectPath = `/objects/${subPath}`;
+  const shouldReport = input.reportToNcmec ?? input.source === "arachnid";
+  const reporterSnapshot = shouldReport ? await captureReporterSnapshot(input.userId ?? null) : null;
+  const requestMetadata = shouldReport
+    ? {
+        ...(input.ncmecMetadata ?? {}),
+        source: input.source,
+        classification: input.evidence.classification ?? null,
+        matchType: input.evidence.matchType ?? null,
+        classifierScore: input.evidence.classifierScore ?? null,
+        classifierModel: input.evidence.classifierModel ?? null,
+      }
+    : null;
 
   const [row] = await db
     .insert(quarantinedMemesTable)
@@ -97,11 +114,13 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
         input.evidence.classifierScore != null ? input.evidence.classifierScore.toFixed(4) : null,
       classifierModel: input.evidence.classifierModel ?? null,
       rawResponse: (input.evidence.raw ?? null) as object | null,
+      reportIntent: shouldReport,
+      reporterSnapshot,
+      requestMetadata,
     })
     .returning({ id: quarantinedMemesTable.id });
 
   let ncmecReportId: number | undefined;
-  const shouldReport = input.reportToNcmec ?? input.source === "arachnid";
   if (shouldReport) {
     try {
       const matchSource = input.source === "arachnid" ? "arachnid" : "classifier";
@@ -109,21 +128,16 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
         matchSource,
         evidenceUri: evidenceObjectPath,
         userId: input.userId ?? null,
-        requestMetadata: {
-          ...(input.ncmecMetadata ?? {}),
-          source: input.source,
-          classification: input.evidence.classification ?? null,
-          matchType: input.evidence.matchType ?? null,
-          classifierScore: input.evidence.classifierScore ?? null,
-          classifierModel: input.evidence.classifierModel ?? null,
-          quarantineId: row?.id,
-        },
+        requestMetadata: { ...requestMetadata, quarantineId: row?.id },
+        reporterSnapshot,
+        quarantineId: row?.id ?? null,
       });
       ncmecReportId = id;
     } catch (err) {
-      // Don't let the report path block the upload rejection — the
-      // quarantine row already preserves the evidence link.
-      logger.error({ err, quarantineId: row?.id }, "[quarantine] NCMEC stub submission failed");
+      // Don't let the report path block the upload rejection — the case row
+      // already records that a report is owed, and the daily recovery
+      // creates the missing report row from it.
+      logger.error({ err, quarantineId: row?.id }, "[quarantine] report row failed; left to the daily recovery");
     }
   }
 
@@ -132,4 +146,20 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
     evidenceObjectPath,
     ncmecReportId,
   };
+}
+
+/**
+ * The uploader's details a report needs, as of now (`NcmecReporterSnapshot`
+ * in ncmecXml.ts). A failed lookup records no snapshot rather than refusing
+ * the preservation: the case is still kept, and its account id with it.
+ */
+async function captureReporterSnapshot(userId: string | null): Promise<Record<string, unknown> | null> {
+  if (!userId) return null;
+  try {
+    const [u] = await db.select({ email: usersTable.email, displayName: usersTable.displayName }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+    return { email: u?.email ?? null, displayName: u?.displayName ?? null, espIdentifier: userId };
+  } catch (err) {
+    logger.error({ err }, "[quarantine] could not read the uploader's details for the case");
+    return { espIdentifier: userId };
+  }
 }
