@@ -10,9 +10,9 @@
 # scripts/setup-test-db.sh, wired to a SessionStart hook).
 #
 # Design notes — see docs/ai-context/codex-environment.md for the evidence:
-#   * pnpm is package.json's `packageManager` pin, the one CI, Dependabot and
-#     the Repl use too (#1376), so Codex resolves the same tree CI does. Change
-#     the pin there, never a version here.
+#   * pnpm 9 is deliberate: .github/workflows/build.yml pins
+#     pnpm/action-setup@v6 to version 9, so Codex resolves the same tree CI
+#     does. Do not bump this without bumping CI in the same change.
 #   * --ignore-scripts is safe here. pnpm-workspace.yaml's onlyBuiltDependencies
 #     (@swc/core, esbuild, msw, unrs-resolver) all resolve their native binaries
 #     from platform packages at runtime, so codegen, typecheck, the production
@@ -29,7 +29,7 @@
 set -euo pipefail
 
 corepack enable
-corepack prepare --activate   # the version in package.json's packageManager
+corepack prepare pnpm@9 --activate
 
 pnpm install --frozen-lockfile --ignore-scripts
 

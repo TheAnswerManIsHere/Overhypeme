@@ -107,8 +107,8 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
-        # No version here: the action reads package.json's packageManager pin, the one
-        # pnpm Dependabot, the Repl and Codex use too (#1376).
+        with:
+          version: 9
 
       - name: Set up Node
         uses: actions/setup-node@v7

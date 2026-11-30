@@ -42,11 +42,6 @@ onlyBuiltDependencies:
   - msw
   - unrs-resolver
 
-# NOT READ under the pinned pnpm (package.json's packageManager): package.json's
-# pnpm.overrides wins, and those are the overrides the lockfile and CI apply.
-# A pnpm that reads this block instead (11 and later) rewrites the lockfile's
-# overrides and CI refuses it (#1376). Move or change an override in
-# package.json, not here.
 overrides:
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
