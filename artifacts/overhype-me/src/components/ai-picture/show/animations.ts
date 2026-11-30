@@ -110,8 +110,11 @@ function strokes(s: Shape): Pt[][] {
 export interface ShowRenderer {
   /** Draw one frame: `c` the bar (0–1), `r` the reveal (0–1), `t` seconds, `dt` seconds since the last frame. */
   frame(c: number, r: number, t: number, dt: number): void;
+  /** Reduced motion: the formed figure, once, with nothing left for a later frame to finish. */
+  still(): void;
   /** The finished picture, once loaded; the reveal draws into it. */
   setPicture(img: HTMLImageElement | null): void;
+  /** Re-lay the show for the canvas's new size, and repaint the last frame drawn, which the re-lay clears. */
   resize(): void;
 }
 
@@ -256,6 +259,9 @@ export function createShow(cv: HTMLCanvasElement, animation: AnimationId, figure
     const step = Math.min(2, dt * 60), k = bw / 400;
     for (const p of K) {
       const tx = X(lerp(p.s[0], p.h[0], morph)), ty = Y(lerp(p.s[1], p.h[1], morph));
+      // A frame with no duration (the reduced-motion still) has no time to carry
+      // a particle anywhere: it is drawn where the motion would have taken it.
+      if (dt === 0 && pull > 0) { p.x = tx; p.y = ty; p.vx = 0; p.vy = 0; }
       const a = vnoise(p.x * 0.008 + t * 0.12, p.y * 0.008 + p.ph) * 12.566, wander = lerp(0.5, 0.06, pull);
       p.vx += (Math.cos(a) * wander + (tx - p.x) * 0.012 * pull) * step; p.vy += (Math.sin(a) * wander - 0.05 * (1 - pull) + (ty - p.y) * 0.012 * pull) * step;
       p.vx *= 0.9; p.vy *= 0.9; p.x += p.vx * step; p.y += p.vy * step;
@@ -463,6 +469,18 @@ export function createShow(cv: HTMLCanvasElement, animation: AnimationId, figure
     sampleTarget();
   }
 
+  // The two per-pixel animations are drawn at about 30 frames a second: the eye cannot tell at their resolution.
+  const perPixel = animation === "mist" || animation === "tuning";
+  let lastDrawn = -1;
+  let last: [number, number, number, number] | null = null;
+  function draw(c: number, r: number, t: number, dt: number, force = false) {
+    if (!force && perPixel && lastDrawn >= 0 && t - lastDrawn < 1 / 30 && t >= lastDrawn) return;
+    lastDrawn = t;
+    last = [c, r, t, dt];
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    draws[animation](clamp(c), clamp(r), t, dt);
+  }
+
   function resize() {
     const rect = cv.getBoundingClientRect();
     DPR = Math.min(1.5, window.devicePixelRatio || 1);
@@ -472,19 +490,14 @@ export function createShow(cv: HTMLCanvasElement, animation: AnimationId, figure
     buildMask();
     paintTarget();
     inits[animation]();
+    // The canvas was just cleared: what was on it is drawn again now, never left to a next frame that may not come.
+    if (last) draw(last[0], last[1], last[2], last[3], true);
   }
   resize();
 
-  // The two per-pixel animations are drawn at about 30 frames a second: the eye cannot tell at their resolution.
-  const perPixel = animation === "mist" || animation === "tuning";
-  let lastDrawn = -1;
   return {
-    frame(c, r, t, dt) {
-      if (perPixel && lastDrawn >= 0 && t - lastDrawn < 1 / 30 && t >= lastDrawn) return;
-      lastDrawn = t;
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      draws[animation](clamp(c), clamp(r), t, dt);
-    },
+    frame(c, r, t, dt) { draw(c, r, t, dt); },
+    still() { draw(0.85, 0, 0, 0, true); },
     setPicture(img) { picture = img; paintTarget(); },
     resize,
   };

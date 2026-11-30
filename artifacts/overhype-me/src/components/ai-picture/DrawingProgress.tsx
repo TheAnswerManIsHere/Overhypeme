@@ -150,7 +150,7 @@ function ShowCanvas({ animation, figure, bar, reveal, imageUrl, still }: CanvasP
       if (!document.hidden) s.frame(live.current.bar / 0.97, live.current.reveal, (now - start) / 1000, dt);
       raf = requestAnimationFrame(tick);
     };
-    if (still) s.frame(0.85, 0, 0, 0);
+    if (still) s.still();
     else raf = requestAnimationFrame(tick);
     // A burst of resizes (a phone's address bar, a rotation) re-lays the show once.
     let pending = 0;
