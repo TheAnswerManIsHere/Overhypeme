@@ -92,10 +92,14 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
   return (
     <>
       {children}
-      <Dialog open={!!ask} onOpenChange={(open) => { if (!open) finish(null); }}>
+      {/* Mounted only while a question is open: an always-mounted dialog here,
+          above every page, set off React's "state update on a component that
+          hasn't mounted yet" warning on pages that open dialogs of their own. */}
+      {ask ? (
+      <Dialog open onOpenChange={(open) => { if (!open) finish(null); }}>
         <DialogContent className="z-[70]" data-testid="photo-confirmation">
           <DialogHeader>
-            <DialogTitle>{ask ? TITLES[ask.kind] : ""}</DialogTitle>
+            <DialogTitle>{TITLES[ask.kind]}</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-3 text-sm text-muted-foreground">
                 {text ? <p data-testid="photo-confirmation-text">{text}</p> : null}
@@ -127,6 +131,7 @@ export function PhotoConfirmationProvider({ children }: { children: ReactNode })
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      ) : null}
     </>
   );
 }
