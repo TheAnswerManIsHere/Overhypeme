@@ -11,10 +11,10 @@
  * with the same. Live memes return 200 with the meme's own image as the
  * card.
  *
- * Cache-Control is CACHE.OG_SHELL, 1h public — the response is deterministic
- * for a given slug at a given moment — set through setPublicCache so the
- * public intent survives Google's front end for the worker (Issue #596); an
- * owner-only meme's shell is setNoStore.
+ * A public, live meme's 200 card is CACHE.OG_SHELL, set through
+ * setPublicCache just before it is sent, so the public intent survives
+ * Google's front end for the worker (Issue #596). A private meme's card is
+ * setNoStore, and the generic not-found and removed cards declare nothing.
  */
 import { escapeHtml } from "../lib/htmlEscape";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -128,7 +128,6 @@ function absolutize(url: string, base: string): string {
 
 router.get("/og/m/:slug", async (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  setPublicCache(res, CACHE.OG_SHELL);
 
   const slugParam = req.params["slug"];
   const slug = (typeof slugParam === "string" ? slugParam : "").trim();
@@ -250,10 +249,12 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     ? `${factLine} · ${SITE_TAGLINE}`
     : SITE_TAGLINE;
 
-  // Owners and admins reach here for a private meme (canViewMeme admits
-  // them). Their card is not public: withdraw the public intent declared
-  // above, so the worker can never store it (Issue #596, Phase Two).
-  if (!meme.isPublic) setNoStore(res);
+  // Public intent is declared here and nowhere earlier, once the card is
+  // known to be a live meme's 200 (Issue #596, Phase Two). Owners and admins
+  // also reach here for a private meme (canViewMeme admits them); theirs is
+  // no-store, so the worker can never store it.
+  if (meme.isPublic) setPublicCache(res, CACHE.OG_SHELL);
+  else setNoStore(res);
 
   res.status(200).send(renderOgShell({
     title,

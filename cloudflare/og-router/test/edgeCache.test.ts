@@ -58,13 +58,13 @@ const get = (url = URL_IMG, headers: Record<string, string> = {}) => new Request
 test("a public 200 is stored, and the next identical GET is served without reaching the origin", async () => {
   const origin = originOf(answer(200, { [INTENT_HEADER]: PUBLIC }));
   const { d, cache, settle } = deps(origin);
-  const first = await servePublicCached(get(), URL_IMG, URL_IMG, d);
+  const first = await servePublicCached(get(), URL_IMG, d);
   await settle();
   assert.equal(first.headers.get(EDGE_STATE_HEADER), "MISS-STORED");
   assert.equal(first.headers.get("Set-Cookie"), null, "the platform cookie is stripped");
   assert.equal(await first.text(), "bytes");
   assert.deepEqual(cache.puts, [URL_IMG]);
-  const second = await servePublicCached(get(), URL_IMG, URL_IMG, d);
+  const second = await servePublicCached(get(), URL_IMG, d);
   assert.equal(second.headers.get(EDGE_STATE_HEADER), "HIT");
   assert.equal(await second.text(), "bytes");
   assert.equal(origin.calls.length, 1, "the hit never reached the origin");
@@ -82,7 +82,7 @@ test("nothing is stored without public intent: absent, private, no-store, or a n
   ] as const) {
     const origin = originOf(answer(status, headers));
     const { d, cache, settle } = deps(origin);
-    const res = await servePublicCached(get(), URL_IMG, URL_IMG, d);
+    const res = await servePublicCached(get(), URL_IMG, d);
     await settle();
     assert.equal(res.headers.get(EDGE_STATE_HEADER), "MISS-UNCACHEABLE", label);
     assert.equal(res.status, status, label);
@@ -94,7 +94,7 @@ test("nothing is stored without public intent: absent, private, no-store, or a n
 test("a refill asks the origin afresh: Cloudflare's fetch cache bypassed, conditional headers dropped, credentials kept", async () => {
   const origin = originOf(answer(200, { [INTENT_HEADER]: PUBLIC }));
   const { d } = deps(origin);
-  await servePublicCached(get(URL_IMG, { "If-None-Match": '"x"', "If-Modified-Since": "Mon, 01 Jan 2026 00:00:00 GMT", Cookie: "session=1" }), URL_IMG, URL_IMG, d);
+  await servePublicCached(get(URL_IMG, { "If-None-Match": '"x"', "If-Modified-Since": "Mon, 01 Jan 2026 00:00:00 GMT", Cookie: "session=1" }), URL_IMG, d);
   const init = origin.calls[0].init;
   assert.equal(init.cache, "no-store");
   const h = new Headers(init.headers);
@@ -106,14 +106,14 @@ test("a refill asks the origin afresh: Cloudflare's fetch cache bypassed, condit
 test("a HEAD never fills the cache, but is answered from a GET's entry with no body", async () => {
   const origin = originOf(answer(200, { [INTENT_HEADER]: PUBLIC }, ""), answer(200, { [INTENT_HEADER]: PUBLIC }));
   const { d, cache, settle } = deps(origin);
-  const head = await servePublicCached(new Request(URL_IMG, { method: "HEAD" }), URL_IMG, URL_IMG, d);
+  const head = await servePublicCached(new Request(URL_IMG, { method: "HEAD" }), URL_IMG, d);
   await settle();
   assert.equal(origin.calls[0].init.method, "HEAD");
   assert.equal(head.headers.get(EDGE_STATE_HEADER), "MISS-UNCACHEABLE");
   assert.deepEqual(cache.puts, []);
-  await servePublicCached(get(), URL_IMG, URL_IMG, d);
+  await servePublicCached(get(), URL_IMG, d);
   await settle();
-  const headHit = await servePublicCached(new Request(URL_IMG, { method: "HEAD" }), URL_IMG, URL_IMG, d);
+  const headHit = await servePublicCached(new Request(URL_IMG, { method: "HEAD" }), URL_IMG, d);
   assert.equal(headHit.headers.get(EDGE_STATE_HEADER), "HIT");
   assert.equal(headHit.body, null);
 });
@@ -121,7 +121,7 @@ test("a HEAD never fills the cache, but is answered from a GET's entry with no b
 test("what is stored, and what the client gets, is kept by no shared cache past five minutes", async () => {
   const origin = originOf(answer(200, { [INTENT_HEADER]: PUBLIC }));
   const { d, cache, settle } = deps(origin);
-  const res = await servePublicCached(get(), URL_IMG, URL_IMG, d);
+  const res = await servePublicCached(get(), URL_IMG, d);
   await settle();
   const expected = `public, max-age=${EDGE_TTL_SECONDS}, s-maxage=${EDGE_TTL_SECONDS}`;
   assert.equal(res.headers.get("Cache-Control"), expected);

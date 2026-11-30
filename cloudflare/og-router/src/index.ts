@@ -56,8 +56,7 @@ export default {
 
     // ── Meme images, Overhype images and OG shells ──────────────────────
     if (EDGE_PATH_RE.test(url.pathname)) {
-      const target = edgeUrl(url);
-      return servePublicCached(request, target, target, edgeDeps(ctx));
+      return servePublicCached(request, edgeUrl(url), edgeDeps(ctx));
     }
 
     // ── Bot-vs-human routing for /m/:slug and /o/:slug ──────────────────
@@ -73,7 +72,7 @@ export default {
     // served through the edge cache here, not by the /api/og/* branch above.
     // The request's headers are forwarded (accept-language, cf-connecting-ip).
     const ogUrl = new URL(shellPath, url.origin).toString();
-    const shell = await servePublicCached(request, ogUrl, ogUrl, edgeDeps(ctx));
+    const shell = await servePublicCached(request, ogUrl, edgeDeps(ctx));
     // A downstream cache sees the permalink address: tell it the answer
     // differs by user agent, so a person is never handed crawler HTML.
     return addVary(shell, "User-Agent");

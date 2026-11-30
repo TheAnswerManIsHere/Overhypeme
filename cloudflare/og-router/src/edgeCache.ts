@@ -48,8 +48,7 @@ export function storableIntent(response: Response): string | null {
   if (response.status !== 200) return null;
   const intent = response.headers.get(INTENT_HEADER);
   if (!intent) return null;
-  const lower = intent.toLowerCase();
-  if (!/^\s*public\b/.test(lower) || /\b(private|no-store|no-cache)\b/.test(lower)) return null;
+  if (!/^\s*public\b/i.test(intent) || /\b(private|no-store|no-cache)\b/i.test(intent)) return null;
   return intent;
 }
 
@@ -60,34 +59,32 @@ export function cappedCacheControl(intent: string): string {
   return `public, max-age=${browser}, s-maxage=${EDGE_TTL_SECONDS}`;
 }
 
-function withState(response: Response, state: EdgeState, head: boolean): Response {
-  const out = new Response(head ? null : response.body, response);
+/** The response with its diagnostic state set; a HEAD's has no body. */
+function finish(response: Response, state: EdgeState, head: boolean): Response {
+  const out = head ? new Response(null, response) : response;
   out.headers.set(EDGE_STATE_HEADER, state);
   return out;
 }
 
 /**
- * Serve `request` from the edge cache under `cacheKeyUrl`, or from the origin
- * at `originUrl`. Only a GET can fill the cache; a HEAD may be answered from
- * a GET's entry. A hit is returned as stored: reading never extends its life.
+ * Serve `request` from the edge cache under `url`, or from the origin at the
+ * same address. Only a GET can fill the cache; a HEAD may be answered from a
+ * GET's entry. A hit is returned as stored: reading never extends its life.
  */
-export async function servePublicCached(
-  request: Request,
-  originUrl: string,
-  cacheKeyUrl: string,
-  deps: EdgeDeps,
-): Promise<Response> {
+export async function servePublicCached(request: Request, url: string, deps: EdgeDeps): Promise<Response> {
   const head = request.method === "HEAD";
-  const key = new Request(cacheKeyUrl, { method: "GET" });
+  const path = new URL(url).pathname;
+  const key = new Request(url, { method: "GET" });
   const hit = await deps.cache.match(key);
   if (hit) {
-    deps.log?.(`edge-cache HIT ${new URL(cacheKeyUrl).pathname}`);
-    return withState(hit, "HIT", head);
+    deps.log?.(`edge-cache HIT ${path}`);
+    // A matched response's headers are immutable; copy them once.
+    return finish(new Response(hit.body, hit), "HIT", head);
   }
 
   const headers = new Headers(request.headers);
   for (const name of CONDITIONAL_HEADERS) headers.delete(name);
-  const origin = await deps.fetch(originUrl, {
+  const origin = await deps.fetch(url, {
     method: request.method,
     headers,
     redirect: "follow",
@@ -100,21 +97,19 @@ export async function servePublicCached(
 
   const intent = head ? null : storableIntent(cleaned);
   if (!intent) {
-    deps.log?.(`edge-cache MISS-UNCACHEABLE ${new URL(cacheKeyUrl).pathname} ${cleaned.status}`);
-    return withState(cleaned, "MISS-UNCACHEABLE", head);
+    deps.log?.(`edge-cache MISS-UNCACHEABLE ${path} ${cleaned.status}`);
+    return finish(cleaned, "MISS-UNCACHEABLE", head);
   }
   cleaned.headers.set("Cache-Control", cappedCacheControl(intent));
   deps.waitUntil(deps.cache.put(key, cleaned.clone()));
-  deps.log?.(`edge-cache MISS-STORED ${new URL(cacheKeyUrl).pathname}`);
-  return withState(cleaned, "MISS-STORED", false);
+  deps.log?.(`edge-cache MISS-STORED ${path}`);
+  return finish(cleaned, "MISS-STORED", false);
 }
 
-/** Adds a token to a response's Vary header, keeping what is there. */
+/** Adds a token to a response's Vary header, keeping what is there; the response must have mutable headers. */
 export function addVary(response: Response, token: string): Response {
-  const out = new Response(response.body, response);
-  const existing = out.headers.get("Vary");
-  const tokens = (existing ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  const tokens = (response.headers.get("Vary") ?? "").split(",").map((t) => t.trim()).filter(Boolean);
   if (!tokens.some((t) => t.toLowerCase() === token.toLowerCase() || t === "*")) tokens.push(token);
-  out.headers.set("Vary", tokens.join(", "));
-  return out;
+  response.headers.set("Vary", tokens.join(", "));
+  return response;
 }
