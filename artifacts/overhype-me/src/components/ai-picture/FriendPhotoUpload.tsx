@@ -1,5 +1,5 @@
 /**
- * @purpose Someone Else's photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): a new upload only, never the member's library, sent as a friend's photo so the server keeps it out of their photos and deletes it once its Overhype is made.
+ * @purpose Someone Else's new photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): the picker's upload tab under Someone Else, sent as a friend's photo so the server keeps it out of the member's photos and deletes it once its Overhype is made. A stored photo chosen from the library instead stays the member's (PLAN_OVERHYPE_WHO_2.md, Q37).
  * @subsystem visual-pipeline
  */
 import { useEffect, useRef, useState } from "react";

@@ -42,6 +42,8 @@ export interface ComposeMemeInput {
   textOptions?: TextOptions;
   framingTransform?: FramingTransform | null;
   aspectRatio?: MemeAspectRatio;
+  /** Draw "overhype.me" (default true). False only from a caller that checked `remove_watermark` (Q41). */
+  watermark?: boolean;
 }
 
 export interface ComposeMemeOptions {
@@ -269,8 +271,17 @@ export async function composeMeme(
     input.framingTransform ?? null,
     memeCaption(input.factTextTemplate, input.textOptions, input.name, input.pronouns),
     opts.watermarkId,
+    { watermark: input.watermark !== false, madeWithAi: isAiDrawnSource(input.imageSource) },
   );
   return { buffer, mime: "image/jpeg" };
+}
+
+/**
+ * Whether a meme's picture was drawn by AI, so it carries "Made with AI"
+ * (Q40): read from the validated source, never from a request field.
+ */
+export function isAiDrawnSource(imageSource: { type: string }): boolean {
+  return imageSource.type === "ai_picture";
 }
 
 /**

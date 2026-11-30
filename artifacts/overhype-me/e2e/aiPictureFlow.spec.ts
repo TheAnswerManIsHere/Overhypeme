@@ -234,6 +234,8 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await page.getByTestId("ai-picture-someone-name").fill("Mary Jane");
   await page.getByTestId("ai-picture-someone-pronouns").selectOption("she/her");
   await expect(page.getByTestId("ai-picture-fact")).toHaveText("Mary Jane out-lifted the forklift.");
+  // The stored photos come first (PLAN_OVERHYPE_WHO_2.md); a new photo is the second tab.
+  await page.getByRole("button", { name: "Upload new" }).click();
   await page.getByTestId("ai-picture-friend-input").setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: PIXEL });
   await expect(page.getByTestId("ai-picture-consent")).toContainText("I have their permission, and they're 18 or older.");
   expect(uploads.some((u) => u.includes("purpose=friend"))).toBe(true);
@@ -249,4 +251,42 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await page.getByTestId("overhype-turn-into-meme").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
   await expect.poll(async () => (await wizardDraft(page))["name"]).toBe("Mary Jane");
+});
+
+test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profile photo is left out, nothing is picked, the chosen photo is drawn; the meme on it is previewed by the server", async ({ page }) => {
+  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  const { commands, finish } = await stubOverhypes(page, { finished: true });
+  await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, {
+    uploads: [{ ...upload("/objects/uploads/profile.jpg"), isProfile: true }, upload("/objects/uploads/mary.jpg")], nextCursor: null,
+  }));
+  await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/mary.jpg", subjectCheck: { state: "checked", subject: "person" } }));
+  const previews: Array<Record<string, unknown>> = [];
+  await page.route(/\/api\/render-preview$/, (r) => {
+    previews.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill({ status: 200, contentType: "image/jpeg", body: PIXEL });
+  });
+
+  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await page.getByTestId("ai-picture-who-someone").click();
+  await page.getByTestId("ai-picture-someone-name").fill("Mary Jane");
+  await expect(page.locator('img[src*="mary.jpg"]')).toBeVisible();
+  await expect(page.locator('img[src*="profile.jpg"]')).toHaveCount(0);
+  await expect(page.getByTestId("ai-picture-consent-box")).toHaveCount(0);
+  await expect(page.getByTestId("watermark-checkbox-input")).toBeChecked();
+  await expect(page.getByTestId("watermark-checkbox-input")).toBeEnabled() // the paid test account is Legendary: it may untick it, and leaves it ticked here;
+  await page.locator('img[src*="mary.jpg"]').click();
+  await page.getByTestId("ai-picture-consent-box").check();
+  await page.getByTestId("ai-picture-confirm").click();
+  finish();
+  await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
+  expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person" } });
+  expect(commands[0]!["watermark"]).toBeUndefined();
+
+  await page.getByTestId("overhype-turn-into-meme").click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page.locator('canvas[aria-label="Meme preview"]')).toHaveAttribute("data-preview-source", "server", { timeout: 15_000 });
+  await expect.poll(() => previews.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(previews.at(-1)).toMatchObject({ imageSource: { type: "ai_picture", aiImageId: 77 } });
+  await expect(page.locator('canvas[aria-label="Meme preview"]')).toHaveAttribute("data-preview-status", "current", { timeout: 15_000 });
 });

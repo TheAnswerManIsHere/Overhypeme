@@ -25,7 +25,8 @@ import { getConfigInt } from "../adminConfig";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
 import { recordCost } from "../budgetGate";
 import { uploadMemberReference } from "./reference";
-import { admitFriendPhoto, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
+import { admitFriendPhoto, deleteVendorFile, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
+import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
 import { logger } from "../logger";
 
 type MemberPictureErrorCode =
@@ -42,6 +43,7 @@ type MemberPictureErrorCode =
   | "consent_mismatch"
   | "friend_photo_required"
   | "friend_photo_closed"
+  | "watermark_required"
   | "no_credit"
   | "too_many_in_progress"
   | "temporarily_unavailable";
@@ -99,6 +101,14 @@ export interface MemberPictureCommand {
   isPublic?: boolean;
   /** Whether this member may make a private Overhype (`meme_private_visibility`), as the route resolved it. */
   mayBePrivate?: boolean;
+  /**
+   * Whether the Overhype's marked copy carries "overhype.me" (Q41, plan
+   * PLAN_OVERHYPE_WHO_2.md). Omitted means drawn; false needs `remove_watermark`.
+   * "Made with AI" is drawn whatever this says.
+   */
+  watermark?: boolean;
+  /** Whether this member may leave "overhype.me" off (`remove_watermark`), as the route resolved it. */
+  mayRemoveWatermark?: boolean;
 }
 
 export interface MemberPictureHandle {
@@ -115,12 +125,13 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
-  const { userId: _u, requestId: _r, mayBePrivate: _m, ...asked } = cmd;
+  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, ...asked } = cmd;
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
   // Appended only when sent, so a command from a client that predates them
   // keeps the fingerprint it had. Each is tagged, so one cannot stand in for another.
   if (asked.caption) parts.push(asked.caption);
   if (asked.isPublic !== undefined) parts.push({ isPublic: asked.isPublic });
+  if (asked.watermark !== undefined) parts.push({ watermark: asked.watermark });
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 
@@ -168,17 +179,23 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   const again = await existingHandle(cmd);
   if (again) return again;
 
-  // Someone Else draws only from a friend's photo uploaded for it, and only
-  // while that photo is open; the member's own photos never stand in for one,
-  // and a friend's photo is never anyone's own (plan PLAN_OVERHYPE_WHO.md, C1, C5).
+  // Someone Else draws from a friend's photo uploaded for it, while it is
+  // open (plan PLAN_OVERHYPE_WHO.md, C1, C5), or from one of the member's own
+  // stored photos, which stays theirs and never enters the friend's-photo
+  // lifecycle (PLAN_OVERHYPE_WHO_2.md, Q37). A friend's photo is never anyone's
+  // own, so `userOwnsUpload` never admits one.
   const someone = cmd.subject.kind === "someone" ? cmd.subject : null;
+  let friend = false;
   if (someone) {
     if (!someone.consent) throw new MemberPictureError("consent_required", "Confirm you have permission to use this photo.", 422);
     const state = await friendPhotoState(cmd.uploadKey, cmd.userId);
-    if (state !== "open") throw friendPhotoRefusal(state === null ? "not_friend_photo" : "closed");
+    if (state === "closed") throw friendPhotoRefusal("closed");
+    if (state === "open") friend = true;
+    else if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) throw friendPhotoRefusal("not_friend_photo");
   } else if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) {
     throw new MemberPictureError("upload_not_owned", "Choose one of your own photos.", 403);
   }
+  const storedSomeone = !!someone && !friend;
 
   // The fact and gag first: only an offered gag can be drawn, never quietly another.
   const [fact] = await db.select({ id: factsTable.id, text: factsTable.text, enrichment: factsTable.enrichment })
@@ -199,6 +216,9 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   if (cmd.isPublic === false && !cmd.mayBePrivate) {
     throw new MemberPictureError("private_not_allowed", "Private Overhypes are a Legendary feature.", 403);
   }
+  if (cmd.watermark === false && !cmd.mayRemoveWatermark) {
+    throw new MemberPictureError("watermark_required", "Removing the Overhype.me watermark is a Legendary feature.", 403);
+  }
 
   // Cheap refusals before any paid call: no credit, nothing to pay with. The
   // credit may be gone because this same command's first copy just spent it,
@@ -213,86 +233,101 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   const [member] = await db.select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns })
     .from(usersTable).where(eq(usersTable.id, cmd.userId)).limit(1);
 
-  const { referenceImageUrl, analysis, subject: photoSubject } = await checkMemberPhoto(cmd.userId, cmd.uploadKey, { friend: !!someone });
-  if (someone) {
-    // The confirmation must be the one for what the photo shows (Q33): a person's
-    // permission and age, or a pet owner's permission.
-    if (someone.consent !== photoSubject) {
-      throw new MemberPictureError("consent_mismatch", photoSubject === "pet"
-        ? "This photo looks like a pet. Confirm you have their owner's permission."
-        : "This photo looks like a person. Confirm you have their permission and that they're 18 or older.", 422);
-    }
-  } else if ((cmd.subject.kind === "pet") !== (photoSubject === "pet")) {
-    throw new MemberPictureError("photo_subject_mismatch", cmd.subject.kind === "pet"
-      ? "This photo looks like a person, not a pet. Choose a photo of your pet."
-      : "This photo looks like a pet, not a person. Choose a photo of yourself, or pick \"My pet\".", 422);
-  }
-
-  const subject = subjectFor(cmd, member ?? { displayName: null, pronouns: null });
-  const identity = identityFor(subject);
-  const enrichment = gagRenderInput(fact.enrichment as never, gag.content) as GagRenderInput;
-  let resolved;
+  // A stored photo's tracked engine copy is made here, before anything that
+  // can refuse, and recorded with the attempt; until then every way out of
+  // this request, the photo check included, deletes it (the 3-day expiry
+  // backs that up; PR #1377, round 1).
+  const trackedCopy = storedSomeone ? await prepareReference(() => uploadMemberReference(cmd.uploadKey, FRIEND_REFERENCE_UPLOAD_LIFECYCLE), cmd.userId) : null;
+  let referenceRecorded = !trackedCopy;
   try {
-    resolved = await resolveRenderReviewInput(fact.text, enrichment, {
-      sourceImageAnalysis: analysis,
-      referenceImageUrl,
-      lookStyleId: cmd.lookStyleId,
-      previewName: identity.name,
-      previewPronouns: identity.pronouns ?? undefined,
-      renderControls: { aspectRatio: cmd.aspectRatio },
-    });
-  } catch (err) {
-    if (err instanceof NoUsablePhotoError) throw new MemberPictureError("photo_unusable", err.message, 422);
-    if (err instanceof RenderStyleRefusedError) throw new MemberPictureError("look_unavailable", "That look is not available. Pick another.", 409);
-    throw err;
-  }
+    const { referenceImageUrl, analysis, subject: photoSubject } = await checkMemberPhoto(cmd.userId, cmd.uploadKey, { friend, ...(trackedCopy ? { referenceImageUrl: trackedCopy } : {}) });
+    if (someone) {
+      // The confirmation must be the one for what the photo shows (Q33): a person's
+      // permission and age, or a pet owner's permission.
+      if (someone.consent !== photoSubject) {
+        throw new MemberPictureError("consent_mismatch", photoSubject === "pet"
+          ? "This photo looks like a pet. Confirm you have their owner's permission."
+          : "This photo looks like a person. Confirm you have their permission and that they're 18 or older.", 422);
+      }
+    } else if ((cmd.subject.kind === "pet") !== (photoSubject === "pet")) {
+      throw new MemberPictureError("photo_subject_mismatch", cmd.subject.kind === "pet"
+        ? "This photo looks like a person, not a pet. Choose a photo of your pet."
+        : "This photo looks like a pet, not a person. Choose a photo of yourself, or pick \"My pet\".", 422);
+    }
 
-  const maxInProgress = await getConfigInt("member_pictures_max_in_progress", DEFAULT_MAX_IN_PROGRESS);
-  // Admission: the friend's photo must still be open, and the stamp keeps
-  // cleanup from racing this request's attempt (plan PLAN_OVERHYPE_WHO.md, C3).
-  if (someone) {
+    const subject = subjectFor(cmd, member ?? { displayName: null, pronouns: null });
+    const identity = identityFor(subject);
+    const enrichment = gagRenderInput(fact.enrichment as never, gag.content) as GagRenderInput;
+    let resolved;
     try {
-      await admitFriendPhoto(cmd.uploadKey, cmd.userId);
+      resolved = await resolveRenderReviewInput(fact.text, enrichment, {
+        sourceImageAnalysis: analysis,
+        referenceImageUrl,
+        lookStyleId: cmd.lookStyleId,
+        previewName: identity.name,
+        previewPronouns: identity.pronouns ?? undefined,
+        renderControls: { aspectRatio: cmd.aspectRatio },
+      });
     } catch (err) {
-      if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
+      if (err instanceof NoUsablePhotoError) throw new MemberPictureError("photo_unusable", err.message, 422);
+      if (err instanceof RenderStyleRefusedError) throw new MemberPictureError("look_unavailable", "That look is not available. Pick another.", 409);
       throw err;
     }
-  }
-  try {
-    const { attemptId, renderJobId } = await buildAndEnqueueImagePromptAttempt({
-      factId: fact.id,
-      userId: cmd.userId,
-      enrichment,
-      renderedFactText: resolved.renderedFactText,
-      analysis: resolved.analysis,
-      subjectRenderMode: resolved.subjectRenderMode,
-      identityPolicy: resolved.identityPolicy ?? defaultIdentityPolicyForRenderMode(resolved.subjectRenderMode),
-      renderControls: { ...resolved.renderControls, promptIdentity: identity } as never,
-      requestId: `member-picture:${cmd.userId}:${cmd.requestId}`,
-      gagId: gag.gagId,
-      memberPicture: {
-        requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: cmd.isPublic ?? null,
-        subject,
-        consent: someone?.consent ? { wording: someone.consent, at: new Date().toISOString() } : null,
-        friendUpload: someone ? cmd.uploadKey : null,
-      },
-    });
-    return { attemptId, renderJobId, created: true };
-  } catch (err) {
-    // The same command sent twice at once: the second is refused for the
-    // credit or the place its own first copy just took, or its insert meets
-    // the first's unique (account, request id). Either way it re-reads its
-    // identity first and answers with the first's picture (Codex review,
-    // PR #1300); a different command still gets the refusal.
-    const sameCommand = err instanceof NoCreditError || err instanceof TooManyPicturesInProgressError
-      || (err as { code?: string }).code === "23505" || /UQ_ipa_member_request/.test(String((err as Error).message));
-    if (sameCommand) {
-      const first = await existingHandle(cmd);
-      if (first) return first;
+
+    const maxInProgress = await getConfigInt("member_pictures_max_in_progress", DEFAULT_MAX_IN_PROGRESS);
+    // Admission: the friend's photo must still be open, and the stamp keeps
+    // cleanup from racing this request's attempt (plan PLAN_OVERHYPE_WHO.md, C3).
+    if (friend) {
+      try {
+        await admitFriendPhoto(cmd.uploadKey, cmd.userId);
+      } catch (err) {
+        if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
+        throw err;
+      }
     }
-    if (err instanceof NoCreditError) throw noCredit(err.balance);
-    if (err instanceof TooManyPicturesInProgressError) throw new MemberPictureError("too_many_in_progress", err.message, 429);
-    throw err;
+    try {
+      const { attemptId, renderJobId } = await buildAndEnqueueImagePromptAttempt({
+        factId: fact.id,
+        userId: cmd.userId,
+        enrichment,
+        renderedFactText: resolved.renderedFactText,
+        analysis: resolved.analysis,
+        subjectRenderMode: resolved.subjectRenderMode,
+        identityPolicy: resolved.identityPolicy ?? defaultIdentityPolicyForRenderMode(resolved.subjectRenderMode),
+        renderControls: { ...resolved.renderControls, promptIdentity: identity } as never,
+        requestId: `member-picture:${cmd.userId}:${cmd.requestId}`,
+        gagId: gag.gagId,
+        memberPicture: {
+          requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: cmd.isPublic ?? null,
+          subject,
+          consent: someone?.consent ? { wording: someone.consent, at: new Date().toISOString() } : null,
+          friendUpload: friend ? cmd.uploadKey : null,
+          referenceUrl: storedSomeone ? referenceImageUrl : null,
+          watermark: cmd.watermark ?? null,
+        },
+      });
+      referenceRecorded = true;
+      return { attemptId, renderJobId, created: true };
+    } catch (err) {
+      // The same command sent twice at once: the second is refused for the
+      // credit or the place its own first copy just took, or its insert meets
+      // the first's unique (account, request id). Either way it re-reads its
+      // identity first and answers with the first's picture (Codex review,
+      // PR #1300); a different command still gets the refusal.
+      const sameCommand = err instanceof NoCreditError || err instanceof TooManyPicturesInProgressError
+        || (err as { code?: string }).code === "23505" || /UQ_ipa_member_request/.test(String((err as Error).message));
+      if (sameCommand) {
+        const first = await existingHandle(cmd);
+        if (first) return first;
+      }
+      if (err instanceof NoCreditError) throw noCredit(err.balance);
+      if (err instanceof TooManyPicturesInProgressError) throw new MemberPictureError("too_many_in_progress", err.message, 429);
+      throw err;
+    }
+  } finally {
+    if (!referenceRecorded && trackedCopy) {
+      await deleteVendorFile(trackedCopy).catch((err) => logger.warn({ err }, "[memberPictures] an unrecorded engine copy could not be deleted; it expires on its own"));
+    }
   }
 }
 
@@ -314,7 +349,15 @@ export type MemberPhotoSubject = "person" | "pet";
  * (`classificationMethod: "not_analyzed"`): that is a reason to try again,
  * never a verdict on the photo.
  */
-export async function checkMemberPhoto(userId: string, uploadKey: string, opts: { friend?: boolean } = {}): Promise<{
+/**
+ * `friend`: a friend's photo, with its one recorded engine copy.
+ * `referenceImageUrl`: an engine copy the caller already made and owns the
+ * cleanup of (a stored photo drawn as Someone Else, PLAN_OVERHYPE_WHO_2.md);
+ * none is made here then.
+ */
+export interface MemberPhotoOpts { friend?: boolean; referenceImageUrl?: string }
+
+export async function checkMemberPhoto(userId: string, uploadKey: string, opts: MemberPhotoOpts = {}): Promise<{
   subject: MemberPhotoSubject;
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
@@ -334,21 +377,26 @@ export async function checkMemberPhoto(userId: string, uploadKey: string, opts: 
  * budget gate. Shared by the live check above and the upload-time check job
  * (lib/memberPictures/photoCheckJob.ts).
  */
-export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts: { friend?: boolean } = {}): Promise<{
+/** An engine copy of the member's photo, or the refusal a member reads when it cannot be made. */
+async function prepareReference(make: () => Promise<string>, userId: string): Promise<string> {
+  try {
+    return await make();
+  } catch (err) {
+    if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
+    logger.warn({ err, userId }, "[memberPictures] the photo could not be prepared for drawing");
+    throw new MemberPictureError("temporarily_unavailable", "Your photo could not be prepared right now. Try again shortly.", 503);
+  }
+}
+
+export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts: MemberPhotoOpts = {}): Promise<{
   analysis: SourceImageAnalysis;
   referenceImageUrl: string;
 }> {
   // The member's photo, at the size the engines are priced for, where the
   // photo check and the engine can fetch it. A friend's photo has one tracked
   // copy on its own short lifetime, and none once it closes (plan PLAN_OVERHYPE_WHO.md, C3).
-  let referenceImageUrl: string;
-  try {
-    referenceImageUrl = opts.friend ? await friendReferenceUrl(uploadKey, userId) : await uploadMemberReference(uploadKey);
-  } catch (err) {
-    if (err instanceof FriendPhotoUnavailableError) throw friendPhotoRefusal(err.reason);
-    logger.warn({ err, userId }, "[memberPictures] the photo could not be prepared for drawing");
-    throw new MemberPictureError("temporarily_unavailable", "Your photo could not be prepared right now. Try again shortly.", 503);
-  }
+  const referenceImageUrl = opts.referenceImageUrl
+    ?? await prepareReference(() => (opts.friend ? friendReferenceUrl(uploadKey, userId) : uploadMemberReference(uploadKey)), userId);
   let analysis: SourceImageAnalysis;
   try {
     await gateMemberCall(userId, PHOTO_CHECK_ENDPOINT);

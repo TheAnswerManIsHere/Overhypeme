@@ -3,6 +3,7 @@ import { MEME_CANVAS_DIMS } from "@workspace/api-zod";
 import { STACKED_HEIGHT_SHARE } from "../../hooks/useWideBuilderLayout";
 import { LivePreview } from "../../parts/LivePreview";
 import type { AspectRatio, MemeTextOptions } from "../../types";
+import type { ServerPreview } from "../../hooks/useServerPreview";
 
 interface Props {
   factText: string;
@@ -19,6 +20,10 @@ interface Props {
    * is neither read nor erased here, so the stacked layout still finds it.
    */
   fill?: boolean;
+  /** Draw "overhype.me" (Q41). */
+  includeWatermark?: boolean;
+  /** A meme on an Overhype: the server's picture (plan PLAN_OVERHYPE_WHO_2.md). */
+  serverPreview?: ServerPreview | null;
 }
 
 /** The preview's 1px border on each side, which the fitted canvas must clear. */
@@ -65,6 +70,8 @@ export function LockedPreview({
   framingOffset,
   onFramingChange,
   fill = false,
+  includeWatermark = true,
+  serverPreview = null,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStateRef = useRef<{
@@ -183,6 +190,8 @@ export function LockedPreview({
       textOptions={textOptions}
       aspectRatio={aspectRatio}
       framingOffset={framingOffset}
+      includeWatermark={includeWatermark}
+      serverPreview={serverPreview}
       canvasRef={canvasRef}
       canvasStyle={
         !fill

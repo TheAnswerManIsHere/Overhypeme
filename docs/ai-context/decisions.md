@@ -13,6 +13,16 @@
 
 ---
 
+### 2026-11-30 · Someone Else from a stored photo; "Made with AI" drawn into every AI picture; overhype.me removable for Legendary (Issue #1367)
+- **Decision:** David, at the UAT of PR #1363 and in answers Q37, Q39–Q42; plan `docs/plans/PLAN_OVERHYPE_WHO_2.md`, approved 2026-11-30 ("q41 1. q42 1. approved").
+  - **Someone Else** offers the member's stored photos (not their profile photo, nothing picked by default) beside a new upload. A stored photo used for someone else **stays in their photos** (Q37: 1); its engine copy is made on the 3-day lifetime, recorded on the attempt, and deleted once the attempt settles. A new upload keeps the friend's-photo lifecycle.
+  - **Every Overhype carries two drawn marks** (Q39): "overhype.me", drawn as the meme watermark is, and a very small sparkle with "Made with AI" in the lower left. **Every meme on an Overhype carries both** (Q40: 1), with the caption kept clear of the AI mark. A photo meme is unchanged.
+  - **"Include Overhype.me watermark"** ships now (Q41: 1): the 2026-11-25 rule, on the Overhype page and in the meme builder, gated on the new `remove_watermark` key (Legendary and admin on). **"Made with AI" is never removable.**
+  - **The engine's original is kept untouched and private** (Q42: 1): no metadata is spliced into it, so its own content credential survives there; its provenance record keeps its hash. The marked copy, the only file members and visitors receive, has its own record chained to the original's, our stamp and the invisible watermark. The engine's C2PA credential does not verify on the marked copy.
+- **Narrows:** the 2026-11-10 image-tracing decision's "AI renders carry the id and the engine name in metadata", for a member Overhype's original only: it is traced by its exact hash instead. The marked copy carries the stamp.
+- **Why:** David, Q39: *"We don't need duplicate Overhype.me marks. Let's keep the existing watermark and add this as a second watermark … very small in the lower left corner and just say 'Made with AI'. A Legendary user can choose to remove the Overhype.me watermark but not the 'Made with AI' watermark."* A label beside the picture is lost the moment it is saved or shared; the mark in the pixels is not. The engine's invisible marks (C2PA, SynthID) are for tools, not people.
+- **Revisit if:** a requirement arrives for a verifiable credential on the marked copy (Q42: 2), which needs C2PA signing of our own.
+
 ### 2026-11-30 · Plan 1b, the permission grid's database write boundary, is retired: Launch Phase 13 moves the grid into code (Issue #405)
 - **Decision:** David, Q1: 1 (2026-11-30). Plan 1b (PR #422; `SECURITY DEFINER` functions, triggers and an ownership runbook guarding writes to `tier_feature_permissions`) is not built, and workstream #405 closes with Plan 1a (PR #425) as its whole delivery. PR425's remaining UAT steps stay parked under #562 on their launch-phase owners.
 - **Why:** Launch Phase 13's *Settings into code* (amendment v9, David, 2026-10-30) moves the entitlement grid out of editable configuration into code. A database boundary around a table that is about to stop having a runtime writer protects nothing, and would cost a privilege-boundary migration plus a manual hardening procedure. Until Phase 13 lands, the grid's invariants hold by convention: `featureAccess.ts` is its only writer.

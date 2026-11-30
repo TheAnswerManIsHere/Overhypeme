@@ -141,6 +141,8 @@ export const RenderRequestBody = z.object({
   textOptions: TextOptionsSchema,
   framingTransform: FramingTransformSchema,
   aspectRatio: z.enum(["landscape", "square", "portrait"]).optional(),
+  // "Include Overhype.me watermark" (Q41): false needs `remove_watermark`. "Made with AI" is not a field.
+  watermark: z.boolean().optional(),
 });
 export type RenderRequest = z.infer<typeof RenderRequestBody>;
 
@@ -162,6 +164,8 @@ export const SaveMemeBody = z.object({
   framingTransform: FramingTransformSchema,
   aspectRatio: z.enum(["landscape", "square", "portrait"]).optional(),
   isPublic: z.boolean().optional(),
+  // "Include Overhype.me watermark" (Q41): false needs `remove_watermark`.
+  watermark: z.boolean().optional(),
 });
 export type SaveMemeRequest = z.infer<typeof SaveMemeBody>;
 

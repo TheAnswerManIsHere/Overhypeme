@@ -24,7 +24,7 @@
  *   follow the 2026-10-29 decision, as for every deletion.
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { db, uploadImageMetadataTable } from "@workspace/db";
+import { db, imagePromptAttemptsTable, uploadImageMetadataTable } from "@workspace/db";
 import { ObjectStorageService } from "../objectStorage";
 import { liveContent } from "../contentVisibility";
 import { uploadMemberReference } from "./reference";
@@ -115,7 +115,8 @@ let vendorDeleteOverride: VendorDelete | null = null;
 /** Tests replace the vendor's delete call. */
 export function __setFriendVendorDeleteForTest(fn: VendorDelete | null): void { vendorDeleteOverride = fn; }
 
-async function deleteVendorFile(fileUrl: string): Promise<void> {
+/** Delete one engine copy from the vendor (tests replace the call). */
+export async function deleteVendorFile(fileUrl: string): Promise<void> {
   return vendorDeleteOverride ? vendorDeleteOverride(fileUrl) : deleteFalFile(fileUrl);
 }
 
@@ -128,6 +129,10 @@ export interface FriendPhotoCleanupResult {
   waiting: number;
   /** Photos whose cleanup failed this run; retried next run. */
   failed: number;
+  /** Engine copies of stored photos drawn as Someone Else, deleted this run (PLAN_OVERHYPE_WHO_2.md). */
+  referencesCleaned: number;
+  /** Engine copies whose delete failed this run; retried next run. */
+  referencesFailed: number;
 }
 
 /**
@@ -164,7 +169,7 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
     db.execute(sql`SELECT count(*)::int AS n FROM upload_image_metadata u WHERE ${closedNotCleaned} AND ${held}`),
   ]);
   const result: FriendPhotoCleanupResult = {
-    closed: closedRows.length, cleaned: 0, failed: 0,
+    closed: closedRows.length, cleaned: 0, failed: 0, referencesCleaned: 0, referencesFailed: 0,
     waiting: (waiting.rows[0] as { n: number } | undefined)?.n ?? 0,
   };
   for (const r of due.rows as Array<{ object_path: string; friend_reference_url: string | null }>) {
@@ -179,6 +184,37 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
       await db.update(t).set({ friendCleanupError: String((err as Error).message ?? err).slice(0, 500) })
         .where(eq(t.objectPath, r.object_path));
       logger.warn({ err, objectPath: r.object_path }, "[friendPhoto] cleanup step failed; retried next run");
+    }
+  }
+
+  // The second pass: the engine copy of a stored photo drawn as Someone Else
+  // goes once its attempt has settled, delivered or failed. The stored photo
+  // itself is the member's and is never touched (PLAN_OVERHYPE_WHO_2.md, Q37).
+  // An attempt still drawing, inside the picture deadline, holds its copy;
+  // failing deletes come after the rest and rotate.
+  const refs = await db.execute(sql`
+    SELECT a.id, a.member_reference_url
+    FROM image_prompt_attempts a
+    WHERE a.member_reference_url IS NOT NULL AND a.member_reference_cleaned_at IS NULL
+      AND NOT (a.generated_image_object_path IS NULL AND a.error IS NULL
+               AND a.created_at > now() - ${`${PICTURE_DEADLINE_MS} milliseconds`}::interval)
+    ORDER BY (a.member_reference_cleanup_error IS NOT NULL),
+             CASE WHEN a.member_reference_cleanup_error IS NULL THEN a.id END,
+             random()
+    LIMIT ${limit}
+  `);
+  for (const r of refs.rows as Array<{ id: number | string; member_reference_url: string }>) {
+    const id = Number(r.id);
+    try {
+      await deleteVendorFile(r.member_reference_url);
+      await db.update(imagePromptAttemptsTable).set({ memberReferenceCleanedAt: sql`now()`, memberReferenceCleanupError: null })
+        .where(and(eq(imagePromptAttemptsTable.id, id), isNull(imagePromptAttemptsTable.memberReferenceCleanedAt)));
+      result.referencesCleaned++;
+    } catch (err) {
+      result.referencesFailed++;
+      await db.update(imagePromptAttemptsTable).set({ memberReferenceCleanupError: String((err as Error).message ?? err).slice(0, 500) })
+        .where(eq(imagePromptAttemptsTable.id, id));
+      logger.warn({ err, attemptId: id }, "[friendPhoto] an engine copy could not be deleted; retried next run");
     }
   }
   return result;

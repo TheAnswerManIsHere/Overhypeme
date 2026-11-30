@@ -45,7 +45,7 @@ import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 
 const PREFIX = "t-p5del-";
 const PASSWORD = "correct horse battery staple";
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true };
+const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
 const factIds: number[] = [];
 
 function makeApp(): Express {

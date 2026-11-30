@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-11-28.2
+version: 2026-11-30
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -28,7 +28,8 @@ Overhype.me is offered only in the places listed in our [Terms](/terms) and only
 
 - **Content you create**: facts, comments, votes, reactions, the memes and pictures you make, and searches you run.
 - **Photos you upload.** A photo is a picture of your face. We use it only to make the pictures and memes you ask for, and to show it as your profile photo if you choose.
-- **A photo of someone else.** When you make an Overhype of someone else, you upload their photo and give their name and pronouns, and confirm that they agreed. We use that photo only for that Overhype: it is never kept with your photos or used for anything else, and it is deleted soon after, as the table below says. We keep the name and pronouns with the Overhype, because they are part of it.
+- **A photo of someone else.** When you make an Overhype of someone else, you choose a photo of them, a new upload or one already in your photos, give their name and pronouns, and confirm that they agreed. A new upload is used only for that Overhype: it is never kept with your photos or used for anything else, and it is deleted soon after. A photo you choose from your photos stays there until you delete it. Either way, the copy we give fal.ai to draw from is deleted once the Overhype is made, as the table below says. We keep the name and pronouns with the Overhype, because they are part of it.
+- **The marks on an Overhype.** Every Overhype carries a small "Made with AI" mark drawn into the picture, and the overhype.me mark unless a member who may remove it chose not to. The picture the image model returned is kept unchanged alongside, privately, so we can trace a picture back to how it was made.
 - **Payments**: if you buy a membership, Stripe collects your card details directly; we receive your Stripe customer reference, what you bought and its status, never your full card number.
 - **Messages you send us**, and records of reports and safety reviews.
 
