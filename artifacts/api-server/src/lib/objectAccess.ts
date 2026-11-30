@@ -15,16 +15,16 @@ import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
- * `{ isLive, ownerId }`, or null when no meme, upload or generated image names
+ * `{ isLive, ownerId }` (and, for a meme, its audience `isPublic` and moderation `status`), or null when no meme, upload or generated image names
  * it. One statement on the object-serving path. A file several generated-image
  * rows name (a mirror per request) is live while any of them is, and a fact
  * gallery's background always is.
  */
-export async function contentRowOfObject(objectPath: string): Promise<{ isLive: boolean; ownerId: string | null } | null> {
+export async function contentRowOfObject(objectPath: string): Promise<{ isLive: boolean; ownerId: string | null; isPublic?: boolean; status?: string } | null> {
   const memeSlug = memeSlugOfObjectPath(objectPath);
   const result = memeSlug
     ? await db
-        .select({ isLive: liveContent(memesTable), ownerId: memesTable.createdById })
+        .select({ isLive: liveContent(memesTable), ownerId: memesTable.createdById, isPublic: memesTable.isPublic, status: memesTable.status })
         .from(memesTable)
         .where(eq(memesTable.permalinkSlug, memeSlug))
         .limit(1)

@@ -23,7 +23,7 @@ import { memesTable, shareIntentsTable, SHARE_INTENT_PLATFORMS } from "@workspac
 import type { ShareIntentPlatform } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
-import { canViewMeme } from "../lib/memeVisibility";
+import { itemAccess } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 
 const router: IRouter = Router();
@@ -53,7 +53,7 @@ router.post("/share-intents", async (req: Request, res: Response) => {
   const platform = body.platform;
 
   const [meme] = await db
-    .select({ id: memesTable.id, isLive: liveContent(memesTable), isPublic: memesTable.isPublic, createdById: memesTable.createdById })
+    .select({ id: memesTable.id, isLive: liveContent(memesTable), isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -65,11 +65,12 @@ router.post("/share-intents", async (req: Request, res: Response) => {
   // Private (owner-only) memes: don't confirm existence or log an intent for a
   // non-owner — 404, indistinguishable from a missing meme. BEFORE the
   // not-live branch so a deleted private meme doesn't leak via a 410 either.
-  if (!canViewMeme(meme, req)) {
+  const access = itemAccess(meme, req);
+  if (access === "private" || access === "not_found") {
     res.status(404).json({ error: "Meme not found" });
     return;
   }
-  if (!meme.isLive) {
+  if (access === "removed") {
     // The client may race a soft-delete between modal-open and click. Surface
     // it explicitly rather than silently logging an intent against a meme
     // the user can no longer share.

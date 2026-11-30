@@ -212,8 +212,14 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   upload. The helper went with video in launch Phase 4 (ledger
   [`docs/retired/README.md`](../retired/README.md)); the rule — authorize by the
   serving route's policy before re-hosting private bytes — binds any successor.
-- **Meme visibility** — `canViewMeme(meme, req)` = `public OR owner OR admin`
-  (`memeVisibility.ts`); a null-creator private meme is admin-only (fail closed).
+- **Meme visibility** — one rule for memes and Overhypes, `memeVisibility.ts`:
+  the audience `canViewMeme(meme, req)` = `public OR owner OR admin`, a
+  null-creator private item admin-only (fail closed); `itemAccess` adds the
+  item's state (a meme not `live` by moderation status is an admin's alone);
+  `publiclyListable` is the rule as SQL for every public listing. Proven
+  surface by surface in `__tests__/phase6.privacyRule.test.ts` (launch Phase 6,
+  increment 1), which also fails on a route file that reads memes or
+  Overhypes without being listed there.
   **`isPublic === false` means owner-only/secret** (David's product call, C3 —
   see [`decisions.md`](./decisions.md)). Every slug-resolving surface gates on it
   *before* the `deletedAt` 410 branch, so a deleted private meme is a **404**
@@ -221,13 +227,14 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   answers a **live** private meme with **403 `{ private: true }`** and nothing
   else, so its page reads "this meme is private" rather than as an error (#591;
   David, 2026-11-21, superseding the 2026-07 "404, not 403" — `decisions.md`).
-  Surfaces: `GET /memes/:slug` + `/image`, the OG shell (`og.ts`),
-  share-copy/share-intents, and `POST /memes/:id/heart` (#375, PR #1143). (The
+  Surfaces: `GET /memes/:slug` + `/image`, the file on `/storage/objects`,
+  the OG shell (`og.ts`), share-copy/share-intents, `POST /memes/:id/heart`
+  (#375, PR #1143), and the fact's public meme listing. (The
   Zazzle export and redirect went with merch in launch Phase 4; ledger
   [`docs/retired/README.md`](../retired/README.md).)
 - **Overhype visibility is meme visibility** (plan
   `docs/plans/PLAN_PHASE7_OVERHYPES.md` §2; Q21: 2). One lookup and one rule,
-  `artifacts/api-server/src/lib/overhypes.ts` (`loadOverhype`, `accessOf`, which calls `canViewMeme`):
+  `artifacts/api-server/src/lib/overhypes.ts` (`loadOverhype`, `accessOf`, which calls `itemAccess`):
   a public Overhype is open to everyone; a live private one to its owner and
   admins, with `GET /overhypes/:slug` answering anyone else **403
   `{ private: true }`** and nothing more, and its image, share copy

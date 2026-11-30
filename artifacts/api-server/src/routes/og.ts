@@ -23,7 +23,7 @@ import { memesTable, factsTable, usersTable } from "@workspace/db/schema";
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
-import { canViewMeme } from "../lib/memeVisibility";
+import { itemAccess } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
 import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
@@ -177,7 +177,8 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   // the SAME generic not-found card whether the private meme is live or
   // deleted (no existence disclosure). no-store so a later visibility change
   // isn't masked by a stale edge cache and the worker can't publicly cache it.
-  if (!canViewMeme(meme, req)) {
+  const access = itemAccess(meme, req);
+  if (access === "private" || access === "not_found") {
     setNoStore(res);
     res.status(404).send(renderOgShell({
       title: `Not found · ${SITE_NAME}`,
@@ -193,7 +194,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     return;
   }
 
-  if (!meme.isLive) {
+  if (access === "removed") {
     // Don't leak any of the deleted meme's content (text, image URL, creator
     // name) — generic card only.
     res.status(410).send(renderOgShell({
