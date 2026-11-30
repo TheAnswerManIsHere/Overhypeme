@@ -1052,6 +1052,48 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
     assert.ok(outcomes.size >= 1);
   });
 
+  // Issue #1106: the race above, pinned at its narrowest point. Approve reads
+  // the review (still at Test Renders), and a Reject commits — the review
+  // moves and its staging fact is purged (D7) — before Approve reads that
+  // fact. The answer must be the truth, "the review moved", never "staging
+  // fact missing". Holding the facts table makes the interleaving certain:
+  // Approve's review read passes, its fact read waits, and the Reject's
+  // effect commits under the hold.
+  it("a Reject that commits between Approve's first two reads is still answered REVIEW_MOVED (the lock rule, Issue #1106)", async () => {
+    const adminId = await createTestUser({ isAdmin: true });
+    const sid = await bearerForUser(adminId, { isAdmin: true });
+    const { reviewId, stagingFactId } = await seedProductionReview();
+
+    let approving: Promise<request.Response> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`LOCK TABLE ${factsTable} IN ACCESS EXCLUSIVE MODE`);
+      approving = request(makeApp())
+        .post(`/admin/reviews/${reviewId}/approve-for-production`)
+        .set("authorization", `Bearer ${sid}`)
+        .send({})
+        .then((r) => r);
+      // Wait until Approve has read the review and is waiting on the fact.
+      for (let i = 0; ; i++) {
+        const waiting = await db.execute(sql`
+          SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database() AND pid <> pg_backend_pid()
+            AND wait_event_type = 'Lock' AND query ILIKE '%from "facts"%'`);
+        if (waiting.rows.length > 0) break;
+        assert.ok(i < 500, "Approve never reached its staging-fact read");
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      // The Reject's effect, committed while Approve waits.
+      await tx.update(pendingReviewsTable).set({ status: "rejected", workflowStage: "rejected" }).where(eq(pendingReviewsTable.id, reviewId));
+      await tx.delete(factGagsTable).where(eq(factGagsTable.factId, stagingFactId));
+      await tx.delete(factsTable).where(eq(factsTable.id, stagingFactId));
+    });
+
+    const res = await approving!;
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal(res.body.code, "REVIEW_MOVED", JSON.stringify(res.body));
+    assert.equal(res.body.workflowStage, "rejected");
+  });
+
   it("refuses a review still at Reading with 409 REVIEW_MOVED and leaves its staging fact inactive", async () => {
     const submitterId = await createTestUser();
     const [staging] = await db.insert(factsTable).values({

@@ -498,7 +498,19 @@ async function approveForProduction(
   }
 
   const [stagingFact] = await db.select().from(factsTable).where(eq(factsTable.id, review.stagingFactId)).limit(1);
-  if (!stagingFact) { res.status(409).json({ error: "Staging fact missing for this review." }); return; }
+  if (!stagingFact) {
+    // A Reject that committed after the review read above purges the staging
+    // fact (D7). Decide under the review's lock, which Reject takes first, so
+    // that race is answered with the truth — the review moved (Issue #1106).
+    try {
+      await db.transaction(async (tx) => { await lockReviewAt(tx, reviewId, canProductionApprove); });
+    } catch (err) {
+      if (sendIfReviewMoved(err, res)) return;
+      throw err;
+    }
+    res.status(409).json({ error: "Staging fact missing for this review." });
+    return;
+  }
 
   // Legacy clients sent an enrichment blob on every approve. It is ignored.
   if ((req.body as { enrichment?: unknown } | null | undefined)?.enrichment != null) {
