@@ -16,6 +16,9 @@ interface Props {
  */
 export function VerticalPositionSlider({ label, value, min, max, onChange }: Props) {
   const clamped = Math.min(Math.max(value, min), max);
+  // A block with nowhere to move (a caption drawn at the largest size that fits, #1380) shows where it is on the
+  // whole track, disabled: a one-point track would put the thumb at calc(NaN%), which a browser drops.
+  const stuck = min >= max;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
@@ -25,8 +28,9 @@ export function VerticalPositionSlider({ label, value, min, max, onChange }: Pro
       <div style={{ touchAction: "none" }}>
         <Slider
           value={[clamped]}
-          min={min}
-          max={max}
+          min={stuck ? 0 : min}
+          max={stuck ? 100 : max}
+          disabled={stuck}
           step={1}
           onValueChange={(next) => {
             const n = next[0];
