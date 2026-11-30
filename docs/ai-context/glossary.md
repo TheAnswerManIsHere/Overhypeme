@@ -526,14 +526,15 @@ level of "how the joke works," not a topic tag.
 One classifier call on a fact, recorded in `fact_taxonomy_runs` whatever its
 outcome: `ok` (its output became the fact's taxonomy), `failed`, or
 `discarded` (the fact changed while the call ran). A run starts at
-[provisional approval](#provisional-approval) or on an admin's **Re-run**,
-and replaces the taxonomy whole. The fact sheet's *Reading and taxonomy* tab
+[provisional approval](#provisional-approval), or when an admin asks: a
+**Re-run** on one fact's sheet, or a bulk **Re-run taxonomy** over a
+selection in the Facts list. A run replaces the taxonomy whole. The fact sheet's *Reading and taxonomy* tab
 shows the taxonomy read-only, with the run history.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Enrichment override
 
-**Retired** (Issue #1018, increment 2.1a; columns dropped by migration 0161. The taxonomy is read-only AI output now, with no manual edits to survive a run). Kept so older links resolve.
+**Retired** (Issue #1018, increment 2.1a; columns dropped by migration 0160. The taxonomy is read-only AI output now, with no manual edits to survive a run). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Taxonomy Health
@@ -589,7 +590,7 @@ input to filtering and gating, not a moderation verdict on its own.
 
 ### Processing signature
 
-**Retired** (increment 2.1a; columns dropped by migration 0161). Kept so older links resolve.
+**Retired** (increment 2.1a; columns dropped by migration 0160). Kept so older links resolve.
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
 ### Engine revision

@@ -459,7 +459,7 @@ re-gather it when the work is scheduled.
   - **Revisit trigger.** At each `/maintenance` pass, run a sweep, then
     `pnpm audit --prod`. A High or Critical row that the sweep did not clear
     gets individual triage. Rows for a package parked elsewhere in this doc are
-    excluded; today that is sharp and zod. Since #819, `orval` generates
+    excluded; today that is sharp (zod's migration closed its entry on 2026-11-30). Since #819, `orval` generates
     zod-3 output by explicit configuration (`override.zod.version: 3`), so
     an in-range orval bump is an ordinary sweep candidate again: the
     codegen-drift check in CI catches any change in what it generates. So
@@ -491,7 +491,9 @@ re-gather it when the work is scheduled.
     advisory fixes if it merged. A recreate was requested on #1314
     (2026-11-30). This is the fourth grouped Dependabot PR to fail on the
     workspace's overrides (#648, #1064, #1311, #1314): a recurring failure,
-    not a one-off, so it graduates to an issue of its own, filed this pass.
+    not a one-off, so it graduates to an issue of its own: #1376 — *Grouped
+    Dependabot PRs can never merge: their lockfile drops the workspace's
+    overrides*.
     **No in-range sweep was run, for the second pass running**: there is no
     High row to clear. Two consecutive exceptions mean the rule, not the pass, is wrong: the
     trigger is recommended to read "a sweep runs when a High or Critical row
@@ -1089,7 +1091,10 @@ re-gather it when the work is scheduled.
     Manual chapter 4 (with the retired glossary entries and chapter 12's two
     mentions). The window's harvest-notes gotchas were also folded into six
     `.agents/memory/` notes, since they are how-we-work learnings (Type 1),
-    which this deferral does not cover. Everything else stays deferred, and
+    which this deferral does not cover. A third doc carries the same banner,
+    `moderation-workflow.md`, and was left: it covers the four-step
+    moderation surfaces that the launch phases are still changing, which is
+    this deferral's reason, so it waits for the Seed harvest. Everything else stays deferred, and
     the Seed pass still starts its window on 2026-10-12.
 
 ---

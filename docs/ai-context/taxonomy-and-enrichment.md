@@ -15,9 +15,10 @@
 > fill; the old taxonomy backfill; the manual-override system, with its
 > layers, history writer, override merge on write, editor, badges and filters;
 > the version-history panel; and the hashtag edit. Increment 2.1b keeps every
-> run as history. Increment 2.1c's migration 0161 (with 0159 and 0160 before
-> it) dropped the override, signature and projection columns, the enrichment
-> versions, the override history and the engine-revision record. The removed
+> run as history; its migration 0159 converted the old enrichment versions
+> into runs. Increment 2.1c's migration 0160 dropped the override, signature
+> and projection columns, the enrichment versions, the override history and
+> the engine-revision record. The removed
 > modules are at tag `pre-cut/taxonomy-health` (`docs/retired/README.md`).
 
 ## What enrichment is responsible for
@@ -48,11 +49,11 @@ fill any more: both went with the override system in increment 2.1a.
 ## What enrichment is NOT responsible for
 
 **Enrichment is NOT an image prompt.** The module header says so explicitly:
-*"durable classification metadata, NOT an image prompt."* There is **no
-render-time visual-preview phase inside enrichment.** The render-time
-**visual plan + Nano Banana compiler** are the single source of truth for what
-the image model receives — see [`visual-pipeline.md`](./visual-pipeline.md). Do
-not blur these layers.
+*"durable classification metadata, NOT an image prompt."* What the image
+model receives is compiled directly from the fact's selected gag by the
+deterministic compiler (`directGagInput` and `compileDirect`, used by
+`imagePrompt/preview.ts`); see [`visual-pipeline.md`](./visual-pipeline.md).
+Do not blur these layers.
 
 ## Every fact stands alone
 
@@ -84,8 +85,7 @@ alternate wordings are ever wanted again, are in
 
 ## When a fact is classified
 
-Exactly two things start a run, both on the `enrichment` queue
-(`factEnrichmentPayload`, deduped on `enrichment:fact:<id>`):
+Three things start a run, all of them through `runEnrichmentForFact`:
 
 1. **Provisional approval.** Clearing triage creates the staging fact and
    starts the Reading step; after the commit,
@@ -94,8 +94,18 @@ Exactly two things start a run, both on the `enrichment` queue
    enqueue is recorded as "failed", never as a "pending" with no job behind
    it. Origin: `provisional_approval`.
 2. **An admin's Re-run** on the fact sheet's *Reading and taxonomy* tab
-   (`FactTaxonomyPanel.tsx`; `POST` in `routes/admin.ts`). Origin: `rerun`,
-   with `requestedBy`.
+   (`FactTaxonomyPanel.tsx`; `POST /admin/facts/:id/enrich` in
+   `routes/admin.ts`). Origin: `rerun`, with `requestedBy`.
+3. **An admin's bulk "Re-run taxonomy"** over a selection on the Facts page
+   (`factsList/BulkActions.tsx`, increment 3.3, PR #1364). It runs on its own
+   `fact_bulk` queue, one job per live fact (`factBulk.ts`,
+   `runTaxonomyJob`), with each paid call tried once (`withoutLlmRetries`),
+   and records an admin action beside the run. Origin: `rerun`, with
+   `requestedBy`.
+
+Starters 1 and 2 use the `enrichment` queue (`factEnrichmentPayload`, deduped
+on `enrichment:fact:<id>`). All three share the guarantees below, because they
+share the function.
 
 Nothing waits on the taxonomy: no step of moderation is gated on it, and a
 failed run blocks nothing (`enrichmentStatus = "failed"`, shown on the tab).
@@ -116,8 +126,11 @@ The classifier reads the fact's own text, rendered to the canonical identity
 - **The paid call runs only while the run owns its job**
   (`assertJobOwnership`, Issue #1000), and the writes are fenced
   (`fencedTransaction`).
-- **Attribution never refuses a paid result.** `requestedBy` is resolved at
-  the write, so an admin deleted mid-run is recorded as nobody (PR #1141).
+- **An admin deleted before the write is recorded as nobody.** `requestedBy`
+  is resolved at the write, not trusted from the payload (PR #1141). A
+  deletion that commits between that lookup and the foreign-key check can
+  still fail the write; the job's retry then finds nobody. That race was
+  accepted over taking a lock on the user (PR #1141, round 1).
 - **A run replaces the taxonomy whole.** There is nothing to preserve, because
   there are no manual edits.
 
@@ -126,8 +139,8 @@ The classifier reads the fact's own text, rendered to the canonical identity
 `TAXONOMY_VERSION` (the schema) and `CLASSIFICATION_PROMPT_VERSION` (the
 classifier prompt; v8 dropped hashtag suggestions) are in `taxonomy.ts`.
 `CHARACTER_LIST_PROMPT_VERSION` is separate. A version bump does not
-re-classify anything by itself: there is no staleness tracking or bulk
-re-run any more, and a fact is re-classified only by an admin's Re-run.
+re-classify anything by itself: nothing tracks staleness, and a fact is
+re-classified only when an admin asks, for one fact or for a selection.
 `enrichmentVersioning.ts` now holds only `hashFactText`.
 
 ## Known failure modes
@@ -151,8 +164,10 @@ re-run any more, and a fact is re-classified only by an admin's Re-run.
 - `lib/api-zod/src/taxonomy.ts`
 - `artifacts/api-server/src/lib/factEnrichment.ts`, `enrichmentJobs.ts`,
   `factCharacters.ts`, `factEnrichmentConfig.ts`, `firstTimeStagingPrep.ts`,
+  `factBulk.ts` (the bulk Re-run),
   `moderationStaging.ts` (`resolveGenericFactEnrichmentDecision`)
-- `artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx`
+- `artifacts/overhype-me/src/components/admin/FactTaxonomyPanel.tsx`,
+  `artifacts/overhype-me/src/components/admin/factsList/BulkActions.tsx`
 - Tests: `factEnrichment.test.ts`, `factEnrichmentEngine.test.ts`,
   `factCharacters.test.ts`, `routes.adminFactsEnrichment.test.ts`,
   `taxonomyRegressionFixtures.test.ts`, `migration0159.factTaxonomyRuns.test.ts`,

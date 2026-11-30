@@ -40,10 +40,11 @@ example. A user feels it only indirectly.
 ### For the admin (the fact sheet's *Reading and taxonomy* tab)
 
 A fact is classified once, automatically, when it clears triage
-([provisional approval](../ai-context/glossary.md#provisional-approval)). After that, only an admin
-starts a classification, with **Re-run** on the fact sheet's *Reading and
-taxonomy* tab. It asks for confirmation first, because a run makes up to three
-paid AI calls; nothing members see changes. The tab shows the taxonomy read-only, the fact's status
+([provisional approval](../ai-context/glossary.md#provisional-approval)). After that, a classification
+starts only when an admin asks for one: with **Re-run** on one fact's sheet,
+on the *Reading and taxonomy* tab, or with **Re-run taxonomy** on a selection
+of live facts in the Facts list. Both state their paid AI calls before
+anything starts, and nothing members see changes. The tab shows the taxonomy read-only, the fact's status
 (pending, done or failed) and the list of every [taxonomy run](../ai-context/glossary.md#taxonomy-run)
 with its outcome:
 
@@ -81,7 +82,8 @@ classification is answered with a Re-run.
 - **A version bump re-classifies nothing.** When the classifier's prompt or
   schema changes, existing facts keep the taxonomy they have until someone
   presses Re-run. Nothing tracks which facts are behind.
-- **Re-run is per fact.** There is no bulk re-classification.
+- **Nothing re-classifies facts automatically.** A bulk Re-run covers only
+  the facts an admin selects.
 - **Runs from before 2026-11-21 are converted history.** Migrations 0159 and
   0160 turned the old enrichment versions into runs, and recorded each fact's
   taxonomy as it stood when those tables were dropped.

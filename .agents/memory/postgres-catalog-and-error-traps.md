@@ -27,8 +27,13 @@ From the 2026-11-21 → 11-29 harvest notes (#1326, #1306, #1295, #1018,
   against the real database.
 - **`FOR SHARE` locks only the rows the query returns.** Filtering the
   locking query takes no lock on the rows the filter drops.
-- **SQL three-valued logic:** `NOT (a OR b)` is NULL when `b` is NULL. Wrap
-  it in `COALESCE(…, false)`.
+- **SQL three-valued logic:** `NOT (a OR b)` is NULL when `a` is false and
+  `b` is NULL, so a `WHERE` drops the row. Make the predicate definite
+  *before* the negation, choosing the default by meaning:
+  `NOT COALESCE(a OR b, false)` treats an unknown as "not current", so
+  `(false, NULL)` reads stale and `(true, NULL)` reads current. Wrapping the
+  negated expression instead (`COALESCE(NOT (a OR b), false)`) keeps the bug
+  (the `renderIsCurrent` halves in `factAttention.ts`, Issue #1368).
 - **`REASSIGN OWNED` and `DROP OWNED` act only on the current database.**
   Check `pg_shdepend` for anything elsewhere.
 - **A cascade bypasses any count kept by explicit writes.** Before adding a
