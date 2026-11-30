@@ -11,6 +11,7 @@ import { Link, useLocation, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Lock, Share2, Trash2, Wand2 } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
+import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { Button } from "@/components/ui/Button";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
@@ -129,7 +130,12 @@ function OverhypeView({ overhype: o }: { overhype: OverhypeView }) {
           <MadeWithAiLabel className="absolute bottom-2 left-2" />
         </div>
         <div className="space-y-5">
-          <p className="font-display text-2xl leading-snug" data-testid="overhype-fact">{o.factText}</p>
+          <p className="font-display text-2xl leading-snug" data-testid="overhype-fact">
+            {/* The one renderer every fact screen uses, the name in the brand orange (#1384). */}
+            {o.factReading
+              ? <HighlightedFactText template={o.factReading.template} name={o.factReading.name} pronouns={o.factReading.pronouns} />
+              : o.factText}
+          </p>
           {o.ownerName && !o.isOwner && <p className="text-sm text-muted-foreground">Overhyped by {o.ownerName}</p>}
 
           <Button variant="primary" size="lg" className="w-full gap-2" onClick={() => setShareOpen(true)} data-testid="overhype-share">

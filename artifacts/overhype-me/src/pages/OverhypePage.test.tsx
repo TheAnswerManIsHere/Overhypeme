@@ -43,6 +43,27 @@ const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); user = { id: "owner-1" }; });
 
 describe("an Overhype's own page", () => {
+  it("#1384: draws the fact through the shared renderer, the name it was drawn with in the brand orange", async () => {
+    user = null;
+    renderAt("/o/rex01", () => ok({
+      ...owned, isOwner: false, aiImageId: undefined, drawnAs: undefined, canMakePrivate: undefined,
+      factText: "Rex lifts his car.", factReading: { template: "{NAME} lifts {POSS} car.", name: "Rex", pronouns: "he/him" },
+    }));
+    const fact = await screen.findByTestId("overhype-fact");
+    expect(fact.textContent).toBe("Rex lifts his car.");
+    const orange = fact.querySelectorAll(".text-primary");
+    expect(Array.from(orange).map((e) => e.textContent)).toEqual(["Rex"]);
+    expect((screen.getByTestId("overhype-image") as HTMLImageElement).alt, "the alt text stays the finished sentence").toBe("Rex lifts his car.");
+  });
+
+  it("#1384: one with no name it was drawn with shows its neutral text, with nothing in orange", async () => {
+    user = null;
+    renderAt("/o/rex01", () => ok({ ...owned, isOwner: false, factText: "Someone lifts cars.", factReading: null }));
+    const fact = await screen.findByTestId("overhype-fact");
+    expect(fact.textContent).toBe("Someone lifts cars.");
+    expect(fact.querySelectorAll(".text-primary")).toHaveLength(0);
+  });
+
   it("Delete marks the builder's list and the Library's Overhypes and Recently deleted stale, then lands on Recently deleted", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const { location, invalidated } = renderAt("/o/rex01", (url, init) =>
