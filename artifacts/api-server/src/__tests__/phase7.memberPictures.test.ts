@@ -60,6 +60,7 @@ import { buildTestApp } from "./helpers/buildTestApp.js";
 import { clearPacingCache, currentEnginePacing, pacingFromSamples } from "../lib/memberPictures/pacing.js";
 import { showOrdinals, SHOW_EPOCH } from "../lib/memberPictures/show.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
+import memesRouter from "../routes/memes.js";
 import request from "supertest";
 
 const RUN = randomUUID().slice(0, 8);
@@ -1188,6 +1189,36 @@ describe("The Overhype's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
     const row = await delivered(attemptId);
     const [copy] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.markedPath!));
     assert.deepEqual((copy!.snapshot as { marks: unknown }).marks, { madeWithAi: true, watermark: false });
+  });
+
+  it("the builder's preview reads the unmarked original, for its owner on its fact only and never cached; every other read keeps the marked copy (Issue #1399)", async () => {
+    const userId = await newMember(1);
+    const other = await newMember(0);
+    const { factId } = await liveFact();
+    const { factId: otherFact } = await liveFact();
+    const { attemptId } = await requestMemberPicture(await command(userId, factId));
+    assert.equal((await prompt(attemptId)).ok, true);
+    assert.equal((await draw(attemptId)).out.ok, true);
+    const row = await delivered(attemptId);
+    const url = (fact: number) => `/api/memes/ai-picture/${row.id}/original?factId=${fact}`;
+    const as = (who: string | null) => request(buildTestApp(who ? { kind: "authenticated", userId: who } : { kind: "unauthenticated" }, memesRouter));
+
+    const res = await as(userId).get(url(factId)).buffer(true).parse((r, cb) => { const chunks: Buffer[] = []; r.on("data", (c: Buffer) => chunks.push(c)); r.on("end", () => cb(null, Buffer.concat(chunks))); });
+    assert.equal(res.status, 200);
+    assert.ok((res.body as Buffer).equals(png), "the owner gets the engine's own bytes: nothing drawn in");
+    assert.match(String(res.headers["cache-control"]), /no-store/, "never cached: a shared URL only ever shows the marked copy");
+    assert.notEqual(res.headers["cross-origin-resource-policy"], "cross-origin");
+
+    assert.equal((await as(other).get(url(factId))).status, 403, "another member");
+    assert.equal((await as(userId).get(url(otherFact))).status, 403, "the owner, on another fact");
+    assert.equal((await as(null).get(url(factId))).status, 401, "signed out");
+    assert.equal((await as(userId).get(`/api/memes/ai-picture/${row.id}/original`)).status, 400, "no fact");
+    assert.equal(await ownedAiImageServedPath(userId, row.storagePath), row.markedPath, "the owner's AI-picture route still serves the marked copy");
+    assert.equal((await loadOverhype(row.permalinkSlug!))!.servedPath, row.markedPath, "the Overhype's image route still serves it");
+
+    await db.update(userAiImagesTable).set({ deletedAt: new Date() }).where(eq(userAiImagesTable.id, row.id));
+    assert.equal((await as(userId).get(url(factId))).status, 403, "a deleted picture");
+
   });
 
   it("a meme save without the watermark is refused without remove_watermark", async () => {

@@ -6,8 +6,8 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { captionFontSize, captionLayout, memeCaption, type CaptionLayout } from "@workspace/api-zod";
-import { sliderRange } from "../captionLayout";
+import { captionFontSize, captionLayout, madeWithAiGeometry, memeCaption, MEME_CANVAS_DIMS, type CaptionLayout } from "@workspace/api-zod";
+import { madeWithAiReserve, sliderRange } from "../captionLayout";
 import { AdjustTextSheet } from "../wizard/step2-image/AdjustTextSheet";
 
 // Radix's slider measures its thumb with ResizeObserver, which jsdom lacks.
@@ -137,3 +137,23 @@ describe("AdjustTextSheet position sliders", () => {
     expect(font.getAttribute("aria-valuenow")).toBe("40");
   });
 });
+
+describe("Issue #1399: an Overhype's sliders keep the caption clear of Made with AI", () => {
+  it("reserves exactly what the shared drawing reserves, whatever the mark's text measures", () => {
+    for (const ar of ["portrait", "square", "landscape"] as const) {
+      const dims = MEME_CANVAS_DIMS[ar];
+      const drawn = dims.h - madeWithAiGeometry(dims, () => 123).box.y0;
+      expect(madeWithAiReserve(ar)).toBe(drawn);
+      expect(madeWithAiReserve(ar)).toBeGreaterThan(0);
+    }
+  });
+
+  it("the bottom block cannot be slid into the mark", () => {
+    const measure = (t: string, size: number) => t.length * size * 0.5;
+    const caption = memeCaption("{NAME} lifts cars. {Subj} lifts trucks.", { topText: "{NAME} lifts cars.", bottomText: "{Subj} lifts trucks." }, "Rex", "he/him");
+    const plain = captionLayout(measure, { aspectRatio: "square", caption, style: {} });
+    const marked = captionLayout(measure, { aspectRatio: "square", caption, style: {}, reserveBottom: madeWithAiReserve("square") });
+    expect(sliderRange(marked.blocks[1])!.max).toBeLessThan(sliderRange(plain.blocks[1])!.max);
+  });
+});
+
