@@ -47,8 +47,8 @@ machine-proven; "`custom_avatar` specifically works" is not.
 
 ## Setup
 
-- [claude] Run the Replit engineering checklist first, against the live
-  database: `docs/tests/Replit/PR425_ADMIN_PERMISSIONS_CORE_TEST_RUN.md`.
+- [claude] The Replit engineering checklist ran clean on 2026-08-14 and was
+  deleted on 2026-11-30 (Issue #405); nothing to run here.
 - [claude] Confirm the app is up before step 1. There's no feature flag —
   it's live everywhere.
 - [david] In Admin → Features, note the current checked state of
