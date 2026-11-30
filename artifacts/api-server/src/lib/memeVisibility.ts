@@ -6,7 +6,6 @@ import type { Request } from "express";
 import { and, eq, type SQL } from "drizzle-orm";
 import { memesTable, userAiImagesTable } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
-import { isRealAdminRequest } from "./adminIdentity";
 
 /** The fields of an item needed to decide who is its audience. */
 export interface MemeVisibility {
@@ -26,7 +25,12 @@ export function canViewMeme(meme: MemeVisibility, req: Request): boolean {
   if (meme.isPublic) return true;
   const userId = req.user?.id;
   if (userId && userId === meme.createdById) return true;
-  return isRealAdminRequest(req);
+  return isAdmin(req);
+}
+
+/** The operational admin, as authMiddleware resolved it (`isRealAdmin`, never the view-as-user `isAdmin`). */
+function isAdmin(req: Request): boolean {
+  return req.user?.isRealAdmin === true;
 }
 
 /**
@@ -72,7 +76,7 @@ export type ItemAccess = "viewable" | "private" | "removed" | "not_found";
 
 export function itemAccess(item: ItemState | null | undefined, req: Request): ItemAccess {
   if (!item) return "not_found";
-  if (item.status !== null && item.status !== "live" && !isRealAdminRequest(req)) return "not_found";
+  if (item.status !== null && item.status !== "live" && !isAdmin(req)) return "not_found";
   if (item.factIsActive === false) return "not_found";
   if (!canViewMeme(item, req)) return item.isLive ? "private" : "not_found";
   return item.isLive ? "viewable" : "removed";
