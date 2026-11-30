@@ -34,6 +34,7 @@ import { resolveRenderReviewInput } from "../lib/imagePrompt/resolveRenderReview
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
 import { syntheticAnalysisForReference } from "../lib/reviewRenderScenarios.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
+import { rejectWhileRequestWaitsOn } from "./helpers/rejectMidRequest.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 
 const USER_PREFIX = "t_mrr_";
@@ -241,6 +242,17 @@ describe("POST /admin/reviews/:id/render", () => {
     const { reviewId } = await seedReview({ submittedById: plainId, stage: "reading" });
     const res = await request(makeApp()).post(`/admin/reviews/${reviewId}/render`).set("authorization", `Bearer ${adminSid}`).send({});
     assert.equal(res.status, 409);
+  });
+
+  it("a Reject that commits while the render request reads the staging fact is answered REVIEW_MOVED, never 'staging fact missing' (Issue #1106)", async () => {
+    const { reviewId, stagingFactId } = await seedReview({ submittedById: plainId });
+    const res = await rejectWhileRequestWaitsOn({
+      table: factsTable, reviewId, stagingFactId: stagingFactId!,
+      fire: () => request(makeApp()).post(`/admin/reviews/${reviewId}/render`).set("authorization", `Bearer ${adminSid}`).send({}),
+    });
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal(res.body.code, "REVIEW_MOVED", JSON.stringify(res.body));
+    assert.equal(res.body.workflowStage, "rejected");
   });
 
   it("400 for a reference photo that does not exist, without enqueueing", async () => {
