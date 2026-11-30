@@ -52,6 +52,31 @@ export class Tier3VisionError extends Error {
 }
 
 /**
+ * How lasting a failed photo check is (Issue #1204, item 3):
+ *  - `lasting`: the model was reached and refused THIS photo as an image it
+ *    cannot open or read (a 400 about the image itself). Asking again with
+ *    the same photo gets the same answer; another photo may work.
+ *  - `passing`: anything else — a rejected key, a withdrawn model, a rate
+ *    limit, an outage, a timeout, a malformed answer. Nothing about the photo
+ *    is known, and the same photo may pass once the check works again.
+ * A download timeout is passing even though it names the image: our storage
+ * may have been slow for a moment.
+ */
+export type PhotoCheckFailureKind = NonNullable<SourceImageAnalysis["checkFailure"]>;
+
+/** OpenAI's codes for an image it was handed but cannot open or read. */
+const LASTING_IMAGE_CODES = new Set(["invalid_image_url", "invalid_image", "invalid_image_format", "image_parse_error"]);
+
+export function photoCheckFailureKind(err: unknown): PhotoCheckFailureKind {
+  const e = err as { status?: unknown; code?: unknown; message?: unknown } | null;
+  if (!e || e.status !== 400) return "passing";
+  const code = typeof e.code === "string" ? e.code : "";
+  const message = typeof e.message === "string" ? e.message : "";
+  if (/timeout|timed out/i.test(message)) return "passing";
+  return LASTING_IMAGE_CODES.has(code) ? "lasting" : "passing";
+}
+
+/**
  * Classify the image at `imageUrl` via OpenAI vision. Returns a partial
  * `SourceImageAnalysis` (the analyzer wraps it with classificationMethod +
  * analyzerVersion). Throws Tier3VisionError on parse / network failure.

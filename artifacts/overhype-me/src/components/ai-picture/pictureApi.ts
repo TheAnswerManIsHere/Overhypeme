@@ -134,7 +134,7 @@ export type StoredSubjectCheck =
   | { state: "checked"; subject: "person" | "pet" }
   | { state: "checked"; subject: "unusable"; reason: string }
   | { state: "pending" }
-  | { state: "failed" }
+  | { state: "failed"; lasting?: true }
   | { state: "unchecked" };
 
 /** A photo's stored check, read only: never starts one. */

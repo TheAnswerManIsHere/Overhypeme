@@ -7,7 +7,7 @@ import { liveContent } from "./contentVisibility";
 import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable } from "@workspace/db/schema";
-import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
+import { SOURCE_IMAGE_ANALYZER_VERSION, type SourceImageAnalysis } from "@workspace/api-zod";
 import { enqueueJob } from "./asyncJobs";
 import { logger } from "./logger";
 
@@ -29,7 +29,7 @@ export type StoredSubjectCheck =
   | { state: "checked"; subject: PhotoSubject }
   | { state: "checked"; subject: "unusable"; reason: string }
   | { state: "pending" }
-  | { state: "failed" }
+  | { state: "failed"; lasting?: true }
   | { state: "unchecked" };
 
 /** The fields of an analysis the verdict is read from. */
@@ -37,6 +37,8 @@ export interface AnalysisVerdictFields {
   classificationMethod?: string | null;
   suggestedRenderMode?: string | null;
   warnings?: string[] | null;
+  /** Set on a check that did not run: "lasting" when the failure is about this photo (Issue #1204). */
+  checkFailure?: SourceImageAnalysis["checkFailure"] | null;
 }
 
 /**
@@ -70,7 +72,8 @@ export const SUBJECT_CHECK_COLUMNS = {
   analysis: sql<AnalysisVerdictFields | null>`CASE WHEN ${t.sourceImageAnalysis} IS NULL THEN NULL ELSE jsonb_build_object(
     'classificationMethod', ${t.sourceImageAnalysis}->'classificationMethod',
     'suggestedRenderMode', ${t.sourceImageAnalysis}->'suggestedRenderMode',
-    'warnings', ${t.sourceImageAnalysis}->'warnings') END`,
+    'warnings', ${t.sourceImageAnalysis}->'warnings',
+    'checkFailure', ${t.sourceImageAnalysis}->'checkFailure') END`,
 };
 
 /**
@@ -79,13 +82,19 @@ export const SUBJECT_CHECK_COLUMNS = {
  * check too old to finish reads as failed.
  */
 export function storedSubjectOf(row: SubjectCheckColumns, now: number = Date.now()): StoredSubjectCheck {
-  if (row.analysisVersion === SOURCE_IMAGE_ANALYZER_VERSION) {
+  const current = row.analysisVersion === SOURCE_IMAGE_ANALYZER_VERSION;
+  if (current) {
     const verdict = verdictOf(row.analysis);
     if (verdict) return verdict;
   }
   if (row.subjectCheckState === "pending") {
     const at = row.subjectCheckRequestedAt == null ? null : new Date(row.subjectCheckRequestedAt).getTime();
     return at != null && now - at < PENDING_STALE_MS ? { state: "pending" } : { state: "failed" };
+  }
+  // A failed check whose stored reason is about the photo itself, not the
+  // check (Issue #1204, item 3): a different photo is the way on.
+  if (row.subjectCheckState === "failed" && current && row.analysis?.checkFailure === "lasting") {
+    return { state: "failed", lasting: true };
   }
   // 'failed', or 'checked' with no current verdict (the analyser's version moved on).
   return row.subjectCheckState ? { state: "failed" } : { state: "unchecked" };

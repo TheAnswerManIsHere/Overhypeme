@@ -10,8 +10,16 @@ import { randomUUID } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { db, uploadImageMetadataTable } from "@workspace/db";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
-import { analyzeSourceImage, __setTier3ForTest } from "../lib/sourceImageAnalysis/index.js";
-import { Tier3VisionError } from "../lib/sourceImageAnalysis/tier3AiVisionFallback.js";
+import {
+  analyzeSourceImage, __setTier3ForTest, __photoCheckFailureStreakForTest, PHOTO_CHECK_ALERT_AFTER, PHOTO_CHECK_FAILED_WARNING,
+} from "../lib/sourceImageAnalysis/index.js";
+import { Tier3VisionError, photoCheckFailureKind } from "../lib/sourceImageAnalysis/tier3AiVisionFallback.js";
+import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
+
+/** An error shaped as the OpenAI client throws it. */
+function apiError(status: number, code: string | null, message: string): Error {
+  return Object.assign(new Error(message), { status, code });
+}
 
 const PREFIX = `t-sia-${randomUUID().slice(0, 8)}`;
 const FACE = {
@@ -72,7 +80,9 @@ describe("analyzeSourceImage: the AI vision check decides", () => {
     const failed = await analyzeSourceImage({ uploadedObjectPath: objectPath, imageUrl: "https://example.test/c.jpg" });
     assert.equal(failed.classificationMethod, "not_analyzed");
     assert.equal(failed.hasUsableSubject, false);
-    assert.match(failed.warnings[0] ?? "", /unavailable right now/);
+    assert.match(failed.warnings[0] ?? "", /not working right now/);
+    assert.equal(failed.checkFailure, "passing");
+    assert.doesNotMatch(failed.warnings[0] ?? "", /AI vision/, "no internal name in wording a member could see");
 
     let called = false;
     __setTier3ForTest(async () => { called = true; return FACE; });
@@ -83,5 +93,64 @@ describe("analyzeSourceImage: the AI vision check decides", () => {
 
     const retried = await analyzeSourceImage({ uploadedObjectPath: objectPath, imageUrl: "https://example.test/c.jpg" });
     assert.equal(retried.subjectKind, "human_face");
+  });
+});
+
+describe("a failed photo check: passing or lasting, and an alert when the check keeps failing (Issue #1204)", () => {
+  const alerts: Array<{ message: string; source: unknown; extra: Record<string, unknown> }> = [];
+  const capture = () => __setAlertCaptureForTest((message, context) => {
+    const c = (context ?? {}) as { tags?: Record<string, unknown>; extra?: Record<string, unknown> };
+    alerts.push({ message, source: c.tags?.alert_source, extra: c.extra ?? {} });
+  });
+  afterEach(() => { __setAlertCaptureForTest(null); alerts.length = 0; __photoCheckFailureStreakForTest(true); });
+
+  it("names a failure about the photo lasting, and everything else passing", () => {
+    assert.equal(photoCheckFailureKind(apiError(400, "invalid_image_url", "Error while downloading https://x/y.jpg.")), "lasting");
+    assert.equal(photoCheckFailureKind(apiError(400, "image_parse_error", "You uploaded an unsupported image.")), "lasting");
+    assert.equal(photoCheckFailureKind(apiError(400, null, "Invalid image format.")), "passing", "no code: nothing is known about the photo");
+    assert.equal(photoCheckFailureKind(apiError(400, "invalid_image_url", "Timeout while downloading https://x/y.jpg.")), "passing", "our storage may be slow for a moment");
+    assert.equal(photoCheckFailureKind(apiError(400, "invalid_request_error", "max_tokens is too large")), "passing", "a request we built wrong is not about the photo");
+    for (const status of [401, 403, 404, 429, 500, 503]) {
+      assert.equal(photoCheckFailureKind(apiError(status, null, "image could not be processed")), "passing", `status ${status}`);
+    }
+    assert.equal(photoCheckFailureKind(new Tier3VisionError("tier3 returned non-JSON content")), "passing");
+    assert.equal(photoCheckFailureKind(new Error("socket hang up")), "passing");
+  });
+
+  it("a lasting failure says to try a different photo, is not cached, and raises no alert however often it happens", async () => {
+    capture();
+    __setTier3ForTest(async () => { throw apiError(400, "invalid_image_url", "Error while downloading the image."); });
+    const objectPath = await upload();
+    for (let i = 0; i < PHOTO_CHECK_ALERT_AFTER * 2; i++) {
+      const a = await analyzeSourceImage({ uploadedObjectPath: objectPath, imageUrl: "https://example.test/d.jpg" });
+      assert.equal(a.classificationMethod, "not_analyzed");
+      assert.equal(a.checkFailure, "lasting");
+      assert.deepEqual(a.warnings, [PHOTO_CHECK_FAILED_WARNING.lasting]);
+    }
+    assert.equal((await cached(objectPath)).sourceImageAnalysis, null);
+    assert.equal(alerts.length, 0);
+  });
+
+  it("every third passing failure in a row raises the photo_check_failing alert; an answer resets the count", async () => {
+    capture();
+    const objectPath = await upload();
+    __setTier3ForTest(async () => { throw apiError(401, "invalid_api_key", "Incorrect API key provided"); });
+    const ask = () => analyzeSourceImage({ uploadedObjectPath: objectPath, imageUrl: "https://example.test/e.jpg" }, { bypassCache: true });
+    for (let i = 1; i < PHOTO_CHECK_ALERT_AFTER; i++) await ask();
+    assert.equal(alerts.length, 0, "below the threshold: no alert");
+    await ask();
+    assert.equal(alerts.length, 1);
+    assert.equal(alerts[0]!.source, "photo_check_failing");
+    assert.deepEqual(alerts[0]!.extra, { consecutiveFailures: PHOTO_CHECK_ALERT_AFTER, status: 401, error: "Error" });
+
+    __setTier3ForTest(async () => FACE);
+    await ask();
+    assert.equal(__photoCheckFailureStreakForTest(), 0, "an answer resets the count");
+    __setTier3ForTest(async () => { throw new Error("outage"); });
+    for (let i = 1; i < PHOTO_CHECK_ALERT_AFTER; i++) await ask();
+    assert.equal(alerts.length, 1, "a new streak starts from zero");
+    __setTier3ForTest(async () => { throw apiError(400, "invalid_image_url", "Error while downloading the image."); });
+    await ask();
+    assert.equal(__photoCheckFailureStreakForTest(), 0, "a lasting failure means the check answered: the count resets");
   });
 });
