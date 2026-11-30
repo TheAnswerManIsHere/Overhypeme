@@ -1,39 +1,56 @@
 # overhype-og-router
 
-Cloudflare Worker bound to `overhype.me/m/*`. Routes known social crawlers to
-the api-server's `/api/og/m/:slug` endpoint; passes humans through to the
-static SPA.
+Cloudflare Worker on overhype.me (routes in `wrangler.toml`). It routes social
+crawlers on `/m/*` and `/o/*` to the api-server's OG shell and passes people
+through to the SPA. It also serves meme images, Overhype images and OG shells
+without Google's `GAESA` cookie, from a five-minute edge cache when the origin
+declares them public (`src/edgeCache.ts`, Issue #596 Phase Two). Plus the daily
+maintenance call (below).
+
+## The edge cache
+
+- **The origin decides what is public**, in `X-Origin-Cache-Control`, which
+  `setPublicCache` sets and `setNoStore` removes
+  (`artifacts/api-server/src/lib/cacheHeaders.ts`). Google's front end rewrites
+  every `Cache-Control: public` to `private`, so the Worker never reads
+  Cache-Control for this. No header, or not public, means nothing is stored
+  (fail-closed).
+- **Only a fresh 200 GET is stored**, fetched with Cloudflare's fetch cache
+  bypassed (`cache: "no-store"`) and without the client's conditional
+  headers. A HEAD can be answered from a GET's entry but never fills one.
+- **Five minutes at most** (`EDGE_TTL_SECONDS`; David, Q1, 2026-11-30): a
+  picture made private, deleted or taken down may show from an edge copy for
+  up to that long. The stored and returned `Cache-Control` is capped to it.
+- **Keys:** the request URL, with `rv` (`MEME_IMAGE_EDGE_CACHE_VERSION`,
+  `src/edgePaths.ts`) on meme images. A crawler's shell is keyed by its
+  `/api/og/...` URL, and the permalink response carries `Vary: User-Agent`.
+- **`/api/memes/ai-user/image`** (a member's own reference picture) never
+  enters this path.
+- **Diagnostics:** every response from this path carries `X-Edge-Cache: HIT |
+  MISS-STORED | MISS-UNCACHEABLE`, and each logs one line (Worker Logs).
 
 ## Deploy
 
-**Deploy the main app FIRST and confirm it's live before deploying this
-Worker.** This Worker versions its cache-busting query param
-(`MEME_IMAGE_EDGE_CACHE_VERSION` in `src/index.ts`) to match the origin's
-`MEME_RENDER_VERSION` (`artifacts/api-server/src/routes/memes.ts`). If this
-Worker deploys first, the first request at each edge PoP after deploy uses
-the new cache key but can still hit an origin running the OLD version — the
-edge then caches those old bytes under the new key for a full `s-maxage`,
-silently defeating the version bump for another 24h.
+**Publish the app FIRST, confirm it, then deploy this Worker.** An origin
+without the Phase Two fixes could mark an owner's own private share card as
+public, and the Worker would store it for up to five minutes.
 
 ```bash
-# 1. Confirm the origin is already serving the version this Worker expects.
-#    The bare URL goes THROUGH Cloudflare's edge — if this exact URL was
-#    fetched in the last 24h it can still be cache-served without ever
-#    reaching origin, showing you a stale ETag even after the origin has
-#    already deployed. Append a throwaway query param so this specific
-#    request is guaranteed to be a fresh cache key and actually hit origin:
-curl -sI "https://overhype.me/api/memes/<any-live-slug>/image?verify=$(date +%s)" | grep -i etag
-#    → must read meme-v<N>-... where N matches MEME_IMAGE_EDGE_CACHE_VERSION
-#      in src/index.ts. If it doesn't match yet, wait for the app deploy to
-#      finish (or roll back this Worker's version bump) before continuing.
+# 1. Confirm the published origin declares intent correctly. A throwaway query
+#    param makes each request a fresh key, so it reaches the origin.
+curl -sI "https://overhype.me/api/memes/<a public slug>/image?verify=$(date +%s)" | grep -i x-origin-cache-control
+#    → present, starting "public".
+#    A private meme's card fetched as its signed-in owner must carry no
+#    x-origin-cache-control (the release check runs this with a test account).
 
-# 2. Deploy this Worker:
+# 2. Deploy this Worker (David's go-ahead: a deploy is on the irreversible list):
 export CLOUDFLARE_API_TOKEN=…  # token with "Edit Cloudflare Workers" scope
 pnpm install                   # workspace install picks this up via pnpm-workspace.yaml
 pnpm --filter @workspace/og-router run deploy
 ```
 
-The `account_id` and `zone_id` are wired in `wrangler.toml`.
+The `account_id` and `zone_id` are wired in `wrangler.toml`. After a deploy,
+`node scripts/check-cloudflare.mjs` confirms the live routes match the record.
 
 ## How crawlers reach the OG HTML
 

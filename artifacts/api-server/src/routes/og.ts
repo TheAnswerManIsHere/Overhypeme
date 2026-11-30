@@ -250,6 +250,11 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     ? `${factLine} · ${SITE_TAGLINE}`
     : SITE_TAGLINE;
 
+  // Owners and admins reach here for a private meme (canViewMeme admits
+  // them). Their card is not public: withdraw the public intent declared
+  // above, so the worker can never store it (Issue #596, Phase Two).
+  if (!meme.isPublic) setNoStore(res);
+
   res.status(200).send(renderOgShell({
     title,
     description,

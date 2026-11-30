@@ -133,7 +133,7 @@ Dynamic redirect rules (`http_request_dynamic_redirect` phase), in order:
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Cache level | aggressive (standard) | Default. Nothing on the zone is edge-cached today: Google's front end rewrites every origin `public` to `private`, so the worker's cookie strip (below) removes the cookie but never makes a response cacheable (Issue #596; re-measured 2026-11-30). Edge caching of meme images and OG shells is Phase Two of #596. |
+| Cache level | aggressive (standard) | Default. Google's front end rewrites every origin `public` to `private`, so Cloudflare's own caching never applies. The worker caches public meme images, Overhype images and OG shells itself, for five minutes, when the origin declares them public (below; Issue #596). |
 | Browser cache TTL | 14400 s | Default, no dependency. |
 | Rocket Loader | off | It rewrites script tags; the web CSP would refuse it. |
 | Development mode | off | — |
@@ -163,7 +163,7 @@ Dynamic redirect rules (`http_request_dynamic_redirect` phase), in order:
 
 Source `cloudflare/og-router/`, last deployed 2026-11-20.
 
-- **Routes:** `overhype.me/m/*` (a crawler gets the OG shell from `/api/og/m/:slug`, a person gets the app), `overhype.me/api/memes/*` and `overhype.me/api/og/*` (strip Google's `GAESA` cookie so the edge can cache images and shells; `docs/cloudflare-gaesa-og-fix.md`).
+- **Routes:** `overhype.me/m/*` and `overhype.me/o/*` (a crawler gets the OG shell from `/api/og/m/:slug` or `/api/og/o/:slug`, a person gets the app), `overhype.me/api/memes/*`, `overhype.me/api/overhypes/*` and `overhype.me/api/og/*`. Meme images, Overhype images and OG shells are served without Google's `GAESA` cookie, from the worker's own five-minute edge cache when the origin declares them public in `X-Origin-Cache-Control` (`cloudflare/og-router/README.md`, *The edge cache*). Other paths under these routes pass through.
 - **Schedule:** `23 9 * * *`. Once a day the worker POSTs `MAINTENANCE_URL` = `https://overhypeme.replit.app/api/jobs/maintenance` with the `CRON_SECRET` secret in `x-cron-secret`. It calls Replit's own address on purpose, so the country rule and Cloudflare's origin timeout do not apply. That relies on the origin exposure below.
 - **Bindings:** `CRON_SECRET` (secret text), `MAINTENANCE_URL` (plain text).
 - **Observability:** logs on and persisted. Query strings are not redacted; the worker's routes carry no secrets in them.

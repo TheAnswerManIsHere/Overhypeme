@@ -245,21 +245,27 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
 ## Caching & the Cloudflare worker
 
 Private responses must never be publicly/edge-cached. `setNoStore()` on private
-meme images/objects; the `og-router` worker only force-public-caches when
-`status === 200 && !isPrivate` and strips `Set-Cookie` on public-asset paths
+meme images/objects; the `og-router` worker stores only a 200 the origin declares public (below)
+and strips `Set-Cookie` on public-asset paths
 (a `Set-Cookie` downgrades Cloudflare's `public` cache to `private` and breaks OG
 unfurls). See [`architecture-map.md`](./architecture-map.md) for the worker's
 place in the request path.
 
-**In practice the worker caches nothing today** (Issue #596, re-measured
-2026-11-30): Google's front end rewrites every `public` Cache-Control to
-`private` before the worker sees it, so the `!isPrivate` guard never passes.
-That is safe, not broken. The fix is the intent header: `setPublicCache()`
-copies the true policy into `X-Origin-Cache-Control`, which the front end
-leaves alone, and `setNoStore()` removes it, so its **absence means private**.
-`setPublicCache()` accepts only the public `CACHE` constants, checked at compile time. Nothing reads the
-header until the worker is re-keyed to it, fail-closed (Phase Two of #596).
-The web app's own server (`artifacts/overhype-me/server/serve.mjs`) gives
+**The worker stores only what the origin declares public** (Issue #596).
+Google's front end rewrites every `public` Cache-Control to `private`, so
+eligibility travels in `X-Origin-Cache-Control` instead: `setPublicCache()`
+copies the true policy into it (only the public `CACHE` constants, checked at
+compile time) and `setNoStore()` removes it, so its **absence means private**.
+The worker (`cloudflare/og-router/src/edgeCache.ts`) stores a fresh 200 GET
+only with that header, for at most five minutes (David, Q1, 2026-11-30: a
+picture made private, deleted or taken down may show from an edge copy for up
+to that long). **A producer decides before it answers**: a route declares
+public intent only once the response is known public, and withdraws it before
+any early return, a 304 included. `/og/m/:slug` withdraws it for an owner's
+or admin's view of a private meme, and `/memes/:slug/image` sets `no-store`
+before its conditional checks (`memes.privacy-cache.test.ts`).
+`/api/memes/ai-user/image` never enters the worker's cache path. The web
+app's own server (`artifacts/overhype-me/server/serve.mjs`) gives
 content-hashed `/assets/*` files a year's immutable browser lifetime and
 everything else, `index.html` included, plain `private`.
 

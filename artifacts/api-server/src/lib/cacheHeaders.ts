@@ -29,8 +29,8 @@ export const CACHE = {
  * 2026-08-29, re-measured 2026-11-30), so the Cloudflare worker cannot tell a
  * public response from a private one by Cache-Control alone. This header
  * says which it is. It is set ONLY by setPublicCache and removed by
- * setNoStore; its absence means private. Inert until the worker reads it
- * (Phase Two).
+ * setNoStore; its absence means private. The worker stores a response in
+ * the shared edge cache only when it carries this header (Phase Two).
  */
 export const ORIGIN_CACHE_INTENT_HEADER = "X-Origin-Cache-Control";
 
@@ -52,6 +52,11 @@ export type PublicCachePolicy = (typeof CACHE)[Exclude<keyof typeof CACHE, "NO_S
  * Marks a response publicly cacheable and declares that intent in
  * ORIGIN_CACHE_INTENT_HEADER. Typed to the public CACHE constants, so a
  * private or no-store policy cannot be declared public.
+ *
+ * Call it only once the response is known to be public. The Cloudflare
+ * worker stores any 200 that carries the header (cloudflare/og-router/
+ * src/edgeCache.ts), so a route that declares early must call setNoStore
+ * on every non-public branch, before any early return (a 304 included).
  */
 export function setPublicCache(res: Response, cacheControl: PublicCachePolicy, etagSeed?: string): void {
   res.setHeader("Cache-Control", cacheControl);

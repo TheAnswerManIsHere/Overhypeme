@@ -465,6 +465,9 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   // one ETag per slug is exact, and a revalidation needs no storage read.
   if (!meme.imageSource || meme.bakedAt) {
     const etag = `"meme-${slug}"`;
+    // The cache decision precedes any early answer: a private or deleted
+    // meme's 304 says no-store too (Issue #596, Phase Two).
+    if (memeIsPrivate) setNoStore(res);
     if (checkConditional(req, res, etag)) return;
     // A baked meme has one key; a legacy one may sit under any of the older forms.
     const candidates = meme.bakedAt ? memeObjectPaths(slug).slice(0, 1) : memeObjectPaths(slug);
@@ -497,6 +500,7 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
     const imageBuffer = await renderStoredMeme(meme);
     const bytesHash = createHash("sha256").update(imageBuffer).digest("hex").slice(0, 16);
     const etag = `"meme-live-${slug}-${bytesHash}"`;
+    if (memeIsPrivate) setNoStore(res);
     if (checkConditional(req, res, etag)) return;
     res.setHeader("Content-Type", "image/jpeg");
     if (memeIsPrivate) {
