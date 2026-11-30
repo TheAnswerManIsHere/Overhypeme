@@ -110,7 +110,7 @@ type DeliveryOutcome = "delivered" | "already_delivered" | "returned";
  * so the picture is retried (and collected, never paid for again) or, at the
  * end, failed and returned; it is never swallowed.
  */
-export async function deliverMemberPicture(attemptId: number, storedPath: string, tx: Executor): Promise<DeliveryOutcome> {
+export async function deliverMemberPicture(attemptId: number, storedPath: string, tx: Executor, markedPath: string | null = null): Promise<DeliveryOutcome> {
   const attempt = await lockAttempt(attemptId, tx);
   if (!attempt || !attempt.userId) throw new Error(`member picture ${attemptId} has no owner to deliver to`);
   if (await isDelivered(attempt, tx)) return "already_delivered";
@@ -146,6 +146,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
           lookStyleId: rc.styleId ?? null,
           permalinkSlug: generatePermalinkSlug(),
           isPublic: attempt.memberIsPublic ?? false,
+          markedPath,
         }));
       break;
     } catch (err) {

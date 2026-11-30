@@ -29,7 +29,7 @@ import { photoBackgrounds } from "./helpers/photoBackground.js";
 const P = `t-trm-${randomUUID().slice(0, 6)}`;
 const memberId = `${P}-member`;
 const adminId = `${P}-admin`;
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true };
+const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
 const PHOTO = fs.readFileSync(new URL("../assets/test-face.jpg", import.meta.url));
 
 interface TraceBody {

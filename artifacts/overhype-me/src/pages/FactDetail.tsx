@@ -223,6 +223,7 @@ export default function FactDetail() {
             verified={(user as { eligibility?: string } | undefined)?.eligibility !== "unverified"}
             initialGagId={pictureGag}
             canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
+            canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
             drawable={fact.canOverhype !== false}
             onMakeMeme={openMemeStudio}
             onBack={closePictureFlow}

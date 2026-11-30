@@ -311,6 +311,11 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     memberSubject: "drop",
     memberConsent: "drop",
     memberFriendUpload: "drop",
+    // 0181: a stored photo's tracked engine copy and the watermark choice; the fixture predates them.
+    memberReferenceUrl: "drop",
+    memberReferenceCleanedAt: "drop",
+    memberReferenceCleanupError: "drop",
+    memberWatermark: "drop",
     memberDeliveredAt: "drop",
     memberPacing: "drop",
     renderJobId: "synthetic:opaque-id",
@@ -493,7 +498,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     // 0173: what a member's picture delivered and drew; the fixture predates them.
     attemptId: "drop", gagId: "drop", lookStyleId: "drop",
     // 0177: an Overhype's permalink and visibility; is_public takes its default (private).
-    permalinkSlug: "drop", isPublic: "drop",
+    permalinkSlug: "drop", isPublic: "drop", markedPath: "drop",
   }),
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep", flagged: "keep",

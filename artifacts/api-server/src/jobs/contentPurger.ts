@@ -11,6 +11,7 @@ import { aiImageIsOwnersOwn, lockOwnerContent, ownerStaying, purgeDue, type Cont
 import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { memeObjectPaths } from "../lib/storageKeys";
+import { aiImageObjectPaths } from "../lib/objectAccess";
 
 const BATCH = 50;
 
@@ -140,6 +141,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
       const [row] = await tx
         .select({
           storagePath: generated.storagePath,
+          markedPath: generated.markedPath,
           own: aiImageIsOwnersOwn(generated),
           // Spelled with the outer table's name: a single-table select renders
           // its columns unqualified, which inside this subquery would bind to `o`.
@@ -147,7 +149,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
         })
         .from(generated)
         .where(eq(generated.id, id));
-      if (row && row.own && row.others === 0) await storage.deleteObject(row.storagePath);
+      if (row && row.own && row.others === 0) await Promise.all(aiImageObjectPaths(row).map((p) => storage.deleteObject(p)));
       await tx.delete(generated).where(eq(generated.id, id));
     },
   }, now, result.generated);

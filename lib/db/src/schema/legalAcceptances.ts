@@ -15,17 +15,17 @@ import { usersTable } from "./auth";
 export const legalAcceptancesTable = pgTable("legal_acceptances", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
-  /** One of LEGAL_ACCEPTANCE_DOCUMENTS or PHOTO_CONFIRMATION_DOCUMENTS; a CHECK (0162, widened in 0181) keeps it so (declared there only, as support_requests' are). */
+  /** One of LEGAL_ACCEPTANCE_DOCUMENTS or PHOTO_CONFIRMATION_DOCUMENTS; a CHECK (0162, widened in 0182) keeps it so (declared there only, as support_requests' are). */
   document: varchar("document", { length: 20 }).notNull(),
   /** The document's `version` from `docs/legal/<document>.md`, which names exactly one text. */
   version: varchar("version", { length: 40 }).notNull(),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
   /**
    * For a photo confirmation, the stored object path of the photo it covers
-   * (migration 0181); NULL for the Terms and the Privacy page. No foreign key:
+   * (migration 0182); NULL for the Terms and the Privacy page. No foreign key:
    * it is written before the photo reaches any outside service, so an upload
    * the moderation scans refuse keeps its confirmation and never gets an
-   * upload row. A CHECK in 0181 ties a photo document to a non-NULL path.
+   * upload row. A CHECK in 0182 ties a photo document to a non-NULL path.
    */
   uploadObjectPath: text("upload_object_path"),
 }, (t) => [
@@ -35,7 +35,7 @@ export const legalAcceptancesTable = pgTable("legal_acceptances", {
   uniqueIndex("idx_legal_acceptances_user_document").on(t.userId, t.document, t.version).where(sql`${t.uploadObjectPath} IS NULL`),
   // The lookup for every reader keyed by account: the per-request Terms
   // check names no upload condition, so it cannot use the partial index
-  // above; nor can the cascade from users (migration 0181, PR #1371 round 3).
+  // above; nor can the cascade from users (migration 0182, PR #1371 round 3).
   index("idx_legal_acceptances_user_lookup").on(t.userId, t.document, t.version),
   // One confirmation per (photo, document, wording version).
   uniqueIndex("idx_legal_acceptances_upload").on(t.uploadObjectPath, t.document, t.version).where(sql`${t.uploadObjectPath} IS NOT NULL`),
@@ -49,7 +49,7 @@ export type LegalAcceptanceDocument = (typeof LEGAL_ACCEPTANCE_DOCUMENTS)[number
  * A photo's confirmation (launch Phase 14, increment 5): `photo` for a
  * member's own photo (of themselves or their own pet), `friend_photo` for a
  * photo of someone else uploaded for one Overhype. Kept in sync with the CHECK
- * in 0181.
+ * in 0182.
  */
 export const PHOTO_CONFIRMATION_DOCUMENTS = ["photo", "friend_photo"] as const;
 export type PhotoConfirmationDocument = (typeof PHOTO_CONFIRMATION_DOCUMENTS)[number];

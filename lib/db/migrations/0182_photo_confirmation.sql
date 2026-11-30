@@ -102,6 +102,6 @@ DECLARE
 BEGIN
   SELECT count(*) INTO v_rows FROM legal_acceptances;
   SELECT count(*) INTO v_photo FROM legal_acceptances WHERE upload_object_path IS NOT NULL;
-  RAISE NOTICE '[0181] acceptance rows % (all kept), photo confirmations % (expected 0 on first run), backfilled 0, failed 0',
+  RAISE NOTICE '[0182] acceptance rows % (all kept), photo confirmations % (expected 0 on first run), backfilled 0, failed 0',
     v_rows, v_photo;
 END $$;

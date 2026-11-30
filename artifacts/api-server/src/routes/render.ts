@@ -28,6 +28,7 @@ import { factsTable } from "@workspace/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { setNoStore } from "../lib/cacheHeaders";
+import { can, principalFromRequest } from "../lib/featureAccess";
 import { composeTracedMeme, IdentityProfileMissingError } from "../lib/memeComposite";
 import { ANONYMOUS_ACTOR, actorForUser } from "../lib/provenance/records";
 import { MemeRenderError } from "../lib/provenance/meme";
@@ -142,9 +143,6 @@ async function validateAndResolve(
     return null;
   }
 
-  // For uploaded assets, confirm ownership matches the authenticated user
-  // and the upload is not soft-deleted. Cross-user / orphaned uploads are
-  // rejected — never let the renderer pull bytes a user does not own.
   // A preview or a download is a new use of the photo it is drawn from, named
   // directly or as the profile photo, so it must carry the member's
   // confirmation (launch Phase 14, increment 5). Read beside ownership; acted
@@ -156,6 +154,10 @@ async function validateAndResolve(
   const unconfirmed = photoPath ? unconfirmedRefusalFor(userId ?? "", photoPath) : Promise.resolve(null);
   // An early refusal below returns without awaiting it; a failure it holds is then read nowhere.
   unconfirmed.catch(() => {});
+
+  // For uploaded assets, confirm ownership matches the authenticated user
+  // and the upload is not soft-deleted. Cross-user / orphaned uploads are
+  // rejected — never let the renderer pull bytes a user does not own.
   if (parsed.data.imageSource.type === "upload") {
     const ownershipOk = await userOwnsUpload(parsed.data.imageSource.uploadKey, userId);
     if (!ownershipOk) {
@@ -185,6 +187,22 @@ async function validateAndResolve(
       mode,
       result: "rejected",
       rejectionReason: "photo_confirmation_required",
+      latencyMs: Date.now() - startedAt,
+    });
+    return null;
+  }
+
+  // The watermark is on unless a member allowed to remove it unticked it (Q41).
+  if (parsed.data.watermark === false && !(await can(principalFromRequest(req), "remove_watermark"))) {
+    res.status(403).json({ error: "watermark_required", message: "Removing the Overhype.me watermark is a Legendary feature." });
+    void logTransientRender({
+      endpoint,
+      factId: fact.id,
+      userId,
+      ip,
+      mode,
+      result: "rejected",
+      rejectionReason: "watermark_required",
       latencyMs: Date.now() - startedAt,
     });
     return null;
@@ -244,6 +262,7 @@ router.post("/render-preview", async (req: Request, res: Response) => {
         textOptions: ctx.parsed.textOptions,
         framingTransform: ctx.parsed.framingTransform ?? null,
         aspectRatio: ctx.parsed.aspectRatio ?? "landscape",
+        watermark: ctx.parsed.watermark !== false,
       },
       { profileImageObjectPath: ctx.profileImageObjectPath, aiPictureObjectPath: ctx.aiPictureObjectPath },
       { kind: "preview", actor: ctx.userId ? actorForUser(ctx.userId, "member") : ANONYMOUS_ACTOR, factId: fact.id },
@@ -293,6 +312,7 @@ router.post("/render-download", async (req: Request, res: Response) => {
         textOptions: ctx.parsed.textOptions,
         framingTransform: ctx.parsed.framingTransform ?? null,
         aspectRatio: ctx.parsed.aspectRatio ?? "landscape",
+        watermark: ctx.parsed.watermark !== false,
       },
       { profileImageObjectPath: ctx.profileImageObjectPath, aiPictureObjectPath: ctx.aiPictureObjectPath },
       { kind: "download", actor: ctx.userId ? actorForUser(ctx.userId, "member") : ANONYMOUS_ACTOR, factId: fact.id },

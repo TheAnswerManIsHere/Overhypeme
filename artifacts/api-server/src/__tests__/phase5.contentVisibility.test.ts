@@ -32,7 +32,7 @@ import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 
 const PREFIX = "t-p5vis-";
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true };
+const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
 const factIds: number[] = [];
 
 async function createUser(name: string): Promise<string> {

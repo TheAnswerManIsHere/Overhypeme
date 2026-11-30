@@ -11,6 +11,7 @@ import { useCaptionFont } from "@/lib/captionFontLoader";
 import { captionFontOf } from "../captionFont";
 import { builderCaptionFont } from "../captionLayout";
 import type { AspectRatio, MemeTextOptions } from "../types";
+import type { ServerPreview } from "../hooks/useServerPreview";
 
 const watermarkFont = captionFontById(WATERMARK_FONT_ID);
 
@@ -34,7 +35,23 @@ interface Props {
    * proportionally rather than being cropped by an `overflow-hidden` wrapper.
    */
   canvasStyle?: React.CSSProperties;
+  /** Draw "overhype.me" (Q41): false only when a member allowed to remove it unticked it. Default true. */
+  includeWatermark?: boolean;
+  /**
+   * A meme on an Overhype is drawn by the server (plan PLAN_OVERHYPE_WHO_2.md):
+   * the canvas shows that picture, and says when it is still being drawn, is
+   * waiting, or could not be drawn. The clean Overhype never reaches here.
+   */
+  serverPreview?: ServerPreview | null;
 }
+
+const SERVER_PREVIEW_WORDS: Record<string, string | null> = {
+  idle: null,
+  current: null,
+  drawing: "Drawing preview…",
+  waiting: "Preview paused for a moment — it will update.",
+  failed: "Couldn't update the preview — retrying.",
+};
 
 /**
  * Client-side canvas preview, drawn by `drawMeme` from `@workspace/api-zod`:
@@ -60,6 +77,8 @@ export function LivePreview({
   framingOffset,
   canvasRef: externalCanvasRef,
   canvasStyle,
+  includeWatermark = true,
+  serverPreview = null,
 }: Props) {
   const internalCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = externalCanvasRef ?? internalCanvasRef;
@@ -72,28 +91,10 @@ export function LivePreview({
   const { status: fontStatus } = useCaptionFont(fontId);
   const { status: watermarkStatus } = useCaptionFont(WATERMARK_FONT_ID);
 
-  // Cache the background image by URL so we don't recreate an `Image` on
-  // every redraw (which would also re-fire `onload` and flicker).
-  const [bgImage, setBgImage] = useState<HTMLImageElement | null>(null);
-  useEffect(() => {
-    if (!backgroundUrl) {
-      setBgImage(null);
-      return;
-    }
-    let cancelled = false;
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (!cancelled) setBgImage(img);
-    };
-    img.onerror = () => {
-      if (!cancelled) setBgImage(null);
-    };
-    img.src = backgroundUrl;
-    return () => {
-      cancelled = true;
-    };
-  }, [backgroundUrl]);
+  // One image at a time: the server's picture of an Overhype meme, else the
+  // background drawn here. Cached by URL so redraws do not reload it.
+  const serverImage = useLoadedImage(serverPreview ? serverPreview.url : null);
+  const bgImage = useLoadedImage(serverPreview ? null : backgroundUrl);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -104,6 +105,13 @@ export function LivePreview({
     const rafId = requestAnimationFrame(() => {
       canvas.width = dims.w;
       canvas.height = dims.h;
+      if (serverPreview) {
+        // The server's picture, as it will be saved: nothing is drawn here.
+        ctx.fillStyle = "#111";
+        ctx.fillRect(0, 0, dims.w, dims.h);
+        if (serverImage) ctx.drawImage(serverImage, 0, 0, dims.w, dims.h);
+        return;
+      }
       // The caption is drawn only once its face has loaded, and the watermark
       // only once its own has, each independently, so the preview never shows a
       // fallback face the saved meme would not have, and a slow or failed
@@ -121,7 +129,7 @@ export function LivePreview({
         style: textOptions,
         captionFont: builderCaptionFont(textOptions),
         watermarkFont: (size) => `${watermarkFont.weight} ${size}px ${captionFontStack(watermarkFont)}`,
-        watermark: watermarkReady,
+        watermark: watermarkReady && includeWatermark,
       });
     });
     return () => cancelAnimationFrame(rafId);
@@ -140,10 +148,14 @@ export function LivePreview({
     dims.h,
     framingOffset?.x,
     framingOffset?.y,
+    includeWatermark,
+    serverPreview,
+    serverImage,
   ]);
+  const serverWords = serverPreview ? SERVER_PREVIEW_WORDS[serverPreview.status] : null;
 
   return (
-    <div className="flex justify-center overflow-hidden rounded-md border border-border bg-black">
+    <div className="relative flex justify-center overflow-hidden rounded-md border border-border bg-black">
       <canvas
         ref={canvasRef}
         className="block h-auto w-full"
@@ -151,7 +163,30 @@ export function LivePreview({
         aria-label="Meme preview"
         data-caption-font={captionFont.family}
         data-caption-font-status={fontStatus}
+        data-preview-source={serverPreview ? "server" : "local"}
+        data-preview-status={serverPreview?.status ?? "local"}
       />
+      {serverWords && (
+        <p role="status" aria-live="polite" className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-center text-xs text-white" data-testid="server-preview-status">
+          {serverWords}
+        </p>
+      )}
     </div>
   );
+}
+
+/** An image loaded once per URL, so redraws never recreate it (which would re-fire `onload` and flicker). */
+function useLoadedImage(url: string | null): HTMLImageElement | null {
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!url) { setImage(null); return; }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => { if (!cancelled) setImage(img); };
+    img.onerror = () => { if (!cancelled) setImage(null); };
+    img.src = url;
+    return () => { cancelled = true; };
+  }, [url]);
+  return image;
 }

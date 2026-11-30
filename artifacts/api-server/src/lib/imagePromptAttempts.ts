@@ -128,6 +128,10 @@ export interface BuildImagePromptAttemptArgs {
     /** The Someone Else attestation, and the friend's photo it draws from (C1, C3). */
     consent?: { wording: "person" | "pet"; at: string } | null;
     friendUpload?: string | null;
+    /** The tracked engine copy of a stored photo drawn as Someone Else (plan PLAN_OVERHYPE_WHO_2.md). */
+    referenceUrl?: string | null;
+    /** Whether the Overhype's marked copy carries "overhype.me" (Q41). */
+    watermark?: boolean | null;
   };
 }
 
@@ -277,6 +281,8 @@ export async function buildAndEnqueueImagePromptAttempt(
       memberSubject: member?.subject ?? null,
       memberConsent: member?.consent ?? null,
       memberFriendUpload: member?.friendUpload ?? null,
+      memberReferenceUrl: member?.referenceUrl ?? null,
+      memberWatermark: member?.watermark ?? null,
       memberPacing,
     })
     .returning({ id: imagePromptAttemptsTable.id });

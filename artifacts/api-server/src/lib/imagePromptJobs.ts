@@ -48,7 +48,7 @@ import { registerJobHandler, enqueueJob, terminalFailure, type JobHandler, type 
 import { assertJobOwnership, fencedTransaction, rethrowIfOwnershipLost } from "./jobFence";
 import { lockFactRow } from "./reviewLocks";
 import { drawOrCollect } from "./renderRequestRecovery";
-import { finishAndStore, recordGenerationRequest } from "./provenance/records";
+import { finishAndStore, newProvenanceId, recordGenerationRequest } from "./provenance/records";
 import { vendorContext } from "./provenance/vendorContext";
 import { attemptProvenanceContext } from "./provenance/attemptActor";
 import { attemptImageEngineId, ImageEngineRoutingError, resolveImageEngine } from "./imageEngineRouting";
@@ -84,6 +84,7 @@ import { imageJobDedupeKey } from "./imagePromptAttempts";
 import { checkMemberPictureOutput } from "./memberPictures/outputCheck";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { logger } from "./logger";
+import { storeMarkedCopy } from "./memberPictures/markedCopy";
 
 import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE } from "./imagePromptAttempts";
 export { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE };
@@ -522,15 +523,20 @@ export const imageGenerationHandler: JobHandler = {
     // stamped and hashed before it is stored (image tracing). Reference
     // pictures are fingerprinted first, outside any lock.
     const vendor = await vendorContext(falInput, vendorData);
-    const store = async () => {
-      const stamp = Date.now();
-      const finished = await finishAndStore({
+    const stamp = Date.now();
+    const subPathFor = (ext: string) => `ai-bg-v2/${attempt.factId}/${attempt.id}-${stamp}.${ext}`;
+    const storeFinished = (id?: number) => finishAndStore({
+        ...(id !== undefined ? { id } : {}),
         store: objectStorage,
-        subPathFor: (ext) => `ai-bg-v2/${attempt.factId}/${attempt.id}-${stamp}.${ext}`,
+        subPathFor,
         bytes: buf,
         kind: "ai_render",
         actor: provenance.actor,
-        stamp: true,
+        // A member's Overhype keeps the engine's bytes exactly, its own content
+        // credential intact: a spliced stamp would change them. Its record
+        // still holds their hash, and its marked copy carries the stamp (plan
+        // PLAN_OVERHYPE_WHO_2.md; Q42).
+        stamp: !memberPicture,
         stampEngine: engine.label,
         generationRequestId,
         attemptId: p.attemptId,
@@ -550,13 +556,22 @@ export const imageGenerationHandler: JobHandler = {
           ...vendor,
         },
       });
-      return finished.objectPath;
-    };
 
     if (memberPicture) {
       let storedPath: string;
+      let markedPath: string;
       try {
-        storedPath = await store();
+        // The original and the marked copy every member and public read serves
+        // (plan PLAN_OVERHYPE_WHO_2.md), side by side and before the delivery
+        // transaction opens; the copy's record names the original's id.
+        const originalId = newProvenanceId();
+        [storedPath, markedPath] = await Promise.all([
+          storeFinished(originalId).then((f) => f.objectPath),
+          storeMarkedCopy({
+            store: objectStorage, original: buf, sourceProvenanceId: originalId, originalSubPath: subPathFor,
+            watermark: attempt.memberWatermark !== false, actor: provenance.actor, attemptId: p.attemptId, factId: attempt.factId,
+          }),
+        ]);
       } catch (err) {
         return retryRender(p.attemptId, `the finished picture could not be saved (${err instanceof Error ? err.message : String(err)})`);
       }
@@ -570,7 +585,7 @@ export const imageGenerationHandler: JobHandler = {
       // returned is not delivered. It is drawn for a live fact, which no purge
       // or render delete touches, so it takes no fact lock: members drawing
       // the same fact never queue behind each other.
-      const outcome = await fencedTransaction(db, (tx) => deliverMemberPicture(p.attemptId, storedPath, tx));
+      const outcome = await fencedTransaction(db, (tx) => deliverMemberPicture(p.attemptId, storedPath, tx, markedPath));
       if (outcome === "returned") {
         logger.warn({ attemptId: p.attemptId }, "[imagePromptJobs] member picture finished after its credit was returned; not delivered");
         return terminalFailure(LATE_AFTER_RETURN_ERROR_CODE, RETURNED_MESSAGE);
@@ -599,7 +614,7 @@ export const imageGenerationHandler: JobHandler = {
       if (!still) return { gone: true as const };
       let storedPath: string;
       try {
-        storedPath = await store();
+        storedPath = (await storeFinished()).objectPath;
       } catch (err) {
         rethrowIfOwnershipLost(err);
         return { failed: `the finished picture could not be saved (${err instanceof Error ? err.message : String(err)})` };

@@ -105,17 +105,24 @@ one picture it would send; and flags any picture that is broken (David,
 ## A friend's photo
 
 The Overhype Me page asks **"Who are we Overhyping?"** — Me, or **Someone
-Else**, whose photo the member uploads with their name and pronouns (David,
-2026-11-28; plan `PLAN_OVERHYPE_WHO.md`). It is built and works before launch,
+Else**, with their name and pronouns and a photo of them: a new upload, or
+one already in the member's photos other than their profile photo (David,
+2026-11-28 and 2026-11-30; plans `PLAN_OVERHYPE_WHO.md`,
+`PLAN_OVERHYPE_WHO_2.md`). It is built and works before launch,
 and stays **switched off at launch until counsel answers**. The rules it keeps:
 
 - The uploader confirms permission each time — for a person, that they agreed
   and are 18 or older; for a pet, that its owner agreed — and warrants it in
   the Terms.
-- No face recognition or stored face templates; the friend's photo is used for
-  that Overhype only and deleted soon after (once it is ready, or 24 hours
-  after upload), and the engine's copy with it.
-- A visible "Made with AI" label on every Overhype, and a fast takedown route.
+- No face recognition or stored face templates; a new friend's photo is used
+  for that Overhype only and deleted soon after (once it is ready, or 24 hours
+  after upload), and the engine's copy with it. A stored photo the member
+  chooses stays in their photos (Q37); only the engine's copy of it is deleted,
+  once the Overhype settles.
+- "Made with AI" drawn small into the lower left of every Overhype and of every
+  meme made from one, never removable (Q39, Q40); "overhype.me" beside it,
+  which a member with `remove_watermark` may leave off (Q41). The labels beside
+  the picture stay, and so does a fast takedown route.
 - United States only at first: built with launch's geography work before the
   feature is switched on (Q35: 1).
 - Never a friend's picture in Overhype.me's own marketing.

@@ -34,11 +34,15 @@ export interface SaveMemePayload {
    * the server never downgrades an explicit private request to public.
    */
   isPublic: boolean;
+  /** "Include Overhype.me watermark" (Q41): false only when unticked by a member allowed to. */
+  watermark?: boolean;
 }
 
 export interface BuildPayloadArgs {
   state: WizardRuntimeState;
   factId: number;
+  /** The watermark choice; not part of the draft, since it is not remembered between memes. */
+  watermark?: boolean;
 }
 
 /**
@@ -62,7 +66,7 @@ export function buildSaveMemePayload(args: BuildPayloadArgs): SaveMemePayload | 
 
   const base: Pick<
     SaveMemePayload,
-    "factId" | "name" | "pronouns" | "textOptions" | "framingTransform" | "aspectRatio" | "isPublic"
+    "factId" | "name" | "pronouns" | "textOptions" | "framingTransform" | "aspectRatio" | "isPublic" | "watermark"
   > = {
     factId,
     name: state.name,
@@ -73,6 +77,7 @@ export function buildSaveMemePayload(args: BuildPayloadArgs): SaveMemePayload | 
       : null,
     aspectRatio: state.aspectRatio,
     isPublic: state.isPublic ?? true,
+    ...(args.watermark === false ? { watermark: false } : {}),
   };
 
   if (state.source.kind === "ai-picture") {

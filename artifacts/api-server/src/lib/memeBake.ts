@@ -12,7 +12,7 @@ import { liveContent } from "./contentVisibility";
 import { logger } from "./logger";
 import { errorCode } from "./mediaBackup/preserve";
 import { drawnCaption, generateMemeBuffer } from "./memeGenerator";
-import { resolveBackground, resolveStoredMemeCaption, storedMemeCaption } from "./memeComposite";
+import { isAiDrawnSource, resolveBackground, resolveStoredMemeCaption, storedMemeCaption } from "./memeComposite";
 import { ObjectStorageService } from "./objectStorage";
 import { memeKey } from "./storageKeys";
 import { backgroundPathOf, finishMeme, memeSnapshot } from "./provenance/meme";
@@ -31,6 +31,8 @@ export interface MemeRecipe {
   imageSource: StoredImageSource;
   aspectRatio: MemeAspectRatio | null;
   framingTransform: { offsetX: number; offsetY: number } | null | undefined;
+  /** Draw "overhype.me" (default true); false only from a save that checked `remove_watermark` (Q41). */
+  watermark?: boolean;
 }
 
 /** An `ai_picture` recipe's picture: the stored meme already passed its ownership check when it was saved. */
@@ -49,6 +51,7 @@ export async function renderMemeRecipe(recipe: MemeRecipe, watermarkId?: number)
     recipe.framingTransform ?? undefined,
     storedMemeCaption(recipe.fact, recipe.creator, recipe.textOptions),
     watermarkId,
+    { watermark: recipe.watermark !== false, madeWithAi: isAiDrawnSource(recipe.imageSource) },
   );
 }
 

@@ -133,7 +133,7 @@ Dynamic redirect rules (`http_request_dynamic_redirect` phase), in order:
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Cache level | aggressive (standard) | Default. API responses are `private`; meme images and OG shells are cached by the worker's cookie strip (below). |
+| Cache level | aggressive (standard) | Default. Nothing on the zone is edge-cached today: Google's front end rewrites every origin `public` to `private`, so the worker's cookie strip (below) removes the cookie but never makes a response cacheable (Issue #596; re-measured 2026-11-30). Edge caching of meme images and OG shells is Phase Two of #596. |
 | Browser cache TTL | 14400 s | Default, no dependency. |
 | Rocket Loader | off | It rewrites script tags; the web CSP would refuse it. |
 | Development mode | off | — |

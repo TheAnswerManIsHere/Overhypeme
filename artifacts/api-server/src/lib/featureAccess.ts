@@ -78,6 +78,8 @@ export const FEATURE_KEYS = [
   "fact_submit_captcha_bypass",
   "fact_submit_rate_limit_bypass",
   "ads_free",
+  // Leave "overhype.me" off a meme or an Overhype (Q41, decisions.md 2026-11-25; migration 0181).
+  "remove_watermark",
 ] as const;
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number];

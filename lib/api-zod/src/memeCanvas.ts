@@ -47,6 +47,12 @@ export const WATERMARK_FONT_ID = DEFAULT_CAPTION_FONT_ID;
 /** The text of the watermark every meme carries. */
 export const MEME_WATERMARK_TEXT = "overhype.me";
 
+/**
+ * The disclosure every AI-drawn picture carries (plan PLAN_OVERHYPE_WHO_2.md,
+ * Q39, Q40): a sparkle and these words, lower left, never removable.
+ */
+export const MADE_WITH_AI_TEXT = "Made with AI";
+
 /** One run of caption text; `isName` runs are drawn in `MEME_NAME_COLOR`. */
 export interface CaptionSegment {
   text: string;
@@ -75,6 +81,12 @@ export const DEFAULT_CAPTION_BOTTOM_Y = 88;
 
 /** The subset of the 2D canvas API the drawing uses: both browser and `@napi-rs/canvas` satisfy it. */
 export interface MemeCanvasContext {
+  beginPath(): void;
+  moveTo(x: number, y: number): void;
+  quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
+  closePath(): void;
+  fill(): void;
+  stroke(): void;
   fillStyle: unknown;
   strokeStyle: unknown;
   lineWidth: number;
@@ -114,8 +126,18 @@ export interface DrawMemeInput<Img extends { width: number; height: number }> {
    * shadow grows with everything else.
    */
   deviceScale?: number;
-  /** Draw the watermark (default true). The preview holds it back until its face has loaded. */
+  /**
+   * Draw the "overhype.me" watermark (default true). The preview holds it back
+   * until its face has loaded; the server leaves it off only for a member with
+   * `remove_watermark` who unticked it (Q41).
+   */
   watermark?: boolean;
+  /**
+   * The picture was drawn by AI (an Overhype): draw "Made with AI" lower left,
+   * whatever `watermark` says, and keep the caption and the watermark clear of
+   * it. Decided by the server from the picture's source, never by a request.
+   */
+  madeWithAi?: boolean;
 }
 
 /** Where a photo of `imageW×imageH` is drawn to cover the canvas, with the pan clamped to the photo's edges. */
@@ -269,7 +291,11 @@ export interface CaptionLayout {
  */
 export function captionLayout(
   measure: (text: string, fontSize: number) => number,
-  input: { aspectRatio: MemeCanvasAspectRatio; caption: MemeCaption; style: MemeCaptionStyle },
+  input: {
+    aspectRatio: MemeCanvasAspectRatio; caption: MemeCaption; style: MemeCaptionStyle;
+    /** Logical units at the bottom no caption may enter: "Made with AI"'s band on an AI-drawn picture. */
+    reserveBottom?: number;
+  },
 ): CaptionLayout {
   const dims = MEME_CANVAS_DIMS[input.aspectRatio];
   const { caption, style } = input;
@@ -301,7 +327,8 @@ export function captionLayout(
   };
 
   const margin = Math.round(Math.min(dims.w, dims.h) * CAPTION_EDGE_MARGIN);
-  const room = dims.h - 2 * margin;
+  const bottomMargin = Math.max(margin, Math.ceil(input.reserveBottom ?? 0));
+  const room = dims.h - margin - bottomMargin;
   // The ink a block of n lines spans, top of the first line's capitals to the foot of the last line's descenders.
   const inkHeight = (n: number, s: number) => (n - 1) * s * CAPTION_LINE_EM + s * (GLYPH_ASCENT_EM + GLYPH_DESCENT_EM) + 2 * CAPTION_INK_PAD;
   const gapAt = (s: number) => Math.round(s * CAPTION_BLOCK_GAP_EM);
@@ -324,7 +351,7 @@ export function captionLayout(
   const y = wanted.map((b) => (b.yPct / 100) * dims.h);
   const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
   const top = margin;
-  const bottom = dims.h - margin;
+  const bottom = dims.h - bottomMargin;
 
   if (wanted.length === 1) {
     // Centred when even the smallest size is too tall (unreachable for a caption the save validator accepts).
@@ -400,7 +427,15 @@ export function drawMeme<Img extends { width: number; height: number }>(
     }
     return ctx.measureText(text).width;
   };
-  const layout = captionLayout(measure, { aspectRatio: input.aspectRatio, caption: input.caption, style });
+  const aiMark = input.madeWithAi ? madeWithAiGeometry(dims, (size) => {
+    ctx.font = input.watermarkFont(size);
+    fontAt = NaN;
+    return ctx.measureText(MADE_WITH_AI_TEXT).width;
+  }) : null;
+  const layout = captionLayout(measure, {
+    aspectRatio: input.aspectRatio, caption: input.caption, style,
+    ...(aiMark ? { reserveBottom: dims.h - aiMark.box.y0 } : {}),
+  });
   const fontSize = layout.fontSize;
   ctx.font = input.captionFont(fontSize);
   ctx.strokeStyle = style.outlineColor ?? "#000000";
@@ -449,12 +484,27 @@ export function drawMeme<Img extends { width: number; height: number }>(
   }
   ctx.restore();
 
+  if (aiMark) {
+    drawMadeWithAi(ctx, aiMark, input.watermarkFont);
+    captionBoxes.push(aiMark.box);
+  }
   if (input.watermark === false) return;
-  // The watermark: small, in the default caption face, bottom right unless the
-  // caption covers that spot, in which case it moves to the nearest clear one
-  // (watermarkPlacement). Its job is to tell anyone who sees the meme posted
-  // elsewhere where it came from, so it is drawn to be read: light fill, a
-  // thin dark outline.
+  drawBrandWatermark(ctx, dims, input.watermarkFont, captionBoxes);
+}
+
+/**
+ * The watermark: small, in the default caption face, bottom right unless
+ * something it must avoid covers that spot, in which case it moves to the
+ * nearest clear one (watermarkPlacement). Its job is to tell anyone who sees
+ * the picture posted elsewhere where it came from, so it is drawn to be read:
+ * light fill, a thin dark outline.
+ */
+export function drawBrandWatermark(
+  ctx: MemeCanvasContext,
+  dims: { w: number; h: number },
+  watermarkFont: (fontSize: number) => string,
+  avoid: Box[],
+): void {
   const unit = Math.min(dims.w, dims.h) / 450;
   const size = Math.round(13 * unit);
   ctx.save();
@@ -462,13 +512,13 @@ export function drawMeme<Img extends { width: number; height: number }>(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 0;
-  ctx.font = input.watermarkFont(size);
+  ctx.font = watermarkFont(size);
   const spot = watermarkPlacement({
     canvas: dims,
     textWidth: ctx.measureText(MEME_WATERMARK_TEXT).width,
     fontSize: size,
     margin: Math.round(14 * unit),
-    avoid: captionBoxes,
+    avoid,
   });
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -479,6 +529,25 @@ export function drawMeme<Img extends { width: number; height: number }>(
   ctx.strokeText(MEME_WATERMARK_TEXT, spot.x, spot.baseline);
   ctx.fillText(MEME_WATERMARK_TEXT, spot.x, spot.baseline);
   ctx.restore();
+}
+
+/**
+ * An AI picture's own marks, drawn over it at its own size with no caption
+ * (plan PLAN_OVERHYPE_WHO_2.md): "Made with AI" lower left, always, and
+ * "overhype.me" unless `watermark` is false. The Overhype's marked copy is
+ * this over the untouched engine picture.
+ */
+export function drawPictureMarks(
+  ctx: MemeCanvasContext,
+  dims: { w: number; h: number },
+  opts: { watermark: boolean; watermarkFont: (fontSize: number) => string },
+): void {
+  const g = madeWithAiGeometry(dims, (size) => {
+    ctx.font = opts.watermarkFont(size);
+    return ctx.measureText(MADE_WITH_AI_TEXT).width;
+  });
+  drawMadeWithAi(ctx, g, opts.watermarkFont);
+  if (opts.watermark) drawBrandWatermark(ctx, dims, opts.watermarkFont, [g.box]);
 }
 
 /** A rectangle in logical canvas units. */
@@ -536,4 +605,71 @@ export function watermarkPlacement(args: {
     }
   }
   return { x: rightX, baseline: bottom, box: boxAt(rightX, bottom) };
+}
+
+/** Where "Made with AI" sits on a canvas: lower left, at about three quarters of the watermark's size. */
+export interface MadeWithAiGeometry {
+  fontSize: number;
+  /** The sparkle's centre and radius. */
+  sparkle: { cx: number; cy: number; r: number };
+  textX: number;
+  baseline: number;
+  /** Its footprint, with a gap all round: nothing else is drawn inside it. */
+  box: Box;
+}
+
+export function madeWithAiGeometry(
+  canvas: { w: number; h: number },
+  measureAt: (fontSize: number) => number,
+): MadeWithAiGeometry {
+  const unit = Math.min(canvas.w, canvas.h) / 450;
+  const fontSize = Math.max(10, Math.round(10 * unit));
+  const margin = Math.round(14 * unit);
+  const r = fontSize * 0.42;
+  const baseline = canvas.h - margin;
+  const cy = baseline - fontSize * 0.33;
+  const cx = margin + r;
+  const textX = margin + 2 * r + Math.round(fontSize * 0.3);
+  const textWidth = measureAt(fontSize);
+  const gap = Math.round(fontSize / 3);
+  return {
+    fontSize, sparkle: { cx, cy, r }, textX, baseline,
+    box: {
+      x0: margin - gap, x1: textX + textWidth + gap,
+      y0: Math.min(cy - r, baseline - fontSize * GLYPH_ASCENT_EM) - gap, y1: baseline + fontSize * GLYPH_DESCENT_EM + gap,
+    },
+  };
+}
+
+/** Draws "Made with AI" where `madeWithAiGeometry` put it: the watermark's light fill and thin dark outline. */
+export function drawMadeWithAi(
+  ctx: MemeCanvasContext,
+  g: MadeWithAiGeometry,
+  font: (fontSize: number) => string,
+): void {
+  ctx.save();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2, Math.round(g.fontSize / 8));
+  ctx.strokeStyle = "rgba(0,0,0,0.55)";
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  const { cx, cy, r } = g.sparkle;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx, cy, cx + r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+  ctx.quadraticCurveTo(cx, cy, cx - r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.font = font(g.fontSize);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.strokeText(MADE_WITH_AI_TEXT, g.textX, g.baseline);
+  ctx.fillText(MADE_WITH_AI_TEXT, g.textX, g.baseline);
+  ctx.restore();
 }

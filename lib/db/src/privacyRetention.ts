@@ -148,6 +148,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["upload_image_metadata", "fal-friend-reference", "media-backup"],
   },
   {
+    information: "A photo of someone else you choose from your photos for an Overhype",
+    howLong: "Stays in your photos until you delete it, like any of your photos. The copy given to fal.ai for drawing is deleted once the Overhype is ready or has failed, and expires after 3 days in any case",
+    covers: ["upload_image_metadata", "image_prompt_attempts", "fal-friend-reference"],
+  },
+  {
     information: "Your photos, memes and pictures when your account is deleted",
     howLong: "Removed when the deletion takes effect, then kept in our backups about 7 more days, under the same backup rule",
     covers: ["memes", "upload_image_metadata", "user_ai_images", "media-backup"],

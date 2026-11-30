@@ -144,6 +144,8 @@ describe("GET /og/m/:slug — live meme", () => {
     assert.equal(res.status, 200);
     assert.match(res.headers["content-type"] ?? "", /text\/html/);
     assert.match(res.headers["cache-control"] ?? "", /max-age=3600/);
+    // The public intent survives Google's front end in its own header (Issue #596).
+    assert.equal(res.headers["x-origin-cache-control"], "public, max-age=3600, s-maxage=3600");
     assert.match(res.text, /<meta property="og:type" content="website"/);
     assert.match(res.text, /<meta property="og:site_name" content="overhype\.me"/);
     assert.match(res.text, /<meta name="twitter:card" content="summary_large_image"/);

@@ -25,6 +25,8 @@ import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
 import { useCaptionFont } from "@/lib/captionFontLoader";
 import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
+import { useServerPreview } from "../../hooks/useServerPreview";
+import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 
 interface Props {
   factId: string;
@@ -72,6 +74,11 @@ export function Step2Image({
   const tier = viewerContext.tier;
   // Told, not derived — the same answer createMemeRecord will apply.
   const canSetPrivate = viewerContext.entitlements?.["meme_private_visibility"]?.allowed === true;
+  const canRemoveWatermark = viewerContext.entitlements?.["remove_watermark"]?.allowed === true;
+  // "Include Overhype.me watermark" (Q41): ticked every time a meme is started, never remembered.
+  const [includeWatermark, setIncludeWatermark] = useState(true);
+  // What is drawn: an account that may not remove it always gets it.
+  const watermark = includeWatermark || !canRemoveWatermark;
 
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeContext, setUpgradeContext] = useState<UpgradeModalContext>("private-meme");
@@ -219,6 +226,7 @@ export function Step2Image({
           isPublic,
         } as WizardRuntimeState,
         factId: Number(factId),
+        watermark,
       });
       if (!payload) {
         setSaving(false);
@@ -266,6 +274,23 @@ export function Step2Image({
   // The controls and the commit action are the same in both layouts; only
   // where they sit changes (Issue #850). Step2Image stays mounted across a
   // layout switch, so every choice held here carries over.
+  // A meme on an Overhype is previewed by the server, so the clean Overhype
+  // never reaches the browser (plan PLAN_OVERHYPE_WHO_2.md).
+  const serverPreviewBody = useMemo(() => {
+    if (!aiPicture) return null;
+    return buildSaveMemePayload({
+      state: { ...state, source: { kind: "ai-picture", ...aiPicture }, aspectRatio, framingOffset, name, pronouns, textOptions: memeTextOptions, isPublic } as WizardRuntimeState,
+      factId: Number(factId),
+      watermark,
+    });
+  }, [aiPicture, state, aspectRatio, framingOffset, name, pronouns, memeTextOptions, isPublic, factId, watermark]);
+  const previewBody = useMemo(() => {
+    if (!serverPreviewBody) return null;
+    const { isPublic: _p, ...render } = serverPreviewBody;
+    return { ...render, name: render.name || "Friend", pronouns: render.pronouns || "they/them" } as Record<string, unknown>;
+  }, [serverPreviewBody]);
+  const serverPreview = useServerPreview(previewBody);
+
   const preview = (
     <LockedPreview
       factText={factText}
@@ -277,6 +302,8 @@ export function Step2Image({
       framingOffset={framingOffset}
       onFramingChange={setFramingOffset}
       fill={wide}
+      includeWatermark={watermark}
+      serverPreview={aiPicture ? serverPreview : null}
     />
   );
 
@@ -332,6 +359,7 @@ export function Step2Image({
         textOptions={textOptions}
         onTextOptionsChange={setTextOptions}
         captionLayout={captionLayout}
+        aspectRatio={aspectRatio}
       />
 
       <AdvancedOptionsSheet value={textOptions} onChange={setTextOptions} />
@@ -363,15 +391,18 @@ export function Step2Image({
         // Unregistered viewers can't save at all (the CTA routes them to
         // signup), so the visibility choice would be premature noise.
         tier === "unregistered" ? undefined : (
-          <VisibilityToggle
-            isPublic={isPublic}
-            onChange={setIsPublic}
-            canSetPrivate={canSetPrivate}
-            onRequestUpgrade={() => {
-              setUpgradeContext("private-meme");
-              setUpgradeOpen(true);
-            }}
-          />
+          <div className="space-y-2">
+            <VisibilityToggle
+              isPublic={isPublic}
+              onChange={setIsPublic}
+              canSetPrivate={canSetPrivate}
+              onRequestUpgrade={() => {
+                setUpgradeContext("private-meme");
+                setUpgradeOpen(true);
+              }}
+            />
+            <WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} />
+          </div>
         )
       }
     />
