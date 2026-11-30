@@ -80,8 +80,14 @@ async function stored(key: string): Promise<Buffer | null> {
   return (await f.download())[0];
 }
 
+/** The storage this file's tests read, set where its tests run: another file in the shard may change these after this one loads. */
+const STORAGE_ENV = { STORAGE_BACKEND: "local-double", STORAGE_DOUBLE_DIR: ROOT, PRIVATE_OBJECT_DIR: `/${LIVE}/private` } as const;
+let priorStorageEnv: Record<string, string | undefined> = {};
+
 describe("preparing production's reset", () => {
   before(async () => {
+    priorStorageEnv = Object.fromEntries(Object.keys(STORAGE_ENV).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, STORAGE_ENV);
     control = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), "production-reset-test-"));
     try {
@@ -105,6 +111,9 @@ describe("preparing production's reset", () => {
   });
 
   after(async () => {
+    for (const [k, v] of Object.entries(priorStorageEnv)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
     if (creatable) {
       const { rows } = await control.query<{ d: string }>(
         "SELECT datname AS d FROM pg_database WHERE datname = ANY($1)",
