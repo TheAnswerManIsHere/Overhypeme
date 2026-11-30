@@ -26,7 +26,7 @@
  */
 import { eq } from "drizzle-orm";
 import type { Response } from "express";
-import { factsTable, pendingReviewsTable } from "@workspace/db";
+import { db, factsTable, pendingReviewsTable } from "@workspace/db";
 import { REVIEW_MOVED_CODE, type ReviewWorkflowStage } from "@workspace/api-zod";
 import type { Executor } from "./visualConceptOwner";
 
@@ -84,4 +84,27 @@ export function sendIfReviewMoved(err: unknown, res: Response): boolean {
   if (!(err instanceof ReviewMovedError)) return false;
   res.status(409).json(reviewMovedBody(err));
   return true;
+}
+
+/**
+ * Before a route refuses on reads it took without the review's lock, confirm
+ * under the lock that the review is still where the route acts. A transition
+ * that committed after those reads can be what made them fail — a Reject
+ * purges the staging fact and its gags (D7) — and then the truthful answer is
+ * that the review moved, not that something is missing (Issue #1106).
+ * Sends REVIEW_MOVED and returns true when it moved; false otherwise, and the
+ * caller sends its own refusal.
+ */
+export async function sendIfMovedSinceRead(
+  res: Response,
+  reviewId: number,
+  allowed: (stage: ReviewWorkflowStage, status: string) => boolean,
+): Promise<boolean> {
+  try {
+    await db.transaction(async (tx) => { await lockReviewAt(tx, reviewId, allowed); });
+    return false;
+  } catch (err) {
+    if (sendIfReviewMoved(err, res)) return true;
+    throw err;
+  }
 }

@@ -24,6 +24,7 @@ import { db, factGagsTable } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { factGagExamplesTable } from "@workspace/db";
 import { giveExampleSet } from "./helpers/gagExampleSets.js";
+import { rejectWhileRequestWaitsOn } from "./helpers/rejectMidRequest.js";
 import {
   usersTable,
   factsTable,
@@ -1050,6 +1051,25 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
       outcomes.set(approve.status === 200 ? "approved" : "rejected", (outcomes.get(approve.status === 200 ? "approved" : "rejected") ?? 0) + 1);
     }
     assert.ok(outcomes.size >= 1);
+  });
+
+  // Issue #1106: the race above, pinned at its narrowest point. Approve reads
+  // the review (still at Test Renders), and a Reject commits — the review
+  // moves and its staging fact is purged (D7) — before Approve reads that
+  // fact. The answer must be the truth, "the review moved", never "staging
+  // fact missing" (the interleaving is made certain by the helper).
+  it("a Reject that commits between Approve's first two reads is still answered REVIEW_MOVED (the lock rule, Issue #1106)", async () => {
+    const adminId = await createTestUser({ isAdmin: true });
+    const sid = await bearerForUser(adminId, { isAdmin: true });
+    const { reviewId, stagingFactId } = await seedProductionReview();
+
+    const res = await rejectWhileRequestWaitsOn({
+      table: factsTable, reviewId, stagingFactId,
+      fire: () => request(makeApp()).post(`/admin/reviews/${reviewId}/approve-for-production`).set("authorization", `Bearer ${sid}`).send({}),
+    });
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal(res.body.code, "REVIEW_MOVED", JSON.stringify(res.body));
+    assert.equal(res.body.workflowStage, "rejected");
   });
 
   it("refuses a review still at Reading with 409 REVIEW_MOVED and leaves its staging fact inactive", async () => {
