@@ -162,6 +162,15 @@ export function coverPlacement(
   return { x: (canvasW - w) / 2 + ox, y: (canvasH - h) / 2 + oy, w, h, ratio };
 }
 
+/**
+ * The caption font sizes a member can choose, in logical units: the builder's
+ * Font size slider runs from the min to the max (David, 2026-11-25), and the
+ * save and render endpoints accept every size up to the max (Issue #1387: the
+ * slider offered up to 120 while the save refused anything over 100).
+ */
+export const CAPTION_FONT_SIZE_SLIDER_MIN = 32;
+export const CAPTION_FONT_SIZE_MAX = 120;
+
 /** The caption's font size in logical units: the recipe's, or 7% of the canvas height. */
 export function captionFontSize(style: MemeCaptionStyle, aspectRatio: MemeCanvasAspectRatio): number {
   return style.fontSize ?? Math.floor(MEME_CANVAS_DIMS[aspectRatio].h * 0.07);
