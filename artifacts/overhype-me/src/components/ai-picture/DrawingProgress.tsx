@@ -82,7 +82,6 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
   // belong to this picture: the timer dies with this screen.
   const revealMs = reduced ? 0 : REVEAL_MS;
   const afterReveal = done ? sinceDone * 1000 - revealMs : -1;
-  const secondsLeft = Math.max(1, CONTINUE_SECONDS - Math.floor(afterReveal / 1000));
   useEffect(() => {
     if (!done || !onContinue) return;
     const t = setTimeout(onContinue, revealMs + CONTINUE_SECONDS * 1000);
@@ -110,7 +109,7 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
       {onContinue && afterReveal >= 0 && (
         <button type="button" onClick={onContinue} data-testid="ai-picture-continue"
           className="w-full rounded-md bg-primary px-4 py-3 font-display text-lg uppercase tracking-wide text-primary-foreground">
-          Continue ({secondsLeft})
+          Continue ({Math.max(1, CONTINUE_SECONDS - Math.floor(afterReveal / 1000))})
         </button>
       )}
       <ol className="flex justify-between text-sm" data-testid="ai-picture-drawing-stages">
