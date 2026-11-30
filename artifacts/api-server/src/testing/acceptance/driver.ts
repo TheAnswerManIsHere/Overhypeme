@@ -37,7 +37,7 @@
  * are removed with it (David, 2026-10-17, `docs/ai-context/decisions.md`,
  * *Verification work tied to the legacy meme studio is killed*).
  */
-import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../../lib/photoConfirmation";
+import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../../lib/photoConfirmationWording";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
