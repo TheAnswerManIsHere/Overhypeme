@@ -7,36 +7,79 @@
  * kind and its render of the current content per kind. Read-only; every
  * write is in gagStore.ts.
  */
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   factsTable,
   imagePromptAttemptsTable,
   type FactGag,
 } from "@workspace/db";
-import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, mapKinds, type FactGagsView, type GagExample, type GagPictureRoles, type GagView, type PerKind } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, mapKinds, type FactGagsView, type GagExample, type GagExampleOutOfDate, type GagPictureRoles, type GagView, type PerKind } from "@workspace/api-zod";
 import { buildGagWorkingCards, gagRenderImageUrl } from "../reviewRenderScenarios";
+import { draftHoldsCurrentPick, drawnEngine, renderEngineIsCurrent, renderIsCurrent, renderPromptIsCurrent } from "../factAttention";
+import { engineById } from "../engineInterpreter";
 import { loadGags, normaliseGagContent, openReviewForFact } from "./resolver";
 import { fillState, isUntouchedPrefill } from "./prefill";
 import { examplesFor, isGrandfathered, loadExamples, type GagExamples } from "./examples";
 import { checkGoLive, describeGoLive } from "./goLive";
 import { descriptionsForEditor } from "./descriptions";
 
-async function examples(ids: number[], gagIdOf: Map<number, number>): Promise<Map<number, GagExample>> {
+/** A live example's gag and kind: what the per-picture out-of-date line is read for. */
+type LiveOf = Map<number, { gagId: number; kind: string }>;
+
+/**
+ * Each example's picture, and for a live one, why it is out of date (Issue
+ * #1368; a live example exists only on an approved fact, the badge's scope:
+ * the database refuses published gag content on any other): the two halves of the badge's own check
+ * (`renderIsCurrent`) and its replacement rule (`draftHoldsCurrentPick`), read
+ * in SQL, so the line and "Example stale" cannot disagree.
+ */
+async function examples(ids: number[], gagIdOf: Map<number, number>, liveOf: LiveOf): Promise<Map<number, GagExample>> {
   const out = new Map<number, GagExample>();
   if (ids.length === 0) return out;
-  const rows = await db
-    .select({ id: imagePromptAttemptsTable.id, renderJobId: imagePromptAttemptsTable.renderJobId, path: imagePromptAttemptsTable.generatedImageObjectPath })
-    .from(imagePromptAttemptsTable)
-    .where(inArray(imagePromptAttemptsTable.id, ids));
+  const [rows, stale] = await Promise.all([
+    db
+      .select({ id: imagePromptAttemptsTable.id, renderJobId: imagePromptAttemptsTable.renderJobId, path: imagePromptAttemptsTable.generatedImageObjectPath })
+      .from(imagePromptAttemptsTable)
+      .where(inArray(imagePromptAttemptsTable.id, ids)),
+    outOfDateOf(liveOf),
+  ]);
   for (const r of rows) {
     const gagId = gagIdOf.get(r.id);
     out.set(r.id, {
       attemptId: r.id,
       imageUrl: r.renderJobId && r.path && gagId != null ? gagRenderImageUrl(gagId, r.renderJobId) : null,
+      outOfDate: stale.get(r.id) ?? null,
     });
   }
   return out;
+}
+
+/** The out-of-date reasons of each live example that is not current, keyed by attempt id. */
+async function outOfDateOf(liveOf: LiveOf): Promise<Map<number, GagExampleOutOfDate>> {
+  const out = new Map<number, GagExampleOutOfDate>();
+  if (liveOf.size === 0) return out;
+  const values = sql.join([...liveOf].map(([attemptId, { gagId, kind }]) => sql`(${attemptId}::int, ${gagId}::int, ${kind}::text)`), sql`, `);
+  const res = await db.execute<{ id: number; engine_ok: boolean; prompt_ok: boolean; engine_id: string; replaced: boolean }>(sql`
+    SELECT a.id, ${renderEngineIsCurrent} AS engine_ok, ${renderPromptIsCurrent} AS prompt_ok, ${drawnEngine} AS engine_id,
+      ${draftHoldsCurrentPick(sql`v.gag_id`, sql`v.kind`)} AS replaced
+    FROM (VALUES ${values}) AS v(attempt_id, gag_id, kind)
+    JOIN image_prompt_attempts a ON a.id = v.attempt_id
+    WHERE NOT ${renderIsCurrent}`);
+  for (const r of res.rows) {
+    out.set(Number(r.id), {
+      olderEngine: r.engine_ok ? null : engineDisplayName(r.engine_id),
+      olderPrompt: !r.prompt_ok,
+      replacementApproved: r.replaced === true,
+    });
+  }
+  return out;
+}
+
+/** An engine's name as a person reads it: its catalogue label without the trailing mode note ("Nano Banana 2 (edit / image-to-image)" → "Nano Banana 2"); an id the catalogue lacks reads as itself. */
+function engineDisplayName(engineId: string): string {
+  const label = engineById(engineId)?.label;
+  return label ? label.replace(/\s*\([^)]*\)\s*$/, "") : engineId;
 }
 
 let fillStateReader: typeof fillState = fillState;
@@ -63,15 +106,20 @@ export async function buildFactGagsView(factId: number): Promise<FactGagsView | 
   const byGag = await loadExamples(gags.map((g) => g.id));
   const exampleIds: number[] = [];
   const gagIdOf = new Map<number, number>();
+  const liveOf: LiveOf = new Map();
   for (const [gagId, set] of byGag) {
     for (const stage of ["approved", "pending"] as const) {
       for (const kind of GAG_EXAMPLE_KINDS) {
         const row = set[stage][kind];
-        if (row) { exampleIds.push(row.attemptId); gagIdOf.set(row.attemptId, gagId); }
+        if (row) {
+          exampleIds.push(row.attemptId);
+          gagIdOf.set(row.attemptId, gagId);
+          if (stage === "approved") liveOf.set(row.attemptId, { gagId, kind });
+        }
       }
     }
   }
-  const ex = await examples(exampleIds, gagIdOf);
+  const ex = await examples(exampleIds, gagIdOf, liveOf);
   const defaultId = fact.isActive ? gags.find((g) => g.approvedContent != null)?.id ?? null : null;
 
   // Each gag's render tiles are independent reads: the view is polled while
@@ -93,8 +141,12 @@ export async function buildFactGagsView(factId: number): Promise<FactGagsView | 
   };
 }
 
-function perKind(set: GagExamples["approved"], ex: Map<number, GagExample>): PerKind<GagExample | null> {
-  return mapKinds((k) => (set[k] ? ex.get(set[k]!.attemptId) ?? null : null));
+/** Each kind's example; a draft-stage one never carries the live example's out-of-date line, even when it is the same render. */
+function perKind(set: GagExamples["approved"], ex: Map<number, GagExample>, stage: "approved" | "pending"): PerKind<GagExample | null> {
+  return mapKinds((k) => {
+    const e = set[k] ? ex.get(set[k]!.attemptId) ?? null : null;
+    return e && stage === "pending" ? { ...e, outOfDate: null } : e;
+  });
 }
 
 async function viewOf(
@@ -115,11 +167,11 @@ async function viewOf(
     availableToUsers: factActive && approved,
     isDefault: g.id === defaultId,
     approvedContent: normaliseGagContent(g.approvedContent),
-    approvedExamples: perKind(set.approved, ex),
+    approvedExamples: perKind(set.approved, ex, "approved"),
     grandfathered: approved && isGrandfathered(g),
     approvedAt: g.approvedAt?.toISOString() ?? null,
     pendingContent: normaliseGagContent(g.pendingContent),
-    pendingExamples: perKind(set.pending, ex),
+    pendingExamples: perKind(set.pending, ex, "pending"),
     draftRemoved: g.draftRemoved,
     prefilledUntouched: isUntouchedPrefill(g),
     roles,
@@ -134,8 +186,8 @@ async function viewOf(
  */
 async function rolesView(gagId: number, set: GagExamples, ex: Map<number, GagExample>): Promise<PerKind<GagPictureRoles>> {
   const working = await buildGagWorkingCards(gagId);
-  const live = perKind(set.approved, ex);
-  const pending = perKind(set.pending, ex);
+  const live = perKind(set.approved, ex, "approved");
+  const pending = perKind(set.pending, ex, "pending");
   return mapKinds((k) => ({
     live: live[k],
     approvedNext: pending[k] && pending[k]!.attemptId !== live[k]?.attemptId ? pending[k] : null,

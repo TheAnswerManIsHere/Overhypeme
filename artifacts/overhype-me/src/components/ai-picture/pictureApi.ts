@@ -51,7 +51,25 @@ export interface MemberPictureState {
   gagId?: number | null;
   /** Who it draws, in full; null on a picture made before it was recorded. */
   subject?: { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null } | null;
+  /**
+   * The drawing screen's show (plan PLAN_DRAWING_SHOW.md). Absent only on a
+   * state from an older server, which the screen treats as unmeasured, the
+   * server's time as the device's, an older picture and a human figure.
+   */
+  /** Its engine's typical time when it was asked for, stored then; null when not yet measured. */
+  pacing?: MemberPacing | null;
+  /** The server's time at this read: elapsed time is counted on it, never the device's clock. */
+  serverNow?: string;
+  /** Its zero-based place among the member's pictures since the show began; null for an older picture. */
+  showOrdinal?: number | null;
+  /** The member's own shuffle of the show's decks. */
+  showSeed?: number;
+  /** What its animation forms. */
+  figure?: "human" | "pet";
 }
+
+/** A picture's stored pacing: its engine's median and 90th-percentile wait, in milliseconds. */
+export interface MemberPacing { medianMs: number; p90Ms: number }
 
 /** A picture still on its way: queued or drawing. */
 export function isInFlight(p: Pick<MemberPictureState, "status">): boolean {

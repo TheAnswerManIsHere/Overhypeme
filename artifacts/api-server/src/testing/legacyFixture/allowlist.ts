@@ -311,11 +311,13 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     memberSubject: "drop",
     memberConsent: "drop",
     memberFriendUpload: "drop",
-    // 0180: a stored photo's tracked engine copy and the watermark choice; the fixture predates them.
+    // 0181: a stored photo's tracked engine copy and the watermark choice; the fixture predates them.
     memberReferenceUrl: "drop",
     memberReferenceCleanedAt: "drop",
     memberReferenceCleanupError: "drop",
     memberWatermark: "drop",
+    memberDeliveredAt: "drop",
+    memberPacing: "drop",
     renderJobId: "synthetic:opaque-id",
     generationMode: "keep",
     subjectRenderMode: "keep",

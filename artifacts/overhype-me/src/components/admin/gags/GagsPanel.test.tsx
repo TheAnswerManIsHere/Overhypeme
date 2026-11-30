@@ -30,7 +30,7 @@ import { approvalWords, costWords } from "./RenderHistory";
 const scene = (text: string): VisualPromptStrategyOverride => ({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: text });
 const NONE = { male: null, female: null, pet: null };
 const NO_ROLES = { live: null, approvedNext: null, working: null };
-const ex = (attemptId: number): GagExample => ({ attemptId, imageUrl: `/api/admin/gags/1/renders/${attemptId}/image` });
+const ex = (attemptId: number): GagExample => ({ attemptId, imageUrl: `/api/admin/gags/1/renders/${attemptId}/image`, outOfDate: null });
 function card(key: RenderScenarioCard["key"], over: Partial<RenderScenarioCard> = {}): RenderScenarioCard {
   return {
     key, label: key, purpose: "", referenceIdentityType: null, required: true,
@@ -286,6 +286,39 @@ describe("GagsPanel", () => {
     stubFetch(view([gag({ id: 1, slot: 1, approvedExamples: { male: ex(1), female: null, pet: null } })]));
     render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
     expect((await screen.findByTestId("gag-example-words")).textContent).toBe("Male approved.");
+  });
+
+  it("says under each out-of-date live example why, and nothing under a current one or a draft pick (Issue #1368)", async () => {
+    const stale = (attemptId: number, o: GagExample["outOfDate"]): GagExample => ({ ...ex(attemptId), outOfDate: o });
+    stubFetch(view([
+      gag({
+        id: 1, slot: 1,
+        approvedExamples: {
+          male: stale(1, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false }),
+          female: stale(2, { olderEngine: null, olderPrompt: true, replacementApproved: false }),
+          pet: ex(3),
+        },
+      }),
+      gag({
+        id: 2, slot: 2, state: "approved_with_change", pendingContent: scene("{NAME} lifts the moon."),
+        approvedExamples: {
+          male: stale(4, { olderEngine: "Nano Banana 2", olderPrompt: true, replacementApproved: false }),
+          female: stale(5, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: true }),
+          pet: null,
+        },
+        // A draft pick carries no line, even if the server were to send one.
+        pendingExamples: { male: ex(4), female: stale(6, { olderEngine: "Nano Banana 2", olderPrompt: false, replacementApproved: false }), pet: null },
+      }),
+    ]));
+    render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
+    await screen.findAllByTestId("gag-example");
+    const lines = screen.getAllByTestId("gag-example-out-of-date").map((l) => l.textContent);
+    expect(lines).toEqual([
+      "Drawn by an older engine (Nano Banana 2). Draw it again on Renders to replace it.",
+      "Drawn from an older prompt format. Draw it again on Renders to replace it.",
+      "Drawn by an older engine (Nano Banana 2) from an older prompt format. Draw it again on Renders to replace it.",
+      "Drawn by an older engine (Nano Banana 2). Its approved replacement goes live at Publish changes.",
+    ]);
   });
 
   it("says which examples are approved, and offers no \"Render female and pet\" once both are drawn", async () => {

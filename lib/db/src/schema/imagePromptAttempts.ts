@@ -67,7 +67,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   memberConsent: jsonb("member_consent").$type<{ wording: "person" | "pet"; at: string }>(),
   /** The friend's photo (`upload_image_metadata.object_path`, purpose 'friend') this attempt draws from. */
   memberFriendUpload: text("member_friend_upload"),
-  /** The tracked engine copy of a stored photo drawn as Someone Else (migration 0180, plan PLAN_OVERHYPE_WHO_2.md). */
+  /** The tracked engine copy of a stored photo drawn as Someone Else (migration 0181, plan PLAN_OVERHYPE_WHO_2.md). */
   memberReferenceUrl: text("member_reference_url"),
   memberReferenceCleanedAt: timestamp("member_reference_cleaned_at", { withTimezone: true }),
   memberReferenceCleanupError: text("member_reference_cleanup_error"),
@@ -175,6 +175,23 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    * its renders, its gags discarded (PLAN_FACT_LIFECYCLE_REBUILD.md 1D).
    */
   gagId: bigint("gag_id", { mode: "number" }),
+  /**
+   * When a member's picture was delivered (migration 0180, plan
+   * PLAN_DRAWING_SHOW.md): written once in the delivery transaction, never
+   * moved. With `created_at` it is one timing sample for the engine the picture
+   * was routed to. NULL on every other attempt, on undelivered ones, and on
+   * pictures delivered before 0180. Never read from `updated_at`, which any
+   * later write moves.
+   */
+  memberDeliveredAt: timestamp("member_delivered_at", { withTimezone: true }),
+  /**
+   * The typical time chosen for a member's picture when it was created
+   * (migration 0180): the median and 90th percentile of its routed engine's
+   * recent samples, in milliseconds. Written in the insert, never rewritten, so
+   * the drawing screen's pacing cannot change under a picture in flight. NULL
+   * when the engine had fewer than 10 samples, and on pictures made before 0180.
+   */
+  memberPacing: jsonb("member_pacing").$type<MemberPacing>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -201,6 +218,9 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
  * `switched`: the attempt now draws on the fallback engine. No state returns
  * to the routed engine.
  */
+/** A member picture's stored pacing (migration 0180): its routed engine's median and 90th-percentile wait, in milliseconds. */
+export interface MemberPacing { medianMs: number; p90Ms: number }
+
 export interface EngineFallbackRecord {
   state: "preparing" | "switched";
   routedEngineId: string;

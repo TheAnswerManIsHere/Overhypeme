@@ -95,7 +95,7 @@ export const PROVENANCE_KINDS = [
   "meme_live",
   "preview",
   "download",
-  // An Overhype's marked copy: its engine picture with "Made with AI" and the watermark drawn in (migration 0180).
+  // An Overhype's marked copy: its engine picture with "Made with AI" and the watermark drawn in (migration 0181).
   "ai_marked",
 ] as const;
 export type ProvenanceKind = (typeof PROVENANCE_KINDS)[number];

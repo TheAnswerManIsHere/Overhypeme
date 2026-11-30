@@ -26,7 +26,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Save, Send, Trash2, Undo2, X } from "lucide-react";
-import { HUMOR_NOTE_MAX_CHARS, KIND_LABEL, joinWithAnd, type FactGagsView } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, HUMOR_NOTE_MAX_CHARS, KIND_LABEL, joinWithAnd, type FactGagsView } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { ReadingResearch } from "@/components/admin/ReadingStep";
 import { FactTaxonomyPanel } from "@/components/admin/FactTaxonomyPanel";
@@ -546,9 +546,16 @@ export function FactSheet({
   const [unsavedGags, setUnsavedGags] = useState<string[]>([]);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
+  // Only the latest load may land: two quick approvals each reload the sheet,
+  // and the earlier answer arriving last would put back a badge the later one
+  // cleared (Issue #1368, Astra C2).
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     setError("");
-    loadFactSheet(factId).then(setFact).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the fact."));
+    loadFactSheet(factId)
+      .then((f) => { if (seq === loadSeq.current) setFact(f); })
+      .catch((err: unknown) => { if (seq === loadSeq.current) setError(err instanceof Error ? err.message : "Could not load the fact."); });
   }, [factId]);
   useEffect(() => { setFact(null); load(); }, [load]);
 
@@ -591,15 +598,35 @@ export function FactSheet({
   // gag saved, added, removed or re-pictured reaches it without a refetch on
   // every close (PR #1227 round 1, Codex 4685554377). The baseline is the
   // sheet's first load, which is what the list row was drawn from.
+  //
+  // "Example stale" moves when a gag's official pictures do (an approval, a
+  // publish, a removal), whether or not "Unpublished changes" flips: the sheet
+  // then re-reads its own attention too, so the badge and the Gags view's
+  // out-of-date line never disagree on screen (Issue #1368, Astra C1). Draw
+  // progress leaves the picks alone, so it reloads nothing. The picks'
+  // baseline is the first view the sheet is given after a load or an action.
+  // One effect, so a change that moves both tells the list once.
   const reportedUnpublished = useRef<boolean | null>(null);
+  const reportedPicks = useRef<string | null>(null);
   useEffect(() => {
     if (!fact) return;
+    let tell = false;
     if (reportedUnpublished.current == null) { reportedUnpublished.current = fact.hasUnpublishedChanges; }
     if (unpublished !== reportedUnpublished.current) {
       reportedUnpublished.current = unpublished;
-      onChanged();
+      tell = true;
     }
-  }, [fact, unpublished, onChanged]);
+    if (gagView) {
+      const picks = officialPicksKey(gagView);
+      if (reportedPicks.current == null) reportedPicks.current = picks;
+      else if (picks !== reportedPicks.current) {
+        reportedPicks.current = picks;
+        load();
+        tell = true;
+      }
+    }
+    if (tell) onChanged();
+  }, [fact, unpublished, gagView, load, onChanged]);
   const draftReady = gagView?.draftReady ?? null;
   const publishBlocked = unsavedGags.length > 0
     ? `Save or undo ${joinWithAnd(unsavedGags)} first.`
@@ -627,6 +654,8 @@ export function FactSheet({
         setFact((f) => (f ? { ...f, hasUnpublishedChanges: false } : f));
       }
       setGagView(null);
+      // The action reloads the sheet itself; the next view is the new baseline.
+      reportedPicks.current = null;
       setGagsReload((k) => k + 1);
       setHistoryKey((k) => k + 1);
       onChanged();
@@ -849,4 +878,9 @@ export function FactSheet({
       </div>
     </div>
   );
+}
+
+/** Every gag's official pictures, per kind: its live example and the pick approved for the next publish. */
+function officialPicksKey(view: FactGagsView): string {
+  return view.gags.map((g) => `${g.id}:${GAG_EXAMPLE_KINDS.map((k) => `${g.roles[k].live?.attemptId ?? "-"}/${g.roles[k].approvedNext?.attemptId ?? "-"}`).join(",")}`).join("|");
 }

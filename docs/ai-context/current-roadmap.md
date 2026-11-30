@@ -218,8 +218,9 @@ KITT work a launch phase needs and a second app would need identically;
   for the guard-scoping call that closed the loop, and
   [`known-failure-patterns.md`](./known-failure-patterns.md#a-guards-population-safety-lock-protects-the-count-but-not-the-decision-to-check-it-at-all)
   for the admin-lockout TOCTOU shape that recurred twice within the PR.
-  **Plan 1b (write-side enforcement of the grid, #422) is next** — this
-  plan's migration must run before it, and did.
+  Plan 1b (write-side enforcement of the grid, #422) was never built and is
+  retired (2026-11-30): Launch Phase 13 moves the grid into code. Workstream
+  #405 is closed; its UAT script's remaining steps are parked under #562.
 - **Overhype.me Manual — one-time chapter backfill, closed out 2026-08-09.**
   David approved the plan 2026-07-30; the pass brought the manual from 3
   written chapters (moderation, taxonomy/enrichment, background work) to the
