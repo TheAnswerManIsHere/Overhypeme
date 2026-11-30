@@ -515,7 +515,9 @@ export function normalizePronounTokenCase(template: string): string {
  * post-processing, so the two paths can never drift): collapse
  * {NAME}-subject pairs, expand subject-pronoun contractions, auto-conjugate
  * missed person-subject verbs, collapse identical conjugation branches, then
- * capitalize sentence-initial pronoun tokens. Excludes `stripUnknownTokens` — hallucinated-token cleanup is model-specific
+ * give each pronoun token the case its place in the sentence asks for
+ * (`normalizePronounTokenCase`: lower-case mid-sentence, capitalized at a
+ * sentence start; #1193). Excludes `stripUnknownTokens` — hallucinated-token cleanup is model-specific
  * policy that write routes should not silently apply to admin/user input;
  * they should validate and reject unknown tokens instead. Pure and
  * idempotent.
@@ -524,7 +526,7 @@ export function applyDeterministicGrammar(template: string): string {
   const nameCollapsed = collapseNameSubjectConjugationPairs(repairGluedConjugationSuffixes(template));
   const contractionExpanded = expandSubjectContractions(nameCollapsed);
   const conjugated = autoConjugatePersonSubjectVerbs(contractionExpanded);
-  return capitalizeSentenceInitialPronounTokens(collapseIdenticalConjugationBranches(conjugated));
+  return normalizePronounTokenCase(collapseIdenticalConjugationBranches(conjugated));
 }
 
 // ─── House style ───────────────────────────────────────────────────────────

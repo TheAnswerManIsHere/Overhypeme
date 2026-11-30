@@ -505,6 +505,12 @@ router.post("/ai/tokenize-fact", requireRateLimit, async (req: Request, res: Res
         "[tokenize-fact] collapsed identical conjugation branch ({x|x} → x)",
       );
     }
+    if (passes.lowercased) {
+      logger.info(
+        { before: rawTemplate.slice(0, 500), after: template.slice(0, 500) },
+        "[tokenize-fact] lower-cased a mid-sentence pronoun token ({Subj} → {SUBJ})",
+      );
+    }
 
     if (grammarError) {
       res.status(422).json({

@@ -232,7 +232,7 @@ describe("applyDeterministicGrammar — canonical sequence", () => {
     const output = applyDeterministicGrammar(input);
     assert.equal(
       output,
-      "{NAME} gives you the finger. {Subj} {is|are} telling you {Subj} {keeps|keep} score.",
+      "{NAME} gives you the finger. {Subj} {is|are} telling you {SUBJ} {keeps|keep} score.",
     );
     assert.deepEqual(validateTemplate(output), { valid: true });
   });
@@ -251,8 +251,40 @@ describe("applyDeterministicGrammar — canonical sequence", () => {
   });
 
   it("is a no-op on already-correct text", () => {
-    const input = "{NAME} gives you the finger. {Subj} {is|are} telling you {Subj} {keeps|keep} score.";
+    const input = "{NAME} gives you the finger. {Subj} {is|are} telling you {SUBJ} {keeps|keep} score.";
     assert.equal(applyDeterministicGrammar(input), input);
+  });
+
+  // #1193 / #1205: a capitalized pronoun token mid-sentence renders "The second
+  // time They did it". Every write ingress shares this sequence, so the general
+  // rule is pinned here: every capitalized pronoun token, any lead that cannot
+  // start a sentence, adjacent runs, and the sentence starts left capitalized.
+  it("lower-cases every kind of capitalized pronoun token written mid-sentence", () => {
+    const cases: Array<[string, string]> = [
+      ["The second time {Subj} did it backwards.", "The second time {SUBJ} did it backwards."],
+      ["Nobody beats {Obj} at chess.", "Nobody beats {OBJ} at chess."],
+      ["The trophy is {Poss_Pro} forever.", "The trophy is {POSS_PRO} forever."],
+      ["{NAME} taught {Refl} to fly.", "{NAME} taught {REFL} to fly."],
+      ["After the 3 {Poss} cat left.", "After the 3 {POSS} cat left."],
+      ["{NAME} sleeps, {Subj} {dreams|dream}.", "{NAME} sleeps, {SUBJ} {dreams|dream}."],
+      ["{NAME} gave {Obj} {Poss} hat.", "{NAME} gave {OBJ} {POSS} hat."],
+    ];
+    for (const [input, expected] of cases) {
+      assert.equal(applyDeterministicGrammar(input), expected, input);
+    }
+  });
+
+  it("keeps a pronoun token that starts a sentence capitalized, and capitalizes a lower-case one there", () => {
+    assert.equal(applyDeterministicGrammar("{Subj} {runs|run}. {Poss} cat {is|are} faster."), "{Subj} {runs|run}. {Poss} cat {is|are} faster.");
+    assert.equal(applyDeterministicGrammar("{NAME} wins. {SUBJ} {does|do} it again."), "{NAME} wins. {Subj} {does|do} it again.");
+    assert.equal(applyDeterministicGrammar("He said \"{Subj} {is|are} here.\""), "He said \"{Subj} {is|are} here.\"");
+  });
+
+  it("leaves names untouched and is idempotent on the mid-sentence rule", () => {
+    const input = "{NAME_POSSESSIVE} dog bit {Obj}, so {Subj} bit {NAME}.";
+    const once = applyDeterministicGrammar(input);
+    assert.equal(once, "{NAME_POSSESSIVE} dog bit {OBJ}, so {SUBJ} bit {NAME}.");
+    assert.equal(applyDeterministicGrammar(once), once);
   });
 });
 

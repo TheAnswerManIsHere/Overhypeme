@@ -54,7 +54,7 @@ describe("factTokenizer — postProcessTokenizedTemplate", () => {
     );
     assert.equal(
       template,
-      "When {NAME} gives you the finger, {Subj} {is|are} telling you how many seconds you have left to live.",
+      "When {NAME} gives you the finger, {SUBJ} {is|are} telling you how many seconds you have left to live.",
     );
     assert.equal(nameCollapsed, true);
     assert.equal(conjugated, false);
@@ -167,6 +167,40 @@ describe("factTokenizer — a sentence-initial pronoun token is capitalized", ()
 
   it("reports nothing when the model already capitalized it", () => {
     const { capitalized } = postProcessTokenizedTemplate("{Poss} pin is the last four digits of pi.");
+    assert.equal(capitalized, false);
+  });
+});
+
+// #1193 / #1205: the model can write the capitalized (sentence-start) form of
+// a pronoun token mid-sentence, which renders "The second time They did it".
+describe("factTokenizer — a mid-sentence pronoun token is lower-cased", () => {
+  it("lowers the recorded tokenizer answer's mid-sentence {Subj} and flags lowercased only", () => {
+    const { template, lowercased, capitalized } = postProcessTokenizedTemplate(
+      "{NAME} once counted to infinity. Twice. The second time {Subj} did it backwards to check {POSS} work.",
+    );
+    assert.equal(
+      template,
+      "{NAME} once counted to infinity. Twice. The second time {SUBJ} did it backwards to check {POSS} work.",
+    );
+    assert.equal(lowercased, true);
+    assert.equal(capitalized, false);
+  });
+
+  it("lowers the gag-scene case (#1205): \"because {Subj} {is|are} sure\"", () => {
+    const { template } = postProcessTokenizedTemplate(
+      "points up at the granite with {POSS} chisel, because {Subj} {is|are} sure {POSS} own face belongs up there",
+    );
+    assert.equal(
+      template,
+      "points up at the granite with {POSS} chisel, because {SUBJ} {is|are} sure {POSS} own face belongs up there",
+    );
+  });
+
+  it("reports nothing when every token already has the case its place asks for", () => {
+    const { lowercased, capitalized } = postProcessTokenizedTemplate(
+      "{Subj} {keeps|keep} it. Then {SUBJ} {gives|give} {OBJ} {POSS} hat.",
+    );
+    assert.equal(lowercased, false);
     assert.equal(capitalized, false);
   });
 });
