@@ -424,7 +424,8 @@ _Step R9 retired with PuLID, which launch Phase 4 deleted (removal 3, #744; ledg
   and engines are still admin-only via a hardcoded check. That's Plan 3.
 - **Visibility is still chosen at creation only.** Unchanged from #402 —
   there is still no way to flip a meme's visibility afterwards.
-- **The grid's write protection isn't here yet.** Right now the rules
-  hold because our code is the only thing that writes the grid. Making
-  that unbypassable at the database level is PR #422, which ships after
-  this one.
+- **The grid has no database-level write protection.** The rules hold
+  because our code is the only thing that writes the grid. The plan to
+  enforce them in the database (PR #422) was retired on 2026-11-30:
+  Launch Phase 13 moves the grid into code instead
+  ([decision](../../ai-context/decisions.md#2026-11-30--plan-1b-the-permission-grids-database-write-boundary-is-retired-launch-phase-13-moves-the-grid-into-code-issue-405)).
