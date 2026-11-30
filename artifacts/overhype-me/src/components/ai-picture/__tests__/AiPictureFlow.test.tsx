@@ -307,6 +307,22 @@ describe("the Overhype page", () => {
     await waitFor(() => expect(onFinished).toHaveBeenCalledWith("abc123"), { timeout: 6000 });
   }, 15000);
 
+  it("a picture that fails while watched plays no reveal: its reason, the credit returned and Make another show as before", async () => {
+    let status = "drawing";
+    const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: null, showOrdinal: 0, showSeed: 3,
+      ...(status === "failed" ? { reason: "This picture took too long to draw, so it was stopped.", creditReturned: true } : {}) });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [state()], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state(), credits: 1 } : undefined));
+    const { onFinished } = renderFlow();
+    await screen.findByTestId("ai-picture-drawing-progress", {}, S);
+    status = "failed";
+    const done = await screen.findByTestId("ai-picture-status", {}, { timeout: 6000 });
+    expect(done.textContent).toContain("This picture took too long to draw, so it was stopped. Your credit was returned.");
+    expect(screen.getByTestId("ai-picture-make-another")).toBeTruthy();
+    expect(screen.queryByTestId("ai-picture-drawing-progress")).toBeNull();
+    expect(screen.queryByText("Overhype complete!")).toBeNull();
+    expect(onFinished).not.toHaveBeenCalled();
+  }, 15000);
+
   it("leaving during the reveal opens nothing", async () => {
     let status = "drawing";
     const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: null, showOrdinal: 0, showSeed: 3,
