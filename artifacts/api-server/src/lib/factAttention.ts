@@ -72,8 +72,24 @@ const byMode = (i2i: string | null, t2i: string | null): SQL =>
 
 const photoreal = IMAGE_ENGINE_IDS.photoreal;
 /** The engine that drew a render: SQL's form of `attemptImageEngineId` (lib/imageEngineRouting.ts), the pre-0123 by-mode default for a null; retire both together. */
-const drawnEngine = sql`COALESCE(a.actual_image_engine_id, ${byMode(PRE_ROUTING_IMAGE_ENGINE_IDS.i2i, PRE_ROUTING_IMAGE_ENGINE_IDS.t2i)})`;
+export const drawnEngine = sql`COALESCE(a.actual_image_engine_id, ${byMode(PRE_ROUTING_IMAGE_ENGINE_IDS.i2i, PRE_ROUTING_IMAGE_ENGINE_IDS.t2i)})`;
 const routedEngine = byMode(photoreal.i2i, photoreal.t2i);
+
+/** The engine half of `renderIsCurrent`, a definite boolean (Issue #1368). */
+export const renderEngineIsCurrent = sql`COALESCE(
+  (${drawnEngine} = ${routedEngine} OR (
+    a.engine_fallback ->> 'state' = 'switched'
+    AND a.engine_fallback ->> 'routedEngineId' = ${routedEngine}
+    AND ${drawnEngine} = ${byMode(fallbackEngineIdFor(photoreal.i2i), fallbackEngineIdFor(photoreal.t2i))}
+  )),
+  false)`;
+
+/** The prompt-generation half of `renderIsCurrent`, a definite boolean (Issue #1368). */
+export const renderPromptIsCurrent = sql`COALESCE(
+  COALESCE(a.compiled_prompt ->> ${PROMPT_GENERATION_VERSION_KEY},
+    CASE WHEN a.visual_plan IS NOT NULL THEN ${UNRECORDED_PLANNED_GENERATION} ELSE ${UNRECORDED_PLANLESS_GENERATION} END)
+    = ${IMAGE_PROMPT_GENERATION_VERSION},
+  false)`;
 
 /**
  * Whether a render (`a`, an `image_prompt_attempts` row, which the
@@ -88,17 +104,11 @@ const routedEngine = byMode(photoreal.i2i, photoreal.t2i);
  *    records, or, unrecorded, v11 without a planner plan and older with one.
  * COALESCE: a render with no fallback record makes the fallback clause NULL,
  * and NOT NULL would hide a stale render from the check.
+ * Each half is a definite boolean, read on its own by the Gags view's
+ * per-picture line (Issue #1368), so the badge, the bulk redraw and that line
+ * read one definition.
  */
-export const renderIsCurrent = sql`COALESCE(
-  (${drawnEngine} = ${routedEngine} OR (
-    a.engine_fallback ->> 'state' = 'switched'
-    AND a.engine_fallback ->> 'routedEngineId' = ${routedEngine}
-    AND ${drawnEngine} = ${byMode(fallbackEngineIdFor(photoreal.i2i), fallbackEngineIdFor(photoreal.t2i))}
-  ))
-  AND COALESCE(a.compiled_prompt ->> ${PROMPT_GENERATION_VERSION_KEY},
-    CASE WHEN a.visual_plan IS NOT NULL THEN ${UNRECORDED_PLANNED_GENERATION} ELSE ${UNRECORDED_PLANLESS_GENERATION} END)
-    = ${IMAGE_PROMPT_GENERATION_VERSION},
-  false)`;
+export const renderIsCurrent = sql`(${renderEngineIsCurrent} AND ${renderPromptIsCurrent})`;
 
 /**
  * Whether gag `gagId`'s draft holds a current pick of kind `kind` (both SQL

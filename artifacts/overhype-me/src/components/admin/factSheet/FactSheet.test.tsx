@@ -574,4 +574,97 @@ describe("FactSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close the fact sheet" }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  /**
+   * "Example stale" and the Gags view's out-of-date line come from one check
+   * (Issue #1368): when a gag's official pictures change, the sheet re-reads
+   * its badge and tells the list, even while "Unpublished changes" stays true,
+   * and only the latest re-read lands.
+   */
+  describe("the badge follows the official pictures (Issue #1368)", () => {
+    const ex = (attemptId: number) => ({ attemptId, imageUrl: null, outOfDate: null });
+    const NO = { live: null, approvedNext: null, working: null };
+    /** One approved gag with a draft change: live male #1 and female #2, and the draft's picks for each kind. */
+    function picks(next: { male?: number; female?: number }) {
+      const scene = { version: 1, requiredVisualDetails: [], forbiddenVisualDetails: [], roleBindings: [], bubbles: [], compositionGuidance: [], styleAgnosticPromptAdditions: [], negativePromptAdditions: [], coreSceneOverride: "{NAME} stares." };
+      return gagsView({
+        gags: [{
+          id: 1, slot: 1, state: "approved_with_change", availableToUsers: true, isDefault: true,
+          approvedContent: scene, approvedExamples: { male: ex(1), female: ex(2), pet: null }, grandfathered: false, approvedAt: "2026-11-01T00:00:00Z",
+          pendingContent: scene, pendingExamples: { male: ex(next.male ?? 1), female: ex(next.female ?? 2), pet: null },
+          draftRemoved: false, prefilledUntouched: false, descriptions: { published: null, draft: null },
+          roles: {
+            male: { ...NO, live: ex(1), approvedNext: next.male ? ex(next.male) : null },
+            female: { ...NO, live: ex(2), approvedNext: next.female ? ex(next.female) : null },
+            pet: NO,
+          },
+        }],
+      });
+    }
+    const stale: FactSheetView = { ...SHEET, attention: ["example_stale"], hasUnpublishedChanges: true };
+    const clear: FactSheetView = { ...SHEET, attention: [], hasUnpublishedChanges: true };
+    const header = () => screen.getByTestId("fact-sheet").querySelector("header")!.textContent ?? "";
+
+    /** Each /gags read answers the next view; each /sheet read the next sheet, held until released when asked. */
+    function sequence(views: unknown[], sheets: FactSheetView[], hold: Set<number> = new Set()) {
+      let v = 0; let sh = 0;
+      const held: Array<() => void> = [];
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+        const u = String(url);
+        const reply = (json: unknown) => new Response(JSON.stringify(json), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (u.endsWith("/sheet")) {
+          const n = sh++;
+          const body = sheets[Math.min(n, sheets.length - 1)]!;
+          if (hold.has(n)) return new Promise<Response>((res) => held.push(() => res(reply(body))));
+          return reply(body);
+        }
+        if (u.endsWith("/gags")) return reply(views[Math.min(v++, views.length - 1)]);
+        return reply({});
+      }));
+      return { release: () => held.splice(0).forEach((r) => r()) };
+    }
+    /** Leave the Gags tab and come back: the panel reads the gags again. */
+    async function reopenGags() {
+      fireEvent.click(screen.getByTestId("sheet-tab-overview"));
+      fireEvent.click(screen.getByTestId("sheet-tab-gags"));
+      await screen.findAllByTestId("gag-official");
+    }
+
+    it("keeps the badge after the first replacement, clears it after the last, and brings it back when a replacement goes", async () => {
+      sequence([picks({}), picks({ male: 7 }), picks({ male: 7, female: 8 }), picks({ male: 7 })], [stale, stale, clear, stale]);
+      const { onChanged } = open();
+      await screen.findByTestId("sheet-wording");
+      expect(header()).toContain("Example stale");
+      fireEvent.click(screen.getByTestId("sheet-tab-gags"));
+      await screen.findAllByTestId("gag-official");
+      expect(onChanged).not.toHaveBeenCalled(); // The first view is the baseline.
+
+      await reopenGags();
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+      expect(header()).toContain("Example stale");
+
+      await reopenGags();
+      await waitFor(() => expect(header()).not.toContain("Example stale"));
+      expect(onChanged).toHaveBeenCalledTimes(2);
+
+      await reopenGags();
+      await waitFor(() => expect(header()).toContain("Example stale"));
+      expect(onChanged).toHaveBeenCalledTimes(3);
+    });
+
+    it("an earlier re-read landing last does not put back a badge a later one cleared", async () => {
+      // Sheet reads: 0 the open, 1 after the first change (held), 2 after the second.
+      const s = sequence([picks({}), picks({ male: 7 }), picks({ male: 7, female: 8 })], [stale, stale, clear], new Set([1]));
+      open();
+      await screen.findByTestId("sheet-wording");
+      fireEvent.click(screen.getByTestId("sheet-tab-gags"));
+      await screen.findAllByTestId("gag-official");
+      await reopenGags();
+      await reopenGags();
+      await waitFor(() => expect(header()).not.toContain("Example stale"));
+      s.release();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(header()).not.toContain("Example stale");
+    });
+  });
 });
