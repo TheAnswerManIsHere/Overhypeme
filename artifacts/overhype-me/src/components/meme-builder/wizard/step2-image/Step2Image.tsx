@@ -25,7 +25,6 @@ import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
 import { useCaptionFont } from "@/lib/captionFontLoader";
 import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
-import { useServerPreview } from "../../hooks/useServerPreview";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 
 interface Props {
@@ -160,14 +159,17 @@ export function Step2Image({
     }
   }, [selfUploadImage, aiPicture, dispatch]);
 
-  // Background URL for the live preview.
+  // Background URL for the live preview. An Overhype is drawn here from its
+  // unmarked picture, served to its owner only, like a photo; the marks are
+  // drawn into the file only when Make my meme saves it (Issue #1399).
+  // `aiPicture.imageUrl`, the marked copy, stays the picker's thumbnail.
   const backgroundUrl = useMemo(() => {
-    if (aiPicture) return aiPicture.imageUrl;
+    if (aiPicture) return `/api/memes/ai-picture/${aiPicture.aiImageId}/original?factId=${encodeURIComponent(String(factId))}`;
     if (selfUploadImage) {
       return `/api/storage/objects${selfUploadImage.objectPath.replace(/^\/objects/, "")}`;
     }
     return null;
-  }, [selfUploadImage, aiPicture]);
+  }, [selfUploadImage, aiPicture, factId]);
 
   // Map split index into top/bottom text via the existing fact-text words.
   const memeTextOptions: MemeTextOptions = useMemo(() => {
@@ -181,7 +183,7 @@ export function Step2Image({
   }, [textOptions, factText, splitIndex]);
 
   // The layout the preview is drawing, for the position sliders (#1260).
-  const captionLayout = useCaptionLayout({ factText, name, pronouns, textOptions: memeTextOptions, aspectRatio });
+  const captionLayout = useCaptionLayout({ factText, name, pronouns, textOptions: memeTextOptions, aspectRatio, madeWithAi: !!aiPicture });
 
   const sourceSelected = !!selfUploadImage || !!aiPicture;
   // The tier comes from the live auth state on every render (the builder's
@@ -274,22 +276,6 @@ export function Step2Image({
   // The controls and the commit action are the same in both layouts; only
   // where they sit changes (Issue #850). Step2Image stays mounted across a
   // layout switch, so every choice held here carries over.
-  // A meme on an Overhype is previewed by the server, so the clean Overhype
-  // never reaches the browser (plan PLAN_OVERHYPE_WHO_2.md).
-  const serverPreviewBody = useMemo(() => {
-    if (!aiPicture) return null;
-    return buildSaveMemePayload({
-      state: { ...state, source: { kind: "ai-picture", ...aiPicture }, aspectRatio, framingOffset, name, pronouns, textOptions: memeTextOptions, isPublic } as WizardRuntimeState,
-      factId: Number(factId),
-      watermark,
-    });
-  }, [aiPicture, state, aspectRatio, framingOffset, name, pronouns, memeTextOptions, isPublic, factId, watermark]);
-  const previewBody = useMemo(() => {
-    if (!serverPreviewBody) return null;
-    const { isPublic: _p, ...render } = serverPreviewBody;
-    return { ...render, name: render.name || "Friend", pronouns: render.pronouns || "they/them" } as Record<string, unknown>;
-  }, [serverPreviewBody]);
-  const serverPreview = useServerPreview(previewBody);
 
   const preview = (
     <LockedPreview
@@ -303,7 +289,7 @@ export function Step2Image({
       onFramingChange={setFramingOffset}
       fill={wide}
       includeWatermark={watermark}
-      serverPreview={aiPicture ? serverPreview : null}
+      madeWithAi={!!aiPicture}
     />
   );
 

@@ -3,7 +3,6 @@ import { MEME_CANVAS_DIMS } from "@workspace/api-zod";
 import { STACKED_HEIGHT_SHARE } from "../../hooks/useWideBuilderLayout";
 import { LivePreview } from "../../parts/LivePreview";
 import type { AspectRatio, MemeTextOptions } from "../../types";
-import type { ServerPreview } from "../../hooks/useServerPreview";
 
 interface Props {
   factText: string;
@@ -22,8 +21,8 @@ interface Props {
   fill?: boolean;
   /** Draw "overhype.me" (Q41). */
   includeWatermark?: boolean;
-  /** A meme on an Overhype: the server's picture (plan PLAN_OVERHYPE_WHO_2.md). */
-  serverPreview?: ServerPreview | null;
+  /** The background is an Overhype: "Made with AI" is drawn over it on the canvas, where the save will burn it in (Issue #1399). */
+  madeWithAi?: boolean;
 }
 
 /** The preview's 1px border on each side, which the fitted canvas must clear. */
@@ -71,7 +70,7 @@ export function LockedPreview({
   onFramingChange,
   fill = false,
   includeWatermark = true,
-  serverPreview = null,
+  madeWithAi = false,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStateRef = useRef<{
@@ -191,7 +190,7 @@ export function LockedPreview({
       aspectRatio={aspectRatio}
       framingOffset={framingOffset}
       includeWatermark={includeWatermark}
-      serverPreview={serverPreview}
+      madeWithAi={madeWithAi}
       canvasRef={canvasRef}
       canvasStyle={
         !fill

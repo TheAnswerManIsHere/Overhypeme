@@ -15,7 +15,9 @@ import {
   captionFontById,
   captionFontStack,
   captionLayout,
+  madeWithAiGeometry,
   memeCaption,
+  MEME_CANVAS_DIMS,
   type CaptionBlockLayout,
   type CaptionLayout,
 } from "@workspace/api-zod";
@@ -45,6 +47,14 @@ interface Args {
   /** The options the preview draws with: the split halves included. */
   textOptions: MemeTextOptions;
   aspectRatio: AspectRatio;
+  /** An Overhype background: the caption keeps clear of "Made with AI", as the preview and the save draw it (Issue #1399). */
+  madeWithAi?: boolean;
+}
+
+/** The canvas height kept clear at the bottom for "Made with AI" (its footprint depends on the canvas, not on any text width). */
+export function madeWithAiReserve(aspectRatio: AspectRatio): number {
+  const dims = MEME_CANVAS_DIMS[aspectRatio];
+  return dims.h - madeWithAiGeometry(dims, () => 0).box.y0;
 }
 
 /**
@@ -52,7 +62,7 @@ interface Args {
  * loaded (the preview draws no caption until then either) or where there is
  * no canvas to measure with.
  */
-export function useCaptionLayout({ factText, name, pronouns, textOptions, aspectRatio }: Args): CaptionLayout | null {
+export function useCaptionLayout({ factText, name, pronouns, textOptions, aspectRatio, madeWithAi = false }: Args): CaptionLayout | null {
   const { status } = useCaptionFont(captionFontOf(textOptions));
   return useMemo(() => {
     if (status !== "ready") return null;
@@ -69,9 +79,10 @@ export function useCaptionLayout({ factText, name, pronouns, textOptions, aspect
         // The same caption the preview draws (LivePreview).
         caption: memeCaption(factText, textOptions, name || "___", pronouns || "they/them"),
         style: textOptions,
+        ...(madeWithAi ? { reserveBottom: madeWithAiReserve(aspectRatio) } : {}),
       },
     );
-  }, [status, factText, name, pronouns, textOptions, aspectRatio]);
+  }, [status, factText, name, pronouns, textOptions, aspectRatio, madeWithAi]);
 }
 
 /**

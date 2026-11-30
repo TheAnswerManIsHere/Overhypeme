@@ -11,7 +11,6 @@ import { useCaptionFont } from "@/lib/captionFontLoader";
 import { captionFontOf } from "../captionFont";
 import { builderCaptionFont } from "../captionLayout";
 import type { AspectRatio, MemeTextOptions } from "../types";
-import type { ServerPreview } from "../hooks/useServerPreview";
 
 const watermarkFont = captionFontById(WATERMARK_FONT_ID);
 
@@ -38,20 +37,13 @@ interface Props {
   /** Draw "overhype.me" (Q41): false only when a member allowed to remove it unticked it. Default true. */
   includeWatermark?: boolean;
   /**
-   * A meme on an Overhype is drawn by the server (plan PLAN_OVERHYPE_WHO_2.md):
-   * the canvas shows that picture, and says when it is still being drawn, is
-   * waiting, or could not be drawn. The clean Overhype never reaches here.
+   * The background is an Overhype (Issue #1399): it is drawn here from its
+   * unmarked picture like a photo, and "Made with AI" is drawn over it on this
+   * canvas where the save will burn it in, the caption kept clear of it. The
+   * marks reach a file only when Make my meme saves it.
    */
-  serverPreview?: ServerPreview | null;
+  madeWithAi?: boolean;
 }
-
-const SERVER_PREVIEW_WORDS: Record<string, string | null> = {
-  idle: null,
-  current: null,
-  drawing: "Drawing preview…",
-  waiting: "Preview paused for a moment — it will update.",
-  failed: "Couldn't update the preview — retrying.",
-};
 
 /**
  * Client-side canvas preview, drawn by `drawMeme` from `@workspace/api-zod`:
@@ -78,7 +70,7 @@ export function LivePreview({
   canvasRef: externalCanvasRef,
   canvasStyle,
   includeWatermark = true,
-  serverPreview = null,
+  madeWithAi = false,
 }: Props) {
   const internalCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = externalCanvasRef ?? internalCanvasRef;
@@ -91,10 +83,8 @@ export function LivePreview({
   const { status: fontStatus } = useCaptionFont(fontId);
   const { status: watermarkStatus } = useCaptionFont(WATERMARK_FONT_ID);
 
-  // One image at a time: the server's picture of an Overhype meme, else the
-  // background drawn here. Cached by URL so redraws do not reload it.
-  const serverImage = useLoadedImage(serverPreview ? serverPreview.url : null);
-  const bgImage = useLoadedImage(serverPreview ? null : backgroundUrl);
+  // Cached by URL so redraws do not reload it.
+  const bgImage = useLoadedImage(backgroundUrl);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -105,19 +95,17 @@ export function LivePreview({
     const rafId = requestAnimationFrame(() => {
       canvas.width = dims.w;
       canvas.height = dims.h;
-      if (serverPreview) {
-        // The server's picture, as it will be saved: nothing is drawn here.
-        ctx.fillStyle = "#111";
-        ctx.fillRect(0, 0, dims.w, dims.h);
-        if (serverImage) ctx.drawImage(serverImage, 0, 0, dims.w, dims.h);
-        return;
-      }
       // The caption is drawn only once its face has loaded, and the watermark
       // only once its own has, each independently, so the preview never shows a
       // fallback face the saved meme would not have, and a slow or failed
       // watermark face never hides the caption (#872).
-      const captionReady = fontStatus === "ready";
       const watermarkReady = watermarkStatus === "ready";
+      // On an Overhype the caption also waits while the marks' face is still
+      // loading, then the caption and "Made with AI" arrive together: the
+      // caption never jumps to clear the mark, and the mark is never drawn in a
+      // fallback face. A failed face still shows the caption (#872).
+      const markFaceSettled = watermarkStatus !== "loading";
+      const captionReady = fontStatus === "ready" && (!madeWithAi || markFaceSettled);
       drawMeme(ctx, {
         image: bgImage,
         drawImage: (image, x, y, w, h) => ctx.drawImage(image, x, y, w, h),
@@ -130,6 +118,7 @@ export function LivePreview({
         captionFont: builderCaptionFont(textOptions),
         watermarkFont: (size) => `${watermarkFont.weight} ${size}px ${captionFontStack(watermarkFont)}`,
         watermark: watermarkReady && includeWatermark,
+        madeWithAi: madeWithAi && markFaceSettled,
       });
     });
     return () => cancelAnimationFrame(rafId);
@@ -149,10 +138,8 @@ export function LivePreview({
     framingOffset?.x,
     framingOffset?.y,
     includeWatermark,
-    serverPreview,
-    serverImage,
+    madeWithAi,
   ]);
-  const serverWords = serverPreview ? SERVER_PREVIEW_WORDS[serverPreview.status] : null;
 
   return (
     <div className="relative flex justify-center overflow-hidden rounded-md border border-border bg-black">
@@ -163,14 +150,8 @@ export function LivePreview({
         aria-label="Meme preview"
         data-caption-font={captionFont.family}
         data-caption-font-status={fontStatus}
-        data-preview-source={serverPreview ? "server" : "local"}
-        data-preview-status={serverPreview?.status ?? "local"}
+        data-made-with-ai={madeWithAi ? "true" : "false"}
       />
-      {serverWords && (
-        <p role="status" aria-live="polite" className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-center text-xs text-white" data-testid="server-preview-status">
-          {serverWords}
-        </p>
-      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { createMemeRecord, CreateMemeError } from "../lib/createMemeRecord";
 import { z } from "zod";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { ownedAiImageServedPath } from "../lib/objectAccess";
+import { ownedAiPicturePath } from "../lib/uploadOwnership";
 import { getConfigInt } from "../lib/adminConfig";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { memeObjectPaths } from "../lib/storageKeys";
@@ -436,6 +437,38 @@ router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
     await sendStorageBody(res, response.body, { storagePath });
   } catch (err) {
     req.log.error({ err, storagePath }, "Failed to serve user AI reference image");
+    res.status(404).json({ error: "Image not found" });
+  }
+});
+
+/**
+ * GET /memes/ai-picture/:aiImageId/original?factId=N — the unmarked Overhype,
+ * for its owner's meme builder only (Issue #1399, reversing the server-drawn
+ * preview of plan PLAN_OVERHYPE_WHO_2.md): the builder previews an Overhype
+ * like a photo, in the browser, and the marks are drawn into the file only when
+ * Make my meme saves it. The gate is the save's own (`ownedAiPicturePath`):
+ * the caller's own live member picture on this fact, so this serves nothing a
+ * save could not already use. Every other read keeps serving the marked copy.
+ * Never cached anywhere: the marked copy is what a shared URL may ever show.
+ */
+router.get("/memes/ai-picture/:aiImageId/original", async (req: Request, res: Response) => {
+  setNoStore(res);
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const aiImageId = Number(req.params["aiImageId"]);
+  const factId = Number(req.query["factId"]);
+  if (!Number.isSafeInteger(aiImageId) || aiImageId <= 0 || !Number.isSafeInteger(factId) || factId <= 0) {
+    res.status(400).json({ error: "Invalid aiImageId or factId" }); return;
+  }
+  const storagePath = await ownedAiPicturePath(aiImageId, req.user.id, factId);
+  if (!storagePath) { res.status(403).json({ error: "ai_picture_not_owned" }); return; }
+  try {
+    const objectFile = await objectStorageService.getObjectEntityFile(objectStorageService.normalizeObjectEntityPath(storagePath));
+    const response = await objectStorageService.downloadObject(objectFile, 0);
+    res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
+    res.status(200);
+    await sendStorageBody(res, response.body, { storagePath });
+  } catch (err) {
+    req.log.error({ err, aiImageId }, "Failed to serve an Overhype's original to its owner");
     res.status(404).json({ error: "Image not found" });
   }
 });
