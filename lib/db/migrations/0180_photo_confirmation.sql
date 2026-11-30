@@ -20,7 +20,11 @@
 -- 3. A photo row names its upload, and a terms/privacy row does not.
 -- 4. The unique (user, document, version) index becomes partial, on the
 --    terms/privacy rows only, so an account can confirm many photos at one
---    wording version; a photo is confirmed once per wording version.
+--    wording version; a photo is confirmed once per wording version. A plain,
+--    non-unique index on the same columns is kept for every reader keyed by
+--    account: the per-request Terms check (whose conditions do not name the
+--    partial index's predicate, so it cannot use it), the cascade from users,
+--    and the previous release's copy of the check (PR #1371 round 3).
 --
 -- Row states: every existing row is 'terms' or 'privacy' with the new column
 -- NULL, which satisfies both CHECKs and the partial index; there are no photo
@@ -82,6 +86,10 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_legal_acceptances_user_document
   ON legal_acceptances (user_id, document, version)
   WHERE upload_object_path IS NULL;
+
+-- The lookup index for every reader keyed by account (item 4).
+CREATE INDEX IF NOT EXISTS idx_legal_acceptances_user_lookup
+  ON legal_acceptances (user_id, document, version);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_legal_acceptances_upload
   ON legal_acceptances (upload_object_path, document, version)

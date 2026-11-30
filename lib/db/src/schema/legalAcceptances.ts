@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 import { sql } from "drizzle-orm";
-import { pgTable, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { index, pgTable, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
 /**
@@ -33,6 +33,10 @@ export const legalAcceptancesTable = pgTable("legal_acceptances", {
   // page: accepting a version twice adds nothing, and a new version is a new
   // row beside the old.
   uniqueIndex("idx_legal_acceptances_user_document").on(t.userId, t.document, t.version).where(sql`${t.uploadObjectPath} IS NULL`),
+  // The lookup for every reader keyed by account: the per-request Terms
+  // check names no upload condition, so it cannot use the partial index
+  // above; nor can the cascade from users (migration 0180, PR #1371 round 3).
+  index("idx_legal_acceptances_user_lookup").on(t.userId, t.document, t.version),
   // One confirmation per (photo, document, wording version).
   uniqueIndex("idx_legal_acceptances_upload").on(t.uploadObjectPath, t.document, t.version).where(sql`${t.uploadObjectPath} IS NOT NULL`),
 ]);
