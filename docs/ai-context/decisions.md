@@ -13,6 +13,16 @@
 
 ---
 
+### 2026-11-30 · Someone Else from a stored photo; "Made with AI" drawn into every AI picture; overhype.me removable for Legendary (Issue #1367)
+- **Decision:** David, at the UAT of PR #1363 and in answers Q37, Q39–Q42; plan `docs/plans/PLAN_OVERHYPE_WHO_2.md`, approved 2026-11-30 ("q41 1. q42 1. approved").
+  - **Someone Else** offers the member's stored photos (not their profile photo, nothing picked by default) beside a new upload. A stored photo used for someone else **stays in their photos** (Q37: 1); its engine copy is made on the 3-day lifetime, recorded on the attempt, and deleted once the attempt settles. A new upload keeps the friend's-photo lifecycle.
+  - **Every Overhype carries two drawn marks** (Q39): "overhype.me", drawn as the meme watermark is, and a very small sparkle with "Made with AI" in the lower left. **Every meme on an Overhype carries both** (Q40: 1), with the caption kept clear of the AI mark. A photo meme is unchanged.
+  - **"Include Overhype.me watermark"** ships now (Q41: 1): the 2026-11-25 rule, on the Overhype page and in the meme builder, gated on the new `remove_watermark` key (Legendary and admin on). **"Made with AI" is never removable.**
+  - **The engine's original is kept untouched and private** (Q42: 1): no metadata is spliced into it, so its own content credential survives there; its provenance record keeps its hash. The marked copy, the only file members and visitors receive, has its own record chained to the original's, our stamp and the invisible watermark. The engine's C2PA credential does not verify on the marked copy.
+- **Narrows:** the 2026-11-10 image-tracing decision's "AI renders carry the id and the engine name in metadata", for a member Overhype's original only: it is traced by its exact hash instead. The marked copy carries the stamp.
+- **Why:** David, Q39: *"We don't need duplicate Overhype.me marks. Let's keep the existing watermark and add this as a second watermark … very small in the lower left corner and just say 'Made with AI'. A Legendary user can choose to remove the Overhype.me watermark but not the 'Made with AI' watermark."* A label beside the picture is lost the moment it is saved or shared; the mark in the pixels is not. The engine's invisible marks (C2PA, SynthID) are for tools, not people.
+- **Revisit if:** a requirement arrives for a verifiable credential on the marked copy (Q42: 2), which needs C2PA signing of our own.
+
 ### 2026-11-28 · Pre-launch, a legal page change asks no account to re-accept, and the question is not asked again before seed
 - **Decision:** David, answering Q32 at approval of `docs/plans/PLAN_OVERHYPE_WHO.md`: *"q32 no. We're pre-launch. This is all fake data. Stop asking until we get to seed."* Until the seed, every change to a legal page (Terms, Privacy, Community Guidelines) ships as an **editorial** version (the `editorial: true` mark, PR #1349), so no account is asked to re-accept, and no agent asks David whether accounts should re-accept.
 - **Why:** pre-launch every account is a test account and all data is fake; re-acceptance protects nobody and costs his testing time.

@@ -43,9 +43,9 @@ describe("an editorial legal version asks nobody again (Q24: 2)", () => {
   it("the Privacy page's current version is editorial, after the substantive 2026-11-20.3", () => {
     // Two editorial versions now follow it: the Overhype rename (Q24: 2) and the
     // friend's-photo wording (PLAN_OVERHYPE_WHO.md, Q32: 2, no re-acceptance before seed).
-    assert.equal(CURRENT_LEGAL_VERSIONS.privacy, "2026-11-28.2");
-    assert.deepEqual(acceptedLegalVersions().privacy, ["2026-11-20.3", "2026-11-28", "2026-11-28.2"]);
-    assert.deepEqual(acceptedLegalVersions().terms, ["2026-11-18", "2026-11-28"], "the Terms' friend's-photo version is editorial too");
+    assert.equal(CURRENT_LEGAL_VERSIONS.privacy, "2026-11-30");
+    assert.deepEqual(acceptedLegalVersions().privacy, ["2026-11-20.3", "2026-11-28", "2026-11-28.2", "2026-11-30"]);
+    assert.deepEqual(acceptedLegalVersions().terms, ["2026-11-18", "2026-11-28", "2026-11-30"], "the Terms' friend's-photo versions are editorial too (PLAN_OVERHYPE_WHO.md, PLAN_OVERHYPE_WHO_2.md)");
   });
 
   it("an account that accepted 2026-11-20.3 stays accepted, and no row is written for it", async () => {
