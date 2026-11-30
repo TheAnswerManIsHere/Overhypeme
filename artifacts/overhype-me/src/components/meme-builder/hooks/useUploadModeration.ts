@@ -8,7 +8,7 @@ import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
-export type UploadError = "too-large" | "invalid-format" | "rejected" | "paused" | "network";
+export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "network";
 
 export interface UploadedImage {
   objectPath: string;
@@ -95,6 +95,12 @@ export function useUploadModeration() {
       }
       if (res.status === 415) {
         setState({ status: "error", error: "invalid-format", image: null, progress: 0 });
+        URL.revokeObjectURL(previewBlobUrl);
+        return null;
+      }
+      if (res.status === 409) {
+        // The member cancelled the photo confirmation (launch Phase 14, increment 5): nothing was sent.
+        setState({ status: "error", error: "unconfirmed", image: null, progress: 0 });
         URL.revokeObjectURL(previewBlobUrl);
         return null;
       }

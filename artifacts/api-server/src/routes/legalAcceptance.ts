@@ -5,6 +5,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { checkAcceptance, recordLegalAcceptance, requiredLegalVersions } from "../lib/legalAcceptance";
+import { photoConfirmationWording } from "../lib/photoConfirmation";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,14 @@ function requireOnboarded(req: Request, res: Response): req is Request & { user:
   }
   return true;
 }
+
+// GET /photo-confirmation — the words a member confirms before a photo is
+// uploaded or first reused, and their version (launch Phase 14, increment 5).
+// The same for everyone, so it needs no session.
+router.get("/photo-confirmation", (_req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(photoConfirmationWording());
+});
 
 // GET /users/me/legal-acceptance — what the screen asks for.
 router.get("/users/me/legal-acceptance", (req: Request, res: Response) => {

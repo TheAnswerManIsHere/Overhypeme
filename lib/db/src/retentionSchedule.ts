@@ -170,9 +170,9 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     rules: [{ kind: "account-deletion", effect: "deleted" }, { kind: "with-parent", parent: "memes" }],
   },
   legal_acceptances: {
-    personal: "which version of the Terms and the Privacy page an account accepted, and when",
+    personal: "which version of the Terms and the Privacy page an account accepted, and when; and each photo an account confirmed, with the wording version and when",
     rules: [
-      { kind: "kept", reason: "the evidence of what each account agreed to (launch Phase 14, increment 4; plan S-b)" },
+      { kind: "kept", reason: "the evidence of what each account agreed to, and of each photo's confirmation (launch Phase 14, increments 4 and 5; plan S-b)" },
       { kind: "account-deletion", effect: "deleted" },
     ],
   },

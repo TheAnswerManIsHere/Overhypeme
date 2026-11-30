@@ -4,6 +4,13 @@
  */
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
+import {
+  checkConfirmationVersion,
+  confirmedPhotoPaths,
+  recordPhotoConfirmation,
+  sendRefusal,
+  unconfirmedRefusalFor,
+} from "../lib/photoConfirmation";
 import { readSubjectCheck, requestSubjectCheck } from "../lib/photoSubjectCheck";
 import { isRealAdminRequest } from "../lib/adminIdentity";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -404,8 +411,11 @@ router.get("/users/me/uploads", async (req: Request, res: Response) => {
     getConfigInt("user_max_images", 1000),
   ]);
 
+  // Each photo says whether it carries the member's confirmation, so a picker
+  // can ask before its first new use (launch Phase 14, increment 5).
+  const confirmed = await confirmedPhotoPaths(req.user.id, page.items.map((u) => u.objectPath));
   res.json({
-    uploads: page.items,
+    uploads: page.items.map((u) => ({ ...u, confirmed: confirmed.has(u.objectPath) })),
     uploadCount: page.total,
     maxUploads,
     displayLimit,
@@ -451,6 +461,11 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
+  // Choosing a photo as the profile photo is a new use of it, and the profile
+  // photo is the meme identity source: it must carry the member's
+  // confirmation (launch Phase 14, increment 5).
+  const unconfirmed = await unconfirmedRefusalFor(userId, objectPath);
+  if (unconfirmed) { sendRefusal(res, unconfirmed); return; }
 
   let newProfileImageUrl: string;
   try {
@@ -570,6 +585,22 @@ router.post("/users/me/uploads/restore", async (req: Request, res: Response) => 
   respondContentChange(res, await restoreUpload(req.user.id, objectPath), "Nothing to restore");
 });
 
+// POST /users/me/uploads/confirm — body { path, version }: the member confirms
+// one of their own stored photos before its first new use (launch Phase 14,
+// increment 5): a photo uploaded before confirmations were recorded, which a
+// picker or a refused use names. The version is checked against the current
+// wording server-side; confirming twice adds nothing. Sends the photo nowhere.
+router.post("/users/me/uploads/confirm", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const objectPath = typeof req.body?.path === "string" ? req.body.path.trim() : "";
+  if (!objectPath) { res.status(400).json({ error: "path is required" }); return; }
+  if (!(await userOwnsUpload(objectPath, req.user.id))) { res.status(404).json({ error: "Photo not found" }); return; }
+  const refusal = checkConfirmationVersion(req.body?.version);
+  if (refusal) { sendRefusal(res, refusal); return; }
+  await recordPhotoConfirmation(req.user.id, objectPath, "photo");
+  res.json({ path: objectPath, confirmed: true });
+});
+
 // GET /users/me/uploads/subject-check?path= — a photo's stored subject check,
 // read only: never asks for one (plan PLAN_PHASE7_OVERHYPES.md §1). The
 // Overhype page reads it when a photo is chosen and while it is checking.
@@ -600,6 +631,9 @@ router.post("/users/me/uploads/subject-check", async (req: Request, res: Respons
   if (!own && friend !== "open") {
     res.status(404).json({ error: "Photo not found" }); return;
   }
+  // The check sends the photo to an outside service (launch Phase 14, increment 5).
+  const unconfirmed = await unconfirmedRefusalFor(req.user.id, objectPath);
+  if (unconfirmed) { sendRefusal(res, unconfirmed); return; }
   res.json({ path: objectPath, subjectCheck: await requestSubjectCheck(objectPath, req.user.id) });
 });
 

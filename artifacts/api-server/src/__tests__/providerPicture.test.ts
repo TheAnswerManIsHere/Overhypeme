@@ -1,6 +1,7 @@
 /**
  * @purpose Google sign-in's picture becomes the member's first photo (plan PLAN_PHOTO_IS_YOUR_PICTURE.md, David's Q13): an adult member with no photo gets it as a real first-party upload marked as their profile photo; a member who has a photo keeps it, including one chosen while the picture was being fetched; an account that may not add media (awaiting deletion, suspended, unverified, not onboarded) gets nothing; a member without an adult date of birth, a picture off Google's image host, or a fetch that fails leaves no photo; the provider URL is never stored. The provider fetch is a test double.
  */
+import { isPhotoConfirmed, PHOTO_CONFIRMATION } from "../lib/photoConfirmation.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -65,6 +66,8 @@ describe("copying the Google picture in at sign-in", () => {
     return id;
   }
   const GOOGLE = "https://lh3.googleusercontent.com/a/ACg8ocK=s96-c";
+  /** The member's photo confirmation for the picture (launch Phase 14, increment 5). */
+  const CONFIRMED = { confirmation: PHOTO_CONFIRMATION.version };
   function fetcher(answer: { bytes: Buffer; contentType: string } | null = null): PictureFetcher & { calls: URL[] } {
     const calls: URL[] = [];
     const f = (async (url: URL) => { calls.push(url); return answer ?? { bytes: png, contentType: "image/png" }; }) as PictureFetcher & { calls: URL[] };
@@ -76,7 +79,7 @@ describe("copying the Google picture in at sign-in", () => {
   it("an adult with no photo gets the picture as a real upload, marked as their profile photo", async () => {
     const id = await member();
     const f = fetcher();
-    assert.equal(await copyProviderPictureIn(id, GOOGLE, f), "copied");
+    assert.equal(await copyProviderPictureIn(id, GOOGLE, f, CONFIRMED), "copied");
     assert.equal(f.calls[0]!.toString(), "https://lh3.googleusercontent.com/a/ACg8ocK=s1024-c", "asks for a usable size");
 
     const { profileImageUrl } = await userRow(id);
@@ -85,6 +88,23 @@ describe("copying the Google picture in at sign-in", () => {
     const [upload] = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, objectPath));
     assert.equal(upload!.userId, id, "it is the member's own upload");
     assert.equal(upload!.isProfile, true, "and their profile photo");
+  });
+
+  it("without the member's confirmation nothing is fetched or sent, and the member stays photo-less (launch Phase 14, increment 5)", async () => {
+    const id = await member();
+    const f = fetcher();
+    assert.equal(await copyProviderPictureIn(id, GOOGLE, f), "not_confirmed");
+    assert.equal(f.calls.length, 0, "Google's picture is not fetched");
+    assert.equal((await userRow(id)).profileImageUrl, null);
+    const uploads = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id));
+    assert.equal(uploads.length, 0, "no upload is created");
+  });
+
+  it("an adult's copy records the confirmation against the stored picture", async () => {
+    const id = await member();
+    assert.equal(await copyProviderPictureIn(id, GOOGLE, fetcher(), CONFIRMED), "copied");
+    const objectPath = (await userRow(id)).profileImageUrl!.replace("/api/storage", "");
+    assert.equal(await isPhotoConfirmed(id, objectPath), true);
   });
 
   it("a member who already has a photo keeps it, and nothing is fetched", async () => {
@@ -104,7 +124,7 @@ describe("copying the Google picture in at sign-in", () => {
       await db.update(usersTable).set({ profileImageUrl: mine }).where(eq(usersTable.id, id));
       return { bytes: png, contentType: "image/png" };
     };
-    assert.equal(await copyProviderPictureIn(id, GOOGLE, racing), "has_photo");
+    assert.equal(await copyProviderPictureIn(id, GOOGLE, racing, CONFIRMED), "has_photo");
     assert.equal((await userRow(id)).profileImageUrl, mine, "their choice is kept");
     const uploads = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id));
     assert.equal(uploads.length, 1, "the default was stored before the check");
@@ -151,7 +171,7 @@ describe("copying the Google picture in at sign-in", () => {
       "https://user:pw@lh3.googleusercontent.com/a/x", "https://lh3.googleusercontent.com:8443/a/x", "not a url"]) {
       const id = await member();
       const f = fetcher();
-      assert.equal(await copyProviderPictureIn(id, bad, f), "refused_url", bad);
+      assert.equal(await copyProviderPictureIn(id, bad, f, CONFIRMED), "refused_url", bad);
       assert.equal(f.calls.length, 0, bad);
     }
     assert.equal(googlePictureUrl(42), null);
@@ -159,11 +179,11 @@ describe("copying the Google picture in at sign-in", () => {
 
   it("a fetch that fails, or a picture the pipeline refuses, leaves the member photo-less", async () => {
     const failing = await member();
-    assert.equal(await copyProviderPictureIn(failing, GOOGLE, async () => { throw new Error("network down"); }), "fetch_failed");
+    assert.equal(await copyProviderPictureIn(failing, GOOGLE, async () => { throw new Error("network down"); }, CONFIRMED), "fetch_failed");
     assert.equal((await userRow(failing)).profileImageUrl, null);
 
     const refused = await member();
-    assert.equal(await copyProviderPictureIn(refused, GOOGLE, fetcher({ bytes: Buffer.from("not an image"), contentType: "application/pdf" })), "rejected");
+    assert.equal(await copyProviderPictureIn(refused, GOOGLE, fetcher({ bytes: Buffer.from("not an image"), contentType: "application/pdf" }), CONFIRMED), "rejected");
     assert.equal((await userRow(refused)).profileImageUrl, null);
   });
 

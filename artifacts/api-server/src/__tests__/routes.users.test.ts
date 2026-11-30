@@ -7,6 +7,7 @@
  * via per-test UUIDs and cleans up at the end.
  */
 
+import { recordPhotoConfirmation } from "../lib/photoConfirmation.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -611,6 +612,7 @@ describe("POST /users/me/profile-image — task #507", () => {
       { objectPath: newPath, width: 100, height: 100, fileSizeBytes: 1, userId, isProfile: false },
     ]);
     await storePhoto(newPath, userId);
+    await recordPhotoConfirmation(userId, newPath, "photo");
 
     const res = await request(makeApp())
       .post("/users/me/profile-image")
@@ -648,6 +650,7 @@ describe("POST /users/me/profile-image — task #507", () => {
     const sid = await bearerForUser(userId);
     const path = `/objects/uploads/${randomUUID()}-gone.jpg`;
     await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId, isProfile: false });
+    await recordPhotoConfirmation(userId, path, "photo");
     const res = await request(makeApp()).post("/users/me/profile-image").set("authorization", `Bearer ${sid}`).send({ objectPath: path });
     assert.equal(res.status, 400);
     const [row] = await db.select({ isProfile: uploadImageMetadataTable.isProfile }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, path));
@@ -661,6 +664,7 @@ describe("POST /users/me/profile-image — task #507", () => {
     const sid = await bearerForUser(userId);
     const path = `/objects/uploads/${randomUUID()}-unbacked.jpg`;
     await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId, isProfile: false });
+    await recordPhotoConfirmation(userId, path, "photo");
     await storePhoto(path, userId);
     // A backup bucket the double cannot write: its data directory is a file.
     fs.mkdirSync(`${storageRoot}/data`, { recursive: true });
@@ -676,6 +680,20 @@ describe("POST /users/me/profile-image — task #507", () => {
     assert.equal(await visibilityOf(path), "private", "the photo stays private");
     const [row] = await db.select({ isProfile: uploadImageMetadataTable.isProfile }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, path));
     assert.equal(row.isProfile, false, "and is not the profile photo");
+  });
+
+  it("refuses a photo the member never confirmed, naming it, and changes nothing (launch Phase 14, increment 5)", async () => {
+    const userId = await createTestUser();
+    const sid = await bearerForUser(userId);
+    const path = `/objects/uploads/${randomUUID()}-unconfirmed.jpg`;
+    await db.insert(uploadImageMetadataTable).values({ objectPath: path, width: 1, height: 1, fileSizeBytes: 1, userId, isProfile: false });
+    await storePhoto(path, userId);
+    const res = await request(makeApp()).post("/users/me/profile-image").set("authorization", `Bearer ${sid}`).send({ objectPath: path });
+    assert.equal(res.status, 409);
+    assert.deepEqual(res.body, { error: "photo_confirmation_required", message: "Confirm this photo before using it.", uploadKey: path });
+    const [row] = await db.select({ isProfile: uploadImageMetadataTable.isProfile }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, path));
+    assert.equal(row.isProfile, false, "it is not the profile photo");
+    assert.equal(await visibilityOf(path), "private", "and stays private");
   });
 
   it("refuses an upload no member owns (#810)", async () => {
@@ -697,6 +715,7 @@ describe("POST /users/me/profile-image — task #507", () => {
       objectPath: path, width: 100, height: 100, fileSizeBytes: 1, userId, isProfile: true,
     });
     await storePhoto(path, userId);
+    await recordPhotoConfirmation(userId, path, "photo");
     const res = await request(makeApp())
       .post("/users/me/profile-image")
       .set("authorization", `Bearer ${sid}`)

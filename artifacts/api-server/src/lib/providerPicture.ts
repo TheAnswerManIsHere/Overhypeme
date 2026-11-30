@@ -29,6 +29,7 @@ export type CopyOutcome =
   | "declined"
   | "not_eligible"
   | "not_adult"
+  | "not_confirmed"
   | "no_picture"
   | "refused_url"
   | "fetch_failed"
@@ -94,6 +95,8 @@ export async function copyProviderPictureIn(
   userId: string,
   rawPicture: unknown,
   fetcher: PictureFetcher = fetchPicture,
+  /** The photo-confirmation version the member gave for this picture; without it nothing is fetched or sent. */
+  opts: { confirmation?: string } = {},
 ): Promise<CopyOutcome> {
   try {
     const [row] = await db
@@ -117,6 +120,12 @@ export async function copyProviderPictureIn(
     const age = ageInYears(user.dateOfBirth);
     if (age == null || age < MINIMUM_AGE) return "not_adult";
     if (rawPicture == null || rawPicture === "") return "no_picture";
+    // No photo reaches an outside service without the member's recorded
+    // confirmation (launch Phase 14, increment 5), and the moderation scans a
+    // copy-in goes through are outside services. Sign-in carries no
+    // confirmation, so the copy is held until the member gives one; how they
+    // are asked is Q28 on Issue #1030.
+    if (!opts.confirmation) return "not_confirmed";
     const url = googlePictureUrl(rawPicture);
     if (!url) return "refused_url";
 
@@ -124,7 +133,7 @@ export async function copyProviderPictureIn(
     if (!picture) return "fetch_failed";
 
     const { req, res, refused } = pipelineContext(user);
-    const stored = await processAndStoreUserUpload(req, res, picture.bytes, picture.contentType, { variant: "avatar" });
+    const stored = await processAndStoreUserUpload(req, res, picture.bytes, picture.contentType, { variant: "avatar", confirmation: opts.confirmation });
     if (!stored) {
       logger.info({ userId, status: refused() }, "[provider-picture] the upload pipeline refused the provider picture");
       return "rejected";

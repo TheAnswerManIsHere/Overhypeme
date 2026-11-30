@@ -16,6 +16,7 @@
  * An acceptance journey: it does not run in the per-PR gate (plan, *Must Not
  * Change*); increment 6 adds it to the on-demand acceptance run.
  */
+import { PHOTO_CONFIRMATION_HEADER, photoConfirmationVersion } from "./helpers/photoConfirmation";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,18 +33,20 @@ const FIXTURE_PHOTO = fs
 /** Upload the baseline fixture photo from the page, as the meme builder does. */
 async function uploadFixturePhoto(page: Page): Promise<{ status: number; body: Record<string, unknown> }> {
   const csrf = await csrfToken(page);
+  // The member's photo confirmation, carried as the page's own upload does (launch Phase 14, increment 5).
+  const confirmation = await photoConfirmationVersion(page);
   return page.evaluate(
-    async ({ csrf, photo }) => {
+    async ({ csrf, photo, confirmation, header }) => {
       const bytes = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0));
       const response = await fetch("/api/storage/upload-meme", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": csrf },
+        headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": csrf, [header]: confirmation },
         body: new Blob([bytes], { type: "image/jpeg" }),
       });
       return { status: response.status, body: (await response.json()) as Record<string, unknown> };
     },
-    { csrf, photo: FIXTURE_PHOTO },
+    { csrf, photo: FIXTURE_PHOTO, confirmation, header: PHOTO_CONFIRMATION_HEADER },
   );
 }
 

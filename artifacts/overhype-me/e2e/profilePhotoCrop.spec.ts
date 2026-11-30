@@ -2,6 +2,7 @@
  * @purpose Real-browser checks of profile-photo zoom and crop (#1215, PLAN_PHOTO_CROP.md) on onboarding's photo step and Profile's "Change photo": what the round frame shows after dragging, slider and pinch zoom is exactly what is uploaded (read off the screen and off the outgoing JPEG, independently of the crop code), for a plain photo, an EXIF-rotated phone JPEG, a transparent PNG and an animated GIF; confirming untouched saves today's centre crop; cancel and a replaced selection upload nothing; a GIF on Profile skips the editor and uploads its original bytes; a pause during framing refuses the upload; a failed upload or profile-image save leaves the editor open with its error.
  * @subsystem studio
  */
+import { confirmPhoto } from "./helpers/photoConfirmation";
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
@@ -264,6 +265,7 @@ async function zoomInAndDragToTopLeft(page: Page): Promise<void> {
 
 async function confirmAndCapture(page: Page, captured: Captured): Promise<Buffer> {
   await page.getByTestId("photo-crop-confirm").click();
+  await confirmPhoto(page);
   await expect.poll(() => captured.uploads.length).toBe(1);
   return captured.uploads[0];
 }
@@ -440,6 +442,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     const captured = await stubPhotoSave(page);
     const gif = animatedGif();
     await pickProfile(page, "moving.gif", "image/gif", gif);
+    await confirmPhoto(page);
     await expect.poll(() => captured.uploads.length).toBe(1);
     await expect(page.getByTestId("profile-photo-crop-dialog")).toHaveCount(0);
     expect(captured.uploadTypes[0]).toBe("image/gif");
@@ -467,6 +470,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     const captured = await stubPhotoSave(page, { uploadStatus: 500 });
     await pickProfile(page, "photo.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg"));
     await page.getByTestId("photo-crop-confirm").click();
+    await confirmPhoto(page);
     const dialog = page.getByTestId("profile-photo-crop-dialog");
     await expect(dialog.getByText("The upload broke.")).toBeVisible();
     expect(captured.profileSets).toBe(0);
@@ -477,6 +481,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     const captured = await stubPhotoSave(page, { setStatus: 500 });
     await pickProfile(page, "photo.jpg", "image/jpeg", await gradientFixture(page, "image/jpeg"));
     await page.getByTestId("photo-crop-confirm").click();
+    await confirmPhoto(page);
     const dialog = page.getByTestId("profile-photo-crop-dialog");
     await expect(dialog.getByText("Could not save your photo.")).toBeVisible();
     expect(captured.uploads).toHaveLength(1);

@@ -35,6 +35,7 @@ import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 import { __setTier3ForTest } from "../lib/sourceImageAnalysis/index.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
 import { processAndStoreUserUpload } from "../lib/userImageUpload.js";
+import { PHOTO_CONFIRMATION } from "../lib/photoConfirmation.js";
 import { copyProviderPictureIn, type PictureFetcher } from "../lib/providerPicture.js";
 import { PHOTO_SUBJECT_CHECK_QUEUE, readSubjectCheck, requestSubjectCheck, storedSubjectOf, type AdmittedSubjectCheck } from "../lib/photoSubjectCheck.js";
 import {
@@ -139,7 +140,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
 
   async function seedPhoto(userId: string): Promise<string> {
     const { req, res } = context(userId);
-    const stored = await processAndStoreUserUpload(req, res, solidJpeg(), "image/jpeg", { variant: "meme" });
+    const stored = await processAndStoreUserUpload(req, res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
     assert.ok(stored, "the meme upload is stored");
     return stored.objectPath;
   }
@@ -150,19 +151,19 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     const userId = await member();
 
     const meme = context(userId);
-    const memeUpload = await processAndStoreUserUpload(meme.req, meme.res, solidJpeg(), "image/jpeg", { variant: "meme" });
+    const memeUpload = await processAndStoreUserUpload(meme.req, meme.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
     assert.ok(memeUpload, `the meme upload is stored (status ${meme.status()})`);
     await queued(memeUpload.objectPath);
 
     const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#3c3" } }).png().toBuffer();
     const avatar = context(userId);
-    const avatarUpload = await processAndStoreUserUpload(avatar.req, avatar.res, png, "image/png", { variant: "avatar" });
+    const avatarUpload = await processAndStoreUserUpload(avatar.req, avatar.res, png, "image/png", { variant: "avatar", confirmation: PHOTO_CONFIRMATION.version });
     assert.ok(avatarUpload, `the avatar upload is stored (status ${avatar.status()})`);
     await queued(avatarUpload.objectPath);
 
     const googleUser = await member();
     const fetcher = (async () => ({ bytes: png, contentType: "image/png" })) as PictureFetcher;
-    assert.equal(await copyProviderPictureIn(googleUser, "https://lh3.googleusercontent.com/a/ACg8ocK=s96-c", fetcher), "copied");
+    assert.equal(await copyProviderPictureIn(googleUser, "https://lh3.googleusercontent.com/a/ACg8ocK=s96-c", fetcher, { confirmation: PHOTO_CONFIRMATION.version }), "copied");
     const [google] = await db.select({ objectPath: t.objectPath }).from(t).where(eq(t.userId, googleUser));
     await queued(google!.objectPath);
 

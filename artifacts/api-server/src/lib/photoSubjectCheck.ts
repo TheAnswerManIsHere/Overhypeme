@@ -2,6 +2,7 @@
  * @purpose A member photo's subject check — person, pet or unusable — asked once when the photo is ingested and stored, then only read (launch Phase 7 amendment, plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1): requesting a check (admitted once per photo by a conditional mark, then queued as that request's own job), reading the stored verdict with a pending that can no longer finish read as failed, and the verdict a stored analysis means. The job that runs the check is lib/memberPictures/photoCheckJob.ts.
  * @subsystem studio
  */
+import { isPhotoConfirmed } from "./photoConfirmation";
 import { liveContent } from "./contentVisibility";
 import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -120,6 +121,10 @@ export interface AdmittedSubjectCheck { objectPath: string; userId: string; requ
  * over a newer one nor swallow it.
  */
 export async function admitSubjectCheck(objectPath: string, userId: string): Promise<AdmittedSubjectCheck | null> {
+  // The check sends the photo to an outside service, so a photo with no
+  // confirmation is never admitted (launch Phase 14, increment 5); its first
+  // new use asks for one.
+  if (!(await isPhotoConfirmed(userId, objectPath))) return null;
   const stale = new Date(Date.now() - PENDING_STALE_MS);
   const [marked] = await db.update(t)
     .set({ subjectCheckState: "pending", subjectCheckRequestedAt: new Date() })

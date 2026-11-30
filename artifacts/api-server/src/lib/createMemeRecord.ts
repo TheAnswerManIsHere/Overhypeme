@@ -13,6 +13,7 @@
  * persisted row. Callers translate errors into HTTP status codes.
  */
 
+import { unconfirmedRefusalFor } from "./photoConfirmation";
 import { createHash } from "crypto";
 import { generatePermalinkSlug } from "./permalinkSlug";
 import { db } from "@workspace/db";
@@ -209,6 +210,13 @@ export async function createMemeRecord(
     const uploadKey = profileUrl.slice(PROFILE_PREFIX.length);
     imageSource = { type: "upload", uploadKey };
   }
+
+  // A saved meme is a new use of the photo it is made from, so the photo must
+  // carry the member's confirmation (launch Phase 14, increment 5), whether
+  // it was named directly or as the profile photo. Checked on the resolved
+  // upload, after ownership.
+  const refusal = imageSource.type === "upload" ? await unconfirmedRefusalFor(userId, imageSource.uploadKey) : null;
+  if (refusal) throw new CreateMemeError(refusal.status, refusal.body);
 
   // ── Daily save cap ──────────────────────────────────────────────────
   const dailyCapDefault = highRateLimit

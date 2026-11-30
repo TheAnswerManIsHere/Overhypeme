@@ -17,6 +17,7 @@
  *   before(async () => { await photos.setUp(); key = await photos.seed(ownerId); });
  *   after(photos.tearDown);
  */
+import { recordPhotoConfirmation } from "../../lib/photoConfirmation.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -57,10 +58,12 @@ export function photoBackgrounds() {
     },
 
     /**
-     * Store a JPEG in the double and record it as `ownerId`'s upload. Returns
+     * Store a JPEG in the double and record it as `ownerId`'s upload, with the
+     * owner's photo confirmation as every upload since launch Phase 14
+     * increment 5 has (`confirmed: false` seeds one uploaded before it). Returns
      * the `/objects/...` key an `{ type: "upload", uploadKey }` source names.
      */
-    async seed(ownerId: string | null, opts: { width?: number; height?: number; color?: string } = {}): Promise<string> {
+    async seed(ownerId: string | null, opts: { width?: number; height?: number; color?: string; confirmed?: boolean } = {}): Promise<string> {
       if (!root) throw new Error("photoBackgrounds: call setUp() in the suite's before() first");
       const width = opts.width ?? 800;
       const height = opts.height ?? 450;
@@ -77,6 +80,7 @@ export function photoBackgrounds() {
         fileSizeBytes: buffer.length,
         userId: ownerId,
       });
+      if (ownerId && opts.confirmed !== false) await recordPhotoConfirmation(ownerId, uploadKey, "photo");
       seededKeys.push(uploadKey);
       return uploadKey;
     },

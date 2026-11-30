@@ -18,6 +18,7 @@
  * with no vendor key, so a capture can reach neither a paid vendor nor a
  * deployed environment.
  */
+import { confirmPhoto } from "../helpers/photoConfirmation";
 import { dismissedNoticesState } from "../helpers/dismissedNotices";
 import { createHash } from "node:crypto";
 import { execSync } from "node:child_process";
@@ -137,6 +138,7 @@ export async function openBuilderWithPhoto(page: Page, factId: number, photo = "
   await page.goto(`/facts/${factId}/meme`, { waitUntil: "networkidle" });
   await page.getByText("UPLOAD NEW").click();
   await page.locator('input[type="file"]').first().setInputFiles(path.join(FIXTURES, photo));
+  await confirmPhoto(page);
   await expect(page.getByText(/\d+ × \d+/)).toBeVisible({ timeout: 30_000 });
   await page.getByText("ADJUST THE TEXT").click();
 }

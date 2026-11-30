@@ -157,8 +157,9 @@ export async function uploadUserImage(
     body,
   });
   if (!res.ok) {
-    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errBody.error ?? `Upload failed (${res.status})`);
+    const errBody = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+    // A photo-confirmation refusal carries a code and a sentence; show the sentence.
+    throw new Error((errBody.error?.startsWith("photo_confirmation") ? errBody.message : errBody.error) ?? `Upload failed (${res.status})`);
   }
   const data = (await res.json()) as {
     objectPath: string;
