@@ -28,7 +28,7 @@ import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { db, usersTable, creditLedgerTable, creditPurchasesTable } from "@workspace/db";
-import { stripeProcessedEventsTable, stripeWebhookAuditTable } from "@workspace/db/schema";
+import { isTerminalDisputeStatus, stripeProcessedEventsTable, stripeWebhookAuditTable } from "@workspace/db/schema";
 import type { StripeApi } from "../lib/stripeApi.js";
 import { applyPack, packCreditsOf, preparePackGrant, preparePackReconcile, releasePackPrepared, readDisputes, readRefunds, PACK_SESSION_KEYS, type PackPrepared } from "../lib/credits/pack.js";
 import { takebackFor, unspentOfLot, hasDeficit } from "../lib/credits/reversals.js";
@@ -174,6 +174,11 @@ describe("the credit pack's terms and readings", () => {
     assert.deepEqual(readDisputes([d(499, "lost")]), { disputedCents: 499, disputeOpen: false });
     assert.deepEqual(readDisputes([d(499, "won")]), { disputedCents: 0, disputeOpen: false });
     assert.deepEqual(readDisputes([d(499, "warning_needs_response")]), { disputedCents: 0, disputeOpen: true });
+    // Open exactly when the canonical classification says it is not finished (Codex, PR #1413 round 5: `prevented`).
+    for (const status of ["warning_needs_response", "warning_under_review", "warning_closed", "needs_response", "under_review", "won", "lost", "prevented"]) {
+      assert.equal(readDisputes([d(499, status)]).disputeOpen, !isTerminalDisputeStatus(status), status);
+    }
+    assert.equal(readDisputes([d(499, "prevented")]).disputeOpen, false);
   });
 });
 

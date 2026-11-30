@@ -11,6 +11,7 @@
 import type Stripe from "stripe";
 import { and, eq } from "drizzle-orm";
 import { creditLedgerTable, creditPurchasesTable, db } from "@workspace/db";
+import { isTerminalDisputeStatus } from "@workspace/db/schema";
 import type { StripeApi } from "../stripeApi";
 import type { Executor } from "../visualConceptOwner";
 import { logger } from "../logger";
@@ -63,10 +64,11 @@ export function readRefunds(refunds: Stripe.Refund[]): number {
  */
 export function readDisputes(disputes: Stripe.Dispute[]): { disputedCents: number; disputeOpen: boolean } {
   const counting = new Set<Stripe.Dispute.Status>(["needs_response", "under_review", "lost"]);
-  const closed = new Set<Stripe.Dispute.Status>(["won", "lost", "warning_closed"]);
   return {
     disputedCents: disputes.filter((d) => counting.has(d.status)).reduce((s, d) => s + d.amount, 0),
-    disputeOpen: disputes.some((d) => !closed.has(d.status)),
+    // Finished is the one canonical classification the membership disputes use
+    // too (`prevented` included); anything else, unknown statuses too, holds (Codex, PR #1413 round 5).
+    disputeOpen: disputes.some((d) => !isTerminalDisputeStatus(d.status)),
   };
 }
 
