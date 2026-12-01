@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { stripeDashboardUrl } from "@/lib/stripeDashboardUrl";
+import { formatAmount } from "@/components/subscriptionHelpers";
 
 export interface CreditPurchaseRow {
   id: number;
@@ -29,9 +30,7 @@ export interface CreditPurchaseRow {
 
 const PAGE_SIZE = 25;
 
-function money(cents: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
-}
+const money = formatAmount;
 
 export function CreditPurchases() {
   const [rows, setRows] = useState<CreditPurchaseRow[]>([]);

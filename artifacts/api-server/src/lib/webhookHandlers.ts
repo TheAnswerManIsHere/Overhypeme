@@ -521,16 +521,6 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
           break;
         }
         paidUser = await findUserByStripeCustomerId(paidCustomerId);
-        if (!paidUser) break;
-        pack = await prepareMembershipGrant(stripe, inv.id, paidSubscription, paidUser.id);
-        pushHistory(paidUser.id, "invoice_paid", {
-          plan: (await planLabelForSubscription(paidSubscriptionId)) ?? undefined,
-          amount: inv.amount_paid,
-          currency: inv.currency,
-          stripeInvoiceId: inv.id,
-          stripeSubscriptionId: paidSubscriptionId,
-        });
-        break;
       }
       if (paidUser) {
         if (paidSubscription) pack = await prepareMembershipGrant(stripe, inv.id, paidSubscription, paidUser.id);
@@ -547,7 +537,8 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
             : undefined,
         });
 
-        if (paidSubscriptionId) {
+        if (paidSubscriptionId && entitlement.kind === "noop") {
+          // (Already refreshed above when this invoice bound the account.)
           // Payment recovery is an authoritative event about the SOURCE, not
           // just a receipt. If the `customer.subscription.updated` that would
           // have cleared the dunning state was never delivered, a history-only

@@ -2,7 +2,7 @@
  * @purpose What the admin Refunds page shows for each paid purchase of credits (launch Phase 7, increment 5; plan PLAN_PHASE7_IMAGE_OFFERING.md §5, Q7: 1): the credits it granted, how many are still unspent, and the refund those unspent credits suggest, worked out from the purchase's frozen terms. Read only: nothing in the product issues a refund; the operator issues it in Stripe, and the reversal follows from the refund Stripe reports.
  * @subsystem membership
  */
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { count, desc, eq, sql } from "drizzle-orm";
 import { creditPurchasesTable, db, usersTable, type CreditPurchaseKind } from "@workspace/db";
 
 /**
@@ -74,14 +74,14 @@ export async function listCreditPurchases(opts: { search?: string; page: number;
     })
       .from(creditPurchasesTable)
       .innerJoin(usersTable, eq(usersTable.id, creditPurchasesTable.userId))
-      .where(where ? and(where) : undefined)
+      .where(where)
       .orderBy(desc(creditPurchasesTable.createdAt), desc(creditPurchasesTable.id))
       .limit(opts.limit)
       .offset((opts.page - 1) * opts.limit),
     db.select({ total: count() })
       .from(creditPurchasesTable)
       .innerJoin(usersTable, eq(usersTable.id, creditPurchasesTable.userId))
-      .where(where ? and(where) : undefined),
+      .where(where),
   ]);
   return {
     total: totalRow?.total ?? 0,
