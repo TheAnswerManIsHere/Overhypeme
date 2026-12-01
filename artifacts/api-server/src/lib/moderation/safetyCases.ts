@@ -406,8 +406,10 @@ export async function recordFiling(
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     if (before.submissionStatus === "not_reportable") throw new SafetyCaseError(409, "This case was recorded as not reportable.");
-    // By calendar day (UTC): a case is filed on or after the day it was found.
-    if (input.filedOn && input.filedOn < before.createdAt.toISOString().slice(0, 10)) throw new SafetyCaseError(400, "The filing date is before the case existed.");
+    // By calendar day: a case is filed on or after the day it was found. The
+    // admin's day can be a day behind UTC, so a day's grace.
+    const earliest = new Date(before.createdAt.getTime() - 86_400_000).toISOString().slice(0, 10);
+    if (input.filedOn && input.filedOn < earliest) throw new SafetyCaseError(400, "The filing date is before the case existed.");
     const isCorrection = before.manuallyFiledAt != null;
     const reason = input.reason?.trim() || null;
     if (isCorrection && !reason) throw new SafetyCaseError(400, "This case is already filed. Say why you're correcting it.");
