@@ -45,7 +45,8 @@ export interface SafetySummary {
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—");
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
-const today = () => new Date().toISOString().slice(0, 10);
+/** Today in the admin's own time zone, as YYYY-MM-DD (an evening in the US is already tomorrow in UTC). */
+const today = () => new Date().toLocaleDateString("en-CA");
 
 /** The one-word state of a case, with its colour and icon. Every state has words, not only a colour. */
 export function caseState(c: SafetyCase): { label: string; className: string; icon: typeof Clock } {

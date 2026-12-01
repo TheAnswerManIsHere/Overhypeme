@@ -128,10 +128,13 @@ export interface RecoveryResult {
  */
 export async function recoverChildSafetyCases(): Promise<RecoveryResult> {
   const inserted = await db.execute(sql`
-    INSERT INTO ncmec_reports (match_source, evidence_uri, user_id, request_metadata, reporter_snapshot, content_origin, quarantine_id, submission_status)
+    INSERT INTO ncmec_reports (match_source, evidence_uri, user_id, request_metadata, reporter_snapshot, content_origin, quarantine_id, submission_status, created_at)
     SELECT CASE WHEN quarantined_memes.source = 'arachnid' THEN 'arachnid' ELSE 'classifier' END,
            quarantined_memes.evidence_object_path, quarantined_memes.user_id, quarantined_memes.request_metadata,
-           quarantined_memes.reporter_snapshot, quarantined_memes.content_origin, quarantined_memes.id, 'pending'
+           quarantined_memes.reporter_snapshot, quarantined_memes.content_origin, quarantined_memes.id, 'pending',
+           -- The case's time is the upload's, not the recovery's: the incident
+           -- time NCMEC is given, the age the screen shows and the 90-day count.
+           quarantined_memes.created_at
       FROM quarantined_memes
      WHERE ${isReportOwedSql()}
        AND NOT EXISTS (SELECT 1 FROM ncmec_reports r WHERE r.quarantine_id = quarantined_memes.id)

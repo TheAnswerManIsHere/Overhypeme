@@ -106,6 +106,8 @@ describe("recovery from the preserved case", () => {
     assert.equal(rows[0]!.evidenceUri, path);
     assert.equal(rows[0]!.submissionStatus, "pending");
     assert.equal(rows[0]!.evidenceRetentionUntil, null, "no retention date until filed");
+    const [q] = await db.select({ createdAt: quarantinedMemesTable.createdAt }).from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, quarantineId));
+    assert.equal(rows[0]!.createdAt.getTime(), q!.createdAt.getTime(), "the case's time is the upload's, not the recovery's");
   });
 
   it("keeps the reporting details when the account is deleted before recovery", async () => {
