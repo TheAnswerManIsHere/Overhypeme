@@ -68,6 +68,26 @@ export function DeleteAccountSection({ hasPassword, linkedProviders }: { hasPass
   );
 }
 
+/**
+ * The credits this account paid for and has not spent, which deleting it
+ * loses (launch Phase 7, plan §5, Q8: 1). Null until read, or if it could not
+ * be: the rest of the form never waits on it.
+ */
+function useUnspentPaidCredits(): number | null {
+  const [credits, setCredits] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`${BASE_URL}api/users/me/deletion`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { unspentPaidCredits?: number } | null) => {
+        if (live && typeof data?.unspentPaidCredits === "number") setCredits(data.unspentPaidCredits);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return credits;
+}
+
 /** The open form. Closing it unmounts it, which clears everything typed. */
 function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPassword: boolean; providers: Provider[]; returned: boolean; onCancel: () => void }) {
   const [understood, setUnderstood] = useState(false);
@@ -77,6 +97,7 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
   const [error, setError] = useState("");
   const [reauthProviders, setReauthProviders] = useState<Provider[] | null>(null);
   const forgetThisBrowser = useForgetThisBrowser();
+  const unspentPaidCredits = useUnspentPaidCredits();
 
   async function submit() {
     setSubmitting(true);
@@ -128,6 +149,15 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
           <li>Your votes and hearts stay in the totals, without your name.</li>
           <li>Someone who already loaded one of your memes may still see it for up to a day.</li>
         </ul>
+        {unspentPaidCredits != null && unspentPaidCredits > 0 && (
+          <p className="text-foreground font-medium flex items-start gap-2" data-testid="delete-unspent-credits">
+            <AlertTriangle className="w-4 h-4 mt-0.5 text-destructive shrink-0" />
+            <span>
+              You will lose {unspentPaidCredits} unspent {unspentPaidCredits === 1 ? "credit" : "credits"} you paid for.
+              Credits are not refunded when you delete your account.
+            </span>
+          </p>
+        )}
       </div>
 
       <label className="flex items-start gap-3 cursor-pointer">

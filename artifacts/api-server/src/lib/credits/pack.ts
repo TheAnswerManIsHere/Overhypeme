@@ -10,7 +10,7 @@
  */
 import type Stripe from "stripe";
 import { and, eq } from "drizzle-orm";
-import { creditLedgerTable, creditPurchasesTable, db } from "@workspace/db";
+import { creditLedgerTable, creditPurchasesTable, db, type CreditPurchaseKind } from "@workspace/db";
 import { isTerminalDisputeStatus } from "@workspace/db/schema";
 import type { StripeApi } from "../stripeApi";
 import type { Executor } from "../visualConceptOwner";
@@ -72,7 +72,7 @@ export function readDisputes(disputes: Stripe.Dispute[]): { disputedCents: numbe
   };
 }
 
-async function readMoney(stripe: StripeApi, paymentIntentId: string): Promise<PackMoneyReading | null> {
+export async function readMoney(stripe: StripeApi, paymentIntentId: string): Promise<PackMoneyReading | null> {
   const [refunds, disputes] = await Promise.all([
     listAllPages<Stripe.Refund>((p) => stripe.refunds.list({ payment_intent: paymentIntentId, ...p })),
     listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: paymentIntentId, ...p })),
@@ -84,11 +84,19 @@ async function readMoney(stripe: StripeApi, paymentIntentId: string): Promise<Pa
   return { refundedCents: readRefunds(refunds.items), ...readDisputes(disputes.items) };
 }
 
-/** The terms of a verified paid pack session, from the snapshot the server wrote at checkout. */
+/**
+ * The terms of a verified paid purchase of credits: a pack session, from the
+ * snapshot the server wrote at checkout, or a membership invoice, from its
+ * paid lines (lib/credits/membership.ts).
+ */
 export interface PackTerms {
+  purchaseKind: CreditPurchaseKind;
   userId: string;
   paymentIntentId: string;
-  sessionId: string;
+  /** The ledger grant's ref: the PaymentIntent for a pack, the invoice for a membership. */
+  ledgerRef: string;
+  sessionId: string | null;
+  invoiceId: string | null;
   priceId: string;
   credits: number;
   amountCents: number;
@@ -97,17 +105,17 @@ export interface PackTerms {
 }
 
 export type PackPrepared =
-  | { kind: "credit_pack"; lease: LeaseHandle; grant: PackTerms | null; paymentIntentId: string; money: PackMoneyReading }
+  | { kind: "credit_pack"; lease: LeaseHandle; grant: PackTerms | null; paymentIntentId: string; money: PackMoneyReading; purchaseKind: CreditPurchaseKind }
   | { kind: "noop"; reason: string };
 
 const leaseScope = (paymentIntentId: string) => `credit_pack:${paymentIntentId}`;
 
-async function claimPackLease(paymentIntentId: string): Promise<LeaseHandle | null> {
+export async function claimPackLease(paymentIntentId: string): Promise<LeaseHandle | null> {
   const config = await loadMembershipConfig();
   return acquireLeaseWithWait(leaseScope(paymentIntentId), config.lease_ttl_seconds, config.lease_waiter_timeout_seconds);
 }
 
-async function releasePackLease(lease: LeaseHandle): Promise<void> {
+export async function releasePackLease(lease: LeaseHandle): Promise<void> {
   await releaseLease(lease).catch((err) => logger.warn({ err, scope: lease.scope }, "credit pack: lease release failed"));
 }
 
@@ -158,25 +166,36 @@ export async function preparePackGrant(stripe: StripeApi, sessionId: string, opt
   const money = await readMoney(stripe, verified.providerRef);
   if (!money) { await releasePackLease(lease); return { kind: "noop", reason: "incomplete_enumeration" }; }
   return {
-    kind: "credit_pack", lease, paymentIntentId: verified.providerRef, money,
+    kind: "credit_pack", lease, paymentIntentId: verified.providerRef, money, purchaseKind: "pack",
     grant: {
-      userId: verified.userId, paymentIntentId: verified.providerRef, sessionId, priceId,
+      purchaseKind: "pack", userId: verified.userId, paymentIntentId: verified.providerRef,
+      ledgerRef: verified.providerRef, sessionId, invoiceId: null, priceId,
       credits, amountCents, currency: verified.currency, livemode: verified.livemode,
     },
   };
 }
 
 /**
- * What a refund or dispute event for this PaymentIntent means for a pack:
- * `not_pack` (another purchase; the caller carries on as before), a prepared
+ * What a refund or dispute event for this PaymentIntent means for a purchase
+ * of credits (a pack, or a membership invoice that granted credits):
+ * `not_pack` (no such purchase; the caller carries on as before), a prepared
  * reconciliation, or a retryable no-op when the PaymentIntent is a pack's whose
  * grant has not landed yet (the grant reads its refunds and disputes too, and
  * a redelivery finds it).
+ *
+ * The purchase is looked up under its lease. A grant holds the same lease
+ * from before it reads the refunds and disputes until its transaction commits,
+ * so a refund event for a membership invoice whose grant is in flight either
+ * runs first (and the grant then reads the refund) or waits and finds the
+ * purchase; it can never be claimed as `not_pack` in between.
  */
 export async function preparePackReconcile(stripe: StripeApi, paymentIntentId: string): Promise<PackPrepared | { kind: "not_pack" }> {
-  const [purchase] = await db.select({ id: creditPurchasesTable.id }).from(creditPurchasesTable)
+  const lease = await claimPackLease(paymentIntentId);
+  if (!lease) return { kind: "noop", reason: "source_busy" };
+  const [purchase] = await db.select({ kind: creditPurchasesTable.kind }).from(creditPurchasesTable)
     .where(eq(creditPurchasesTable.providerRef, paymentIntentId)).limit(1);
   if (!purchase) {
+    await releasePackLease(lease);
     let pi: Stripe.PaymentIntent;
     try {
       pi = await stripe.paymentIntents.retrieve(paymentIntentId);
@@ -187,11 +206,9 @@ export async function preparePackReconcile(stripe: StripeApi, paymentIntentId: s
     if (pi.metadata?.[PACK_SESSION_KEYS.pack] !== "true") return { kind: "not_pack" };
     return { kind: "noop", reason: "source_unknown" };
   }
-  const lease = await claimPackLease(paymentIntentId);
-  if (!lease) return { kind: "noop", reason: "source_busy" };
   const money = await readMoney(stripe, paymentIntentId);
   if (!money) { await releasePackLease(lease); return { kind: "noop", reason: "incomplete_enumeration" }; }
-  return { kind: "credit_pack", lease, grant: null, paymentIntentId, money };
+  return { kind: "credit_pack", lease, grant: null, paymentIntentId, money, purchaseKind: purchase.kind };
 }
 
 export interface PackApplied {
@@ -213,16 +230,18 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
   let granted = false;
   if (prepared.grant) {
     const g = prepared.grant;
+    const ledgerKind = g.purchaseKind === "pack" ? "pack_grant" : "membership_grant";
     await lockAccountForSpend(g.userId, tx);
     const inserted = await tx.insert(creditLedgerTable)
-      .values({ userId: g.userId, kind: "pack_grant", credits: g.credits, ref: g.paymentIntentId })
+      .values({ userId: g.userId, kind: ledgerKind, credits: g.credits, ref: g.ledgerRef })
       .onConflictDoNothing().returning({ id: creditLedgerTable.id });
     granted = inserted.length > 0;
     const [lot] = await tx.select({ id: creditLedgerTable.id, userId: creditLedgerTable.userId }).from(creditLedgerTable)
-      .where(and(eq(creditLedgerTable.kind, "pack_grant"), eq(creditLedgerTable.ref, g.paymentIntentId))).limit(1);
-    if (!lot || lot.userId !== g.userId) throw new Error(`credit pack ${g.paymentIntentId}: its grant belongs to another account`);
+      .where(and(eq(creditLedgerTable.kind, ledgerKind), eq(creditLedgerTable.ref, g.ledgerRef))).limit(1);
+    if (!lot || lot.userId !== g.userId) throw new Error(`credit ${g.purchaseKind} ${g.ledgerRef}: its grant belongs to another account`);
     await tx.insert(creditPurchasesTable).values({
-      userId: g.userId, kind: "pack", providerRef: g.paymentIntentId, checkoutSessionId: g.sessionId, priceId: g.priceId,
+      userId: g.userId, kind: g.purchaseKind, providerRef: g.paymentIntentId, checkoutSessionId: g.sessionId,
+      invoiceId: g.invoiceId, priceId: g.priceId,
       credits: g.credits, amountCents: g.amountCents, currency: g.currency, livemode: g.livemode, lotId: lot.id,
     }).onConflictDoNothing();
   }

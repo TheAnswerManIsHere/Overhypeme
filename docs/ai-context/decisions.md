@@ -13,6 +13,11 @@
 
 ---
 
+### 2026-11-30 · Test-mode cost exposure on credits is accepted until Phase 11 (Issue #1289, Q2: 1)
+- **Decision:** David, Q2: 1 (2026-11-30). While Stripe runs in test mode, anyone who reaches the dev preview can buy credit packs with Stripe's public test card and spend them on AI pictures drawn on the real engine account (about six cents each, with no overall cap). No brake is built before Launch Phase 11's service-wide spend ceiling.
+- **Why:** pre-launch the exposure is small and bounded by who knows the preview's address; a dedicated brake now would duplicate the ceiling Phase 11 builds for every paid path. Raised by the Fable assessor on PR #1413 (the credit pack).
+- **Revisit if:** the preview's address is shared beyond the team, the engine bill shows unexplained test-mode spend, or Phase 11 slips past the seed.
+
 ### 2026-11-30 · The meme builder previews an Overhype in the browser; the marks are burned in only when Make my meme saves it (Issue #1399)
 - **Decision:** David, at the UAT of PR #1377 (T2): *"Do not burn in the Made with AI or overhype.me watermarks until AFTER the user clicks the Make my meme button!"* The builder previews a meme on an Overhype like a photo, locally and instantly, from the unmarked picture, which `GET /api/memes/ai-picture/:aiImageId/original?factId=` serves to its owner only, under the save's own ownership check and never cached. Asked in this session how the two marks show on the live preview, he chose **both as overlays** on the canvas, drawn by the shared `drawMeme` where the save will put them, so the caption sits where the saved one will; nothing is in the picture itself until the save's server bake draws both marks into the file.
 - **Supersedes:** the 2026-11-30 Overhype-marks entry's consequence in plan `PLAN_OVERHYPE_WHO_2.md` that *"members and visitors only ever receive the marked picture"*, and its server-drawn builder preview (`useServerPreview` → `POST /api/render-preview`, paced at one request every 2 seconds), for the owner's builder only. The Overhype page, its image route, link previews, downloads and the picker's thumbnails still serve the marked copy, and every saved meme on an Overhype still carries both marks.

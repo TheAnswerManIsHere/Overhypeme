@@ -45,6 +45,15 @@ interface PricingCardProps {
   onSelect: (priceId: string) => void;
 }
 
+/**
+ * Q8's purchase-screen line for membership credits (launch Phase 7, plan §5),
+ * stated once and shown on both layouts, whether or not packs are on sale
+ * (Codex, PR #1432 round 3).
+ */
+function CreditsNotRefundedNote({ className }: { className: string }) {
+  return <p className={className} data-testid="membership-credits-note">Credits are not refunded if you delete your account.</p>;
+}
+
 function PricingCard({
   label, sublabel, price, period, savingsBadge, priceId, featured, loading, onSelect,
 }: PricingCardProps) {
@@ -124,7 +133,7 @@ export default function Pricing() {
 
   // Classify Stripe's active prices into the three plan slots by each
   // price's own `recurring` field (see pricingPlans.ts).
-  const { monthlyPrice, annualPrice, lifetimePrice } = selectPlanPrices(plans);
+  const { monthlyPrice, annualPrice, monthlyCredits, annualCredits } = selectPlanPrices(plans);
 
   // Effective monthly cost for savings badge
   const monthlyPerMonth = monthlyPrice ? monthlyPrice.unit_amount / 100 : null;
@@ -206,29 +215,13 @@ export default function Pricing() {
                 >
                   <div>
                     <div className="font-display font-bold text-[15px] uppercase tracking-tight">Monthly</div>
-                    <div className="text-[12px] text-muted-foreground mt-0.5">Cancel any time</div>
+                    <div className="text-[12px] text-muted-foreground mt-0.5">
+                      {monthlyCredits ? `${monthlyCredits} picture credits a month · ` : ""}Cancel any time
+                    </div>
                   </div>
                   <div className="text-right">
                     <div className="font-display font-bold text-[20px]">{fmt(monthlyPrice.unit_amount)}</div>
                     <div className="text-[11px] text-muted-foreground">/month</div>
-                  </div>
-                </button>
-                </PausedWhenReadOnly>
-              )}
-              {lifetimePrice && (
-                <PausedWhenReadOnly className="w-full">
-                <button
-                  onClick={() => handleSelect(lifetimePrice.id)}
-                  disabled={loadingPriceId === lifetimePrice.id}
-                  className="w-full flex items-center justify-between p-5 rounded-[16px] bg-primary text-white shadow-[0_8px_24px_rgba(249,115,22,0.35)] hover:bg-primary/90 transition-colors text-left disabled:opacity-50"
-                >
-                  <div>
-                    <div className="font-display font-bold text-[15px] uppercase tracking-tight">Forever</div>
-                    <div className="text-[12px] opacity-85 mt-0.5">Pay once · access forever</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-display font-bold text-[20px]">{fmt(lifetimePrice.unit_amount)}</div>
-                    <div className="text-[11px] opacity-85">one-time</div>
                   </div>
                 </button>
                 </PausedWhenReadOnly>
@@ -250,6 +243,9 @@ export default function Pricing() {
                     <div className="text-[12px] text-muted-foreground mt-0.5">
                       {annualPerMonth !== null ? `$${annualPerMonth.toFixed(2)}/mo` : ""} · billed yearly
                     </div>
+                    {annualCredits && (
+                      <div className="text-[12px] text-muted-foreground mt-0.5">{annualCredits} picture credits up front</div>
+                    )}
                   </div>
                   <div className="text-right">
                     <div className="font-display font-bold text-[20px]">{fmt(annualPrice.unit_amount)}</div>
@@ -258,9 +254,10 @@ export default function Pricing() {
                 </button>
                 </PausedWhenReadOnly>
               )}
-              {!monthlyPrice && !annualPrice && !lifetimePrice && (
+              {!monthlyPrice && !annualPrice && (
                 <p className="text-center text-muted-foreground py-8">No plans available right now.</p>
               )}
+              {(monthlyCredits || annualCredits) && <CreditsNotRefundedNote className="text-[11px] text-muted-foreground" />}
             </div>
           )}
 
@@ -361,10 +358,11 @@ export default function Pricing() {
         {plansLoading ? (
           <div className="text-center text-muted-foreground py-6 text-sm">Loading plans…</div>
         ) : (
-          <div className={`grid gap-2 mb-4 ${[monthlyPrice, annualPrice, lifetimePrice].filter(Boolean).length === 1 ? "max-w-xs mx-auto" : [monthlyPrice, annualPrice, lifetimePrice].filter(Boolean).length === 2 ? "grid-cols-1 md:grid-cols-2 max-w-2xl mx-auto" : "grid-cols-1 md:grid-cols-3"}`}>
+          <div className={`grid gap-2 mb-4 ${[monthlyPrice, annualPrice].filter(Boolean).length === 1 ? "max-w-xs mx-auto" : "grid-cols-1 md:grid-cols-2 max-w-2xl mx-auto"}`}>
             {monthlyPrice && (
               <PricingCard
                 label="Monthly"
+                sublabel={monthlyCredits ? `${monthlyCredits} picture credits a month` : undefined}
                 price={fmt(monthlyPrice.unit_amount)}
                 period="month"
                 priceId={monthlyPrice.id}
@@ -375,7 +373,10 @@ export default function Pricing() {
             {annualPrice && (
               <PricingCard
                 label="Annual"
-                sublabel={annualPerMonth !== null ? `$${annualPerMonth.toFixed(2)}/mo — billed yearly` : undefined}
+                sublabel={[
+                  annualPerMonth !== null ? `$${annualPerMonth.toFixed(2)}/mo — billed yearly` : null,
+                  annualCredits ? `${annualCredits} picture credits up front` : null,
+                ].filter(Boolean).join(" · ") || undefined}
                 price={fmt(annualPrice.unit_amount)}
                 period="year"
                 savingsBadge={savingsPct && savingsPct > 0 ? `Save ${savingsPct}%` : "Best Value"}
@@ -385,24 +386,16 @@ export default function Pricing() {
                 onSelect={handleSelect}
               />
             )}
-            {lifetimePrice && (
-              <PricingCard
-                label="Legendary for Life"
-                price={fmt(lifetimePrice.unit_amount)}
-                period="one-time"
-                savingsBadge="Pay once, access forever"
-                priceId={lifetimePrice.id}
-                loading={loadingPriceId === lifetimePrice.id}
-                onSelect={handleSelect}
-              />
-            )}
             {/* Fallback if Stripe returned no plans */}
-            {!monthlyPrice && !annualPrice && !lifetimePrice && (
+            {!monthlyPrice && !annualPrice && (
               <div className="col-span-3 text-center text-muted-foreground py-8">
                 No plans available right now — please check back soon.
               </div>
             )}
           </div>
+        )}
+        {!plansLoading && (monthlyCredits || annualCredits) && (
+          <CreditsNotRefundedNote className="text-center text-[11px] text-muted-foreground mb-3" />
         )}
 
         <p className="text-center text-[11px] text-muted-foreground">
@@ -416,13 +409,9 @@ export default function Pricing() {
           (start the cheapest checkout) is always one tap away no
           matter how far the user scrolls. */}
       {(() => {
-        const ctaPrice = monthlyPrice ?? annualPrice ?? lifetimePrice;
+        const ctaPrice = monthlyPrice ?? annualPrice;
         if (!ctaPrice) return null;
-        const ctaLabel = monthlyPrice
-          ? `${fmt(monthlyPrice.unit_amount)}/mo`
-          : annualPrice
-            ? `${fmt(annualPrice.unit_amount)}/yr`
-            : `${fmt(ctaPrice.unit_amount)} once`;
+        const ctaLabel = monthlyPrice ? `${fmt(ctaPrice.unit_amount)}/mo` : `${fmt(ctaPrice.unit_amount)}/yr`;
         return (
           <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur border-t-2 border-primary/40 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.35)]">
             <PausedWhenReadOnly className="w-full">

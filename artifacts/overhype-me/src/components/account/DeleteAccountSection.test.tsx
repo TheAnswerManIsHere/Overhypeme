@@ -23,8 +23,11 @@ function renderSection(props: { hasPassword: boolean; linkedProviders: string[] 
   return render(<PersonNameProvider><DeleteAccountSection {...props} /></PersonNameProvider>);
 }
 
-function respond(status: number, body: unknown) {
-  return vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response);
+/** The POST answers `status`/`body`; the form's read of what deleting loses answers `unspentPaidCredits`. */
+function respond(status: number, body: unknown, unspentPaidCredits = 0) {
+  return vi.fn(async (_url: string, init?: RequestInit) => (init?.method === "POST"
+    ? { ok: status >= 200 && status < 300, status, json: async () => body }
+    : { ok: true, status: 200, json: async () => ({ pending: false, unspentPaidCredits }) }) as Response);
 }
 
 afterEach(() => {
@@ -59,7 +62,7 @@ describe("DeleteAccountSection", () => {
     fireEvent.click(submit);
     await waitFor(() => expect(go).toHaveBeenCalledWith("/account/deletion?scheduled=2026-11-15T23%3A00%3A00.000Z"));
     expect(browserAtLeaving, "name, pronouns and the meme draft are gone before the page is left").toEqual([null, null, null]);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST") as unknown as [string, RequestInit];
     expect(url).toBe("/api/users/me/deletion");
     expect(JSON.parse(String(init.body))).toEqual({ password: "hunter22" });
   });
@@ -91,7 +94,21 @@ describe("DeleteAccountSection", () => {
     expect(go).toHaveBeenCalledWith("/api/login/google?returnTo=%2Fprofile%3Fdelete%3Dconfirm");
   });
 
+  it("says how many paid credits deleting loses, and that they are not refunded; says nothing when there are none (Phase 7, Q8: 1)", async () => {
+    vi.stubGlobal("fetch", respond(200, {}, 37));
+    const { unmount } = renderSection({ hasPassword: true, linkedProviders: [] });
+    open();
+    expect((await screen.findByTestId("delete-unspent-credits")).textContent).toMatch(/You will lose 37 unspent credits you paid for\.\s*Credits are not refunded when you delete your account\./);
+    unmount();
+    vi.stubGlobal("fetch", respond(200, {}, 0));
+    renderSection({ hasPassword: true, linkedProviders: [] });
+    open();
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    expect(screen.queryByTestId("delete-unspent-credits")).toBeNull();
+  });
+
   it("back from that sign-in, the section is open and the address is clean", () => {
+    vi.stubGlobal("fetch", respond(200, {}));
     window.history.replaceState(null, "", "/profile?delete=confirm");
     renderSection({ hasPassword: false, linkedProviders: ["apple"] });
     expect(screen.getByText("You signed in again. You can delete your account now.")).toBeTruthy();

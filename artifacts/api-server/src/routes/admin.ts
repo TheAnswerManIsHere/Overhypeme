@@ -103,6 +103,7 @@ import { logger } from "../lib/logger";
 import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
+import { listCreditPurchases } from "../lib/credits/purchases";
 
 /**
  * The human-readable label an admin action is attributed by.
@@ -604,6 +605,24 @@ router.get("/admin/refunds-disputes", requireAdmin, async (req: Request, res: Re
     logger.error({ err }, "[admin] refunds-disputes error");
     const msg = err instanceof Error ? err.message : "Failed to load refunds and disputes";
     res.status(500).json({ error: msg });
+  }
+});
+
+// GET /admin/credit-purchases — each paid purchase of credits (a pack, or a
+// membership invoice that granted them) with the credits it granted, how many
+// are unspent, and the suggested refund (launch Phase 7, plan §5, Q7: 1). Read
+// only: the operator issues a refund in Stripe.
+router.get("/admin/credit-purchases", requireAdmin, async (req: Request, res: Response) => {
+  const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "25"), 10) || 25));
+  const search = String(req.query["search"] ?? "").trim();
+  try {
+    const { rows, total } = await listCreditPurchases({ search, page, limit });
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ rows, total, page, limit });
+  } catch (err) {
+    logger.error({ err }, "[admin] credit-purchases error");
+    res.status(500).json({ error: "Failed to load credit purchases" });
   }
 });
 

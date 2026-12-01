@@ -170,6 +170,19 @@ export async function unspentOfLot(lotId: number, tx: Executor): Promise<number>
   return Math.max(0, await lotRemaining(lotId, tx));
 }
 
+/**
+ * The credits an account paid for (packs and membership invoices) that are
+ * still unspent and unowed: what deleting the account loses (plan §5, Q8: 1),
+ * and the base of a suggested refund. A lot in deficit counts as none.
+ */
+export async function unspentPaidCredits(userId: string, tx: Executor): Promise<number> {
+  const rows = await tx.execute<{ unspent: number }>(sql`
+    SELECT COALESCE(SUM(GREATEST(0, l.credits + COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = l.id), 0))), 0)::int AS unspent
+    FROM credit_purchases p JOIN credit_ledger l ON l.id = p.lot_id
+    WHERE p.user_id = ${userId}`);
+  return Number(rows.rows[0]?.unspent ?? 0);
+}
+
 /** Whether any lot of the account is in deficit. */
 export async function hasDeficit(userId: string, tx: Executor): Promise<boolean> {
   return (await lotsWithRemaining(userId, tx)).some((l) => l.remaining < 0);

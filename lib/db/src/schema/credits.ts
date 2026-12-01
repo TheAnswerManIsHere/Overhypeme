@@ -33,9 +33,10 @@ import { usersTable } from "./auth";
 export const CREDIT_LEDGER_KINDS = [
   "free_grant", "admin_grant", "admin_debit", "picture_spend", "picture_return",
   "pack_grant", "reversal", "reversal_release", "deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return",
+  "membership_grant",
 ] as const;
 /** The kinds that are lots: a grant, with no lot of its own. */
-export const CREDIT_LOT_KINDS = ["free_grant", "admin_grant", "pack_grant"] as const;
+export const CREDIT_LOT_KINDS = ["free_grant", "admin_grant", "pack_grant", "membership_grant"] as const;
 export type CreditLedgerKind = (typeof CREDIT_LEDGER_KINDS)[number];
 
 export const creditLedgerTable = pgTable("credit_ledger", {
@@ -64,7 +65,7 @@ export const creditLedgerTable = pgTable("credit_ledger", {
  * `artifacts/api-server/src/lib/credits/`. `disputeOpen` holds the account's
  * deletion, as an open membership dispute does.
  */
-export const CREDIT_PURCHASE_KINDS = ["pack"] as const;
+export const CREDIT_PURCHASE_KINDS = ["pack", "membership"] as const;
 export type CreditPurchaseKind = (typeof CREDIT_PURCHASE_KINDS)[number];
 
 export const creditPurchasesTable = pgTable("credit_purchases", {
@@ -74,6 +75,8 @@ export const creditPurchasesTable = pgTable("credit_purchases", {
   /** The PaymentIntent that paid for it. */
   providerRef: varchar("provider_ref", { length: 255 }).notNull(),
   checkoutSessionId: varchar("checkout_session_id", { length: 255 }),
+  /** The invoice that granted a membership's credits (launch Phase 7, increment 5); null for a pack. */
+  invoiceId: varchar("invoice_id", { length: 255 }),
   priceId: varchar("price_id", { length: 255 }),
   credits: integer("credits").notNull(),
   amountCents: integer("amount_cents").notNull(),
@@ -88,6 +91,7 @@ export const creditPurchasesTable = pgTable("credit_purchases", {
 }, (t) => [
   uniqueIndex("UQ_credit_purchases_provider_ref").on(t.providerRef),
   uniqueIndex("UQ_credit_purchases_lot").on(t.lotId),
+  uniqueIndex("UQ_credit_purchases_invoice").on(t.invoiceId).where(sql`${t.invoiceId} IS NOT NULL`),
   index("IDX_credit_purchases_user").on(t.userId),
   index("IDX_credit_purchases_dispute_open").on(t.userId).where(sql`${t.disputeOpen}`),
 ]);

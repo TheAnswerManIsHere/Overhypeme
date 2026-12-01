@@ -14,6 +14,7 @@ import { logger } from "../lib/logger";
 import { FRESH_SIGN_IN_MS, getSession } from "../lib/auth";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { requireAdmin } from "./admin";
+import { unspentPaidCredits } from "../lib/credits/reversals";
 
 const router: IRouter = Router();
 
@@ -38,13 +39,15 @@ async function rateLimited(req: Request, res: Response, endpoint: string): Promi
 // journey needs, since it reads nothing else as itself (launch Phase 14).
 router.get("/users/me/deletion", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const [pending, [signIn]] = await Promise.all([
+  const [pending, [signIn], unspentPaid] = await Promise.all([
     pendingDeletion(req.user.id),
     db
       .select({ passwordHash: usersTable.passwordHash, googleLinked: usersTable.googleLinked, appleLinked: usersTable.appleLinked })
       .from(usersTable)
       .where(eq(usersTable.id, req.user.id))
       .limit(1),
+    // What deleting loses, shown before the member confirms (launch Phase 7, plan §5, Q8: 1).
+    unspentPaidCredits(req.user.id, db),
   ]);
   const confirmWith = {
     hasPassword: !!signIn?.passwordHash,
@@ -52,8 +55,8 @@ router.get("/users/me/deletion", async (req: Request, res: Response) => {
   };
   res.setHeader("Cache-Control", "no-store");
   res.json(pending
-    ? { pending: true, requestedAt: pending.requestedAt.toISOString(), purgeAfter: pending.purgeAfter.toISOString(), cancellable: pending.stage !== "purging", confirmWith }
-    : { pending: false, confirmWith });
+    ? { pending: true, requestedAt: pending.requestedAt.toISOString(), purgeAfter: pending.purgeAfter.toISOString(), cancellable: pending.stage !== "purging", confirmWith, unspentPaidCredits: unspentPaid }
+    : { pending: false, confirmWith, unspentPaidCredits: unspentPaid });
 });
 
 // POST /users/me/deletion — body { password? }. Schedules the account's
