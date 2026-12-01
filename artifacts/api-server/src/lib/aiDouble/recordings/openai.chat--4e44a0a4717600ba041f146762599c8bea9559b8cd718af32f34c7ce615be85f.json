@@ -19,7 +19,7 @@
     }
   },
   "fingerprint": "4e44a0a4717600ba041f146762599c8bea9559b8cd718af32f34c7ce615be85f",
-  "recordedAt": "2026-11-24T23:55:52.037Z",
+  "recordedAt": "2026-11-30T23:48:00.500Z",
   "clients": {
     "@fal-ai/client": "1.9.5",
     "openai": "6.33.0"
@@ -28,14 +28,14 @@
   "response": {
     "id": "recorded-1",
     "object": "chat.completion",
-    "created": 1795564550,
+    "created": 1796082479,
     "model": "gpt-5.4-mini-2026-03-17",
     "choices": [
       {
         "index": 0,
         "message": {
           "role": "assistant",
-          "content": "{\"template\":\"{NAME} once counted to infinity. Twice. The second time {Subj} did it backwards to check {POSS} work.\"}",
+          "content": "{\"template\":\"{NAME} once counted to infinity. Twice. The second time {SUBJ} did it backwards to check {POSS} work.\"}",
           "refusal": null,
           "annotations": []
         },
@@ -44,14 +44,14 @@
     ],
     "usage": {
       "prompt_tokens": 1489,
-      "completion_tokens": 133,
-      "total_tokens": 1622,
+      "completion_tokens": 116,
+      "total_tokens": 1605,
       "prompt_tokens_details": {
         "cached_tokens": 0,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 89,
+        "reasoning_tokens": 72,
         "audio_tokens": 0,
         "accepted_prediction_tokens": 0,
         "rejected_prediction_tokens": 0
