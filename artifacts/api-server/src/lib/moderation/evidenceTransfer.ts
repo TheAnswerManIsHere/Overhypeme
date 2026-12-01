@@ -3,7 +3,7 @@
  * @subsystem legal-safety
  */
 import { createHash } from "node:crypto";
-import { Readable } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { db } from "@workspace/db";
 import { ncmecReportsTable, ncmecSafetyAuditLogTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
@@ -52,9 +52,11 @@ export async function transferEvidence(input: EvidenceTransferInput, open: Evide
   if (row.evidenceDeletedAt) throw new EvidenceTransferError(`Case ${input.caseId}'s evidence was deleted on ${row.evidenceDeletedAt.toISOString()}.`);
 
   const { stream, contentType } = await open(row.evidenceUri);
+  // Hash and count the bytes as they pass through to the recipient.
   const hash = createHash("sha256");
   let bytes = 0;
-  const counted = stream.on("data", (chunk: Buffer) => { hash.update(chunk); bytes += chunk.length; });
+  const counted = new PassThrough({ transform(chunk: Buffer, _enc, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } });
+  stream.pipe(counted);
   const res = await doFetch(url, {
     method: "PUT",
     headers: { "Content-Type": contentType ?? "application/octet-stream" },

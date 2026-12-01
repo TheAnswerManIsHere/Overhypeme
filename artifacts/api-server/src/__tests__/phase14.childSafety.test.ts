@@ -84,6 +84,11 @@ before(async () => {
 });
 after(async () => {
   // Case rows stay: the audit ledger is append-only and restricts their deletion.
+  // Retire them instead, so no suite sharing this database finds a case due
+  // for purging, filing or alerting that this one planted.
+  await db.execute(sql`UPDATE ncmec_reports SET evidence_deleted_at = now(), submission_status = 'not_reportable'
+    WHERE evidence_uri LIKE '/objects/restricted/quarantine/test/%'`);
+  await db.execute(sql`UPDATE quarantined_memes SET report_intent = false WHERE evidence_object_path LIKE '/objects/restricted/quarantine/test/%'`);
   await db.execute(sql`UPDATE quarantined_memes SET user_id = NULL WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`UPDATE ncmec_reports SET user_id = NULL WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));

@@ -190,7 +190,7 @@ describe("migration 0097 — static contract", () => {
     };
     const latest = actionsIn(fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8"), "0185");
     assert.deepEqual(latest, [...NCMEC_AUDIT_ACTIONS].sort(), "the SQL CHECK and NCMEC_AUDIT_ACTIONS have drifted");
-    for (const a of actionsIn(MIGRATION_SQL, "0097")) assert.ok(latest.includes(a), `0185 dropped 0097's action ${a}`);
+    for (const a of actionsIn(MIGRATION_SQL, "0097")) assert.ok((latest as string[]).includes(a), `0185 dropped 0097's action ${a}`);
   });
 
   it("content_origin CHECKs are in lockstep with CONTENT_ORIGINS, on both tables", () => {
@@ -352,14 +352,16 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
   after(async () => {
     // Several cases below re-run 0097's action check block, or all of 0097,
     // against the shared database, which narrows the vocabulary back to
-    // 0097's nine actions. Restore the latest one (0185's) so a suite running
-    // after this one on the same database sees the schema the code expects.
+    // 0097's. Re-apply the latest migration's action check block (each one
+    // that rebuilds the CHECK carries the same sentinel shape) so a suite
+    // running after this one sees the schema the code expects.
     if (!pool) return;
-    const sql0185 = fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8");
-    const start = sql0185.indexOf("-- >>> ncmec-0185 action check block (start)");
-    const end = sql0185.indexOf("-- <<< ncmec-0185 action check block (end)");
-    assert.ok(start >= 0 && end > start, "0185's action check sentinels are missing");
-    await pool.query(sql0185.slice(start, end));
+    const dir = path.join(REPO_DB, "migrations");
+    const block = /-- >>> ncmec-(\d{4}) action check block \(start\)[\s\S]*?-- <<< ncmec-\1 action check block \(end\)/;
+    const latest = fs.readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().reverse()
+      .map((f) => fs.readFileSync(path.join(dir, f), "utf-8").match(block)?.[0]).find(Boolean);
+    assert.ok(latest, "no migration carries an action check block");
+    await pool.query(latest);
   });
 
   /** Run `fn` on a dedicated client inside a transaction that always rolls back. */

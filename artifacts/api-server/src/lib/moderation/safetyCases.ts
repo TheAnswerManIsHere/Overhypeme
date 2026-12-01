@@ -12,15 +12,16 @@
  */
 import { db, usersTable } from "@workspace/db";
 import {
-  maintenanceRunsTable,
   ncmecReportsTable,
   ncmecSafetyAuditLogTable,
   quarantinedMemesTable,
   type NcmecAuditAction,
 } from "@workspace/db/schema";
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
-import { isReachableAdminSql } from "../adminIdentity";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { adminNotificationEmails } from "../adminNotify";
 import { sendEmail } from "../email";
+import { escapeHtml } from "../htmlEscape";
+import { lastMaintenanceRuns } from "../maintenanceRuns";
 import { logger } from "../logger";
 import { getSiteBaseUrl } from "../siteUrl";
 
@@ -48,11 +49,7 @@ export const SAFETY_ALERT_ADDRESS = "legal@overhype.me";
 export async function caseAlertRecipients(): Promise<string[]> {
   const { getConfigString } = await import("../adminConfig");
   const configured = (await getConfigString("ncmec_safety_alert_email", "")).trim();
-  const admins = await db
-    .select({ email: usersTable.email })
-    .from(usersTable)
-    .where(and(isReachableAdminSql(), eq(usersTable.adminNotifications, true)));
-  const all = [SAFETY_ALERT_ADDRESS, ...(/^[^\s@]+@[^\s@]+$/.test(configured) ? [configured] : []), ...admins.map((a) => a.email).filter((e): e is string => !!e)];
+  const all = [SAFETY_ALERT_ADDRESS, ...(/^[^\s@]+@[^\s@]+$/.test(configured) ? [configured] : []), ...(await adminNotificationEmails())];
   return [...new Set(all.map((e) => e.toLowerCase()))];
 }
 
@@ -67,6 +64,9 @@ export function isReportOwedSql(): SQL {
 
 /** A case nobody has filed yet, and which is still to be filed. */
 const isUnfiledSql = sql`(${ncmecReportsTable.manuallyFiledAt} IS NULL AND ${ncmecReportsTable.submissionStatus} NOT IN ('submitted','filed_manually','not_reportable'))`;
+
+/** A hold is in place: the TypeScript form of `isOnHoldSql`. */
+const isOnHold = (r: { holdPlacedAt: Date | null; holdReleasedAt: Date | null }) => r.holdPlacedAt != null && r.holdReleasedAt == null;
 
 /** A hold is in place. */
 const isOnHoldSql = sql`(${ncmecReportsTable.holdPlacedAt} IS NOT NULL AND ${ncmecReportsTable.holdReleasedAt} IS NULL)`;
@@ -85,7 +85,7 @@ export async function sendCaseAlert(reportIds: number[]): Promise<void> {
   const cases = await db
     .select({ id: ncmecReportsTable.id, createdAt: ncmecReportsTable.createdAt })
     .from(ncmecReportsTable)
-    .where(sql`${ncmecReportsTable.id} = ANY(${sql.raw(`ARRAY[${reportIds.map((n) => Math.trunc(n)).join(",")}]::bigint[]`)})`)
+    .where(inArray(ncmecReportsTable.id, reportIds))
     .orderBy(ncmecReportsTable.createdAt);
   if (cases.length === 0) return;
 
@@ -100,12 +100,12 @@ export async function sendCaseAlert(reportIds: number[]): Promise<void> {
     `Open the Safety screen to see what to type into NCMEC's form and to record the filing:\n${screen}\n\n` +
     `This alert repeats daily until each case is filed. The procedure: docs/engineering/child-safety-procedure.md.\n`;
   const subject = `[Child safety] ${cases.length} case(s) to file`;
-  await Promise.all(recipients.map((to) => sendEmail({ to, kind: "admin_ncmec_alert", subject, text, html: `<pre>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>` })));
+  await Promise.all(recipients.map((to) => sendEmail({ to, kind: "admin_ncmec_alert", subject, text, html: `<pre>${escapeHtml(text)}</pre>` })));
 
   await db
     .update(ncmecReportsTable)
     .set({ lastAlertedAt: new Date() })
-    .where(sql`${ncmecReportsTable.id} = ANY(${sql.raw(`ARRAY[${cases.map((c) => c.id).join(",")}]::bigint[]`)})`);
+    .where(inArray(ncmecReportsTable.id, cases.map((c) => c.id)));
 }
 
 // ─── The daily recovery ─────────────────────────────────────────────────────
@@ -134,21 +134,20 @@ export async function recoverChildSafetyCases(): Promise<RecoveryResult> {
            quarantined_memes.reporter_snapshot, quarantined_memes.content_origin, quarantined_memes.id, 'pending'
       FROM quarantined_memes
      WHERE ${isReportOwedSql()}
-       AND quarantined_memes.deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM ncmec_reports r WHERE r.quarantine_id = quarantined_memes.id)
     ON CONFLICT (quarantine_id) WHERE quarantine_id IS NOT NULL DO NOTHING
     RETURNING id`);
   const recovered = inserted.rows.length;
   if (recovered > 0) logger.warn({ recovered }, "[child-safety] recovered case(s) that had no report row");
 
-  const due = await db
-    .select({ id: ncmecReportsTable.id })
+  const unfiled = await db
+    .select({ id: ncmecReportsTable.id, due: sql<boolean>`(${ncmecReportsTable.lastAlertedAt} IS NULL OR ${ncmecReportsTable.lastAlertedAt} < now() - ${RE_ALERT_AFTER}::interval)` })
     .from(ncmecReportsTable)
-    .where(and(isUnfiledSql, sql`(${ncmecReportsTable.lastAlertedAt} IS NULL OR ${ncmecReportsTable.lastAlertedAt} < now() - ${RE_ALERT_AFTER}::interval)`));
-  const [{ unfiled }] = await db.select({ unfiled: sql<number>`count(*)::int` }).from(ncmecReportsTable).where(isUnfiledSql);
+    .where(isUnfiledSql);
+  const due = unfiled.filter((c) => c.due).map((c) => c.id);
 
-  await sendCaseAlert(due.map((d) => d.id));
-  return { recovered, unfiled, alerted: due.length };
+  await sendCaseAlert(due);
+  return { recovered, unfiled: unfiled.length, alerted: due.length };
 }
 
 // ─── The evidence purge ─────────────────────────────────────────────────────
@@ -284,9 +283,11 @@ export async function listSafetyCases(): Promise<SafetyCase[]> {
   return rows.map((r) => {
     const snap = (r.reporterSnapshot ?? r.quarantineSnapshot ?? {}) as Record<string, unknown>;
     const meta = (r.requestMetadata ?? r.quarantineMetadata ?? {}) as Record<string, unknown>;
+    // Mirrors `isUnfiledSql`: unfiled is "needs_filing".
     const filingStatus: FilingStatus = r.submissionStatus === "not_reportable"
       ? "not_reportable"
       : r.manuallyFiledAt || r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" ? "filed" : "needs_filing";
+    const onHold = isOnHold(r);
     const accountId = str(snap.espIdentifier) ?? r.userId;
     return {
       id: r.id,
@@ -294,8 +295,8 @@ export async function listSafetyCases(): Promise<SafetyCase[]> {
       filingStatus,
       filedAt: iso(r.manuallyFiledAt),
       ncmecReportId: r.manualReportId,
-      onHold: r.holdPlacedAt != null && r.holdReleasedAt == null,
-      holdReason: r.holdPlacedAt != null && r.holdReleasedAt == null ? r.holdReason : null,
+      onHold,
+      holdReason: onHold ? r.holdReason : null,
       evidenceRetentionUntil: iso(r.evidenceRetentionUntil),
       evidenceDeletedAt: iso(r.evidenceDeletedAt),
       evidenceDeletionError: r.evidenceDeletionError,
@@ -327,21 +328,23 @@ export interface SafetySummary {
 }
 
 export async function safetySummary(): Promise<SafetySummary> {
-  const [{ needsFiling }] = await db.select({ needsFiling: sql<number>`count(*)::int` }).from(ncmecReportsTable).where(isUnfiledSql);
-  const [{ recent }] = await db
-    .select({ recent: sql<number>`count(*)::int` })
-    .from(ncmecReportsTable)
-    .where(sql`${ncmecReportsTable.createdAt} > now() - interval '90 days' AND ${ncmecReportsTable.submissionStatus} <> 'not_reportable'`);
-  const [lastOk] = await db.select({ at: maintenanceRunsTable.finishedAt }).from(maintenanceRunsTable).where(eq(maintenanceRunsTable.ok, true)).orderBy(desc(maintenanceRunsTable.finishedAt)).limit(1);
-  const [last] = await db.select({ at: maintenanceRunsTable.finishedAt, ok: maintenanceRunsTable.ok }).from(maintenanceRunsTable).orderBy(desc(maintenanceRunsTable.finishedAt)).limit(1);
+  const [[counts], runs] = await Promise.all([
+    db
+      .select({
+        needsFiling: sql<number>`(count(*) FILTER (WHERE ${isUnfiledSql}))::int`,
+        recent: sql<number>`(count(*) FILTER (WHERE ${ncmecReportsTable.createdAt} > now() - interval '90 days' AND ${ncmecReportsTable.submissionStatus} <> 'not_reportable'))::int`,
+      })
+      .from(ncmecReportsTable),
+    lastMaintenanceRuns(),
+  ]);
   return {
-    needsFiling,
-    casesLast90Days: recent,
+    needsFiling: counts!.needsFiling,
+    casesLast90Days: counts!.recent,
     automationTrigger: AUTOMATION_TRIGGER_CASES,
-    automationTriggerPassed: recent > AUTOMATION_TRIGGER_CASES,
-    lastSuccessfulRunAt: iso(lastOk?.at ?? null),
-    lastRunAt: iso(last?.at ?? null),
-    lastRunOk: last?.ok ?? null,
+    automationTriggerPassed: counts!.recent > AUTOMATION_TRIGGER_CASES,
+    lastSuccessfulRunAt: iso(runs.lastSuccessfulRunAt),
+    lastRunAt: iso(runs.lastRunAt),
+    lastRunOk: runs.lastRunOk,
     safetyAlertAddress: SAFETY_ALERT_ADDRESS,
   };
 }
@@ -430,7 +433,7 @@ export async function setHold(reportId: number, place: boolean, reason: string, 
   await db.transaction(async (tx) => {
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
-    const onHold = before.holdPlacedAt != null && before.holdReleasedAt == null;
+    const onHold = isOnHold(before);
     if (place && onHold) throw new SafetyCaseError(409, "This case is already on hold.");
     if (!place && !onHold) throw new SafetyCaseError(409, "This case has no hold to release.");
     if (place && before.evidenceDeletedAt) throw new SafetyCaseError(409, "This case's evidence was already deleted; there is nothing to hold.");
@@ -451,9 +454,3 @@ export async function resolveSafetyActor(userId: string): Promise<SafetyActor | 
   if (!u) return null;
   return { userId, label: u.email || u.displayName || `admin:${userId}` };
 }
-
-/** Records a maintenance run, for the Safety screen and Phase 16's alert. */
-export async function recordMaintenanceRun(run: { startedAt: string; finishedAt: string; ok: boolean; jobs: unknown }): Promise<void> {
-  await db.insert(maintenanceRunsTable).values({ startedAt: new Date(run.startedAt), finishedAt: new Date(run.finishedAt), ok: run.ok, jobs: run.jobs });
-}
-

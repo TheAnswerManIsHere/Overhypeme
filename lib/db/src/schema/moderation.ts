@@ -406,8 +406,8 @@ export type MemeStatus = typeof MEME_STATUSES[number];
 /**
  * One row per daily maintenance run (launch Phase 14, increment 6b's run
  * record, built with increment 7; 0185). The Safety screen shows the last
- * successful run; Phase 16 alerts on a missing one. The run's own
- * `finished-jobs` step deletes rows older than 90 days.
+ * successful run; Phase 16 alerts on a missing one. Each run deletes rows
+ * older than 90 days as it records itself (api-server lib/maintenanceRuns.ts).
  */
 export const maintenanceRunsTable = pgTable("maintenance_runs", {
   id: bigserial("id", { mode: "number" }).primaryKey(),

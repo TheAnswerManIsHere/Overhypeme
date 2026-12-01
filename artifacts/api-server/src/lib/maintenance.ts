@@ -14,9 +14,9 @@
  * at once) and keep a busy site tidier than once a day.
  *
  * Increment 7 added the child-safety recovery (a missing report row, the
- * daily re-alert) and the evidence purge, and records each run in
- * `maintenance_runs`, which the Safety screen reads for the last successful
- * run.
+ * daily re-alert) and the evidence purge, and records each run
+ * (`maintenanceRuns.ts`), which the Safety screen reads for the last
+ * successful run.
  */
 import { logger } from "./logger";
 
@@ -190,11 +190,6 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
       const { getRegisteredQueues, purgeTerminalJobs } = await import("./asyncJobs");
       const deleted: Record<string, number> = {};
       for (const queue of getRegisteredQueues()) deleted[queue] = await purgeTerminalJobs(db, queue);
-      // This run's own records past 90 days (0185).
-      const { maintenanceRunsTable } = await import("@workspace/db/schema");
-      const { sql } = await import("drizzle-orm");
-      const runs = await db.delete(maintenanceRunsTable).where(sql`${maintenanceRunsTable.finishedAt} < now() - interval '90 days'`).returning({ id: maintenanceRunsTable.id });
-      deleted["maintenance_runs"] = runs.length;
       return { deleted };
     },
     failure: finishedJobsFailure,
@@ -294,7 +289,7 @@ export async function runDailyMaintenance(
   // The run's record. A failure to record is logged, never a failed run: the
   // jobs did what they did, and a missing record is what Phase 16 alerts on.
   try {
-    const { recordMaintenanceRun } = await import("./moderation/safetyCases");
+    const { recordMaintenanceRun } = await import("./maintenanceRuns");
     await recordMaintenanceRun({ ...out, jobs: outcomes.map((o) => ({ job: o.job, ok: o.ok, ms: o.ms, error: o.error ?? null })) });
   } catch (err) {
     logger.error({ err }, "[maintenance] could not record the run");

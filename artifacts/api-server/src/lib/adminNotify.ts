@@ -93,6 +93,24 @@ export interface AdminDisputeNotifyOpts {
  * Sends a notification email to every admin who has `adminNotifications = true`.
  * Safe to call without await — errors are swallowed and logged.
  */
+/**
+ * The email of every reachable admin with admin notifications on: the one
+ * recipient list for staff alerts.
+ *
+ * Real-admin resolution over all three grant mechanisms. Filtering on the
+ * stored column alone silently dropped env- and bootstrap-granted admins
+ * from every alert, including time-sensitive fraud and dispute warnings.
+ * This is always the REAL flag: view-as-user changes what an admin can do,
+ * never who gets paged.
+ */
+export async function adminNotificationEmails(): Promise<string[]> {
+  const admins = await db
+    .select({ email: usersTable.email })
+    .from(usersTable)
+    .where(and(isReachableAdminSql(), eq(usersTable.adminNotifications, true)));
+  return admins.map((a) => a.email).filter((e): e is string => !!e);
+}
+
 export async function notifyAdmins(opts: AdminNotifyOpts): Promise<void> {
   try {
     if (isTestAccount({ id: opts.submitterId, email: opts.submitterEmail })) {
@@ -103,22 +121,7 @@ export async function notifyAdmins(opts: AdminNotifyOpts): Promise<void> {
       return;
     }
 
-    const admins = await db
-      .select({ email: usersTable.email })
-      .from(usersTable)
-      .where(
-        and(
-          // Real-admin resolution over all three grant mechanisms. Filtering on
-          // the stored column alone silently dropped env- and bootstrap-granted
-          // admins from every alert, including time-sensitive fraud and dispute
-          // warnings. This is always the REAL flag: view-as-user changes what an
-          // admin can do, never who gets paged.
-          isReachableAdminSql(),
-          eq(usersTable.adminNotifications, true),
-        ),
-      );
-
-    const emails = admins.map(a => a.email).filter((e): e is string => !!e);
+    const emails = await adminNotificationEmails();
     if (emails.length === 0) return;
 
     const { subject, text, html } = buildNotificationEmail(opts);
@@ -362,22 +365,7 @@ export async function notifyAdminsOfAbandonedEmail(
   opts: AdminAbandonedEmailNotifyOpts,
 ): Promise<void> {
   try {
-    const admins = await db
-      .select({ email: usersTable.email })
-      .from(usersTable)
-      .where(
-        and(
-          // Real-admin resolution over all three grant mechanisms. Filtering on
-          // the stored column alone silently dropped env- and bootstrap-granted
-          // admins from every alert, including time-sensitive fraud and dispute
-          // warnings. This is always the REAL flag: view-as-user changes what an
-          // admin can do, never who gets paged.
-          isReachableAdminSql(),
-          eq(usersTable.adminNotifications, true),
-        ),
-      );
-
-    const emails = admins.map(a => a.email).filter((e): e is string => !!e);
+    const emails = await adminNotificationEmails();
     if (emails.length === 0) return;
 
     const { subject, text, html } = buildAbandonedEmailNotification(opts);
