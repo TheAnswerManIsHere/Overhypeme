@@ -1055,7 +1055,8 @@ router.post("/stripe/subscription/switch-plan", async (req: Request, res: Respon
       items: [{ id: currentItem.id, price: targetPriceId }],
       proration_behavior: "create_prorations",
       // The new price's credits, frozen now as checkout freezes them (launch
-      // Phase 7, plan §5). Metadata merges, so the app tag and user id stay.
+      // Phase 7, plan §5). Metadata merges, so the app tag, the user id and the
+      // monthly terms it was sold on stay (one slot per period).
       metadata: membershipSnapshotFor(priceObj),
     });
 

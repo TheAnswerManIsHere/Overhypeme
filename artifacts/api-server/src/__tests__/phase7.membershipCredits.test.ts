@@ -101,6 +101,12 @@ class FakeStripe {
     return { invoiceId: id, pi };
   }
 
+  /** The plan switch route's metadata write: Stripe merges it into the subscription's. */
+  switchTo(sub: string, price: string): void {
+    const s = this.subs.get(sub)!;
+    (s as { metadata: Record<string, string> }).metadata = { ...s.metadata, ...membershipSnapshotFor(this.price(price)) };
+  }
+
   refund(pi: string, amount: number): void {
     this.refunds.set(pi, [...(this.refunds.get(pi) ?? []), { id: `re_${RUN}_${++this.n}`, amount, status: "succeeded", payment_intent: pi } as unknown as Stripe.Refund]);
   }
@@ -268,7 +274,7 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       const stripe = new FakeStripe();
       const { userId, customer } = await account();
       const sub = stripe.subscribe(customer, userId);
-      assert.equal(stripe.subs.get(sub)!.metadata[MEMBERSHIP_SNAPSHOT_KEYS.credits], String(MONTHLY));
+      assert.equal(stripe.subs.get(sub)!.metadata[MEMBERSHIP_SNAPSHOT_KEYS.month.credits], String(MONTHLY));
       stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.month] = "5";
       stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.year] = "50";
       const monthly = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }]);
@@ -307,6 +313,28 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
       await apply(await preparePackReconcile(stripe.api(), inv.pi));
       assert.equal(await unspentPaidCredits(userId, db), 0);
       assert.equal(await creditBalance(userId), 7, "what was spent stays spent, the goodwill stays, nothing is owed");
+    });
+  });
+
+  describe("a plan switch keeps each period's frozen terms (Codex, PR #1432 round 1)", () => {
+    it("a monthly invoice after a switch still grants the monthly terms sold; the switch freezes the annual terms then; a later edit moves neither", async () => {
+      const stripe = new FakeStripe();
+      const { userId, customer } = await account();
+      const sub = stripe.subscribe(customer, userId);
+      stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.month] = "5";
+      stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.year] = "50";
+      stripe.switchTo(sub, priceAnnual);
+      stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.year] = "7";
+      const late = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }]);
+      await grant(stripe, late.invoiceId, sub, userId);
+      assert.equal(await creditBalance(userId), MONTHLY, "the monthly terms sold at checkout, not the product's 5");
+      const sw = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }, { price: priceMonthly, amount: -250, proration: true }]);
+      await grant(stripe, sw.invoiceId, sub, userId);
+      await grant(stripe, sw.invoiceId, sub, userId);
+      assert.equal(await creditBalance(userId), MONTHLY + 50, "the annual terms frozen at the switch, once");
+      const renewal = stripe.invoice(customer, sub, [{ price: priceAnnual, amount: 3499 }]);
+      await grant(stripe, renewal.invoiceId, sub, userId);
+      assert.equal(await creditBalance(userId), MONTHLY + 100, "a later product edit does not move the next annual grant");
     });
   });
 

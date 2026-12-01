@@ -15,11 +15,13 @@
  * late monthly payment that lands after a switch is decided by its own
  * monthly line.
  *
- * Which credits: the terms snapshotted for that price at checkout, written by
- * the checkout route into the subscription's metadata
- * (`MEMBERSHIP_SNAPSHOT_KEYS`), so a later edit of the product's metadata
- * changes future sign-ups only; a price the snapshot does not name (a plan
- * switched to after checkout) reads the product's metadata for its period.
+ * Which credits: the terms snapshotted for that price when it was sold,
+ * written into the subscription's metadata by the checkout route and by the
+ * plan switch (`MEMBERSHIP_SNAPSHOT_KEYS`), one slot per billing period, so a
+ * switch to annual adds the annual terms beside the monthly ones and a late
+ * monthly invoice still finds its own (Codex, PR #1432 round 1). A later edit
+ * of the product's metadata changes future sales only; a price no snapshot
+ * names (a plan switched to outside this app) reads the product's metadata.
  */
 import type Stripe from "stripe";
 import type { StripeApi } from "../stripeApi";
@@ -31,8 +33,15 @@ import { claimPackLease, readMoney, releasePackLease, type PackPrepared } from "
 
 /** Product metadata: credits granted per paid month, and per paid year. */
 export const MEMBERSHIP_CREDITS_KEYS = { month: "overhype_credits_monthly", year: "overhype_credits_annual" } as const;
-/** Subscription metadata the checkout route writes: the credits its price granted per period at checkout. */
-export const MEMBERSHIP_SNAPSHOT_KEYS = { price: "overhype_credits_price", credits: "overhype_credits_per_period" } as const;
+/**
+ * Subscription metadata the checkout route and the plan switch write: per
+ * billing period, the price sold and the credits it granted per period then.
+ * One slot per period, so selling the other period never overwrites it.
+ */
+export const MEMBERSHIP_SNAPSHOT_KEYS = {
+  month: { price: "overhype_credits_month_price", credits: "overhype_credits_month" },
+  year: { price: "overhype_credits_year_price", credits: "overhype_credits_year" },
+} as const;
 
 const MAX_PERIOD_CREDITS = 100_000;
 
@@ -59,7 +68,9 @@ export function membershipSnapshotFor(price: Stripe.Price): Record<string, strin
   const product = typeof price.product === "object" ? price.product as Stripe.Product : null;
   const period = creditPeriodOf(price);
   const credits = period ? membershipCreditsOf(product, period) : null;
-  return credits ? { [MEMBERSHIP_SNAPSHOT_KEYS.price]: price.id, [MEMBERSHIP_SNAPSHOT_KEYS.credits]: String(credits) } : {};
+  if (!period || !credits) return {};
+  const keys = MEMBERSHIP_SNAPSHOT_KEYS[period];
+  return { [keys.price]: price.id, [keys.credits]: String(credits) };
 }
 
 /**
@@ -126,7 +137,8 @@ async function creditsOfLines(
     if (!productGrantsMembership(price.product as Stripe.Product)) continue;
     const period = creditPeriodOf(price);
     if (!period) continue;
-    const fromSnapshot = snapshot[MEMBERSHIP_SNAPSHOT_KEYS.price] === id ? parseCredits(snapshot[MEMBERSHIP_SNAPSHOT_KEYS.credits]) : null;
+    const slot = MEMBERSHIP_SNAPSHOT_KEYS[period];
+    const fromSnapshot = snapshot[slot.price] === id ? parseCredits(snapshot[slot.credits]) : null;
     const lineCredits = fromSnapshot ?? membershipCreditsOf(price.product as Stripe.Product, period);
     if (!lineCredits) continue;
     credits += lineCredits;
