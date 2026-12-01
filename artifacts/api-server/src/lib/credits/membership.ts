@@ -63,14 +63,24 @@ export function membershipCreditsOf(product: Pick<Stripe.Product, "metadata"> | 
   return parseCredits(product?.metadata?.[MEMBERSHIP_CREDITS_KEYS[period]]);
 }
 
-/** The snapshot the checkout route writes for a membership price, or null when it grants no credits. */
+/**
+ * The snapshot the checkout route and the plan switch write for a membership
+ * price: its period's slot, with the credits it grants per period, or an
+ * explicit "0" when its product grants none, so a later edit cannot reach a
+ * membership sold without credits (Codex, PR #1432 round 3). Empty only for a
+ * price with no monthly or yearly period.
+ */
 export function membershipSnapshotFor(price: Stripe.Price): Record<string, string> {
   const product = typeof price.product === "object" ? price.product as Stripe.Product : null;
   const period = creditPeriodOf(price);
-  const credits = period ? membershipCreditsOf(product, period) : null;
-  if (!period || !credits) return {};
+  if (!period) return {};
   const keys = MEMBERSHIP_SNAPSHOT_KEYS[period];
-  return { [keys.price]: price.id, [keys.credits]: String(credits) };
+  return { [keys.price]: price.id, [keys.credits]: String(membershipCreditsOf(product, period) ?? 0) };
+}
+
+/** A snapshotted credit count: a whole number in range, or 0 for terms sold with none; null when unreadable. */
+function snapshotCredits(raw: string | undefined): number | null {
+  return raw === "0" ? 0 : parseCredits(raw);
 }
 
 /**
@@ -138,7 +148,7 @@ async function creditsOfLines(
     const period = creditPeriodOf(price);
     if (!period) continue;
     const slot = MEMBERSHIP_SNAPSHOT_KEYS[period];
-    const fromSnapshot = snapshot[slot.price] === id ? parseCredits(snapshot[slot.credits]) : null;
+    const fromSnapshot = snapshot[slot.price] === id ? snapshotCredits(snapshot[slot.credits]) : null;
     const lineCredits = fromSnapshot ?? membershipCreditsOf(price.product as Stripe.Product, period);
     if (!lineCredits) continue;
     credits += lineCredits;

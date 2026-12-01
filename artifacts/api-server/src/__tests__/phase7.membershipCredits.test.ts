@@ -338,6 +338,25 @@ describe("Launch Phase 7, increment 5: membership credits", () => {
     });
   });
 
+  describe("a membership sold with no credits keeps none (Codex, PR #1432 round 3)", () => {
+    it("a later edit granting credits reaches new sales only; the existing subscription's frozen zero holds", async () => {
+      const stripe = new FakeStripe();
+      const { userId, customer } = await account();
+      delete stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.month];
+      const sub = stripe.subscribe(customer, userId);
+      assert.equal(stripe.subs.get(sub)!.metadata[MEMBERSHIP_SNAPSHOT_KEYS.month.credits], "0", "the terms sold, no credits, are frozen");
+      stripe.products.get("membership")!.metadata[MEMBERSHIP_CREDITS_KEYS.month] = String(MONTHLY);
+      const inv = stripe.invoice(customer, sub, [{ price: priceMonthly, amount: 499 }]);
+      assert.deepEqual(await prepareMembershipGrant(stripe.api(), inv.invoiceId, stripe.subs.get(sub)!, userId), { kind: "noop", reason: "no_membership_credits" });
+      const later = await account();
+      const laterSub = stripe.subscribe(later.customer, later.userId);
+      const laterInv = stripe.invoice(later.customer, laterSub, [{ price: priceMonthly, amount: 499 }]);
+      await grant(stripe, laterInv.invoiceId, laterSub, later.userId);
+      assert.equal(await creditBalance(later.userId), MONTHLY, "a sale after the edit gets the new terms");
+      assert.equal(await creditBalance(userId), 0);
+    });
+  });
+
   describe("refunds and disputes of a granting invoice", () => {
     it("a refund takes back in proportion and a lost dispute takes the rest, reconciled once", async () => {
       const stripe = new FakeStripe();

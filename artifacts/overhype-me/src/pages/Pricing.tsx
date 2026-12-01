@@ -45,6 +45,15 @@ interface PricingCardProps {
   onSelect: (priceId: string) => void;
 }
 
+/**
+ * Q8's purchase-screen line for membership credits (launch Phase 7, plan §5),
+ * stated once and shown on both layouts, whether or not packs are on sale
+ * (Codex, PR #1432 round 3).
+ */
+function CreditsNotRefundedNote({ className }: { className: string }) {
+  return <p className={className} data-testid="membership-credits-note">Credits are not refunded if you delete your account.</p>;
+}
+
 function PricingCard({
   label, sublabel, price, period, savingsBadge, priceId, featured, loading, onSelect,
 }: PricingCardProps) {
@@ -248,9 +257,7 @@ export default function Pricing() {
               {!monthlyPrice && !annualPrice && (
                 <p className="text-center text-muted-foreground py-8">No plans available right now.</p>
               )}
-              {(monthlyCredits || annualCredits) && (
-                <p className="text-[11px] text-muted-foreground" data-testid="membership-credits-note">Credits are not refunded if you delete your account.</p>
-              )}
+              {(monthlyCredits || annualCredits) && <CreditsNotRefundedNote className="text-[11px] text-muted-foreground" />}
             </div>
           )}
 
@@ -386,6 +393,9 @@ export default function Pricing() {
               </div>
             )}
           </div>
+        )}
+        {!plansLoading && (monthlyCredits || annualCredits) && (
+          <CreditsNotRefundedNote className="text-center text-[11px] text-muted-foreground mb-3" />
         )}
 
         <p className="text-center text-[11px] text-muted-foreground">
