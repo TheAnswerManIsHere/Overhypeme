@@ -54,6 +54,9 @@ export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
   // batched Type 2 pass); chapter 12's queue-health section is the nearest
   // neighbour, since the page starts from the same lane liveness.
   "/admin/operations": { chapter: "12-background-work", anchor: "worker-liveness-and-the-queue-health-surface" },
+  // The Safety screen (launch Phase 14, increment 7) has no section of its
+  // own until the batched harvest; chapter 3's legal-and-safety section is it.
+  "/admin/safety": { chapter: "3-moderation", anchor: "the-other-moderation-system-legal-and-safety" },
   "/admin/queue-health": { chapter: "12-background-work", anchor: "worker-liveness-and-the-queue-health-surface" },
   "/admin/features": { chapter: "11-admin-console", anchor: "tuning-how-the-product-behaves" },
   "/admin/config": { chapter: "11-admin-console", anchor: "tuning-how-the-product-behaves" },

@@ -41,6 +41,7 @@ const AdminUsers = lazy(() => import("@/pages/admin/users"));
 const AdminBilling = lazy(() => import("@/pages/admin/billing"));
 const AdminRefundsDisputes = lazy(() => import("@/pages/admin/refundsDisputes"));
 const AdminModeration = lazy(() => import("@/pages/admin/moderation"));
+const AdminSafety = lazy(() => import("@/pages/admin/safety"));
 const AdminEvalDashboard = lazy(() => import("@/pages/admin/evalDashboard"));
 const AdminComparisonJudging = lazy(() => import("@/pages/admin/comparisonJudging"));
 const AdminComparisonResults = lazy(() => import("@/pages/admin/comparisonResults"));
@@ -288,6 +289,7 @@ function Router() {
         <Route path="/admin/billing" component={AdminBilling} />
         <Route path="/admin/refunds-disputes" component={AdminRefundsDisputes} />
         <Route path="/admin/moderation" component={AdminModeration} />
+        <Route path="/admin/safety" component={AdminSafety} />
         <Route path="/admin/eval/judge/:setId" component={AdminComparisonJudging} />
         <Route path="/admin/eval/results" component={AdminComparisonResults} />
         <Route path="/admin/eval" component={AdminEvalDashboard} />

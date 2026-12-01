@@ -108,6 +108,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   tier_feature_permission_audit: { class: "runtime" },
   transient_renders: { class: "runtime" },
   worker_lane_heartbeats: { class: "runtime" },
+  // The daily maintenance run's record (0185, launch Phase 14 increment 7).
+  maintenance_runs: { class: "runtime" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },
