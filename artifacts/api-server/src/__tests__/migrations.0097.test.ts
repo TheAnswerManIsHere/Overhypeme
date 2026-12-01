@@ -178,19 +178,24 @@ describe("migration 0097 — static contract", () => {
   });
 
   it("ncmec_safety_audit_log's action CHECK is in lockstep with NCMEC_AUDIT_ACTIONS", () => {
-    const match = MIGRATION_SQL.match(
-      /ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*CHECK \("action" IN \(([^)]*)\)\)/,
-    );
-    assert.ok(match?.[1], "could not find the action CHECK in 0097");
-    const inSql = match[1]
-      .split(",")
-      .map((s) => s.trim().replace(/^'|'$/g, ""))
-      .sort();
-    assert.deepEqual(
-      inSql,
-      [...NCMEC_AUDIT_ACTIONS].sort(),
-      "the SQL CHECK and NCMEC_AUDIT_ACTIONS have drifted",
-    );
+    // The latest migration to rebuild the CHECK is the one the schema mirrors:
+    // 0185 widened 0097's vocabulary for the manual child-safety path, and
+    // 0097's own list must stay a subset of it.
+    const actionsIn = (sqlText: string, tag: string) => {
+      const match = sqlText.match(
+        /ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*CHECK \("action" IN \(([^)]*)\)\)/,
+      );
+      assert.ok(match?.[1], `could not find the action CHECK in ${tag}`);
+      return match[1].split(",").map((s) => s.trim().replace(/^'|'$/g, "")).sort();
+    };
+    // 0185 writes the CHECK in the form PostgreSQL prints back, one
+    // ('<action>'::character varying)::text per action.
+    const sql0185 = fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8");
+    const stmt = sql0185.match(/ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*(CHECK [^\n]*)\$stmt\$/);
+    assert.ok(stmt?.[1], "could not find the action CHECK in 0185");
+    const latest = [...stmt[1].matchAll(/'([a-z_]+)'::character varying/g)].map((m) => m[1]!).sort();
+    assert.deepEqual(latest, [...NCMEC_AUDIT_ACTIONS].sort(), "the SQL CHECK and NCMEC_AUDIT_ACTIONS have drifted");
+    for (const a of actionsIn(MIGRATION_SQL, "0097")) assert.ok((latest as string[]).includes(a), `0185 dropped 0097's action ${a}`);
   });
 
   it("content_origin CHECKs are in lockstep with CONTENT_ORIGINS, on both tables", () => {
@@ -350,7 +355,18 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
   });
 
   after(async () => {
-    // The shared pool is closed by the suite's own teardown; nothing to do.
+    // Several cases below re-run 0097's action check block, or all of 0097,
+    // against the shared database, which narrows the vocabulary back to
+    // 0097's. Re-apply the latest migration's action check block (each one
+    // that rebuilds the CHECK carries the same sentinel shape) so a suite
+    // running after this one sees the schema the code expects.
+    if (!pool) return;
+    const dir = path.join(REPO_DB, "migrations");
+    const block = /-- >>> ncmec-(\d{4}) action check block \(start\)[\s\S]*?-- <<< ncmec-\1 action check block \(end\)/;
+    const latest = fs.readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().reverse()
+      .map((f) => fs.readFileSync(path.join(dir, f), "utf-8").match(block)?.[0]).find(Boolean);
+    assert.ok(latest, "no migration carries an action check block");
+    await pool.query(latest);
   });
 
   /** Run `fn` on a dedicated client inside a transaction that always rolls back. */

@@ -1,0 +1,312 @@
+/**
+ * @purpose Launch Phase 6, increment 1 (plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1, Issue #1423): one privacy rule for memes and Overhypes (lib/memeVisibility.ts), proven on every surface that can reach someone other than an item's owner. Table-driven: kind × audience × state × viewer, each surface's answer and cache intent derived from the rule's four outcomes. Plus the class detector: a route file that reads memes or Overhypes is on this suite's surface list or named owner-only with its reason.
+ * @subsystem studio
+ */
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import request from "supertest";
+
+import { db } from "@workspace/db";
+import {
+  accountDeletionRequestsTable, factsTable, factGagsTable, imagePromptAttemptsTable, memesTable,
+  reactionsTable, shareIntentsTable, userAiImagesTable, usersTable,
+} from "@workspace/db/schema";
+import { eq, inArray, like } from "drizzle-orm";
+import { insertLiveFact } from "@workspace/db/live-fact-fixture";
+import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
+
+import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
+import ogRouter from "../routes/og.js";
+import shareCopyRouter, { __resetShareCopyRateLimitForTests } from "../routes/shareCopy.js";
+import shareIntentsRouter from "../routes/shareIntents.js";
+import storageRouter from "../routes/storage.js";
+import { ObjectStorageService } from "../lib/objectStorage.js";
+import { deletionStamp } from "../lib/contentVisibility.js";
+import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
+import { buildTestApp } from "./helpers/buildTestApp.js";
+import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
+import { withCast } from "./helpers/gagCast.js";
+
+const PREFIX = "t-p6pr-";
+const RUN = randomUUID().slice(0, 6);
+
+type Viewer = "anon" | "other" | "owner" | "admin";
+const VIEWERS: Viewer[] = ["anon", "other", "owner", "admin"];
+type State = "live" | "deleted" | "leaving" | "quarantined";
+type Access = "viewable" | "private" | "removed" | "not_found";
+
+/**
+ * The rule, written out independently of the module under test: what a viewer
+ * may know of an item in a given audience and state.
+ */
+function expected(isPublic: boolean, state: State, viewer: Viewer): Access {
+  const audience = isPublic || viewer === "owner" || viewer === "admin";
+  if (state === "quarantined") return "not_found"; // to every viewer, admins included
+  const live = state === "live";
+  if (!audience) return live ? "private" : "not_found";
+  return live ? "viewable" : "removed";
+}
+
+const ids: Record<Viewer, string | null> = { anon: null, other: "", owner: "", admin: "" };
+let leaver = "";
+let factId = 0;
+const factIds: number[] = [];
+const photos = photoBackgrounds();
+
+const apps = new Map<Viewer | "leaver", ReturnType<typeof buildTestApp>>();
+/** One app per viewer, built once: each caches its user. */
+function app(viewer: Viewer | "leaver") {
+  let a = apps.get(viewer);
+  if (!a) {
+    const userId = viewer === "leaver" ? leaver : ids[viewer];
+    const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
+    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, ogRouter, shareCopyRouter, shareIntentsRouter, storageRouter));
+    apps.set(viewer, a);
+  }
+  return a;
+}
+
+/** What each meme surface answers for each outcome of the rule. */
+const MEME_STATUS = { viewable: 200, private: 404, removed: 410, not_found: 404 } as const;
+
+async function user(name: string, isAdmin = false): Promise<string> {
+  const id = `${PREFIX}${randomUUID()}`;
+  await db.insert(usersTable).values({
+    id, email: `${id}@test.local`, displayName: name, pronouns: "they/them", isAdmin,
+    membershipTier: isAdmin ? "legendary" : "registered", emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
+  });
+  return id;
+}
+
+interface Item { slug: string; id: number; filePath?: string }
+
+/** A meme whose file sits where a legacy meme's does, written with the public ACL legacy memes carried. */
+async function meme(ownerId: string, isPublic: boolean, state: State): Promise<Item> {
+  const slug = `p6${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+  const storage = new ObjectStorageService();
+  const filePath = await storage.uploadObjectBuffer({ subPath: `memes/${slug}.jpg`, buffer: solidJpeg(64, 64), contentType: "image/jpeg" });
+  await storage.trySetObjectEntityAclPolicy(filePath, { owner: ownerId, visibility: "public" });
+  const [row] = await db.insert(memesTable).values({
+    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Owner Name lifts ${RUN}`, imageUrl: `/api/memes/${slug}/image`,
+    permalinkSlug: slug, isPublic,
+    ...(state === "deleted" ? await deletionStamp() : {}),
+    ...(state === "quarantined" ? { status: "quarantined" } : {}),
+  } as never).returning({ id: memesTable.id });
+  return { slug, id: row!.id, filePath };
+}
+
+async function overhype(ownerId: string, isPublic: boolean, state: State): Promise<Item> {
+  const storagePath = await photos.seed(ownerId);
+  const [attempt] = await db.insert(imagePromptAttemptsTable).values({
+    factId, userId: ownerId, renderJobId: randomUUID(), generatedImageObjectPath: storagePath,
+    generationMode: "i2i", subjectRenderMode: "nonhuman_subject_i2i", targetEngine: "nano_banana_2",
+    sourceImageAnalysis: {} as never, identityPolicy: {} as never,
+    factEnrichmentSnapshot: buildPlaceholderFactEnrichment() as never, archetypeStrategyVersion: "v2",
+    renderControls: { aspectRatio: "landscape", promptIdentity: { version: 1, name: "Rex", pronouns: "he/him", source: "pet" } } as never,
+  } as never).returning({ id: imagePromptAttemptsTable.id });
+  const slug = generatePermalinkSlug();
+  const [row] = await db.insert(userAiImagesTable).values({
+    userId: ownerId, factId, gender: "neutral", storagePath, imageType: "member_picture", attemptId: attempt!.id,
+    permalinkSlug: slug, isPublic, ...(state === "deleted" ? await deletionStamp() : {}),
+  }).returning({ id: userAiImagesTable.id });
+  return { slug, id: row!.id };
+}
+
+const noStore = (res: request.Response) => /no-store/.test(String(res.headers["cache-control"])) && res.headers["x-origin-cache-control"] === undefined;
+const publicIntent = (res: request.Response) => /^public\b/.test(String(res.headers["x-origin-cache-control"] ?? ""));
+
+/** Which viewer stands for the owner: a leaving item's owner is the leaving account. */
+const asViewer = (state: State, v: Viewer): Viewer | "leaver" => (state === "leaving" && v === "owner" ? "leaver" : v);
+
+before(async () => {
+  photos.setUp();
+  const f = await insertLiveFact(
+    { text: `${PREFIX}{NAME} lifts ${RUN}.`, enrichment: buildPlaceholderFactEnrichment() },
+    withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} lifts." }),
+  );
+  factId = f.id;
+  factIds.push(f.id);
+  ids.other = await user("Other");
+  ids.owner = await user("Owner Name");
+  ids.admin = await user("Admin", true);
+  leaver = await user("Leaving Owner");
+  await db.insert(accountDeletionRequestsTable).values({ userId: leaver, purgeAfter: new Date(Date.now() + 14 * 86_400_000), requestedBy: "self" } as never);
+});
+
+after(async () => {
+  const people = [ids.other, ids.owner, ids.admin, leaver].filter(Boolean) as string[];
+  await db.delete(reactionsTable).where(inArray(reactionsTable.userId, people));
+  await db.delete(shareIntentsTable).where(inArray(shareIntentsTable.userId, people));
+  await db.delete(memesTable).where(inArray(memesTable.createdById, people));
+  await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, people));
+  await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, people));
+  await db.delete(accountDeletionRequestsTable).where(inArray(accountDeletionRequestsTable.userId, people));
+  await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
+  await db.delete(factGagsTable).where(inArray(factGagsTable.factId, factIds));
+  await db.delete(factsTable).where(inArray(factsTable.id, factIds));
+  await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
+  await photos.tearDown();
+});
+
+const CASES: Array<{ isPublic: boolean; state: State }> = [
+  { isPublic: true, state: "live" }, { isPublic: false, state: "live" },
+  { isPublic: true, state: "deleted" }, { isPublic: false, state: "deleted" },
+  { isPublic: true, state: "leaving" }, { isPublic: false, state: "leaving" },
+];
+
+describe("the privacy rule holds on every meme surface", () => {
+  for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }, { isPublic: false, state: "quarantined" as State }]) {
+    const label = `${c.isPublic ? "public" : "private"} ${c.state} meme`;
+    it(label, async () => {
+      const owner = c.state === "leaving" ? leaver : ids.owner!;
+      const m = await meme(owner, c.isPublic, c.state);
+      /** Per byte or card surface, each viewer's status and whether it declared public cache intent. */
+      const seen: Record<string, Array<{ v: Viewer; status: number; intent: boolean }>> = { image: [], file: [], card: [] };
+      for (const v of VIEWERS) {
+        const want = expected(c.isPublic, c.state, v);
+        const a = app(asViewer(c.state, v));
+        const who = `${label}, ${v}`;
+        const isOwner = v === "owner";
+
+        // The page: the one place "private" is said, and nothing more.
+        const page = await request(a).get(`/api/memes/${m.slug}`);
+        assert.equal(page.status, { viewable: 200, private: 403, removed: 410, not_found: 404 }[want], `page: ${who}`);
+        if (want === "private") assert.deepEqual(Object.keys(page.body).sort(), ["error", "private"], `page says only "private": ${who}`);
+        if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(page), `page never publicly cached: ${who}`);
+
+        // The image: refused like a missing one, except its owner's deleted meme (Recently deleted, uncached).
+        const image = await request(a).get(`/api/memes/${m.slug}/image`);
+        const ownerSeesDeleted = want === "removed" && isOwner;
+        assert.equal(image.status, want === "viewable" || ownerSeesDeleted ? 200 : 404, `image: ${who}`);
+        if (image.status === 200 && (!c.isPublic || ownerSeesDeleted)) assert.ok(noStore(image), `image no-store: ${who}`);
+        if (image.status === 200 && c.isPublic && want === "viewable") assert.ok(publicIntent(image), `public image publicly cacheable: ${who}`);
+        seen.image!.push({ v, status: image.status, intent: publicIntent(image) });
+
+        // Its file read straight from storage.
+        const file = await request(a).get(`/api/storage${m.filePath}`);
+        assert.equal(file.status === 200, want === "viewable" || ownerSeesDeleted, `file: ${who} got ${file.status}`);
+        if (file.status === 200 && (!c.isPublic || ownerSeesDeleted)) assert.ok(/no-store/.test(String(file.headers["cache-control"])), `file no-store: ${who}`);
+        seen.file!.push({ v, status: file.status, intent: publicIntent(file) });
+
+        // The preview card: rich only when viewable, never naming a hidden meme.
+        const card = await request(a).get(`/api/og/m/${m.slug}?noredirect=1`);
+        assert.equal(card.status, MEME_STATUS[want], `card: ${who}`);
+        if (want !== "viewable") assert.doesNotMatch(card.text, new RegExp(RUN), `card hides it: ${who}`);
+        if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(card), `card never publicly cached: ${who}`);
+        seen.card!.push({ v, status: card.status, intent: publicIntent(card) });
+
+        if (v === "anon") continue; // the rest need an account
+
+        __resetShareCopyRateLimitForTests();
+        const copy = await request(a).get(`/api/share-copy/${m.slug}/copy_link`);
+        assert.equal(copy.status, MEME_STATUS[want], `share copy: ${who}`);
+
+        const intent = await request(a).post("/api/share-intents").send({ memeId: m.slug, platform: "copy_link" });
+        assert.equal(intent.status < 300, want === "viewable", `share intent: ${who} got ${intent.status}`);
+        if (want !== "viewable") assert.equal(intent.status, want === "removed" ? 410 : 404, `share intent: ${who}`);
+
+        const heart = await request(a).post(`/api/memes/${m.id}/heart`);
+        assert.equal(heart.status, want === "viewable" ? 200 : 404, `heart: ${who}`);
+      }
+
+      // The edge cache keys by address alone (cloudflare/og-router), so whatever
+      // any viewer's answer declares public must be what a signed-out visitor
+      // gets from the same address: no privileged answer is ever cacheable.
+      for (const [surface, rows] of Object.entries(seen)) {
+        const anon = rows.find((r) => r.v === "anon")!;
+        for (const r of rows) {
+          if (r.intent) assert.equal(r.status, anon.status, `${surface}: ${label}, ${r.v}'s public answer is not the signed-out one`);
+        }
+      }
+
+      // The fact's public listing holds exactly the public, live, unheld memes.
+      for (const mode of ["public", "community"]) {
+        const listed = await request(app("other")).get(`/api/facts/${factId}/memes?visibility=${mode}`);
+        const slugs = (listed.body.memes as Array<{ permalinkSlug: string }>).map((x) => x.permalinkSlug);
+        assert.equal(slugs.includes(m.slug), c.isPublic && c.state === "live", `${mode} listing: ${label}`);
+      }
+    });
+  }
+});
+
+describe("the privacy rule holds on every Overhype surface", () => {
+  for (const c of CASES) {
+    const label = `${c.isPublic ? "public" : "private"} ${c.state} Overhype`;
+    it(label, async () => {
+      const owner = c.state === "leaving" ? leaver : ids.owner!;
+      const o = await overhype(owner, c.isPublic, c.state);
+      for (const v of VIEWERS) {
+        // An Overhype's surfaces answer "removed" as not found.
+        const raw = expected(c.isPublic, c.state, v);
+        const want = raw === "removed" ? "not_found" : raw;
+        const a = app(asViewer(c.state, v));
+        const who = `${label}, ${v}`;
+
+        const page = await request(a).get(`/api/overhypes/${o.slug}`);
+        assert.equal(page.status, { viewable: 200, private: 403, not_found: 404 }[want], `page: ${who}`);
+        if (want === "private") assert.deepEqual(Object.keys(page.body).sort(), ["error", "private"], `page says only "private": ${who}`);
+        assert.ok(!publicIntent(page), `page never publicly cached: ${who}`);
+
+        const image = await request(a).get(`/api/overhypes/${o.slug}/image`);
+        assert.equal(image.status, want === "viewable" ? 200 : 404, `image: ${who}`);
+        if (image.status === 200) assert.equal(publicIntent(image), c.isPublic, `image cache intent: ${who}`);
+        if (image.status === 200 && !c.isPublic) assert.ok(noStore(image), `private image no-store: ${who}`);
+
+        // A rich card only for a public, viewable one, owner included.
+        const card = await request(a).get(`/api/og/o/${o.slug}?noredirect=1`);
+        assert.equal(card.status, want === "viewable" && c.isPublic ? 200 : 404, `card: ${who}`);
+        if (card.status !== 200) assert.ok(!publicIntent(card) && !/Rex, Overhyped/.test(card.text), `card hides it: ${who}`);
+
+        if (v === "anon") continue;
+        __resetShareCopyRateLimitForTests();
+        const copy = await request(a).get(`/api/share-copy/o/${o.slug}/copy_link`);
+        assert.equal(copy.status, want === "viewable" ? 200 : 404, `share copy: ${who}`);
+      }
+    });
+  }
+
+  it("an Overhype whose fact is not live is not found to anyone, owner and admin included", async () => {
+    const f = await insertLiveFact(
+      { text: `${PREFIX}{NAME} retires ${RUN}.`, enrichment: buildPlaceholderFactEnrichment() },
+      withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} retires." }),
+    );
+    factIds.push(f.id);
+    const saved = factId;
+    factId = f.id;
+    const o = await overhype(ids.owner!, true, "live");
+    factId = saved;
+    await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, f.id));
+    for (const v of VIEWERS) {
+      assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}`)).status, 404, v);
+      assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}/image`)).status, 404, v);
+    }
+  });
+});
+
+/**
+ * The class detector (plan §1): every route file that reads memes or
+ * Overhypes is either a surface above or owner-only, with its reason. It
+ * catches a route file nobody added here; it cannot catch a new route inside
+ * a file already listed, which is why each surface above is a route, not a file.
+ */
+describe("every route file that reads memes or Overhypes is accounted for", () => {
+  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts"];
+  const OWNER_ONLY: Record<string, string> = {
+    "memberPictures.ts": "an Overhype's making and its result, scoped to req.user.id",
+  };
+  it("no unlisted route file names a meme or Overhype table, or the rule", () => {
+    const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "routes");
+    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/overhypes|contentRowOfObject/;
+    const found = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && pattern.test(fs.readFileSync(path.join(dir, f), "utf8")));
+    for (const f of found) {
+      assert.ok(SURFACES.includes(f) || f in OWNER_ONLY, `routes/${f} reads memes or Overhypes: add its surfaces to this suite, or name it owner-only with the reason`);
+    }
+    assert.ok(found.includes("memes.ts") && found.includes("overhypes.ts"), "the detector finds the files it is meant to find");
+  });
+});

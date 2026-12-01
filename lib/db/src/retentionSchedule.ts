@@ -280,8 +280,8 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   },
 
   // ── Child safety ─────────────────────────────────────────────────────────
-  quarantined_memes: { personal: "the uploader and the preserved evidence", rules: [{ kind: "legal-hold", reason: "18 U.S.C. § 2258A preservation; increment 7 deletes evidence only after filing plus the retention period" }] },
-  ncmec_reports: { personal: "the uploader's details a report needs", rules: [{ kind: "legal-hold", reason: "18 U.S.C. § 2258A; increment 7 sets the period from the filing" }] },
+  quarantined_memes: { personal: "the uploader and the preserved evidence", rules: [{ kind: "job", job: "child-safety-evidence-purge", window: "the evidence bytes, only once the case is filed and its retention date (filing + 1 year + 30 days) has passed with no hold; the row is kept" }, { kind: "legal-hold", reason: "18 U.S.C. § 2258A preservation; the case record outlives its evidence" }] },
+  ncmec_reports: { personal: "the uploader's details a report needs", rules: [{ kind: "legal-hold", reason: "18 U.S.C. § 2258A; the case is the record of a report, kept after its evidence is deleted" }] },
   ncmec_safety_audit_log: { personal: "the admin who acted", rules: [{ kind: "legal-hold", reason: "the audit trail of the reports it records" }] },
 
   // ── Background work and runtime ──────────────────────────────────────────
@@ -296,6 +296,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     rules: [{ kind: "job", job: "rate-limit-counters", window: "removed by the cleanup once the counter has expired (windows up to 24 hours, the daily upload limit); hourly while the app runs, daily from outside" }],
   },
   worker_lane_heartbeats: systemKept("worker liveness, pruned by the worker itself"),
+  maintenance_runs: systemKept("90 days: each daily run deletes older records as it records itself (api-server lib/maintenanceRuns.ts)"),
   stored_file_deletions: systemKept("picture files still to delete, and the record of each one removed (migration 0174); a storage path, no person"),
   fact_gag_fold_archive: systemKept("the reversal record of the gag fold (migration 0147)"),
   reference_research_cache: systemKept("cached research about a fact"),

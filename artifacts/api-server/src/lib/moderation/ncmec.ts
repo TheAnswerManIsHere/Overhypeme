@@ -1,29 +1,24 @@
 /**
- * NCMEC CyberTipline submission stub.
+ * The report row and the first alert for a child-safety case.
  *
- * Real ESP registration with NCMEC is an out-of-band operator task. Until
- * that is wired up, this module persists the report payload to
- * `ncmec_reports` and emails the admin notification address. The stable
- * function signature lets a future submission worker drop in without
- * touching call sites.
+ * Filing with NCMEC is manual (David, 2026-11-17, Q2): this module records
+ * the case in `ncmec_reports` and alerts the fixed safety address and the
+ * reachable admins (`safetyCases.sendCaseAlert`). The operator files through
+ * NCMEC's form from the Safety screen. It never contacts NCMEC.
  *
- * Statutory context (US 18 USC § 2258A): once an ESP has actual knowledge
- * of apparent CSAM, the report and the supporting bytes must be preserved
- * for at least 90 days. We capture both at insertion time:
- *   - The report row defaults `evidence_retention_until = now() + 90 days`.
- *   - The bytes live in the restricted prefix; `objectStorage.deleteObject`
- *     refuses to delete them unless `force: true` is passed.
+ * Preservation (US 18 USC § 2258A(h)): the evidence is kept until the case is
+ * filed and for one year and 30 days after (Q8). The retention date is empty
+ * until a filing is recorded; `objectStorage.deleteObject` refuses restricted
+ * evidence without `force: true`, which only the evidence purge passes.
  *
- * @purpose NCMEC report stub: inserts a pending ncmec_reports row and best-effort emails the reachable admins who have notifications on; it never contacts NCMEC.
+ * @purpose NCMEC case row: inserts a pending ncmec_reports row from the preserved case (copying its reporter snapshot) and sends the first alert; a failed alert is left for the daily recovery to repeat. It never contacts NCMEC.
  * @subsystem legal-safety
  */
 
-import { db, usersTable } from "@workspace/db";
+import { db } from "@workspace/db";
 import { ncmecReportsTable, type NcmecMatchSource } from "@workspace/db/schema";
-import { and, eq } from "drizzle-orm";
 import { logger } from "../logger";
-import { sendEmail } from "../email";
-import { isReachableAdminSql } from "../adminIdentity";
+import { sendCaseAlert } from "./safetyCases";
 
 export interface NcmecReportInput {
   matchSource: NcmecMatchSource;
@@ -32,6 +27,10 @@ export interface NcmecReportInput {
   userId?: string | null;
   /** Anything else worth preserving (request headers, fact id, classifier raw). */
   requestMetadata?: Record<string, unknown>;
+  /** The uploader's details as of preservation, copied from the case. */
+  reporterSnapshot?: Record<string, unknown> | null;
+  /** The preserved case this report is for. */
+  quarantineId?: number | null;
 }
 
 export async function submitNcmecReport(input: NcmecReportInput): Promise<{ id: number }> {
@@ -42,40 +41,25 @@ export async function submitNcmecReport(input: NcmecReportInput): Promise<{ id: 
       evidenceUri: input.evidenceUri,
       userId: input.userId ?? null,
       requestMetadata: input.requestMetadata ?? null,
+      reporterSnapshot: input.reporterSnapshot ?? null,
+      quarantineId: input.quarantineId ?? null,
       submissionStatus: "pending",
     })
     .returning({ id: ncmecReportsTable.id });
 
-  // Best-effort admin notification. Never fail the surrounding pipeline if
-  // the email fails — the DB row is the source of truth.
-  try {
-    // The canonical reachable-admin predicate (all three grant mechanisms,
-    // active only), not the raw is_admin column — an env- or bootstrap-only
-    // admin was silently never paged about a pending CSAM report. Round 2 of
-    // PR #425's review caught this.
-    const admins = await db
-      .select({ email: usersTable.email })
-      .from(usersTable)
-      .where(and(isReachableAdminSql(), eq(usersTable.adminNotifications, true)));
-    const text =
-      `A moderation hit needs CyberTipline submission.\n\n` +
-      `Report row id: ${row?.id}\n` +
-      `Match source: ${input.matchSource}\n` +
-      `Evidence URI: ${input.evidenceUri}\n` +
-      `User id: ${input.userId ?? "(anonymous)"}\n`;
-    await Promise.all(
-      admins
-        .map((a) => a.email)
-        .filter((e): e is string => !!e)
-        .map((to) => sendEmail({ to, kind: "admin_ncmec_alert", subject: `[NCMEC pending] ${input.matchSource} match`, text, html: `<pre>${text}</pre>` })),
-    );
-  } catch (err) {
-    logger.warn({ err, reportId: row?.id }, "[ncmec] admin notification failed");
+  // The first alert. Never fails the surrounding pipeline: an alert that was
+  // not sent leaves the case unstamped, and the daily recovery sends it.
+  if (row?.id) {
+    try {
+      await sendCaseAlert([row.id]);
+    } catch (err) {
+      logger.warn({ err, reportId: row.id }, "[ncmec] case alert failed; the daily recovery will send it");
+    }
   }
 
   logger.warn(
     { reportId: row?.id, matchSource: input.matchSource, userId: input.userId ?? null },
-    "[ncmec] report queued (real CyberTipline submission is out-of-band)",
+    "[ncmec] case recorded (filing with NCMEC is manual, from the Safety screen)",
   );
   return { id: row?.id ?? 0 };
 }

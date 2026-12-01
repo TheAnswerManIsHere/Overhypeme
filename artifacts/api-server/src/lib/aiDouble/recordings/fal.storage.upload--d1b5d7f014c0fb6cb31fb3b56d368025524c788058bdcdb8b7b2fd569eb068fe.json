@@ -6,7 +6,7 @@
     "sha256": "b24f679c610b8796fd98f9b34267b24c12ce2252076494b21b7010d803f84fad"
   },
   "fingerprint": "d1b5d7f014c0fb6cb31fb3b56d368025524c788058bdcdb8b7b2fd569eb068fe",
-  "recordedAt": "2026-11-28T17:10:54.459Z",
+  "recordedAt": "2026-11-30T23:51:44.789Z",
   "clients": {
     "@fal-ai/client": "1.9.5",
     "openai": "6.33.0"

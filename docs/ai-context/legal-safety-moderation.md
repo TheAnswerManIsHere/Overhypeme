@@ -55,8 +55,18 @@ operational would be actively harmful.
   never reveals which check fired (`types.ts:11-12,49`).
 - Quarantine: evidence bytes written to an unservable restricted prefix,
   plus a `quarantined_memes` audit row (`quarantine.ts:72-132`).
-- An `ncmec_reports` row + admin email, for a subset of quarantines
-  (`ncmec.ts:33-73`).
+- For a quarantine that owes a report: the case row records that a report
+  is owed, the uploader's details and the request context, with the
+  evidence; then an `ncmec_reports` row and a case alert to the fixed
+  safety address (`legal@overhype.me`) and the reachable admins
+  (`quarantine.ts`, `ncmec.ts`, `safetyCases.ts`). Launch Phase 14,
+  increment 7.
+- The manual filing path (Q2, David 2026-11-17): the admin Safety screen
+  (`/admin/safety`, `routes/adminSafety.ts`), which lists cases and records
+  a filing and holds, audited; the daily recovery and re-alert and the
+  evidence purge in the daily maintenance run; the operator's evidence
+  transfer script. The procedure:
+  [`child-safety-procedure.md`](../engineering/child-safety-procedure.md).
 - The `ncmec_reports_link_quarantine_trg` DB trigger, which backfills
   `quarantine_id` on those inserts (`0097_ncmec_submission.sql:423-447`).
 - The reserved-config 403 guard (`ncmecConfig.ts`, enforced at
@@ -72,22 +82,26 @@ operational would be actively harmful.
   "no callers yet").
 - The `ncmec_safety_audit_log` table and its append-only DB triggers.
 
-**Not built at all:** the submission worker, the reconciler,
-`POST /admin/safety/config`, the `/admin/safety` page, failure alerting,
-the production-activation gate, the evidence-retention purge job, the
-activation runbook, and any read path, UI, or exit mechanism for
-quarantined content.
+**Not built at all:** the automated submission worker, the reconciler,
+`POST /admin/safety/config`, the production-activation gate, the
+activation runbook, and any viewer, download, or exit mechanism for
+quarantined content. The Safety screen shows case records, never content
+or a storage path.
 
-**Never happened: a CyberTipline filing.** `submitNcmecReport()` has
-never contacted NCMEC. Both filing switches are seeded off, and
+**Never happened: an automated CyberTipline filing.** `submitNcmecReport()`
+never contacts NCMEC; filing is manual, through NCMEC's web form, and
+recorded on the Safety screen. Both filing switches are seeded off, and
 classifier-hit reporting is additionally hard-blocked in code pending an
 answer from NCMEC on which incident type applies
 (`0097_ncmec_submission.sql:1014-1022`).
 
-**Phase status:** phases 1–3 of 8 shipped (PR #293 merged 2026-08-07,
-PR #349 merged 2026-08-08). Phases 4–8 remain: provenance capture in
-`quarantine.ts`, the submission worker + reconciler, admin routes, the
-`/admin/safety` page, alerting, and the production-activation gate. See
+**Phase status:** phases 1–3 of the automated-filing programme shipped
+(PR #293 merged 2026-08-07, PR #349 merged 2026-08-08). Launch Phase 14,
+increment 7 then built the manual path instead (Q2): provenance capture in
+`quarantine.ts`, the Safety screen and its routes, alerting, recovery and
+the evidence purge. The submission worker, reconciler and activation gate
+wait for the automation trigger (more than five distinct cases in any 90
+days). See
 [`current-roadmap.md`](./current-roadmap.md#in-progress-slices).
 
 ## The scanning layers
@@ -185,12 +199,13 @@ documentation one.**
 `deletedAt` is never written by any code. There is no release, appeal, or
 re-review mechanism, by design (`types.ts:7-12`, `quarantine.ts:14`).
 
-**`quarantined_memes` has no application or UI read path.** No
-application code reads it and nothing displays it — it's referenced by
-exactly one non-test file, and only to INSERT. It is **not** literally
-write-only, though: migration 0097's `ncmec_reports_link_quarantine_trg`
-reads it on report inserts to validate and backfill `quarantine_id`.
-Schema work touching this table has to account for that trigger.
+**`quarantined_memes` is read only to rebuild and describe cases.** The
+daily recovery reads it to create a missing report row from a case that
+owes one, and the Safety screen reads its uploader snapshot and request
+context when the report row lacks them. Nothing displays its evidence or
+its storage path. Migration 0097's `ncmec_reports_link_quarantine_trg`
+also reads it on report inserts to validate and backfill `quarantine_id`;
+schema work touching this table has to account for that trigger.
 
 **Two schema vocabulary items have no writer and must not be described as
 behavior:** `MEME_STATUSES`'s `"quarantined"` value has zero references
@@ -204,23 +219,13 @@ no manual-escalation path.
 actual knowledge of apparent CSAM, the report and supporting bytes must
 be preserved.
 
-> ### ⚠️ The retention period in this codebase is very likely stale
->
-> The code comment and the schema default both say **90 days**
-> (`ncmec.ts:10-16`, `schema/moderation.ts:81-86`,
-> `evidence_retention_until` defaulting to `now() + interval '90 days'`).
-> **The REPORT Act (2024) amended § 2258A(h) to require preservation for
-> one year.** If that reading is right, the stored deadline is roughly
-> nine months short of the statutory minimum.
->
-> **Nothing is currently destroyed early, because nothing deletes
-> evidence at all** (below) — so this is latent, not active. But the
-> planned retention worker must not take `evidence_retention_until` at
-> face value: building to the current default would delete federal
-> evidence before the preservation period expires. **Fix the default and
-> confirm the period with legal advice before any purge job is built.**
-> Tracked separately; this note is a warning to whoever builds that
-> worker, not a substitute for the fix.
+**The retention period (Q8, David 2026-11-17):** evidence is kept until
+its case is filed, then until one year and 30 days after the filing
+(§ 2258A(h), as amended by the REPORT Act, asks for one year), and for as
+long as a hold is placed. `ncmec_reports.evidence_retention_until` is
+empty until a filing is recorded and is then set from it; migration 0185
+removed the old 90-days-from-detection default and cleared it on every
+unfiled row. A CHECK ties a manual filing to a retention date.
 
 **This section describes the preservation half only, and citing the
 statute is not a claim of compliance with it.** § 2258A's *reporting*
@@ -229,24 +234,17 @@ CyberTipline filing" above. Do not read the detail below as evidence the
 obligation is discharged; it documents what is retained, not that anyone
 has been notified.
 
-Two mechanisms exist: `ncmec_reports.evidence_retention_until` is
-NOT NULL and carries a default deadline (`schema/moderation.ts:96-99`),
-and `deleteObject()` refuses any `/restricted/` path without an explicit
-force flag (`objectStorage.ts:213-226`).
-
-**Neither of these enforces a retention floor, and the doc previously
-claimed one.** `evidence_retention_until` is *stored data that nothing
-reads* — `deleteObject()` checks only the path and the force flag, never
-the deadline (`objectStorage.ts:220-226`), so any caller passing the flag
-can delete restricted evidence immediately regardless of how long it was
-meant to be kept. **The deadline check the statute requires does not
-exist anywhere; the retention worker will have to implement it.**
-
-What is true today is narrower and accidental: **no code passes the force
-flag at all**, so evidence is currently retained **indefinitely** — not
-because a floor is enforced, but because nothing deletes it. Describe the
-current state as "nothing deletes evidence yet," never as "the minimum is
-enforced."
+**One code path deletes evidence: the purge in the daily maintenance run**
+(`purgeChildSafetyEvidence`, `safetyCases.ts`), the only caller passing
+`deleteObject()`'s force flag for restricted evidence. It selects cases that
+are filed, past their retention date, not on hold and not yet deleted;
+locks and re-checks each one before deleting its bytes, so a hold or a
+filing correction placed after selection wins; and records the outcome on
+the case and in the audit log. The case rows are kept after their evidence
+is deleted. `deleteObject()` itself still checks only the path and the
+force flag, so the retention floor lives in the purge's predicate: **any new
+caller of the force flag on restricted evidence bypasses it, and is a
+defect.**
 
 **Evidence deliberately survives an account deletion.** Three FKs are
 `ON DELETE SET NULL` on purpose — `ncmec_reports.user_id`,
@@ -281,23 +279,28 @@ this as the intended boundary, not an active guarantee.**
 
 ## What happens today when the reporting path fires
 
-When it fires (`ncmec.ts:33-73`): insert one `ncmec_reports` row with
-`submission_status = 'pending'`; a BEFORE INSERT trigger backfills
-`quarantine_id`; a best-effort email goes to every active admin with
-notifications enabled; and a `logger.warn` records that real submission
-is out-of-band. **That is the entire behavior — no network call to NCMEC
-is made.**
+When a quarantine owes a report (`quarantine.ts`, `ncmec.ts`): the case row
+is written with the evidence, carrying "report owed", the uploader snapshot
+and the request context; then one `ncmec_reports` row is inserted with
+`submission_status = 'pending'`, linked to the case; then a case alert goes
+to `legal@overhype.me`, the `ncmec_safety_alert_email` setting when it holds
+an address, and every reachable admin with notifications on. The alert
+names case numbers and their age and links the Safety screen; it carries no
+evidence path and no uploader details. **No network call to NCMEC is made.**
 
-**Not every quarantine produces a notification, and no quarantine
-produces a reviewable item.** `quarantined_memes` has no application read
-path, there is
-no UI, and admin alerting is only partially wired — so a substantial
-share of quarantines today are recorded and never seen by a human. This
-is a real operational gap and it is tracked privately rather than
-detailed here, because *which* quarantines alert and which don't is
-externally observable and would let a caller infer which check they
-tripped — the same property the generic reject message exists to deny
-them. Read the call sites; don't restate the mapping in this file.
+If the report row or the alert fails, the upload is still refused and the
+case still exists. The daily maintenance run's `child-safety-recovery` job
+creates any missing report row from its case (idempotent on the
+`quarantine_id` unique index) and re-alerts every unfiled case not alerted in
+the last 20 hours, so the alert repeats daily until the case is filed. An
+account deleted in between removes none of it: the case carries the snapshot.
+
+**Not every quarantine owes a report, and no quarantine produces a
+reviewable item.** Which ones owe a report is decided at the call site and
+is deliberately not mapped here, because it is externally observable and
+would let a caller infer which check they tripped — the same property the
+generic reject message exists to deny them. Read the call sites; don't
+restate the mapping in this file.
 
 ## The reserved config keys
 
@@ -355,7 +358,13 @@ quarantine.
 - `lib/db/src/schema/moderation.ts` — all three tables and the FK
   directionality reasoning.
 - `lib/db/migrations/0097_ncmec_submission.sql` — the trigger, the
-  append-only ledger triggers, and the seeded switches.
+  append-only ledger triggers, and the seeded switches;
+  `0185_child_safety_path.sql` — the manual path's columns and the
+  retention date's new meaning.
+- `artifacts/api-server/src/lib/moderation/safetyCases.ts` and
+  `routes/adminSafety.ts` — recovery, alerts, filing, holds, the purge;
+  `evidenceTransfer.ts` and `artifacts/api-server/scripts/transfer-child-safety-evidence.ts` —
+  the only way evidence leaves.
 - `artifacts/api-server/src/lib/objectStorage.ts` — the restricted-prefix
   ownership and the delete guard.
 - `artifacts/api-server/src/routes/storage.ts` — the pre-auth 404 guards

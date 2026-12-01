@@ -167,11 +167,20 @@ the never-shown Memes count were deleted in launch Phase 4, removal 7
 **Private-meme visibility doesn't affect any profile display** (there's
 no public profile for it to leak through) — it gates `/library`'s "My
 Memes" tab implicitly (a user only ever sees their own), and it's enforced
-via one shared check, `canViewMeme()`
-(`lib/memeVisibility.ts:27-33`), on every meme-resolving surface: the meme
-detail JSON, the rendered image, the OG shell, share-copy/share-intents,
-and the heart toggle `POST /memes/:id/heart` (it was the one exception
-until #375, fixed by PR #1143). The meme detail JSON is the one surface
+via one rule for memes and Overhypes alike, `artifacts/api-server/src/lib/memeVisibility.ts`
+(launch Phase 6, increment 1): `itemAccess()` decides per item (viewable,
+private, removed, not found) from its audience (`canViewMeme()`: public, or
+owner, or admin), its liveness and, for a meme, its moderation `status`
+(anything but `live` is not found to everyone, admins included, so a viewable public answer is the same for every viewer and safe to cache by address); `itemByteAccess()` is its form for the image and file paths (a removed item to its owner alone, uncached); `publiclyListable()` is the same
+rule as the WHERE clause every public listing uses. Every meme-resolving
+surface goes through it: the meme detail JSON, the rendered image, the file
+read straight from `/storage/objects` (a private or held meme's legacy file
+included, whatever ACL it was written with), the OG shell,
+share-copy/share-intents, the heart toggle `POST /memes/:id/heart` (#375,
+PR #1143), and the fact's public meme listing. The suite
+`__tests__/phase6.privacyRule.test.ts` proves it on each, by kind, audience,
+state and viewer, and fails when a new route file reads memes or Overhypes
+without being added to it. The meme detail JSON is the one surface
 that tells a non-viewer anything: a live private meme answers 403
 `{ private: true }`, and the meme page shows "This meme is private", with
 a Sign in button for a signed-out visitor in case the meme is theirs
@@ -201,7 +210,7 @@ URL the SPA uses to display it (`app.ts:85-89`'s own comment: "the actual
 og:image").
 
 **Privacy is enforced before any OG content is built** —
-`canViewMeme(meme, req)` is checked before the `deletedAt` branch
+`itemAccess(meme, req)` answers a non-viewer before the removed branch
 specifically so a private meme's existence can't be inferred from
 404-vs-410, and the private-meme fallback is `Cache-Control: no-store` so
 Cloudflare never publicly caches a should-be-private card. An owner or admin

@@ -37,6 +37,8 @@ const OK_RESULTS: Record<JobName, unknown> = {
   "content-purge": { photos: ZERO_PURGE, generated: ZERO_PURGE, memes: ZERO_PURGE },
   "account-deletion": { opened: 0, selected: 0, advanced: 0, purged: 0, held: 0, failed: 0 },
   "media-backup": "skipped: not the published deployment",
+  "child-safety-recovery": { recovered: 0, unfiled: 0, alerted: 0 },
+  "child-safety-evidence-purge": { selected: 0, deleted: 0, skipped: 0, failed: 0 },
 };
 const { sweepExpiredSessions } = await import("../lib/sessionSweep.js");
 const { runRetentionWindowJobs, monthsBefore } = await import("../lib/dataLifecycle.js");
@@ -174,6 +176,7 @@ describe("the daily maintenance run", () => {
       ["an incomplete backup capture", "media-backup", "incomplete"],
       ["a backup that is not configured", "media-backup", "skipped: the media backup is not configured"],
       ["a backup with no storage to copy", "media-backup", "skipped: PRIVATE_OBJECT_DIR is not set"],
+      ["a filed case whose evidence could not be deleted", "child-safety-evidence-purge", { selected: 1, deleted: 0, skipped: 0, failed: 1 }],
     ];
     for (const [what, job, result] of failing) {
       it(`fails the job and the run on ${what}, keeping the result and running the rest`, async () => {
@@ -198,6 +201,8 @@ describe("the daily maintenance run", () => {
       ["a completed capture", "media-backup", "completed"],
       ["the development server", "media-backup", "skipped: not the published deployment"],
       ["a rate-limit backlog left for tomorrow", "rate-limit-counters", { deleted: 100, runs: 10, budgetExhausted: true }],
+      ["an evidence purge that a hold skipped", "child-safety-evidence-purge", { selected: 1, deleted: 0, skipped: 1, failed: 0 }],
+      ["unfiled cases alerted again", "child-safety-recovery", { recovered: 1, unfiled: 2, alerted: 2 }],
     ];
     for (const [what, job, result] of benign) {
       it(`counts ${what} as success`, async () => {

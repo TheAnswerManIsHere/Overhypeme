@@ -1,35 +1,112 @@
+/**
+ * @purpose The privacy rule for member-made items: who may see a meme or an Overhype, per row (`itemAccess`; its byte-path form `itemByteAccess`; its audience half `canViewMeme`) and as the SQL filter every public listing uses (`publiclyListable`). One rule for both kinds (decisions.md 2026-11-28, Q21: 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1). Every surface that can reach someone other than an item's owner is listed in `__tests__/phase6.privacyRule.test.ts`, which proves the rule on each.
+ * @subsystem studio
+ */
 import type { Request } from "express";
+import { and, eq, type SQL } from "drizzle-orm";
+import { memesTable, userAiImagesTable } from "@workspace/db/schema";
+import { liveContent } from "./contentVisibility";
 
-/** The fields of a meme row needed to decide who may view it. */
+/** The fields of an item needed to decide who is its audience. */
 export interface MemeVisibility {
   isPublic: boolean;
   createdById: string | null;
 }
 
 /**
- * Whether the caller may view a specific meme.
+ * Whether the caller is in an item's audience, its state aside.
  *
- * Public memes (`isPublic === true`, the default) are visible to everyone.
- * A private meme (`isPublic === false` — an explicit owner choice, only
- * available to legendary tier) is **owner-only**: visible solely to its creator
- * or an admin. A private meme with no creator (`createdById === null`, e.g. the
- * creator's account was deleted) is admin-only — we fail closed rather than
- * expose it.
- *
- * The single source of truth for meme visibility, shared by every surface that
- * resolves a meme by slug/id (detail JSON, rendered image, OG shell, share
- * copy/intents). Callers MUST:
- *   - return **404** to non-viewers, so the meme's content and state are not
- *     disclosed — with one exception: the meme detail route (`GET /memes/:slug`)
- *     answers a live private meme with 403 `{ private: true }`, so its page can
- *     say "this meme is private" (#591; David, 2026-11-21), and nothing more, and
- *   - keep private responses out of the public/edge cache (`no-store`), so the
- *     Cloudflare worker cannot cache them publicly.
+ * Public items (`isPublic === true`) are for everyone. A private one (an
+ * explicit owner choice, behind the `meme_private_visibility` entitlement) is
+ * **owner-only**: its creator or an admin. A private item with no creator
+ * (`createdById === null`, its account gone) is admin-only — fail closed.
  */
 export function canViewMeme(meme: MemeVisibility, req: Request): boolean {
   if (meme.isPublic) return true;
   const userId = req.user?.id;
   if (userId && userId === meme.createdById) return true;
-  if (req.user?.isRealAdmin === true) return true;
-  return false;
+  return isAdmin(req);
+}
+
+/** The operational admin, as authMiddleware resolved it (`isRealAdmin`, never the view-as-user `isAdmin`). */
+function isAdmin(req: Request): boolean {
+  return req.user?.isRealAdmin === true;
+}
+
+/**
+ * An item's audience plus its state: what the rule decides from. Every field
+ * is required, so a caller that did not select one fails to compile rather
+ * than skipping that part of the rule; `memeItem` and `overhypeItem` build it.
+ */
+export interface ItemState extends MemeVisibility {
+  /** `liveContent`: not deleted by its owner, and its owner's account is not being deleted. */
+  isLive: boolean;
+  /** A meme's moderation status; anything but `live` is not found to everyone, admins included, so a viewable public item is the same for every viewer. Null for an Overhype, which has none. */
+  status: string | null;
+  /** An Overhype's fact must be active. Null for a meme, which has its own life once baked. */
+  factIsActive: boolean | null;
+}
+
+/** A meme row, as the rule reads it. */
+export function memeItem(m: { isPublic: boolean; createdById: string | null; isLive: boolean; status: string }): ItemState {
+  return { isPublic: m.isPublic, createdById: m.createdById, isLive: m.isLive, status: m.status, factIsActive: null };
+}
+
+/** An Overhype, as the rule reads it. */
+export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: boolean; factIsActive: boolean }): ItemState {
+  return { isPublic: o.isPublic, createdById: o.ownerId, isLive: o.isLive, status: null, factIsActive: o.factIsActive };
+}
+
+/**
+ * What the caller may know of an item:
+ *   - `viewable`  — show it;
+ *   - `private`   — it is live and private and the caller is not its audience;
+ *   - `removed`   — the caller is its audience, but it is no longer live;
+ *   - `not_found` — missing, held by moderation (to every viewer, admins
+ *                   included: quarantine has no viewer and no release path,
+ *                   docs/ai-context/legal-safety-moderation.md), a private item
+ *                   that is no longer live, or an Overhype whose fact is not live.
+ *
+ * Because no exception admits anyone to a held item, `viewable` on a public
+ * item means every viewer gets it: that is what lets a public answer be
+ * cached at the edge, keyed by address alone (cloudflare/og-router).
+ *
+ * Callers MUST answer `private` and `not_found` alike on every surface but an
+ * item's own detail route, which may say "this is private" and nothing more
+ * (#591; David, 2026-11-21), so a slug or id guess learns nothing; and keep
+ * every response that is not a viewable public item out of the edge cache
+ * (`setNoStore`). What each route does with `removed` is its own (a meme's
+ * page says "removed"; an Overhype's says "not found").
+ */
+export type ItemAccess = "viewable" | "private" | "removed" | "not_found";
+
+export function itemAccess(item: ItemState | null | undefined, req: Request): ItemAccess {
+  if (!item) return "not_found";
+  if (item.status !== null && item.status !== "live") return "not_found";
+  if (item.factIsActive === false) return "not_found";
+  if (!canViewMeme(item, req)) return item.isLive ? "private" : "not_found";
+  return item.isLive ? "viewable" : "removed";
+}
+
+/**
+ * The rule on a byte path (an item's image, its file): `serve` publicly,
+ * `serve-uncached` (to its audience only, never into a shared cache), or
+ * `refuse` like a missing object. A removed item's bytes go to its owner
+ * alone, who sees it in Recently deleted (plan S17).
+ */
+export function itemByteAccess(item: ItemState | null | undefined, req: Request): "serve" | "serve-uncached" | "refuse" {
+  const access = itemAccess(item, req);
+  if (access === "viewable") return item!.isPublic ? "serve" : "serve-uncached";
+  if (access === "removed" && req.user?.id != null && req.user.id === item!.createdById) return "serve-uncached";
+  return "refuse";
+}
+
+/**
+ * The rule as a WHERE clause: the rows anyone may see in a public listing.
+ * Public, live (its owner has not deleted it and is not leaving), and, for a
+ * meme, not held by moderation. An Overhype's fact is the listing's own join;
+ * a listing of Overhypes adds `factsTable.isActive`.
+ */
+export function publiclyListable(table: typeof memesTable | typeof userAiImagesTable): SQL {
+  return and(eq(table.isPublic, true), liveContent(table), table === memesTable ? eq(memesTable.status, "live") : undefined)!;
 }

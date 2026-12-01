@@ -1,5 +1,5 @@
 /**
- * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`canViewMeme`): public to everyone; a private one to its owner and admins. A deleted one, or one whose fact is not live, is not found. The one lookup the page, image, share-copy and preview routes share.
+ * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one, or one whose fact is not live, is not found. The one lookup the page, image, share-copy and preview routes share.
  * @subsystem studio
  */
 import type { Request } from "express";
@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
-import { canViewMeme } from "./memeVisibility";
+import { itemAccess, overhypeItem } from "./memeVisibility";
 import { renderPersonalized } from "./renderCanonical";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { servedPathOf } from "./objectAccess";
@@ -105,9 +105,10 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
 export type OverhypeAccess = { status: "viewable"; overhype: OverhypeRecord } | { status: "private" } | { status: "not_found" };
 
 export function accessOf(overhype: OverhypeRecord | null, req: Request): OverhypeAccess {
-  if (!overhype || !overhype.isLive || !overhype.factIsActive) return { status: "not_found" };
-  if (!canViewMeme({ isPublic: overhype.isPublic, createdById: overhype.ownerId }, req)) return { status: "private" };
-  return { status: "viewable", overhype };
+  // The shared rule; an Overhype's surfaces answer "removed" as not found.
+  const access = itemAccess(overhype && overhypeItem(overhype), req);
+  if (access === "viewable") return { status: "viewable", overhype: overhype! };
+  return { status: access === "private" ? "private" : "not_found" };
 }
 
 /** The Overhype a route's `:slug` names, as the caller may know it. */

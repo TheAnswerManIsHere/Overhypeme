@@ -29,8 +29,8 @@ import { isAtLeastLegendary, deriveUserRole } from "../lib/userRole";
 import { requireAdmin } from "./admin";
 import { getUploadImageMetadata } from "./storage";
 import { CACHE, setPublicCache, setPublicCors, checkConditional, setNoStore } from "../lib/cacheHeaders";
-import { canViewMeme } from "../lib/memeVisibility";
-import { RESTORED, byteAccess, deletionStamp, liveContent, restorable } from "../lib/contentVisibility";
+import { itemAccess, itemByteAccess, memeItem, publiclyListable } from "../lib/memeVisibility";
+import { RESTORED, deletionStamp, liveContent, restorable } from "../lib/contentVisibility";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -224,13 +224,14 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   // A deleted private meme stays a plain 404 to a non-viewer, as does every
   // other surface (image, OG, share copy, heart): only this detail route says
   // "private", and it says nothing more. See lib/memeVisibility.ts.
-  if (!canViewMeme(meme, req)) {
+  const access = itemAccess(memeItem(meme), req);
+  if (access === "private" || access === "not_found") {
     setNoStore(res);
-    if (meme.isLive) { res.status(403).json({ error: "This meme is private", private: true }); return; }
+    if (access === "private") { res.status(403).json({ error: "This meme is private", private: true }); return; }
     res.status(404).json({ error: "Meme not found" });
     return;
   }
-  if (!meme.isLive) { res.status(410).json({ error: "This meme has been removed.", deleted: true }); return; }
+  if (access === "removed") { res.status(410).json({ error: "This meme has been removed.", deleted: true }); return; }
   // A private meme visible to its owner must never be cached publicly.
   if (!meme.isPublic) setNoStore(res);
 
@@ -325,8 +326,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
     visibility === "community"
       ? and(
           factFilter,
-          eq(memesTable.isPublic, true),
-          liveContent(memesTable),
+          publiclyListable(memesTable),
           userId ? ne(memesTable.createdById, userId) : undefined,
         )
     : visibility === "my-public"
@@ -335,7 +335,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       ? and(factFilter, eq(memesTable.createdById, userId!), eq(memesTable.isPublic, false), liveContent(memesTable))
     : visibility === "mine"
       ? and(factFilter, eq(memesTable.createdById, userId!), liveContent(memesTable))
-      : and(factFilter, eq(memesTable.isPublic, true), liveContent(memesTable));
+      : and(factFilter, publiclyListable(memesTable));
 
   const maxMemes = await getConfigInt("max_memes_per_fact", 40);
   const orderBy = sort === "new"
@@ -378,13 +378,13 @@ router.post("/memes/:id/heart", async (req: AuthenticatedRequest, res: Response)
   const memeId = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(memeId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const [meme] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById })
+  const [meme] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable) })
     .from(memesTable)
-    .where(and(eq(memesTable.id, memeId), liveContent(memesTable)))
+    .where(eq(memesTable.id, memeId))
     .limit(1);
-  // A private meme the caller may not view answers exactly like a missing one
-  // (lib/memeVisibility.ts), so an id guess can neither heart it nor learn it exists.
-  if (!meme || !canViewMeme(meme, req)) { res.status(404).json({ error: "Meme not found" }); return; }
+  // Only a viewable meme takes a heart; anything else answers exactly like a
+  // missing one (lib/memeVisibility.ts), so an id guess learns nothing.
+  if (itemAccess(meme && memeItem(meme), req) !== "viewable") { res.status(404).json({ error: "Meme not found" }); return; }
 
   const result = await toggleHeart(req.user.id, "meme", memeId);
   res.json(result);
@@ -482,14 +482,13 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
-  if (!meme || !canViewMeme(meme, req)) { res.status(404).end(); return; }
-  // A meme that is not live is refused at the byte path like one that never
-  // existed, to everyone but its creator, who sees it in Recently deleted
-  // (plan S17, lib/contentVisibility.ts byteAccess).
-  const access = byteAccess({ isLive: meme.isLive, ownerId: meme.createdById }, req.user?.id);
-  if (access === "refuse") { res.status(404).end(); return; }
+  // The rule's byte-path form (lib/memeVisibility.ts): refused like a missing
+  // image to anyone it is hidden from; a deleted meme to all but its creator,
+  // who sees it in Recently deleted (plan S17).
+  const access = itemByteAccess(meme && memeItem(meme), req);
+  if (access === "refuse" || !meme) { res.status(404).end(); return; }
   // Private and deleted meme images must be no-store (never publicly/edge cacheable).
-  const memeIsPrivate = !meme.isPublic || access === "serve-uncached";
+  const memeIsPrivate = access === "serve-uncached";
   // Decided before any answer, a 304 included (Issue #596, Phase Two). The
   // storage branch below re-asserts it after copying the object's headers.
   if (memeIsPrivate) setNoStore(res);
