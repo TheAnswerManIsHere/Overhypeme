@@ -188,7 +188,12 @@ describe("migration 0097 — static contract", () => {
       assert.ok(match?.[1], `could not find the action CHECK in ${tag}`);
       return match[1].split(",").map((s) => s.trim().replace(/^'|'$/g, "")).sort();
     };
-    const latest = actionsIn(fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8"), "0185");
+    // 0185 writes the CHECK in the form PostgreSQL prints back, one
+    // ('<action>'::character varying)::text per action.
+    const sql0185 = fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8");
+    const stmt = sql0185.match(/ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*(CHECK [^\n]*)\$stmt\$/);
+    assert.ok(stmt?.[1], "could not find the action CHECK in 0185");
+    const latest = [...stmt[1].matchAll(/'([a-z_]+)'::character varying/g)].map((m) => m[1]!).sort();
     assert.deepEqual(latest, [...NCMEC_AUDIT_ACTIONS].sort(), "the SQL CHECK and NCMEC_AUDIT_ACTIONS have drifted");
     for (const a of actionsIn(MIGRATION_SQL, "0097")) assert.ok((latest as string[]).includes(a), `0185 dropped 0097's action ${a}`);
   });

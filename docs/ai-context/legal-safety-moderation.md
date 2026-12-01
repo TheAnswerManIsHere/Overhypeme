@@ -363,7 +363,7 @@ quarantine.
   retention date's new meaning.
 - `artifacts/api-server/src/lib/moderation/safetyCases.ts` and
   `routes/adminSafety.ts` — recovery, alerts, filing, holds, the purge;
-  `evidenceTransfer.ts` and `scripts/transfer-child-safety-evidence.ts` —
+  `evidenceTransfer.ts` and `artifacts/api-server/scripts/transfer-child-safety-evidence.ts` —
   the only way evidence leaves.
 - `artifacts/api-server/src/lib/objectStorage.ts` — the restricted-prefix
   ownership and the delete guard.

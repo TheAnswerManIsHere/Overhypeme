@@ -112,7 +112,11 @@ ALTER TABLE "ncmec_reports" ADD CONSTRAINT "ncmec_reports_filed_has_retention_ch
 -- Same shape and the same reasons as 0097's action check block: an
 -- unconditional rebuild (every existing row is in the old vocabulary, a
 -- subset of this one), reported rather than fatal on a ledger a DBA has
--- hardened, with the owner's command spelled out.
+-- hardened, with the owner's command spelled out. Written in the form
+-- PostgreSQL prints back (the baseline's form), not as IN (...): IN prints
+-- as `(ARRAY[...])::text[]`, which a dump and restore re-prints differently,
+-- so production's adoption check (productionAdopt.ts) would see the
+-- constraint as changed.
 -- >>> ncmec-0185 action check block (start)
 DO $$
 DECLARE
@@ -124,7 +128,7 @@ BEGIN
   BEGIN
     EXECUTE 'ALTER TABLE "ncmec_safety_audit_log" DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"';
     EXECUTE $stmt$ALTER TABLE "ncmec_safety_audit_log" ADD CONSTRAINT "ncmec_safety_audit_log_action_check"
-  CHECK ("action" IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transferred'))$stmt$;
+  CHECK (((action)::text = ANY (ARRAY[('retry'::character varying)::text, ('send_to_test_started'::character varying)::text, ('send_to_test_completed'::character varying)::text, ('backlog_audit'::character varying)::text, ('approve_identity_omission'::character varying)::text, ('mark_manually_filed'::character varying)::text, ('correct_manual_filing'::character varying)::text, ('reopen'::character varying)::text, ('config_write'::character varying)::text, ('place_hold'::character varying)::text, ('release_hold'::character varying)::text, ('evidence_deleted'::character varying)::text, ('evidence_transferred'::character varying)::text])))$stmt$;
   EXCEPTION WHEN insufficient_privilege THEN
     RAISE WARNING '%', format(
       '0185: could not rebuild ncmec_safety_audit_log_action_check — this role does not own %I.%I. Run, as the table''s owner: ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"; ALTER TABLE %I.%I ADD CONSTRAINT "ncmec_safety_audit_log_action_check" CHECK ("action" IN (%s));',
