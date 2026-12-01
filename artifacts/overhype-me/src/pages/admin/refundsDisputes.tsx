@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { CreditPurchases } from "@/components/admin/CreditPurchases";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/admin/ResponsiveTable";
 import { Button } from "@/components/ui/Button";
 import { stripeDashboardUrl } from "@/lib/stripeDashboardUrl";
@@ -351,6 +352,8 @@ export default function AdminRefundsDisputes() {
     <AdminLayout title="Refunds & Disputes">
       <div className="space-y-4">
         <GraceSweepStatus />
+
+        <CreditPurchases />
 
         {/* Filters */}
         <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3">

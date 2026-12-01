@@ -36,6 +36,20 @@ export function filterMembershipPlans<T extends Pick<StripePlan, "metadata">>(pl
 }
 
 /**
+ * Product-metadata keys carrying a membership's picture credits per paid
+ * month and per paid year (launch Phase 7, increment 5). Mirror
+ * MEMBERSHIP_CREDITS_KEYS in artifacts/api-server/src/lib/credits/membership.ts;
+ * the grant reads them from Stripe, so this only decides what the page says.
+ */
+export const MEMBERSHIP_CREDITS_KEYS = { month: "overhype_credits_monthly", year: "overhype_credits_annual" } as const;
+
+export function membershipCreditsOf(plan: Pick<StripePlan, "metadata">, period: "month" | "year"): number | undefined {
+  const raw = plan.metadata?.[MEMBERSHIP_CREDITS_KEYS[period]] ?? "";
+  const n = /^\d+$/.test(raw) ? Number(raw) : 0;
+  return n > 0 ? n : undefined;
+}
+
+/**
  * Product-metadata keys that make a product a credit pack (launch Phase 7,
  * increment 4). Mirror CREDIT_PACK_METADATA_KEY and CREDIT_PACK_CREDITS_KEY in
  * artifacts/api-server/src/lib/credits/pack.ts; `/stripe/credit-pack/checkout`

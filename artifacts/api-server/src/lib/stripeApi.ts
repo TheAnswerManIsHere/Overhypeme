@@ -44,7 +44,8 @@ export interface StripeApi {
    */
   events: Pick<Stripe["events"], "list" | "retrieve">;
   invoicePayments: Pick<Stripe["invoicePayments"], "list">;
-  invoices: Pick<Stripe["invoices"], "createPreview" | "list" | "retrieve">;
+  /** `listLineItems`: a paid membership invoice's lines, which decide its credits (launch Phase 7, increment 5). */
+  invoices: Pick<Stripe["invoices"], "createPreview" | "list" | "listLineItems" | "retrieve">;
   paymentIntents: Pick<Stripe["paymentIntents"], "retrieve">;
   prices: Pick<Stripe["prices"], "retrieve">;
   products: Pick<Stripe["products"], "retrieve">;

@@ -36,6 +36,7 @@ import {
 } from "./membershipRefresh";
 import { findSourceByProviderRef } from "./membershipSources";
 import { runBoundedApply } from "./membershipLease";
+import { isAppSubscription, prepareMembershipGrant } from "./credits/membership";
 import { applyPack, isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "./credits/pack";
 
 /**
@@ -392,6 +393,14 @@ async function packFor(stripe: StripeApi, paymentIntentId: string | null): Promi
 }
 
 /**
+ * Whether a prepared credit reconciliation is the whole of the event: a
+ * pack's (or a retryable no-op) is; a membership invoice's credits reconcile
+ * beside the membership's own handling (launch Phase 7, increment 5).
+ */
+const packOnly = (prepared: PackPrepared): boolean =>
+  prepared.kind !== "credit_pack" || prepared.purchaseKind === "pack";
+
+/**
  * Phase one: retrieve everything, write nothing.
  *
  * Shared by `processWebhook` and `processEventDirectly`. Every `pushHistory`
@@ -483,10 +492,48 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
         payment_intent?: string | { id: string } | null;
       };
       const paidCustomerId = typeof inv.customer === "string" ? inv.customer : inv.customer.id;
-      const paidUser = await findUserByStripeCustomerId(paidCustomerId);
+      const paidSubscriptionId =
+        subscriptionIdForInvoice(inv as unknown as Stripe.Invoice) ?? undefined;
+      let paidUser = await findUserByStripeCustomerId(paidCustomerId);
+      // The subscription is retrieved for two things: its checkout snapshot of
+      // the credits (lib/credits/membership.ts), and, when the account is not
+      // linked yet, the user it was bought for (plan §5: an invoice that
+      // arrives before the account is linked is not dropped).
+      let paidSubscription: Stripe.Subscription | null = null;
+      if (paidSubscriptionId) {
+        try {
+          paidSubscription = await stripe.subscriptions.retrieve(paidSubscriptionId);
+        } catch (err) {
+          logger.warn({ err, invoiceId: inv.id, subscriptionId: paidSubscriptionId }, "invoice.paid: subscription could not be retrieved — left for redelivery");
+          entitlement = { kind: "noop", reason: "retrieval_failed" };
+          break;
+        }
+      }
+      if (!paidUser && paidSubscriptionId && paidSubscription && isAppSubscription(paidSubscription)) {
+        // The first invoice can overtake the checkout event that links the
+        // customer. Bind it the way that event would, from the user id this
+        // server wrote on the subscription; the refresh below then has its
+        // source, and the grant its account.
+        const hint = paidSubscription.metadata?.userId;
+        entitlement = await prepareSubscriptionRefresh(stripe, paidSubscriptionId, hint ? { linkHintUserId: hint } : {});
+        if (entitlement.kind === "noop") {
+          if (!RETRYABLE_NOOP_REASONS.has(entitlement.reason)) entitlement = { kind: "noop", reason: "source_unknown" };
+          break;
+        }
+        paidUser = await findUserByStripeCustomerId(paidCustomerId);
+        if (!paidUser) break;
+        pack = await prepareMembershipGrant(stripe, inv.id, paidSubscription, paidUser.id);
+        pushHistory(paidUser.id, "invoice_paid", {
+          plan: (await planLabelForSubscription(paidSubscriptionId)) ?? undefined,
+          amount: inv.amount_paid,
+          currency: inv.currency,
+          stripeInvoiceId: inv.id,
+          stripeSubscriptionId: paidSubscriptionId,
+        });
+        break;
+      }
       if (paidUser) {
-        const paidSubscriptionId =
-          subscriptionIdForInvoice(inv as unknown as Stripe.Invoice) ?? undefined;
+        if (paidSubscription) pack = await prepareMembershipGrant(stripe, inv.id, paidSubscription, paidUser.id);
         pushHistory(paidUser.id, "invoice_paid", {
           ...(paidSubscriptionId
             ? { plan: (await planLabelForSubscription(paidSubscriptionId)) ?? undefined }
@@ -810,7 +857,12 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
         : null;
 
       const refundedPack = await packFor(stripe, refundPaymentIntentId);
-      if (refundedPack) { pack = refundedPack; break; }
+      if (refundedPack) {
+        pack = refundedPack;
+        // A membership invoice's credits reconcile AND its refund keeps its
+        // audit row below; a pack's refund is the pack's alone.
+        if (packOnly(refundedPack)) break;
+      }
 
       // Not every PaymentIntent on a `charge.refunded` event is a lifetime
       // purchase — a subscription invoice, or any other charge, carries one too.
@@ -908,11 +960,11 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
         payment_intent?: string | { id: string } | null;
       };
       const disputedPack = await packFor(stripe, idOf(dispute.payment_intent));
-      if (disputedPack) {
+      if (disputedPack) pack = disputedPack;
+      if (disputedPack && packOnly(disputedPack)) {
         if (event.type === "charge.dispute.created") {
           await alertNewDispute(event.id, { ...dispute, livemode: dispute.livemode ?? event.livemode });
         }
-        pack = disputedPack;
         break;
       }
       // Fall back to the event-level livemode flag if the dispute object omits
@@ -946,7 +998,7 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
       // happened to sweep it. A credit pack's dispute reconciles the pack instead.
       const disputedPack = await packFor(stripe, idOf(dispute.payment_intent));
       if (disputedPack) pack = disputedPack;
-      else entitlement = await prepareDispute(stripe, event.id, dispute, "updated");
+      if (!disputedPack || !packOnly(disputedPack)) entitlement = await prepareDispute(stripe, event.id, dispute, "updated");
 
       const dueBy = dispute.evidence_details?.due_by ?? null;
       const isActionable = dispute.status === "needs_response" || dispute.status === "warning_needs_response";

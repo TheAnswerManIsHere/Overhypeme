@@ -214,6 +214,7 @@ const appSurface: StripeApi = {
   invoices: {
     createPreview: () => refuse("invoices.createPreview"),
     list: empty<Stripe.Invoice>,
+    listLineItems: (_id: string, params?: unknown) => empty<Stripe.InvoiceLineItem>(params),
     retrieve: noneById("invoice"),
   },
   paymentIntents: { retrieve: noneById("payment_intent") },

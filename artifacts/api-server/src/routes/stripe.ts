@@ -36,6 +36,7 @@ import { priceGrantsMembership } from "../lib/membershipPricing";
 import { STRIPE_APP_TAG } from "../lib/stripeAppTag";
 import { applyPack, isPackSession, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
 import { creditBalance } from "../lib/credits/ledger";
+import { membershipCheckoutRefusal, membershipSnapshotFor } from "../lib/credits/membership";
 
 const router: IRouter = Router();
 
@@ -278,15 +279,12 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
     const user = await stripeStorage.getUserById(req.user.id);
     if (!user) { res.status(404).json({ error: "User not found" }); return; }
 
-    const customerId = await checkoutCustomerFor(stripe, user);
-
     // Validate + resolve price — confirm it exists and is active in Stripe.
     // Expand the product so we can read its membership tag without a 2nd call.
     const priceObj = await stripe.prices.retrieve(priceId, { expand: ["product"] });
-    const isOneTime = priceObj.type === "one_time";
-
-    if (!priceObj.active) {
-      res.status(400).json({ error: "Invalid price: price is not active" });
+    const refusal = membershipCheckoutRefusal(priceObj);
+    if (refusal) {
+      res.status(400).json({ error: refusal });
       return;
     }
 
@@ -305,6 +303,8 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       res.status(400).json({ error: "Invalid price: not a membership plan" });
       return;
     }
+    // Only once the price is known to be sellable: a refused request leaves no customer behind.
+    const customerId = await checkoutCustomerFor(stripe, user);
 
     const base = getSiteBaseUrl();
     const requestKey = resolveCheckoutRequestKey({
@@ -333,20 +333,18 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
       customer: customerId,
       payment_method_types: ["card"],
       line_items: [{ price: priceId, quantity: 1 }],
-      mode: isOneTime ? "payment" : "subscription",
+      mode: "subscription",
       // Pass userId so the webhook handler can link the purchase to the user even
-      // if the Stripe customer lookup fails for any reason (safety net)
-      metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id },
-      // Tag one-time payments so the webhook can identify lifetime purchases. Every object
+      // if the Stripe customer lookup fails for any reason (safety net). Every object
       // carries the app tag too: the Stripe account is shared (decisions.md, 2026-10-28),
       // and the excluded-classes inventory counts only this app's objects as obligations.
-      ...(isOneTime
-        ? {
-            payment_intent_data: {
-              metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, membership: "true", plan: "lifetime", userId: user.id },
-            },
-          }
-        : { subscription_data: { metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id } } }),
+      metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id },
+      // The credits this price grants per period, frozen at checkout (launch
+      // Phase 7, plan §5): a later edit of the product's metadata changes future
+      // sign-ups only (lib/credits/membership.ts).
+      subscription_data: {
+        metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId: user.id, ...membershipSnapshotFor(priceObj) },
+      },
       // {CHECKOUT_SESSION_ID} is a Stripe template substituted at redirect time.
       // The confirm endpoint uses this ID to verify payment synchronously, so the
       // frontend can grant Legendary immediately without waiting for the webhook.
@@ -1056,6 +1054,9 @@ router.post("/stripe/subscription/switch-plan", async (req: Request, res: Respon
     const updated = await stripe.subscriptions.update(sub.id, {
       items: [{ id: currentItem.id, price: targetPriceId }],
       proration_behavior: "create_prorations",
+      // The new price's credits, frozen now as checkout freezes them (launch
+      // Phase 7, plan §5). Metadata merges, so the app tag and user id stay.
+      metadata: membershipSnapshotFor(priceObj),
     });
 
     // Re-retrieve rather than write what we believe we just set. This matters
