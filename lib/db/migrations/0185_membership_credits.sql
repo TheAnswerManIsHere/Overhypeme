@@ -41,7 +41,7 @@ DO $$ BEGIN
                                          'membership_grant'::text]))
         OR (("actor_label" IS NOT NULL) AND ("note" IS NOT NULL) AND (length(btrim("note")) > 0)));
   ALTER TABLE "credit_purchases" DROP CONSTRAINT IF EXISTS "credit_purchases_kind_check";
-  ALTER TABLE "credit_purchases" ADD CONSTRAINT "credit_purchases_kind_check" CHECK ("kind" IN ('pack', 'membership'));
+  ALTER TABLE "credit_purchases" ADD CONSTRAINT "credit_purchases_kind_check" CHECK (("kind")::text = ANY (ARRAY['pack'::text, 'membership'::text]));
 END $$;
 
 ALTER TABLE "credit_purchases" ADD COLUMN IF NOT EXISTS "invoice_id" varchar(255);
