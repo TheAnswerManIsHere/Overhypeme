@@ -217,6 +217,56 @@ describe("the Overhype page", () => {
     expect(screen.queryAllByText("This photo cannot be used: no face."), "the old photo's verdict is gone while the new one uploads").toHaveLength(0);
   });
 
+  it("#1428: tapping Upload new clears your previous photo's unusable message before any file is chosen", async () => {
+    checks = { "/objects/uploads/me.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
+    stub();
+    renderFlow();
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+    fireEvent.click(screen.getByText("Upload new"));
+    expect(screen.queryAllByText("This photo cannot be used: no face."), "the old photo's verdict is gone at the tap").toHaveLength(0);
+    expect(screen.getByTestId("ai-picture-photo-check").textContent).toBe("");
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Choose a photo");
+    // Back on My photos with nothing uploaded, nothing is re-picked (the default was the unusable photo); a tap chooses again.
+    fireEvent.click(screen.getByText("My photos"));
+    await waitFor(() => tile("me.jpg"), S);
+    expect(screen.queryAllByText("This photo cannot be used: no face.")).toHaveLength(0);
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Choose a photo");
+    fireEvent.click(tile("pet.jpg"));
+    await ready();
+    fireEvent.click(tile("me.jpg"));
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+  });
+
+  it("#1428: tapping Upload new under Someone Else clears a stored photo's unusable message before any file is chosen", async () => {
+    checks = { "/objects/uploads/pet.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
+    stub();
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    await waitFor(() => tile("pet.jpg"), S);
+    fireEvent.click(tile("pet.jpg"));
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+    fireEvent.click(screen.getByText("Upload new"));
+    expect(screen.queryAllByText("This photo cannot be used: no face."), "the stored photo's verdict is gone at the tap").toHaveLength(0);
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Upload a photo of them first.");
+  });
+
+  it("#1428: their uploaded photo stays chosen, with its own message, across a trip to My photos and back", async () => {
+    checks = { "/objects/uploads/friend.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
+    stub();
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    uploadFriendPhoto();
+    await screen.findAllByText("This photo cannot be used: no face.", {}, S);
+    fireEvent.click(screen.getByText("My photos"));
+    fireEvent.click(screen.getByText("Upload new"));
+    expect(screen.getByTestId("ai-picture-friend-preview")).toBeTruthy();
+    expect(screen.queryAllByText("This photo cannot be used: no face.").length).toBeGreaterThan(0);
+  });
+
   it("one gag: no interpretations to choose from; several: Fact Visual Interpretations, each with its male example only", async () => {
     stub();
     renderFlow();
