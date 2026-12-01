@@ -327,6 +327,7 @@ export const NCMEC_AUDIT_ACTIONS = [
   "place_hold",
   "release_hold",
   "evidence_deleted",
+  "evidence_transfer_started",
   "evidence_transferred",
 ] as const;
 export type NcmecAuditAction = typeof NCMEC_AUDIT_ACTIONS[number];
@@ -392,7 +393,7 @@ export const ncmecSafetyAuditLogTable = pgTable("ncmec_safety_audit_log", {
   // Keep the value list in lockstep with NCMEC_AUDIT_ACTIONS above and with 0185 (which rebuilt 0097's).
   check(
     "ncmec_safety_audit_log_action_check",
-    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transferred')`,
+    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transfer_started','evidence_transferred')`,
   ),
 ]);
 

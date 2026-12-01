@@ -2,8 +2,9 @@
  * @purpose The one way child-safety evidence leaves the system (plan S-f): streams one case's preserved bytes, server-side, to an upload address the recipient supplies (NCMEC, or law enforcement under legal process, with counsel), requiring the case, the recipient and a reason, and records the transfer in the audit log. Run only on David's instruction, from the operator script; no screen calls it.
  * @subsystem legal-safety
  */
-import { createHash } from "node:crypto";
-import { PassThrough, Readable } from "node:stream";
+import { createHash, randomUUID } from "node:crypto";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { db } from "@workspace/db";
 import { ncmecReportsTable, ncmecSafetyAuditLogTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
@@ -20,6 +21,7 @@ export interface EvidenceTransferInput {
 }
 
 export interface EvidenceTransferResult {
+  attemptId: string;
   bytes: number;
   sha256: string;
   status: number;
@@ -51,30 +53,63 @@ export async function transferEvidence(input: EvidenceTransferInput, open: Evide
   if (!row) throw new EvidenceTransferError(`No case ${input.caseId}.`);
   if (row.evidenceDeletedAt) throw new EvidenceTransferError(`Case ${input.caseId}'s evidence was deleted on ${row.evidenceDeletedAt.toISOString()}.`);
 
-  const { stream, contentType } = await open(row.evidenceUri);
-  // Hash and count the bytes as they pass through to the recipient.
+  // The attempt is committed before a byte is read, so evidence never leaves
+  // without a record. If this write fails, nothing is sent. The outcome is a
+  // second, paired row (the ledger is append-only): an attempt with no
+  // outcome row is an unresolved transfer, findable by its attempt id.
+  // Neither row holds the address, which may carry the recipient's token.
+  const attemptId = randomUUID();
+  const audit = (action: "evidence_transfer_started" | "evidence_transferred", afterState: Record<string, unknown>) =>
+    db.insert(ncmecSafetyAuditLogTable).values({
+      reportId: input.caseId, actorUserId: input.actor.userId, actorLabel: input.actor.label, action, reason, attemptId, afterState,
+    });
+  await audit("evidence_transfer_started", { recipient, host: url.host });
+
   const hash = createHash("sha256");
   let bytes = 0;
-  const counted = new PassThrough({ transform(chunk: Buffer, _enc, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } });
-  stream.pipe(counted);
-  const res = await doFetch(url, {
-    method: "PUT",
-    headers: { "Content-Type": contentType ?? "application/octet-stream" },
-    body: Readable.toWeb(counted) as unknown as RequestInit["body"],
-    duplex: "half",
-  } as RequestInit);
+  let res: Response | null = null;
+  let failure: string | null = null;
+  const abort = new AbortController();
+  try {
+    const { stream, contentType } = await open(row.evidenceUri);
+    // Hash and count the bytes as they pass through to the recipient.
+    const counted = new Transform({ transform(chunk: Buffer, _enc, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } });
+    // A storage failure aborts the upload; a failed upload ends the read.
+    const reading = pipeline(stream, counted).catch((err: unknown) => { abort.abort(err); throw err; });
+    try {
+      [res] = await Promise.all([
+        doFetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": contentType ?? "application/octet-stream" },
+          body: Readable.toWeb(counted) as unknown as RequestInit["body"],
+          duplex: "half",
+          signal: abort.signal,
+        } as RequestInit),
+        reading,
+      ]);
+    } catch (err) {
+      stream.destroy();
+      counted.destroy();
+      throw err;
+    }
+  } catch (err) {
+    // Only the error's kind is kept: a network error's message can carry the address.
+    failure = err instanceof Error ? (err as { code?: string }).code ?? err.name : "error";
+  }
   const sha256 = hash.digest("hex");
-
-  // Recorded whatever the answer, so an attempt that sent bytes is never unlogged.
-  // The address itself is not recorded: it may carry the recipient's token.
-  await db.insert(ncmecSafetyAuditLogTable).values({
-    reportId: input.caseId,
-    actorUserId: input.actor.userId,
-    actorLabel: input.actor.label,
-    action: "evidence_transferred",
-    reason,
-    afterState: { recipient, host: url.host, bytes, sha256, status: res.status, ok: res.ok },
-  });
-  if (!res.ok) throw new EvidenceTransferError(`The recipient refused the upload (HTTP ${res.status}). The attempt is recorded.`);
-  return { bytes, sha256, status: res.status };
+  // A failure after bytes left is not proof that nothing arrived.
+  const outcome = res ? (res.ok ? "delivered" : "refused") : bytes > 0 ? "uncertain" : "not_sent";
+  try {
+    await audit("evidence_transferred", { recipient, host: url.host, outcome, bytes, sha256, status: res?.status ?? null, failure });
+  } catch {
+    throw new EvidenceTransferError(`Transfer attempt ${attemptId} ended "${outcome}" (${bytes} bytes), but its outcome could not be recorded. The attempt row stands; record the outcome by hand.`);
+  }
+  if (outcome !== "delivered") {
+    throw new EvidenceTransferError(
+      outcome === "refused"
+        ? `The recipient refused the upload (HTTP ${res!.status}). Attempt ${attemptId} is recorded.`
+        : `The transfer failed (${failure}) after ${bytes} bytes; delivery is ${outcome === "uncertain" ? "uncertain" : "not made"}. Attempt ${attemptId} is recorded.`,
+    );
+  }
+  return { attemptId, bytes, sha256, status: res!.status };
 }

@@ -38,7 +38,7 @@ async function main() {
     reason: arg("reason"),
     actor: { userId: admin.id, label: admin.email ?? `admin:${admin.id}` },
   });
-  console.log(`Sent case ${caseId}: ${result.bytes} bytes, sha256 ${result.sha256}, recipient answered HTTP ${result.status}. Recorded in the audit log.`);
+  console.log(`Delivered case ${caseId}: ${result.bytes} bytes, sha256 ${result.sha256}, recipient answered HTTP ${result.status}. Attempt ${result.attemptId} is recorded in the audit log.`);
 }
 
 main().then(() => process.exit(0), (err) => { console.error(err instanceof Error ? err.message : err); process.exit(1); });

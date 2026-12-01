@@ -110,6 +110,17 @@ describe("recovery from the preserved case", () => {
     assert.equal(rows[0]!.createdAt.getTime(), q!.createdAt.getTime(), "the case's time is the upload's, not the recovery's");
   });
 
+  it("a case recovered days later keeps the upload's time, its age and its place in the 90-day count", async () => {
+    const { quarantineId } = await preservedCase(null);
+    const found = new Date(Date.now() - 95 * 86_400_000);
+    await db.update(quarantinedMemesTable).set({ createdAt: found }).where(eq(quarantinedMemesTable.id, quarantineId));
+    const before = (await safetySummary()).casesLast90Days;
+    await recoverChildSafetyCases();
+    const [r] = await reportFor(quarantineId);
+    assert.equal(r!.createdAt.getTime(), found.getTime());
+    assert.equal((await safetySummary()).casesLast90Days, before, "a 95-day-old case is outside the 90-day count");
+  });
+
   it("keeps the reporting details when the account is deleted before recovery", async () => {
     const uploader = await account();
     const { quarantineId } = await preservedCase(uploader);
@@ -332,6 +343,50 @@ describe("the evidence transfer", () => {
     await assert.rejects(transferEvidence({ caseId: c.id, uploadUrl: "https://example.test/up", recipient: "NCMEC", reason: "r", actor: ACTOR }, opener), /deleted/);
   });
 
+  const transferRows = (caseId: number) =>
+    db.select().from(ncmecSafetyAuditLogTable).where(eq(ncmecSafetyAuditLogTable.reportId, caseId)).orderBy(ncmecSafetyAuditLogTable.id);
+
+  it("records the attempt before sending, and an uncertain outcome when the connection fails after the bytes left", async () => {
+    const c = await caseRow({ filedDaysAgo: 1 });
+    const f = (async (_url: URL, init: RequestInit) => {
+      await new Response(init.body as ReadableStream).text();
+      throw Object.assign(new Error("socket hang up at https://upload.example.test/put?token=secret"), { code: "ECONNRESET" });
+    }) as unknown as typeof fetch;
+    await assert.rejects(transferEvidence({ caseId: c.id, uploadUrl: "https://upload.example.test/put?token=secret", recipient: "NCMEC", reason: "r", actor: ACTOR }, opener, f), /uncertain/);
+    const rows = await transferRows(c.id);
+    assert.deepEqual(rows.map((r) => r.action), ["evidence_transfer_started", "evidence_transferred"]);
+    assert.ok(rows[0]!.attemptId && rows[0]!.attemptId === rows[1]!.attemptId, "the two rows are paired");
+    const after = rows[1]!.afterState as { outcome: string; bytes: number; failure: string };
+    assert.equal(after.outcome, "uncertain");
+    assert.equal(after.bytes, 14);
+    assert.equal(after.failure, "ECONNRESET");
+    assert.ok(!JSON.stringify(rows).includes("token=secret"), "the address never reaches the ledger");
+  });
+
+  it("a storage failure mid-read aborts the upload and is recorded, without an uncaught error", async () => {
+    const c = await caseRow({ filedDaysAgo: 1 });
+    const failing = async () => ({
+      stream: new Readable({ read() { this.push(Buffer.from("partial")); this.destroy(new Error("storage read failed")); } }),
+      contentType: "image/jpeg",
+    });
+    const f = (async (_url: URL, init: RequestInit) => {
+      await new Response(init.body as ReadableStream).text();
+      return new Response(null, { status: 201 });
+    }) as unknown as typeof fetch;
+    await assert.rejects(transferEvidence({ caseId: c.id, uploadUrl: "https://upload.example.test/put", recipient: "NCMEC", reason: "r", actor: ACTOR }, failing, f), EvidenceTransferError);
+    const rows = await transferRows(c.id);
+    assert.deepEqual(rows.map((r) => r.action), ["evidence_transfer_started", "evidence_transferred"]);
+    assert.notEqual((rows[1]!.afterState as { outcome: string }).outcome, "delivered");
+  });
+
+  it("a refused upload is recorded as refused", async () => {
+    const c = await caseRow({ filedDaysAgo: 1 });
+    const f = (async (_url: URL, init: RequestInit) => { await new Response(init.body as ReadableStream).text(); return new Response(null, { status: 403 }); }) as unknown as typeof fetch;
+    await assert.rejects(transferEvidence({ caseId: c.id, uploadUrl: "https://upload.example.test/put", recipient: "NCMEC", reason: "r", actor: ACTOR }, opener, f), /refused/);
+    const rows = await transferRows(c.id);
+    assert.equal((rows[1]!.afterState as { outcome: string; status: number }).outcome, "refused");
+  });
+
   it("streams the bytes to the recipient and audits the host, size and fingerprint, never the address", async () => {
     const c = await caseRow({ filedDaysAgo: 1 });
     let received = "";
@@ -344,7 +399,8 @@ describe("the evidence transfer", () => {
     assert.equal(result.bytes, 14);
     const [a] = await db.select().from(ncmecSafetyAuditLogTable).where(and(eq(ncmecSafetyAuditLogTable.reportId, c.id), eq(ncmecSafetyAuditLogTable.action, "evidence_transferred")));
     assert.ok(a);
-    const after = a.afterState as { host: string; sha256: string; bytes: number };
+    const after = a.afterState as { host: string; sha256: string; bytes: number; outcome: string };
+    assert.equal(after.outcome, "delivered");
     assert.equal(after.host, "upload.example.test");
     assert.equal(after.bytes, 14);
     assert.ok(!JSON.stringify(a).includes("token=secret"));

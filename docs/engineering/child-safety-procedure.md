@@ -89,9 +89,16 @@ when the recipient is law enforcement acting under legal process.
    connector on the published app:
    `scripts/transfer-child-safety-evidence.ts --case <n> --to <address>
    --recipient "<who>" --reason "<why>" --admin <your admin email>`.
-3. It reports the bytes sent, a fingerprint (sha256) and the recipient's
-   answer, and writes the transfer to the audit log, attributed to you. The
-   address itself is not stored, since it may carry the recipient's token.
+3. The attempt is written to the audit log, attributed to you, before a byte
+   is read; if that write fails, nothing is sent. The run then reports the
+   bytes sent, a fingerprint (sha256) and the recipient's answer, and writes
+   the outcome beside the attempt: **delivered**, **refused** (the recipient
+   answered with an error), **uncertain** (the connection failed after bytes
+   left, so they may have arrived), or **not sent**. The address itself is
+   never stored, since it may carry the recipient's token.
+4. **Anything but delivered:** ask the recipient whether the file arrived
+   before sending it again. An attempt with no outcome beside it (the run was
+   cut off) is treated as uncertain.
 
 ## The automation trigger
 

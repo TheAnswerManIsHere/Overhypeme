@@ -26,7 +26,8 @@
 --    retention date", which the purge relies on.
 --
 -- 4. ncmec_safety_audit_log's action vocabulary gains place_hold,
---    release_hold, evidence_deleted and evidence_transferred, rebuilt with
+--    release_hold, evidence_deleted, evidence_transfer_started and
+--    evidence_transferred (the last two paired by attempt_id), rebuilt with
 --    0097's owner-tolerant pattern.
 --
 -- 5. maintenance_runs: one row per daily maintenance run (increment 6b's run
@@ -128,7 +129,7 @@ BEGIN
   BEGIN
     EXECUTE 'ALTER TABLE "ncmec_safety_audit_log" DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"';
     EXECUTE $stmt$ALTER TABLE "ncmec_safety_audit_log" ADD CONSTRAINT "ncmec_safety_audit_log_action_check"
-  CHECK (((action)::text = ANY (ARRAY[('retry'::character varying)::text, ('send_to_test_started'::character varying)::text, ('send_to_test_completed'::character varying)::text, ('backlog_audit'::character varying)::text, ('approve_identity_omission'::character varying)::text, ('mark_manually_filed'::character varying)::text, ('correct_manual_filing'::character varying)::text, ('reopen'::character varying)::text, ('config_write'::character varying)::text, ('place_hold'::character varying)::text, ('release_hold'::character varying)::text, ('evidence_deleted'::character varying)::text, ('evidence_transferred'::character varying)::text])))$stmt$;
+  CHECK (((action)::text = ANY (ARRAY[('retry'::character varying)::text, ('send_to_test_started'::character varying)::text, ('send_to_test_completed'::character varying)::text, ('backlog_audit'::character varying)::text, ('approve_identity_omission'::character varying)::text, ('mark_manually_filed'::character varying)::text, ('correct_manual_filing'::character varying)::text, ('reopen'::character varying)::text, ('config_write'::character varying)::text, ('place_hold'::character varying)::text, ('release_hold'::character varying)::text, ('evidence_deleted'::character varying)::text, ('evidence_transfer_started'::character varying)::text, ('evidence_transferred'::character varying)::text])))$stmt$;
   EXCEPTION WHEN insufficient_privilege THEN
     RAISE WARNING '%', format(
       '0185: could not rebuild ncmec_safety_audit_log_action_check — this role does not own %I.%I. Run, as the table''s owner: ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"; ALTER TABLE %I.%I ADD CONSTRAINT "ncmec_safety_audit_log_action_check" CHECK ("action" IN (%s));',
@@ -139,7 +140,7 @@ BEGIN
          FROM unnest(ARRAY['retry','send_to_test_started','send_to_test_completed','backlog_audit',
                            'approve_identity_omission','mark_manually_filed','correct_manual_filing',
                            'reopen','config_write','place_hold','release_hold','evidence_deleted',
-                           'evidence_transferred']) AS v)
+                           'evidence_transfer_started','evidence_transferred']) AS v)
     );
   END;
 END $$;

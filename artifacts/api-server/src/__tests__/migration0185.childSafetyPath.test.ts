@@ -79,7 +79,7 @@ describe("migration 0185: the child-safety path", () => {
 
       await assert.rejects(client.query(`SAVEPOINT s1; UPDATE ncmec_reports SET manually_filed_at = now() WHERE id = ${Number(rLinked)}`), /filed_has_retention/);
       await client.query("ROLLBACK TO SAVEPOINT s1");
-      for (const action of ["place_hold", "release_hold", "evidence_deleted", "evidence_transferred"]) {
+      for (const action of ["place_hold", "release_hold", "evidence_deleted", "evidence_transfer_started", "evidence_transferred"]) {
         await client.query(`INSERT INTO ncmec_safety_audit_log (actor_label, action) VALUES ('t', $1)`, [action]);
       }
 
