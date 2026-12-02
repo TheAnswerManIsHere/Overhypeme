@@ -87,12 +87,17 @@ export async function writeSignupChoices(
   );
 }
 
-/** A member's current choices; a topic with no row is off. */
-export async function readChoices(executor: Executor, userId: string): Promise<ListChoices> {
-  const rows = await executor
+/**
+ * A member's current choices; a topic with no row is off. `lock` takes every
+ * row FOR UPDATE, in topic order, held to the end of the caller's transaction.
+ */
+export async function readChoices(executor: Executor, userId: string, lock = false): Promise<ListChoices> {
+  const q = executor
     .select({ topic: emailListChoicesTable.topic, subscribed: emailListChoicesTable.subscribed })
     .from(emailListChoicesTable)
-    .where(eq(emailListChoicesTable.userId, userId));
+    .where(eq(emailListChoicesTable.userId, userId))
+    .orderBy(asc(emailListChoicesTable.topic));
+  const rows = lock ? await q.for("update") : await q;
   const choices = Object.fromEntries(EMAIL_LIST_TOPICS.map((t) => [t, false])) as ListChoices;
   for (const r of rows) if (isListTopic(r.topic)) choices[r.topic] = r.subscribed;
   return choices;
@@ -160,14 +165,7 @@ export async function setChoices(
   assignment: Partial<ListChoices>,
   source: EmailChoiceSource,
 ): Promise<{ previous: ListChoices }> {
-  const rows = await tx
-    .select({ topic: emailListChoicesTable.topic, subscribed: emailListChoicesTable.subscribed })
-    .from(emailListChoicesTable)
-    .where(eq(emailListChoicesTable.userId, userId))
-    .orderBy(asc(emailListChoicesTable.topic))
-    .for("update");
-  const previous = Object.fromEntries(EMAIL_LIST_TOPICS.map((t) => [t, false])) as ListChoices;
-  for (const r of rows) if (isListTopic(r.topic)) previous[r.topic] = r.subscribed;
+  const previous = await readChoices(tx, userId, true);
   for (const topic of EMAIL_LIST_TOPICS) {
     const subscribed = assignment[topic];
     if (typeof subscribed === "boolean") await setChoice(tx, userId, topic, subscribed, source);

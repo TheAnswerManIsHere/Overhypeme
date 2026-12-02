@@ -78,7 +78,7 @@
 
       <section id="failed" hidden>
         <h1>That didn't work</h1>
-        <p id="failed-text">We couldn't update your email choices just now.</p>
+        <p>We couldn't update your email choices just now.</p>
         <button type="button" class="primary" id="retry">Try again</button>
       </section>
 
@@ -113,14 +113,14 @@
     <script>
       (function () {
         var ENDPOINT = "/api/email/unsubscribe";
-        var TOPICS = ["fact_of_the_day", "product_news"];
         var NAMES = { fact_of_the_day: "Fact of the Day", product_news: "Product news" };
+        var TOPICS = Object.keys(NAMES);
         var params = new URLSearchParams(location.hash.replace(/^#/, ""));
         var token = params.get("t") || "";
         var topic = NAMES.hasOwnProperty(params.get("topic")) ? params.get("topic") : null;
 
         // The server's last confirmed answer, the last confirmed action, and
-        // what Oops would send for it (null when Oops is not offered).
+        // the action Oops would take for it (null when Oops is not offered).
         var state = { choices: null, address: "", action: null, undo: null };
         var pending = null; // { body, action, snapshot, unconfirmed } while an action is outstanding
 
@@ -132,8 +132,7 @@
         }
 
         function post(body) {
-          var payload = { token: token };
-          Object.keys(body).forEach(function (k) { payload[k] = body[k]; });
+          var payload = Object.assign({ token: token }, body);
           return fetch(ENDPOINT, {
             method: "POST",
             credentials: "omit",
@@ -240,7 +239,8 @@
               // the first never committed; an all-off one is ambiguous, so
               // the page's own snapshot from before the click is used (Q11).
               var prev = out.previous ? copy(out.previous) : null;
-              state.undo = prev && (!p.unconfirmed || anyOn(prev)) ? prev : p.snapshot;
+              var restore = prev && (!p.unconfirmed || anyOn(prev)) ? prev : p.snapshot;
+              state.undo = { body: { choices: restore }, action: { kind: "oops-all" } };
             }
             render();
             note("", false);
@@ -264,20 +264,13 @@
             state.choices = copy(out.choices);
             state.address = out.address;
             state.action = topic ? { kind: "arrival", topic: topic } : { kind: "read" };
-            state.undo = topic ? { topic: topic } : null;
+            state.undo = topic ? { body: { topic: topic, subscribed: true }, action: { kind: "oops-arrival", topic: topic } } : null;
             show("done");
             render();
-          }, function () {
-            $("failed-text").textContent = "We couldn't update your email choices just now.";
-            show("failed");
-          });
+          }, function () { show("failed"); });
         }
 
-        $("oops").addEventListener("click", function () {
-          var u = state.undo;
-          if (u.topic) act({ body: { topic: u.topic, subscribed: true }, action: { kind: "oops-arrival", topic: u.topic } });
-          else act({ body: { choices: copy(u) }, action: { kind: "oops-all" } });
-        });
+        $("oops").addEventListener("click", function () { act(state.undo); });
         $("all").addEventListener("click", function () {
           var off = {};
           TOPICS.forEach(function (t) { off[t] = false; });

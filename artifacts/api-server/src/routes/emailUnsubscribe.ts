@@ -9,7 +9,6 @@ import { BoundedMemoryStore, MAX_TRACKED_KEYS } from "../lib/globalRateLimitStor
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { isListTopic, readChoices, resolveMemberListToken, setChoice, setChoices, type ListChoices } from "../lib/emailChoices";
 import { logger } from "../lib/logger";
-import { EMAIL_LIST_TOPICS, type EmailListTopic } from "@workspace/db/schema";
 
 /** Requests a minute, per address. Generous for a person; a ceiling for a guesser. */
 export const UNSUBSCRIBE_MAX_PER_MINUTE = 30;
@@ -26,11 +25,13 @@ const INVALID = { error: "invalid_link" } as const;
 function bulkAssignment(value: unknown): Partial<ListChoices> | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const entries = Object.entries(value as Record<string, unknown>);
-  if (entries.length === 0 || entries.length > EMAIL_LIST_TOPICS.length) return null;
+  if (entries.length === 0) return null;
+  const assignment: Partial<ListChoices> = {};
   for (const [topic, subscribed] of entries) {
     if (!isListTopic(topic) || typeof subscribed !== "boolean") return null;
+    assignment[topic] = subscribed;
   }
-  return value as Partial<ListChoices>;
+  return assignment;
 }
 
 function tokenFrom(req: Request): unknown {
@@ -78,13 +79,14 @@ export function emailUnsubscribeRouter(): Router {
     // The request logger writes the body when the response finishes.
     req.body = undefined;
     res.set("cache-control", "no-store");
-    const change = body.topic !== undefined || body.subscribed !== undefined;
+    // Exactly one of: a read, one choice, or a bulk assignment. The single
+    // shape is the bulk one with one topic; only the bulk shape answers `previous`.
+    const single = body.topic !== undefined || body.subscribed !== undefined;
     const bulk = body.choices !== undefined;
-    const assignment = bulk ? bulkAssignment(body.choices) : null;
-    if (
-      (change && (!isListTopic(body.topic) || typeof body.subscribed !== "boolean")) ||
-      (bulk && (change || !assignment))
-    ) {
+    let assignment: Partial<ListChoices> | null = null;
+    if (bulk) assignment = single ? null : bulkAssignment(body.choices);
+    else if (single) assignment = isListTopic(body.topic) && typeof body.subscribed === "boolean" ? { [body.topic]: body.subscribed } : null;
+    if ((bulk || single) && !assignment) {
       res.status(400).json({ error: "invalid_request" });
       return;
     }
@@ -95,11 +97,9 @@ export function emailUnsubscribeRouter(): Router {
       const answer = await db.transaction(async (tx) => {
         const member = await resolveMemberListToken(tx, token, true);
         if (!member) return null;
-        let previous: ListChoices | undefined;
-        if (assignment) ({ previous } = await setChoices(tx, member.userId, assignment, "unsubscribe_link"));
-        else if (change) await setChoice(tx, member.userId, body.topic as EmailListTopic, body.subscribed as boolean, "unsubscribe_link");
+        const previous = assignment ? (await setChoices(tx, member.userId, assignment, "unsubscribe_link")).previous : undefined;
         const choices = await readChoices(tx, member.userId);
-        return previous ? { choices, address: member.email, previous } : { choices, address: member.email };
+        return { choices, address: member.email, ...(bulk ? { previous } : {}) };
       });
       if (!answer) { res.status(404).json(INVALID); return; }
       res.json(answer);
