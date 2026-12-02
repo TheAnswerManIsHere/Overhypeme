@@ -22,7 +22,11 @@ import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const M0185 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0185_child_safety_path.sql"), "utf8");
+// Without its audit-vocabulary block: a later migration (0187) widened the
+// vocabulary, so rebuilding 0185's narrower CHECK fails on any audit row a
+// later release wrote. That block's own lockstep is migrations.0097.test.ts's.
+const M0185 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0185_child_safety_path.sql"), "utf8")
+  .replace(/-- >>> ncmec-0185 action check block \(start\)[\s\S]*?-- <<< ncmec-0185 action check block \(end\)/, "");
 
 describe("migration 0185: the child-safety path", () => {
   it("backfills the report-owed marker, re-dates retention by filing, and is idempotent", async () => {

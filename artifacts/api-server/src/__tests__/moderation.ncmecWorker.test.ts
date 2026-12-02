@@ -343,14 +343,18 @@ function* matrix(): Generator<{
   ];
   const jobs: (NcmecSubmitJobState | null)[] = [null, { status: "pending" }, { status: "done" }];
 
+  // Increment 7b's manual handling (A4): an operator's decision, on or off.
+  const manual: Partial<NcmecWaitingStateRow>[] = [{ manualHandlingSince: null }, { manualHandlingSince: new Date("2026-12-02T00:00:00.000Z") }];
+
   for (const status of ["pending", "in_progress"] as const) {
+    for (const handling of manual) {
     for (const identity of identities) {
       for (const testAttempt of testAttempts) {
         for (const submissionEnabled of [true, false]) {
           for (const environment of ["production", "test"] as const) {
             for (const job of jobs) {
               yield {
-                row: eligibleRow({ submissionStatus: status, ...identity, ...testAttempt }),
+                row: eligibleRow({ submissionStatus: status, ...handling, ...identity, ...testAttempt }),
                 job,
                 config: { submissionEnabled, environment },
               };
@@ -358,6 +362,7 @@ function* matrix(): Generator<{
           }
         }
       }
+    }
     }
   }
 }
@@ -398,6 +403,7 @@ describe("waiting-state invariants", () => {
     // it is a fact about a past test attempt, not about eligibility, so a row can sit in
     // it while being perfectly submittable.
     const EXPECTED_REFUSAL: Partial<Record<NcmecWaitingState, string>> = {
+      manual_handling: "manual_handling",
       identity_unresolved: "identity_unresolved",
       submission_disabled: "submission_disabled",
       test_mode_not_submitted: "environment_not_production",
