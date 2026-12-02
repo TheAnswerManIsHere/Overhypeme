@@ -27,7 +27,8 @@ import adminComparisonRouter from "../routes/adminComparison.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { VALID_ENRICHMENT } from "./helpers/validEnrichment.js";
 import { blindToken } from "../lib/comparison/blindToken.js";
-import { __setLookSampleStorageForTest } from "../lib/lookSamples.js";
+import { __setLookSampleStorageForTest, NOT_A_SAMPLE_PANEL } from "../lib/lookSamples.js";
+import { getBlindSet } from "../lib/comparison/judging.js";
 import { finishImage, SYSTEM_ACTOR } from "../lib/provenance/records.js";
 
 const P = `t-ls-${randomUUID().slice(0, 6)}`;
@@ -75,7 +76,7 @@ beforeEach(async () => {
 });
 
 /** A prepared styled panel with one rendered cell per engine; returns each cell's blind token. */
-async function styledPanel(lookStyleId: string, engines: Array<{ engineId: string; rendered: boolean }>): Promise<{ panelId: number; tokens: Record<string, string> }> {
+async function styledPanel(lookStyleId: string, engines: Array<{ engineId: string; rendered: boolean; state?: string }>): Promise<{ setId: number; panelId: number; tokens: Record<string, string> }> {
   const [set] = await db.insert(comparisonSetsTable).values({
     label: P, round: 1, factIds: [factId], scenarioKeys: ["i2i_male_default"], lookStyleIds: [lookStyleId], engineFamilies: ["nano-banana", "gpt-image"],
   }).returning();
@@ -86,11 +87,11 @@ async function styledPanel(lookStyleId: string, engines: Array<{ engineId: strin
   for (const e of engines) {
     const [cell] = await db.insert(comparisonCellsTable).values({
       panelId: panel!.id, engineId: e.engineId,
-      ...(e.rendered ? { state: "rendered", imageObjectPath: `/objects/comparison/panel-${panel!.id}/${e.engineId}.png` } : {}),
+      ...(e.rendered ? { state: "rendered", imageObjectPath: `/objects/comparison/panel-${panel!.id}/${e.engineId}.png` } : e.state ? { state: e.state } : {}),
     }).returning();
     tokens[e.engineId] = blindToken(panel!, cell!.id);
   }
-  return { panelId: panel!.id, tokens };
+  return { setId: set!.id, panelId: panel!.id, tokens };
 }
 
 const admin = () => buildTestApp({ kind: "authenticated", userId: adminId }, adminComparisonRouter);
@@ -99,7 +100,7 @@ const previewOf = async (id: string) => (await db.select({ p: lookStylesTable.pr
 
 describe("a look's sample comes from an evaluation picture drawn in that look on the styled engine", () => {
   it("sets the look's sample to a new public copy of the picture, with its own provenance record, and records who did it", async () => {
-    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }, { engineId: "gpt-image-2-6-edit", rendered: true }]);
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
     const [cell] = await db.select().from(comparisonCellsTable).where(and(eq(comparisonCellsTable.panelId, panelId), eq(comparisonCellsTable.engineId, "nano-banana-2-1-edit")));
     const source = await finishImage({ bytes: PNG, kind: "comparison_cell", actor: SYSTEM_ACTOR, stamp: false, comparisonCellId: cell!.id, objectPath: cell!.imageObjectPath, factId });
     const res = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
@@ -131,14 +132,37 @@ describe("a look's sample comes from an evaluation picture drawn in that look on
     assert.equal(await previewOf(LOOK), second.body.previewImagePath);
   });
 
-  it("refuses a picture drawn on the photoreal engine, and changes nothing", async () => {
+  it("on a panel drawn by more than one engine, every picture gets the same refusal, naming no engine, and nothing changes (blind judging)", async () => {
     const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }, { engineId: "gpt-image-2-6-edit", rendered: true }]);
-    const res = await request(admin()).post(path(panelId)).send({ token: tokens["gpt-image-2-6-edit"] });
-    assert.equal(res.status, 409);
-    assert.equal(res.body.error, "look_sample_refused");
-    assert.match(res.body.refusal, /Nano Banana 2\.1/);
+    const nano = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    const gpt = await request(admin()).post(path(panelId)).send({ token: tokens["gpt-image-2-6-edit"] });
+    assert.equal(nano.status, 409);
+    assert.deepEqual([gpt.status, gpt.body], [nano.status, nano.body], "the two pictures cannot be told apart by the answer");
+    assert.equal(nano.body.refusal, NOT_A_SAMPLE_PANEL);
     assert.equal(await previewOf(LOOK), null);
     assert.equal(written.length, 0);
+  });
+
+  it("a mixed panel stays refused when the other engine's picture was lost, so the survivor is not singled out", async () => {
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }, { engineId: "gpt-image-2-6-edit", rendered: false, state: "failed" }]);
+    const res = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.refusal, NOT_A_SAMPLE_PANEL);
+    assert.equal(await previewOf(LOOK), null);
+  });
+
+  it("the judging page is told per panel, never per picture, whether its pictures can become a sample", async () => {
+    const mixed = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }, { engineId: "gpt-image-2-6-edit", rendered: true }]);
+    const nanoOnly = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    const unstyled = await styledPanel("none", [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    const flag = async (setId: number) => (await getBlindSet(setId))!.panels[0]!.lookSampleable;
+    assert.equal(await flag(mixed.setId), false);
+    assert.equal(await flag(nanoOnly.setId), true);
+    assert.equal(await flag(unstyled.setId), false);
+    const blind = await getBlindSet(mixed.setId);
+    for (const img of blind!.panels[0]!.images as unknown as Array<Record<string, unknown>>) {
+      assert.deepEqual(Object.keys(img).sort(), ["src", "token"], "no per-picture field is added to the blind payload");
+    }
   });
 
   it("refuses a picture that is not ready", async () => {

@@ -4,10 +4,17 @@
  *
  * The drawing is the engine evaluation's (Admin → Engine evaluation, with the
  * Nano Banana family, the man, woman and pet scenarios and the looks to try):
- * no new paid path. This module only promotes one of its pictures, after
- * checking that it shows what a member choosing the look would get — drawn in
- * that look, on the styled engine for its mode (lib/imageEngineRouting.ts) —
- * so a sample can never advertise another look or another engine.
+ * no new paid path. This module only promotes one of its pictures, from a
+ * panel drawn in that look entirely on the styled engine for its mode
+ * (lib/imageEngineRouting.ts), so a sample shows what a member choosing the
+ * look gets.
+ *
+ * The rule is decided per panel, never per picture, because judging is blind
+ * (the judge never learns which engine drew a picture until results): a panel
+ * is eligible only if EVERY picture it was to draw, lost ones included, is on
+ * the styled engine. Any other panel answers every picture with the same
+ * refusal, before its token is read, so no answer tells one picture's engine
+ * from another's (Codex, PR #1446 round 1).
  *
  * The picture is copied to a new public object (the evaluation's own images
  * stay admin-only and blind) through the provenance finishing step, and the
@@ -27,6 +34,21 @@ import { actorForUser, finishAndStore, type ImageStore } from "./provenance/reco
 
 /** A request the admin can correct; its message is shown to them as is. */
 export class LookSampleRefused extends Error {}
+
+/** The one refusal for a panel not drawn wholly on the styled engine: the same for every picture on it. */
+export const NOT_A_SAMPLE_PANEL = "Samples come only from an evaluation drawn on Nano Banana 2.1 alone, the engine members' styled pictures use. Run one with only that engine to choose a sample.";
+
+/**
+ * Whether a panel may give its look a sample: a styled panel every one of
+ * whose cells — whatever its state, so a lost picture still counts — is the
+ * styled engine for the panel's mode. Read per panel, so it reveals nothing
+ * about any one picture; the judging page shows the button from it.
+ */
+export function panelTakesLookSample(panel: { lookStyleId: string; imageMode: string }, cells: ReadonlyArray<{ engineId: string }>): boolean {
+  if (panel.lookStyleId === "none" || cells.length === 0) return false;
+  const styledEngine = IMAGE_ENGINE_IDS.styled[panel.imageMode as GenerationMode];
+  return !!styledEngine && cells.every((c) => c.engineId === styledEngine);
+}
 
 export interface LookSampleStorage {
   /** The stored picture's bytes. */
@@ -54,8 +76,8 @@ export function __setLookSampleStorageForTest(impl: LookSampleStorage | null): v
 /**
  * Make the picture behind `token` on evaluation panel `panelId` the sample of
  * the look that panel was drawn in. Null when there is no such panel; refused,
- * with a reason, when the look is not offered, the picture does not exist
- * (yet), or it was not drawn on the styled engine.
+ * with a reason, when the look is not offered, the panel was not drawn wholly
+ * on the styled engine, or the picture does not exist (yet).
  */
 export async function setLookSample(args: {
   panelId: number;
@@ -70,13 +92,11 @@ export async function setLookSample(args: {
     .from(lookStylesTable).where(eq(lookStylesTable.id, lookStyleId));
   if (!look || !look.isActive || lookStyleId === "none") throw new LookSampleRefused("That picture's look is not offered, so it takes no sample.");
 
+  // Decided for the whole panel before the token is read (blind judging).
   const cells = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.panelId, panelId));
+  if (!panelTakesLookSample(panel, cells)) throw new LookSampleRefused(NOT_A_SAMPLE_PANEL);
   const cell = cells.find((c) => blindToken(panel, c.id) === token);
   if (!cell || cell.state !== "rendered" || !cell.imageObjectPath) throw new LookSampleRefused("That picture is not ready.");
-  const styledEngine = IMAGE_ENGINE_IDS.styled[panel.imageMode as GenerationMode];
-  if (cell.engineId !== styledEngine) {
-    throw new LookSampleRefused("That picture was not drawn on the engine members' styled pictures use (Nano Banana 2.1), so it would not show what they get.");
-  }
 
   // The public copy passes the one finishing step, like every picture that
   // leaves Overhype.me (plan: "the provenance mark on every image"): its own

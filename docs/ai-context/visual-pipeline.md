@@ -230,10 +230,13 @@ beside the eval run rather than inside it (plan
   the Nano Banana family over the looks and the man, woman and pet scenarios,
   then pressing "Use as the <look> sample" under a picture on the judging
   page (`POST /admin/comparison/panels/:id/look-sample`, `artifacts/api-server/src/lib/lookSamples.ts`).
-  The server refuses a picture from a panel of another look, one not yet
-  rendered, and one not drawn on the styled engine for its mode
-  (`IMAGE_ENGINE_IDS.styled`), so a sample always shows what a member choosing
-  that look gets. The picture is copied to a new public object
+  The rule is per panel, never per picture, because judging is blind: only a
+  styled panel every one of whose pictures (lost ones included) was to be
+  drawn on the styled engine for its mode (`IMAGE_ENGINE_IDS.styled`) takes a
+  sample, so a sample always shows what a member choosing that look gets. Any
+  other panel answers every picture with one refusal before its token is read,
+  and the judging payload's `lookSampleable` flag, which shows the button, is
+  per panel too, so nothing tells one picture's engine from another's. The picture is copied to a new public object
   (`look-samples/<look>-<uuid>`; the evaluation's own pictures stay
   admin-only and blind) through the provenance finishing step
   (`finishAndStore`: a `comparison_cell` record with its own stamped id,

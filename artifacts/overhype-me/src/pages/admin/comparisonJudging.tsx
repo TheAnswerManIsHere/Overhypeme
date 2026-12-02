@@ -47,6 +47,8 @@ interface BlindPanel {
   faceMarkable: boolean;
   /** A styled panel: each picture can be marked "captured the style". */
   styleMarkable?: boolean;
+  /** Per panel: a styled panel drawn wholly on Nano Banana 2.1, whose pictures may become its look's sample. Never per picture (blind judging). */
+  lookSampleable?: boolean;
   /** The source photo every engine was given (reference panels only). */
   reference?: { src: string; identityType: string | null } | null;
   /** The prompt every engine was sent, word for word. */
@@ -190,7 +192,7 @@ export function JudgementForm({ panel, onSave, saving }: { panel: BlindPanel; on
                   Broken
                 </label>
               </div>
-              <UseAsLookSample panelId={panel.panelId} token={img.token} lookStyleId={panel.lookStyleId} label={L} />
+              {panel.lookSampleable && <UseAsLookSample panelId={panel.panelId} token={img.token} lookStyleId={panel.lookStyleId} label={L} />}
             </div>
           );
         })}
@@ -217,10 +219,11 @@ export function JudgementForm({ panel, onSave, saving }: { panel: BlindPanel; on
 
 /** The first panel still to judge after `from`, wrapping round; else `from`. */
 /**
- * "Use as the <look> sample" (launch Phase 7, increment 6): on a styled
- * panel, any picture can become its look's site-wide sample, the one the
- * member's "Stylize it" picker shows. The server refuses a picture not drawn on
- * the engine members' styled pictures use, and says why.
+ * "Use as the <look> sample" (launch Phase 7, increment 6): on a styled panel
+ * drawn wholly on Nano Banana 2.1 (the panel's `lookSampleable`, decided by
+ * the server for the whole panel so it names no picture's engine), any picture
+ * can become its look's site-wide sample, the one the member's "Stylize it"
+ * picker shows. A refusal is shown in the server's words.
  */
 export function UseAsLookSample({ panelId, token, lookStyleId, label }: { panelId: number; token: string; lookStyleId: string; label: string }) {
   const [state, setState] = useState<{ kind: "idle" | "saving" | "done" } | { kind: "error"; message: string }>({ kind: "idle" });
