@@ -1,5 +1,6 @@
-import { pgTable, bigint, varchar, text, numeric, timestamp, date, integer, boolean, index, check, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, bigint, varchar, text, numeric, timestamp, date, integer, boolean, index, check, primaryKey, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { usersTable } from "./auth";
 
 /**
  * The platform's cost ledger, part 1: what the running service spends on AI
@@ -174,3 +175,85 @@ export const costSourceReadsTable = pgTable("cost_source_reads", {
   /** When the two-day unread alert last rang for this source; cleared by a read. */
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
 });
+
+// ── Increment 3: every other cost (Issue #1460) ─────────────────────
+
+/** Where a cost sits in the ledger: running the platform (with use, or fixed) or building it. */
+export const COST_CATEGORIES = ["running_variable", "running_fixed", "building"] as const;
+export type CostCategory = (typeof COST_CATEGORIES)[number];
+
+/**
+ * - recurring: an amount every month (or year) from its start, until ended;
+ *   spread over its days. Replaced, day by day, by a bill covering the day.
+ * - bill: one bill, spread over the days it covers.
+ * - allocation: an amount every month that divides the vendor's cost into a
+ *   category (fal's development runs as building); it never adds to it.
+ */
+export const VENDOR_COST_ENTRY_TYPES = ["recurring", "bill", "allocation"] as const;
+export type VendorCostEntryType = (typeof VENDOR_COST_ENTRY_TYPES)[number];
+export const VENDOR_COST_PERIODS = ["month", "year"] as const;
+export type VendorCostPeriod = (typeof VENDOR_COST_PERIODS)[number];
+
+/**
+ * A cost an admin entered on the Costs page (plan, *Entered costs*). `vendor`
+ * is an inventory id (`costLedger/inventory.ts`). Never hard-deleted: ending
+ * sets `end_day`, removing a mistaken entry sets `removed_at`, and every
+ * change is in `cost_ledger_changes`.
+ */
+export const vendorCostEntriesTable = pgTable("vendor_cost_entries", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  vendor: varchar("vendor", { length: 32 }).notNull(),
+  entryType: varchar("entry_type", { length: 12 }).$type<VendorCostEntryType>().notNull(),
+  category: varchar("category", { length: 20 }).$type<CostCategory>().notNull(),
+  /** What it covers, in the admin's words ("Core plan", "Replit Agent"). */
+  label: varchar("label", { length: 120 }).notNull(),
+  amountUsd: numeric("amount_usd", { precision: 12, scale: 2 }).notNull(),
+  /** recurring and allocation: per month or per year; null for a bill. */
+  period: varchar("period", { length: 8 }).$type<VendorCostPeriod>(),
+  startDay: date("start_day", { mode: "string" }).notNull(),
+  /** Inclusive. A bill's last covered day (required); a recurring entry's or allocation's last day once ended. */
+  endDay: date("end_day", { mode: "string" }),
+  /** The admin who entered it; cleared when that account is deleted. */
+  createdBy: varchar("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [
+  index("IDX_vendor_cost_entries_vendor").on(t.vendor),
+  check("vendor_cost_entries_entry_type_check", sql`(${t.entryType})::text = ANY (ARRAY[('recurring'::character varying)::text, ('bill'::character varying)::text, ('allocation'::character varying)::text])`),
+  check("vendor_cost_entries_category_check", sql`(${t.category})::text = ANY (ARRAY[('running_variable'::character varying)::text, ('running_fixed'::character varying)::text, ('building'::character varying)::text])`),
+  check("vendor_cost_entries_amount_check", sql`${t.amountUsd} >= (0)::numeric`),
+  check("vendor_cost_entries_shape_check", sql`((${t.entryType})::text = 'bill'::text AND ${t.period} IS NULL AND ${t.endDay} IS NOT NULL) OR ((${t.entryType})::text <> 'bill'::text AND ${t.period} IS NOT NULL)`),
+  check("vendor_cost_entries_days_check", sql`${t.endDay} IS NULL OR ${t.endDay} >= ${t.startDay}`),
+]);
+
+export type VendorCostEntry = typeof vendorCostEntriesTable.$inferSelect;
+
+/**
+ * Overhype.me's share of a vendor shared with other work, from the first day
+ * of a month on (plan, *A shared tool*). A later row supersedes an earlier one
+ * from its own day; no row is ever rewritten for a past month.
+ */
+export const vendorCostSharesTable = pgTable("vendor_cost_shares", {
+  vendor: varchar("vendor", { length: 32 }).notNull(),
+  fromDay: date("from_day", { mode: "string" }).notNull(),
+  percent: numeric("percent", { precision: 5, scale: 2 }).notNull(),
+  setBy: varchar("set_by").references(() => usersTable.id, { onDelete: "set null" }),
+  setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "vendor_cost_shares_pk", columns: [t.vendor, t.fromDay] }),
+  check("vendor_cost_shares_percent_check", sql`${t.percent} >= (0)::numeric AND ${t.percent} <= (100)::numeric`),
+]);
+
+/** Every change to entered costs and shares: who, when, and the values before and after (plan, *Security*). */
+export const costLedgerChangesTable = pgTable("cost_ledger_changes", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  actorId: varchar("actor_id").references(() => usersTable.id, { onDelete: "set null" }),
+  /** entry_added, entry_changed, entry_ended, entry_removed, share_set. */
+  action: varchar("action", { length: 24 }).notNull(),
+  vendor: varchar("vendor", { length: 32 }).notNull(),
+  entryId: bigint("entry_id", { mode: "number" }),
+  before: jsonb("before"),
+  after: jsonb("after"),
+}, (t) => [index("IDX_cost_ledger_changes_at").on(t.at)]);

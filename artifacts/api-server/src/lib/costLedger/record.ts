@@ -118,6 +118,14 @@ export function utcDay(d: Date): string {
 
 export const DAY_MS = 24 * 60 * 60_000;
 
+/** A YYYY-MM-DD day, as the ledger writes one. */
+export const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Inclusive count of days from `from` to `to`. */
+export function spanDays(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
+}
+
 /** Every UTC day from `from` to `to` (YYYY-MM-DD), both included, oldest first. */
 export function utcDaysBetween(from: string, to: string): string[] {
   const out: string[] = [];

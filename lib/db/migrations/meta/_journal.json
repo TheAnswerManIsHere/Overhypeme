@@ -1352,6 +1352,13 @@
       "when": 1792500000000,
       "tag": "0192_email_list_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1792600000000,
+      "tag": "0193_cost_ledger_entered_costs",
+      "breakpoints": true
     }
   ]
 }

@@ -5,15 +5,18 @@
  * Launch Phase 11, increment 2 (plan docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md,
  * *Admin/User UX Impact*; Issue #1448). Every state is said in words: a bill
  * not read yet, a bill that could not be read (and since when), a source not
- * set up, test-mode revenue, a day whose record is unknown. Hosting, email and
- * the other vendors arrive in increment 3; the page says so rather than
- * implying the total is complete.
+ * set up, test-mode revenue, a day whose record is unknown. Increment 3
+ * (Issue #1460) adds every other vendor (`costsVendors.tsx`): the headline's
+ * costs and net are the whole ledger, and a vendor with no amount is listed
+ * as a hole rather than read as free.
  */
 import { useCallback, useEffect, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { formatAmount } from "@/components/subscriptionHelpers";
+import { usd } from "./costsFormat";
+import { CATEGORY_LABELS, VendorLedger, type EntryView, type LedgerReport, type ShareView } from "./costsVendors";
 
 type Period = { from: string; to: string };
 
@@ -63,6 +66,7 @@ interface DayLine {
   day: string;
   aiRecordedUsd: number;
   aiTopLineUsd: number;
+  costUsd: number;
   revenueNetMinor: number;
   feesMinor: number;
   coverage: "covered" | "unknown" | "open";
@@ -90,6 +94,9 @@ export interface CostsReport {
     costPerPictureUsd: number | null;
     packs: Array<{ name: string; credits: number; unitAmountMinor: number; currency: string; perCreditMinor: number }>;
   };
+  ledger: LedgerReport;
+  entries: EntryView[];
+  shares: ShareView[];
   netUsd: number | null;
   days: DayLine[];
   sources: SourceLine[];
@@ -123,12 +130,7 @@ const SOURCE_LABELS: Record<SourceLine["source"], string> = {
 
 const PROVIDER_LABELS = { fal: "fal", openai: "OpenAI" } as const;
 
-export function usd(n: number | null | undefined, digits = 2): string {
-  if (n == null) return "—";
-  const abs = Math.abs(n);
-  const d = abs > 0 && abs < 0.01 ? 4 : digits;
-  return `${n < 0 ? "−" : ""}$${abs.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-}
+export { usd };
 
 /** Stripe's minor units: dollars through `usd` (sub-cent aware), any other currency as Stripe names it, unconverted. */
 function money(minor: number, currency: string): string {
@@ -242,6 +244,8 @@ export default function AdminCosts() {
   // Each currency's own fees, never summed across currencies (PR #1451 round 1, 4766184681).
   const accountFees = data.revenue.filter((r) => r.accountFeesMinor !== 0);
   const failing = data.sources.filter((s) => s.state === "failing");
+  const holes = data.ledger.vendors.filter((v) => v.missing).length;
+  const stripeShare = data.ledger.vendors.find((v) => v.id === "stripe")?.sharePercent ?? null;
   const beforeRecording = data.firstRecordedDay && data.period.from < data.firstRecordedDay;
   const noRecord = !data.firstRecordedDay || data.period.to < data.firstRecordedDay;
 
@@ -270,14 +274,6 @@ export default function AdminCosts() {
         {reading.status === "failed" && <p className="text-xs text-destructive" role="alert">{reading.message}</p>}
         {error && <p className="text-xs text-destructive" role="alert">Could not load that period: {error}</p>}
 
-        {/* What the page does not yet hold, said plainly */}
-        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs flex gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
-          <span>
-            <strong>AI and payment fees only, for now.</strong> Hosting, the database, email, Cloudflare and the other vendors are not on this
-            page yet, so the net below is before those costs.
-          </span>
-        </div>
         {noRecord && (
           <p className="text-sm" data-testid="costs-no-record">
             No AI spending was recorded in this period: recording began on {data.firstRecordedDay ?? "the release that added it, and nothing has been recorded yet"}.
@@ -291,10 +287,14 @@ export default function AdminCosts() {
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="costs-headline">
           <Figure label="Revenue, net of refunds and disputes" value={usdRevenue ? money(usdRevenue.netMinor, "usd") : usd(0)}
             note={data.stripeMode === "test" ? "Test mode: these are test payments, not real money." : `${usdRevenue?.charges ?? 0} payments`} warn={data.stripeMode === "test"} />
-          <Figure label="AI and payment fees" value={usd(data.ai.topLineUsd + (usdRevenue?.appFeesMinor ?? 0) / 100)}
-            note={`AI ${usd(data.ai.topLineUsd)} · Stripe fees ${money(usdRevenue?.appFeesMinor ?? 0, "usd")}`} />
-          <Figure label="Net" value={data.netUsd == null ? "—" : usd(data.netUsd)}
-            note={data.netUsd == null ? "Revenue was not in US dollars, which is not converted." : "Before hosting and the other vendors."} />
+          <Figure label="Costs of running and building" value={usd(data.ledger.totalUsd)}
+            note={`${CATEGORY_LABELS.running_variable} ${usd(data.ledger.byCategory.running_variable)} · ${CATEGORY_LABELS.running_fixed.toLowerCase()} ${usd(data.ledger.byCategory.running_fixed)} · building ${usd(data.ledger.byCategory.building)}`} />
+          <Figure label="Net" value={data.netUsd == null ? "—" : usd(data.netUsd)} warn={holes > 0}
+            note={data.netUsd == null
+              ? "Revenue was not in US dollars, which is not converted."
+              : holes > 0
+                ? `${holes} vendor${holes === 1 ? " has" : "s have"} no amount for some days (listed below), so the true net is lower.`
+                : "Revenue less every cost of the platform."} />
         </section>
         {otherRevenue.length > 0 && (
           <p className="text-xs text-muted-foreground">
@@ -368,6 +368,8 @@ export default function AdminCosts() {
           {data.ai.providers.map((p) => <ProviderBlock key={p.provider} p={p} />)}
         </section>
 
+        <VendorLedger ledger={data.ledger} entries={data.entries} shares={data.shares} onChanged={() => load(period)} />
+
         {/* Unit figure */}
         <section className="flex flex-col gap-1" data-testid="costs-unit">
           <h2 className="text-sm font-semibold">What one member picture costs</h2>
@@ -409,7 +411,9 @@ export default function AdminCosts() {
           {accountFees.length > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="costs-account-fees">
               The Stripe account was also charged {accountFees.map((r) => money(r.accountFeesMinor, r.currency)).join(" and ")} in its own fees (Billing,
-              Radar and the like). The account serves other business too, so this is not counted until Overhype.me's share of it is set.
+              Radar and the like). The account serves other business too, so only Overhype.me's share counts
+              {stripeShare == null ? ", and that share is not set yet: set it under Stripe below." : ` (${stripeShare}% now; each month at the share set for it).`}
+              {" "}Fees in another currency are shown, not converted or counted.
             </p>
           )}
         </section>
@@ -429,6 +433,7 @@ export default function AdminCosts() {
                 <tr className="text-left text-xs text-muted-foreground border-b border-border">
                   <th className="py-1 pr-3 font-medium">Day</th>
                   <th className="py-1 pr-3 font-medium text-right">AI</th>
+                  <th className="py-1 pr-3 font-medium text-right">All costs</th>
                   <th className="py-1 pr-3 font-medium text-right">Revenue</th>
                   <th className="py-1 font-medium">Record</th>
                 </tr>
@@ -438,6 +443,7 @@ export default function AdminCosts() {
                   <tr key={d.day} className="border-b border-border/50">
                     <td className="py-1 pr-3 font-mono text-xs">{d.day}</td>
                     <td className="py-1 pr-3 text-right font-mono">{usd(d.aiTopLineUsd)}</td>
+                    <td className="py-1 pr-3 text-right font-mono">{usd(d.costUsd)}</td>
                     <td className="py-1 pr-3 text-right font-mono">{money(d.revenueNetMinor, "usd")}</td>
                     <td className={`py-1 text-xs ${d.coverage === "unknown" ? "text-amber-600" : "text-muted-foreground"}`}>
                       {d.coverage === "covered" ? "Complete" : d.coverage === "unknown" ? "Not shown complete" : "Still open"}
