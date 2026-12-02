@@ -51,6 +51,8 @@ import {
   retryCase,
   sendToTest,
   setFilingSwitches,
+  _pauseSafetyScreenForTests,
+  safetyScreen,
 } from "../lib/moderation/safetyFiling.js";
 
 const EVIDENCE_PREFIX = "/objects/restricted/quarantine/test-7b/";
@@ -798,6 +800,34 @@ describe("the switches are read as one decision (round 1)", () => {
       await db.delete(adminConfigTable).where(inArray(adminConfigTable.key, keys.filter((k) => !saved.some((r) => r.key === k))));
       for (const r of saved) await db.update(adminConfigTable).set({ value: r.value }).where(eq(adminConfigTable.key, r.key));
     }
+  });
+});
+
+describe("the Safety screen reads one moment (PR #1450's recorded gap, before the switch)", () => {
+  it("a filing that completes between its reads is shown wholly before, then wholly after", async () => {
+    fakeIspws();
+    const id = await newCase({ submissionStatus: "in_progress", reportId: "777520" });
+    await enqueueSubmission(id, "production");
+    _pauseSafetyScreenForTests(async () => {
+      // Another connection completes the filing after the case rows are read.
+      assert.equal(await finaliseFiled(id, "777520", "finish"), true);
+      await db.update(asyncJobsTable).set({ status: "done" }).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
+    });
+    try {
+      const during = await safetyScreen(PUBLISHED);
+      const c = during.cases.find((x) => x.id === id)!;
+      assert.equal(c.filingStatus, "needs_filing");
+      assert.equal(c.automation!.state, "in_flight", "its job is still live in the same moment");
+      assert.equal(during.summary.needsFiling, during.cases.filter((x) => x.filingStatus === "needs_filing").length, "the count is the list's");
+    } finally {
+      _pauseSafetyScreenForTests(null);
+    }
+    const after = await safetyScreen(PUBLISHED);
+    const c = after.cases.find((x) => x.id === id)!;
+    assert.equal(c.filingStatus, "filed");
+    assert.equal(c.automation!.state, "filed");
+    assert.equal(c.automation!.liveJob, null);
+    assert.equal(after.summary.needsFiling, after.cases.filter((x) => x.filingStatus === "needs_filing").length);
   });
 });
 

@@ -307,69 +307,63 @@ function str(v: unknown): string | null {
 export const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export async function listSafetyCases(): Promise<SafetyCase[]> {
-  const rows = await db
+  return (await readSafetyCases()).cases;
+}
+
+/**
+ * The case rows, read once: each case's display, and the full row its filing
+ * state is derived from (`caseAutomation`). One read, so the two never come
+ * from different moments (PR #1450 round 4's recorded gap).
+ */
+export async function readSafetyCases(ex: Executor = db): Promise<{ cases: SafetyCase[]; rows: CaseRow[] }> {
+  const read = await ex
     .select({
-      id: ncmecReportsTable.id,
-      createdAt: ncmecReportsTable.createdAt,
-      submissionStatus: ncmecReportsTable.submissionStatus,
-      manuallyFiledAt: ncmecReportsTable.manuallyFiledAt,
-      manualReportId: ncmecReportsTable.manualReportId,
-      reportId: ncmecReportsTable.reportId,
-      finishedAt: ncmecReportsTable.finishedAt,
-      holdPlacedAt: ncmecReportsTable.holdPlacedAt,
-      holdReleasedAt: ncmecReportsTable.holdReleasedAt,
-      holdReason: ncmecReportsTable.holdReason,
-      evidenceRetentionUntil: ncmecReportsTable.evidenceRetentionUntil,
-      evidenceDeletedAt: ncmecReportsTable.evidenceDeletedAt,
-      evidenceDeletionError: ncmecReportsTable.evidenceDeletionError,
-      lastAlertedAt: ncmecReportsTable.lastAlertedAt,
-      matchSource: ncmecReportsTable.matchSource,
-      userId: ncmecReportsTable.userId,
-      reporterSnapshot: ncmecReportsTable.reporterSnapshot,
-      requestMetadata: ncmecReportsTable.requestMetadata,
+      row: ncmecReportsTable,
       quarantineSnapshot: quarantinedMemesTable.reporterSnapshot,
       quarantineMetadata: quarantinedMemesTable.requestMetadata,
     })
     .from(ncmecReportsTable)
     .leftJoin(quarantinedMemesTable, eq(quarantinedMemesTable.id, ncmecReportsTable.quarantineId))
     .orderBy(desc(ncmecReportsTable.createdAt));
+  const rows = read.map((x) => ({ ...x.row, quarantineSnapshot: x.quarantineSnapshot, quarantineMetadata: x.quarantineMetadata }));
+  return { cases: rows.map(toSafetyCase), rows: read.map((x) => x.row) };
+}
 
-  return rows.map((r) => {
-    const snap = (r.reporterSnapshot ?? r.quarantineSnapshot ?? {}) as Record<string, unknown>;
-    const meta = (r.requestMetadata ?? r.quarantineMetadata ?? {}) as Record<string, unknown>;
-    // Mirrors `isUnfiledSql` (A12): unfiled is "needs_filing".
-    const filingStatus: FilingStatus = r.submissionStatus === "not_reportable"
-      ? "not_reportable"
-      : r.manuallyFiledAt || r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" ? "filed" : "needs_filing";
-    // Filed by hand wins over an automated id (a typed id is the operator's statement).
-    const automated = !r.manuallyFiledAt && r.submissionStatus === "submitted";
-    const onHold = isOnHold(r);
-    const accountId = str(snap.espIdentifier) ?? r.userId;
-    return {
-      id: r.id,
-      createdAt: r.createdAt.toISOString(),
-      filingStatus,
-      filedAt: iso(r.manuallyFiledAt ?? (automated ? r.finishedAt : null)),
-      ncmecReportId: r.manualReportId ?? (automated ? r.reportId : null),
-      filedBy: filingStatus !== "filed" ? null : automated ? "automated" : "manual",
-      onHold,
-      holdReason: onHold ? r.holdReason : null,
-      evidenceRetentionUntil: iso(r.evidenceRetentionUntil),
-      evidenceDeletedAt: iso(r.evidenceDeletedAt),
-      evidenceDeletionError: r.evidenceDeletionError,
-      lastAlertedAt: iso(r.lastAlertedAt),
-      report: {
-        incidentAt: r.createdAt.toISOString(),
-        matchSource: r.matchSource,
-        uploaderEmail: str(snap.email),
-        uploaderDisplayName: str(snap.displayName),
-        uploaderAccountId: accountId,
-        ipAddress: str(meta.ip),
-        userAgent: str(meta.userAgent),
-        accountDeleted: accountId != null && r.userId == null,
-      },
-    };
-  });
+function toSafetyCase(r: CaseRow & { quarantineSnapshot: unknown; quarantineMetadata: unknown }): SafetyCase {
+  const snap = (r.reporterSnapshot ?? r.quarantineSnapshot ?? {}) as Record<string, unknown>;
+  const meta = (r.requestMetadata ?? r.quarantineMetadata ?? {}) as Record<string, unknown>;
+  // Mirrors `isUnfiledSql` (A12): unfiled is "needs_filing".
+  const filingStatus: FilingStatus = r.submissionStatus === "not_reportable"
+    ? "not_reportable"
+    : r.manuallyFiledAt || r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" ? "filed" : "needs_filing";
+  // Filed by hand wins over an automated id (a typed id is the operator's statement).
+  const automated = !r.manuallyFiledAt && r.submissionStatus === "submitted";
+  const onHold = isOnHold(r);
+  const accountId = str(snap.espIdentifier) ?? r.userId;
+  return {
+    id: r.id,
+    createdAt: r.createdAt.toISOString(),
+    filingStatus,
+    filedAt: iso(r.manuallyFiledAt ?? (automated ? r.finishedAt : null)),
+    ncmecReportId: r.manualReportId ?? (automated ? r.reportId : null),
+    filedBy: filingStatus !== "filed" ? null : automated ? "automated" : "manual",
+    onHold,
+    holdReason: onHold ? r.holdReason : null,
+    evidenceRetentionUntil: iso(r.evidenceRetentionUntil),
+    evidenceDeletedAt: iso(r.evidenceDeletedAt),
+    evidenceDeletionError: r.evidenceDeletionError,
+    lastAlertedAt: iso(r.lastAlertedAt),
+    report: {
+      incidentAt: r.createdAt.toISOString(),
+      matchSource: r.matchSource,
+      uploaderEmail: str(snap.email),
+      uploaderDisplayName: str(snap.displayName),
+      uploaderAccountId: accountId,
+      ipAddress: str(meta.ip),
+      userAgent: str(meta.userAgent),
+      accountDeleted: accountId != null && r.userId == null,
+    },
+  };
 }
 
 export interface SafetySummary {
@@ -384,15 +378,15 @@ export interface SafetySummary {
   safetyAlertAddress: string;
 }
 
-export async function safetySummary(): Promise<SafetySummary> {
+export async function safetySummary(ex: Executor = db): Promise<SafetySummary> {
   const [[counts], runs] = await Promise.all([
-    db
+    ex
       .select({
         needsFiling: sql<number>`(count(*) FILTER (WHERE ${isUnfiledSql}))::int`,
         recent: sql<number>`(count(*) FILTER (WHERE ${ncmecReportsTable.createdAt} > now() - interval '90 days' AND ${ncmecReportsTable.submissionStatus} <> 'not_reportable'))::int`,
       })
       .from(ncmecReportsTable),
-    lastMaintenanceRuns(),
+    lastMaintenanceRuns(ex),
   ]);
   return {
     needsFiling: counts!.needsFiling,
@@ -420,6 +414,7 @@ export class SafetyCaseError extends Error {
 }
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Executor = typeof db | Tx;
 
 export async function audit(
   tx: Tx,
