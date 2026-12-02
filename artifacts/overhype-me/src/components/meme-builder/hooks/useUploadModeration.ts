@@ -2,7 +2,7 @@
  * @purpose Meme-builder upload hook: accepts JPEG, PNG or WebP up to 15 MB client-side, re-encodes a PNG or WebP to JPEG in the browser (a JPEG goes up unchanged) because /api/storage/upload-meme takes JPEG only (#702), refuses a converted file still over 15 MB, previews the bytes it sends, POSTs them, and maps 413, 415, 422, a failed conversion and other failures to the too-large, invalid-format, rejected and network states.
  * @subsystem studio
  */
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { preProcessImageFile } from "@/lib/image-upload";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 
@@ -43,18 +43,36 @@ const MAX_BYTES = 15 * 1024 * 1024;
  */
 export function useUploadModeration() {
   const [state, setState] = useState<State>(INITIAL);
+  // Which call owns the state (#718). Every upload and reset takes a new
+  // generation; an upload that has been superseded by the time one of its
+  // awaits returns writes nothing, revokes its own preview and resolves null,
+  // so two photos dropped in quick succession can never end on the older one.
+  // The same idea as the `cancelled` flag in useMyImages and LivePreview.
+  const generationRef = useRef(0);
 
-  const reset = useCallback(() => setState(INITIAL), []);
+  const reset = useCallback(() => {
+    generationRef.current += 1;
+    setState(INITIAL);
+  }, []);
 
   const upload = useCallback(async (file: File): Promise<UploadedImage | null> => {
-    if (!ACCEPTED.has(file.type)) {
-      setState({ status: "error", error: "invalid-format", image: null, progress: 0 });
-      return null;
-    }
-    if (file.size > MAX_BYTES) {
-      setState({ status: "error", error: "too-large", image: null, progress: 0 });
-      return null;
-    }
+    const generation = ++generationRef.current;
+    const superseded = () => generationRef.current !== generation;
+    let previewBlobUrl: string | null = null;
+    /** Write `next` only while this upload is still the newest; otherwise drop its preview. */
+    const settle = (next: State, image: UploadedImage | null): UploadedImage | null => {
+      if (superseded()) {
+        if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
+        return null;
+      }
+      if (!image && previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
+      setState(next);
+      return image;
+    };
+    const fail = (error: UploadError) => settle({ status: "error", error, image: null, progress: 0 }, null);
+
+    if (!ACCEPTED.has(file.type)) return fail("invalid-format");
+    if (file.size > MAX_BYTES) return fail("too-large");
 
     setState({ status: "uploading", error: null, image: null, progress: 0 });
 
@@ -65,22 +83,24 @@ export function useUploadModeration() {
       try {
         body = (await preProcessImageFile(file)).blob;
       } catch {
-        setState({ status: "error", error: "invalid-format", image: null, progress: 0 });
-        return null;
+        return fail("invalid-format");
       }
+      if (superseded()) return null;
       // The converter stops after a fixed number of attempts, so its output can
       // still be over the limit; refuse it here rather than upload into a 413.
-      if (body.size > MAX_BYTES) {
-        setState({ status: "error", error: "too-large", image: null, progress: 0 });
-        return null;
-      }
+      if (body.size > MAX_BYTES) return fail("too-large");
     }
 
     // The thumbnail shows what is stored: the converted JPEG, not the original.
-    const previewBlobUrl = URL.createObjectURL(body);
+    previewBlobUrl = URL.createObjectURL(body);
 
     try {
       const buffer = await body.arrayBuffer();
+      // Superseded before the request: don't send it at all.
+      if (superseded()) {
+        URL.revokeObjectURL(previewBlobUrl);
+        return null;
+      }
       const res = await fetch("/api/storage/upload-meme", {
         method: "POST",
         credentials: "include",
@@ -88,35 +108,16 @@ export function useUploadModeration() {
         body: buffer,
       });
 
-      if (res.status === 413) {
-        setState({ status: "error", error: "too-large", image: null, progress: 0 });
-        URL.revokeObjectURL(previewBlobUrl);
-        return null;
-      }
-      if (res.status === 415) {
-        setState({ status: "error", error: "invalid-format", image: null, progress: 0 });
-        URL.revokeObjectURL(previewBlobUrl);
-        return null;
-      }
-      if (res.status === 409) {
-        // The member cancelled the photo confirmation (launch Phase 14, increment 5): nothing was sent.
-        setState({ status: "error", error: "unconfirmed", image: null, progress: 0 });
-        URL.revokeObjectURL(previewBlobUrl);
-        return null;
-      }
-      if (res.status === 422) {
-        // Moderation rejection — never reveal classifier details.
-        setState({ status: "error", error: "rejected", image: null, progress: 0 });
-        URL.revokeObjectURL(previewBlobUrl);
-        return null;
-      }
+      if (res.status === 413) return fail("too-large");
+      if (res.status === 415) return fail("invalid-format");
+      // The member cancelled the photo confirmation (launch Phase 14, increment 5): nothing was sent.
+      if (res.status === 409) return fail("unconfirmed");
+      // Moderation rejection — never reveal classifier details.
+      if (res.status === 422) return fail("rejected");
       if (!res.ok) {
         // A read-only refusal says the site is paused, not that the connection failed (#1109 D8).
         const body = res.status === 503 ? await res.clone().json().catch(() => null) : null;
-        const error: UploadError = isReadOnlyRefusal(res, body) ? "paused" : "network";
-        setState({ status: "error", error, image: null, progress: 0 });
-        URL.revokeObjectURL(previewBlobUrl);
-        return null;
+        return fail(isReadOnlyRefusal(res, body) ? "paused" : "network");
       }
 
       const data = (await res.json()) as {
@@ -127,12 +128,9 @@ export function useUploadModeration() {
         fileSizeBytes: number;
       };
       const image: UploadedImage = { ...data, previewBlobUrl };
-      setState({ status: "ready", error: null, image, progress: 100 });
-      return image;
+      return settle({ status: "ready", error: null, image, progress: 100 }, image);
     } catch {
-      URL.revokeObjectURL(previewBlobUrl);
-      setState({ status: "error", error: "network", image: null, progress: 0 });
-      return null;
+      return fail("network");
     }
   }, []);
 
