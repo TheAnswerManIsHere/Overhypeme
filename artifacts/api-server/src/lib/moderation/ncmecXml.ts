@@ -136,8 +136,8 @@ export interface BuildFileDetailsXmlInput {
   fileId: string;
   originalFileName?: string | null;
   /**
-   * Provenance as persisted at quarantine time. `null` means genuinely unknown, and the
-   * `<generativeAi>` annotation is omitted rather than guessed.
+   * Provenance as persisted at quarantine time. `<generativeAi>true</generativeAi>` is sent
+   * only for `generated`; any other origin, or none, omits it.
    */
   contentOrigin: ContentOrigin | null;
   /**
@@ -267,17 +267,17 @@ function buildReportedPerson(snapshot: NcmecReporterSnapshot | null): Record<str
 /**
  * Build the `<fileDetails>` document for one uploaded file.
  *
- * `<fileAnnotations>` children are `0|1` values, **not** empty marker elements — the
- * report-level `<reportAnnotations>` are empty markers and the two are easy to conflate.
- * An annotation whose fact is unknown is omitted rather than sent as `0`, because `0` is a
- * positive claim that the file is *not* that thing.
+ * `<fileAnnotations>` children are presence flags whose one permitted value is `true`:
+ * NCMEC's schema fixes each to `true` and refuses anything else (the 7b.3 test filing:
+ * "The value '0' of element 'generativeAi' does not match the {value constraint} value
+ * 'true'", responseCode 4100). So a flag is sent as `true` when the fact holds and omitted
+ * otherwise: omission is the only way to say "not that", and an unknown fact is omitted too.
  */
 export function buildFileDetailsXml(input: BuildFileDetailsXmlInput): string {
   const annotations = compact({
     // Order follows Appendix C.1.
-    potentialMeme: input.potentialMeme === undefined ? null : input.potentialMeme ? "1" : "0",
-    generativeAi:
-      input.contentOrigin === null ? null : input.contentOrigin === "generated" ? "1" : "0",
+    potentialMeme: input.potentialMeme === true ? "true" : null,
+    generativeAi: input.contentOrigin === "generated" ? "true" : null,
   });
 
   const fileDetails = compact({
