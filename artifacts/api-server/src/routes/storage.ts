@@ -42,8 +42,8 @@ router.post(
     const result = await processAndStoreUserUpload(
       req,
       res,
-      req.body as Buffer,
-      req.headers["content-type"] ?? "",
+      req.body,
+      req.headers["content-type"],
       { variant: "avatar", confirmation: confirmationFromRequest(req) },
     );
     if (!result) return;
@@ -70,8 +70,8 @@ router.post(
     const result = await processAndStoreUserUpload(
       req,
       res,
-      req.body as Buffer,
-      req.headers["content-type"] ?? "",
+      req.body,
+      req.headers["content-type"],
       // `?purpose=friend`: a photo of someone else, for one Overhype (plan PLAN_OVERHYPE_WHO.md).
       {
         variant: "meme",

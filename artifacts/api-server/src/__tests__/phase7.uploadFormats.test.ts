@@ -145,6 +145,16 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     assert.equal(await uploadsKept(), before);
   });
 
+  it("a body some other parser already read is refused, not read as a photo", async () => {
+    // The app's JSON parser runs before the upload route; what it leaves is not a photo.
+    const json = await request(app())
+      .post("/api/storage/upload-meme")
+      .set("Content-Type", "application/json")
+      .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version)
+      .send(JSON.stringify(["image/png"]));
+    assert.equal(json.status, 400, JSON.stringify(json.body));
+  });
+
   it("a type the server does not take is refused with 415", async () => {
     const webp = await sharp(png).webp().toBuffer();
     const res = await upload("image/webp", webp);

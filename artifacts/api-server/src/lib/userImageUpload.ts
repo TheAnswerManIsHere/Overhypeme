@@ -54,12 +54,12 @@ const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
  * optimisation, not a requirement (plan PLAN_PHASE7_IMAGE_OFFERING.md §7).
  */
 type ConvertedFormat = { format: "png" | "heif"; label: string };
-const MEME_ACCEPTED_TYPES: Record<string, { format: "jpeg"; label: string } | ConvertedFormat> = {
-  "image/jpeg": { format: "jpeg", label: "JPEG" },
-  "image/png": { format: "png", label: "PNG" },
-  "image/heic": { format: "heif", label: "HEIC" },
-  "image/heif": { format: "heif", label: "HEIC" },
-};
+const MEME_ACCEPTED_TYPES = new Map<string, { format: "jpeg"; label: string } | ConvertedFormat>([
+  ["image/jpeg", { format: "jpeg", label: "JPEG" }],
+  ["image/png", { format: "png", label: "PNG" }],
+  ["image/heic", { format: "heif", label: "HEIC" }],
+  ["image/heif", { format: "heif", label: "HEIC" }],
+]);
 /**
  * The largest photo converted, in pixels. A 48-megapixel phone photo
  * (8064 × 6048) is about 49 million; the cap keeps a crafted file from asking
@@ -191,7 +191,7 @@ async function validateAndProbe(
   variant: UploadVariant,
 ): Promise<ProbedUpload | null> {
   if (variant === "meme") {
-    const claimed = MEME_ACCEPTED_TYPES[contentType];
+    const claimed = MEME_ACCEPTED_TYPES.get(contentType);
     if (!claimed) {
       res.status(415).json({ error: "Only JPEG, PNG or HEIC uploads are accepted." });
       return null;
@@ -458,20 +458,26 @@ export async function getUploadImageMetadata(
 export async function processAndStoreUserUpload(
   req: Request,
   res: Response,
-  buffer: Buffer,
-  contentType: string,
+  /**
+   * The request body as the route received it. Its type is checked here: a
+   * global JSON or form parser that ran first leaves an object, an array or a
+   * string, never a Buffer, and that is refused.
+   */
+  body: unknown,
+  contentType: unknown,
   options: ProcessAndStoreUploadOptions,
 ): Promise<ProcessAndStoreUploadResult | null> {
   if (!req.isAuthenticated() || !req.user) {
     res.status(401).json({ error: "Authentication required" });
     return null;
   }
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+  if (!(body instanceof Buffer) || body.length === 0) {
     res.status(400).json({ error: "No file data received" });
     return null;
   }
+  const buffer: Buffer = body;
 
-  const normalizedContentType = (contentType ?? "").split(";")[0].trim().toLowerCase();
+  const normalizedContentType = (typeof contentType === "string" ? contentType : "").split(";")[0].trim().toLowerCase();
 
   // Type and size are checked here, on this server; nothing has left it yet.
   const probed = await validateAndProbe(req, res, buffer, normalizedContentType, options.variant);
