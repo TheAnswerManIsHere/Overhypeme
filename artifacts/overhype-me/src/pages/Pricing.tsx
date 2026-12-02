@@ -297,7 +297,6 @@ export default function Pricing() {
             "No Overhype.me watermark on your memes (“Made with AI” always stays)",
             "Private memes, only you can see them",
             "No CAPTCHAs when you comment",
-            "The Fact of the Day email",
           ]} />
         </section>
 

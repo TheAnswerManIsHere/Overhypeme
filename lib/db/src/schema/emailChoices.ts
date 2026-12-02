@@ -3,8 +3,9 @@
  * @subsystem accounts-auth
  */
 import { sql } from "drizzle-orm";
-import { boolean, check, index, pgTable, primaryKey, serial, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, pgTable, primaryKey, serial, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
+import { factsTable } from "./facts";
 
 /** The list topics a member chooses (Q2: 1). Kept in sync with the SQL CHECKs. */
 export const EMAIL_LIST_TOPICS = ["fact_of_the_day", "product_news"] as const;
@@ -81,3 +82,21 @@ export const emailAddressTokensTable = pgTable("email_address_tokens", {
 ]);
 
 export type EmailListChoice = typeof emailListChoicesTable.$inferSelect;
+
+/**
+ * Fact of the Day's send record (launch Phase 12, increment 2): one row per New
+ * York send day, written in the transaction that queues the day's emails. The
+ * picker reads it to leave out facts sent in the previous 30 days; its primary
+ * key makes a second batch for the same day fail whole. Migration 0193.
+ */
+export const factOfTheDaySendsTable = pgTable("fact_of_the_day_sends", {
+  /** The America/New_York calendar day of the send, as YYYY-MM-DD. */
+  sendDay: date("send_day", { mode: "string" }).primaryKey(),
+  /** Null once the fact is deleted: the day stays sent. */
+  factId: integer("fact_id").references(() => factsTable.id, { onDelete: "set null" }),
+  queued: integer("queued").notNull(),
+  skipped: integer("skipped").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_fact_of_the_day_sends_fact").on(t.factId, t.sendDay),
+]);

@@ -22,6 +22,7 @@ import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
 import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
+import { ShareModal } from "@/components/ShareModal";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 
@@ -73,6 +74,11 @@ export default function FactDetail() {
   const isOldPictureRoute = params?.sub === "picture";
   const search = new URLSearchParams(useSearch());
   const pictureGag = Number(search.get("gag")) || null;
+  // Fact of the Day's two buttons (launch Phase 12, increment 2): "Make it
+  // about someone" opens the Overhype page on Someone Else, and "Send this to a
+  // friend" opens this page's share dialog (?share=1).
+  const pictureWho = search.get("who") === "someone" ? "someone" : "me";
+  const shareOnArrival = search.get("share") === "1";
   const [, setLocation] = useLocation();
   const { isAuthenticated, user, role, entitlements } = useAuth();
 
@@ -188,6 +194,21 @@ export default function FactDetail() {
     void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
   };
 
+  // "Send this to a friend" from the email: the share dialog opens once, on
+  // arrival, after the identity gate (as the card's own Share button does),
+  // and the flag leaves the address bar so a reload or Back does not reopen it.
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareHandled = useRef(false);
+  useEffect(() => {
+    if (!shareOnArrival || shareHandled.current || !contentReady || !factId) return;
+    shareHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("share");
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    askBefore(() => setShareOpen(true));
+  }, [shareOnArrival, contentReady, factId, askBefore]);
+
   const showPictureFlow = isPictureRoute && builderReady;
   const closePictureFlow = () => setLocation(`/facts/${factId}`);
   useEffect(() => {
@@ -223,6 +244,7 @@ export default function FactDetail() {
             signedIn={roleToIdentity(role) !== "unregistered"}
             verified={(user as { eligibility?: string } | undefined)?.eligibility !== "unverified"}
             initialGagId={pictureGag}
+            initialWho={pictureWho}
             canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
             canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
             drawable={fact.canOverhype !== false}
@@ -232,6 +254,13 @@ export default function FactDetail() {
           />
         </Suspense>
       )}
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        path={`/facts/${factId}`}
+        factId={factId}
+        shareText={fact.text ? `Did you know this? "${fact.text}" — see your version on Overhype.me →` : undefined}
+      />
       {showMemeStudio && (
         <Suspense fallback={null}>
           <MemeBuilderWizard

@@ -52,6 +52,8 @@ export interface AiPictureFlowProps {
   verified: boolean;
   /** A gag to start on (the fact page's examples lead here with one). */
   initialGagId: number | null;
+  /** Who to start on: "someone" when arriving from Fact of the Day's "Make it about someone" (launch Phase 12). */
+  initialWho?: "me" | "someone";
   /** The server's answer for `meme_private_visibility`. */
   canSetPrivate: boolean;
   /** The server's answer for `remove_watermark` (Q41); absent is false. */
@@ -135,11 +137,11 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
-  const [who, setWho] = useState<"me" | "someone">("me");
+  const [who, setWho] = useState<"me" | "someone">(initialWho);
   const [photo, setPhoto] = useState<MyImageSource | null>(null);
   const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(null);
   // Someone Else from one of the member's stored photos (plan PLAN_OVERHYPE_WHO_2.md, Q37): it stays theirs.

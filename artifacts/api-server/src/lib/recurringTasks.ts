@@ -259,9 +259,10 @@ export const RECURRING_TASKS = [
     label: "Fact of the Day",
     site: "index.ts",
     cadenceMs: () => 24 * HOUR,
-    // At 09:00 UTC, and a few minutes after any start: a start whose send
-    // period has no recorded send catches up at once, so a restart at 09:00
-    // never skips the day. Sending at most once a period, across every
+    // At 08:00 America/New_York (Q6: 1), and a few minutes after any start: a
+    // start whose send period has no recorded send catches up at once, so a
+    // restart at 08:00 never skips the day. The period is 23 or 25 hours long
+    // on the two daylight-saving days, inside the 3-hour grace. Sending at most once a period, across every
     // instance, is jobs/factOfTheDay.ts's (runDailyFactOfTheDay), which is
     // what makes a retry after a failure safe too.
     firstRunMs: 5 * MINUTE,

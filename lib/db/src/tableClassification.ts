@@ -110,6 +110,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   worker_lane_heartbeats: { class: "runtime" },
   // The daily maintenance run's record (0185, launch Phase 14 increment 7).
   maintenance_runs: { class: "runtime" },
+  // Which fact Fact of the Day sent on each New York day (0193, launch Phase 12 increment 2).
+  fact_of_the_day_sends: { class: "runtime" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },
