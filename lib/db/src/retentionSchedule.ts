@@ -244,6 +244,18 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     personal: null,
     rules: [{ kind: "kept", reason: "the evidence a day's spending record is complete rests on; one row per server start" }],
   },
+  provider_daily_bills: {
+    personal: null,
+    rules: [{ kind: "kept", reason: "what fal and OpenAI billed per day, with no identifier (David, 2026-11-30: a ledger of all our spending)" }],
+  },
+  revenue_daily_totals: {
+    personal: null,
+    rules: [{ kind: "kept", reason: "Stripe's takings and fees per day, with no payment, customer or person, so a deletion never changes past revenue" }],
+  },
+  cost_source_reads: {
+    personal: null,
+    rules: [{ kind: "kept", reason: "when each bill and revenue source was last read; one row per source" }],
+  },
   cost_recording_observations: {
     personal: null,
     rules: [{ kind: "job", job: "ai-cost-record", window: "until the day it evidences is final (120 days)" }],

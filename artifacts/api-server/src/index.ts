@@ -374,6 +374,20 @@ function scheduleCostLedger() {
       },
     ],
   });
+  // Hourly (launch Phase 11, increment 2): what fal and OpenAI billed, per
+  // submission and per day, and Stripe's takings and fees per day. Its own
+  // timer, so a provider's outage retries these alone; a provider's failure is
+  // noted against its source (two days unread rings), never thrown.
+  scheduleRecurringTask({
+    cadenceMs: HOURLY_MS,
+    steps: [
+      {
+        id: "cost_bill_reads",
+        run: async () => (await import("./lib/costLedger/reads")).runCostLedgerReads(),
+        failureMessage: "[costLedger] bill and revenue reads failed",
+      },
+    ],
+  });
 }
 
 function scheduleFingerprintFill() {

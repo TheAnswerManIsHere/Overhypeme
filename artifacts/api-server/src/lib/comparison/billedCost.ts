@@ -24,7 +24,8 @@ export const MAX_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
 const PAGE_LIMIT = 1000;
 const MAX_PAGES = 50;
 
-export interface BillingEvent { request_id: string; cost_total: number }
+/** `timestamp` is the request's time (fal's reference: "Request timestamp in ISO8601 format"); absent from older recordings. */
+export interface BillingEvent { request_id: string; cost_total: number; timestamp?: string }
 
 /** The billing-read key, or null when it is not set (then nothing is looked up). */
 export function falBillingKey(): string | null {
@@ -47,7 +48,7 @@ export function parseBillingEvents(raw: unknown): { events: BillingEvent[]; next
     if (typeof ev.request_id !== "string" || !ev.request_id || typeof ev.cost_total !== "number" || !Number.isFinite(ev.cost_total) || ev.cost_total < 0) {
       throw new Error(`fal billing event ${i} is malformed`);
     }
-    return { request_id: ev.request_id, cost_total: ev.cost_total };
+    return { request_id: ev.request_id, cost_total: ev.cost_total, ...(typeof ev.timestamp === "string" ? { timestamp: ev.timestamp } : {}) };
   });
   return { events, nextCursor: typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null };
 }

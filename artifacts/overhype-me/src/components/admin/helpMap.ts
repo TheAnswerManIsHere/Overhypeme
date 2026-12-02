@@ -42,6 +42,9 @@ export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
   // gap, logged as a /document follow-up on issue #463 rather than papered over.
   "/admin/eval": { chapter: "5-visual-pipeline" },
   "/admin/billing": { chapter: "10-payments-and-membership", anchor: "for-the-admin" },
+  // No chapter covers the cost ledger yet (it is harvested at the next
+  // /maintenance); the payments chapter's admin section is the nearest.
+  "/admin/costs": { chapter: "10-payments-and-membership", anchor: "for-the-admin" },
   "/admin/refunds-disputes": { chapter: "10-payments-and-membership", anchor: "for-the-admin" },
   // Features and Configuration genuinely share one section — that is
   // what the Manual currently covers them under, not a mapping shortcut.
