@@ -146,6 +146,8 @@ function Field({ label, value }: { label: string; value: string | null }) {
   );
 }
 
+/** The server refuses a reason shorter than this (`minReason` in safetyFiling.ts). */
+const MIN_REASON = 10;
 const inputClass = "w-full rounded-md border bg-background px-2 py-1.5 text-sm";
 
 function FilingForm({ c, onSaved }: { c: SafetyCase; onSaved: () => void }) {
@@ -248,7 +250,7 @@ function ActionForm({ title, help, path, button, onSaved, extra, confirmText }: 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const ready = reason.trim().length >= 10 && (extra?.ready ?? true);
+  const ready = reason.trim().length >= MIN_REASON && (extra?.ready ?? true);
   const save = async () => {
     if (confirmText && !window.confirm(confirmText)) return;
     setSaving(true);
@@ -266,6 +268,12 @@ function ActionForm({ title, help, path, button, onSaved, extra, confirmText }: 
       <label className="text-xs">Why (a sentence)
         <input className={inputClass} value={reason} onChange={(e) => { setReason(e.target.value); setDone(false); }} />
       </label>
+      {/* The button stays off until the reason is a sentence; say so, rather than leave it silently disabled. */}
+      {reason.trim().length < MIN_REASON && (
+        <p className="text-xs text-muted-foreground">
+          {reason.trim() === "" ? `Write a reason of at least ${MIN_REASON} characters to continue.` : `${MIN_REASON - reason.trim().length} more character${MIN_REASON - reason.trim().length === 1 ? "" : "s"} to continue.`}
+        </p>
+      )}
       <Button type="button" disabled={saving || !ready} onClick={save}>{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : button}</Button>
       {done && <p role="status" className="text-xs text-green-600">Done.</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
