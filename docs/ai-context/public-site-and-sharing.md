@@ -143,8 +143,10 @@ panel. It is not a "what this user made" surface.
 
 **"What's visible" — submitted facts, memes, activity — lives on a
 separate page, `/library`** (`Library.tsx`), also hard-gated to the
-signed-in owner. Tabs: Liked Facts, Submissions, My Memes, My Images,
-Search History. **This is entirely self-view — there is no equivalent for
+signed-in owner. Tabs, in order: My Overhypes (the default, opened by
+`/library` with no `?tab=`), Activity (a link to `/activity`), My Memes, My
+Photos (`?tab=photos`; the old `?tab=images` still opens it), Liked Facts,
+Submissions, Search History, Recently Deleted (David, 2026-12-01). **This is entirely self-view — there is no equivalent for
 viewing another user's submissions or memes.**
 
 The open tab is in the address (`?tab=`). **Submissions** is
