@@ -7,9 +7,8 @@ import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { db } from "@workspace/db";
 import { BoundedMemoryStore, MAX_TRACKED_KEYS } from "../lib/globalRateLimitStore";
 import { ipFromRequest } from "../lib/transientRenderLog";
-import { isListTopic, readChoices, resolveMemberListToken, setChoice } from "../lib/emailChoices";
+import { isListTopic, readChoices, resolveMemberListToken, setChoice, setChoices, type ListChoices } from "../lib/emailChoices";
 import { logger } from "../lib/logger";
-import type { EmailListTopic } from "@workspace/db/schema";
 
 /** Requests a minute, per address. Generous for a person; a ceiling for a guesser. */
 export const UNSUBSCRIBE_MAX_PER_MINUTE = 30;
@@ -18,6 +17,22 @@ export const UNSUBSCRIBE_MAX_PER_TOKEN_PER_MINUTE = 10;
 
 /** The one answer to a token that speaks for no one, whatever the reason (plan: indistinguishable). */
 const INVALID = { error: "invalid_link" } as const;
+
+/**
+ * A bulk assignment (`choices`): a plain object naming one or more list
+ * topics, each with a boolean. Anything else is not one.
+ */
+function bulkAssignment(value: unknown): Partial<ListChoices> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0) return null;
+  const assignment: Partial<ListChoices> = {};
+  for (const [topic, subscribed] of entries) {
+    if (!isListTopic(topic) || typeof subscribed !== "boolean") return null;
+    assignment[topic] = subscribed;
+  }
+  return assignment;
+}
 
 function tokenFrom(req: Request): unknown {
   const fromBody = (req.body as { token?: unknown } | undefined)?.token;
@@ -51,17 +66,27 @@ export function emailUnsubscribeRouter(): Router {
 
   /**
    * The page's one endpoint. `{ token }` reads the choices; `{ token, topic,
-   * subscribed }` sets one (an unsubscribe, or its Undo). Answers the same
-   * choices either way, so a repeat reads exactly like the first time.
+   * subscribed }` sets one (an unsubscribe, or its Oops); `{ token, choices }`
+   * sets several in one transaction ("Unsubscribe from all" and its Oops) and
+   * also answers `previous`, the state it replaced. Every success answers the
+   * choices and the member's current address (David, 2026-12-02: the page
+   * shows which address it acts for), so a repeat reads exactly like the
+   * first time. A failure answers neither.
    */
   router.post("/email/unsubscribe", perAddress, json, perToken, async (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { token?: unknown; topic?: unknown; subscribed?: unknown };
+    const body = (req.body ?? {}) as { token?: unknown; topic?: unknown; subscribed?: unknown; choices?: unknown };
     const token = body.token;
     // The request logger writes the body when the response finishes.
     req.body = undefined;
     res.set("cache-control", "no-store");
-    const change = body.topic !== undefined || body.subscribed !== undefined;
-    if (change && (!isListTopic(body.topic) || typeof body.subscribed !== "boolean")) {
+    // Exactly one of: a read, one choice, or a bulk assignment. The single
+    // shape is the bulk one with one topic; only the bulk shape answers `previous`.
+    const single = body.topic !== undefined || body.subscribed !== undefined;
+    const bulk = body.choices !== undefined;
+    let assignment: Partial<ListChoices> | null = null;
+    if (bulk) assignment = single ? null : bulkAssignment(body.choices);
+    else if (single) assignment = isListTopic(body.topic) && typeof body.subscribed === "boolean" ? { [body.topic]: body.subscribed } : null;
+    if ((bulk || single) && !assignment) {
       res.status(400).json({ error: "invalid_request" });
       return;
     }
@@ -69,14 +94,15 @@ export function emailUnsubscribeRouter(): Router {
       // The token's authority and what it does are one transaction, with the
       // member's row held FOR SHARE: an address change cannot land between
       // them (PR #1453 round 1).
-      const choices = await db.transaction(async (tx) => {
+      const answer = await db.transaction(async (tx) => {
         const member = await resolveMemberListToken(tx, token, true);
         if (!member) return null;
-        if (change) await setChoice(tx, member.userId, body.topic as EmailListTopic, body.subscribed as boolean, "unsubscribe_link");
-        return readChoices(tx, member.userId);
+        const previous = assignment ? (await setChoices(tx, member.userId, assignment, "unsubscribe_link")).previous : undefined;
+        const choices = await readChoices(tx, member.userId);
+        return { choices, address: member.email, ...(bulk ? { previous } : {}) };
       });
-      if (!choices) { res.status(404).json(INVALID); return; }
-      res.json({ choices });
+      if (!answer) { res.status(404).json(INVALID); return; }
+      res.json(answer);
     } catch (err) {
       logger.error({ err }, "[unsubscribe] request failed");
       res.status(500).json({ error: "try_again" });

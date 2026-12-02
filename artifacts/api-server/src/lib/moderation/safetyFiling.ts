@@ -12,8 +12,10 @@ import { NCMEC_RESPONSE_CODES, readNcmecCredentials, type NcmecEnvironment } fro
 import { NCMEC_SUBMIT_QUEUE, readSubmissionConfig, submitDedupeKey } from "./ncmecJobs";
 import { clientFor, enqueueSubmission, finaliseFiled, ProductionRefusedError, productionRefusal, readReportingIdentity } from "./ncmecSubmission";
 import { classifyWaitingState, type NcmecWaitingState } from "./ncmecWorker";
-import { audit, automationHold, iso, REPORT_ID_RE, SafetyCaseError, type CaseRow, type SafetyActor, type Tx } from "./safetyCases";
+import { audit, automationHold, iso, readSafetyCases, REPORT_ID_RE, SafetyCaseError, safetySummary, type CaseRow, type SafetyActor, type SafetyCase, type SafetySummary, type Tx } from "./safetyCases";
 import type { NcmecEligibilityConfig } from "./ncmecWorker";
+
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 // ─── Each case's filing state (7b.2) ────────────────────────────────────────
 
@@ -63,10 +65,10 @@ function minReason(reason: string, ask: string): string {
 }
 
 /** The live filing job of each case, by case id. */
-async function liveJobs(caseIds: number[]): Promise<Map<number, LiveJob>> {
+async function liveJobs(caseIds: number[], ex: Executor): Promise<Map<number, LiveJob>> {
   const out = new Map<number, LiveJob>();
   if (caseIds.length === 0) return out;
-  const rows = await db
+  const rows = await ex
     .select({ key: asyncJobsTable.dedupeKey, status: asyncJobsTable.status, mode: sql<string | null>`${asyncJobsTable.payload}->>'mode'` })
     .from(asyncJobsTable)
     .where(and(
@@ -84,10 +86,10 @@ async function liveJobs(caseIds: number[]): Promise<Map<number, LiveJob>> {
 type StoppedTestJob = { status: string; lastError: string | null; skipped: string | null; at: Date };
 
 /** The latest stopped test send of each case, by case id (its job row, while the queue keeps it). */
-async function lastTestJobs(caseIds: number[]): Promise<Map<number, StoppedTestJob>> {
+async function lastTestJobs(caseIds: number[], ex: Executor): Promise<Map<number, StoppedTestJob>> {
   const out = new Map<number, StoppedTestJob>();
   if (caseIds.length === 0) return out;
-  const rows = await db.execute<{ key: string; status: string; last_error: string | null; skipped: string | null; at: Date }>(sql`
+  const rows = await ex.execute<{ key: string; status: string; last_error: string | null; skipped: string | null; at: Date }>(sql`
     SELECT DISTINCT ON (dedupe_key) dedupe_key AS key, status, last_error, result->>'skipped' AS skipped, updated_at AS at
       FROM async_jobs
      WHERE queue = ${NCMEC_SUBMIT_QUEUE}
@@ -113,10 +115,36 @@ function testSendOutcome(r: CaseRow, job: StoppedTestJob | undefined): TestSendO
   return null;
 }
 
+/**
+ * The Safety screen's whole answer, from one database snapshot: the switches,
+ * the case rows (read once), their jobs, the counts and the panel. A read-only
+ * repeatable-read transaction, because an ordinary one gives each statement its
+ * own snapshot, and a filing completing between two of them would otherwise be
+ * shown half done — a screen that polls until quiet could then come to rest on
+ * that mixture (PR #1450 round 4's recorded gap, closed before the switch).
+ */
+let pauseAfterCaseRowsForTests: (() => Promise<void>) | null = null;
+/** Tests only: run `fn` inside `safetyScreen`'s snapshot, after the case rows are read, so a concurrent write can land between its reads. */
+export function _pauseSafetyScreenForTests(fn: (() => Promise<void>) | null): void {
+  pauseAfterCaseRowsForTests = fn;
+}
+
+export async function safetyScreen(env: NodeJS.ProcessEnv = process.env): Promise<{ cases: (SafetyCase & { automation: CaseAutomation | null })[]; summary: SafetySummary; filing: FilingPanel }> {
+  return db.transaction(async (tx) => {
+    const config = await readSubmissionConfig(tx);
+    const { cases, rows } = await readSafetyCases(tx);
+    await pauseAfterCaseRowsForTests?.();
+    const summary = await safetySummary(tx);
+    const filing = await filingPanel(env, config, tx);
+    const automation = await caseAutomation(rows, config, tx);
+    return { cases: cases.map((c) => ({ ...c, automation: automation.get(c.id) ?? null })), summary, filing };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
 /** Each case's filing state, for the cases the screen lists. */
-export async function caseAutomation(rows: CaseRow[], config?: NcmecEligibilityConfig): Promise<Map<number, CaseAutomation>> {
+export async function caseAutomation(rows: CaseRow[], config?: NcmecEligibilityConfig, ex: Executor = db): Promise<Map<number, CaseAutomation>> {
   const ids = rows.map((r) => r.id);
-  const [cfg, jobs, testJobs] = await Promise.all([config ?? readSubmissionConfig(), liveJobs(ids), lastTestJobs(ids)]);
+  const [cfg, jobs, testJobs] = await Promise.all([config ?? readSubmissionConfig(ex), liveJobs(ids, ex), lastTestJobs(ids, ex)]);
   const out = new Map<number, CaseAutomation>();
   for (const r of rows) {
     const live = jobs.get(r.id) ?? null;
@@ -170,8 +198,8 @@ export interface FilingPanel {
   productionBlockers: string[];
 }
 
-async function latestTestAcknowledgement(): Promise<TestAcknowledgement | null> {
-  const [row] = await db
+async function latestTestAcknowledgement(ex: Executor = db): Promise<TestAcknowledgement | null> {
+  const [row] = await ex
     .select({ afterState: ncmecSafetyAuditLogTable.afterState, at: ncmecSafetyAuditLogTable.createdAt, by: ncmecSafetyAuditLogTable.actorLabel })
     .from(ncmecSafetyAuditLogTable)
     .where(eq(ncmecSafetyAuditLogTable.action, "acknowledge_test_filing"))
@@ -182,8 +210,8 @@ async function latestTestAcknowledgement(): Promise<TestAcknowledgement | null> 
 }
 
 /** Production filings that may still complete (G9). */
-async function inFlightProduction(): Promise<number> {
-  const [r] = await db.execute<{ n: number }>(sql`
+async function inFlightProduction(ex: Executor): Promise<number> {
+  const [r] = await ex.execute<{ n: number }>(sql`
     SELECT count(DISTINCT r.id)::int AS n
       FROM ncmec_reports r
      WHERE r.finish_started_at IS NOT NULL
@@ -205,8 +233,8 @@ function staticBlockers(env: NodeJS.ProcessEnv, ack: TestAcknowledgement | null)
   return out;
 }
 
-export async function filingPanel(env: NodeJS.ProcessEnv = process.env, config?: NcmecEligibilityConfig): Promise<FilingPanel> {
-  const [cfg, ack, inFlight] = await Promise.all([config ?? readSubmissionConfig(), latestTestAcknowledgement(), inFlightProduction()]);
+export async function filingPanel(env: NodeJS.ProcessEnv = process.env, config?: NcmecEligibilityConfig, ex: Executor = db): Promise<FilingPanel> {
+  const [cfg, ack, inFlight] = await Promise.all([config ?? readSubmissionConfig(ex), latestTestAcknowledgement(ex), inFlightProduction(ex)]);
   return {
     submissionEnabled: cfg.submissionEnabled,
     environment: cfg.environment,

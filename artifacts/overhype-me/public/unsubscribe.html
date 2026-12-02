@@ -7,7 +7,8 @@
     <meta name="referrer" content="no-referrer" />
     <title>Email preferences — Overhype.me</title>
     <!--
-      The unsubscribe page (launch Phase 12, increment 1). Standalone and
+      The unsubscribe page (launch Phase 12, increment 1; redesigned for
+      #1471, plan docs/plans/PLAN_1471_UNSUBSCRIBE_PAGE.md). Standalone and
       self-contained on purpose, like /unavailable: its markup, style and
       script are all in this one file and its only other request is the token
       POST, so it works from a place the site is closed to (the Cloudflare
@@ -17,31 +18,53 @@
       Opening the page changes nothing by itself being fetched: the change is
       this script's POST, so a mail scanner that follows the link changes
       nothing.
+
+      Everything on the page is drawn from the server's last confirmed answer
+      (choices and address) and the last confirmed action; nothing is changed
+      on screen before the server says so.
     -->
     <style>
-      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      body { margin: 0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
              background: #0b0b0f; color: #f2f2f2; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-      main { width: 100%; max-width: 30rem; padding: 2rem 1.5rem; box-sizing: border-box; }
-      .brand { font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #ff6a00; font-size: 0.85rem; margin: 0 0 1.5rem; }
-      h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 0.75rem; }
+      main { width: 100%; max-width: 30rem; padding: 2.5rem 1rem 3rem; box-sizing: border-box; }
+      .brand { font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #ff6a00; font-size: 0.85rem; margin: 0 0 0.35rem; }
+      .for { margin: 0 0 1.5rem; color: #9a9aa6; font-size: 0.95rem; overflow-wrap: anywhere; }
+      .for strong { color: #f2f2f2; font-weight: 600; }
+      h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 0.75rem; }
+      h1:focus { outline: none; }
+      h2 { font-size: 1.1rem; margin: 0 0 0.35rem; }
       p { margin: 0 0 1rem; color: #cfcfd6; }
+      p strong { color: #f2f2f2; overflow-wrap: anywhere; }
       a { color: #ff8a3d; }
       button { font: inherit; cursor: pointer; border-radius: 0.6rem; padding: 0.6rem 1.1rem; border: 1px solid #3a3a42; background: #1b1b22; color: #f2f2f2; }
       button.primary { background: #ff6a00; border-color: #ff6a00; color: #fff; font-weight: 600; }
       button:disabled { opacity: 0.6; cursor: default; }
-      button:focus-visible, input:focus-visible { outline: 2px solid #ff8a3d; outline-offset: 2px; }
-      .choices { margin: 1.5rem 0 0; padding: 1rem; border: 1px solid #2a2a30; border-radius: 0.8rem; background: #131318; }
-      .choice { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.5rem 0; }
-      .choice input { width: 1.2rem; height: 1.2rem; margin-top: 0.2rem; accent-color: #ff6a00; }
-      .choice small { display: block; color: #9a9aa6; }
-      .status { min-height: 1.5rem; color: #9a9aa6; font-size: 0.9rem; margin: 0.75rem 0 0; }
-      .error { color: #ff8080; }
+      button:focus-visible { outline: 2px solid #ff8a3d; outline-offset: 2px; }
+      .result { padding: 1.25rem; border: 1px solid #2a2a30; border-radius: 0.8rem; background: #131318; margin: 0 0 1.25rem; }
+      .result p:last-child { margin-bottom: 0; }
+      #oops { margin-top: 0.25rem; }
+      .all { margin: 0 0 2rem; }
+      #all { width: 100%; padding: 1rem; font-size: 1.1rem; }
+      .all p { margin: 0.6rem 0 0; font-size: 0.9rem; color: #9a9aa6; }
+      .lists p.intro { color: #9a9aa6; font-size: 0.95rem; }
+      .list { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.9rem 0; border-top: 1px solid #2a2a30; }
+      .list .what { flex: 1 1 14rem; }
+      .list .name { font-weight: 600; }
+      .list small { display: block; color: #9a9aa6; }
+      .list .act { display: flex; align-items: center; gap: 0.6rem; }
+      .pill { display: inline-block; border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.85rem; font-weight: 600; border: 1px solid; white-space: nowrap; }
+      .pill.on { color: #7ee2a8; border-color: #2f6b4a; background: #12261b; }
+      .pill.off { color: #b6b6c2; border-color: #3a3a42; background: #1b1b22; }
+      .note { min-height: 1.5rem; color: #9a9aa6; font-size: 0.9rem; margin: 1rem 0 0; }
+      .note.error { color: #ff8080; }
+      .note button { margin-left: 0.5rem; padding: 0.3rem 0.8rem; }
       [hidden] { display: none !important; }
     </style>
   </head>
   <body>
     <main>
       <p class="brand">Overhype.me</p>
+      <p class="for" id="for" hidden>Email preferences for <strong id="for-address"></strong></p>
 
       <section id="working">
         <h1>One moment…</h1>
@@ -55,50 +78,67 @@
 
       <section id="failed" hidden>
         <h1>That didn't work</h1>
-        <p id="failed-text">We couldn't update your email choices just now.</p>
+        <p>We couldn't update your email choices just now.</p>
         <button type="button" class="primary" id="retry">Try again</button>
       </section>
 
       <section id="done" hidden>
-        <h1 id="done-title">Your email choices</h1>
-        <p id="done-text"></p>
-        <button type="button" id="undo" hidden>Undo</button>
-        <div class="choices">
-          <label class="choice">
-            <input type="checkbox" id="choice-fact_of_the_day" data-topic="fact_of_the_day" />
-            <span>Fact of the Day<small>One fact a day, made about you.</small></span>
-          </label>
-          <label class="choice">
-            <input type="checkbox" id="choice-product_news" data-topic="product_news" />
-            <span>Product news<small>Occasional — none yet.</small></span>
-          </label>
+        <div class="result" role="status">
+          <h1 id="done-title" tabindex="-1">Your email lists</h1>
+          <p id="done-text"></p>
+          <button type="button" id="oops" hidden>Oops, don't unsubscribe</button>
         </div>
-        <p class="status" id="status" role="status" aria-live="polite"></p>
+
+        <div class="all" id="all-block">
+          <button type="button" class="primary" id="all">Unsubscribe from all</button>
+          <p>Stops every email list below. You'll still get emails about your account, like password resets.</p>
+        </div>
+
+        <div class="lists">
+          <h2>Your email lists</h2>
+          <p class="intro">Below are all the different email lists you can subscribe to. Each button works straight away — there's nothing to save.</p>
+          <div class="list" data-topic="fact_of_the_day">
+            <div class="what"><span class="name">Fact of the Day</span><small>One fact a day, made about you.</small></div>
+            <div class="act"><span class="pill"></span><button type="button" class="toggle"></button></div>
+          </div>
+          <div class="list" data-topic="product_news">
+            <div class="what"><span class="name">Product news</span><small>Occasional news about Overhype.me — none sent yet.</small></div>
+            <div class="act"><span class="pill"></span><button type="button" class="toggle"></button></div>
+          </div>
+        </div>
+
+        <p class="note" id="note" aria-live="polite"><span id="note-text"></span><button type="button" id="retry-action" hidden>Try again</button></p>
       </section>
     </main>
     <script>
       (function () {
         var ENDPOINT = "/api/email/unsubscribe";
         var NAMES = { fact_of_the_day: "Fact of the Day", product_news: "Product news" };
+        var TOPICS = Object.keys(NAMES);
         var params = new URLSearchParams(location.hash.replace(/^#/, ""));
         var token = params.get("t") || "";
         var topic = NAMES.hasOwnProperty(params.get("topic")) ? params.get("topic") : null;
-        var lastRequest = null;
+
+        // The server's last confirmed answer, the last confirmed action, and
+        // the action Oops would take for it (null when Oops is not offered).
+        var state = { choices: null, address: "", action: null, undo: null };
+        var pending = null; // { body, action, snapshot, unconfirmed } while an action is outstanding
+
+        function $(id) { return document.getElementById(id); }
 
         function show(id) {
-          ["working", "invalid", "failed", "done"].forEach(function (s) {
-            document.getElementById(s).hidden = s !== id;
-          });
+          ["working", "invalid", "failed", "done"].forEach(function (s) { $(s).hidden = s !== id; });
+          $("for").hidden = id !== "done";
         }
 
         function post(body) {
-          body.token = token;
+          var payload = Object.assign({ token: token }, body);
           return fetch(ENDPOINT, {
             method: "POST",
             credentials: "omit",
             cache: "no-store",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify(body),
+            body: JSON.stringify(payload),
           }).then(function (res) {
             if (res.status === 404) return { invalid: true };
             if (!res.ok) throw new Error("status " + res.status);
@@ -106,73 +146,145 @@
           });
         }
 
-        function render(choices) {
-          Object.keys(NAMES).forEach(function (t) {
-            var box = document.getElementById("choice-" + t);
-            box.checked = !!choices[t];
-            box.disabled = false;
+        function copy(choices) {
+          var out = {};
+          TOPICS.forEach(function (t) { out[t] = !!choices[t]; });
+          return out;
+        }
+
+        function anyOn(choices) { return TOPICS.some(function (t) { return !!choices[t]; }); }
+
+        // The paragraph with the address in bold, built from text nodes only.
+        function sentence(before, after) {
+          var p = $("done-text");
+          p.textContent = "";
+          if (before === null) return;
+          p.appendChild(document.createTextNode(before));
+          var b = document.createElement("strong");
+          b.textContent = state.address;
+          p.appendChild(b);
+          p.appendChild(document.createTextNode(after));
+        }
+
+        var DONE = " That's done — there's nothing else you need to do.";
+
+        function renderResult() {
+          var a = state.action, title, name = a && a.topic ? NAMES[a.topic] : "";
+          if (a.kind === "arrival") {
+            title = "You're unsubscribed from " + name;
+            sentence("We won't send any more " + name + " emails to ", "." + DONE);
+          } else if (a.kind === "all") {
+            title = "You have been unsubscribed from all mailing lists";
+            sentence("We won't send any more list emails to ", "." + DONE);
+          } else if (a.kind === "oops-arrival") {
+            title = "You're still subscribed to " + name;
+            sentence("We'll keep sending " + name + " emails to ", ".");
+          } else if (a.kind === "oops-all") {
+            title = "Your email lists are back as they were";
+            sentence("The lists below show what we'll send to ", ".");
+          } else if (a.kind === "row") {
+            title = a.subscribed ? "You're subscribed to " + name : "You're unsubscribed from " + name;
+            sentence(a.subscribed ? "We'll send " + name + " emails to " : "We won't send any more " + name + " emails to ", ".");
+          } else {
+            title = "Your email lists";
+            sentence("These are the emails we can send to ", ".");
+          }
+          $("done-title").textContent = title;
+        }
+
+        function render() {
+          $("for-address").textContent = state.address;
+          renderResult();
+          $("oops").hidden = state.undo === null;
+          $("all-block").hidden = !anyOn(state.choices);
+          document.querySelectorAll(".list").forEach(function (row) {
+            var t = row.getAttribute("data-topic"), on = !!state.choices[t];
+            var pill = row.querySelector(".pill"), btn = row.querySelector(".toggle");
+            pill.textContent = on ? "Subscribed" : "Unsubscribed";
+            pill.className = "pill " + (on ? "on" : "off");
+            btn.textContent = on ? "Unsubscribe" : "Subscribe";
+            btn.setAttribute("aria-label", (on ? "Unsubscribe from " : "Subscribe to ") + NAMES[t]);
           });
         }
 
-        // The first request: unsubscribe from the email's own topic, or, with
-        // no topic, just read the choices.
+        function setBusy(busy) {
+          document.querySelectorAll("#done button").forEach(function (b) { b.disabled = busy; });
+        }
+
+        function note(text, error) {
+          $("note").className = error ? "note error" : "note";
+          $("note-text").textContent = text;
+          $("retry-action").hidden = !error;
+        }
+
+        // An action on the page: send it, and only on the server's answer
+        // change what is shown. A failure keeps the last confirmed answer, and
+        // Try again repeats the identical body for the same action.
+        function act(p) {
+          pending = p;
+          var trigger = document.activeElement;
+          setBusy(true);
+          note("Saving…", false);
+          post(p.body).then(function (out) {
+            pending = null;
+            setBusy(false);
+            if (out.invalid) return show("invalid");
+            state.choices = copy(out.choices);
+            state.address = out.address;
+            state.action = p.action;
+            state.undo = null;
+            if (p.action.kind === "all") {
+              // Oops restores what the server replaced. After an unconfirmed
+              // first attempt, a retry's `previous` with any list on proves
+              // the first never committed; an all-off one is ambiguous, so
+              // the page's own snapshot from before the click is used (Q11).
+              var prev = out.previous ? copy(out.previous) : null;
+              var restore = prev && (!p.unconfirmed || anyOn(prev)) ? prev : p.snapshot;
+              state.undo = { body: { choices: restore }, action: { kind: "oops-all" } };
+            }
+            render();
+            note("", false);
+            // Focus: a row's button keeps it; a control that has gone hands it to the heading.
+            if (!trigger || trigger.offsetParent === null) $("done-title").focus();
+            else trigger.focus();
+          }, function () {
+            p.unconfirmed = true;
+            setBusy(false);
+            note("We couldn't confirm that change. Try again.", true);
+            $("retry-action").focus();
+          });
+        }
+
+        // The first request: unsubscribe from the email's own list, or, with
+        // no list named, just read the choices.
         function start() {
           show("working");
-          var body = topic ? { topic: topic, subscribed: false } : {};
-          lastRequest = start;
-          post(body).then(function (out) {
+          post(topic ? { topic: topic, subscribed: false } : {}).then(function (out) {
             if (out.invalid) return show("invalid");
-            render(out.choices);
-            var undo = document.getElementById("undo");
-            if (topic) {
-              document.getElementById("done-title").textContent = "You're unsubscribed";
-              document.getElementById("done-text").textContent =
-                "You won't get " + NAMES[topic] + " emails any more. Your other choices are below.";
-              undo.hidden = false;
-            } else {
-              document.getElementById("done-title").textContent = "Your email choices";
-              document.getElementById("done-text").textContent = "Choose which emails you get.";
-              undo.hidden = true;
-            }
+            state.choices = copy(out.choices);
+            state.address = out.address;
+            state.action = topic ? { kind: "arrival", topic: topic } : { kind: "read" };
+            state.undo = topic ? { body: { topic: topic, subscribed: true }, action: { kind: "oops-arrival", topic: topic } } : null;
             show("done");
-          }, function () {
-            document.getElementById("failed-text").textContent = "We couldn't update your email choices just now.";
-            show("failed");
-          });
+            render();
+          }, function () { show("failed"); });
         }
 
-        function setTopic(t, subscribed, onDone) {
-          var status = document.getElementById("status");
-          status.className = "status";
-          status.textContent = "Saving…";
-          document.querySelectorAll(".choice input").forEach(function (b) { b.disabled = true; });
-          document.getElementById("undo").disabled = true;
-          post({ topic: t, subscribed: subscribed }).then(function (out) {
-            document.getElementById("undo").disabled = false;
-            if (out.invalid) return show("invalid");
-            render(out.choices);
-            status.textContent = "Saved.";
-            if (onDone) onDone();
-          }, function () {
-            document.getElementById("undo").disabled = false;
-            document.querySelectorAll(".choice input").forEach(function (b) { b.disabled = false; });
-            document.getElementById("choice-" + t).checked = !subscribed;
-            status.className = "status error";
-            status.textContent = "That didn't save. Try again.";
-          });
-        }
-
-        document.querySelectorAll(".choice input").forEach(function (box) {
-          box.addEventListener("change", function () { setTopic(box.getAttribute("data-topic"), box.checked); });
+        $("oops").addEventListener("click", function () { act(state.undo); });
+        $("all").addEventListener("click", function () {
+          var off = {};
+          TOPICS.forEach(function (t) { off[t] = false; });
+          act({ body: { choices: off }, action: { kind: "all" }, snapshot: copy(state.choices) });
         });
-        document.getElementById("undo").addEventListener("click", function () {
-          setTopic(topic, true, function () {
-            document.getElementById("undo").hidden = true;
-            document.getElementById("done-title").textContent = "You're subscribed again";
-            document.getElementById("done-text").textContent = "You'll keep getting " + NAMES[topic] + " emails.";
+        document.querySelectorAll(".list").forEach(function (row) {
+          var t = row.getAttribute("data-topic");
+          row.querySelector(".toggle").addEventListener("click", function () {
+            var subscribed = !state.choices[t];
+            act({ body: { topic: t, subscribed: subscribed }, action: { kind: "row", topic: t, subscribed: subscribed } });
           });
         });
-        document.getElementById("retry").addEventListener("click", function () { (lastRequest || start)(); });
+        $("retry-action").addEventListener("click", function () { if (pending) act(pending); });
+        $("retry").addEventListener("click", start);
 
         if (!token) show("invalid"); else start();
       })();

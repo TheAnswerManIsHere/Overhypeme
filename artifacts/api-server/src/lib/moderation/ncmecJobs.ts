@@ -9,6 +9,8 @@ import { db } from "@workspace/db";
 import { inArray, sql, type SQL } from "drizzle-orm";
 import type { NcmecEligibilityConfig } from "./ncmecWorker";
 
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /** The queue that files a case with NCMEC, production and test alike (7b, A13/A14). */
 export const NCMEC_SUBMIT_QUEUE = "ncmec_submit";
 
@@ -63,10 +65,10 @@ export function isUnfiledSql(): SQL {
  * environment beside the new switch (off/real → on/test would read on/real).
  * A missing row reads as off / test.
  */
-export async function readSubmissionConfig(): Promise<NcmecEligibilityConfig> {
+export async function readSubmissionConfig(ex: Executor = db): Promise<NcmecEligibilityConfig> {
   const pinned = TEST_CONTEXT.getStore()?.config;
   if (pinned) return pinned;
-  const rows = await db
+  const rows = await ex
     .select({ key: adminConfigTable.key, value: adminConfigTable.value })
     .from(adminConfigTable)
     .where(inArray(adminConfigTable.key, ["ncmec_submission_enabled", "ncmec_ispws_environment"]));
