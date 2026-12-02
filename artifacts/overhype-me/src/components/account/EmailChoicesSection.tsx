@@ -6,10 +6,11 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Switch } from "@/components/ui/switch";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 const ENDPOINT = `${BASE_URL}api/users/me/email-choices`;
-export const EMAIL_CHOICES_QUERY_KEY = ["users", "me", "email-choices"] as const;
+const EMAIL_CHOICES_QUERY_KEY = ["users", "me", "email-choices"] as const;
 
 type Topic = "fact_of_the_day" | "product_news";
 type Choices = Record<Topic, boolean>;
@@ -89,24 +90,13 @@ export function EmailChoicesSection() {
                 </div>
                 <div className="flex items-center gap-2">
                   {saving === topic && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" aria-label="Saving" />}
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={on}
+                  <Switch
+                    checked={on}
+                    onCheckedChange={(next) => { void save(topic, next); }}
                     aria-labelledby={`email-choice-${topic}-label`}
                     disabled={saving !== null}
-                    onClick={() => { void save(topic, !on); }}
                     data-testid={`email-choice-${topic}`}
-                    className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-card disabled:opacity-60 ${
-                      on ? "bg-primary border-primary" : "bg-secondary border-border"
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none block h-4 w-4 rounded-full bg-white shadow-sm transition-transform mt-0.5 ${
-                        on ? "translate-x-5" : "translate-x-0.5"
-                      }`}
-                    />
-                  </button>
+                  />
                 </div>
               </div>
             );

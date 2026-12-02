@@ -542,10 +542,8 @@ export function effectiveEmailKind(ep: Pick<EmailJobPayload, "kind" | "subject">
 /** The queue's skip outcome for mail held back from a suspended account (Queue Health reads `skipped`). */
 export const RECIPIENT_SUSPENDED_SKIP = { skipped: true, reason: "recipient_suspended" } as const;
 
-/** The queue's skip outcome for list mail held back by the recipient's choice or address (launch Phase 12). */
-function listSkip(reason: ListSkipReason) {
-  return { skipped: true, reason } as const;
-}
+/** Why a job is held back at delivery: the suspension rule's reason, or a list email's (launch Phase 12). */
+type HoldReason = typeof RECIPIENT_SUSPENDED_SKIP.reason | ListSkipReason;
 
 /** The address a job will actually send to: its frozen message's, else the payload's. */
 function recipientOf(ep: EmailJobPayload): string {
@@ -600,28 +598,26 @@ async function runEmailJob(ep: EmailJobPayload, row: ClaimedJobRow): Promise<Han
   // held-back job is skipped rather than failed or retried, and its delivery
   // history is left as it was (Astra A1). Decided again, under lock, where
   // the send is authorised.
-  const recipient = recipientOf(ep);
-  const suppressible = !SUSPENSION_PERMITTED_KINDS.has(effectiveEmailKind(ep) ?? "");
-  const heldBack = (): HandlerResult => {
-    logger.info({ id: row.id, kind: ep.kind ?? null }, "[email] recipient is suspended — skipped, not sent");
-    return { ok: true, result: RECIPIENT_SUSPENDED_SKIP };
-  };
-  if (suppressible && await recipientSuspended(defaultDb, recipient)) return heldBack();
-
+  //
   // Launch Phase 12: a list email goes only while its member's choice for the
-  // topic is on and the frozen address is still theirs. Beside the suspension
-  // rule, at the same two points, and for the same reasons: skipped here, never
-  // retried, and an admin Retry does not get round it.
-  const emailClass = emailClassOf(effectiveEmailKind(ep));
+  // topic is on and the frozen address is still theirs. The same rule's
+  // second case, at the same two points, for the same reasons: skipped here,
+  // never retried, and an admin Retry does not get round it.
+  const recipient = recipientOf(ep);
+  const kind = effectiveEmailKind(ep);
+  const suppressible = !SUSPENSION_PERMITTED_KINDS.has(kind ?? "");
+  const emailClass = emailClassOf(kind);
   const listTopic = emailClass.class === "list" ? emailClass.topic : null;
-  const listHeldBack = (reason: ListSkipReason): HandlerResult => {
-    logger.info({ id: row.id, kind: ep.kind ?? null, reason }, "[email] list email held back — skipped, not sent");
-    return { ok: true, result: listSkip(reason) };
+  const holdReason = async (executor: Parameters<typeof listDeliveryBlock>[0], lock: boolean): Promise<HoldReason | null> => {
+    if (suppressible && await recipientSuspended(executor, recipient, lock)) return RECIPIENT_SUSPENDED_SKIP.reason;
+    return listTopic ? listDeliveryBlock(executor, ep.memberId, listTopic, recipient, lock) : null;
   };
-  if (listTopic) {
-    const blocked = await listDeliveryBlock(defaultDb, ep.memberId, listTopic, recipient);
-    if (blocked) return listHeldBack(blocked);
-  }
+  const heldBack = (reason: HoldReason): HandlerResult => {
+    logger.info({ id: row.id, kind: ep.kind ?? null, reason }, "[email] held back at delivery — skipped, not sent");
+    return { ok: true, result: { skipped: true, reason } };
+  };
+  const early = await holdReason(defaultDb, false);
+  if (early) return heldBack(early);
 
   if (prior?.state === "possibly_sent") {
     // A missing or unreadable time is NaN, which counts as outside the window.
@@ -662,17 +658,12 @@ async function runEmailJob(ep: EmailJobPayload, row: ClaimedJobRow): Promise<Han
   // after the authorisation, and this one attempt goes.
   // A list email's choice and address are read FOR SHARE here too: a change
   // committed first skips the send; one waiting on the lock lands after it.
-  const withheld = await fencedTransaction(defaultDb, async (tx): Promise<"suspended" | ListSkipReason | null> => {
-    if (suppressible && await recipientSuspended(tx, recipient, true)) return "suspended";
-    if (listTopic) {
-      const blocked = await listDeliveryBlock(tx, ep.memberId, listTopic, recipient, true);
-      if (blocked) return blocked;
-    }
-    await deliveryUpdate(tx, row.id, record, true);
-    return null;
+  const withheld = await fencedTransaction(defaultDb, async (tx) => {
+    const reason = await holdReason(tx, true);
+    if (!reason) await deliveryUpdate(tx, row.id, record, true);
+    return reason;
   });
-  if (withheld === "suspended") return heldBack();
-  if (withheld) return listHeldBack(withheld);
+  if (withheld) return heldBack(withheld);
   if (prior?.state === "possibly_sent") {
     logger.info({ id: row.id, firstDispatchAt: prior.firstDispatchAt }, "[email] resending with the same no-duplicate key after an interrupted or failed attempt");
   }

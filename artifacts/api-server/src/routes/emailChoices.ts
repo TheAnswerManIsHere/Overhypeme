@@ -4,7 +4,7 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { backfillListChoices, isListTopic, readChoices, setChoice } from "../lib/emailChoices";
+import { backfillListChoices, isListTopic, readChoices, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -15,8 +15,7 @@ router.get("/users/me/email-choices", async (req: Request, res: Response) => {
   try {
     // A member an older release onboarded gets their rows before the read
     // (plan, *Cutover*), so the switches show their sign-up answer.
-    await backfillListChoices(db, req.user.id);
-    res.json({ choices: await readChoices(db, req.user.id) });
+    res.json({ choices: await readChoicesBackfilled(db, req.user.id) });
   } catch (err) {
     logger.error({ err }, "[email-choices] read failed");
     res.status(500).json({ error: "Could not load your email choices. Try again." });

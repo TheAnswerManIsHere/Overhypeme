@@ -33,8 +33,8 @@ export const emailListChoicesTable = pgTable("email_list_choices", {
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.userId, t.topic] }),
-  check("email_list_choices_topic_check", sql`${t.topic} IN ('fact_of_the_day', 'product_news')`),
-  check("email_list_choices_source_check", sql`${t.source} IN ('signup', 'profile', 'unsubscribe_link', 'mail_client_one_click', 'complaint', 'hard_bounce')`),
+  check("email_list_choices_topic_check", sql`(${t.topic})::text = ANY (ARRAY['fact_of_the_day'::text, 'product_news'::text])`),
+  check("email_list_choices_source_check", sql`(${t.source})::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text])`),
   index("idx_email_list_choices_topic_on").on(t.topic).where(sql`${t.subscribed}`),
 ]);
 
@@ -49,8 +49,8 @@ export const emailListChoiceHistoryTable = pgTable("email_list_choice_history", 
   wordingVersion: varchar("wording_version", { length: 40 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  check("email_list_choice_history_topic_check", sql`${t.topic} IN ('fact_of_the_day', 'product_news')`),
-  check("email_list_choice_history_source_check", sql`${t.source} IN ('signup', 'profile', 'unsubscribe_link', 'mail_client_one_click', 'complaint', 'hard_bounce')`),
+  check("email_list_choice_history_topic_check", sql`(${t.topic})::text = ANY (ARRAY['fact_of_the_day'::text, 'product_news'::text])`),
+  check("email_list_choice_history_source_check", sql`(${t.source})::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text])`),
   index("idx_email_list_choice_history_user").on(t.userId, t.createdAt),
   index("idx_email_list_choice_history_changed").on(t.createdAt),
 ]);
@@ -76,7 +76,7 @@ export const emailAddressTokensTable = pgTable("email_address_tokens", {
 }, (t) => [
   uniqueIndex("UQ_email_address_tokens_token").on(t.token),
   uniqueIndex("UQ_email_address_tokens_kind_address").on(t.kind, t.addressNormalized),
-  check("email_address_tokens_kind_check", sql`${t.kind} IN ('member_list', 'invite')`),
+  check("email_address_tokens_kind_check", sql`(${t.kind})::text = ANY (ARRAY['member_list'::text, 'invite'::text])`),
   check("email_address_tokens_member_shape_check", sql`(${t.kind} = 'member_list') = (${t.userId} IS NOT NULL)`),
 ]);
 

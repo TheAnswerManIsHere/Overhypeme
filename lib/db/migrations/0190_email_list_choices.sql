@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS "email_list_choices" (
   "source" varchar(32) NOT NULL,
   "changed_at" timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT "email_list_choices_user_id_topic_pk" PRIMARY KEY ("user_id", "topic"),
-  CONSTRAINT "email_list_choices_topic_check" CHECK ("topic" IN ('fact_of_the_day', 'product_news')),
-  CONSTRAINT "email_list_choices_source_check" CHECK ("source" IN ('signup', 'profile', 'unsubscribe_link', 'mail_client_one_click', 'complaint', 'hard_bounce'))
+  CONSTRAINT "email_list_choices_topic_check" CHECK (("topic")::text = ANY (ARRAY['fact_of_the_day'::text, 'product_news'::text])),
+  CONSTRAINT "email_list_choices_source_check" CHECK (("source")::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text]))
 );
 CREATE INDEX IF NOT EXISTS "idx_email_list_choices_topic_on" ON "email_list_choices" ("topic") WHERE "subscribed";
 
@@ -47,8 +47,8 @@ CREATE TABLE IF NOT EXISTS "email_list_choice_history" (
   "source" varchar(32) NOT NULL,
   "wording_version" varchar(40),
   "created_at" timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT "email_list_choice_history_topic_check" CHECK ("topic" IN ('fact_of_the_day', 'product_news')),
-  CONSTRAINT "email_list_choice_history_source_check" CHECK ("source" IN ('signup', 'profile', 'unsubscribe_link', 'mail_client_one_click', 'complaint', 'hard_bounce'))
+  CONSTRAINT "email_list_choice_history_topic_check" CHECK (("topic")::text = ANY (ARRAY['fact_of_the_day'::text, 'product_news'::text])),
+  CONSTRAINT "email_list_choice_history_source_check" CHECK (("source")::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text]))
 );
 CREATE INDEX IF NOT EXISTS "idx_email_list_choice_history_user" ON "email_list_choice_history" ("user_id", "created_at");
 CREATE INDEX IF NOT EXISTS "idx_email_list_choice_history_changed" ON "email_list_choice_history" ("created_at");
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS "email_address_tokens" (
   "address_normalized" varchar(320) NOT NULL,
   "user_id" varchar REFERENCES "users"("id") ON DELETE CASCADE,
   "created_at" timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT "email_address_tokens_kind_check" CHECK ("kind" IN ('member_list', 'invite')),
+  CONSTRAINT "email_address_tokens_kind_check" CHECK (("kind")::text = ANY (ARRAY['member_list'::text, 'invite'::text])),
   CONSTRAINT "email_address_tokens_member_shape_check" CHECK (("kind" = 'member_list') = ("user_id" IS NOT NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "UQ_email_address_tokens_token" ON "email_address_tokens" ("token");

@@ -32,24 +32,17 @@ function tokenFrom(req: Request): unknown {
 export function emailUnsubscribeRouter(): Router {
   const router = express.Router();
 
-  const perAddress = rateLimit({
+  const limiter = (limit: number, keyGenerator: (req: Request) => string) => rateLimit({
     windowMs: 60_000,
-    limit: UNSUBSCRIBE_MAX_PER_MINUTE,
+    limit,
     store: new BoundedMemoryStore(MAX_TRACKED_KEYS),
-    keyGenerator: (req) => ipKeyGenerator(ipFromRequest(req)),
+    keyGenerator,
     standardHeaders: false,
     legacyHeaders: false,
     handler: (_req, res) => { res.status(429).json({ error: "rate_limited" }); },
   });
-  const perToken = rateLimit({
-    windowMs: 60_000,
-    limit: UNSUBSCRIBE_MAX_PER_TOKEN_PER_MINUTE,
-    store: new BoundedMemoryStore(MAX_TRACKED_KEYS),
-    keyGenerator: (req) => `t:${String(tokenFrom(req) ?? "").slice(0, 64)}`,
-    standardHeaders: false,
-    legacyHeaders: false,
-    handler: (_req, res) => { res.status(429).json({ error: "rate_limited" }); },
-  });
+  const perAddress = limiter(UNSUBSCRIBE_MAX_PER_MINUTE, (req) => ipKeyGenerator(ipFromRequest(req)));
+  const perToken = limiter(UNSUBSCRIBE_MAX_PER_TOKEN_PER_MINUTE, (req) => `t:${String(tokenFrom(req) ?? "").slice(0, 64)}`);
 
   const json = express.json({ limit: "2kb" });
   // RFC 8058: the client POSTs `List-Unsubscribe=One-Click` as a form.

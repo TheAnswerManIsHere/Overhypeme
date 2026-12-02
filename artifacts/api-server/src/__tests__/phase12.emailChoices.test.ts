@@ -507,10 +507,10 @@ describe("attribution", () => {
 describe("geography", () => {
   it("the Cloudflare rule excepts the explanation page, the unsubscribe page and its endpoints", () => {
     const expr = cloudflareRedirectExpression();
-    for (const p of ["/unavailable", "/unsubscribe", "/api/email/unsubscribe"]) {
-      assert.ok(EXCEPTED_PATHS.includes(p), p);
-      assert.ok(expr.includes(`and not starts_with(http.request.uri.path, "${p}")`), p);
-    }
+    for (const p of ["/unavailable", "/unsubscribe", "/api/email/unsubscribe"]) assert.ok(EXCEPTED_PATHS.includes(p), p);
+    assert.ok(expr.includes(`and not starts_with(http.request.uri.path, "/unavailable")`));
+    assert.ok(expr.includes(`and http.request.uri.path ne "/unsubscribe"`), "the page exactly, nothing else that begins with it");
+    assert.ok(expr.includes(`and not starts_with(http.request.uri.path, "/api/email/unsubscribe")`));
   });
 
   it("the standalone page's only request is the token endpoint, and it loads nothing else", () => {

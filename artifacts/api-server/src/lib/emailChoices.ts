@@ -22,7 +22,7 @@ type Executor = typeof db | Tx;
 
 export type ListChoices = Record<EmailListTopic, boolean>;
 
-/** The one normal form an address is keyed by. */
+/** The one normal form an address is keyed by: the lower-cased form the gate and the token lookup compare with `lower(users.email)`. */
 export function normalizeAddress(address: string): string {
   return address.trim().toLowerCase();
 }
@@ -49,6 +49,8 @@ export async function backfillListChoices(executor: Executor = db, userId?: stri
         FROM users u
        CROSS JOIN (VALUES ('fact_of_the_day'), ('product_news')) AS t(topic)
        WHERE u.onboarding_completed_at IS NOT NULL ${forUser}
+         -- Members who already have the row cost one anti-join probe, not an insert attempt.
+         AND NOT EXISTS (SELECT 1 FROM email_list_choices c WHERE c.user_id = u.id AND c.topic = t.topic)
       ON CONFLICT (user_id, topic) DO NOTHING
       RETURNING user_id, topic, subscribed, changed_at
     ), history AS (
@@ -94,6 +96,20 @@ export async function readChoices(executor: Executor, userId: string): Promise<L
   const choices = Object.fromEntries(EMAIL_LIST_TOPICS.map((t) => [t, false])) as ListChoices;
   for (const r of rows) if (isListTopic(r.topic)) choices[r.topic] = r.subscribed;
   return choices;
+}
+
+/**
+ * A member's current choices, running their insert-if-absent backfill first
+ * only when a row is missing (true once per member at most), so a read never
+ * shows an "off" that is really a sign-up answer not yet copied.
+ */
+export async function readChoicesBackfilled(executor: Executor, userId: string): Promise<ListChoices> {
+  const [{ n } = { n: 0 }] = await executor
+    .select({ n: sql<number>`count(*)::int` })
+    .from(emailListChoicesTable)
+    .where(eq(emailListChoicesTable.userId, userId));
+  if (n < EMAIL_LIST_TOPICS.length) await backfillListChoices(executor, userId);
+  return readChoices(executor, userId);
 }
 
 /**
@@ -150,15 +166,18 @@ export async function issueMemberListToken(executor: Executor, userId: string, a
     .values({ token, kind: "member_list", addressNormalized, userId })
     .onConflictDoUpdate({
       target: [emailAddressTokensTable.kind, emailAddressTokensTable.addressNormalized],
-      // Kept when it is still this member's; replaced when it was someone else's.
-      set: {
-        token: sql`CASE WHEN ${emailAddressTokensTable.userId} = excluded.user_id THEN ${emailAddressTokensTable.token} ELSE excluded.token END`,
-        userId: sql`excluded.user_id`,
-        createdAt: sql`CASE WHEN ${emailAddressTokensTable.userId} = excluded.user_id THEN ${emailAddressTokensTable.createdAt} ELSE excluded.created_at END`,
-      },
+      // Replaced only when it was someone else's; this member's own row is not
+      // rewritten, so a daily batch writes nothing for members who have one.
+      set: { token: sql`excluded.token`, userId: sql`excluded.user_id`, createdAt: sql`excluded.created_at` },
+      setWhere: sql`${emailAddressTokensTable.userId} IS DISTINCT FROM excluded.user_id`,
     })
     .returning({ token: emailAddressTokensTable.token });
-  return row!.token;
+  if (row) return row.token;
+  const [kept] = await executor
+    .select({ token: emailAddressTokensTable.token })
+    .from(emailAddressTokensTable)
+    .where(and(eq(emailAddressTokensTable.kind, "member_list"), eq(emailAddressTokensTable.addressNormalized, addressNormalized)));
+  return kept!.token;
 }
 
 /** Token shape: what `newToken` makes. Anything else is not looked up. */
