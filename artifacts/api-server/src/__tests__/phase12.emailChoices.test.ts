@@ -643,21 +643,28 @@ describe("geography", () => {
   });
 });
 
-describe("Fact of the Day, increment 1", () => {
-  it("recipients are the Legendary members whose choice is on, backfilled first", async () => {
+describe("Fact of the Day recipients (increment 2: everyone whose choice is on)", () => {
+  it("are the active, onboarded members whose choice is on, whatever their tier, backfilled first", async () => {
     const { choiceOnRecipients } = await import("../jobs/factOfTheDay.js");
-    const on = await member({ method: "ticked" });
-    const off = await member({ method: "declined" });
+    const registeredOn = await member({ method: "ticked" });
+    const legendaryOn = await member({ method: "default_checked" });
+    const legendaryDeclined = await member({ method: "declined" });
     const turnedOff = await member({ method: "ticked" });
-    for (const m of [on, off, turnedOff]) {
+    const notOnboarded = await member({ method: "ticked", onboarded: false });
+    const inactive = await member({ method: "ticked" });
+    for (const m of [legendaryOn, legendaryDeclined]) {
       await db.update(usersTable).set({ membershipTier: "legendary", isActive: true, membershipValidUntil: null }).where(eq(usersTable.id, m.id));
     }
+    await db.update(usersTable).set({ isActive: false }).where(eq(usersTable.id, inactive.id));
     await backfillListChoices(db, turnedOff.id);
     await db.transaction((tx) => setChoice(tx, turnedOff.id, "fact_of_the_day", false, "profile"));
     const ids = (await db.transaction((tx) => choiceOnRecipients(tx))).map((r) => r.id).filter((id) => id.startsWith(USER_PREFIX));
-    assert.ok(ids.includes(on.id), "a consenting Legendary member, with no rows until the batch's backfill");
-    assert.ok(!ids.includes(off.id), "a Legendary member who declined stops receiving it");
-    assert.ok(!ids.includes(turnedOff.id));
+    assert.ok(ids.includes(registeredOn.id), "a consenting member who is not Legendary, with no rows until the batch's backfill");
+    assert.ok(ids.includes(legendaryOn.id), "a consenting Legendary member");
+    assert.ok(!ids.includes(legendaryDeclined.id), "a Legendary member who declined stops receiving it");
+    assert.ok(!ids.includes(turnedOff.id), "a member who turned it off");
+    assert.ok(!ids.includes(notOnboarded.id), "a member who has not finished onboarding");
+    assert.ok(!ids.includes(inactive.id), "an inactive account");
   });
 
   it("each email is bound to its member, carries the unsubscribe headers, and its footer links preferences and unsubscribe", async () => {
@@ -681,12 +688,16 @@ describe("Fact of the Day, increment 1", () => {
       assert.equal(message.headers!["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
       assert.ok(message.html.includes(`#t=${tokenRow!.token}&amp;topic=fact_of_the_day`) || message.html.includes(`#t=${tokenRow!.token}&topic=fact_of_the_day`), "the footer's unsubscribe link");
       assert.ok(message.text.includes("/profile?utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day#email"), "the preferences link, tagged");
-      assert.ok(message.text.includes(`/facts/42?utm_source=email`), "the fact link, tagged");
+      assert.ok(message.text.includes(`/facts/42?share=1&utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day`), "Send this to a friend, tagged");
+      assert.ok(message.text.includes(`/facts/42/overhype?who=someone&utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day`), "Make it about someone, tagged");
+      assert.ok(message.html.includes(`/facts/42?share=1&amp;utm_source=email`) || message.html.includes(`/facts/42?share=1&utm_source=email`), "the HTML button, tagged");
       assert.ok(!message.html.includes("Legendary member"), "no longer tells them it comes with membership");
       await db.delete(asyncJobsTable).where(eq(asyncJobsTable.id, row!.id));
     } finally {
       const { workerLaneHeartbeatsTable } = await import("@workspace/db/schema");
       const { TASK_INSTANCE_ID, taskLane } = await import("../lib/recurringTasks.js");
+      const { factOfTheDaySendsTable } = await import("@workspace/db/schema");
+      await db.delete(factOfTheDaySendsTable).where(eq(factOfTheDaySendsTable.sendDay, "2031-01-01"));
       await db.delete(workerLaneHeartbeatsTable).where(and(
         eq(workerLaneHeartbeatsTable.instanceId, TASK_INSTANCE_ID),
         eq(workerLaneHeartbeatsTable.lane, taskLane("fact_of_the_day")),

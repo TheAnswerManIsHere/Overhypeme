@@ -185,7 +185,7 @@ export default function Pricing() {
         {/* ── Hero ─────────────────────────────────────────────────────── */}
         <header data-testid="pricing-hero">
           <h1 className="font-display text-[36px] uppercase leading-[0.95] tracking-tight md:text-[64px]">
-            Overhype <span className="text-primary">your friends.</span>
+            Keep <span className="text-primary">Overhyping.</span>
           </h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-snug text-muted-foreground md:text-base">
             An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. One credit makes one Overhype,{" "}
@@ -297,7 +297,6 @@ export default function Pricing() {
             "No Overhype.me watermark on your memes (“Made with AI” always stays)",
             "Private memes, only you can see them",
             "No CAPTCHAs when you comment",
-            "The Fact of the Day email",
           ]} />
         </section>
 

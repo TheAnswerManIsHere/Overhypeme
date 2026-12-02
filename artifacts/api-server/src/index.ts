@@ -506,7 +506,7 @@ function scheduleMediaBackup() {
   });
 }
 
-// Daily at 09:00 UTC, and a few minutes after a start: Fact of the Day.
+// Daily at 08:00 America/New_York, and a few minutes after a start: Fact of the Day.
 // runDailyFactOfTheDay queues the day's emails and writes the day's mark in one
 // transaction, so the scheduler's retry after a failure, its catch-up after a
 // start and the jobs route never email anyone twice (Issue #1092).

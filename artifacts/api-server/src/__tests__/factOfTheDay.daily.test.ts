@@ -8,11 +8,12 @@
 import { describe, it, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { db, pool } from "@workspace/db";
-import { asyncJobsTable, usersTable, workerLaneHeartbeatsTable } from "@workspace/db/schema";
+import { asyncJobsTable, factOfTheDaySendsTable, usersTable, workerLaneHeartbeatsTable } from "@workspace/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   currentSendMark,
   msUntilNextSend,
+  sendDayOf,
   factOfTheDayStep,
   runDailyFactOfTheDay,
   type DailySendDeps,
@@ -25,7 +26,10 @@ import { runStepsOnce } from "../lib/taskScheduler.js";
 
 const DOMAIN = "fotd-daily.example.test";
 const recipients = ["a", "b", "c"].map((n) => ({ id: `fotd-${n}`, email: `${n}@${DOMAIN}`, displayName: null, pronouns: null }));
-const NOW = new Date("2026-11-20T09:00:05Z");
+// 08:00:05 in New York (EST) on 2026-11-20.
+const NOW = new Date("2026-11-20T13:00:05Z");
+// Every New York send day these tests write a send record for; each test starts without them.
+const TEST_DAYS = ["2026-03-07", "2026-03-08", "2026-10-31", "2026-11-01", "2026-11-19", "2026-11-20"];
 
 function deps(over: Partial<DailySendDeps> = {}): DailySendDeps {
   return {
@@ -44,6 +48,7 @@ async function queued(): Promise<number> {
 }
 
 async function clean(): Promise<void> {
+  await db.delete(factOfTheDaySendsTable).where(inArray(factOfTheDaySendsTable.sendDay, TEST_DAYS));
   await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, "email"), sql`${asyncJobsTable.payload}->>'to' LIKE ${"%@" + DOMAIN}`));
   await db.delete(workerLaneHeartbeatsTable).where(and(
     eq(workerLaneHeartbeatsTable.instanceId, TASK_INSTANCE_ID),
@@ -70,6 +75,14 @@ describe("Fact of the Day, once per send period", () => {
     assert.equal((await lastTaskCompletion("fact_of_the_day"))?.toISOString(), NOW.toISOString());
     assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-20T15:00:00Z") }))).outcome, "already-sent");
     assert.equal(await queued(), 3);
+    const [record] = await db.select().from(factOfTheDaySendsTable).where(eq(factOfTheDaySendsTable.sendDay, "2026-11-20"));
+    assert.equal(record?.queued, 3, "the day's send record, in the same commit");
+  });
+
+  it("a send record for the New York day refuses a second batch even without the mark", async () => {
+    await db.insert(factOfTheDaySendsTable).values({ sendDay: "2026-11-20", factId: null, queued: 1, skipped: 0 });
+    assert.equal((await runDailyFactOfTheDay(deps())).outcome, "already-sent");
+    assert.equal(await queued(), 0);
   });
 
   it("a mark that fails to write leaves nothing queued, and the next call queues the full batch once", async () => {
@@ -125,19 +138,49 @@ describe("Fact of the Day, once per send period", () => {
     assert.equal(await queued(), 3);
   });
 
-  it("a start after 09:00 with no send recorded for today catches up; before 09:00 it waits", async () => {
-    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-19T09:00:04Z") }))).outcome, "sent");
+  it("a start after 08:00 New York with no send recorded for today catches up; before 08:00 it waits", async () => {
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-19T13:00:04Z") }))).outcome, "sent");
     await clean();
-    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-19T09:00:04Z") }))).outcome, "sent");
-    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-20T08:00:00Z") }))).outcome, "already-sent");
-    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-20T09:20:00Z") }))).outcome, "sent");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-19T13:00:04Z") }))).outcome, "sent");
+    // 07:59 in New York the next day: still the 19th's period.
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-20T12:59:00Z") }))).outcome, "already-sent");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-20T13:20:00Z") }))).outcome, "sent");
   });
 
-  it("the send period starts at the most recent 09:00 UTC, and the next is at most a day away", () => {
-    assert.equal(currentSendMark(new Date("2026-11-20T08:59:59Z")).toISOString(), "2026-11-19T09:00:00.000Z");
-    assert.equal(currentSendMark(new Date("2026-11-20T09:00:00Z")).toISOString(), "2026-11-20T09:00:00.000Z");
-    assert.equal(msUntilNextSend(new Date("2026-11-20T08:59:00Z")), 60_000);
-    assert.equal(msUntilNextSend(new Date("2026-11-20T09:00:00Z")), 24 * 60 * 60 * 1000);
+  it("each New York day sends exactly once across both daylight-saving changes", async () => {
+    // Spring forward, Sunday 2026-03-08: the period from Saturday's 08:00 EST is 23 hours.
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-03-07T13:00:05Z") }))).outcome, "sent");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-03-08T11:59:00Z") }))).outcome, "already-sent", "07:59 EDT is still Saturday's period");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-03-08T12:00:05Z") }))).outcome, "sent", "08:00 EDT is Sunday's");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-03-08T20:00:00Z") }))).outcome, "already-sent");
+    // Fall back, Sunday 2026-11-01: the period from Saturday's 08:00 EDT is 25 hours.
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-10-31T12:00:05Z") }))).outcome, "sent");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-01T12:30:00Z") }))).outcome, "already-sent", "07:30 EST is still Saturday's period");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-01T13:00:05Z") }))).outcome, "sent", "08:00 EST is Sunday's");
+    assert.equal((await runDailyFactOfTheDay(deps({ now: new Date("2026-11-02T03:00:00Z") }))).outcome, "already-sent");
+    const days = (await db.select({ d: factOfTheDaySendsTable.sendDay }).from(factOfTheDaySendsTable)
+      .where(inArray(factOfTheDaySendsTable.sendDay, TEST_DAYS))).map((r) => r.d).sort();
+    assert.deepEqual(days, ["2026-03-07", "2026-03-08", "2026-10-31", "2026-11-01"]);
+  });
+
+  it("the send period starts at the most recent 08:00 in New York, winter and summer, and the next is one New York day away", () => {
+    // Winter (EST, UTC-5).
+    assert.equal(currentSendMark(new Date("2026-11-20T12:59:59Z")).toISOString(), "2026-11-19T13:00:00.000Z");
+    assert.equal(currentSendMark(new Date("2026-11-20T13:00:00Z")).toISOString(), "2026-11-20T13:00:00.000Z");
+    assert.equal(msUntilNextSend(new Date("2026-11-20T12:59:00Z")), 60_000);
+    assert.equal(msUntilNextSend(new Date("2026-11-20T13:00:00Z")), 24 * 60 * 60 * 1000);
+    // Summer (EDT, UTC-4).
+    assert.equal(currentSendMark(new Date("2026-07-04T12:00:00Z")).toISOString(), "2026-07-04T12:00:00.000Z");
+    assert.equal(currentSendMark(new Date("2026-07-04T11:59:59Z")).toISOString(), "2026-07-03T12:00:00.000Z");
+    // Late evening in New York is already the next UTC day: still that New York day's period.
+    assert.equal(currentSendMark(new Date("2026-07-05T03:30:00Z")).toISOString(), "2026-07-04T12:00:00.000Z");
+    assert.equal(sendDayOf(currentSendMark(new Date("2026-07-05T03:30:00Z"))), "2026-07-04");
+    // The two daylight-saving days: 23 and 25 hours to the next send.
+    assert.equal(msUntilNextSend(new Date("2026-03-07T13:00:00Z")), 23 * 60 * 60 * 1000);
+    assert.equal(msUntilNextSend(new Date("2026-10-31T12:00:00Z")), 25 * 60 * 60 * 1000);
+    // Month and year ends roll over.
+    assert.equal(msUntilNextSend(new Date("2026-12-31T13:00:00Z")), 24 * 60 * 60 * 1000);
+    assert.equal(sendDayOf(currentSendMark(new Date("2027-01-01T05:00:00Z"))), "2026-12-31");
   });
 
   it("queues the batch at background priority, so account mail queued after it is claimed first", async () => {

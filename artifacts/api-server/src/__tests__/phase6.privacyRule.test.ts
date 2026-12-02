@@ -136,7 +136,11 @@ before(async () => {
   ids.owner = await user("Owner Name");
   ids.admin = await user("Admin", true);
   leaver = await user("Leaving Owner");
-  await db.insert(accountDeletionRequestsTable).values({ userId: leaver, purgeAfter: new Date(Date.now() + 14 * 86_400_000), requestedBy: "self" } as never);
+  // requestedAt is written from the clock, as acceptAccountDeletion writes it.
+  // Left to the column default (microseconds), it never equals the engine's
+  // millisecond read-back, and a maintenance run in the same process would
+  // try to advance it forever (Issue #1475).
+  await db.insert(accountDeletionRequestsTable).values({ userId: leaver, requestedAt: new Date(), purgeAfter: new Date(Date.now() + 14 * 86_400_000), requestedBy: "self" } as never);
 });
 
 after(async () => {

@@ -32,7 +32,6 @@ const sampleResetUrl =
   "https://overhype.me/reset-password?token=abc123xyz456def789ghi012jkl345mno678pqr";
 const sampleFactUrl = "https://overhype.me/facts/1234";
 const sampleShareUrl = "https://overhype.me/?share=abc123";
-const sampleManageUrl = "https://overhype.me/profile#membership";
 
 const sections: Section[] = [
   section(
@@ -78,11 +77,11 @@ const sections: Section[] = [
   section(
     "06",
     "⚡ Your Daily Overhype.me Fact",
-    "noreply@overhype.me → legendary member",
+    "noreply@overhype.me → member with Fact of the Day on",
     buildFactOfTheDayEmail(
       "David doesn't read books. He stares them down until he gets the information he wants.",
       1234,
-      sampleManageUrl,
+      { preferencesUrl: "https://overhype.me/profile#email", unsubscribeUrl: "https://overhype.me/unsubscribe#t=SAMPLE&topic=fact_of_the_day" },
     ),
   ),
   section(

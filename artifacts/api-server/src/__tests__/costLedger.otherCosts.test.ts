@@ -199,11 +199,26 @@ describe("the ledger fold", () => {
     assert.equal(r.vendors.find((x) => x.id === "github")!.sharePercent, 50);
   });
 
+  it("keeps Claude and ChatGPT as two line items, each with its own share (UAT of PR #1463)", () => {
+    const r = fold({
+      vendors: [v("claude"), v("chatgpt")],
+      entries: [
+        entry({ vendor: "claude", entryType: "recurring", amountUsd: 30, startDay: "2001-11-01" }),
+        entry({ vendor: "chatgpt", entryType: "recurring", amountUsd: 30, startDay: "2001-11-01" }),
+      ],
+      shares: [{ vendor: "claude", fromDay: "2001-11-01", percent: 50 }, { vendor: "chatgpt", fromDay: "2001-11-01", percent: 20 }],
+    });
+    near(r.vendors[0]!.byCategory.building, 15);
+    near(r.vendors[1]!.byCategory.building, 6);
+    assert.equal(v("chatgpt").name, "ChatGPT (with Codex)");
+    assert.equal(VENDORS.some((x) => x.id === "agent_tools"), false);
+  });
+
   it("totals every category across vendors, and per day", () => {
     const ai = new Map(NOV.map((d) => [`openai|${d}`, { usd: 2, billed: false }]));
-    const r = fold({ vendors: [v("openai"), v("agent_tools")], ai,
-      entries: [entry({ vendor: "agent_tools", entryType: "recurring", amountUsd: 300, startDay: "2001-11-01" })],
-      shares: [{ vendor: "agent_tools", fromDay: "2001-11-01", percent: 50 }] as LedgerShare[] });
+    const r = fold({ vendors: [v("openai"), v("claude")], ai,
+      entries: [entry({ vendor: "claude", entryType: "recurring", amountUsd: 300, startDay: "2001-11-01" })],
+      shares: [{ vendor: "claude", fromDay: "2001-11-01", percent: 50 }] as LedgerShare[] });
     near(r.byCategory.running_variable, 60);
     near(r.byCategory.building, 150);
     near(r.totalUsd, 210);

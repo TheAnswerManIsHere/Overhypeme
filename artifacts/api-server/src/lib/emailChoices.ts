@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   asyncJobsTable,
@@ -356,18 +356,4 @@ export async function prepareListMailAtStart(): Promise<void> {
   } catch (err) {
     logger.error({ err }, "[email] list-mail cutover failed; the delivery gate still holds back unbound list mail");
   }
-}
-
-/** Which of `userIds` have `topic` on. */
-export async function membersWithChoiceOn(executor: Executor, topic: EmailListTopic, userIds: string[]): Promise<Set<string>> {
-  if (userIds.length === 0) return new Set();
-  const rows = await executor
-    .select({ userId: emailListChoicesTable.userId })
-    .from(emailListChoicesTable)
-    .where(and(
-      eq(emailListChoicesTable.topic, topic),
-      eq(emailListChoicesTable.subscribed, true),
-      inArray(emailListChoicesTable.userId, userIds),
-    ));
-  return new Set(rows.map((r) => r.userId));
 }

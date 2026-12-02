@@ -851,7 +851,7 @@ export default function Profile() {
               ) : checkoutConfirmed ? (
                 <>
                   <Star className="w-5 h-5 text-primary shrink-0" />
-                  <p className="font-bold text-foreground">You're now Legendary! Your membership is active. Daily facts incoming.</p>
+                  <p className="font-bold text-foreground">You're now Legendary! Your membership is active.</p>
                 </>
               ) : checkoutUnverifiedReason ? (
                 <>
