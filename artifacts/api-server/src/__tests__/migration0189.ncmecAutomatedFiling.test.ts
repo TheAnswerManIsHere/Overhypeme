@@ -24,7 +24,11 @@ import { pool } from "@workspace/db";
 import type { PoolClient } from "pg";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const M0189 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0189_ncmec_automated_filing.sql"), "utf8");
+// Without its audit-vocabulary block: a later migration (0191) widened the
+// vocabulary, so rebuilding 0189's narrower CHECK fails on any audit row a
+// later release wrote. That block's own lockstep is migrations.0097.test.ts's.
+const M0189 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0189_ncmec_automated_filing.sql"), "utf8")
+  .replace(/-- >>> ncmec-0189 action check block \(start\)[\s\S]*?-- <<< ncmec-0189 action check block \(end\)/, "");
 
 /** Back to the pre-0189 shape, inside the caller's transaction. */
 async function pre0189(client: PoolClient): Promise<void> {

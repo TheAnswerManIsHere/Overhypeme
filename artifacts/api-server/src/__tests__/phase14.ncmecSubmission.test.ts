@@ -8,12 +8,13 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { db } from "@workspace/db";
 import {
+  adminConfigTable,
   asyncJobsTable,
   ncmecReportsTable,
   ncmecSafetyAuditLogTable,
   quarantinedMemesTable,
 } from "@workspace/db/schema";
-import { and, asc, eq, like, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 
 import { NcmecClient } from "../lib/moderation/ncmecClient.js";
 import {
@@ -26,7 +27,7 @@ import {
   reconcileSubmissions,
   submitCase,
 } from "../lib/moderation/ncmecSubmission.js";
-import { _setSubmissionConfigForTests, runInSubmissionTestContext, submitDedupeKey } from "../lib/moderation/ncmecJobs.js";
+import { _setSubmissionConfigForTests, readSubmissionConfig, runInSubmissionTestContext, submitDedupeKey } from "../lib/moderation/ncmecJobs.js";
 import { classifyWaitingState } from "../lib/moderation/ncmecWorker.js";
 import {
   purgeChildSafetyEvidence,
@@ -38,6 +39,19 @@ import {
 } from "../lib/moderation/safetyCases.js";
 import { countClaimableJobs, getRetryConfig, registerJobHandler } from "../lib/asyncJobs.js";
 import { EMAIL_RECOVERY_PROTOCOL, registerEmailHandler } from "../lib/email.js";
+import {
+  acknowledgeTestFiling,
+  caseAutomation,
+  filingPanel,
+  resolveHeldReport,
+  resolveHeldReportByPortal,
+  resolveTestAttempt,
+  markNotReportable,
+  reopenCase,
+  retryCase,
+  sendToTest,
+  setFilingSwitches,
+} from "../lib/moderation/safetyFiling.js";
 
 const EVIDENCE_PREFIX = "/objects/restricted/quarantine/test-7b/";
 const ACTOR = { userId: "t-p14-7b-actor", label: "ncmec-7b-test-admin@test.local" };
@@ -623,3 +637,346 @@ describe("the retry budget (G4)", () => {
   });
 });
 
+
+// ─── 7b.2: the Safety screen's actions ──────────────────────────────────────
+
+const rowOf = async (id: number) => (await db.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, id)))[0]!;
+const liveJobsOf = (id: number) => db.select().from(asyncJobsTable).where(and(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)), sql`${asyncJobsTable.status} IN ('pending','recovering','processing')`));
+
+describe("each case's filing state in words (7b.2)", () => {
+  it("names failed, queued, retrying, held and manual handling", async () => {
+    fakeIspws();
+    const failed = await newCase({ submissionStatus: "failed", failedAt: new Date(), lastError: "refused" });
+    const queued = await newCase();
+    await enqueueSubmission(queued, "production");
+    const retrying = await newCase({ lastError: "1000", lastAttemptFailedAt: new Date() });
+    await enqueueSubmission(retrying, "production");
+    const held = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777500" });
+    const manual = await newCase({ manualHandlingSince: new Date() });
+    const map = await caseAutomation(await Promise.all([failed, queued, retrying, held, manual].map(rowOf)));
+    assert.equal(map.get(failed)!.state, "failed");
+    assert.equal(map.get(queued)!.state, "in_flight");
+    assert.equal(map.get(queued)!.liveJob, "queued");
+    assert.equal(map.get(retrying)!.retrying, true);
+    assert.equal(map.get(held)!.heldReportId, "777500");
+    assert.equal(map.get(manual)!.state, "manual_handling");
+  });
+
+  it("shows a case a job holds as being sent, never as waiting on a person (round 1)", async () => {
+    fakeIspws();
+    // A production attempt past /submit (id persisted), and one waiting out a retry with that id.
+    const sending = await newCase({ submissionStatus: "in_progress", reportId: "777510" });
+    await enqueueSubmission(sending, "production");
+    const backingOff = await newCase({ submissionStatus: "in_progress", reportId: "777511", lastError: "1000", lastAttemptFailedAt: new Date() });
+    await enqueueSubmission(backingOff, "production");
+    // A test send waiting on /submit.
+    const testing = await newCase({ testSubmissionStartedAt: new Date() });
+    await enqueueSubmission(testing, "test", undefined, { attemptId: randomUUID(), actorUserId: ACTOR.userId, actorLabel: ACTOR.label });
+    // The same test send once its job has stopped.
+    const stopped = await newCase({ testSubmissionStartedAt: new Date() });
+    const map = await caseAutomation(await Promise.all([sending, backingOff, testing, stopped].map(rowOf)), { submissionEnabled: false, environment: "test" });
+    for (const id of [sending, backingOff]) {
+      assert.equal(map.get(id)!.state, "in_flight");
+      assert.equal(map.get(id)!.heldReportId, null, "no settlement offered while its own attempt may finish it");
+      assert.equal(map.get(id)!.liveJobMode, "production");
+    }
+    assert.equal(map.get(backingOff)!.retrying, true);
+    assert.equal(map.get(testing)!.state, "in_flight");
+    assert.equal(map.get(testing)!.liveJobMode, "test");
+    assert.equal(map.get(testing)!.test.uncertain, false);
+    assert.equal(map.get(stopped)!.state, "test_attempt_uncertain");
+    assert.equal(map.get(stopped)!.test.uncertain, true);
+  });
+});
+
+describe("a test send's outcome is on the screen, never in the production fields (round 2)", () => {
+  it("names a completed, failed, refused, not-sent and purged send, and a newer send supersedes an older failure", async () => {
+    const job = (id: number, status: "done" | "failed", extra: Partial<typeof asyncJobsTable.$inferInsert> = {}) =>
+      db.insert(asyncJobsTable).values({ queue: "ncmec_submit", payload: { caseId: id, mode: "test" }, dedupeKey: submitDedupeKey(id), status, maxAttempts: 1, nextAttemptAt: new Date(), ...extra });
+    const started = new Date(Date.now() - 60_000);
+    const afterNumber = await newCase({ testSubmissionStartedAt: started, testReportId: "T-801" });
+    await job(afterNumber, "failed", { lastError: "4100 the upload was refused" });
+    const beforeNumber = await newCase({ testSubmissionStartedAt: started });
+    await job(beforeNumber, "failed", { lastError: "4100 Validation failed" });
+    const notSent = await newCase();
+    await job(notSent, "done", { result: { skipped: "the reporting contact is not configured" } });
+    const completed = await newCase({ testSubmissionStartedAt: started, testReportId: "T-802", testSubmittedAt: new Date() });
+    await job(completed, "failed", { lastError: "an older failure" });
+    await job(completed, "done", { result: { ncmecReportId: "T-802" } });
+    const purged = await newCase({ testSubmissionStartedAt: started, testReportId: "T-803" });
+    try {
+      const ids = [afterNumber, beforeNumber, notSent, completed, purged];
+      const map = await caseAutomation(await Promise.all(ids.map(rowOf)), { submissionEnabled: false, environment: "test" });
+      assert.deepEqual(pick(map.get(afterNumber)!.test.lastSend), { outcome: "failed", reason: "4100 the upload was refused" });
+      assert.deepEqual(pick(map.get(beforeNumber)!.test.lastSend), { outcome: "failed", reason: "4100 Validation failed" });
+      assert.equal(map.get(beforeNumber)!.test.uncertain, true, "still asks for the portal check, now with NCMEC's reason beside it");
+      assert.deepEqual(pick(map.get(notSent)!.test.lastSend), { outcome: "not_sent", reason: "the reporting contact is not configured" });
+      assert.deepEqual(pick(map.get(completed)!.test.lastSend), { outcome: "completed", reason: null });
+      assert.deepEqual(pick(map.get(purged)!.test.lastSend), { outcome: "not_completed", reason: null });
+      for (const id of ids) {
+        const row = await getCase(id);
+        assert.equal(row.submissionStatus, "pending");
+        assert.equal(row.lastError, null);
+        assert.equal(row.attemptCount, 0);
+        assert.equal(row.evidenceRetentionUntil, null);
+      }
+    } finally {
+      for (const id of [afterNumber, beforeNumber, notSent, completed]) await db.delete(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
+    }
+  });
+
+  it("a test send NCMEC refuses leaves its reason on the job, and the case's production fields untouched", async () => {
+    fakeIspws({ submit: () => resp(4100) });
+    const id = await newCase();
+    const result = await ncmecSubmitHandler.run({ caseId: id, mode: "test" }, { attempts: 0, maxAttempts: 1 } as never);
+    assert.equal(result.ok, false);
+    assert.match(String((result as { error?: unknown }).error ?? ""), /4100|refused|Validation/i);
+    const row = await getCase(id);
+    assert.equal(row.lastError, null);
+    assert.equal(row.attemptCount, 0);
+  });
+});
+
+function pick(t: { outcome: string; reason: string | null } | null) {
+  return t ? { outcome: t.outcome, reason: t.reason } : null;
+}
+
+describe("the switches are read as one decision (round 1)", () => {
+  it("reads both rows from one snapshot: a reader during a switch write sees the old pair, after it the new", async () => {
+    _setSubmissionConfigForTests(); // the database's switches
+    const keys = ["ncmec_submission_enabled", "ncmec_ispws_environment"];
+    const saved = await db.select().from(adminConfigTable).where(inArray(adminConfigTable.key, keys));
+    // A test database may lack a row (a missing row reads as off / test); make both exist.
+    for (const key of keys) {
+      await db.insert(adminConfigTable).values({ key, value: key === keys[0] ? "false" : "test", label: key, dataType: "string" }).onConflictDoNothing();
+    }
+    let release: () => void = () => {};
+    let writer: Promise<unknown> = Promise.resolve();
+    const set = (enabled: string, env: string) => db.transaction(async (tx) => {
+      await tx.update(adminConfigTable).set({ value: enabled }).where(eq(adminConfigTable.key, keys[0]!));
+      await tx.update(adminConfigTable).set({ value: env }).where(eq(adminConfigTable.key, keys[1]!));
+    });
+    try {
+      await set("false", "production");
+      const held = new Promise<void>((r) => { release = r; });
+      let written!: () => void;
+      const wrote = new Promise<void>((r) => { written = r; });
+      writer = db.transaction(async (tx) => {
+        await tx.update(adminConfigTable).set({ value: "true" }).where(eq(adminConfigTable.key, keys[0]!));
+        await tx.update(adminConfigTable).set({ value: "test" }).where(eq(adminConfigTable.key, keys[1]!));
+        written();
+        await held;
+      });
+      await wrote;
+      assert.deepEqual(await readSubmissionConfig(), { submissionEnabled: false, environment: "production" });
+      release();
+      await writer;
+      assert.deepEqual(await readSubmissionConfig(), { submissionEnabled: true, environment: "test" });
+    } finally {
+      release();
+      await writer.catch(() => {});
+      await db.delete(adminConfigTable).where(inArray(adminConfigTable.key, keys.filter((k) => !saved.some((r) => r.key === k))));
+      for (const r of saved) await db.update(adminConfigTable).set({ value: r.value }).where(eq(adminConfigTable.key, r.key));
+    }
+  });
+});
+
+describe("retry (7b.2)", () => {
+  it("sends a failed case again with a fresh job and a reset budget, audited, and the reconciler leaves it alone", async () => {
+    fakeIspws({}, DEV);
+    const id = await newCase({ submissionStatus: "failed", failedAt: new Date(), lastError: "refused", attemptCount: 8, alertNotifiedAt: new Date() });
+    await db.insert(asyncJobsTable).values({ queue: "ncmec_submit", payload: { caseId: id, mode: "production" }, dedupeKey: submitDedupeKey(id), status: "failed", maxAttempts: 8, nextAttemptAt: new Date() });
+    const out = await retryCase(id, "NCMEC's outage is over now", ACTOR);
+    assert.equal(out.enqueued, true);
+    const row = await getCase(id);
+    assert.equal(row.submissionStatus, "pending");
+    assert.equal(row.attemptCount, 0);
+    assert.equal(row.alertNotifiedAt, null);
+    assert.ok((await auditOf(id)).some((a) => a.action === "retry"));
+    await reconcileSubmissions();
+    assert.equal((await getCase(id)).submissionStatus, "pending", "the old failed job does not fail it again");
+    await assert.rejects(retryCase(id, "pressed it twice by mistake", ACTOR), /queued or being sent/, "a live job: nothing new, nothing reset");
+  });
+
+  it("is refused for a case NCMEC may already hold, and in manual handling", async () => {
+    const held = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777501" });
+    await assert.rejects(retryCase(held, "send it once more please", ACTOR), /may already be filed/);
+    const manual = await newCase({ submissionStatus: "failed", failedAt: new Date(), manualHandlingSince: new Date() });
+    await assert.rejects(retryCase(manual, "send it once more please", ACTOR), /manual handling/);
+  });
+});
+
+describe("send to NCMEC's test system (7b.2; July G8)", () => {
+  it("queues a test send with two audit rows sharing an attempt, and never files the case", async () => {
+    _setSubmissionConfigForTests(OFF);
+    fakeIspws();
+    const id = await newCase();
+    const out = await sendToTest(id, "checking the whole sequence", ACTOR);
+    assert.equal(out.enqueued, true);
+    const [job] = await liveJobsOf(id);
+    assert.equal((job!.payload as { mode: string }).mode, "test");
+    await ncmecSubmitHandler.run(job!.payload, { attempts: 0, maxAttempts: 1 } as never);
+    const rows = (await auditOf(id)).filter((a) => a.action.startsWith("send_to_test"));
+    assert.deepEqual(rows.map((a) => a.action), ["send_to_test_started", "send_to_test_completed"]);
+    assert.equal(rows[0]!.attemptId, rows[1]!.attemptId);
+    const row = await getCase(id);
+    assert.ok(row.testReportId && row.testSubmittedAt);
+    assert.equal(row.submissionStatus, "pending");
+  });
+
+  it("is refused while the environment is production", async () => {
+    _setSubmissionConfigForTests(ON);
+    const id = await newCase();
+    await assert.rejects(sendToTest(id, "checking the whole sequence", ACTOR), /production/);
+  });
+});
+
+describe("settling a report NCMEC may already hold (7b.2; July G6, G7)", () => {
+  it("records it filed when NCMEC says it is finished, from the confirmation", async () => {
+    fakeIspws({ retract: () => resp(5102) });
+    const id = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777600" });
+    assert.deepEqual(await resolveHeldReport(id, "777600", "settling the unfinished attempt", ACTOR), { outcome: "already_filed" });
+    const row = await getCase(id);
+    assert.equal(row.submissionStatus, "submitted");
+    assert.equal(row.filingTimeBasis, "confirmed");
+    assert.ok((await auditOf(id)).some((a) => a.action === "resolve_automated_id"));
+  });
+
+  it("clears it when NCMEC says nothing is filed under it, and the case can then be filed by hand", async () => {
+    fakeIspws({ retract: () => resp(5001) });
+    const id = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777601" });
+    assert.deepEqual(await resolveHeldReport(id, "777601", "settling the unfinished attempt", ACTOR), { outcome: "cleared" });
+    assert.equal((await getCase(id)).reportId, null);
+    _setSubmissionConfigForTests(OFF);
+    await recordFiling(id, { ncmecReportId: "555700", ncmecReportIdConfirm: "555700" }, ACTOR);
+  });
+
+  it("refuses an id the case no longer holds, and while a job holds the case", async () => {
+    fakeIspws();
+    const id = await newCase({ submissionStatus: "in_progress", reportId: "777602" });
+    await assert.rejects(resolveHeldReport(id, "999999", "settling the unfinished attempt", ACTOR), /changed since you looked/);
+    await enqueueSubmission(id, "production");
+    await assert.rejects(resolveHeldReport(id, "777602", "settling the unfinished attempt", ACTOR), /filing job holds/);
+  });
+
+  it("records what NCMEC's portal shows when its service cannot answer", async () => {
+    const filed = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777603" });
+    await resolveHeldReportByPortal(filed, "777603", "already_filed", "the portal lists it as finished", ACTOR);
+    assert.equal((await getCase(filed)).submissionStatus, "submitted");
+    const notFiled = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777604" });
+    await resolveHeldReportByPortal(notFiled, "777604", "not_filed", "the portal does not list it", ACTOR);
+    assert.equal((await getCase(notFiled)).reportId, null);
+  });
+
+  it("settles a test send that did not report back", async () => {
+    const startedAt = new Date();
+    const found = await newCase({ testSubmissionStartedAt: startedAt });
+    await resolveTestAttempt(found, "found", "T-123", startedAt.toISOString(), "the test portal lists it", ACTOR);
+    assert.equal((await getCase(found)).testReportId, "T-123");
+    assert.equal((await getCase(found)).testSubmittedAt, null, "a recovered number is not a completed test filing (round 3)");
+    const missing = await newCase({ testSubmissionStartedAt: startedAt });
+    await resolveTestAttempt(missing, "not_found", undefined, startedAt.toISOString(), "the test portal does not list it", ACTOR);
+    assert.equal((await getCase(missing)).testSubmissionStartedAt, null);
+    await assert.rejects(resolveTestAttempt(missing, "not_found", undefined, startedAt.toISOString(), "the test portal does not list it", ACTOR), /no unsettled test send/);
+  });
+
+  it("refuses to settle a test send while its job runs, or one other than the operator saw (round 1; G6)", async () => {
+    const startedAt = new Date();
+    const running = await newCase({ testSubmissionStartedAt: startedAt });
+    await enqueueSubmission(running, "test", undefined, { attemptId: randomUUID(), actorUserId: ACTOR.userId, actorLabel: ACTOR.label });
+    await assert.rejects(resolveTestAttempt(running, "found", "T-124", startedAt.toISOString(), "the test portal lists it", ACTOR), /filing job holds/);
+    const row = await getCase(running);
+    assert.equal(row.testReportId, null, "the running attempt's fields untouched");
+    const stale = await newCase({ testSubmissionStartedAt: startedAt });
+    await assert.rejects(resolveTestAttempt(stale, "not_found", undefined, new Date(startedAt.getTime() - 60_000).toISOString(), "the test portal does not list it", ACTOR), /different test send/);
+    assert.ok((await getCase(stale)).testSubmissionStartedAt, "nothing changed");
+  });
+
+  it("records a filing from the portal with its determination, or not at all (round 1)", async () => {
+    const id = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777605" });
+    // A reason the database cannot store fails the determination's own audit row.
+    await assert.rejects(resolveHeldReportByPortal(id, "777605", "already_filed", "the portal lists it\u0000 as finished", ACTOR));
+    const row = await getCase(id);
+    assert.equal(row.submissionStatus, "failed", "no partial finalisation");
+    assert.equal(row.reportId, "777605", "still held, so it can be settled again");
+    await resolveHeldReportByPortal(id, "777605", "already_filed", "the portal lists it as finished", ACTOR);
+    assert.equal((await getCase(id)).submissionStatus, "submitted");
+    const actions = (await auditOf(id)).map((a) => a.action);
+    assert.ok(actions.includes("submission_finished") && actions.includes("resolve_automated_id"));
+  });
+});
+
+describe("not reportable, and back (round 3; A8)", () => {
+  it("closes a waiting, failed or manually handled case with an audited reason, and reopening lands it in manual handling", async () => {
+    const waiting = await newCase();
+    const failed = await newCase({ submissionStatus: "failed", failedAt: new Date() });
+    const manual = await newCase({ manualHandlingSince: new Date() });
+    for (const id of [waiting, failed, manual]) {
+      await markNotReportable(id, "a test upload from the dev account, not a real case", ACTOR);
+      const row = await getCase(id);
+      assert.equal(row.submissionStatus, "not_reportable");
+      assert.equal(row.manualHandlingSince, null);
+      assert.equal(row.evidenceDeletedAt, null, "evidence untouched");
+      assert.ok((await auditOf(id)).some((a) => a.action === "mark_not_reportable" && a.reason?.startsWith("a test upload")));
+    }
+    // Excluded from the reconciler and the re-alert, like any not-reportable case.
+    assert.equal((await caseAutomation([await rowOf(waiting)], { submissionEnabled: true, environment: "production" })).get(waiting)!.state, "not_reportable");
+    await reopenCase(waiting, "marked by mistake, it is a real case", ACTOR);
+    const back = await getCase(waiting);
+    assert.equal(back.submissionStatus, "pending");
+    assert.ok(back.manualHandlingSince, "a mistaken reopen cannot file by itself");
+    assert.ok((await auditOf(waiting)).some((a) => a.action === "reopen"));
+    await assert.rejects(reopenCase(waiting, "reopening again for no reason", ACTOR), /Only a case recorded as not reportable/);
+  });
+
+  it("is refused on a filed case and while automation could still change it", async () => {
+    fakeIspws();
+    _setSubmissionConfigForTests(OFF);
+    const filed = await newCase();
+    await recordFiling(filed, { ncmecReportId: "555900", ncmecReportIdConfirm: "555900" }, ACTOR);
+    await assert.rejects(markNotReportable(filed, "not a real case after all", ACTOR), /already filed/);
+    const live = await newCase();
+    await enqueueSubmission(live, "production");
+    await assert.rejects(markNotReportable(live, "not a real case after all", ACTOR), /queued or being sent/);
+    const held = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777700" });
+    await assert.rejects(markNotReportable(held, "not a real case after all", ACTOR), /NCMEC holds report/);
+    const uncertain = await newCase({ testSubmissionStartedAt: new Date() });
+    await assert.rejects(markNotReportable(uncertain, "not a real case after all", ACTOR), /did not report back/);
+    await assert.rejects(markNotReportable(await newCase(), "short", ACTOR), /in a sentence/);
+    for (const id of [live, held, uncertain]) assert.notEqual((await getCase(id)).submissionStatus, "not_reportable");
+  });
+});
+
+describe("the filing switches (7b.2; A8, A17, July G9)", () => {
+  it("refuses real filing outside the published app and before a test filing is acknowledged, naming each reason", async () => {
+    await assert.rejects(
+      setFilingSwitches({ submissionEnabled: true, environment: "production" }, "switching on real filing", ACTOR, DEV),
+      (e: unknown) => e instanceof SafetyCaseError && e.status === 409 && /published app/.test(e.message),
+    );
+    const panel = await filingPanel(DEV);
+    assert.equal(panel.publishedApp, false);
+    assert.ok(panel.productionBlockers.length >= 1);
+  });
+
+  it("records an acknowledgement of the test filing, and the panel shows it", async () => {
+    await acknowledgeTestFiling("T-7b2-ack", "saw it filed end to end in the test system", ACTOR);
+    const panel = await filingPanel(PUBLISHED);
+    assert.equal(panel.testAcknowledged?.testReportId, "T-7b2-ack");
+  });
+
+  it("writes the switches with an audit row, and counts only production filings in flight", async () => {
+    _setSubmissionConfigForTests(); // the database's switches, which this test writes
+    const before = await filingPanel();
+    const id = await newCase();
+    await db.insert(asyncJobsTable).values({ queue: "ncmec_submit", payload: { caseId: id, mode: "test" }, dedupeKey: submitDedupeKey(id), status: "processing", maxAttempts: 1, nextAttemptAt: new Date() });
+    try {
+      const { panel } = await setFilingSwitches({ submissionEnabled: false, environment: "test" }, "keeping automatic filing off", ACTOR);
+      assert.equal(panel.submissionEnabled, false);
+      assert.equal(panel.inFlight, before.inFlight, "a test send is not a filing that may complete");
+      const [row] = await db.select().from(ncmecSafetyAuditLogTable).where(eq(ncmecSafetyAuditLogTable.action, "config_write")).orderBy(sql`id DESC`).limit(1);
+      assert.equal(row!.reason, "keeping automatic filing off");
+    } finally {
+      await db.delete(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
+    }
+  });
+});
