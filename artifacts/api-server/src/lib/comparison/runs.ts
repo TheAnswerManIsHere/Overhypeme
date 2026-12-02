@@ -83,6 +83,7 @@ import { loadSetRows, runItems, type RunScope } from "./sets";
 import { awaitResult, comparisonFal, comparisonSubmitRefusal } from "./transport";
 import { falContentRefusal, falSubmitErrorMessage } from "../falClient";
 import { withCostContext } from "../costLedger/context";
+import { isAiPaused } from "../costLedger/pause";
 
 export const COMPARISON_PREPARE_QUEUE = "comparison_prepare";
 /** The prompt text a panel's frozen compiled prompt sends to every engine, or null. */
@@ -653,6 +654,9 @@ async function renderCellInFlight(cell: ComparisonCell, p: RenderPayload): Promi
       requestId = await withCostContext({ generationRequestId }, () => comparisonFal().submit(engine!.endpointId, input));
       await setVendorRequestId(generationRequestId, requestId);
     } catch (err) {
+      // Paid AI work is paused (launch Phase 11, increment 4): nothing was
+      // sent, and the cell is not failed; the job waits for the resume.
+      if (isAiPaused(err)) throw err;
       const msg = err instanceof Error ? err.message : String(err);
       await failCell(cell.id, `submit failed: ${msg}`);
       return terminalFailure("comparison_submit_failed", msg);

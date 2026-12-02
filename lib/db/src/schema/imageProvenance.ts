@@ -27,8 +27,12 @@ export const GENERATION_PRODUCERS = [
 ] as const;
 export type GenerationProducer = (typeof GENERATION_PRODUCERS)[number];
 
-/** What we last learned about a vendor request (migration 0150, plan PLAN_JOB_RESUME.md §C/§D). */
-export const VENDOR_REQUEST_STATUSES = ["IN_QUEUE", "IN_PROGRESS", "COMPLETED", "FAILED", "LOST"] as const;
+/**
+ * What we last learned about a vendor request (migration 0150, plan PLAN_JOB_RESUME.md §C/§D).
+ * REFUSED: never sent, because paid AI work was paused (launch Phase 11, increment 4); nothing
+ * was paid, nothing is collected, and the receipt repair records nothing for it.
+ */
+export const VENDOR_REQUEST_STATUSES = ["IN_QUEUE", "IN_PROGRESS", "COMPLETED", "FAILED", "LOST", "REFUSED"] as const;
 export type VendorRequestStatus = (typeof VENDOR_REQUEST_STATUSES)[number];
 
 /**

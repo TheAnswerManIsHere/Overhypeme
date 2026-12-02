@@ -1,5 +1,6 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import { costContextMiddleware } from "./lib/costLedger/context";
+import { aiPauseResponseMiddleware } from "./lib/costLedger/pauseResponses";
 // Registers the cost record's pricer with its seam (see costLedger/pricing.ts).
 import "./lib/costLedger/pricing";
 import crypto from "crypto";
@@ -333,6 +334,8 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
 
   // The cost record's initiator and default kind (launch Phase 11).
   app.use(costContextMiddleware());
+  // A request that met the AI pause and answers with a server error says so (launch Phase 11, increment 4).
+  app.use(aiPauseResponseMiddleware());
 
   // Attach the authenticated user (id only — no PII) to the per-request Sentry
   // isolation scope so every reported error/transaction in this request can be

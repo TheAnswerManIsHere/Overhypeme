@@ -114,7 +114,7 @@ export function renderCostOf(
   opts: { keySet: boolean; hasPicture: boolean },
 ): RenderCost {
   const sent = requests.filter((r) => r.vendorRequestId != null);
-  const unknown = requests.filter((r) => r.vendorRequestId == null && r.vendorStatus !== "FAILED").length;
+  const unknown = requests.filter((r) => r.vendorRequestId == null && r.vendorStatus !== "FAILED" && r.vendorStatus !== "REFUSED").length;
   if (sent.length === 0) {
     if (unknown > 0 || (requests.length === 0 && opts.hasPicture)) return { state: "not_recorded" };
     return { state: "never_sent" };

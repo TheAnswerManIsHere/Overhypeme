@@ -15,7 +15,9 @@ type OutputCheckOutcome =
   | { outcome: "pass" }
   | { outcome: "refused" }
   /** The check could not run and is configured to fail closed: the caller retries. */
-  | { outcome: "unavailable"; message: string };
+  | { outcome: "unavailable"; message: string }
+  /** Paid AI work is paused: the check could not run, so the picture is withheld (never fail-open) and the caller ends it. */
+  | { outcome: "paused" };
 
 type Classifier = (imageUrl: string) => ReturnType<typeof classifyAndDecide>;
 // A member picture's output check is part of what the picture costs (launch
@@ -50,6 +52,8 @@ export async function checkMemberPictureOutput(args: {
   }
   await gateMemberCall(args.userId, { endpointId: DEFAULT_NSFW_ENDPOINT, estimatedCostUsdPerCall: CLASSIFIER_CALL_USD });
   const decision = await classify(args.imageUrl);
+  // Refused before it was sent: nothing was paid, and nothing passes unchecked.
+  if (decision.outcome === "paused") return { outcome: "paused" };
   if (decision.outcome !== "error") {
     await recordCost({
       userId: args.userId, jobType: "image", endpointId: DEFAULT_NSFW_ENDPOINT,

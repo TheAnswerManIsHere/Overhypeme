@@ -15,6 +15,7 @@ vi.mock("@/components/admin/AdminLayout", () => ({
 }));
 
 import AdminCosts, { type CostsReport, sourceSentence, usd } from "./costs";
+import { type PauseStatus } from "./costsPause";
 import { missingSentence, type VendorLedgerLine } from "./costsVendors";
 
 const cats = (running_variable = 0, running_fixed = 0, building = 0) => ({ running_variable, running_fixed, building });
@@ -22,6 +23,14 @@ const vendorLine = (over: Partial<VendorLedgerLine> & Pick<VendorLedgerLine, "id
   billsFor: "x", category: "running_fixed", source: "entered", shared: false, unused: null, sharePercent: null, totalUsd: 0, byCategory: cats(),
   basisDays: { bill: 0, record: 0, entered: 0, none: 2 }, missing: null, ...over,
 });
+
+const RUNNING: PauseStatus = {
+  state: { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null },
+  levelUsd: 25, day: "2026-12-02", unpaidTodayUsd: 0.21, thresholdTodayUsd: 25,
+  enforcement: { enforcing: "running", confirmedAt: "2026-12-02T10:00:00.000Z" },
+};
+/** The pause panel loads its own state: every stub answers it with this. */
+const pauseAnswer = (url: string) => (String(url).startsWith("/api/admin/costs/pause") ? new Response(JSON.stringify(RUNNING), { status: 200 }) : null);
 
 const REPORT: CostsReport = {
   period: { from: "2026-12-01", to: "2026-12-02" },
@@ -79,7 +88,7 @@ const REPORT: CostsReport = {
 };
 
 function stub(payload: unknown, status = 200) {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(payload), { status })));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => pauseAnswer(url) ?? new Response(JSON.stringify(payload), { status })));
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -169,6 +178,8 @@ describe("Costs page", () => {
   it("enters a cost with what the admin typed, then reloads the figures", async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const pause = pauseAnswer(url);
+      if (pause) return pause;
       calls.push({ url, init });
       return new Response(JSON.stringify(init?.method === "POST" ? { id: 9 } : REPORT), { status: 200 });
     }));
@@ -199,6 +210,8 @@ describe("Costs page", () => {
     let release!: () => void;
     const posts: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const pause = pauseAnswer(url);
+      if (pause) return pause;
       if (init?.method === "POST") {
         posts.push(url);
         await new Promise<void>((r) => { release = r; });
@@ -221,10 +234,10 @@ describe("Costs page", () => {
   });
 
   it("shows a refused write in place, in the server's words", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) =>
-      init?.method === "PUT"
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) =>
+      pauseAnswer(url) ?? (init?.method === "PUT"
         ? new Response(JSON.stringify({ error: "A share applies from this month on; it never rewrites an earlier month." }), { status: 400 })
-        : new Response(JSON.stringify(REPORT), { status: 200 })));
+        : new Response(JSON.stringify(REPORT), { status: 200 }))));
     render(<AdminCosts />);
     fireEvent.click(within(await screen.findByTestId("vendor-stripe")).getByRole("button", { name: "Stripe" }));
     const form = screen.getByTestId("share-stripe");

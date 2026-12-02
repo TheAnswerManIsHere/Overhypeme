@@ -30,6 +30,12 @@ import { admitFriendPhoto, deleteVendorFile, friendPhotoState, friendReferenceUr
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
 import { logger } from "../logger";
 import { withCostKind } from "../costLedger/context";
+import { AI_PAUSED_MEMBER_MESSAGE, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
+
+/** Paid AI work is paused (launch Phase 11, increment 4): refused before any credit is spent. */
+function pausedRefusal(): MemberPictureError {
+  return new MemberPictureError("ai_paused", AI_PAUSED_MEMBER_MESSAGE, 503);
+}
 
 type MemberPictureErrorCode =
   | "request_reused"
@@ -49,7 +55,8 @@ type MemberPictureErrorCode =
   | "watermark_required"
   | "no_credit"
   | "too_many_in_progress"
-  | "temporarily_unavailable";
+  | "temporarily_unavailable"
+  | "ai_paused";
 
 /** A request refused with a reason a person can act on. `status` is the HTTP status a route sends. */
 export class MemberPictureError extends Error {
@@ -181,6 +188,10 @@ function identityFor(subject: MemberSubjectSnapshot): PromptIdentitySnapshot {
 export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<MemberPictureHandle> {
   const again = await existingHandle(cmd);
   if (again) return again;
+  // While paid AI work is paused no new picture is admitted, so no credit is
+  // spent on one. A picture admitted just before a pause ends at its draw and
+  // returns its credit (imagePromptJobs.ts).
+  if (await currentPauseRefusal()) throw pausedRefusal();
 
   // Someone Else draws from a friend's photo uploaded for it, while it is
   // open (plan PLAN_OVERHYPE_WHO.md, C1, C5), or from one of the member's own
@@ -432,6 +443,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
     }));
   } catch (err) {
     if (err instanceof MemberSpendRefusedError) throw new MemberPictureError("temporarily_unavailable", "Pictures are temporarily unavailable for this account.", 503);
+    if (isAiPaused(err)) throw pausedRefusal();
     throw err;
   }
   return { analysis, referenceImageUrl };

@@ -88,7 +88,8 @@ export function parseOrRefuse<T>(schema: z.ZodType<T>, body: unknown): T {
   return r.data;
 }
 
-const cents = (n: number) => Math.round(n * 100) / 100;
+/** A dollar amount rounded to the cent. */
+export const cents = (n: number) => Math.round(n * 100) / 100;
 
 type EntryShape = Pick<VendorCostEntry, "vendor" | "entryType" | "period" | "startDay" | "endDay">;
 

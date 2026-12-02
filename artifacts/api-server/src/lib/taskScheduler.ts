@@ -22,6 +22,7 @@
  * without a clock or a database.
  */
 import { logger } from "./logger";
+import { watchForPause } from "./costLedger/pause";
 import {
   nextRunDelayMs,
   recordTaskCompleted,
@@ -61,15 +62,27 @@ export async function runStepsOnce(opts: ScheduleOptions): Promise<number> {
   let allDone = true;
   let followUpMs: number | undefined;
   for (const step of opts.steps) {
-    try {
-      const result = await step.run();
-      if (result && typeof result.followUpMs === "number") {
-        followUpMs = Math.min(followUpMs ?? Infinity, result.followUpMs);
-      }
-    } catch (err) {
+    const watched = await watchForPause(() => step.run());
+    if (watched.metPause) {
+      // Paid AI work is paused (launch Phase 11, increment 4): the step's AI
+      // was refused before anything was sent. Every task here is a sweep that
+      // picks up what it did not finish on its next run, so this run is not a
+      // failure: it logs no error and is recorded as run, so a deliberate
+      // pause does not page as a stopped task, and it is tried again at the
+      // retry interval, so it carries on within minutes of the resume.
+      logger.info({ task: step.id }, "recurring task met the AI pause; its AI work waits for the resume");
       allDone = false;
-      if (step.failureMessage) logger.error({ err, task: step.id }, step.failureMessage);
+      if (!step.recordsItself) await record(step.id);
       continue;
+    }
+    if (watched.outcome.status === "rejected") {
+      allDone = false;
+      if (step.failureMessage) logger.error({ err: watched.outcome.reason, task: step.id }, step.failureMessage);
+      continue;
+    }
+    const result = watched.outcome.value;
+    if (result && typeof result.followUpMs === "number") {
+      followUpMs = Math.min(followUpMs ?? Infinity, result.followUpMs);
     }
     // The work is done; it counts only once the health check can see it.
     if (!step.recordsItself && !(await record(step.id))) allDone = false;

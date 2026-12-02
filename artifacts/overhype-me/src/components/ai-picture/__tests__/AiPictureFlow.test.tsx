@@ -373,6 +373,20 @@ describe("the Overhype page", () => {
     expect(sent()[0]!["watermark"]).toBeUndefined();
   });
 
+  it("paid AI paused: the 503 says so, nothing started, and the next try is a new request (Phase 11, increment 4)", async () => {
+    const message = "AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.";
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [503, { error: "ai_paused", message }] : undefined));
+    renderFlow();
+    await ready();
+    fireEvent.click(confirm());
+    expect((await screen.findByRole("alert", {}, S)).textContent).toBe(message);
+    expect(screen.queryByText(/couldn't tell whether/i)).toBeNull();
+    await ready();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(sent()).toHaveLength(2), S);
+    expect(sent()[1]!["requestId"], "a refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
+  });
+
   it("a member who may remove it can untick it, and the request says so", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow({ canRemoveWatermark: true });

@@ -35,7 +35,7 @@ import OpenAI from "openai";
 
 import { fingerprint, normaliseRequest } from "./fingerprint";
 import { allRecordings, findRecording, NoRecordingError, type RecordedError, type RecordingKind } from "./recordings";
-import { paidRequest, recordDoubleSubmission, type PaidRequest } from "../costLedger/fetch";
+import { paidRequest, recordDoubleSubmission, refuseIfPaused, type PaidRequest } from "../costLedger/fetch";
 
 export interface DoubleCall {
   kind: RecordingKind;
@@ -160,7 +160,9 @@ export interface FalLike {
 }
 
 /** Replay, and record the stand-in transmission in the cost ledger (launch Phase 11): answered, or failed when the replay throws. */
-function replayRecorded(kind: RecordingKind, target: string, request: unknown, paid: PaidRequest): unknown {
+async function replayRecorded(kind: RecordingKind, target: string, request: unknown, paid: PaidRequest): Promise<unknown> {
+  // Refused while AI is paused, as the seam refuses a transmission (launch Phase 11, increment 4).
+  await refuseIfPaused();
   let response: unknown;
   try {
     response = replay(kind, target, request);
@@ -177,7 +179,7 @@ function replayRecorded(kind: RecordingKind, target: string, request: unknown, p
 
 export const falDouble: FalLike = {
   async subscribe(endpoint, opts) {
-    const result = replayRecorded("fal.subscribe", endpoint, falSubscribeRequest(endpoint, opts), paidRequest("fal", endpoint, (opts?.input && typeof opts.input === "object" ? opts.input : null) as Record<string, unknown> | null)) as Record<string, unknown>;
+    const result = (await replayRecorded("fal.subscribe", endpoint, falSubscribeRequest(endpoint, opts), paidRequest("fal", endpoint, (opts?.input && typeof opts.input === "object" ? opts.input : null) as Record<string, unknown> | null))) as Record<string, unknown>;
     // The real client reports a COMPLETED status before resolving; consumers
     // that watch the queue see the same final transition.
     opts?.onQueueUpdate?.({ status: "COMPLETED", request_id: result?.requestId, logs: [] });

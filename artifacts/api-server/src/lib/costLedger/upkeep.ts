@@ -217,6 +217,7 @@ export async function repairRenderReceipts(now = new Date()): Promise<{ confirme
     if (finalDays.has(utcDay(row.createdAt))) continue;
     // Confirmed: fal gave its id. Failed: fal answered with an error, so it
     // did not take the request. Possible: no id, and no answer we can trust.
+    // Refused before it was sent (the AI pause, increment 4): none.
     const status = row.vendorStatus;
     const outcome = row.vendorRequestId ? "answered" : status === "FAILED" ? "failed" : status === "LOST" || status == null ? "uncertain" : null;
     if (!outcome) continue;

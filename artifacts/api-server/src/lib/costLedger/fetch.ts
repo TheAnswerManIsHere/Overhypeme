@@ -11,8 +11,10 @@
  * 1.9.5 `config({ fetch })`, which `request.js` uses for every request), and
  * the two queue transports post through it too. So the SDKs' own retries pass
  * through here and are each recorded, without changing how often they retry
- * (Astra C2: "Existing retry counts are preserved"). A later pause (increment
- * 4) refuses here, before anything is sent, so no retry starts after it.
+ * (Astra C2: "Existing retry counts are preserved"). The pause (increment 4,
+ * `pause.ts`) refuses here, before anything is sent, so no submission and no
+ * retry starts while AI is paused. A refused render's request row is marked
+ * REFUSED first, so the receipt repair records nothing for it.
  *
  * What counts as a submission:
  *  - OpenAI: a POST to `/chat/completions`, `/responses` or `/embeddings`.
@@ -23,7 +25,9 @@
  */
 import type { AiCostBasis, AiCostOutcome, AiCostProvider } from "@workspace/db/schema";
 import { currentCostContext } from "./context";
-import { recordSubmission, track } from "./record";
+import { markRequestRefused, recordSubmission, track } from "./record";
+import { assertAiNotPaused } from "./pause";
+import { logger } from "../logger";
 
 export interface PricedCost {
   usd: number;
@@ -181,6 +185,7 @@ export function ledgerFetch(base: Fetch = globalThis.fetch.bind(globalThis)): Fe
   const wrapped = async (input: Parameters<Fetch>[0], init?: RequestInit): Promise<Response> => {
     const paid = classifyPaidRequest(input, init);
     if (!paid) return base(input, init);
+    await refuseIfPaused();
     const sentAt = new Date();
     let res: Response;
     try {
@@ -198,6 +203,26 @@ export function ledgerFetch(base: Fetch = globalThis.fetch.bind(globalThis)): Fe
     return res;
   };
   return wrapped as Fetch;
+}
+
+/**
+ * Refuse a new paid submission while AI is paused (plan, *The pause*). A
+ * render's request row, written before it is sent, is marked refused before
+ * the refusal is thrown; a mark that cannot be written leaves the row for the
+ * repair to record as uncertain, which errs towards the tripwire.
+ */
+export async function refuseIfPaused(): Promise<void> {
+  try {
+    await assertAiNotPaused();
+  } catch (err) {
+    const requestId = currentCostContext().generationRequestId;
+    if (requestId != null) {
+      await markRequestRefused(requestId).catch((markErr: unknown) => {
+        logger.warn({ err: markErr, generationRequestId: requestId }, "[costLedger] a refused request could not be marked refused");
+      });
+    }
+    throw err;
+  }
 }
 
 let shared: Fetch | null = null;

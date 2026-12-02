@@ -79,6 +79,7 @@ import { ObjectStorageService } from "./objectStorage";
 import { deliverMemberPicture, isMemberPicture, isReturnedPicture, markReturnedPictureFailed, PictureReturnedError, RETURNED_MESSAGE, returnUndeliveredPicture } from "./memberPictures/settlement";
 import { gateMemberCall, MemberSpendRefusedError, recordEngineRequestCost } from "./memberPictures/spend";
 import { LATE_AFTER_RETURN_ERROR_CODE, OUTPUT_REFUSED_ERROR_CODE } from "./memberPictures/failures";
+import { AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE, isAiPaused } from "./costLedger/pause";
 import { sniffImage } from "./provenance/imageFile";
 import { imageJobDedupeKey } from "./imagePromptAttempts";
 import { checkMemberPictureOutput } from "./memberPictures/outputCheck";
@@ -440,6 +441,14 @@ export const imageGenerationHandler: JobHandler = {
     } catch (err) {
       return endIfSpendRefused(p.attemptId, err);
     }
+    // Paid AI work is paused (launch Phase 11, increment 4): nothing was sent.
+    // A member's picture ends and returns its credit, so nobody waits on a
+    // pause of unknown length; any other render's job waits for the resume
+    // (the queue sees the pause and puts it back without spending an attempt).
+    if (!drawn.ok && isAiPaused(drawn.err)) {
+      if (memberPicture) return recordTerminalAttemptFailure(p.attemptId, AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE);
+      return retryRender(p.attemptId, "paid AI work is paused; the render waits for the resume");
+    }
     const resultUrl = drawn.ok ? extractFirstImageUrl(drawn.data) : null;
     if (!drawn.ok || !resultUrl) {
       const err = drawn.ok ? new Error("fal response missing image url") : drawn.err;
@@ -518,6 +527,8 @@ export const imageGenerationHandler: JobHandler = {
       }
       if (check.outcome === "refused") return recordTerminalAttemptFailure(p.attemptId, OUTPUT_REFUSED_ERROR_CODE, GENERIC_REJECT_MESSAGE);
       if (check.outcome === "unavailable") return retryRender(p.attemptId, check.message);
+      // The output check was refused by the pause: the picture is withheld, never let through unchecked, and its credit returns.
+      if (check.outcome === "paused") return recordTerminalAttemptFailure(p.attemptId, AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE);
     }
     // Saved under the format the engine actually returned, and recorded,
     // stamped and hashed before it is stored (image tracing). Reference

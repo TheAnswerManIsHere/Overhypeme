@@ -33,6 +33,7 @@ import {
 import { logger } from "../logger";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { photoCheckFailureKind, runTier3AiVisionFallback, Tier3VisionError, type PhotoCheckFailureKind } from "./tier3AiVisionFallback";
+import { isAiPaused } from "../costLedger/pause";
 
 let tier3: typeof runTier3AiVisionFallback = runTier3AiVisionFallback;
 /** Test seam: replace the AI vision check (null restores it). */
@@ -161,6 +162,11 @@ export async function analyzeSourceImage(
       sourceImageSha256: sha256,
     };
   } catch (err) {
+    // Paid AI work is paused (launch Phase 11, increment 4): nothing was sent
+    // and the check is no judge of the photo, so the refusal goes to the
+    // caller, which refuses the photo. Never "not analysed", and never counted
+    // towards the photo check's failing alert.
+    if (isAiPaused(err)) throw err;
     // The model answered and its answer was unusable: paid for all the same,
     // so the account's own cost row is written too (Issue #1307, case 2). A
     // failure before an answer costs nothing and writes none.

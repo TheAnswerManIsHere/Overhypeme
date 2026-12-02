@@ -32,6 +32,7 @@ import { getConfigInt } from "./adminConfig";
 import { logger } from "./logger";
 import { JobInvocation, LEASE_INTERVAL, ownedBy, runAsInvocation } from "./jobFence";
 import { runWithJobCostContext, storableCostContext } from "./costLedger/context";
+import { aiPauseReasonOf, endedByPause, watchForPause } from "./costLedger/pause";
 import {
   WORKER_INSTANCE_ID,
   stampLaneScheduled,
@@ -582,14 +583,22 @@ async function processClaimedJob(
     // retryable failure with a synthetic error message. A refused fenced write
     // surfaces here as a throw too, and the fenced finalize below then writes
     // nothing, because the claim it would need is gone.
-    const run = runAsInvocation(invocation, async (): Promise<HandlerResult> => {
-      try {
-        // Under the cost context its enqueuer stored (launch Phase 11), so the
-        // AI it pays for is recorded as theirs, with its queue's kind of work.
-        return await runWithJobCostContext(row.queue, row.costContext, () => handler.run(row.payload, row));
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    const run = runAsInvocation(invocation, async (): Promise<HandlerResult | PausedRun> => {
+      // Under the cost context its enqueuer stored (launch Phase 11), so the
+      // AI it pays for is recorded as theirs, with its queue's kind of work.
+      // Watched for the AI pause (increment 4): helpers on the way up may
+      // catch the refusal, so the queue does not rely on seeing it thrown.
+      const watched = await watchForPause(() => runWithJobCostContext(row.queue, row.costContext, () => handler.run(row.payload, row)));
+      const result: HandlerResult = watched.outcome.status === "fulfilled"
+        ? watched.outcome.value
+        : { ok: false, error: watched.outcome.reason instanceof Error ? watched.outcome.reason.message : String(watched.outcome.reason) };
+      // A job that met the pause waits for the resume, whatever it returned,
+      // unless it ended itself because of the pause (a member's picture,
+      // which returns its credit rather than wait a pause of unknown length).
+      if (watched.metPause && !endedByPause(result)) {
+        return { paused: true, reason: watched.outcome.status === "rejected" ? aiPauseReasonOf(watched.outcome.reason) : null };
       }
+      return result;
     });
     const limit = new Promise<"limit">((resolve) => {
       // Not unref'd: a run in progress is a reason to stay alive. Always cleared
@@ -598,6 +607,10 @@ async function processClaimedJob(
     });
 
     const raced = await Promise.race([run, limit]);
+    if (raced !== "limit" && "paused" in raced) {
+      await deferForPause(dbInstance, row, leaseToken, lane);
+      return;
+    }
     let outcome: HandlerResult;
     if (raced === "limit") {
       // Plan §B: stop the effect context for good FIRST, so a late result from
@@ -624,6 +637,41 @@ async function processClaimedJob(
     // Whatever happened, this invocation is over: nothing it still has in
     // flight may write.
     invocation.stop("the run has finished");
+  }
+}
+
+/** A run that met the AI pause: it is put back to wait, and is neither a success nor a failure. */
+type PausedRun = { paused: true; reason: string | null };
+
+/** How long a job that met the AI pause waits before it is tried again: the pause is re-read about every half minute. */
+export const AI_PAUSE_RETRY_MS = 60_000;
+
+/**
+ * Put a job that met the AI pause back to wait (launch Phase 11, increment 4,
+ * plan *What a pause does to each kind of caller*): it does not use up an
+ * attempt, is not marked done, does not fail for good and rings no job-failed
+ * alert; it runs again within a minute of the resume. One fenced write, like
+ * every finalize: a claim already lost writes nothing.
+ */
+async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, leaseToken: string, lane?: JobLane): Promise<void> {
+  try {
+    const owned = await dbInstance.transaction(async (tx) => {
+      const updated = await tx
+        .update(asyncJobsTable)
+        .set({
+          status: requeueStatus(row),
+          lastError: "waiting: paid AI work is paused",
+          nextAttemptAt: new Date(Date.now() + AI_PAUSE_RETRY_MS),
+          ...LEASE_RELEASED,
+          updatedAt: new Date(),
+        })
+        .where(ownedBy(row.id, leaseToken))
+        .returning({ id: asyncJobsTable.id });
+      return updated.length > 0;
+    });
+    logger.info({ ...laneField(lane), id: row.id, queue: row.queue, owned }, `${lanePrefix(lane)} job met the AI pause — waiting for the resume, no attempt used`);
+  } catch (err) {
+    logger.error({ ...laneField(lane), err, queue: row.queue, id: row.id }, `${lanePrefix(lane)} deferring a paused job failed — row left in processing for the reclaim sweep`);
   }
 }
 
@@ -753,7 +801,10 @@ async function finalizeOutcome(
       `${lanePrefix(lane)} job failed terminally (deterministic, not retried)`,
     );
     // Launch Phase 16: a job that failed for good, reported from the one place
-    // the core finalises a failure. No database write; never throws.
+    // the core finalises a failure. No database write; never throws. A job
+    // that ended because paid AI work is paused rings nothing: the tripwire
+    // has already rung once, and the stop was David's own (launch Phase 11).
+    if (endedByPause(outcome)) return;
     reportOperationalAlert("job_failed", { queue: row.queue, jobId: row.id, attempts: newAttempts, how: "failed_without_retry" });
     return;
   }

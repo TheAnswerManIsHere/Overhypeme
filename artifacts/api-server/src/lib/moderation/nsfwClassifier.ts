@@ -28,6 +28,7 @@
 import { fal } from "../falClient";
 import { getConfigInt, getConfigString } from "../adminConfig";
 import { logger } from "../logger";
+import { isAiPaused } from "../costLedger/pause";
 
 export const DEFAULT_NSFW_ENDPOINT = "fal-ai/imageutils/nsfw";
 export const DEFAULT_NSFW_THRESHOLD = 0.85;
@@ -148,7 +149,13 @@ export async function getNsfwThreshold(): Promise<number> {
 export type NsfwDecision =
   | { outcome: "accept"; score: number; model: string; raw: unknown; isNsfwTag: boolean }
   | { outcome: "reject"; score: number; model: string; raw: unknown }
-  | { outcome: "error"; message: string };
+  | { outcome: "error"; message: string }
+  /**
+   * Paid AI work is paused (launch Phase 11, increment 4): the check could not
+   * run. Never an "error": fail-open may let an error through, and a pause
+   * must never let anything through unchecked. Every caller refuses its subject.
+   */
+  | { outcome: "paused" };
 
 /**
  * Run classifier and apply the decision matrix. Callers pass
@@ -162,6 +169,7 @@ export async function classifyAndDecide(
   try {
     result = await classifyNsfwByUrl(imageUrl, opts.overrides ?? {});
   } catch (err) {
+    if (isAiPaused(err)) return { outcome: "paused" };
     const message = err instanceof Error ? err.message : String(err);
     return { outcome: "error", message };
   }

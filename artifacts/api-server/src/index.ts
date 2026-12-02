@@ -375,6 +375,21 @@ function scheduleCostLedger() {
       },
     ],
   });
+  // Every minute (launch Phase 11, increment 4): the tripwire compares today's
+  // recorded unpaid AI spending with its level and pauses new paid AI work,
+  // ringing David's phone, when it passes. Rough by intent: a minute stale.
+  scheduleRecurringTask({
+    cadenceMs: 60 * 1000,
+    steps: [
+      {
+        id: "ai_tripwire",
+        run: async () => {
+          await (await import("./lib/costLedger/pause")).runTripwire();
+        },
+        failureMessage: "[aiPause] the tripwire could not run",
+      },
+    ],
+  });
   // Hourly (launch Phase 11, increment 2): what fal and OpenAI billed, per
   // submission and per day, and Stripe's takings and fees per day. Its own
   // timer, so a provider's outage retries these alone; a provider's failure is
