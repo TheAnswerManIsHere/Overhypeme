@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { selectPlanPrices, type StripePlan, type StripePlanPrice } from "./pricingPlans";
+import { formatPerOverhype, pricingOffers, selectPlanPrices, type StripePlan, type StripePlanPrice } from "./pricingPlans";
 
 function price(overrides: Partial<StripePlanPrice> & { id: string; unit_amount: number }): StripePlanPrice {
   return { currency: "usd", recurring: null, ...overrides };
@@ -122,5 +122,38 @@ describe("selectPlanPrices", () => {
       metadata: { overhype_membership: "true", overhype_credits_monthly: "4.5" },
     })]);
     expect([without.monthlyCredits, without.annualCredits]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("pricingOffers (#1447)", () => {
+  const packPlan = (id: string, credits: string, cents: number): StripePlan =>
+    plan({ id, name: id, metadata: { overhype_credit_pack: "true", overhype_credits: credits }, prices: [price({ id: `price_${id}`, unit_amount: cents })] });
+
+  it("shows the pack cheapest per Overhype, and keeps every pack", () => {
+    const offers = pricingOffers([packPlan("small", "10", 299), packPlan("big", "100", 1999)]);
+    expect(offers.pack?.priceId).toBe("price_big");
+    expect(offers.packs.map((p) => p.priceId)).toEqual(["price_small", "price_big"]);
+  });
+
+  it("claims an annual saving only when annual costs less than twelve months", () => {
+    const both = (m: number, y: number) => pricingOffers([plan({ id: "p", name: "L", prices: [
+      price({ id: "m", unit_amount: m, recurring: { interval: "month", interval_count: 1 } }),
+      price({ id: "y", unit_amount: y, recurring: { interval: "year", interval_count: 1 } }),
+    ] })]);
+    expect(both(500, 3500).annualSavingsPct).toBe(42);
+    expect(both(500, 6000)).not.toHaveProperty("annualSavingsPct");
+    expect(both(500, 7000)).not.toHaveProperty("annualSavingsPct");
+  });
+
+  it("carries no cost per Overhype for an offer without a credit count, and invents no offer", () => {
+    const offers = pricingOffers([plan({ id: "p", name: "L", prices: [price({ id: "m", unit_amount: 399, recurring: { interval: "month", interval_count: 1 } })] })]);
+    expect(offers.monthly).toEqual({ priceId: "m", unitAmount: 399 });
+    expect(offers.annual).toBeUndefined();
+    expect(offers.pack).toBeUndefined();
+    expect(pricingOffers([])).toEqual({ packs: [] });
+  });
+
+  it("writes a cost per Overhype in cents under a dollar, dollars and cents above", () => {
+    expect([formatPerOverhype(16.63), formatPerOverhype(0.2), formatPerOverhype(99.6), formatPerOverhype(125)]).toEqual(["17¢", "1¢", "$1.00", "$1.25"]);
   });
 });

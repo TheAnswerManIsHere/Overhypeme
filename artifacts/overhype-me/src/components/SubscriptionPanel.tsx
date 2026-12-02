@@ -5,6 +5,7 @@ import { SubscriptionInfo } from "@/components/SubscriptionInfo";
 import { formatAmount, findAnnualPriceId, getAnnualSavingsPercent } from "@/components/subscriptionHelpers";
 import { Star, CreditCard, Zap, ExternalLink, AlertCircle, RefreshCw, ArrowUpCircle, XCircle, CheckCircle2 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { planIntervalOf } from "@/lib/membershipPlan";
 
 interface Subscription {
   id: string;
@@ -466,10 +467,7 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
   //
   // Same rule as `cancelAtPeriodEnd` and `periodEnd` above: the app DB is
   // authoritative here, the mirror is a lagging cache.
-  const planInterval =
-    appSub?.plan === "annual" ? "year"
-    : appSub?.plan === "monthly" ? "month"
-    : price?.recurring?.interval ?? null;
+  const planInterval = planIntervalOf(appSub?.plan, price?.recurring?.interval);
 
   // The charged AMOUNT exists only in the mirror -- there is no app-DB fallback
   // for it, which is why it is not simply re-derived above. So it is shown only
