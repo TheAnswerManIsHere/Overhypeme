@@ -434,6 +434,14 @@ describe("a test send (A14)", () => {
     const result = await ncmecSubmitHandler.run({ caseId: id, mode: "test" }, { attempts: 0, maxAttempts: 1 } as never);
     assert.equal(result.ok, false);
     assert.equal((await getCase(id)).submissionStatus, "pending");
+    assert.equal((await getCase(id)).testSubmissionStartedAt, null, "NCMEC's refusal opened nothing: not left waiting on a portal check (7b.3)");
+  });
+
+  it("an unanswered /submit still leaves the test send for a portal check", async () => {
+    fakeIspws({ submit: () => { throw Object.assign(new Error("connection reset"), { code: "ECONNRESET" }); } });
+    const id = await newCase();
+    await ncmecSubmitHandler.run({ caseId: id, mode: "test" }, { attempts: 0, maxAttempts: 1 } as never);
+    assert.ok((await getCase(id)).testSubmissionStartedAt, "no verdict: NCMEC may hold a draft");
   });
 });
 

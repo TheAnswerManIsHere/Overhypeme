@@ -645,6 +645,12 @@ async function runAttempt(p: NcmecSubmitPayload, attempt: { generation: number |
     // No answer to /submit: NCMEC may hold an unfinished draft we have no id
     // for. It is abandoned (NCMEC deletes it), and the next attempt opens a
     // new one (A13) — never a reason to stop for a person.
+    // NCMEC's own verdict (a response code) opened nothing: a test send it
+    // refused is not left waiting on a portal check (7b.3).
+    if (p.mode === "test" && submitted.responseCode !== null) {
+      await fencedTransaction(db, (tx) => tx.update(ncmecReportsTable).set({ testSubmissionStartedAt: null })
+        .where(and(eq(ncmecReportsTable.id, row.id), isNull(ncmecReportsTable.testReportId))));
+    }
     return onCallError(submitted);
   }
   const ncmecReportId = submitted.data.reportId;

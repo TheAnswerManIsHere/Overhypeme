@@ -97,6 +97,9 @@ describe("NcmecClient — successful calls", () => {
     // be mistransmitted, and a report naming a person is exactly where that matters.
     assert.equal(call.headers["content-type"], "text/xml; charset=utf-8");
     assert.match(call.headers["authorization"] ?? "", /^Basic /);
+    // ISPWS serves application/xml only; asked for text/xml it refuses every call with
+    // HTTP 406 (the 7b.3 test filing).
+    assert.equal(call.headers["accept"], "application/xml");
   });
 
   it("parses fileId and hash out of an /upload response, and sends multipart id + file", async () => {
@@ -542,6 +545,29 @@ describe("NcmecClient — parser hardening", () => {
     assert.equal(result.status, "err");
     assert.equal(result.status === "err" && result.kind, "http");
     assert.match(result.status === "err" ? result.message : "", /HTTP 502/);
+  });
+
+  it("reads a non-2xx error envelope as NCMEC's verdict, with its reason, never as ambiguous", async () => {
+    // The 7b.3 test filing: ISPWS refused /submit with HTTP 406 and a <reportResponse>
+    // carrying responseCode 4000. That is a refusal, not "may have opened a report".
+    const { instance } = client(
+      '<?xml version="1.0"?><reportResponse><responseCode>4000</responseCode><responseDescription>Invalid request</responseDescription></reportResponse>',
+      { status: 406 },
+    );
+    const result = await instance.submitReport("<report/>");
+    assert.equal(result.status, "err");
+    assert.equal(result.status === "err" && result.kind, "request");
+    assert.equal(result.status === "err" && result.retryable, false);
+    assert.equal(result.status === "err" && result.responseCode, 4000);
+    assert.match(result.status === "err" ? result.message : "", /Invalid request.*HTTP 406.*4000/);
+    // A server-family code under a non-2xx status stays retryable by its family.
+    const { instance: busy } = client(
+      '<?xml version="1.0"?><reportResponse><responseCode>1000</responseCode><responseDescription>Server error</responseDescription></reportResponse>',
+      { status: 500 },
+    );
+    const later = await busy.finishReport("4564654");
+    assert.equal(later.status === "err" && later.retryable, true);
+    assert.equal(later.status === "err" && later.responseCode, 1000);
   });
 
   it("routes a non-2xx success envelope on /submit through the ambiguity downgrade", async () => {
