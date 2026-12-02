@@ -24,7 +24,7 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ownerOfCredential, ownerOfPackage } from "../artifacts/api-server/src/lib/costLedger/inventory.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -97,4 +97,4 @@ function main() {
   console.log(`Cost inventory check: ${new Set(credentials.map((c) => c.name)).size} credentials and ${new Set(packages.map((p) => p.name)).size} vendor packages, all named.`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
