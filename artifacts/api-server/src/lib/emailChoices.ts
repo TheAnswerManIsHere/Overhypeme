@@ -157,9 +157,16 @@ function newToken(): string {
  * every list email to that association. A token held for the same address by
  * anyone else (an earlier account at it) is replaced, so its old links stop
  * working; the address's own normal form is the key.
+ *
+ * Null when `address` is not the member's address now: the member's row is
+ * read FOR SHARE in the caller's transaction, so an address change cannot
+ * commit between this check and the caller's commit, and a token is never
+ * issued for an association that has already ended (PR #1453 round 1).
  */
-export async function issueMemberListToken(executor: Executor, userId: string, address: string): Promise<string> {
+export async function issueMemberListToken(executor: Executor, userId: string, address: string): Promise<string | null> {
   const addressNormalized = normalizeAddress(address);
+  const [member] = await executor.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, userId)).for("share");
+  if (!member?.email || normalizeAddress(member.email) !== addressNormalized) return null;
   const token = newToken();
   const [row] = await executor
     .insert(emailAddressTokensTable)
@@ -186,21 +193,60 @@ const TOKEN_SHAPE = /^[A-Za-z0-9_-]{32}$/;
 /**
  * The member a `member_list` token still speaks for, or null. Its authority
  * ends with the association it was issued for: the member is gone, or the
- * address is no longer theirs. An `invite` token never resolves here.
+ * address is no longer theirs (an address change also deletes the token,
+ * `retireMemberListTokensOnAddressChange`, so a member who later returns to
+ * the address does not revive it). An `invite` token never resolves here.
+ *
+ * `lock` reads the member's row FOR SHARE, so in the caller's transaction no
+ * address change can commit between this answer and what the caller does
+ * with it: a request already authorised finishes before the change, or the
+ * change commits first and the token answers null.
  */
-export async function resolveMemberListToken(executor: Executor, token: unknown): Promise<{ userId: string } | null> {
+export async function resolveMemberListToken(executor: Executor, token: unknown, lock = false): Promise<{ userId: string } | null> {
   if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
-  const [row] = await executor
-    .select({ userId: usersTable.id })
+  const [issued] = await executor
+    .select({ userId: emailAddressTokensTable.userId, addressNormalized: emailAddressTokensTable.addressNormalized })
     .from(emailAddressTokensTable)
-    .innerJoin(usersTable, eq(usersTable.id, emailAddressTokensTable.userId))
-    .where(and(
-      eq(emailAddressTokensTable.token, token),
-      eq(emailAddressTokensTable.kind, "member_list"),
-      sql`lower(${usersTable.email}) = ${emailAddressTokensTable.addressNormalized}`,
-    ))
+    .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.kind, "member_list")))
     .limit(1);
-  return row ?? null;
+  if (!issued?.userId) return null;
+  const memberQ = executor.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, issued.userId));
+  const [member] = lock ? await memberQ.for("share") : await memberQ;
+  if (!member?.email || normalizeAddress(member.email) !== issued.addressNormalized) return null;
+  // Read again under the lock: a retirement that committed before it was taken has deleted the row.
+  if (lock) {
+    const [still] = await executor
+      .select({ id: emailAddressTokensTable.id })
+      .from(emailAddressTokensTable)
+      .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.userId, issued.userId)));
+    if (!still) return null;
+  }
+  return { userId: issued.userId };
+}
+
+/**
+ * End every unsubscribe link a member's list email carried, when their
+ * address really changes (its normal form differs, a clearing included).
+ * Called in the transaction that writes the new address — both writers:
+ * confirming an email change (routes/localAuth.ts) and an admin's edit
+ * (routes/admin.ts). A save that leaves the address as it was keeps the
+ * links. Choices and their history are untouched: ending a credential
+ * changes no one's choices. Returns how many were retired.
+ */
+export async function retireMemberListTokensOnAddressChange(
+  executor: Executor,
+  userId: string,
+  previousEmail: string | null | undefined,
+  nextEmail: string | null | undefined,
+): Promise<number> {
+  const before = previousEmail ? normalizeAddress(previousEmail) : null;
+  const after = nextEmail ? normalizeAddress(nextEmail) : null;
+  if (before === after) return 0;
+  const retired = await executor
+    .delete(emailAddressTokensTable)
+    .where(and(eq(emailAddressTokensTable.userId, userId), eq(emailAddressTokensTable.kind, "member_list")))
+    .returning({ id: emailAddressTokensTable.id });
+  return retired.length;
 }
 
 // ── The delivery gate ────────────────────────────────────────────────────────

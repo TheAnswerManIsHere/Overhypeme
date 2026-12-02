@@ -9,6 +9,7 @@ import { BoundedMemoryStore, MAX_TRACKED_KEYS } from "../lib/globalRateLimitStor
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { isListTopic, readChoices, resolveMemberListToken, setChoice } from "../lib/emailChoices";
 import { logger } from "../lib/logger";
+import type { EmailListTopic } from "@workspace/db/schema";
 
 /** Requests a minute, per address. Generous for a person; a ceiling for a guesser. */
 export const UNSUBSCRIBE_MAX_PER_MINUTE = 30;
@@ -59,19 +60,23 @@ export function emailUnsubscribeRouter(): Router {
     // The request logger writes the body when the response finishes.
     req.body = undefined;
     res.set("cache-control", "no-store");
+    const change = body.topic !== undefined || body.subscribed !== undefined;
+    if (change && (!isListTopic(body.topic) || typeof body.subscribed !== "boolean")) {
+      res.status(400).json({ error: "invalid_request" });
+      return;
+    }
     try {
-      const member = await resolveMemberListToken(db, token);
-      if (!member) { res.status(404).json(INVALID); return; }
-      if (body.topic !== undefined || body.subscribed !== undefined) {
-        if (!isListTopic(body.topic) || typeof body.subscribed !== "boolean") {
-          res.status(400).json({ error: "invalid_request" });
-          return;
-        }
-        const topic = body.topic;
-        const subscribed = body.subscribed;
-        await db.transaction((tx) => setChoice(tx, member.userId, topic, subscribed, "unsubscribe_link"));
-      }
-      res.json({ choices: await readChoices(db, member.userId) });
+      // The token's authority and what it does are one transaction, with the
+      // member's row held FOR SHARE: an address change cannot land between
+      // them (PR #1453 round 1).
+      const choices = await db.transaction(async (tx) => {
+        const member = await resolveMemberListToken(tx, token, true);
+        if (!member) return null;
+        if (change) await setChoice(tx, member.userId, body.topic as EmailListTopic, body.subscribed as boolean, "unsubscribe_link");
+        return readChoices(tx, member.userId);
+      });
+      if (!choices) { res.status(404).json(INVALID); return; }
+      res.json({ choices });
     } catch (err) {
       logger.error({ err }, "[unsubscribe] request failed");
       res.status(500).json({ error: "try_again" });
@@ -89,9 +94,11 @@ export function emailUnsubscribeRouter(): Router {
     req.body = undefined;
     res.set("cache-control", "no-store");
     try {
-      const member = await resolveMemberListToken(db, token);
-      if (member && isListTopic(topic)) {
-        await db.transaction((tx) => setChoice(tx, member.userId, topic, false, "mail_client_one_click"));
+      if (isListTopic(topic)) {
+        await db.transaction(async (tx) => {
+          const member = await resolveMemberListToken(tx, token, true);
+          if (member) await setChoice(tx, member.userId, topic, false, "mail_client_one_click");
+        });
       }
       res.status(200).end();
     } catch (err) {

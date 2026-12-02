@@ -2,6 +2,7 @@
  * @purpose Local-account routes: register, email/password login, forgot and reset password, email verification and resend, email status, set-password, unlinking an OAuth provider, and dev-admin-login (404 unless isDevAdminLoginEnabled).
  * @subsystem accounts-auth
  */
+import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
 import { Router, type IRouter, type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -592,6 +593,8 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
           .update(usersTable)
           .set({ email: pendingEmail, pendingEmail: null, emailVerifiedAt: new Date() })
           .where(eq(usersTable.id, record.userId));
+        // The old address's unsubscribe links end with it (launch Phase 12).
+        await retireMemberListTokensOnAddressChange(tx, record.userId, current?.email, pendingEmail);
       });
     } catch (err) {
       if (respondToGuardError(err, res)) return;

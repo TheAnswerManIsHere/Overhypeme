@@ -42,6 +42,7 @@ import {
   readChoices,
   resolveMemberListToken,
   retireLegacyListMail,
+  retireMemberListTokensOnAddressChange,
   setChoice,
   writeSignupChoices,
 } from "../lib/emailChoices.js";
@@ -229,7 +230,7 @@ describe("the delivery gate", () => {
   it("a list email goes while its member's choice is on, with its unsubscribe headers", async () => {
     const m = await member({ method: "ticked" });
     await backfillListChoices(db, m.id);
-    const token = await issueMemberListToken(db, m.id, m.email);
+    const token = (await issueMemberListToken(db, m.id, m.email))!;
     const parts = listUnsubscribeParts(SITE, token, "fact_of_the_day");
     await sendEmail({ to: m.email, kind: "fact_of_the_day", memberId: m.id, headers: parts.headers, subject: `s ${randomUUID()}`, text: "body" }, db);
     await db.update(asyncJobsTable).set({ queue, nextAttemptAt: new Date(Date.now() - 1000) })
@@ -364,7 +365,7 @@ describe("unsubscribing through the real application stack", () => {
   async function subscribed(opts: Parameters<typeof member>[0] = {}) {
     const m = await member({ method: "ticked", ...opts });
     await backfillListChoices(db, m.id);
-    return { ...m, token: await issueMemberListToken(db, m.id, m.email) };
+    return { ...m, token: (await issueMemberListToken(db, m.id, m.email))! };
   }
 
   it("signed out: GET changes nothing; POST turns off exactly the named topic; Undo restores; each change writes one history row", async () => {
@@ -573,5 +574,101 @@ describe("Fact of the Day, increment 1", () => {
         eq(workerLaneHeartbeatsTable.lane, taskLane("fact_of_the_day")),
       ));
     }
+  });
+});
+
+describe("an address change ends the old links for good (PR #1453 round 1)", () => {
+  const ADMIN = `${USER_PREFIX}admin_${randomUUID().slice(0, 8)}`;
+  before(async () => { await db.insert(usersTable).values({ id: ADMIN, membershipTier: "registered", isAdmin: true }); });
+
+  async function linkWorks(token: string): Promise<boolean> {
+    const r = await request(createApp()).post("/api/email/unsubscribe").send({ token });
+    return r.status === 200;
+  }
+
+  /** Confirm an email change the way the member does: the link in the change email. */
+  async function confirmChange(userId: string, newEmail: string): Promise<void> {
+    const { emailVerificationTokensTable } = await import("@workspace/db/schema");
+    const { createHash } = await import("node:crypto");
+    const raw = randomUUID().replace(/-/g, "");
+    await db.update(usersTable).set({ pendingEmail: newEmail }).where(eq(usersTable.id, userId));
+    await db.insert(emailVerificationTokensTable).values({
+      userId, tokenHash: createHash("sha256").update(raw).digest("hex"),
+      expiresAt: new Date(Date.now() + 3_600_000), pendingEmail: newEmail,
+    });
+    const res = await request(createApp()).get("/api/auth/verify-email").query({ token: raw });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+  }
+
+  async function adminEdit(userId: string, body: Record<string, unknown>): Promise<void> {
+    const app = buildTestApp({ kind: "authenticated", userId: ADMIN }, adminRouter);
+    const res = await request(app).patch(`/api/admin/users/${userId}`).send(body);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+  }
+
+  it("A → B → A by confirming email changes: the first link never works again; a fresh one does", async () => {
+    const m = await member({ method: "ticked" });
+    const old = (await issueMemberListToken(db, m.id, m.email))!;
+    assert.equal(await linkWorks(old), true);
+    const elsewhere = `b_${m.email}`;
+    await confirmChange(m.id, elsewhere);
+    assert.equal(await linkWorks(old), false);
+    await confirmChange(m.id, m.email);
+    assert.equal(await linkWorks(old), false, "returning to the address does not revive it");
+    const fresh = (await issueMemberListToken(db, m.id, m.email))!;
+    assert.notEqual(fresh, old);
+    assert.equal(await linkWorks(fresh), true);
+    assert.deepEqual(await readChoices(db, m.id), { fact_of_the_day: false, product_news: false }, "ending a link changes no choice (none were written for this member)");
+  });
+
+  it("A → B → A by an admin's edit, and clearing the address, end the link; a save that keeps the address does not", async () => {
+    const m = await member({ method: "ticked" });
+    const old = (await issueMemberListToken(db, m.id, m.email))!;
+    await adminEdit(m.id, { displayName: "Same Address", email: m.email.toUpperCase() });
+    assert.equal(await linkWorks(old), true, "an unchanged address (case aside) keeps the link");
+    await adminEdit(m.id, { email: `b_${m.email}` });
+    await adminEdit(m.id, { email: m.email });
+    assert.equal(await linkWorks(old), false);
+
+    const fresh = (await issueMemberListToken(db, m.id, m.email))!;
+    await adminEdit(m.id, { email: "" });
+    assert.equal(await linkWorks(fresh), false, "clearing the address ends it too");
+  });
+
+  it("a token is not issued for an address the member has already left", async () => {
+    const m = await member({ method: "ticked" });
+    await db.update(usersTable).set({ email: `moved_${m.email}` }).where(eq(usersTable.id, m.id));
+    assert.equal(await issueMemberListToken(db, m.id, m.email), null);
+  });
+
+  it("an unsubscribe already authorised finishes before an address change can commit", async () => {
+    const m = await member({ method: "ticked" });
+    await backfillListChoices(db, m.id);
+    const token = (await issueMemberListToken(db, m.id, m.email))!;
+    const order: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let authorised!: () => void;
+    const isAuthorised = new Promise<void>((r) => { authorised = r; });
+    // The endpoint's own sequence, held open between its authority and its change.
+    const unsubscribe = db.transaction(async (tx) => {
+      const who = await resolveMemberListToken(tx, token, true);
+      assert.ok(who, "the link still speaks for the member");
+      authorised();
+      await gate;
+      await setChoice(tx, who.userId, "fact_of_the_day", false, "unsubscribe_link");
+      order.push("unsubscribe committed");
+    });
+    await isAuthorised;
+    const change = db.transaction(async (tx) => {
+      await tx.update(usersTable).set({ email: `later_${m.email}` }).where(eq(usersTable.id, m.id));
+      await retireMemberListTokensOnAddressChange(tx, m.id, m.email, `later_${m.email}`);
+    }).then(() => order.push("address changed"));
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await Promise.all([unsubscribe, change]);
+    assert.deepEqual(order, ["unsubscribe committed", "address changed"], "the address change waited for the authorised request");
+    assert.equal((await readChoices(db, m.id)).fact_of_the_day, false, "the authorised request's change landed");
+    assert.equal(await resolveMemberListToken(db, token, true), null, "and once the change committed, the link speaks for no one");
   });
 });

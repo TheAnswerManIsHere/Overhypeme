@@ -103,6 +103,9 @@ async function queueFactOfTheDay(
     // The member's unsubscribe credential for this address, and the links and
     // headers built from it, frozen with the message (launch Phase 12).
     const token = await issueMemberListToken(tx, user.id, user.email);
+    // The member's address changed since the recipients were read: this
+    // email would go to an address they have left, so it is not queued.
+    if (!token) { skipped++; continue; }
     const unsub = listUnsubscribeParts(site, token, "fact_of_the_day");
     const { subject, text, html } = buildFactOfTheDayEmail(renderedText, fact.id, {
       preferencesUrl: unsub.preferencesUrl,
