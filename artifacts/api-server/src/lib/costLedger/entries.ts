@@ -30,13 +30,12 @@ import {
   type VendorCostEntry,
 } from "@workspace/db/schema";
 import { vendorById } from "./inventory";
-import { spanDays } from "./ledger";
-import { DAY_MS, utcDay } from "./record";
+import { DAY_MS, ISO_DAY, spanDays, utcDay } from "./record";
 
-export const MAX_AMOUNT_USD = 1_000_000;
-export const MAX_BILL_DAYS = 366;
+const MAX_AMOUNT_USD = 1_000_000;
+const MAX_BILL_DAYS = 366;
 /** The earliest day an entry may start: before the platform existed nothing is owed. */
-export const EARLIEST_DAY = "2024-01-01";
+const EARLIEST_DAY = "2024-01-01";
 /** How far ahead an entry may start or end, or a share begin. */
 const MAX_AHEAD_DAYS = 2 * 366;
 
@@ -48,7 +47,7 @@ export class CostEntryError extends Error {
   }
 }
 
-const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates must be YYYY-MM-DD.").refine((d) => !Number.isNaN(Date.parse(d)) && utcDay(new Date(Date.parse(d))) === d, "That date does not exist.");
+const isoDay = z.string().regex(ISO_DAY, "Dates must be YYYY-MM-DD.").refine((d) => !Number.isNaN(Date.parse(d)) && utcDay(new Date(Date.parse(d))) === d, "That date does not exist.");
 const amount = z.number({ error: "The amount must be a number of dollars." }).finite()
   .min(0, "The amount cannot be negative.").max(MAX_AMOUNT_USD, `The amount is at most $${MAX_AMOUNT_USD.toLocaleString("en-US")}.`);
 const label = z.string().trim().min(1, "Say what the cost covers.").max(120, "Keep what it covers to 120 characters.");
@@ -82,9 +81,11 @@ export const shareSchema = z.object({
   fromMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "The month must be YYYY-MM."),
 }).strict();
 
-/** The first message of a failed parse, for the page. */
-export function firstIssue(err: z.ZodError): string {
-  return err.issues[0]?.message ?? "That was not understood.";
+/** Parse a request body, or throw the first problem as a refusal the page shows. */
+export function parseOrRefuse<T>(schema: z.ZodType<T>, body: unknown): T {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new CostEntryError(r.error.issues[0]?.message ?? "That was not understood.");
+  return r.data;
 }
 
 const cents = (n: number) => Math.round(n * 100) / 100;

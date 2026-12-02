@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { usd } from "./costsFormat";
 
 export type CostCategory = "running_variable" | "running_fixed" | "building";
 export type CategoryAmounts = Record<CostCategory, number>;
@@ -69,14 +70,8 @@ const TYPE_LABELS: Record<EntryView["entryType"], string> = {
   allocation: "Allocation (divides the bill)",
 };
 
-function usd(n: number): string {
-  const abs = Math.abs(n);
-  const d = abs > 0 && abs < 0.01 ? 4 : 2;
-  return `${n < 0 ? "−" : ""}$${abs.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-}
-
 /** How a vendor's cost reached the ledger in the period, in words. */
-export function basisSentence(v: VendorLedgerLine): string {
+function basisSentence(v: VendorLedgerLine): string {
   if (v.unused) return v.unused;
   if (v.source === "ai_record") return v.basisDays.bill > 0 ? `Read from ${v.name}'s bill${v.basisDays.record ? ", our record where no bill was read" : ""}.` : "Our own record of each call; no bill read for these days.";
   if (v.source === "stripe") return "Read from Stripe: this app's fees, and Overhype.me's share of the account's own charges.";

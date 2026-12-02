@@ -69,7 +69,7 @@ export function unnamed({ credentials, packages }) {
 
 function* walk(dir, test) {
   for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue;
+    if (SKIP_DIRS.has(name) || name.startsWith(".")) continue;
     const full = join(dir, name);
     const st = statSync(full);
     if (st.isDirectory()) yield* walk(full, test);
@@ -85,12 +85,8 @@ function main() {
       for (const name of credentialsIn(readFileSync(file, "utf8"))) credentials.push({ name, where: relative(ROOT, file) });
     }
   }
-  for (const dir of [".", "artifacts", "lib", "cloudflare", "scripts"]) {
-    const base = join(ROOT, dir);
-    const files = dir === "." ? [join(ROOT, "package.json")] : [...walk(base, (n) => n === "package.json")];
-    for (const file of files) {
-      for (const name of vendorPackagesIn(JSON.parse(readFileSync(file, "utf8")))) packages.push({ name, where: relative(ROOT, file) });
-    }
+  for (const file of walk(ROOT, (n) => n === "package.json")) {
+    for (const name of vendorPackagesIn(JSON.parse(readFileSync(file, "utf8")))) packages.push({ name, where: relative(ROOT, file) });
   }
   const problems = unnamed({ credentials, packages });
   if (problems.length > 0) {

@@ -33,12 +33,11 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { COST_SOURCES, type CostSource } from "@workspace/db/schema";
 import { configuredSources, openAiServiceProject } from "./bills";
-import { DAY_MS, utcDay, utcDaysBetween } from "./record";
+import { DAY_MS, ISO_DAY, spanDays, utcDay, utcDaysBetween } from "./record";
 import { MEMBER_PICTURE_KINDS } from "./context";
 import { VENDORS } from "./inventory";
 import { foldLedger, type CategoryAmounts, type LedgerEntry, type LedgerShare, type VendorLedgerLine } from "./ledger";
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The longest period one request may cover. */
 export const MAX_PERIOD_DAYS = 400;
 
@@ -59,7 +58,7 @@ export function parsePeriod(from: unknown, to: unknown, now = new Date()): Perio
 }
 
 export function daysIn(p: Period): number {
-  return Math.round((Date.parse(p.to) - Date.parse(p.from)) / DAY_MS) + 1;
+  return spanDays(p.from, p.to);
 }
 
 /** The period of the same length just before `p`. */
@@ -294,11 +293,15 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
     rowsOf<{ source: CostSource; last_success_at: Date | null; last_failure_at: Date | null; last_error: string | null }>(sql`
       SELECT source, last_success_at, last_failure_at, last_error FROM cost_source_reads`),
     liveModeP.then(packPrices),
-    rowsOf<{ id: number; vendor: string; entry_type: LedgerEntry["entryType"]; category: LedgerEntry["category"]; label: string; amount_usd: number; period: LedgerEntry["period"]; start_day: string; end_day: string | null; created_at: Date | string; updated_at: Date | string }>(sql`
-      SELECT id::int AS id, vendor, entry_type, category, label, amount_usd::float8 AS amount_usd, period, start_day::text AS start_day, end_day::text AS end_day, created_at, updated_at
+    // Already in the ledger's shape, timestamps as ISO text.
+    rowsOf<CostsReport["entries"][number]>(sql`
+      SELECT id::int AS id, vendor, entry_type AS "entryType", category, label, amount_usd::float8 AS "amountUsd", period,
+             start_day::text AS "startDay", end_day::text AS "endDay",
+             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt", to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "updatedAt"
       FROM vendor_cost_entries WHERE removed_at IS NULL ORDER BY vendor, start_day, id`),
-    rowsOf<{ vendor: string; from_day: string; percent: number; set_at: Date | string }>(sql`
-      SELECT vendor, from_day::text AS from_day, percent::float8 AS percent, set_at FROM vendor_cost_shares ORDER BY vendor, from_day`),
+    rowsOf<CostsReport["shares"][number]>(sql`
+      SELECT vendor, from_day::text AS "fromDay", percent::float8 AS percent, to_char(set_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "setAt"
+      FROM vendor_cost_shares ORDER BY vendor, from_day`),
   ]);
   const liveMode = await liveModeP;
 
@@ -355,7 +358,7 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
 
   const net = (r: { gross: number; refunds: number; disputes: number }) => r.gross - r.refunds - r.disputes;
   const revenueBy = new Map<string, RevenueLine>();
-  const usdByDay = new Map<string, { net: number; fees: number }>();
+  const usdByDay = new Map<string, { net: number; fees: number; accountFees: number }>();
   for (const r of revRows) {
     let line = revenueBy.get(r.currency);
     if (!line) revenueBy.set(r.currency, (line = { currency: r.currency, charges: 0, grossMinor: 0, refundsMinor: 0, disputesMinor: 0, netMinor: 0, appFeesMinor: 0, accountFeesMinor: 0 }));
@@ -366,10 +369,8 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
     line.netMinor += net(r);
     line.appFeesMinor += r.app_fees;
     line.accountFeesMinor += r.account_fees;
-    if (r.currency === "usd") usdByDay.set(r.day, { net: net(r), fees: r.app_fees });
+    if (r.currency === "usd") usdByDay.set(r.day, { net: net(r), fees: r.app_fees, accountFees: r.account_fees });
   }
-  const stripeByDay = new Map<string, { appUsd: number; accountUsd: number }>();
-  for (const r of revRows) if (r.currency === "usd") stripeByDay.set(r.day, { appUsd: r.app_fees / 100, accountUsd: r.account_fees / 100 });
   const revenue = [...revenueBy.values()].sort((a, b) => (a.currency === "usd" ? -1 : b.currency === "usd" ? 1 : a.currency.localeCompare(b.currency)));
 
   // Pictures delivered: a final day's frozen count; an open day's live count, never below what was frozen.
@@ -378,11 +379,10 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
   const memberPictureUsd = MEMBER_PICTURE_KINDS.reduce((a, k) => a + (kindsNow.get(k) ?? 0), 0);
 
   const today = utcDay(now);
-  const entries: LedgerEntry[] = entryRows.map((e) => ({ id: e.id, vendor: e.vendor, entryType: e.entry_type, category: e.category, label: e.label, amountUsd: e.amount_usd, period: e.period, startDay: e.start_day, endDay: e.end_day }));
-  const shares: LedgerShare[] = shareRows.map((s) => ({ vendor: s.vendor, fromDay: s.from_day, percent: s.percent }));
   const ai = new Map<string, { usd: number; billed: boolean }>();
   for (const [key, c] of grid) if (recordedBy.has(key) || c.accountBill !== undefined) ai.set(key, { usd: c.topLine, billed: c.accountBill !== undefined });
-  const ledger = foldLedger({ days, today, vendors: VENDORS, entries, shares, ai, stripe: stripeByDay });
+  const stripe = new Map([...usdByDay].map(([day, u]) => [day, { appUsd: u.fees / 100, accountUsd: u.accountFees / 100 }]));
+  const ledger = foldLedger({ days, today, vendors: VENDORS, entries: entryRows, shares: shareRows, ai, stripe });
 
   const dayLines: DayLine[] = days.filter((d) => d <= today).map((day): DayLine => {
     const m = meta.get(day);
@@ -434,8 +434,8 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
       packs,
     },
     ledger: { vendors: ledger.vendors, byCategory: ledger.byCategory, totalUsd: ledger.totalUsd },
-    entries: entryRows.map((e, i) => ({ ...entries[i]!, createdAt: new Date(e.created_at).toISOString(), updatedAt: new Date(e.updated_at).toISOString() })),
-    shares: shareRows.map((s, i) => ({ ...shares[i]!, setAt: new Date(s.set_at).toISOString() })),
+    entries: entryRows,
+    shares: shareRows,
     netUsd: revenue.length > 0 && !usd ? null : (usd?.netMinor ?? 0) / 100 - ledger.totalUsd,
     days: dayLines,
     sources,

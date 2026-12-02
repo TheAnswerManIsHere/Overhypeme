@@ -110,7 +110,7 @@ export const NOT_A_COST: ReadonlyArray<{ name: string; why: string }> = [
 ];
 
 /** Whether `name` is matched by a `NAME*` prefix or an exact entry. */
-export function matchesName(pattern: string, name: string): boolean {
+function matchesName(pattern: string, name: string): boolean {
   return pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : pattern === name;
 }
 
@@ -118,18 +118,13 @@ export function vendorById(id: string): Vendor | undefined {
   return VENDORS.find((v) => v.id === id);
 }
 
-/** Which vendor (or not-a-cost entry) names a credential, or null. */
-export function ownerOfCredential(name: string): string | null {
-  const v = VENDORS.find((x) => x.credentials.some((p) => matchesName(p, name)));
+/** Which vendor (or not-a-cost entry) names a credential or a package, or null. */
+function ownerOf(field: "credentials" | "packages", name: string): string | null {
+  const v = VENDORS.find((x) => x[field].some((p) => matchesName(p, name)));
   if (v) return v.id;
   const n = NOT_A_COST.find((x) => matchesName(x.name, name));
   return n ? `not a cost: ${n.why}` : null;
 }
 
-/** Which vendor (or not-a-cost entry) names a package, or null. */
-export function ownerOfPackage(pkg: string): string | null {
-  const v = VENDORS.find((x) => x.packages.some((p) => matchesName(p, pkg)));
-  if (v) return v.id;
-  const n = NOT_A_COST.find((x) => matchesName(x.name, pkg));
-  return n ? `not a cost: ${n.why}` : null;
-}
+export const ownerOfCredential = (name: string) => ownerOf("credentials", name);
+export const ownerOfPackage = (pkg: string) => ownerOf("packages", pkg);

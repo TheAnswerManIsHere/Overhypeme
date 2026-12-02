@@ -32,7 +32,7 @@
 import type { CostCategory, VendorCostEntryType, VendorCostPeriod } from "@workspace/db/schema";
 import { COST_CATEGORIES } from "@workspace/db/schema";
 import type { Vendor } from "./inventory";
-import { DAY_MS } from "./record";
+import { spanDays } from "./record";
 
 export interface LedgerEntry {
   id: number;
@@ -104,11 +104,6 @@ function daysInYear(day: string): number {
   return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
 }
 
-/** Inclusive count of days from `from` to `to`. */
-export function spanDays(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
-}
-
 /** Whether an entry covers `day`. */
 export function covers(e: Pick<LedgerEntry, "startDay" | "endDay">, day: string): boolean {
   return e.startDay <= day && (e.endDay == null || day <= e.endDay);
@@ -140,11 +135,44 @@ function allocate(cats: CategoryAmounts, own: CostCategory, to: CostCategory, am
   }
 }
 
+/** One vendor's day from its source: what is wholly Overhype.me's, and what a share divides. */
+interface SourceDay {
+  own: CategoryAmounts;
+  shareable: CategoryAmounts;
+  basis: DayBasis;
+}
+
+/** What each kind of source contributes on one day; the share and allocations are applied after, the same for all. */
+function sourceDay(v: Vendor, day: string, input: LedgerInput, bills: LedgerEntry[], recurring: LedgerEntry[]): SourceDay {
+  const own = zero();
+  const shareable = zero();
+  if (v.source === "ai_record") {
+    const a = input.ai.get(`${v.id}|${day}`);
+    if (!a) return { own, shareable, basis: "none" };
+    shareable[v.category] = a.usd;
+    return { own, shareable, basis: a.billed ? "bill" : "record" };
+  }
+  if (v.source === "stripe") {
+    const s = input.stripe.get(day);
+    if (!s) return { own, shareable, basis: "none" };
+    own[v.category] = s.appUsd; // this app's own fees are wholly ours
+    shareable[v.category] = s.accountUsd;
+    return { own, shareable, basis: "bill" };
+  }
+  const onDay = bills.filter((e) => covers(e, day));
+  const source = onDay.length ? onDay : recurring.filter((e) => covers(e, day));
+  for (const e of source) shareable[e.category] += dailyAmount(e, day);
+  return { own, shareable, basis: onDay.length ? "bill" : source.length ? "entered" : "none" };
+}
+
+export const sumCategories = (c: CategoryAmounts): number => COST_CATEGORIES.reduce((a, k) => a + c[k], 0);
+
 export function foldLedger(input: LedgerInput): LedgerResult {
   const perDay = new Map<string, number>(input.days.map((d) => [d, 0]));
   const byCategory = zero();
   const shown = input.days.filter((d) => d <= input.today);
-  const lastShown = shown[shown.length - 1] ?? input.days[input.days.length - 1];
+  // Periods are never empty (parsePeriod), so there is always a last day.
+  const lastShown = shown[shown.length - 1] ?? input.days[input.days.length - 1]!;
 
   const vendors = input.vendors.map((v): VendorLedgerLine => {
     const entries = input.entries.filter((e) => e.vendor === v.id);
@@ -155,54 +183,23 @@ export function foldLedger(input: LedgerInput): LedgerResult {
     const cats = zero();
     const basisDays: Record<DayBasis, number> = { bill: 0, record: 0, entered: 0, none: 0 };
     const missingDays: string[] = [];
-    let noShareDays = 0;
+    const noShareDays: string[] = [];
 
     for (const day of input.days) {
-      const dayCats = zero();
-      let basis: DayBasis = "none";
-      let shareable = 0; // the part a share divides
-      if (v.source === "ai_record") {
-        const a = input.ai.get(`${v.id}|${day}`);
-        if (a) {
-          shareable = a.usd;
-          basis = a.billed ? "bill" : "record";
-        }
-      } else if (v.source === "stripe") {
-        const s = input.stripe.get(day);
-        if (s) {
-          dayCats[v.category] += s.appUsd; // this app's own fees are wholly ours
-          shareable = s.accountUsd;
-          basis = "bill";
-        }
-      } else {
-        const onDay = bills.filter((e) => covers(e, day));
-        const source = onDay.length ? onDay : recurring.filter((e) => covers(e, day));
-        if (source.length) basis = onDay.length ? "bill" : "entered";
-        for (const e of source) dayCats[e.category] += dailyAmount(e, day);
-      }
-
-      // A share divides what serves other work too; Stripe's divides only the account's own charges.
+      const { own, shareable, basis } = sourceDay(v, day, input, bills, recurring);
+      // A share divides what serves other work too; a vendor known to serve other work counts none of it until one is set.
       const share = shareOn(shares, day);
-      if (v.source === "ai_record") {
-        dayCats[v.category] += share == null ? shareable : (shareable * share) / 100;
-      } else if (v.source === "stripe") {
-        if (share != null) dayCats[v.category] += (shareable * share) / 100;
-        else if (shareable !== 0 && day <= input.today) noShareDays++;
-      } else if (share != null) {
-        for (const c of COST_CATEGORIES) dayCats[c] = (dayCats[c] * share) / 100;
-      } else if (v.shared) {
-        if (basis !== "none" && day <= input.today) noShareDays++;
-        for (const c of COST_CATEGORIES) dayCats[c] = 0;
-      }
-
+      const kept = share != null ? share / 100 : v.shared ? 0 : 1;
+      const dayCats = zero();
+      for (const c of COST_CATEGORIES) dayCats[c] = own[c] + shareable[c] * kept;
       for (const a of allocations.filter((e) => covers(e, day))) allocate(dayCats, v.category, a.category, dailyAmount(a, day));
 
       if (day <= input.today) {
         basisDays[basis]++;
         if (basis === "none" && v.source === "entered" && !v.unused) missingDays.push(day);
+        if (share == null && v.shared && sumCategories(shareable) !== 0) noShareDays.push(day);
       }
-      const dayTotal = COST_CATEGORIES.reduce((a, c) => a + dayCats[c], 0);
-      perDay.set(day, (perDay.get(day) ?? 0) + dayTotal);
+      perDay.set(day, (perDay.get(day) ?? 0) + sumCategories(dayCats));
       for (const c of COST_CATEGORIES) cats[c] += dayCats[c];
     }
 
@@ -213,8 +210,8 @@ export function foldLedger(input: LedgerInput): LedgerResult {
       const lastEnd = amounts.reduce<string | null>((a, e) => (e.endDay && (!a || e.endDay > a) ? e.endDay : a), null);
       const reason = amounts.length === 0 ? "no_entry" : lastEnd && missingDays[0]! > lastEnd && amounts.every((e) => e.endDay != null) ? "ended" : "gap";
       missing = { reason, days: missingDays.length, since: missingDays[0]! };
-    } else if (noShareDays) {
-      missing = { reason: "no_share", days: noShareDays, since: shown.find((d) => shareOn(shares, d) == null) ?? input.days[0]! };
+    } else if (noShareDays.length) {
+      missing = { reason: "no_share", days: noShareDays.length, since: noShareDays[0]! };
     }
 
     return {
@@ -224,13 +221,13 @@ export function foldLedger(input: LedgerInput): LedgerResult {
       source: v.source,
       shared: v.shared,
       unused: v.unused ?? null,
-      sharePercent: lastShown ? shareOn(shares, lastShown) : null,
-      totalUsd: COST_CATEGORIES.reduce((a, c) => a + cats[c], 0),
+      sharePercent: shareOn(shares, lastShown),
+      totalUsd: sumCategories(cats),
       byCategory: cats,
       basisDays,
       missing,
     };
   });
 
-  return { vendors, byCategory, totalUsd: COST_CATEGORIES.reduce((a, c) => a + byCategory[c], 0), perDay };
+  return { vendors, byCategory, totalUsd: sumCategories(byCategory), perDay };
 }

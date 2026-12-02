@@ -29,8 +29,8 @@ import {
   changeEntrySchema,
   endEntry,
   endEntrySchema,
-  firstIssue,
   newEntrySchema,
+  parseOrRefuse,
   removeEntry,
   setShare,
   shareSchema,
@@ -92,59 +92,30 @@ async function write(res: Response, what: string, fn: () => Promise<unknown>): P
   }
 }
 
-function entryId(req: Request): number | null {
+function entryId(req: Request): number {
   const id = Number(req.params.id);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
+  if (!Number.isSafeInteger(id) || id <= 0) throw new CostEntryError("No such cost.");
+  return id;
 }
 
-router.post("/admin/costs/entries", requireAdmin, async (req: Request, res: Response) => {
-  const body = newEntrySchema.safeParse(req.body);
-  if (!body.success) {
-    res.status(400).json({ error: firstIssue(body.error) });
-    return;
-  }
-  await write(res, "entering a cost", () => addEntry(body.data, req.user?.id ?? null));
-});
+const actor = (req: Request) => req.user?.id ?? null;
 
-router.patch("/admin/costs/entries/:id", requireAdmin, async (req: Request, res: Response) => {
-  const id = entryId(req);
-  const body = changeEntrySchema.safeParse(req.body);
-  if (id == null || !body.success) {
-    res.status(400).json({ error: id == null ? "No such cost." : firstIssue(body.error!) });
-    return;
-  }
-  await write(res, "changing a cost", () => changeEntry(id, body.data, req.user?.id ?? null));
-});
+router.post("/admin/costs/entries", requireAdmin, (req: Request, res: Response) =>
+  write(res, "entering a cost", () => addEntry(parseOrRefuse(newEntrySchema, req.body), actor(req))));
 
-router.post("/admin/costs/entries/:id/end", requireAdmin, async (req: Request, res: Response) => {
-  const id = entryId(req);
-  const body = endEntrySchema.safeParse(req.body);
-  if (id == null || !body.success) {
-    res.status(400).json({ error: id == null ? "No such cost." : firstIssue(body.error!) });
-    return;
-  }
-  await write(res, "ending a cost", () => endEntry(id, body.data.endDay, req.user?.id ?? null));
-});
+router.patch("/admin/costs/entries/:id", requireAdmin, (req: Request, res: Response) =>
+  write(res, "changing a cost", () => changeEntry(entryId(req), parseOrRefuse(changeEntrySchema, req.body), actor(req))));
 
-router.delete("/admin/costs/entries/:id", requireAdmin, async (req: Request, res: Response) => {
-  const id = entryId(req);
-  if (id == null) {
-    res.status(400).json({ error: "No such cost." });
-    return;
-  }
-  await write(res, "removing a cost", async () => {
-    await removeEntry(id, req.user?.id ?? null);
+router.post("/admin/costs/entries/:id/end", requireAdmin, (req: Request, res: Response) =>
+  write(res, "ending a cost", () => endEntry(entryId(req), parseOrRefuse(endEntrySchema, req.body).endDay, actor(req))));
+
+router.delete("/admin/costs/entries/:id", requireAdmin, (req: Request, res: Response) =>
+  write(res, "removing a cost", async () => {
+    await removeEntry(entryId(req), actor(req));
     return { ok: true };
-  });
-});
+  }));
 
-router.put("/admin/costs/shares", requireAdmin, async (req: Request, res: Response) => {
-  const body = shareSchema.safeParse(req.body);
-  if (!body.success) {
-    res.status(400).json({ error: firstIssue(body.error) });
-    return;
-  }
-  await write(res, "setting a share", () => setShare(body.data, req.user?.id ?? null));
-});
+router.put("/admin/costs/shares", requireAdmin, (req: Request, res: Response) =>
+  write(res, "setting a share", () => setShare(parseOrRefuse(shareSchema, req.body), actor(req))));
 
 export default router;

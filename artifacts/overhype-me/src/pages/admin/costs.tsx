@@ -15,6 +15,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { formatAmount } from "@/components/subscriptionHelpers";
+import { usd } from "./costsFormat";
 import { CATEGORY_LABELS, VendorLedger, type EntryView, type LedgerReport, type ShareView } from "./costsVendors";
 
 type Period = { from: string; to: string };
@@ -129,12 +130,7 @@ const SOURCE_LABELS: Record<SourceLine["source"], string> = {
 
 const PROVIDER_LABELS = { fal: "fal", openai: "OpenAI" } as const;
 
-export function usd(n: number | null | undefined, digits = 2): string {
-  if (n == null) return "—";
-  const abs = Math.abs(n);
-  const d = abs > 0 && abs < 0.01 ? 4 : digits;
-  return `${n < 0 ? "−" : ""}$${abs.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-}
+export { usd };
 
 /** Stripe's minor units: dollars through `usd` (sub-cent aware), any other currency as Stripe names it, unconverted. */
 function money(minor: number, currency: string): string {
