@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useCallback, createContext, useContext } f
 import {
   Clock, Check, AlertCircle, Loader2,
 } from "lucide-react";
-import { IMAGE_STYLES } from "@/config/imageStyles";
 
 // ── Delay-ms unit helpers ──────────────────────────────────────────────────────
 
@@ -162,10 +161,6 @@ export interface FieldState {
   error: string | null;
   saved: boolean;
 }
-
-// ── Style options (used by AI page) ──────────────────────────────────────────
-
-export const STYLE_OPTIONS = IMAGE_STYLES.filter((s) => s.id !== "none");
 
 // ── Model / select option lists ───────────────────────────────────────────────
 

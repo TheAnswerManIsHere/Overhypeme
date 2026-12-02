@@ -1,8 +1,9 @@
 /**
  * The Library's tab row (David, 2026-12-01): My Overhypes first and open by
- * default, then Activity, My Memes, My Photos, Liked Facts, Submissions,
+ * default, then My Memes, My Photos, Liked Facts, Submissions,
  * Search History and Recently Deleted. Overhypes have a tab of their own,
- * and "My Images" is now My Photos, its old link still opening it.
+ * and "My Images" is now My Photos, its old link still opening it. Activity
+ * is no longer a tab: it is a link in the top navigation (David, 2026-12-02).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -46,12 +47,12 @@ const current = () => screen.getAllByRole("button").find((b) => b.getAttribute("
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("the Library's tabs", () => {
-  it("are in David's order, with Activity second", () => {
+  it("are in David's order, with no Activity tab", () => {
     renderAt("/library");
     const labels = screen.getAllByRole("button").map((b) => b.textContent?.trim().replace(/\s*\(.*\)$/, ""))
       .filter((t) => t && !/submit a fact/i.test(t));
     expect(labels).toEqual([
-      "My Overhypes", "Activity", "My Memes", "My Photos", "Liked Facts", "Submissions", "Search History", "Recently Deleted",
+      "My Overhypes", "My Memes", "My Photos", "Liked Facts", "Submissions", "Search History", "Recently Deleted",
     ]);
   });
 

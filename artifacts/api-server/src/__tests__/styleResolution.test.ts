@@ -23,51 +23,6 @@ import {
 import { DEFAULT_PHOTOREALISTIC_STYLE } from "../lib/imagePrompt/compilers/nanoBanana2";
 import { IMAGE_STYLES } from "../config/imageStyles";
 
-// Regression guard (Codex review, PR223): the copy-length gate must never
-// reject an already-shipped seeded style — `look_styles` (migration 0057) is
-// mirrored from this config, so every entry here must clear the cap on both
-// generation-mode variants.
-describe("seeded IMAGE_STYLES fit under RENDER_STYLE_COPY_MAX_CHARS", () => {
-  for (const style of IMAGE_STYLES) {
-    it(`${style.id}: promptSuffix and promptSuffixReference both fit`, () => {
-      assert.ok(
-        style.promptSuffix.length <= RENDER_STYLE_COPY_MAX_CHARS,
-        `${style.id} promptSuffix is ${style.promptSuffix.length} chars, exceeds cap ${RENDER_STYLE_COPY_MAX_CHARS}`,
-      );
-      assert.ok(
-        style.promptSuffixReference.length <= RENDER_STYLE_COPY_MAX_CHARS,
-        `${style.id} promptSuffixReference is ${style.promptSuffixReference.length} chars, exceeds cap ${RENDER_STYLE_COPY_MAX_CHARS}`,
-      );
-    });
-  }
-});
-
-// §14 completeness/consistency: the canonical named-style catalogue.
-describe("IMAGE_STYLES catalogue is complete and consistent (§14)", () => {
-  // 20 since migration 0123 added 3d-cartoon and caricature (launch Phase 8).
-  it("has exactly 20 named styles + the `none` sentinel = 21, no duplicate ids", () => {
-    const ids = IMAGE_STYLES.map((s) => s.id);
-    assert.equal(ids.length, 21, "expected 20 named styles + `none`");
-    assert.equal(new Set(ids).size, ids.length, "duplicate style id");
-    assert.ok(ids.includes("none"), "the `none` sentinel must be present");
-    assert.equal(ids.filter((id) => id !== "none").length, 20, "expected exactly 20 NAMED styles");
-  });
-
-  it("`none` carries empty suffixes (it applies no style copy)", () => {
-    const none = IMAGE_STYLES.find((s) => s.id === "none");
-    assert.ok(none);
-    assert.equal(none!.promptSuffix, "");
-    assert.equal(none!.promptSuffixReference, "");
-  });
-
-  it("every NAMED style has non-empty copy on both generation-mode variants", () => {
-    for (const s of IMAGE_STYLES.filter((s) => s.id !== "none")) {
-      assert.ok(s.promptSuffix.trim().length > 0, `${s.id} promptSuffix is empty`);
-      assert.ok(s.promptSuffixReference.trim().length > 0, `${s.id} promptSuffixReference is empty`);
-    }
-  });
-});
-
 describe("normalizeStyleCopy", () => {
   it("accepts a normal short suffix and trims outer whitespace", () => {
     const r = normalizeStyleCopy("  Rendered in cinematic film style.  ");

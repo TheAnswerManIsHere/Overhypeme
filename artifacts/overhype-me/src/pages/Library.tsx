@@ -14,7 +14,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, Bell, ChevronLeft, ChevronRight, Clock,
+  AlertTriangle, ChevronLeft, ChevronRight, Clock,
   FileText, ImageIcon, Images, Lock, Plus, RotateCcw, Sparkles, ThumbsUp, Trash2,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -330,8 +330,6 @@ export default function Library() {
           >
             <TabButton active={activeTab === "overhypes"} onClick={() => setActiveTab("overhypes")}
               icon={<Sparkles className="w-5 h-5" />} label="My Overhypes" />
-            <TabButton active={false} onClick={() => setLocation("/activity")}
-              icon={<Bell className="w-5 h-5" />} label="Activity" />
             <TabButton active={activeTab === "memes"} onClick={() => setActiveTab("memes")}
               icon={<ImageIcon className="w-5 h-5" />} label="My Memes" />
             <TabButton active={activeTab === "photos"} onClick={() => setActiveTab("photos")}
