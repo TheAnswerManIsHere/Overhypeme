@@ -329,6 +329,13 @@ jobs:
           node --test scripts/__tests__/check-provider-seams.test.mjs
           pnpm run check:provider-seams
 
+      # Every vendor the code reaches is in the cost inventory, so the Costs
+      # page asks for its cost (launch Phase 11, increment 3; Issue #1460).
+      - name: Cost inventory check
+        run: |
+          pnpm --filter @workspace/api-server exec tsx --test ../../scripts/__tests__/check-cost-inventory.test.mjs
+          pnpm run check:cost-inventory
+
       # Third in the same family, and the one that had been missing. checkBudget
       # returns the ADMIN EXEMPTION before resolving the proposed cost, which is
       # worth nothing if the caller resolves it eagerly — arguments evaluate

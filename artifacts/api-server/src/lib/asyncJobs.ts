@@ -367,7 +367,7 @@ export interface EnqueueOptions {
 }
 
 /**
- * Claim priorities (migration 0193). Within a lane a worker claims the highest
+ * Claim priorities (migration 0194). Within a lane a worker claims the highest
  * priority first, then the oldest due. `background` is for work nobody is
  * waiting on, queued in bulk (a day's list email): anything normal queued
  * after it is still claimed at the next tick.

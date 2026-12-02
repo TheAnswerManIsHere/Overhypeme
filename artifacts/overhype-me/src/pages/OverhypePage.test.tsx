@@ -5,7 +5,7 @@
  * Sign in shows only to a signed-out visitor and returns to the Overhype.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -125,5 +125,22 @@ describe("an Overhype's own page", () => {
     renderAt("/o/rex01", () => ok({ ...owned, marked: false }));
     await screen.findByTestId("overhype-image");
     expect(screen.getByTestId("made-with-ai")).toBeTruthy();
+  });
+
+  it("its owner is told what to do now, worded for a public or a private one; a visitor never sees it (plan PLAN_OVERHYPE_GUIDANCE.md)", async () => {
+    renderAt("/o/rex01", () => ok(owned));
+    const whatNow = await screen.findByTestId("overhype-what-now");
+    expect(whatNow.textContent).toContain("Turn it into a meme");
+    expect(whatNow.textContent).toContain("Library → My Overhypes");
+    expect(screen.getByTestId("overhype-what-now-share").textContent).toContain("anyone with the link");
+    cleanup();
+
+    renderAt("/o/rex01", () => ok({ ...owned, isPublic: false }));
+    expect((await screen.findByTestId("overhype-what-now-share")).textContent).toContain("opens for you alone");
+    cleanup();
+
+    renderAt("/o/rex01", () => ok({ ...owned, isOwner: false, aiImageId: undefined, canMakePrivate: undefined }));
+    await screen.findByTestId("overhype-share");
+    expect(screen.queryByTestId("overhype-what-now")).toBeNull();
   });
 });

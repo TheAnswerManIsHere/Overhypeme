@@ -471,7 +471,10 @@ export class NcmecClient {
 
     const headers: Record<string, string> = {
       authorization: basicAuthHeader(this.credentials),
-      accept: "text/xml",
+      // application/xml, the one representation ISPWS serves: asked for text/xml it answers
+      // every endpoint with HTTP 406 "No acceptable representation" (responseCode 4000),
+      // measured against the test host in the 7b.3 test filing.
+      accept: "application/xml",
     };
     if (init.contentType) headers["content-type"] = init.contentType;
 
@@ -539,6 +542,17 @@ export class NcmecClient {
         kind: "network",
         credentialFailure: false,
       };
+    }
+
+    if (!response.ok && envelope.responseCode !== NCMEC_RESPONSE_CODES.SUCCESS) {
+      // A non-2xx carrying NCMEC's own error envelope is NCMEC's verdict, not an ambiguous
+      // failure: ISPWS answers a refused request with an error status AND a <reportResponse>
+      // naming the code and reason (the 7b.3 test filing saw HTTP 406 with responseCode
+      // 4000). An error envelope claims nothing succeeded, so there is no false confirmation
+      // to guard against — the same reasoning as the wrong-root check below. Classified by
+      // its code, keeping NCMEC's description and the HTTP status in the message.
+      const verdict = errFromCode(envelope.responseCode, envelope.description);
+      return { ...verdict, message: `${verdict.message} (HTTP ${response.status}, responseCode ${envelope.responseCode})` };
     }
 
     if (!response.ok) {
