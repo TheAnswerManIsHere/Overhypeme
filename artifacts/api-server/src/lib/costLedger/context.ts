@@ -1,0 +1,112 @@
+/**
+ * @purpose Carry who started a piece of work, what kind it is and whether a purchase funded it, to the provider seam that records its AI cost
+ * @subsystem cost-ledger
+ *
+ * Launch Phase 11, increment 1 (plan docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md,
+ * *Kind of work and who started it*, *What the tripwire counts*; Issue #1435).
+ * The context is ambient: a request or a job sets it where it begins, the code
+ * doing the work names its kind, and the seam reads it when a submission
+ * leaves for a provider. Nothing here identifies a person.
+ *
+ * Funding is paid ONLY where a member picture's admission drew a purchased
+ * credit; everything else, and anything that cannot be told, is unpaid, so a
+ * fault errs towards the tripwire.
+ */
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { AiCostFunding, AiCostInitiator } from "@workspace/db/schema";
+
+/** Every kind of AI work, closed: a call with none is recorded as "unlabelled", and CI fails on one. */
+export const COST_KINDS = [
+  "member_picture",
+  "safety_check",
+  "photo_check",
+  "prompt_planning",
+  "review_render",
+  "engine_comparison",
+  "gag_writing",
+  "enrichment",
+  "reading",
+  "visual_concepts",
+  "embeddings",
+  "reference_research",
+  "signup_helper",
+  "admin_analysis",
+  "unlabelled",
+] as const;
+export type CostKind = (typeof COST_KINDS)[number];
+
+export interface CostContext {
+  kind?: CostKind;
+  initiator: AiCostInitiator;
+  funding: AiCostFunding;
+  /** The image request row a render submission belongs to, so the record and the "already counted" mark commit together. */
+  generationRequestId?: number;
+}
+
+const DEFAULT_CONTEXT: CostContext = { initiator: "system", funding: "unpaid" };
+const store = new AsyncLocalStorage<CostContext>();
+
+/** The context in force here; outside any, the system's own unpaid, unlabelled work. */
+export function currentCostContext(): CostContext {
+  return store.getStore() ?? DEFAULT_CONTEXT;
+}
+
+/** Run `fn` with the current context changed by `patch`. */
+export function withCostContext<T>(patch: Partial<CostContext>, fn: () => T): T {
+  return store.run({ ...currentCostContext(), ...patch }, fn);
+}
+
+/** Name the kind of work `fn` does. */
+export function withCostKind<T>(kind: CostKind, fn: () => T): T {
+  return withCostContext({ kind }, fn);
+}
+
+/** Run `fn` under exactly `ctx` (a request's middleware, a scheduled task). */
+export function runWithCostContext<T>(ctx: CostContext, fn: () => T): T {
+  return store.run(ctx, fn);
+}
+
+/** What a job keeps, so its worker records the work as the enqueuer's (`async_jobs.cost_context`). */
+export interface StoredCostContext {
+  kind?: CostKind;
+  initiator: AiCostInitiator;
+  funding: AiCostFunding;
+}
+
+export function storableCostContext(ctx: CostContext = currentCostContext()): StoredCostContext {
+  return { ...(ctx.kind ? { kind: ctx.kind } : {}), initiator: ctx.initiator, funding: ctx.funding };
+}
+
+const INITIATORS = new Set<string>(["member", "visitor", "admin", "system"]);
+const KINDS = new Set<string>(COST_KINDS);
+
+/** Read a stored context back; anything unreadable is the system's unpaid work, never paid. */
+export function parseStoredCostContext(raw: unknown): StoredCostContext {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    ...(typeof r.kind === "string" && KINDS.has(r.kind) ? { kind: r.kind as CostKind } : {}),
+    initiator: typeof r.initiator === "string" && INITIATORS.has(r.initiator) ? (r.initiator as AiCostInitiator) : "system",
+    funding: r.funding === "paid" ? "paid" : "unpaid",
+  };
+}
+
+/** The kind of work a queue does when its enqueuer named none. A queue with no AI work maps to nothing. */
+export const QUEUE_COST_KIND: Record<string, CostKind | undefined> = {
+  image_prompt_generation: "prompt_planning",
+  image_generation: "review_render",
+  photo_subject_check: "photo_check",
+  comparison_prepare: "engine_comparison",
+  comparison_render: "engine_comparison",
+  fact_visual_concepts: "visual_concepts",
+  fact_bulk: "enrichment",
+  enrichment: "enrichment",
+  fact_reading: "reading",
+  gag_fold: "gag_writing",
+  gag_prefill: "gag_writing",
+};
+
+/** Run a job's handler under the context its enqueuer stored, with its queue's kind where none was named. */
+export function runWithJobCostContext<T>(queue: string, stored: unknown, fn: () => T): T {
+  const ctx = parseStoredCostContext(stored);
+  return store.run({ ...ctx, kind: ctx.kind ?? QUEUE_COST_KIND[queue] }, fn);
+}

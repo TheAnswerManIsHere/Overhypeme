@@ -13,6 +13,11 @@
 
 import { falQueueSubmitHeaders } from "../falRetention";
 import { fal, getFalApiKey } from "../falClient";
+import { ledgerFetch } from "../costLedger/fetch";
+
+/** The submit's fetch: through the cost ledger, which records it (launch Phase 11). Made on first use: the ledger's module sits in an import cycle with the fal client. */
+let ledgered: typeof fetch | null = null;
+const submitFetch: typeof fetch = (input, init) => (ledgered ??= ledgerFetch())(input, init);
 
 export interface ComparisonFal {
   /** Submit once; resolves to fal's request id. Never retried. */
@@ -31,7 +36,7 @@ const liveFal: ComparisonFal = {
     if (process.env["CI"]) throw new Error("paid comparison calls never run in CI");
     const key = getFalApiKey();
     if (!key) throw new Error("FAL_AI_API_KEY (or FAL_KEY) is not set, so no comparison call can be submitted");
-    const res = await fetch(`${FAL_QUEUE_BASE}/${endpointId}`, {
+    const res = await submitFetch(`${FAL_QUEUE_BASE}/${endpointId}`, {
       method: "POST",
       headers: falQueueSubmitHeaders(key),
       body: JSON.stringify(input),

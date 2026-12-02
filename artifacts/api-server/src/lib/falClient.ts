@@ -30,6 +30,7 @@ import { aiBackend, recorder } from "./aiClients";
 import { falDouble, falPricingReplay, type FalLike } from "./aiDouble/doubles";
 import { recordingFal, recordFalPricing } from "./aiDouble/recorder";
 import { imageSizePresetPx } from "./aiDouble/falPresetSizes";
+import { ledgerFetch } from "./costLedger/fetch";
 
 let configured = false;
 let configuredKey: string | null = null;
@@ -64,7 +65,9 @@ export function ensureFalConfigured(): void {
     );
   }
   if (configured && configuredKey === apiKey) return;
-  vendorFal.config({ credentials: apiKey });
+  // Every fal request goes through the cost ledger's fetch (launch Phase 11);
+  // it records the paid submissions and passes everything else untouched.
+  vendorFal.config({ credentials: apiKey, fetch: ledgerFetch() });
   configured = true;
   configuredKey = apiKey;
   if (!configured) {

@@ -42,6 +42,11 @@ export const asyncJobsTable = pgTable(
     // email that may have reached Resend): the minimum protocol a claimer must
     // declare. Sticky until the job finishes.
     recoveryProtocol: integer("recovery_protocol"),
+    // Who started the work and what funded it, captured when the job was
+    // enqueued and restored around its handler, so a picture a member asked for
+    // is recorded as theirs when the worker renders it (launch Phase 11,
+    // migration 0187). Null: enqueued outside any context, which is "system".
+    costContext: jsonb("cost_context"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
