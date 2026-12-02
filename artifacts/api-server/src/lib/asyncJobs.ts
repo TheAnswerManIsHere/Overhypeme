@@ -181,6 +181,14 @@ export interface RegisterJobHandlerOptions {
    * cannot reach because the limit ends it first.
    */
   alertWhenHeldMs?: number;
+  /**
+   * The retry budget this queue falls back to when its admin_config keys
+   * cannot be read, in place of the shared defaults (5 attempts; 5 min, 30 min,
+   * 2 h, 8 h). For a queue whose budget is a requirement rather than a tuning
+   * choice: `ncmec_submit` must keep retrying past 72 hours even when the
+   * config read fails (July NCMEC plan gap G4). Omit to keep the shared ones.
+   */
+  retryDefaults?: { maxAttempts: number; delaysMs: readonly [number, number, number, number] };
 }
 
 /** What a held claim may exceed its queue's execution limit by before it reads as wedged. */
@@ -214,6 +222,8 @@ export function registerJobHandler(
   if (!(Number.isFinite(alertWhenHeldMs) && alertWhenHeldMs > 0)) {
     throw new Error(`[asyncJobs] ${queue}: alertWhenHeldMs must be a positive number of milliseconds`);
   }
+  if (opts?.retryDefaults) RETRY_DEFAULTS_OF_QUEUE.set(queue, opts.retryDefaults);
+  else RETRY_DEFAULTS_OF_QUEUE.delete(queue);
   SETTINGS_OF_QUEUE.set(queue, {
     executionLimitMs,
     alertWhenHeldMs,
@@ -262,13 +272,19 @@ export const RETRY_DELAYS_MS = [0, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 8 * 3
 /** max_attempts=0 means "use async_job_<queue>_max_attempts from admin_config". */
 export const USE_CONFIGURED_MAX_ATTEMPTS = 0;
 
-async function getRetryConfig(queue: string): Promise<{ maxAttempts: number; retryDelays: number[] }> {
+/** Per-queue retry fallbacks (`RegisterJobHandlerOptions.retryDefaults`). */
+const RETRY_DEFAULTS_OF_QUEUE = new Map<string, { maxAttempts: number; delaysMs: readonly [number, number, number, number] }>();
+
+/** Exported for tests. */
+export async function getRetryConfig(queue: string): Promise<{ maxAttempts: number; retryDelays: number[] }> {
+  const fallback = RETRY_DEFAULTS_OF_QUEUE.get(queue);
+  const delays = fallback?.delaysMs ?? [RETRY_DELAYS_MS[1]!, RETRY_DELAYS_MS[2]!, RETRY_DELAYS_MS[3]!, RETRY_DELAYS_MS[4]!];
   const [maxAttempts, d1, d2, d3, d4] = await Promise.all([
-    getConfigInt(`async_job_${queue}_max_attempts`, 5),
-    getConfigInt(`async_job_${queue}_retry_delay_1_ms`, RETRY_DELAYS_MS[1]!),
-    getConfigInt(`async_job_${queue}_retry_delay_2_ms`, RETRY_DELAYS_MS[2]!),
-    getConfigInt(`async_job_${queue}_retry_delay_3_ms`, RETRY_DELAYS_MS[3]!),
-    getConfigInt(`async_job_${queue}_retry_delay_4_ms`, RETRY_DELAYS_MS[4]!),
+    getConfigInt(`async_job_${queue}_max_attempts`, fallback?.maxAttempts ?? 5),
+    getConfigInt(`async_job_${queue}_retry_delay_1_ms`, delays[0]),
+    getConfigInt(`async_job_${queue}_retry_delay_2_ms`, delays[1]),
+    getConfigInt(`async_job_${queue}_retry_delay_3_ms`, delays[2]),
+    getConfigInt(`async_job_${queue}_retry_delay_4_ms`, delays[3]),
   ]);
   return { maxAttempts, retryDelays: [0, d1, d2, d3, d4] };
 }

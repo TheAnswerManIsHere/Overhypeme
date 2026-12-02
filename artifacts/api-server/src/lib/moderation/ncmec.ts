@@ -1,22 +1,22 @@
 /**
  * The report row and the first alert for a child-safety case.
  *
- * Filing with NCMEC is manual (David, 2026-11-17, Q2): this module records
- * the case in `ncmec_reports` and alerts the fixed safety address and the
- * reachable admins (`safetyCases.sendCaseAlert`). The operator files through
- * NCMEC's form from the Safety screen. It never contacts NCMEC.
+ * This module records the case in `ncmec_reports` and alerts the fixed safety
+ * address and the reachable admins (`safetyCases.sendCaseAlert`). Filing is
+ * by the automated worker once David switches it on (increment 7b), and by
+ * hand from the Safety screen until then and as the fallback (Q34).
  *
  * Preservation (US 18 USC § 2258A(h)): the evidence is kept until the case is
  * filed and for one year and 30 days after (Q8). The retention date is empty
  * until a filing is recorded; `objectStorage.deleteObject` refuses restricted
  * evidence without `force: true`, which only the evidence purge passes.
  *
- * @purpose NCMEC case row: inserts a pending ncmec_reports row from the preserved case (copying its reporter snapshot) and sends the first alert; a failed alert is left for the daily recovery to repeat. It never contacts NCMEC.
+ * @purpose NCMEC case row: inserts a pending ncmec_reports row from the preserved case (copying its reporter snapshot and the picture's origin) and sends the first alert; a failed alert is left for the daily recovery to repeat. It never contacts NCMEC itself: the automated filing worker (ncmecSubmission.ts) does, once switched on.
  * @subsystem legal-safety
  */
 
 import { db } from "@workspace/db";
-import { ncmecReportsTable, type NcmecMatchSource } from "@workspace/db/schema";
+import { ncmecReportsTable, type ContentOrigin, type NcmecMatchSource } from "@workspace/db/schema";
 import { logger } from "../logger";
 import { sendCaseAlert } from "./safetyCases";
 
@@ -29,6 +29,8 @@ export interface NcmecReportInput {
   requestMetadata?: Record<string, unknown>;
   /** The uploader's details as of preservation, copied from the case. */
   reporterSnapshot?: Record<string, unknown> | null;
+  /** Where the picture came from (7b, A2), copied from the case. */
+  contentOrigin?: ContentOrigin | null;
   /** The preserved case this report is for. */
   quarantineId?: number | null;
 }
@@ -42,6 +44,7 @@ export async function submitNcmecReport(input: NcmecReportInput): Promise<{ id: 
       userId: input.userId ?? null,
       requestMetadata: input.requestMetadata ?? null,
       reporterSnapshot: input.reporterSnapshot ?? null,
+      contentOrigin: input.contentOrigin ?? null,
       quarantineId: input.quarantineId ?? null,
       submissionStatus: "pending",
     })
@@ -59,7 +62,7 @@ export async function submitNcmecReport(input: NcmecReportInput): Promise<{ id: 
 
   logger.warn(
     { reportId: row?.id, matchSource: input.matchSource, userId: input.userId ?? null },
-    "[ncmec] case recorded (filing with NCMEC is manual, from the Safety screen)",
+    "[ncmec] case recorded",
   );
   return { id: row?.id ?? 0 };
 }

@@ -37,6 +37,7 @@ const OK_RESULTS: Record<JobName, unknown> = {
   "content-purge": { photos: ZERO_PURGE, generated: ZERO_PURGE, memes: ZERO_PURGE },
   "account-deletion": { opened: 0, selected: 0, advanced: 0, purged: 0, held: 0, failed: 0 },
   "media-backup": "skipped: not the published deployment",
+  "child-safety-filing": { recovered: 0, enqueued: 0, finalisedFailed: 0, alerted: 0, passes: 0, stillDue: 0 },
   "child-safety-recovery": { recovered: 0, unfiled: 0, alerted: 0 },
   "child-safety-evidence-purge": { selected: 0, deleted: 0, skipped: 0, failed: 0 },
 };

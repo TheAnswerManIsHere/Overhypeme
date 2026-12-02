@@ -29,7 +29,8 @@ describe("migration 0185: the child-safety path", () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      // The pre-0185 shape of the retention column.
+      // The pre-0185 shape: no later CHECK (0187's) and the old retention column.
+      await client.query(`ALTER TABLE ncmec_reports DROP CONSTRAINT IF EXISTS ncmec_reports_submitted_is_filed_check`);
       await client.query(`ALTER TABLE ncmec_reports DROP CONSTRAINT IF EXISTS ncmec_reports_filed_has_retention_check`);
       await client.query(`ALTER TABLE ncmec_reports ALTER COLUMN evidence_retention_until SET DEFAULT now() + interval '90 days'`);
 

@@ -210,6 +210,28 @@ export const ncmecReportsTable = pgTable("ncmec_reports", {
   /** When an alert about this unfiled case was last sent; the daily re-alert reads it. */
   lastAlertedAt: timestamp("last_alerted_at", { withTimezone: true }),
 
+  // ─── Automated filing (0187, launch Phase 14 increment 7b) ────────────────
+
+  /**
+   * The case was taken out of automatic handling so an operator can file it
+   * by hand (A4). Automation never submits a case while this is set; it is
+   * cleared by resuming automation, and stays on a case filed by hand.
+   */
+  manualHandlingSince: timestamp("manual_handling_since", { withTimezone: true }),
+  /**
+   * For an automated filing, what `finishedAt` is (A5): `finish` when this
+   * service saw `/finish` succeed, `confirmed` when a later attempt learned
+   * NCMEC had already finished it and the true moment was lost (Q36: 1).
+   */
+  filingTimeBasis: varchar("filing_time_basis", { length: 16 }).$type<NcmecFilingTimeBasis>(),
+  /**
+   * Allocated before each remote call (July gap G10). The error fields are
+   * written only by an attempt at least as new as the one that last wrote
+   * them, so a slow, older observation never overwrites a newer one.
+   */
+  attemptGeneration: integer("attempt_generation").notNull().default(0),
+  lastErrorGeneration: integer("last_error_generation"),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("IDX_ncmec_status_created").on(t.submissionStatus, t.createdAt),
@@ -243,10 +265,22 @@ export const ncmecReportsTable = pgTable("ncmec_reports", {
     sql`${t.manuallyFiledAt} IS NULL OR ${t.evidenceRetentionUntil} IS NOT NULL`,
   ),
   check(
+    "ncmec_reports_filing_time_basis_check",
+    sql`${t.filingTimeBasis} IS NULL OR ${t.filingTimeBasis} IN ('finish','confirmed')`,
+  ),
+  // 0187: a case finally submitted to NCMEC is a complete filing (A5, A12).
+  check(
+    "ncmec_reports_submitted_is_filed_check",
+    sql`${t.submissionStatus} <> 'submitted' OR (${t.reportId} IS NOT NULL AND ${t.finishedAt} IS NOT NULL AND ${t.filingTimeBasis} IS NOT NULL AND ${t.evidenceRetentionUntil} IS NOT NULL)`,
+  ),
+  check(
     "ncmec_reports_content_origin_check",
     sql`${t.contentOrigin} IS NULL OR ${t.contentOrigin} IN ('generated','user_upload','stock','template','identity')`,
   ),
 ]);
+
+export const NCMEC_FILING_TIME_BASES = ["finish", "confirmed"] as const;
+export type NcmecFilingTimeBasis = typeof NCMEC_FILING_TIME_BASES[number];
 
 export type NcmecReport = typeof ncmecReportsTable.$inferSelect;
 export type InsertNcmecReport = typeof ncmecReportsTable.$inferInsert;
@@ -329,6 +363,14 @@ export const NCMEC_AUDIT_ACTIONS = [
   "evidence_deleted",
   "evidence_transfer_started",
   "evidence_transferred",
+  // 0187
+  "take_manual_handling",
+  "resume_automatic",
+  "acknowledge_test_filing",
+  "resolve_automated_id",
+  "resolve_test_attempt",
+  "submission_finished",
+  "submission_failed",
 ] as const;
 export type NcmecAuditAction = typeof NCMEC_AUDIT_ACTIONS[number];
 
@@ -390,10 +432,10 @@ export const ncmecSafetyAuditLogTable = pgTable("ncmec_safety_audit_log", {
   // `drizzle-kit push --force` reconciles the live database against THIS definition, so a
   // constraint that exists only in the migration is a data-loss statement a forced push will
   // auto-approve — dropped, and never recreated once 0097's hash is already recorded.
-  // Keep the value list in lockstep with NCMEC_AUDIT_ACTIONS above and with 0185 (which rebuilt 0097's).
+  // Keep the value list in lockstep with NCMEC_AUDIT_ACTIONS above and with 0187 (which rebuilt 0185's, which rebuilt 0097's).
   check(
     "ncmec_safety_audit_log_action_check",
-    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transfer_started','evidence_transferred')`,
+    sql`${t.action} IN ('retry','send_to_test_started','send_to_test_completed','backlog_audit','approve_identity_omission','mark_manually_filed','correct_manual_filing','reopen','config_write','place_hold','release_hold','evidence_deleted','evidence_transfer_started','evidence_transferred','take_manual_handling','resume_automatic','acknowledge_test_filing','resolve_automated_id','resolve_test_attempt','submission_finished','submission_failed')`,
   ),
 ]);
 

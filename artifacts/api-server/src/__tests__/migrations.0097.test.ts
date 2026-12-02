@@ -179,8 +179,8 @@ describe("migration 0097 — static contract", () => {
 
   it("ncmec_safety_audit_log's action CHECK is in lockstep with NCMEC_AUDIT_ACTIONS", () => {
     // The latest migration to rebuild the CHECK is the one the schema mirrors:
-    // 0185 widened 0097's vocabulary for the manual child-safety path, and
-    // 0097's own list must stay a subset of it.
+    // 0185 and then 0187 widened 0097's vocabulary for the child-safety path,
+    // and 0097's own list must stay a subset of it.
     const actionsIn = (sqlText: string, tag: string) => {
       const match = sqlText.match(
         /ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*CHECK \("action" IN \(([^)]*)\)\)/,
@@ -188,14 +188,18 @@ describe("migration 0097 — static contract", () => {
       assert.ok(match?.[1], `could not find the action CHECK in ${tag}`);
       return match[1].split(",").map((s) => s.trim().replace(/^'|'$/g, "")).sort();
     };
-    // 0185 writes the CHECK in the form PostgreSQL prints back, one
+    // The latest migration carrying an action check block (0185, then 0187)
+    // writes the CHECK in the form PostgreSQL prints back, one
     // ('<action>'::character varying)::text per action.
-    const sql0185 = fs.readFileSync(path.join(REPO_DB, "migrations/0185_child_safety_path.sql"), "utf-8");
-    const stmt = sql0185.match(/ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*(CHECK [^\n]*)\$stmt\$/);
-    assert.ok(stmt?.[1], "could not find the action CHECK in 0185");
+    const dir = path.join(REPO_DB, "migrations");
+    const latestFile = fs.readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().reverse()
+      .find((f) => /-- >>> ncmec-\d{4} action check block \(start\)/.test(fs.readFileSync(path.join(dir, f), "utf-8")));
+    assert.ok(latestFile, "no migration carries an action check block");
+    const stmt = fs.readFileSync(path.join(dir, latestFile), "utf-8").match(/ADD CONSTRAINT "ncmec_safety_audit_log_action_check"\s*\n\s*(CHECK [^\n]*)\$stmt\$/);
+    assert.ok(stmt?.[1], `could not find the action CHECK in ${latestFile}`);
     const latest = [...stmt[1].matchAll(/'([a-z_]+)'::character varying/g)].map((m) => m[1]!).sort();
     assert.deepEqual(latest, [...NCMEC_AUDIT_ACTIONS].sort(), "the SQL CHECK and NCMEC_AUDIT_ACTIONS have drifted");
-    for (const a of actionsIn(MIGRATION_SQL, "0097")) assert.ok((latest as string[]).includes(a), `0185 dropped 0097's action ${a}`);
+    for (const a of actionsIn(MIGRATION_SQL, "0097")) assert.ok((latest as string[]).includes(a), `${latestFile} dropped 0097's action ${a}`);
   });
 
   it("content_origin CHECKs are in lockstep with CONTENT_ORIGINS, on both tables", () => {
@@ -504,9 +508,11 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
     if (!pool) return t.skip("DATABASE_URL not set");
     await inRolledBackTx(async (client) => {
       for (const status of NCMEC_SUBMISSION_STATUSES) {
+        // 0187: a 'submitted' row must carry a complete filing, so every row
+        // here does (harmless on the others).
         await client.query(
-          `INSERT INTO ncmec_reports (match_source, evidence_uri, submission_status)
-           VALUES ('arachnid', 'restricted/quarantine/t.jpg', $1)`,
+          `INSERT INTO ncmec_reports (match_source, evidence_uri, submission_status, report_id, finished_at, filing_time_basis, evidence_retention_until)
+           VALUES ('arachnid', 'restricted/quarantine/t.jpg', $1, 'r-1', now(), 'finish', now() + interval '1 year')`,
           [status],
         );
       }

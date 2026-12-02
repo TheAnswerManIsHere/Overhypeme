@@ -23,3 +23,13 @@
 export function isProductionEnv(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.REPLIT_DEPLOYMENT === "1" || env.NODE_ENV === "production";
 }
+
+/**
+ * The published deployment, and nothing else: `REPLIT_DEPLOYMENT` is `"1"`
+ * only there. Narrower than `isProductionEnv` on purpose — `NODE_ENV` can be
+ * `production` in a dev Repl's build. Real NCMEC filing is refused anywhere
+ * this is false (launch Phase 14 increment 7b, A17).
+ */
+export function isPublishedDeployment(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.REPLIT_DEPLOYMENT === "1";
+}

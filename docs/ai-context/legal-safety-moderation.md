@@ -74,35 +74,54 @@ operational would be actively harmful.
 - `deleteObject()`'s refusal to delete anything under `/restricted/`
   without an explicit force flag (`objectStorage.ts:213-226`).
 
-**Built, tested, and deliberately unwired — zero production callers:**
-- The ISPWS HTTP client (`ncmecClient.ts`) and the report XML builders
-  (`ncmecXml.ts`).
-- `isSubmittable` / `classifyWaitingState` (`ncmecWorker.ts` — despite
-  the filename, two pure functions, not a worker; its own header says
-  "no callers yet").
-- The `ncmec_safety_audit_log` table and its append-only DB triggers.
+**Built and wired, switched off (launch Phase 14, increment 7b.1; plan
+`docs/plans/PLAN_PHASE14_7B_NCMEC_API.md`):**
+- The automated filing worker (`ncmecSubmission.ts`, queue `ncmec_submit`):
+  one job runs a case's whole submit, upload, file-details, finish
+  sequence through the ISPWS client (`ncmecClient.ts`) and the XML
+  builders (`ncmecXml.ts`). NCMEC's report id is persisted before the
+  upload; the next attempt retracts an open report first, and a report
+  NCMEC says is already finished (5102) is recorded, never filed again.
+  Each upload writes its transfer row before the evidence is read.
+- One finalisation for a filed case (status, NCMEC's id, the filing time
+  and whether it is the `/finish` moment or a later confirmation, the
+  retention date); a CHECK (0187) ties `submitted` to all four. One
+  meaning of "filed" for both methods (`ncmecJobs.isFiledSql`), which the
+  screen, the re-alert and the purge read.
+- A failed case's status, audit row and alert emails commit together; the
+  reconciler (`reconcileSubmissions`, a 5-minute in-process timer and the
+  daily run's `child-safety-filing` step) recovers missing case rows,
+  records a case whose job failed unrecorded, alerts any failed case
+  nobody was told about, and queues owed cases — only when filing is on.
+- Manual handling (A4): `takeManualHandling` / `resumeAutomatic` stop and
+  restart automation for a case, refused while a job holds it; "Record a
+  filing" is refused for a case due to be filed automatically.
+- `isSubmittable` / `classifyWaitingState` (`ncmecWorker.ts`), now with a
+  manual-handling refusal and waiting state.
 
-**Not built at all:** the automated submission worker, the reconciler,
-`POST /admin/safety/config`, the production-activation gate, the
-activation runbook, and any viewer, download, or exit mechanism for
-quarantined content. The Safety screen shows case records, never content
-or a storage path.
+**Switched off:** `ncmec_submission_enabled` is seeded false and is
+writable by nothing yet (the guarded switch panel is increment 7b.2), and
+real filing is refused anywhere but the published app
+(`ncmecSubmission.productionRefusal`, A17). Classifier-hit reporting is
+hard-blocked in code pending an answer from NCMEC on which incident type
+applies (`0097_ncmec_submission.sql:1014-1022`).
 
-**Never happened: an automated CyberTipline filing.** `submitNcmecReport()`
-never contacts NCMEC; filing is manual, through NCMEC's web form, and
-recorded on the Safety screen. Both filing switches are seeded off, and
-classifier-hit reporting is additionally hard-blocked in code pending an
-answer from NCMEC on which incident type applies
-(`0097_ncmec_submission.sql:1014-1022`).
+**Not built yet:** the Safety screen's automated-filing states and actions
+(send to test, retry, the switch panel; 7b.2), the test filing and David's
+production switch (7b.3), and — never — any viewer, download, or exit
+mechanism for quarantined content beyond the audited transfers. The Safety
+screen shows case records, never content or a storage path.
+
+**Never happened: an automated CyberTipline filing.** Filing so far is
+manual, through NCMEC's web form, and recorded on the Safety screen.
 
 **Phase status:** phases 1–3 of the automated-filing programme shipped
 (PR #293 merged 2026-08-07, PR #349 merged 2026-08-08). Launch Phase 14,
-increment 7 then built the manual path instead (Q2): provenance capture in
+increment 7 built the manual path (Q2): provenance capture in
 `quarantine.ts`, the Safety screen and its routes, alerting, recovery and
-the evidence purge. The submission worker, reconciler and activation gate
-wait for the automation trigger (more than five distinct cases in any 90
-days). See
-[`current-roadmap.md`](./current-roadmap.md#in-progress-slices).
+the evidence purge. David overrode Q2 on 2026-12-02 (automated filing now,
+manual kept as the fallback, Q34); increment 7b builds it in three parts.
+See [`current-roadmap.md`](./current-roadmap.md#in-progress-slices).
 
 ## The scanning layers
 
@@ -225,7 +244,9 @@ its case is filed, then until one year and 30 days after the filing
 long as a hold is placed. `ncmec_reports.evidence_retention_until` is
 empty until a filing is recorded and is then set from it; migration 0185
 removed the old 90-days-from-detection default and cleared it on every
-unfiled row. A CHECK ties a manual filing to a retention date.
+unfiled row. A CHECK ties a manual filing to a retention date, and 0187's
+ties an automated filing to one (retention from the `/finish` moment, or
+from the confirmation when that moment was lost, Q36).
 
 **This section describes the preservation half only, and citing the
 statute is not a claim of compliance with it.** § 2258A's *reporting*
@@ -360,7 +381,9 @@ quarantine.
 - `lib/db/migrations/0097_ncmec_submission.sql` — the trigger, the
   append-only ledger triggers, and the seeded switches;
   `0185_child_safety_path.sql` — the manual path's columns and the
-  retention date's new meaning.
+  retention date's new meaning; `0187_ncmec_automated_filing.sql` — manual
+  handling, the filing-time basis, the observation generation and the
+  submitted-is-filed CHECK.
 - `artifacts/api-server/src/lib/moderation/safetyCases.ts` and
   `routes/adminSafety.ts` — recovery, alerts, filing, holds, the purge;
   `evidenceTransfer.ts` and `artifacts/api-server/scripts/transfer-child-safety-evidence.ts` —

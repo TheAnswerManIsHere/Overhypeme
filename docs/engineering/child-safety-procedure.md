@@ -100,11 +100,14 @@ when the recipient is law enforcement acting under legal process.
    before sending it again. An attempt with no outcome beside it (the run was
    cut off) is treated as uncertain.
 
-## The automation trigger
+## Automated filing
 
-The screen counts distinct cases in the last 90 days. **More than five** means
-automated filing is to be built (Q2): tell Claude, and keep filing by hand
-meanwhile. Passing the trigger never delays a report.
+David chose automated filing on 2026-12-02 (overriding Q2's volume trigger),
+with filing by hand kept as the fallback (Q34). It is being built in three
+parts (launch Phase 14, increment 7b); until David switches it on, **file
+every case by hand as above**. The 90-day case count on the screen is no
+longer a trigger for anything. This procedure is rewritten for the
+automated path when the screen can run it (increment 7b.2).
 
 ## Checking the machinery
 

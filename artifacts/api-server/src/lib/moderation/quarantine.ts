@@ -26,7 +26,7 @@
 import { randomUUID } from "node:crypto";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { quarantinedMemesTable, type QuarantineSource } from "@workspace/db/schema";
+import { quarantinedMemesTable, type ContentOrigin, type QuarantineSource } from "@workspace/db/schema";
 import { ObjectStorageService } from "../objectStorage";
 import { logger } from "../logger";
 import { submitNcmecReport } from "./ncmec";
@@ -64,6 +64,12 @@ export interface QuarantineImageInput {
   reportToNcmec?: boolean;
   /** Audit metadata persisted on the NCMEC row when applicable. */
   ncmecMetadata?: Record<string, unknown>;
+  /**
+   * Where the picture came from (7b, A2): a member's upload or a picture we
+   * generated. NCMEC's file details carry it (`<generativeAi>`); unknown is
+   * left empty rather than guessed.
+   */
+  contentOrigin?: ContentOrigin | null;
 }
 
 export interface QuarantineImageResult {
@@ -117,6 +123,7 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
       reportIntent: shouldReport,
       reporterSnapshot,
       requestMetadata,
+      contentOrigin: input.contentOrigin ?? null,
     })
     .returning({ id: quarantinedMemesTable.id });
 
@@ -130,6 +137,7 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
         userId: input.userId ?? null,
         requestMetadata: { ...requestMetadata, quarantineId: row?.id },
         reporterSnapshot,
+        contentOrigin: input.contentOrigin ?? null,
         quarantineId: row?.id ?? null,
       });
       ncmecReportId = id;

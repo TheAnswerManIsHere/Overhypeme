@@ -196,6 +196,7 @@ async function runLayer1Moderation(
           raw: scan.evidence,
         },
         reportToNcmec: true,
+        contentOrigin: "user_upload",
         ncmecMetadata: {
           ip: req.ip ?? null,
           userAgent: req.headers["user-agent"] ?? null,
@@ -270,6 +271,7 @@ async function runNsfwClassifier(
             raw: decision.raw,
           },
           reportToNcmec: false,
+          contentOrigin: "user_upload",
         });
       } catch (qErr) {
         req.log.error({ err: qErr }, "[user-upload] quarantine failed for NSFW classifier reject");

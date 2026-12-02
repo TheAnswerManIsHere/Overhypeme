@@ -35,6 +35,7 @@ import { registerVisualConceptJobHandlers } from "./lib/visualConceptJobs.js";
 import { registerGagPrefillJobHandler } from "./lib/gags/prefill.js";
 import { registerOperationsDrillHandler } from "./lib/operationsDrill.js";
 import { registerPhotoSubjectCheckHandler } from "./lib/memberPictures/photoCheckJob.js";
+import { registerNcmecSubmitHandler, startNcmecReconciler } from "./lib/moderation/ncmecSubmission";
 import { runAsyncJobsWorker } from "./lib/asyncJobs.js";
 import { ALL_ENGINES } from "./lib/engines";
 import { ensureFalConfigured, getFalApiKey } from "./lib/falClient";
@@ -679,4 +680,10 @@ registerVisualConceptJobHandlers();
 registerGagPrefillJobHandler();
 registerOperationsDrillHandler();
 registerPhotoSubjectCheckHandler();
+// Automated NCMEC filing (launch Phase 14, increment 7b.1): the worker, and
+// the reconciler's own timer outside every lane. Both do nothing while
+// `ncmec_submission_enabled` is off, and real filing runs only in the
+// published app.
+registerNcmecSubmitHandler();
+startNcmecReconciler();
 runAsyncJobsWorker();
