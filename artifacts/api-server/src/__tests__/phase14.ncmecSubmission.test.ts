@@ -437,6 +437,18 @@ describe("a test send (A14)", () => {
     assert.equal((await getCase(id)).testSubmissionStartedAt, null, "NCMEC's refusal opened nothing: not left waiting on a portal check (7b.3)");
   });
 
+  it("a success answer the client rejects still leaves the test send for a portal check (PR 1465 review)", async () => {
+    for (const body of [
+      '<?xml version="1.0"?><reportResponse><responseCode>0</responseCode></reportResponse>',
+      '<?xml version="1.0"?><reportDoneResponse><responseCode>0</responseCode><reportId>4564654</reportId></reportDoneResponse>',
+    ]) {
+      fakeIspws({ submit: () => new Response(body, { status: 200, headers: { "content-type": "application/xml" } }) });
+      const id = await newCase();
+      await ncmecSubmitHandler.run({ caseId: id, mode: "test" }, { attempts: 0, maxAttempts: 1 } as never);
+      assert.ok((await getCase(id)).testSubmissionStartedAt, "NCMEC said it succeeded: it may hold a draft");
+    }
+  });
+
   it("an unanswered /submit still leaves the test send for a portal check", async () => {
     fakeIspws({ submit: () => { throw Object.assign(new Error("connection reset"), { code: "ECONNRESET" }); } });
     const id = await newCase();
