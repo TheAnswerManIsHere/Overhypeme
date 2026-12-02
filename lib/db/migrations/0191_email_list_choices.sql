@@ -90,5 +90,5 @@ DO $$
 DECLARE n integer;
 BEGIN
   SELECT count(*) INTO n FROM "users" WHERE "onboarding_completed_at" IS NOT NULL AND "marketing_consent_method" IS NULL;
-  RAISE NOTICE '[0190] onboarded members with no recorded sign-up answer (two off rows each): %', n;
+  RAISE NOTICE '[0191] onboarded members with no recorded sign-up answer (two off rows each): %', n;
 END $$;

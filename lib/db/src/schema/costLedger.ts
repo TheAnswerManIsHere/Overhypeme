@@ -117,3 +117,60 @@ export const costRecordingObservationsTable = pgTable("cost_recording_observatio
   instanceId: varchar("instance_id", { length: 64 }).notNull(),
   release: varchar("release", { length: 40 }),
 }, (t) => [primaryKey({ columns: [t.slot, t.instanceId] })]);
+
+// ── Increment 2: the bills and revenue (Issue #1448) ─────────────────
+
+/**
+ * What a provider billed the whole account for one UTC day, kept for good and
+ * re-read over a trailing window so a late bill corrects the day. `scope` is
+ * "account" for the whole account; a narrower billing scope (an OpenAI
+ * project) is its own row.
+ */
+export const providerDailyBillsTable = pgTable("provider_daily_bills", {
+  provider: varchar("provider", { length: 16 }).$type<AiCostProvider>().notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  scope: varchar("scope", { length: 64 }).notNull().default("account"),
+  billedUsd: numeric("billed_usd", { precision: 14, scale: 6 }).notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "provider_daily_bills_pk", columns: [t.provider, t.day, t.scope] }),
+  check("provider_daily_bills_provider_check", sql`(${t.provider})::text = ANY (ARRAY[('fal'::character varying)::text, ('openai'::character varying)::text])`),
+]);
+
+/**
+ * Stripe's money for one UTC day, mode and currency, in minor units, from its
+ * balance transactions. Gross, refunds and disputes are this app's; fees are
+ * this app's (`app_fees_minor`) and the shared account's own charges
+ * (`account_fees_minor`), which the page shows apart until increment 3 sets
+ * Overhype.me's share of them. Kept for good: no payment, customer or person.
+ */
+export const revenueDailyTotalsTable = pgTable("revenue_daily_totals", {
+  day: date("day", { mode: "string" }).notNull(),
+  livemode: boolean("livemode").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull(),
+  charges: integer("charges").notNull(),
+  grossMinor: bigint("gross_minor", { mode: "number" }).notNull(),
+  refundsMinor: bigint("refunds_minor", { mode: "number" }).notNull(),
+  disputesMinor: bigint("disputes_minor", { mode: "number" }).notNull(),
+  appFeesMinor: bigint("app_fees_minor", { mode: "number" }).notNull(),
+  accountFeesMinor: bigint("account_fees_minor", { mode: "number" }).notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ name: "revenue_daily_totals_pk", columns: [t.day, t.livemode, t.currency] })]);
+
+/** The bill and revenue sources the ledger reads; each has a row once first tried. */
+export const COST_SOURCES = ["fal_requests", "fal_account", "openai_account", "stripe"] as const;
+export type CostSource = (typeof COST_SOURCES)[number];
+
+/** When each source was last tried, read and refused, so the page tells "not read yet" from "could not be read". */
+export const costSourceReadsTable = pgTable("cost_source_reads", {
+  source: varchar("source", { length: 32 }).$type<CostSource>().primaryKey(),
+  /** The first try, so a source never read once is still "unread for two days" from then. */
+  firstAttemptAt: timestamp("first_attempt_at", { withTimezone: true }),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastFailureAt: timestamp("last_failure_at", { withTimezone: true }),
+  /** A short reason (an HTTP status, "not configured"); never a key or a response body. */
+  lastError: varchar("last_error", { length: 200 }),
+  /** When the two-day unread alert last rang for this source; cleared by a read. */
+  alertedAt: timestamp("alerted_at", { withTimezone: true }),
+});

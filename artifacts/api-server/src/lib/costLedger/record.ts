@@ -116,6 +116,15 @@ export function utcDay(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+export const DAY_MS = 24 * 60 * 60_000;
+
+/** Every UTC day from `from` to `to` (YYYY-MM-DD), both included, oldest first. */
+export function utcDaysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let t = Date.parse(`${from}T00:00:00.000Z`); t <= Date.parse(`${to}T00:00:00.000Z`); t += DAY_MS) out.push(utcDay(new Date(t)));
+  return out;
+}
+
 /**
  * Write one submission with `ctx`. Resolves to whether a row was inserted;
  * throws on a database failure (the detached wrapper counts it). Exported for

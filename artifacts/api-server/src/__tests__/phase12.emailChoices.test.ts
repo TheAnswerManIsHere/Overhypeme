@@ -181,7 +181,7 @@ describe("the backfill from the sign-up answer", () => {
     const a = await member({ method: "ticked" });
     const b = await member({ method: "declined" });
     const migration = readFileSync(
-      path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0190_email_list_choices.sql"),
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0191_email_list_choices.sql"),
       "utf8",
     );
     const statement = migration.slice(migration.indexOf("WITH inserted AS"), migration.indexOf("-- The count the plan asks for"));

@@ -18,7 +18,11 @@ type OutputCheckOutcome =
   | { outcome: "unavailable"; message: string };
 
 type Classifier = (imageUrl: string) => ReturnType<typeof classifyAndDecide>;
-const defaultClassify: Classifier = (url) => withCostKind("safety_check", () => classifyAndDecide(url, { nsfwModeEnabled: false }));
+// A member picture's output check is part of what the picture costs (launch
+// Phase 11 plan, *Revenue and the unit figure*: "every render submission ...,
+// output checks, and photo checks"), so it is recorded under the picture's
+// kind; "safety_check" is the screening of an upload, which no picture pays for.
+const defaultClassify: Classifier = (url) => withCostKind("member_picture", () => classifyAndDecide(url, { nsfwModeEnabled: false }));
 const defaultKeyPresent = (): boolean => Boolean(getFalApiKey());
 let classify = defaultClassify;
 let keyPresent = defaultKeyPresent;

@@ -36,6 +36,14 @@ export const COST_KINDS = [
 ] as const;
 export type CostKind = (typeof COST_KINDS)[number];
 
+/**
+ * The kinds whose spending is what a member picture costs (plan, *Revenue and
+ * the unit figure*: every render, the output check and the photo check): the
+ * Costs page's cost per delivered picture sums these. A new kind of work a
+ * member picture pays for is added here, beside the kind itself.
+ */
+export const MEMBER_PICTURE_KINDS: readonly CostKind[] = ["member_picture", "photo_check"];
+
 export interface CostContext {
   kind?: CostKind;
   initiator: AiCostInitiator;

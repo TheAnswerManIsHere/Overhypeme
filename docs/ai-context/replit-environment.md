@@ -359,7 +359,7 @@ have been. PR #1245's build report found it.)
 What to check after a publish, and the ways back from a bad one, are
 [`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md).
 
-### One-off: the first publish that carries migration 0190 (list-email choices)
+### One-off: the first publish that carries migration 0191 (list-email choices)
 
 *Delete this subsection once that publish has happened* (plan
 `docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md`, *Cutover*; launch Phase 12,

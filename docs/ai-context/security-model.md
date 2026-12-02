@@ -360,6 +360,15 @@ never feeds.
 - **Never in the way.** A record is written after the submission resolves,
   detached; a failed write is counted, and only persistent failure rings
   (David, 2026-12-02), by the database-independent alert route.
+- **The bills and revenue (increment 2).** fal's bills are read with the
+  read-only billing key (`FAL_BILLING_API_KEY`); OpenAI's daily costs with an
+  organisation admin key (`OPENAI_ADMIN_KEY`, David's Q4: 1), which has wider
+  reach than the calling key and is used only by `costLedger/bills.ts`'s daily
+  read, never logged; Stripe's balance through the verified client. What is
+  stored (`provider_daily_bills`, `revenue_daily_totals`) is per day with no
+  payment, customer, request or person. The Costs page and its on-demand read
+  (`routes/adminCosts.ts`) are behind `requireAdmin`; the read is
+  rate-limited. A source unread for two days rings once (`cost_source_unread`).
 
 ## Generation spend enforcement
 
