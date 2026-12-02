@@ -117,6 +117,7 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   import: { title: "Imported" },
   content_takedown: { title: "A member's meme or photo taken down" },
   stripe_event_replayed: { title: "Missed Stripe event replayed" },
+  look_sample_set: { title: "Look sample set" },
 };
 
 /** What the record acted on, in words: "Gag 2 · pet picture" (Issue #1284). */

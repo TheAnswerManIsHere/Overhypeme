@@ -15,3 +15,14 @@ describe("Stylize it (#1352)", () => {
     expect(labels).toEqual(["No style (photoreal)", "Anime", "Photorealistic"]);
   });
 });
+
+describe("Stylize it shows the chosen look's sample (Phase 7, increment 6)", () => {
+  it("shows a look's sample from its public object, and none for a look without one", () => {
+    const anime = { id: "anime", label: "Anime", description: "", previewImagePath: "/objects/look-samples/anime-1.png" };
+    const { rerender } = render(<StylePicker looks={[anime, look("caricature", "Caricature")]} value="anime" onChange={vi.fn()} />);
+    const img = screen.getByTestId("ai-picture-style-sample").querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("/api/storage/objects/look-samples/anime-1.png");
+    rerender(<StylePicker looks={[anime, look("caricature", "Caricature")]} value="caricature" onChange={vi.fn()} />);
+    expect(screen.queryByTestId("ai-picture-style-sample")).toBeNull();
+  });
+});

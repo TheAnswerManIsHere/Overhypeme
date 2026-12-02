@@ -47,6 +47,8 @@ interface BlindPanel {
   faceMarkable: boolean;
   /** A styled panel: each picture can be marked "captured the style". */
   styleMarkable?: boolean;
+  /** Per panel: a styled panel drawn wholly on Nano Banana 2.1, whose pictures may become its look's sample. Never per picture (blind judging). */
+  lookSampleable?: boolean;
   /** The source photo every engine was given (reference panels only). */
   reference?: { src: string; identityType: string | null } | null;
   /** The prompt every engine was sent, word for word. */
@@ -190,6 +192,7 @@ export function JudgementForm({ panel, onSave, saving }: { panel: BlindPanel; on
                   Broken
                 </label>
               </div>
+              {panel.lookSampleable && <UseAsLookSample panelId={panel.panelId} token={img.token} lookStyleId={panel.lookStyleId} label={L} />}
             </div>
           );
         })}
@@ -215,6 +218,44 @@ export function JudgementForm({ panel, onSave, saving }: { panel: BlindPanel; on
 }
 
 /** The first panel still to judge after `from`, wrapping round; else `from`. */
+/**
+ * "Use as the <look> sample" (launch Phase 7, increment 6): on a styled panel
+ * drawn wholly on Nano Banana 2.1 (the panel's `lookSampleable`, decided by
+ * the server for the whole panel so it names no picture's engine), any picture
+ * can become its look's site-wide sample, the one the member's "Stylize it"
+ * picker shows. A refusal is shown in the server's words.
+ */
+export function UseAsLookSample({ panelId, token, lookStyleId, label }: { panelId: number; token: string; lookStyleId: string; label: string }) {
+  const [state, setState] = useState<{ kind: "idle" | "saving" | "done" } | { kind: "error"; message: string }>({ kind: "idle" });
+  if (lookStyleId === "none") return null;
+  const use = async () => {
+    setState({ kind: "saving" });
+    const r = await fetch(`/api/admin/comparison/panels/${panelId}/look-sample`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    }).catch(() => null);
+    if (!r || !r.ok) { setState({ kind: "error", message: r ? await readError(r) : "the request failed." }); return; }
+    setState({ kind: "done" });
+  };
+  return (
+    <div className="text-xs space-y-0.5">
+      <button
+        type="button"
+        onClick={() => void use()}
+        disabled={state.kind === "saving"}
+        className="underline text-primary disabled:opacity-60"
+        data-testid={`look-sample-${label}`}
+      >
+        {state.kind === "saving" ? "Saving…" : `Use as the ${lookStyleId} sample`}
+      </button>
+      {state.kind === "done" && <p className="text-foreground" role="status" data-testid={`look-sample-done-${label}`}>Now the {lookStyleId} sample members see.</p>}
+      {state.kind === "error" && <p className="text-destructive" role="alert" data-testid={`look-sample-error-${label}`}>Not set: {state.message}</p>}
+    </div>
+  );
+}
+
 function nextToJudge(panels: BlindPanel[], from: number): number {
   for (let step = 1; step <= panels.length; step++) {
     const i = (from + step) % panels.length;

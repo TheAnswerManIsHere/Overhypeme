@@ -111,7 +111,9 @@ describe("the Eval page", () => {
     fireEvent.click(screen.getByTestId("wizard-engine-nano-banana-2-1"));
     next();
     expect((screen.getByTestId("wizard-photo-i2i_male_default") as HTMLInputElement).checked).toBe(true);
-    expect(screen.queryByText(/Female|Non-binary/)).toBeNull();
+    // Female is offered for the looks (Phase 7 §6) but not checked; non-binary is not offered.
+    expect((screen.getByTestId("wizard-photo-i2i_female_default") as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByText(/Non-binary/)).toBeNull();
     next();
     fireEvent.click(await screen.findByTestId("wizard-look-anime"));
     next();

@@ -63,6 +63,7 @@ import { groupCellsByPanel } from "./sets";
 import { promptTextOf } from "./runs";
 
 export { blindToken } from "./blindToken";
+import { panelTakesLookSample } from "../lookSamples";
 import { blindToken } from "./blindToken";
 import { codeEngineDefinition, engineById } from "../engineInterpreter";
 import { engineFamilyOf } from "../imagePrompt/recipeStore";
@@ -182,6 +183,8 @@ export interface BlindPanel {
   faceMarkable: boolean;
   /** A styled panel: each picture can be marked "captured the style". */
   styleMarkable: boolean;
+  /** A styled panel drawn wholly on the styled engine, whose pictures may become its look's sample (lib/lookSamples.ts). Per panel, so it names no picture's engine. */
+  lookSampleable: boolean;
   /**
    * Second edition: the approved visual gag the panel is judged against,
    * frozen at preparation; null on the first edition, before preparation, or
@@ -295,6 +298,7 @@ export async function getBlindSet(setId: number): Promise<BlindSet | null> {
       imageMode: panel.imageMode,
       faceMarkable: isHumanReference(panel.scenarioKey),
       styleMarkable: isStyled(panel.lookStyleId),
+      lookSampleable: panelTakesLookSample(panel, cells),
       gag: second ? panel.frozenGag : null,
       bubbles: second ? frozenBubblesFrom(panel.frozenBubbles) : null,
       categories: second ? panelCategories(panel) : [],
