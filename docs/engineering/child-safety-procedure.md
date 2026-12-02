@@ -149,12 +149,21 @@ or the test system, never files a real report.
    ended: **Completed in NCMEC's test system (test report N)** is a complete
    test filing; **Failed — …** or **Not sent — …** gives the reason (a missing
    reporting contact shows here). If a test send does not report back, the
-   case says so; check NCMEC's test portal and record whether the test report
-   is there.
+   case says so; check NCMEC's test portal and record whether a report is
+   there. Recording its number does not make it a complete test filing: the
+   next test send finishes or withdraws it.
 2. **Acknowledge the complete test filing** in the panel with its test report
    number. Real filing cannot be switched on without one.
-3. **Switch on real filing**, only in the published app, once the panel lists
-   nothing under *Real filing cannot be switched on here yet*. The screen
+3. **Go through every case still to be filed** (the counts at the top of the
+   screen say how many wait for automatic filing). For each: if it was already
+   filed by hand on NCMEC's form, record that filing in its *Record the filing*
+   box; if it is not a real case (a test upload, for example), type why and
+   **Mark not reportable** (it is then never sent, its evidence is kept, and
+   **Reopen** undoes it, back into manual handling). Every other case will be
+   sent the moment real filing is on.
+4. **Switch on real filing**, only in the published app, once the panel lists
+   nothing under *Real filing cannot be switched on here yet*. The
+   confirmation names how many cases will be sent, and which. The screen
    checks NCMEC's real service before it saves. Each switch change is in the
    audit log with who made it and why.
 

@@ -82,33 +82,47 @@ const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date
 /** Today in the admin's own time zone, as YYYY-MM-DD (an evening in the US is already tomorrow in UTC). */
 const today = () => new Date().toLocaleDateString("en-CA");
 
-/** The one-line state of a case, with its colour and icon. Every state has words, not only a colour. */
-export function caseState(c: SafetyCase): { label: string; className: string; icon: typeof Clock } {
-  if (c.evidenceDeletedAt) return { label: `Evidence deleted ${day(c.evidenceDeletedAt)}`, className: "text-muted-foreground", icon: Trash2 };
-  if (c.filingStatus === "not_reportable") return { label: "Recorded as not reportable", className: "text-muted-foreground", icon: CheckCircle2 };
+/** Where a case stands, for the counts above the cards: from the same function that words each card, so the two cannot disagree. */
+export type CaseBucket = "sending" | "test_sending" | "retrying" | "failed" | "waiting_on_you" | "waiting_for_switch" | "filed" | "closed";
+
+export const BUCKET_WORDS: Record<CaseBucket, string> = {
+  sending: "Queued or being sent",
+  test_sending: "Test sends running",
+  retrying: "Retrying",
+  failed: "Failed",
+  waiting_on_you: "Waiting on you",
+  waiting_for_switch: "Waiting for automatic filing",
+  filed: "Filed",
+  closed: "Not reportable or evidence deleted",
+};
+
+/** The one-line state of a case, with its colour, icon and bucket. Every state has words, not only a colour. */
+export function caseState(c: SafetyCase): { label: string; className: string; icon: typeof Clock; bucket: CaseBucket } {
+  if (c.evidenceDeletedAt) return { label: `Evidence deleted ${day(c.evidenceDeletedAt)}`, className: "text-muted-foreground", icon: Trash2, bucket: "closed" };
+  if (c.filingStatus === "not_reportable") return { label: "Recorded as not reportable", className: "text-muted-foreground", icon: CheckCircle2, bucket: "closed" };
   if (c.filingStatus === "filed") {
     const how = c.filedBy === "automated" ? "filed automatically" : "filed by hand";
-    return { label: `Filed ${day(c.filedAt)}${c.ncmecReportId ? ` — NCMEC ${c.ncmecReportId}` : ""} (${how})`, className: "text-green-600", icon: CheckCircle2 };
+    return { label: `Filed ${day(c.filedAt)}${c.ncmecReportId ? ` — NCMEC ${c.ncmecReportId}` : ""} (${how})`, className: "text-green-600", icon: CheckCircle2, bucket: "filed" };
   }
   const a = c.automation;
   const waited = `waiting ${daysSince(c.createdAt)} day(s)`;
   const urgent = "text-destructive";
-  if (a?.heldReportId) return { label: `Waiting on you — NCMEC may already hold report ${a.heldReportId}; settle it before anything else`, className: urgent, icon: AlertTriangle };
+  if (a?.heldReportId) return { label: `Waiting on you — NCMEC may already hold report ${a.heldReportId}; settle it before anything else`, className: urgent, icon: AlertTriangle, bucket: "waiting_on_you" };
   switch (a?.state) {
-    case "failed": return { label: `Failed — ${a.lastError ?? "no reason recorded"}`, className: urgent, icon: AlertTriangle };
-    case "manual_handling": return { label: `In manual handling — file it on NCMEC's form, then record it (${waited})`, className: urgent, icon: Hand };
-    case "identity_unresolved": return { label: `Waiting on you — the uploader's details were not captured (${waited})`, className: urgent, icon: AlertTriangle };
-    case "test_attempt_uncertain": return { label: "Waiting on you — a test send did not report back", className: urgent, icon: AlertTriangle };
+    case "failed": return { label: `Failed — ${a.lastError ?? "no reason recorded"}`, className: urgent, icon: AlertTriangle, bucket: "failed" };
+    case "manual_handling": return { label: `In manual handling — file it on NCMEC's form, then record it (${waited})`, className: urgent, icon: Hand, bucket: "waiting_on_you" };
+    case "identity_unresolved": return { label: `Waiting on you — the uploader's details were not captured (${waited})`, className: urgent, icon: AlertTriangle, bucket: "waiting_on_you" };
+    case "test_attempt_uncertain": return { label: "Waiting on you — a test send did not report back", className: urgent, icon: AlertTriangle, bucket: "waiting_on_you" };
     case "in_flight":
-      if (a.retrying) return { label: `Retrying — last error: ${a.lastError ?? "unknown"} (${waited})`, className: "text-amber-600", icon: Clock };
-      if (a.liveJobMode === "test") return { label: a.liveJob === "running" ? "Being sent to NCMEC's test system" : "Queued for NCMEC's test system", className: "text-amber-600", icon: Send };
-      return { label: a.liveJob === "running" ? "Being sent to NCMEC" : "Queued for NCMEC", className: "text-amber-600", icon: Send };
-    case "awaiting_reconciliation": return { label: "Queued for NCMEC within minutes", className: "text-amber-600", icon: Send };
-    case "test_mode_submitted": return { label: `Needs filing — sent to NCMEC's test system (test ${a.test.reportId ?? "—"}), not filed (${waited})`, className: urgent, icon: AlertTriangle };
+      if (a.retrying) return { label: `Retrying — last error: ${a.lastError ?? "unknown"} (${waited})`, className: "text-amber-600", icon: Clock, bucket: "retrying" };
+      if (a.liveJobMode === "test") return { label: a.liveJob === "running" ? "Being sent to NCMEC's test system" : "Queued for NCMEC's test system", className: "text-amber-600", icon: Send, bucket: "test_sending" };
+      return { label: a.liveJob === "running" ? "Being sent to NCMEC" : "Queued for NCMEC", className: "text-amber-600", icon: Send, bucket: "sending" };
+    case "awaiting_reconciliation": return { label: "Queued for NCMEC within minutes", className: "text-amber-600", icon: Send, bucket: "sending" };
+    case "test_mode_submitted": return { label: `Needs filing — sent to NCMEC's test system (test ${a.test.reportId ?? "—"}), not filed (${waited})`, className: urgent, icon: AlertTriangle, bucket: "waiting_for_switch" };
     case "test_mode_not_submitted":
     case "submission_disabled":
     default:
-      return { label: `Needs filing — automatic filing is off; file it by hand (${waited})`, className: urgent, icon: AlertTriangle };
+      return { label: `Needs filing — automatic filing is off; file it by hand (${waited})`, className: urgent, icon: AlertTriangle, bucket: "waiting_for_switch" };
   }
 }
 
@@ -303,7 +317,7 @@ function SettleTestAttempt({ c, onSaved }: { c: SafetyCase; onSaved: () => void 
   return (
     <ActionForm
       title="Settle the test send"
-      help="A send to NCMEC's test system did not report back. Look in NCMEC's test portal and record whether it is there."
+      help="A send to NCMEC's test system did not report back. Look in NCMEC's test portal and record whether a report is there. Recording its number does not make it a complete test filing: the next test send finishes or withdraws it."
       path={`/api/admin/safety/cases/${c.id}/resolve-test-attempt`}
       button="Record it"
       onSaved={onSaved}
@@ -313,7 +327,7 @@ function SettleTestAttempt({ c, onSaved }: { c: SafetyCase; onSaved: () => void 
             <label className="text-xs">The test portal shows
               <select className={inputClass} value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)}>
                 <option value="">Choose…</option>
-                <option value="found">It is there</option>
+                <option value="found">A report is there (record its number)</option>
                 <option value="not_found">It is not there</option>
               </select>
             </label>
@@ -362,6 +376,9 @@ function AutomationPanel({ c, filing, onSaved }: { c: SafetyCase; filing: Filing
       ) : !a.heldReportId && !a.liveJob && (
         <ActionForm title="Take into manual handling" help="Stops automatic filing for this case so you can file it on NCMEC's form and record it here." path={`${base}/manual-handling`} button="Take into manual handling" onSaved={onSaved} />
       )}
+      {!a.heldReportId && !a.liveJob && !a.test.uncertain && (
+        <ActionForm title="Mark not reportable" help="Only for a case that is not a real case (A8). It is closed with your reason and never sent; its evidence and any hold are kept. Reopen undoes it." path={`${base}/not-reportable`} button="Mark not reportable" onSaved={onSaved} confirmText={`Record case ${c.id} as not reportable? It will not be sent to NCMEC.`} />
+      )}
       {filing?.environment === "test" && !a.manualHandlingSince && !a.heldReportId && !a.liveJob && (
         <ActionForm title="Send to NCMEC's test system" help="Runs the whole filing against NCMEC's test system. Nothing is filed for real, and the case stays to be filed." path={`${base}/send-to-test`} button="Send to the test system" onSaved={onSaved} />
       )}
@@ -401,6 +418,9 @@ function CaseCard({ c, filing, onSaved }: { c: SafetyCase; filing: FilingPanel |
           </div>
           <AutomationPanel c={c} filing={filing} onSaved={onSaved} />
           {c.filingStatus !== "not_reportable" && !c.automation?.heldReportId && !c.automation?.liveJob && <FilingForm c={c} onSaved={onSaved} />}
+          {c.filingStatus === "not_reportable" && !c.evidenceDeletedAt && (
+            <ActionForm title="Reopen" help="Undo 'not reportable'. The case returns in manual handling: file it by hand, or resume automatic filing." path={`/api/admin/safety/cases/${c.id}/reopen`} button="Reopen" onSaved={onSaved} />
+          )}
           {!c.evidenceDeletedAt && <HoldForm c={c} onSaved={onSaved} />}
         </div>
       )}
@@ -409,7 +429,7 @@ function CaseCard({ c, filing, onSaved }: { c: SafetyCase; filing: FilingPanel |
 }
 
 /** The filing switches, their preconditions, the connectivity check and the test-filing acknowledgement (A8). */
-function SwitchPanel({ filing, onSaved }: { filing: FilingPanel; onSaved: () => void }) {
+function SwitchPanel({ filing, toSend, onSaved }: { filing: FilingPanel; toSend: number[]; onSaved: () => void }) {
   const [check, setCheck] = useState<{ environment: string; reachable: boolean; message: string; checkedAt: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const [enabled, setEnabled] = useState(filing.submissionEnabled);
@@ -461,7 +481,7 @@ function SwitchPanel({ filing, onSaved }: { filing: FilingPanel; onSaved: () => 
         path="/api/admin/safety/filing-switches"
         button={realFiling ? "Switch on real filing" : "Save the switches"}
         onSaved={onSaved}
-        confirmText={realFiling ? "Switch on real filing with NCMEC? Every case owed a report will be filed, and a filed report cannot be unsent." : undefined}
+        confirmText={realFiling ? `Switch on real filing with NCMEC? ${toSend.length} case(s) will be sent now${toSend.length ? ` (${toSend.map((id) => `case ${id}`).join(", ")})` : ""}. Before this, mark any that is not a real case as not reportable, and record any already filed by hand. A filed report cannot be unsent.` : undefined}
         extra={{
           fields: (
             <div className="flex flex-wrap gap-3 text-xs">
@@ -478,6 +498,24 @@ function SwitchPanel({ filing, onSaved }: { filing: FilingPanel; onSaved: () => 
           ready: enabled !== filing.submissionEnabled || environment !== filing.environment,
         }}
       />
+    </div>
+  );
+}
+
+/** How many cases stand where, from the same states the cards show (the plan's "aggregate counts per state"). */
+function StateCounts({ cases }: { cases: SafetyCase[] }) {
+  const counts = new Map<CaseBucket, number>();
+  for (const c of cases) {
+    const b = caseState(c).bucket;
+    counts.set(b, (counts.get(b) ?? 0) + 1);
+  }
+  const shown = (Object.keys(BUCKET_WORDS) as CaseBucket[]).filter((b) => counts.get(b));
+  if (shown.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="safety-state-counts">
+      {shown.map((b) => (
+        <span key={b} className="rounded-md border px-2 py-1 text-xs">{BUCKET_WORDS[b]}: <strong>{counts.get(b)}</strong></span>
+      ))}
     </div>
   );
 }
@@ -550,7 +588,8 @@ export default function AdminSafety() {
         {data && data.cases.length === 0 && (
           <div className="rounded-lg border p-6 text-center text-sm text-muted-foreground">No child-safety cases exist.</div>
         )}
-        {data?.filing && <SwitchPanel filing={data.filing} onSaved={() => void load()} />}
+        {data && <StateCounts cases={data.cases} />}
+        {data?.filing && <SwitchPanel filing={data.filing} toSend={(data.cases ?? []).filter((c) => caseState(c).bucket === "waiting_for_switch").map((c) => c.id)} onSaved={() => void load()} />}
         {data?.cases.map((c) => <CaseCard key={c.id} c={c} filing={data.filing ?? null} onSaved={() => void load()} />)}
       </div>
     </AdminLayout>

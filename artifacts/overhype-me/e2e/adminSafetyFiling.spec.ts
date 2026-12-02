@@ -102,6 +102,29 @@ test.describe("Admin · Safety · automated filing", () => {
     await expect(panel.getByRole("button", { name: "Check real filing" })).toBeDisabled();
   });
 
+  test("counts per state agree with the cards", async ({ page }) => {
+    await open(page);
+    const counts = page.getByTestId("safety-state-counts");
+    await expect(counts).toContainText("Queued or being sent: 1");
+    await expect(counts).toContainText("Retrying: 1");
+    await expect(counts).toContainText("Failed: 1");
+    await expect(counts).toContainText("Waiting on you: 2");
+    await expect(counts).toContainText("Waiting for automatic filing: 1");
+    await expect(counts).toContainText("Filed: 1");
+  });
+
+  test("a case can be marked not reportable, never one a job or a held report holds", async ({ page }) => {
+    const posts = await open(page);
+    await expect(card(page, 4).getByRole("button", { name: "Mark not reportable" })).toHaveCount(0);
+    await expect(card(page, 2).getByRole("button", { name: "Mark not reportable" })).toHaveCount(0);
+    page.on("dialog", (d) => void d.accept());
+    const failed = card(page, 1);
+    const form = failed.locator("div.rounded-md.border", { has: page.getByRole("button", { name: "Mark not reportable" }) });
+    await form.getByLabel("Why (a sentence)").fill("a test upload from the dev account");
+    await form.getByRole("button", { name: "Mark not reportable" }).click();
+    await expect.poll(() => posts).toContain("/api/admin/safety/cases/1/not-reportable");
+  });
+
   test("a failed test send says so, with its reason", async ({ page }) => {
     await open(page);
     await expect(card(page, 6)).toContainText(/Failed \(test report T-9\), .* — 4100 Upload refused/);

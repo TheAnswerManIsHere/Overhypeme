@@ -33,6 +33,12 @@
  * cutoff keys) are vestigial pending a cleanup migration. Do not reintroduce the branch:
  * a row predating activation is deleted, not classified.
  *
+ * **Superseded in part by A8 (plan docs/plans/PLAN_PHASE14_7B_NCMEC_API.md, approved
+ * 2026-12-02):** at activation David reviews every unfiled case on the Safety screen, and
+ * one that is not a real case is marked not reportable with a reason
+ * (`safetyFiling.markNotReportable`, undone by `reopenCase`). There is still no audit
+ * ceremony, cutoff or waiting state; the classifier is unchanged.
+ *
  * The module also lands `NCMEC_SEQUENCE_DEADLINE_MS` and the test that guards its coupling
  * to the queue's reclaim cutoff — the plan's known gap G11, **partially discharged**: the
  * inequality this module owns (the constant vs. `RECOVER_STUCK_CUTOFF_MIN`) is enforced,

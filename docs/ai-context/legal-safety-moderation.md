@@ -107,7 +107,11 @@ offers only the actions that cannot race a live job: retry (a failed case,
 fresh attempt budget), take into / resume from manual handling, send to
 NCMEC's test system (test environment only), settle a held report id (ask
 NCMEC by retracting it — 5102 records the filing as confirmed; or record
-what NCMEC's portal shows), and settle an uncertain test send. Every action
+what NCMEC's portal shows), settle an uncertain test send (recovering its
+number only, never its completion), and mark a case that is not a real case
+not reportable (A8; audited as `mark_not_reportable`, migration 0190; undone
+by Reopen into manual handling). Counts per state sit above the cards, and
+the screen re-reads itself while anything is being filed. Every action
 needs a reason and writes an audit row. The switch panel shows the switch,
 the environment, in-flight count and what blocks real filing; it writes
 `ncmec_submission_enabled` / `ncmec_ispws_environment` with a `config_write`

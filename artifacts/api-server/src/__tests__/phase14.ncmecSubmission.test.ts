@@ -46,6 +46,8 @@ import {
   resolveHeldReport,
   resolveHeldReportByPortal,
   resolveTestAttempt,
+  markNotReportable,
+  reopenCase,
   retryCase,
   sendToTest,
   setFilingSwitches,
@@ -871,6 +873,7 @@ describe("settling a report NCMEC may already hold (7b.2; July G6, G7)", () => {
     const found = await newCase({ testSubmissionStartedAt: startedAt });
     await resolveTestAttempt(found, "found", "T-123", startedAt.toISOString(), "the test portal lists it", ACTOR);
     assert.equal((await getCase(found)).testReportId, "T-123");
+    assert.equal((await getCase(found)).testSubmittedAt, null, "a recovered number is not a completed test filing (round 3)");
     const missing = await newCase({ testSubmissionStartedAt: startedAt });
     await resolveTestAttempt(missing, "not_found", undefined, startedAt.toISOString(), "the test portal does not list it", ACTOR);
     assert.equal((await getCase(missing)).testSubmissionStartedAt, null);
@@ -900,6 +903,47 @@ describe("settling a report NCMEC may already hold (7b.2; July G6, G7)", () => {
     assert.equal((await getCase(id)).submissionStatus, "submitted");
     const actions = (await auditOf(id)).map((a) => a.action);
     assert.ok(actions.includes("submission_finished") && actions.includes("resolve_automated_id"));
+  });
+});
+
+describe("not reportable, and back (round 3; A8)", () => {
+  it("closes a waiting, failed or manually handled case with an audited reason, and reopening lands it in manual handling", async () => {
+    const waiting = await newCase();
+    const failed = await newCase({ submissionStatus: "failed", failedAt: new Date() });
+    const manual = await newCase({ manualHandlingSince: new Date() });
+    for (const id of [waiting, failed, manual]) {
+      await markNotReportable(id, "a test upload from the dev account, not a real case", ACTOR);
+      const row = await getCase(id);
+      assert.equal(row.submissionStatus, "not_reportable");
+      assert.equal(row.manualHandlingSince, null);
+      assert.equal(row.evidenceDeletedAt, null, "evidence untouched");
+      assert.ok((await auditOf(id)).some((a) => a.action === "mark_not_reportable" && a.reason?.startsWith("a test upload")));
+    }
+    // Excluded from the reconciler and the re-alert, like any not-reportable case.
+    assert.equal((await caseAutomation([await rowOf(waiting)], { submissionEnabled: true, environment: "production" })).get(waiting)!.state, "not_reportable");
+    await reopenCase(waiting, "marked by mistake, it is a real case", ACTOR);
+    const back = await getCase(waiting);
+    assert.equal(back.submissionStatus, "pending");
+    assert.ok(back.manualHandlingSince, "a mistaken reopen cannot file by itself");
+    assert.ok((await auditOf(waiting)).some((a) => a.action === "reopen"));
+    await assert.rejects(reopenCase(waiting, "reopening again for no reason", ACTOR), /Only a case recorded as not reportable/);
+  });
+
+  it("is refused on a filed case and while automation could still change it", async () => {
+    fakeIspws();
+    _setSubmissionConfigForTests(OFF);
+    const filed = await newCase();
+    await recordFiling(filed, { ncmecReportId: "555900", ncmecReportIdConfirm: "555900" }, ACTOR);
+    await assert.rejects(markNotReportable(filed, "not a real case after all", ACTOR), /already filed/);
+    const live = await newCase();
+    await enqueueSubmission(live, "production");
+    await assert.rejects(markNotReportable(live, "not a real case after all", ACTOR), /queued or being sent/);
+    const held = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777700" });
+    await assert.rejects(markNotReportable(held, "not a real case after all", ACTOR), /NCMEC holds report/);
+    const uncertain = await newCase({ testSubmissionStartedAt: new Date() });
+    await assert.rejects(markNotReportable(uncertain, "not a real case after all", ACTOR), /did not report back/);
+    await assert.rejects(markNotReportable(await newCase(), "short", ACTOR), /in a sentence/);
+    for (const id of [live, held, uncertain]) assert.notEqual((await getCase(id)).submissionStatus, "not_reportable");
   });
 });
 

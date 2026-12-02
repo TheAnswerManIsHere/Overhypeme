@@ -26,6 +26,8 @@ import {
   resolveHeldReport,
   resolveHeldReportByPortal,
   resolveTestAttempt,
+  markNotReportable,
+  reopenCase,
   retryCase,
   sendToTest,
   setFilingSwitches,
@@ -118,6 +120,12 @@ router.post("/admin/safety/cases/:id/retry", requireAdmin, (req: Request, res: R
 
 router.post("/admin/safety/cases/:id/send-to-test", requireAdmin, (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => sendToTest(id, text(req.body?.reason), actor)));
+
+router.post("/admin/safety/cases/:id/not-reportable", requireAdmin, (req: Request, res: Response) =>
+  asAdmin(req, res, (actor, id) => markNotReportable(id, text(req.body?.reason), actor)));
+
+router.post("/admin/safety/cases/:id/reopen", requireAdmin, (req: Request, res: Response) =>
+  asAdmin(req, res, (actor, id) => reopenCase(id, text(req.body?.reason), actor)));
 
 // Body: { reportId (the one the operator saw), reason }.
 router.post("/admin/safety/cases/:id/resolve-report", requireAdmin, (req: Request, res: Response) =>

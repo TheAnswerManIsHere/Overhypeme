@@ -452,8 +452,52 @@ export async function resolveTestAttempt(id: number, outcome: "found" | "not_fou
     // The attempt the operator saw, and only once it has stopped (G6).
     if (iso(before.testSubmissionStartedAt) !== observedStartedAt) throw new SafetyCaseError(409, "The case changed since you looked: it now holds a different test send. Reload and look again.");
     await refuseWhileJobLive(tx, id);
-    const set = found ? { testReportId: found, testSubmittedAt: new Date() } : { testSubmissionStartedAt: null };
+    // "Found" recovers the number only: a send that never reported back never
+    // persisted its number, so it never uploaded or finished, and what the
+    // portal holds is at most an unfinished draft. The next test send retracts
+    // it, or learns NCMEC finished it (5102), through its open-report recovery.
+    const set = found ? { testReportId: found } : { testSubmissionStartedAt: null };
     await tx.update(ncmecReportsTable).set(set).where(eq(ncmecReportsTable.id, id));
     await audit(tx, id, actor, "resolve_test_attempt", why, { testSubmissionStartedAt: iso(before.testSubmissionStartedAt), testReportId: null }, { outcome, testReportId: found ?? null });
+  });
+}
+
+// ─── Not reportable, and back (A8) ──────────────────────────────────────────
+
+/**
+ * The activation review's third outcome (A8): a case that is not a real case
+ * is closed with a reason. Allowed from waiting, failed or manual handling;
+ * refused on a filed case and whenever automation could still change it
+ * (a live job, an outstanding /finish, a report NCMEC may hold, a test send
+ * that did not report back). Evidence, holds and retention are untouched:
+ * this is neither a filing nor leave to delete.
+ */
+export async function markNotReportable(id: number, reason: string, actor: SafetyActor): Promise<void> {
+  const why = minReason(reason, "Say why this is not a real case, in a sentence.");
+  await db.transaction(async (tx) => {
+    const before = await lockCase(tx, id);
+    if (before.manuallyFiledAt || before.submissionStatus === "submitted" || before.submissionStatus === "filed_manually") throw new SafetyCaseError(409, "This case is already filed.");
+    if (before.submissionStatus === "not_reportable") throw new SafetyCaseError(409, "This case is already recorded as not reportable.");
+    const hold = await automationHold(tx, before);
+    if (hold) throw new SafetyCaseError(409, hold);
+    await tx.update(ncmecReportsTable).set({ submissionStatus: "not_reportable", manualHandlingSince: null }).where(eq(ncmecReportsTable.id, id));
+    await audit(tx, id, actor, "mark_not_reportable", why,
+      { submissionStatus: before.submissionStatus, manualHandlingSince: iso(before.manualHandlingSince) },
+      { submissionStatus: "not_reportable" });
+  });
+}
+
+/**
+ * Undo "not reportable". The case lands in manual handling, so a mistaken
+ * reopen can never file by itself: a person files it by hand or resumes
+ * automatic filing.
+ */
+export async function reopenCase(id: number, reason: string, actor: SafetyActor): Promise<void> {
+  const why = minReason(reason, "Say why it is being reopened, in a sentence.");
+  await db.transaction(async (tx) => {
+    const before = await lockCase(tx, id);
+    if (before.submissionStatus !== "not_reportable") throw new SafetyCaseError(409, "Only a case recorded as not reportable can be reopened.");
+    await tx.update(ncmecReportsTable).set({ submissionStatus: "pending", manualHandlingSince: sql`now()`, alertNotifiedAt: null }).where(eq(ncmecReportsTable.id, id));
+    await audit(tx, id, actor, "reopen", why, { submissionStatus: "not_reportable" }, { submissionStatus: "pending", manualHandling: true });
   });
 }
