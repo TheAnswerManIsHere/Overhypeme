@@ -135,8 +135,9 @@ describe("copying the Google picture in at sign-in", () => {
 
   it("an account that may not add media gets nothing at sign-in, and nothing is fetched", async () => {
     const leaving = await member();
+    // requestedAt from the clock, as the product writes it (Issue #1475).
     await db.insert(accountDeletionRequestsTable).values({
-      userId: leaving, requestedBy: "self", purgeAfter: new Date(Date.now() + 30 * 86_400_000),
+      userId: leaving, requestedAt: new Date(), requestedBy: "self", purgeAfter: new Date(Date.now() + 30 * 86_400_000),
     });
     const cases = [
       leaving,
