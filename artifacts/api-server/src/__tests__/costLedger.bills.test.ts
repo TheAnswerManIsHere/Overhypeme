@@ -17,7 +17,10 @@
  *    day, Stripe's fees as a cost, and the account's own fees apart;
  *  - the page lists unlabelled and new kinds first, uses the bill where read,
  *    shows fal's remainder outside the service, and the cost per delivered
- *    picture.
+ *    picture;
+ *  - the page builds, and its API answers, once a source has been read, each
+ *    source's times given as ISO and a later failure telling it failing
+ *    (Issue #1462).
  *
  * Days are in 2001 and endpoints are named "tcl-…", so nothing here meets
  * another test's rows.
@@ -360,6 +363,37 @@ describe("the Costs page's figures", () => {
     assert.ok(Math.abs(report.unit.costPerPictureUsd! - 0.055) < 1e-9, "(0.05 + 0.05 + 0.01) / 2");
     assert.equal(report.ai.kinds[0]!.flag, "new");
   });
+
+  // Issue #1462: the page could not load once any source had been read. A raw
+  // query hands a timestamptz back as text, not a Date (drizzle's node-postgres
+  // driver keeps it raw), so the report must not trust the row's declared type.
+  it("builds with sources already read, giving each time as ISO and telling read from failing (Issue #1462)", async () => {
+    const saved = { fal: process.env.FAL_BILLING_API_KEY, openai: process.env.OPENAI_ADMIN_KEY };
+    process.env.FAL_BILLING_API_KEY = "tcl-test-fal-key";
+    process.env.OPENAI_ADMIN_KEY = "tcl-test-openai-key";
+    try {
+      const t1 = new Date("2001-03-02T17:49:42.450Z");
+      const t2 = new Date("2001-03-02T17:49:42.500Z");
+      await noteSourceRead("fal_account", true, null, t1);
+      // Read, then refused later: failing, with its reason.
+      await noteSourceRead("fal_requests", true, null, t1);
+      await noteSourceRead("fal_requests", false, "HTTP 503", t2);
+      // Refused, then read later: read, and the old reason is not shown.
+      await noteSourceRead("openai_account", false, "HTTP 401", t1);
+      await noteSourceRead("openai_account", true, null, t2);
+
+      const report = await buildCostsReport({ from: D(1), to: D(2) }, at(D(2), "18:00"));
+      const by = new Map(report.sources.map((s) => [s.source, s]));
+      assert.deepEqual(by.get("fal_account"), { source: "fal_account", state: "read", lastSuccessAt: t1.toISOString(), lastFailureAt: null, lastError: null });
+      assert.deepEqual(by.get("fal_requests"), { source: "fal_requests", state: "failing", lastSuccessAt: t1.toISOString(), lastFailureAt: t2.toISOString(), lastError: "HTTP 503" });
+      assert.deepEqual(by.get("openai_account"), { source: "openai_account", state: "read", lastSuccessAt: t2.toISOString(), lastFailureAt: t1.toISOString(), lastError: null });
+    } finally {
+      for (const [k, v] of [["FAL_BILLING_API_KEY", saved.fal], ["OPENAI_ADMIN_KEY", saved.openai]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
 });
 
 describe("the Costs page's API", () => {
@@ -382,6 +416,15 @@ describe("the Costs page's API", () => {
     assert.equal(refused.status, 403);
     const bad = await request(app).get("/api/admin/costs?from=yesterday").set("authorization", `Bearer ${admin}`);
     assert.equal(bad.status, 400);
+  });
+
+  it("answers once a source has been read (Issue #1462)", async () => {
+    const readAt = new Date("2001-03-02T17:49:42.000Z");
+    await noteSourceRead("stripe", true, null, readAt);
+    const res = await request(createApp()).get(`/api/admin/costs?from=${D(1)}&to=${D(2)}`).set("authorization", `Bearer ${await sid(true)}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const stripe = (res.body.sources as Array<{ source: string; lastSuccessAt: string | null }>).find((s) => s.source === "stripe");
+    assert.equal(stripe?.lastSuccessAt, readAt.toISOString());
   });
 
   it("limits reading the bills on demand", async () => {
