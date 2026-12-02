@@ -107,11 +107,20 @@ rendered on.
 
 ## Photo memes
 
-Upload: `POST /storage/upload-meme` (`routes/storage.ts:105-125`), JPEG
-only (415 otherwise, `userImageUpload.ts:92-96`), delegates to
+Upload: `POST /storage/upload-meme` (`routes/storage.ts`), JPEG, PNG or
+HEIC (415 otherwise), delegates to
 `processAndStoreUserUpload(..., {variant:"meme"})` — the same pipeline
-used for profile photos (`userImageUpload.ts:16-24`). Bytes are stored verbatim, no server-side
-resize/recompress (`storage.ts:96-100`); a row lands in
+used for profile photos (`userImageUpload.ts`). Every meme upload is stored
+as JPEG (launch Phase 7, increment 7, plan `PLAN_PHASE7_IMAGE_OFFERING.md`
+§7): its bytes must first decode as the type it claims (422 otherwise); a PNG
+is converted by `sharp`, its transparency coming out black as the browser's
+conversion does; a HEIC by the WebAssembly decoder `heic-convert` in a worker
+thread (`lib/heicToJpeg.ts`), because `sharp`'s prebuilt libvips has no HEVC
+decoder; and the resulting JPEG goes through the same JPEG check, size limit
+and moderation scans as an uploaded one. The browser still converts to JPEG
+first where it can, as an optimisation, and sends a PNG or HEIC it cannot
+read as it is. A JPEG's bytes are stored verbatim, no server-side
+resize/recompress; a row lands in
 `upload_image_metadata` (schema `lib/db/src/schema/memes.ts:81-119`,
 tracking width/height/size/Arachnid scan/`isProfile`/`transform`).
 

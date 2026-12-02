@@ -47,7 +47,7 @@ export const VISIBILITY_COPY = {
 export const UPLOAD_ERROR_COPY = {
   unconfirmed: "Confirm the photo to upload it.",
   "too-large": "That file is too big. Try one under 15 MB.",
-  "invalid-format": "Use a JPEG, PNG, or WebP image.",
+  "invalid-format": "Use a JPEG, PNG, WebP, or HEIC image.",
   rejected: "This image cannot be used. Please try a different one.",
   paused: READ_ONLY_REFUSED_FULL,
   network: "Something went wrong. Check your connection and try again.",

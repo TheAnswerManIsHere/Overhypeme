@@ -143,18 +143,62 @@ describe("useUploadModeration", () => {
     expect(new Uint8Array(init.body as ArrayBuffer).byteLength).toBe(2048);
   });
 
-  it("maps a failed conversion to invalid-format without hitting the network", async () => {
+  it("maps a failed conversion of a type the server does not take (WebP) to invalid-format without hitting the network", async () => {
     preProcessImageFile.mockRejectedValueOnce(new Error("Failed to load image"));
     const fetchSpy = vi.spyOn(global, "fetch");
     const { result } = renderHook(() => useUploadModeration());
 
     await act(async () => {
-      await result.current.upload(new File([new Uint8Array(10)], "bad.png", { type: "image/png" }));
+      await result.current.upload(new File([new Uint8Array(10)], "bad.webp", { type: "image/webp" }));
     });
 
     expect(result.current.status).toBe("error");
     expect(result.current.error).toBe("invalid-format");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  // Phase 7 upkeep (plan PLAN_PHASE7_IMAGE_OFFERING.md §7): the server converts
+  // a PNG or HEIC itself, so the browser's conversion is an optimisation. When
+  // it fails (Chrome cannot read a HEIC) the original goes up with its own type.
+  for (const [name, type] of [["p.png", "image/png"], ["IMG_0001.HEIC", "image/heic"], ["IMG_0002.heif", "image/heif"]] as const) {
+    it(`sends a ${type} the browser cannot convert as it is`, async () => {
+      preProcessImageFile.mockRejectedValueOnce(new Error("Failed to load image"));
+      const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ objectPath: "/objects/uploads/h.jpg", width: 600, height: 800, isLowRes: true, fileSizeBytes: 900 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+      const { result } = renderHook(() => useUploadModeration());
+
+      await act(async () => {
+        await result.current.upload(new File([new Uint8Array(700)], name, { type }));
+      });
+
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      const init = fetchSpy.mock.calls[0]![1] as RequestInit;
+      expect((init.headers as Record<string, string>)["Content-Type"]).toBe(type);
+      expect(new Uint8Array(init.body as ArrayBuffer).byteLength).toBe(700);
+      if (type === "image/png") {
+        expect(result.current.image?.previewBlobUrl).toBe("blob:fake");
+      } else {
+        // A HEIC can't be shown from the file, so the thumbnail is the stored JPEG.
+        expect(result.current.image?.previewBlobUrl).toBe("/api/storage/objects/uploads/h.jpg");
+      }
+    });
+  }
+
+  it("reads a HEIC's type from its name when the browser reports none (Windows)", async () => {
+    preProcessImageFile.mockRejectedValueOnce(new Error("Failed to load image"));
+    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const { result } = renderHook(() => useUploadModeration());
+
+    await act(async () => {
+      await result.current.upload(new File([new Uint8Array(300)], "IMG_0003.HEIC", { type: "" }));
+    });
+
+    const init = fetchSpy.mock.calls[0]![1] as RequestInit;
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("image/heic");
   });
 
   // #714 round 1 (4304456527): the thumbnail must show what is stored, so a

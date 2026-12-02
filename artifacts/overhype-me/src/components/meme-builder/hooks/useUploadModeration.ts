@@ -1,10 +1,12 @@
 /**
- * @purpose Meme-builder upload hook: accepts JPEG, PNG or WebP up to 15 MB client-side, re-encodes a PNG or WebP to JPEG in the browser (a JPEG goes up unchanged) because /api/storage/upload-meme takes JPEG only (#702), refuses a converted file still over 15 MB, previews the bytes it sends, POSTs them, and maps 413, 415, 422, a failed conversion and other failures to the too-large, invalid-format, rejected and network states.
+ * @purpose Meme-builder upload hook: accepts JPEG, PNG, WebP or HEIC up to 15 MB client-side, re-encodes anything but a JPEG to JPEG in the browser where it can (a JPEG goes up unchanged), and sends a PNG or HEIC the browser cannot convert as it is, for /api/storage/upload-meme to convert (plan PLAN_PHASE7_IMAGE_OFFERING.md §7); refuses a file still over 15 MB, previews the bytes it sends (a HEIC from the stored JPEG), POSTs them, and maps 413, 415, 422, a failed conversion and other failures to the too-large, invalid-format, rejected and network states.
  * @subsystem studio
  */
 import { useCallback, useRef, useState } from "react";
 import { preProcessImageFile } from "@/lib/image-upload";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
+import { MEME_PICKER_TYPES, browserShows, convertOrSendAsIs, imageTypeOf } from "@/lib/image-types";
+import { toStorageUrl } from "../integration/sourceKinds";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
@@ -16,7 +18,7 @@ export interface UploadedImage {
   height: number;
   isLowRes: boolean;
   fileSizeBytes: number;
-  /** Local blob URL for instant preview before/after upload. */
+  /** Local blob URL for instant preview, or the stored JPEG's address for a HEIC the browser cannot show. */
   previewBlobUrl: string;
 }
 
@@ -29,7 +31,6 @@ interface State {
 
 const INITIAL: State = { status: "idle", error: null, image: null, progress: 0 };
 
-const ACCEPTED = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 15 * 1024 * 1024;
 
 /**
@@ -71,17 +72,21 @@ export function useUploadModeration() {
     };
     const fail = (error: UploadError) => settle({ status: "error", error, image: null, progress: 0 }, null);
 
-    if (!ACCEPTED.has(file.type)) return fail("invalid-format");
+    const type = imageTypeOf(file);
+    if (!MEME_PICKER_TYPES.has(type)) return fail("invalid-format");
     if (file.size > MAX_BYTES) return fail("too-large");
 
     setState({ status: "uploading", error: null, image: null, progress: 0 });
 
-    // upload-meme accepts JPEG only (userImageUpload.ts), so a PNG or WebP is
-    // re-encoded to JPEG here. A JPEG is sent unchanged, keeping every pixel.
+    // Anything but a JPEG is re-encoded to JPEG here when the browser can, which
+    // sends fewer bytes; a JPEG is sent unchanged, keeping every pixel. The
+    // server converts a PNG or HEIC itself (userImageUpload.ts), so one the
+    // browser cannot read (Chrome cannot read a HEIC) goes up as it is.
     let body: Blob = file;
-    if (file.type !== "image/jpeg") {
+    let contentType = "image/jpeg";
+    if (type !== "image/jpeg") {
       try {
-        body = (await preProcessImageFile(file)).blob;
+        ({ body, contentType } = await convertOrSendAsIs(file, preProcessImageFile));
       } catch {
         return fail("invalid-format");
       }
@@ -92,19 +97,20 @@ export function useUploadModeration() {
     }
 
     // The thumbnail shows what is stored: the converted JPEG, not the original.
-    previewBlobUrl = URL.createObjectURL(body);
+    // A HEIC sent as it is can't be shown here, so it is shown from the stored JPEG.
+    if (browserShows(contentType)) previewBlobUrl = URL.createObjectURL(body);
 
     try {
       const buffer = await body.arrayBuffer();
       // Superseded before the request: don't send it at all.
       if (superseded()) {
-        URL.revokeObjectURL(previewBlobUrl);
+        if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
         return null;
       }
       const res = await fetch("/api/storage/upload-meme", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "image/jpeg" },
+        headers: { "Content-Type": contentType },
         body: buffer,
       });
 
@@ -127,7 +133,7 @@ export function useUploadModeration() {
         isLowRes: boolean;
         fileSizeBytes: number;
       };
-      const image: UploadedImage = { ...data, previewBlobUrl };
+      const image: UploadedImage = { ...data, previewBlobUrl: previewBlobUrl ?? toStorageUrl(data.objectPath) };
       return settle({ status: "ready", error: null, image, progress: 100 }, image);
     } catch {
       return fail("network");

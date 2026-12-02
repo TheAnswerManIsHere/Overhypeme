@@ -1,7 +1,9 @@
 /**
- * @purpose Client image prep and upload: downscales to JPEG, or sends the file unchanged with preprocess none (the profile-photo crop editor's square JPEG, a GIF avatar), then POSTs to /api/storage/upload-meme or upload-avatar and throws on a non-OK response.
+ * @purpose Client image prep and upload: downscales to JPEG, or sends the file unchanged with preprocess none (the profile-photo crop editor's square JPEG, a GIF avatar) or when the browser cannot read a meme photo the server converts itself (a PNG or HEIC), then POSTs to /api/storage/upload-meme or upload-avatar and throws on a non-OK response.
  * @subsystem studio
  */
+import { convertOrSendAsIs } from "./image-types";
+
 export const CLIENT_MAX_DIMENSION = 6000;
 export const CLIENT_JPEG_QUALITY = 0.9;
 export const CLIENT_MAX_UPLOAD_MB = 15;
@@ -83,8 +85,8 @@ export async function preProcessImageFile(
 // behind one consistent client call.
 
 /**
- * - "meme": private uploads scoped to the meme/AI flows. Always JPEG.
- *   Endpoint: POST /api/storage/upload-meme.
+ * - "meme": private uploads scoped to the meme/AI flows, stored as JPEG.
+ *   Endpoint: POST /api/storage/upload-meme, which takes JPEG, PNG and HEIC.
  * - "avatar": public profile photo asset (also reused as identity reference).
  *   Endpoint: POST /api/storage/upload-avatar. Accepts JPEG, PNG, WebP, GIF.
  */
@@ -135,15 +137,22 @@ export async function uploadUserImage(
   let preHeight: number | null = null;
 
   if (preprocess === "fit") {
-    const processed = await preProcessImageFile(file, {
-      maxDimension: options.maxDimension,
-      jpegQuality: options.jpegQuality,
-      maxUploadBytes: options.maxUploadBytes,
-    });
-    body = processed.blob;
-    contentType = "image/jpeg";
-    preWidth = processed.width;
-    preHeight = processed.height;
+    // The browser's conversion is an optimisation: a meme photo it cannot read
+    // (Chrome cannot read a HEIC) goes up as it is if the server converts that
+    // type itself (plan PLAN_PHASE7_IMAGE_OFFERING.md §7). An avatar has no such fallback.
+    const prepared = await convertOrSendAsIs(
+      file,
+      (f) => preProcessImageFile(f, {
+        maxDimension: options.maxDimension,
+        jpegQuality: options.jpegQuality,
+        maxUploadBytes: options.maxUploadBytes,
+      }),
+      options.kind === "meme" ? undefined : new Set(),
+    );
+    body = prepared.body;
+    contentType = prepared.contentType;
+    preWidth = prepared.converted?.width ?? null;
+    preHeight = prepared.converted?.height ?? null;
   } else {
     body = file;
     contentType = file.type || "application/octet-stream";
