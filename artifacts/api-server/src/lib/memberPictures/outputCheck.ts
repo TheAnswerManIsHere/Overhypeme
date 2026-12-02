@@ -71,6 +71,7 @@ export async function checkMemberPictureOutput(args: {
       userId: args.userId,
       evidence: { source: "classifier", classifierScore: decision.score, classifierModel: decision.model, raw: decision.raw },
       reportToNcmec: false,
+      contentOrigin: "generated",
     });
   } catch (err) {
     logger.error({ err, attemptId: args.attemptId }, "[memberPictures] quarantine failed for a refused picture; it is refused regardless");

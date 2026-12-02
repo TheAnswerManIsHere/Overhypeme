@@ -140,6 +140,14 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "ncmec_reconcile",
+    label: "Child-safety filing check (every case owed a filing kept moving; failures alerted)",
+    site: "lib/moderation/ncmecSubmission.ts",
+    cadenceMs: () => 5 * MINUTE,
+    firstRunMs: MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "friend_photo_cleanup",
     label: "Friend's photo cleanup (each deleted once its Overhype is done or its 24 hours pass)",
     site: "index.ts",

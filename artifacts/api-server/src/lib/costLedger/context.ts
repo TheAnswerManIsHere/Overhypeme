@@ -111,6 +111,7 @@ export function parseStoredCostContext(raw: unknown): StoredCostContext {
  */
 export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   email: null,
+  ncmec_submit: null,
   operations_drill: null,
   image_prompt_generation: "prompt_planning",
   image_generation: "review_render",

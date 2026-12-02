@@ -13,6 +13,9 @@
  * timers stay: they are harmless beside this (every job is safe to run twice
  * at once) and keep a busy site tidier than once a day.
  *
+ * Increment 7b added the automated NCMEC filing step (reconcile, then work
+ * off the due filing jobs and emails), before the re-alert.
+ *
  * Increment 7 added the child-safety recovery (a missing report row, the
  * daily re-alert) and the evidence purge, and records each run
  * (`maintenanceRuns.ts`), which the Safety screen reads for the last
@@ -50,6 +53,7 @@ export const MAINTENANCE_JOB_NAMES = [
   "content-purge",
   "account-deletion",
   "media-backup",
+  "child-safety-filing",
   "child-safety-recovery",
   "child-safety-evidence-purge",
   "ai-cost-record",
@@ -238,6 +242,13 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
       return (await import("../jobs/mediaBackupJob")).runScheduledMediaBackup();
     },
     failure: mediaBackupFailure,
+  },
+  "child-safety-filing": {
+    // Automated NCMEC filing keeps going when the site is idle (increment 7b,
+    // A7): one reconciler pass, then the due filing jobs and emails worked off
+    // here, bounded. Switched off, it queues nothing and finds little due.
+    run: async () => (await import("./moderation/ncmecSubmission")).runDailyFiling(),
+    failure: shapeOnly(["recovered", "enqueued", "finalisedFailed", "alerted", "alertsScheduled", "passes", "stillDue"]),
   },
   "child-safety-recovery": {
     // A case preserved with no report row gets one; every unfiled case not

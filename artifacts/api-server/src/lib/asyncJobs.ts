@@ -182,6 +182,14 @@ export interface RegisterJobHandlerOptions {
    * cannot reach because the limit ends it first.
    */
   alertWhenHeldMs?: number;
+  /**
+   * The retry budget this queue falls back to when its admin_config keys
+   * cannot be read, in place of the shared defaults (5 attempts; 5 min, 30 min,
+   * 2 h, 8 h). For a queue whose budget is a requirement rather than a tuning
+   * choice: `ncmec_submit` must keep retrying past 72 hours even when the
+   * config read fails (July NCMEC plan gap G4). Omit to keep the shared ones.
+   */
+  retryDefaults?: { maxAttempts: number; delaysMs: readonly [number, number, number, number] };
 }
 
 /** What a held claim may exceed its queue's execution limit by before it reads as wedged. */
@@ -215,6 +223,8 @@ export function registerJobHandler(
   if (!(Number.isFinite(alertWhenHeldMs) && alertWhenHeldMs > 0)) {
     throw new Error(`[asyncJobs] ${queue}: alertWhenHeldMs must be a positive number of milliseconds`);
   }
+  if (opts?.retryDefaults) RETRY_DEFAULTS_OF_QUEUE.set(queue, opts.retryDefaults);
+  else RETRY_DEFAULTS_OF_QUEUE.delete(queue);
   SETTINGS_OF_QUEUE.set(queue, {
     executionLimitMs,
     alertWhenHeldMs,
@@ -263,13 +273,19 @@ export const RETRY_DELAYS_MS = [0, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 8 * 3
 /** max_attempts=0 means "use async_job_<queue>_max_attempts from admin_config". */
 export const USE_CONFIGURED_MAX_ATTEMPTS = 0;
 
-async function getRetryConfig(queue: string): Promise<{ maxAttempts: number; retryDelays: number[] }> {
+/** Per-queue retry fallbacks (`RegisterJobHandlerOptions.retryDefaults`). */
+const RETRY_DEFAULTS_OF_QUEUE = new Map<string, { maxAttempts: number; delaysMs: readonly [number, number, number, number] }>();
+
+/** Exported for tests. */
+export async function getRetryConfig(queue: string): Promise<{ maxAttempts: number; retryDelays: number[] }> {
+  const fallback = RETRY_DEFAULTS_OF_QUEUE.get(queue);
+  const delays = fallback?.delaysMs ?? [RETRY_DELAYS_MS[1]!, RETRY_DELAYS_MS[2]!, RETRY_DELAYS_MS[3]!, RETRY_DELAYS_MS[4]!];
   const [maxAttempts, d1, d2, d3, d4] = await Promise.all([
-    getConfigInt(`async_job_${queue}_max_attempts`, 5),
-    getConfigInt(`async_job_${queue}_retry_delay_1_ms`, RETRY_DELAYS_MS[1]!),
-    getConfigInt(`async_job_${queue}_retry_delay_2_ms`, RETRY_DELAYS_MS[2]!),
-    getConfigInt(`async_job_${queue}_retry_delay_3_ms`, RETRY_DELAYS_MS[3]!),
-    getConfigInt(`async_job_${queue}_retry_delay_4_ms`, RETRY_DELAYS_MS[4]!),
+    getConfigInt(`async_job_${queue}_max_attempts`, fallback?.maxAttempts ?? 5),
+    getConfigInt(`async_job_${queue}_retry_delay_1_ms`, delays[0]),
+    getConfigInt(`async_job_${queue}_retry_delay_2_ms`, delays[1]),
+    getConfigInt(`async_job_${queue}_retry_delay_3_ms`, delays[2]),
+    getConfigInt(`async_job_${queue}_retry_delay_4_ms`, delays[3]),
   ]);
   return { maxAttempts, retryDelays: [0, d1, d2, d3, d4] };
 }
@@ -787,6 +803,25 @@ function claimableFilter(queues: readonly string[]) {
     inArray(asyncJobsTable.queue, [...queues]),
     or(eq(asyncJobsTable.status, "pending"), ...recovering),
   );
+}
+
+/**
+ * How many rows a worker here could claim now for these queues: the same rule
+ * the claim applies (`claimableFilter`, due by `now`), so a caller deciding
+ * whether work remains never counts by a narrower one (the NCMEC daily run).
+ */
+export async function countClaimableJobs(
+  dbInstance: Pick<typeof defaultDb, "select">,
+  queues: readonly string[],
+  now: Date = new Date(),
+): Promise<number> {
+  const registered = queues.filter((q) => HANDLERS.has(q));
+  if (registered.length === 0) return 0;
+  const [row] = await dbInstance
+    .select({ n: sql<number>`count(*)::int` })
+    .from(asyncJobsTable)
+    .where(and(claimableFilter(registered), lte(asyncJobsTable.nextAttemptAt, now)));
+  return row?.n ?? 0;
 }
 
 /**

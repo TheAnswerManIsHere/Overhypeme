@@ -13,6 +13,7 @@ const LIB = join(import.meta.dirname, "..", "lib");
 // Queues that deliberately do not resume, each with its reason.
 const EXCEPTIONS: Record<string, string> = {
   "operationsDrill.ts": "the drill stands in for a wedged job, so it must not be reclaimed fast",
+  "moderation/ncmecSubmission.ts": "NCMEC filing keeps the full reclaim interval on purpose (moderation.ncmecWorker.test.ts, July gaps G11 and G15); its retries are hours apart, so the wait costs nothing",
 };
 
 function tsFiles(dir: string): string[] {

@@ -67,7 +67,7 @@
  *   start* — by refreshing/fencing the lease immediately before the ISPWS sequence, or by
  *   deriving the deadline from remaining time rather than a fixed constant.
  *
- * @purpose Pure NCMEC submission-eligibility (isSubmittable) and waiting-state (classifyWaitingState) functions and the sequence deadline; no worker exists yet, and only tests call them.
+ * @purpose Pure NCMEC submission-eligibility (isSubmittable) and waiting-state (classifyWaitingState) functions and the sequence deadline; the worker and reconciler in ncmecSubmission.ts and the manual path in safetyCases.ts call them.
  * @subsystem legal-safety
  */
 
@@ -120,7 +120,8 @@ export type NcmecRefusalCode =
   | "filed_manually"
   | "not_reportable"
   | "already_failed"
-  | "identity_unresolved";
+  | "identity_unresolved"
+  | "manual_handling";
 
 export interface NcmecRefusal {
   class: NcmecRefusalClass;
@@ -149,7 +150,14 @@ function isFinalStatus(status: NcmecSubmissionStatus): status is NcmecFinalStatu
 export type NcmecEligibilityRow = Pick<
   NcmecReport,
   "submissionStatus" | "reporterSnapshot" | "userId"
->;
+> & {
+  /**
+   * Set when an operator took the case out of automatic handling to file it by
+   * hand (increment 7b, A4). Optional only so the phase-3 fixtures that predate
+   * it still type-check; a real row always carries it.
+   */
+  manualHandlingSince?: Date | null;
+};
 
 /**
  * One refusal per final status, keyed by the schema's own vocabulary so a status added
@@ -214,6 +222,15 @@ export function isSubmittable(
   // The three reversible blockers, in the same order `classifyWaitingState` takes them,
   // so the refusal an operator reads on a retry and the waiting state they see in the
   // table are two views of one answer rather than two answers.
+  // Taken out of automatic handling by an operator (7b, A4): the most specific
+  // blocker of all, since it is a person's explicit decision about this case.
+  if (row.manualHandlingSince != null) {
+    return reversible(
+      "manual_handling",
+      "An operator took this case out of automatic handling to file it by hand. Record the filing, or resume automatic handling.",
+    );
+  }
+
   if (isIdentityUnresolved(row)) {
     return reversible(
       "identity_unresolved",
@@ -284,6 +301,7 @@ export function isIdentityUnresolved(
  * and `/admin/safety` renders it as such.
  */
 export const NCMEC_WAITING_STATES = [
+  "manual_handling",
   "identity_unresolved",
   "test_attempt_uncertain",
   "submission_disabled",
@@ -297,6 +315,7 @@ export type NcmecWaitingState = (typeof NCMEC_WAITING_STATES)[number];
 
 /** The states in which the row is not progressing without somebody doing something. */
 export const NCMEC_WAITING_ON_A_PERSON = [
+  "manual_handling",
   "identity_unresolved",
   "test_attempt_uncertain",
   "submission_disabled",
@@ -360,6 +379,9 @@ export function classifyWaitingState(
         "only pending and in_progress rows have a waiting state",
     );
   }
+
+  // 0. Waiting on an operator filing it by hand (7b, A4).
+  if (row.manualHandlingSince != null) return "manual_handling";
 
   // 1. Waiting on an operator dealing with a row whose identity capture failed.
   if (isIdentityUnresolved(row)) return "identity_unresolved";

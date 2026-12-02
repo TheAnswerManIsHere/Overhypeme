@@ -31,7 +31,7 @@
  * guard, so reaching for it would mint a time-limited, credential-free bearer URL to
  * suspected CSAM. Signed URLs and proxy routes are forbidden for evidence, categorically.
  *
- * @purpose Stateless NCMEC CyberTipline ISPWS HTTP client (submit, upload, fileinfo, finish, retract, status) that classifies each failure as retryable or not; built and tested but unwired, imported only by ncmecWorker.ts and tests.
+ * @purpose Stateless NCMEC CyberTipline ISPWS HTTP client (submit, upload, fileinfo, finish, retract, status) that classifies each failure as retryable or not; the automated filing worker (ncmecSubmission.ts) is its one caller.
  * @subsystem legal-safety
  */
 

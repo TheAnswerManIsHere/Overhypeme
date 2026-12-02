@@ -186,6 +186,12 @@ export interface EmailPayload {
   html?: string;
   /** This message's reply-to, in place of the configured one (a support request answers its sender). */
   replyTo?: string;
+  /**
+   * What the message reports, as its sender names it, so the sender can read
+   * back from the queue whether it was delivered (a child-safety failure alert
+   * is marked sent only once its emails were, increment 7b).
+   */
+  ref?: string;
 }
 
 /**
@@ -200,6 +206,8 @@ export interface EmailJobPayload {
   /** This message's own reply-to; absent or null uses the configured one. */
   replyTo?: string | null;
   kind?: string | null;
+  /** `EmailPayload.ref`, carried on the job. */
+  ref?: string | null;
   /** The job's sending record (plan §E). Absent on a job an earlier release enqueued. */
   delivery?: EmailDelivery;
 }
@@ -330,6 +338,7 @@ export async function sendEmail(
   const jobPayload: EmailJobPayload = {
     ...base,
     kind: payload.kind ?? null,
+    ...(payload.ref ? { ref: payload.ref } : {}),
     // Frozen at enqueue (plan §E): a sender setting changed between attempts
     // cannot make a retry differ from the first send, which Resend would
     // refuse under the same key. The top-level fields stay for the email

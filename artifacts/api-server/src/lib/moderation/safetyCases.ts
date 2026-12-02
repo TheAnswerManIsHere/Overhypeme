@@ -24,6 +24,8 @@ import { escapeHtml } from "../htmlEscape";
 import { lastMaintenanceRuns } from "../maintenanceRuns";
 import { logger } from "../logger";
 import { getSiteBaseUrl } from "../siteUrl";
+import { hasLiveSubmitJobSql, isFiledSql, isUnfiledSql as unfiledSql, readSubmissionConfig } from "./ncmecJobs";
+import { classifyWaitingState, NCMEC_WAITING_ON_A_PERSON, type NcmecWaitingState } from "./ncmecWorker";
 
 /** The retention period after filing, as a Postgres interval (Q8: one year and 30 days). */
 export const EVIDENCE_RETENTION_AFTER_FILING = "1 year 30 days";
@@ -62,8 +64,15 @@ export function isReportOwedSql(): SQL {
   return sql`(${quarantinedMemesTable.reportIntent} IS TRUE OR (${quarantinedMemesTable.reportIntent} IS NULL AND ${quarantinedMemesTable.source} = 'arachnid'))`;
 }
 
-/** A case nobody has filed yet, and which is still to be filed. */
-const isUnfiledSql = sql`(${ncmecReportsTable.manuallyFiledAt} IS NULL AND ${ncmecReportsTable.submissionStatus} NOT IN ('submitted','filed_manually','not_reportable'))`;
+/** A case nobody has filed yet, and which is still to be filed (7b, A12: either method). */
+const isUnfiledSql = unfiledSql();
+
+/**
+ * An unfiled case the daily re-alert names (7b, A6): one waiting on a person,
+ * failed, or retrying after a failed attempt (A13). A case queued or being
+ * sent with nothing gone wrong yet is not alerted about.
+ */
+const isAlertableSql = sql`(${isUnfiledSql} AND NOT (${hasLiveSubmitJobSql()} AND ${ncmecReportsTable.lastAttemptFailedAt} IS NULL))`;
 
 /** A hold is in place: the TypeScript form of `isOnHoldSql`. */
 const isOnHold = (r: { holdPlacedAt: Date | null; holdReleasedAt: Date | null }) => r.holdPlacedAt != null && r.holdReleasedAt == null;
@@ -72,6 +81,32 @@ const isOnHold = (r: { holdPlacedAt: Date | null; holdReleasedAt: Date | null })
 const isOnHoldSql = sql`(${ncmecReportsTable.holdPlacedAt} IS NOT NULL AND ${ncmecReportsTable.holdReleasedAt} IS NULL)`;
 
 // ─── Alerts ─────────────────────────────────────────────────────────────────
+
+/** The Safety screen, as an alert links it. */
+export function safetyScreenUrl(): string {
+  return `${getSiteBaseUrl()}/admin/safety`;
+}
+
+/**
+ * Every child-safety alert's envelope: one plain-text message (in a <pre>
+ * for HTML) to each case-alert recipient. Given a transaction, the email jobs
+ * are enqueued in it, so they commit with what they report; without one,
+ * they are enqueued at once. Throws when an enqueue fails.
+ */
+export async function sendSafetyEmails(
+  message: { subject: string; text: string; ref?: string },
+  opts: { tx?: Tx; recipients?: string[] } = {},
+): Promise<void> {
+  const recipients = opts.recipients ?? await caseAlertRecipients();
+  const payload = (to: string) => ({ to, kind: "admin_ncmec_alert", subject: message.subject, text: message.text, html: `<pre>${escapeHtml(message.text)}</pre>`, ...(message.ref ? { ref: message.ref } : {}) });
+  if (opts.tx) {
+    // Under a test key too when referenced: a referenced alert is read back
+    // from the queue, so its jobs must exist wherever its sender reads them.
+    for (const to of recipients) await sendEmail(payload(to), opts.tx, { insertUnderTestKey: message.ref != null });
+  } else {
+    await Promise.all(recipients.map((to) => sendEmail(payload(to))));
+  }
+}
 
 /**
  * Emails the safety address and every reachable admin with notifications on
@@ -89,18 +124,15 @@ export async function sendCaseAlert(reportIds: number[]): Promise<void> {
     .orderBy(ncmecReportsTable.createdAt);
   if (cases.length === 0) return;
 
-  const recipients = await caseAlertRecipients();
-
   const now = Date.now();
   const lines = cases.map((c) => `  Case ${c.id} — waiting ${Math.floor((now - c.createdAt.getTime()) / 86_400_000)} day(s)`);
-  const screen = `${getSiteBaseUrl()}/admin/safety`;
+  const screen = safetyScreenUrl();
   const text =
-    `${cases.length} child-safety case(s) need a CyberTipline report.\n\n` +
+    `${cases.length} child-safety case(s) are not yet filed with NCMEC's CyberTipline.\n\n` +
     `${lines.join("\n")}\n\n` +
-    `Open the Safety screen to see what to type into NCMEC's form and to record the filing:\n${screen}\n\n` +
+    `Open the Safety screen to see where each stands and what it needs:\n${screen}\n\n` +
     `This alert repeats daily until each case is filed. The procedure: docs/engineering/child-safety-procedure.md.\n`;
-  const subject = `[Child safety] ${cases.length} case(s) to file`;
-  await Promise.all(recipients.map((to) => sendEmail({ to, kind: "admin_ncmec_alert", subject, text, html: `<pre>${escapeHtml(text)}</pre>` })));
+  await sendSafetyEmails({ subject: `[Child safety] ${cases.length} case(s) to file`, text });
 
   await db
     .update(ncmecReportsTable)
@@ -121,12 +153,35 @@ export interface RecoveryResult {
 
 /**
  * Creates any missing report row from its preserved case, then alerts about
- * every unfiled case not alerted in the last day. Idempotent: the unique index
+ * every unfiled case waiting on a person, failed or retrying (A6) and not
+ * alerted in the last day. Idempotent: the unique index
  * on `quarantine_id` makes a second run, or two at once, create nothing more.
  * Works after the uploader's account is deleted, because the case carries the
  * snapshot and the request context.
  */
 export async function recoverChildSafetyCases(): Promise<RecoveryResult> {
+  const recovered = await recoverMissingCaseRows();
+
+  const unfiled = await db
+    .select({
+      id: ncmecReportsTable.id,
+      alertable: sql<boolean>`${isAlertableSql}`,
+      due: sql<boolean>`(${ncmecReportsTable.lastAlertedAt} IS NULL OR ${ncmecReportsTable.lastAlertedAt} < now() - ${RE_ALERT_AFTER}::interval)`,
+    })
+    .from(ncmecReportsTable)
+    .where(isUnfiledSql);
+  const due = unfiled.filter((c) => c.alertable && c.due).map((c) => c.id);
+
+  await sendCaseAlert(due);
+  return { recovered, unfiled: unfiled.length, alerted: due.length };
+}
+
+/**
+ * Creates any missing report row from its preserved case. Idempotent: the
+ * unique index on `quarantine_id` makes a second run, or two at once, create
+ * nothing more. Returns how many it created. The reconciler runs it too.
+ */
+export async function recoverMissingCaseRows(): Promise<number> {
   const inserted = await db.execute(sql`
     INSERT INTO ncmec_reports (match_source, evidence_uri, user_id, request_metadata, reporter_snapshot, content_origin, quarantine_id, submission_status, created_at)
     SELECT CASE WHEN quarantined_memes.source = 'arachnid' THEN 'arachnid' ELSE 'classifier' END,
@@ -142,15 +197,7 @@ export async function recoverChildSafetyCases(): Promise<RecoveryResult> {
     RETURNING id`);
   const recovered = inserted.rows.length;
   if (recovered > 0) logger.warn({ recovered }, "[child-safety] recovered case(s) that had no report row");
-
-  const unfiled = await db
-    .select({ id: ncmecReportsTable.id, due: sql<boolean>`(${ncmecReportsTable.lastAlertedAt} IS NULL OR ${ncmecReportsTable.lastAlertedAt} < now() - ${RE_ALERT_AFTER}::interval)` })
-    .from(ncmecReportsTable)
-    .where(isUnfiledSql);
-  const due = unfiled.filter((c) => c.due).map((c) => c.id);
-
-  await sendCaseAlert(due);
-  return { recovered, unfiled: unfiled.length, alerted: due.length };
+  return recovered;
 }
 
 // ─── The evidence purge ─────────────────────────────────────────────────────
@@ -172,8 +219,8 @@ async function defaultDeleter(evidenceUri: string): Promise<void> {
   await new ObjectStorageService().deleteObject(evidenceUri, { force: true });
 }
 
-/** A case whose evidence may be deleted now: filed, past its date, no hold, not yet deleted. */
-const isPurgeDueSql = sql`(${ncmecReportsTable.manuallyFiledAt} IS NOT NULL
+/** A case whose evidence may be deleted now: filed (either method, A12), past its date, no hold, not yet deleted. */
+const isPurgeDueSql = sql`(${isFiledSql()}
   AND ${ncmecReportsTable.evidenceRetentionUntil} IS NOT NULL
   AND ${ncmecReportsTable.evidenceRetentionUntil} < now()
   AND ${ncmecReportsTable.evidenceDeletedAt} IS NULL
@@ -231,6 +278,8 @@ export interface SafetyCase {
   filingStatus: FilingStatus;
   filedAt: string | null;
   ncmecReportId: string | null;
+  /** How it was filed (A12): NCMEC issued the number (`automated`) or an operator typed it (`manual`). */
+  filedBy: "automated" | "manual" | null;
   onHold: boolean;
   holdReason: string | null;
   evidenceRetentionUntil: string | null;
@@ -265,6 +314,8 @@ export async function listSafetyCases(): Promise<SafetyCase[]> {
       submissionStatus: ncmecReportsTable.submissionStatus,
       manuallyFiledAt: ncmecReportsTable.manuallyFiledAt,
       manualReportId: ncmecReportsTable.manualReportId,
+      reportId: ncmecReportsTable.reportId,
+      finishedAt: ncmecReportsTable.finishedAt,
       holdPlacedAt: ncmecReportsTable.holdPlacedAt,
       holdReleasedAt: ncmecReportsTable.holdReleasedAt,
       holdReason: ncmecReportsTable.holdReason,
@@ -286,18 +337,21 @@ export async function listSafetyCases(): Promise<SafetyCase[]> {
   return rows.map((r) => {
     const snap = (r.reporterSnapshot ?? r.quarantineSnapshot ?? {}) as Record<string, unknown>;
     const meta = (r.requestMetadata ?? r.quarantineMetadata ?? {}) as Record<string, unknown>;
-    // Mirrors `isUnfiledSql`: unfiled is "needs_filing".
+    // Mirrors `isUnfiledSql` (A12): unfiled is "needs_filing".
     const filingStatus: FilingStatus = r.submissionStatus === "not_reportable"
       ? "not_reportable"
       : r.manuallyFiledAt || r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" ? "filed" : "needs_filing";
+    // Filed by hand wins over an automated id (a typed id is the operator's statement).
+    const automated = !r.manuallyFiledAt && r.submissionStatus === "submitted";
     const onHold = isOnHold(r);
     const accountId = str(snap.espIdentifier) ?? r.userId;
     return {
       id: r.id,
       createdAt: r.createdAt.toISOString(),
       filingStatus,
-      filedAt: iso(r.manuallyFiledAt),
-      ncmecReportId: r.manualReportId,
+      filedAt: iso(r.manuallyFiledAt ?? (automated ? r.finishedAt : null)),
+      ncmecReportId: r.manualReportId ?? (automated ? r.reportId : null),
+      filedBy: filingStatus !== "filed" ? null : automated ? "automated" : "manual",
       onHold,
       holdReason: onHold ? r.holdReason : null,
       evidenceRetentionUntil: iso(r.evidenceRetentionUntil),
@@ -365,8 +419,10 @@ export class SafetyCaseError extends Error {
   }
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 async function audit(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: Tx,
   reportId: number,
   actor: SafetyActor,
   action: NcmecAuditAction,
@@ -406,6 +462,7 @@ export async function recordFiling(
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     if (before.submissionStatus === "not_reportable") throw new SafetyCaseError(409, "This case was recorded as not reportable.");
+    await refuseWhileAutomationHolds(tx, before);
     // By calendar day: a case is filed on or after the day it was found. The
     // admin's day can be a day behind UTC, so a day's grace.
     const earliest = new Date(before.createdAt.getTime() - 86_400_000).toISOString().slice(0, 10);
@@ -419,6 +476,8 @@ export async function recordFiling(
         manuallyFiledAt: filedAt,
         manualReportId: ncmecId,
         submissionStatus: "filed_manually",
+        // Out of `failed` (July N3): the alert stamp described that failure.
+        alertNotifiedAt: null,
         evidenceRetentionUntil: sql`${filedAt.toISOString()}::timestamptz + ${EVIDENCE_RETENTION_AFTER_FILING}::interval`,
       })
       .where(eq(ncmecReportsTable.id, reportId))
@@ -428,6 +487,98 @@ export async function recordFiling(
       { manuallyFiledAt: iso(before.manuallyFiledAt), manualReportId: before.manualReportId, evidenceRetentionUntil: iso(before.evidenceRetentionUntil), submissionStatus: before.submissionStatus },
       { manuallyFiledAt: iso(after!.manuallyFiledAt), manualReportId: after!.manualReportId, evidenceRetentionUntil: iso(after!.evidenceRetentionUntil), submissionStatus: "filed_manually" },
     );
+  });
+}
+
+// ─── Manual handling (7b, A4) ───────────────────────────────────────────────
+
+type CaseRow = typeof ncmecReportsTable.$inferSelect;
+
+/**
+ * Why automatic filing still holds this case, or null when it does not: a
+ * filing job is queued or running, a `/finish` is outstanding, a report is
+ * open with NCMEC under the case, or a test send's outcome is unknown. An
+ * operator filing by hand while any of these stands could file the case twice.
+ */
+async function automationHold(tx: Tx, row: CaseRow): Promise<string | null> {
+  if (row.finishStartedAt) return "NCMEC may be finishing this case's report right now. Wait for it to finish.";
+  const [live] = await tx
+    .select({ live: sql<boolean>`${hasLiveSubmitJobSql()}` })
+    .from(ncmecReportsTable)
+    .where(eq(ncmecReportsTable.id, row.id));
+  if (live?.live) return "This case is queued or being sent to NCMEC. Wait for it to finish.";
+  // Whatever the case's status, failed included: an automatic attempt opened
+  // this report with NCMEC and its outcome was never settled, so NCMEC may
+  // already hold it as filed (July §5.8: a non-null report id not resolved).
+  if (row.reportId && row.submissionStatus !== "submitted") {
+    return `NCMEC holds report ${row.reportId} for this case from an automatic attempt that was never settled; it may already be filed. It has to be resolved with NCMEC before the case is filed by hand.`;
+  }
+  if (row.testSubmissionStartedAt && !row.testReportId) return "A test send of this case did not report back. Wait for it to be resolved.";
+  return null;
+}
+
+/**
+ * "Record a filing" on a case automation could still file (A4): allowed when
+ * the case is in manual handling, failed, or otherwise waiting on a person,
+ * and never while automation holds it. A case NCMEC already holds as filed
+ * automatically is refused outright.
+ */
+async function refuseWhileAutomationHolds(tx: Tx, row: CaseRow): Promise<void> {
+  if (row.submissionStatus === "submitted") throw new SafetyCaseError(409, `This case was already filed with NCMEC automatically (report ${row.reportId}).`);
+  if (row.manuallyFiledAt || row.submissionStatus === "filed_manually" || row.submissionStatus === "failed" || row.manualHandlingSince) {
+    const hold = await automationHold(tx, row);
+    if (hold) throw new SafetyCaseError(409, hold);
+    return;
+  }
+  const hold = await automationHold(tx, row);
+  if (hold) throw new SafetyCaseError(409, hold);
+  const state: NcmecWaitingState = classifyWaitingState(row, null, await readSubmissionConfig());
+  if (!(NCMEC_WAITING_ON_A_PERSON as readonly NcmecWaitingState[]).includes(state)) {
+    throw new SafetyCaseError(409, "This case is due to be filed automatically. Take it into manual handling first if you are filing it by hand.");
+  }
+}
+
+/** The statuses a case can be taken into manual handling from, and resumed in: not yet filed, or failed. */
+const MANUAL_HANDLING_STATUSES = new Set<string>(["pending", "in_progress", "failed"]);
+
+/**
+ * Take a case out of automatic handling so an operator can file it by hand
+ * (A4). Refused on a final case, and while automation still holds it; audited.
+ */
+export async function takeManualHandling(reportId: number, reason: string, actor: SafetyActor): Promise<void> {
+  const why = reason.trim();
+  if (!why) throw new SafetyCaseError(400, "Say why this case is being filed by hand.");
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
+    if (!before) throw new SafetyCaseError(404, "No such case.");
+    if (!MANUAL_HANDLING_STATUSES.has(before.submissionStatus)) {
+      throw new SafetyCaseError(409, "This case is already final.");
+    }
+    if (before.manualHandlingSince) throw new SafetyCaseError(409, "This case is already in manual handling.");
+    const hold = await automationHold(tx, before);
+    if (hold) throw new SafetyCaseError(409, hold);
+    const now = new Date();
+    await tx.update(ncmecReportsTable).set({ manualHandlingSince: now }).where(eq(ncmecReportsTable.id, reportId));
+    await audit(tx, reportId, actor, "take_manual_handling", why, { manualHandlingSince: null, submissionStatus: before.submissionStatus }, { manualHandlingSince: now.toISOString() });
+  });
+}
+
+/** Hand a case in manual handling back to automatic filing (A4); audited. Not once it is filed. */
+export async function resumeAutomatic(reportId: number, reason: string, actor: SafetyActor): Promise<void> {
+  const why = reason.trim();
+  if (!why) throw new SafetyCaseError(400, "Say why automatic filing should resume.");
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
+    if (!before) throw new SafetyCaseError(404, "No such case.");
+    if (!before.manualHandlingSince) throw new SafetyCaseError(409, "This case is not in manual handling.");
+    // The statuses taking it accepts, so a case can always come back the way
+    // it went in. A failed case returns to failed: sending it again is Retry's
+    // job (A13), never a side effect of undoing manual handling.
+    if (before.manuallyFiledAt || !MANUAL_HANDLING_STATUSES.has(before.submissionStatus)) {
+      throw new SafetyCaseError(409, "This case is already filed or closed; there is nothing to resume.");
+    }
+    await tx.update(ncmecReportsTable).set({ manualHandlingSince: null }).where(eq(ncmecReportsTable.id, reportId));
+    await audit(tx, reportId, actor, "resume_automatic", why, { manualHandlingSince: iso(before.manualHandlingSince) }, { manualHandlingSince: null });
   });
 }
 
