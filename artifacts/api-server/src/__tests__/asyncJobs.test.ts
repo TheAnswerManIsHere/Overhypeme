@@ -11,6 +11,7 @@ import {
   asyncJobsTick,
   createLaneRunner,
   enqueueJob,
+  JOB_PRIORITY,
   queuesForLane,
   recoverStuckProcessing,
   registerJobHandler,
@@ -360,6 +361,25 @@ describe("asyncJobs worker", () => {
     assert.equal((await getJob(a1!.id)).status, "done");
     assert.equal((await getJob(a2!.id)).status, "done");
     assert.equal((await getJob(b1!.id)).status, "pending", "other lane's job untouched");
+  });
+
+  it("claims the highest priority first: normal work queued after a background batch runs before the batch", async () => {
+    const q = `${QUEUE_PREFIX}${randomUUID()}`;
+    const ran: string[] = [];
+    registerJobHandler(q, {
+      async run(payload) { ran.push((payload as { n: string }).n); return { ok: true }; },
+    }, { lane: "bulk" });
+    // A background batch due earlier, then a normal job due later (a reset queued behind a list batch).
+    const batch = await Promise.all(["b1", "b2", "b3"].map((n, i) => enqueueJob({
+      queue: q, payload: { n }, priority: JOB_PRIORITY.background, nextAttemptAt: new Date(Date.now() - 5000 + i),
+    })));
+    const normal = await enqueueJob({ queue: q, payload: { n: "reset" }, nextAttemptAt: new Date(Date.now() - 1000) });
+    jobIds.push(...batch.map((b) => b.jobId), normal.jobId);
+    const [row] = await db.select({ priority: asyncJobsTable.priority }).from(asyncJobsTable).where(eq(asyncJobsTable.id, normal.jobId));
+    assert.equal(row!.priority, JOB_PRIORITY.normal, "an enqueue that names no priority is normal");
+
+    await asyncJobsTick(db, new Date(), { queues: [q], maxConcurrency: 1 });
+    assert.deepEqual(ran, ["reset", "b1", "b2", "b3"], "the normal job first, then the batch oldest-due first");
   });
 
   it("honors per-call maxConcurrency", async () => {
