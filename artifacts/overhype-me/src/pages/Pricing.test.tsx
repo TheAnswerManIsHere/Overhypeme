@@ -245,9 +245,10 @@ describe("Pricing — the return from a pack checkout", () => {
 });
 
 describe("Pricing — the copy", () => {
-  it("says what an Overhype is and that the first is free, and drops the retired claims", async () => {
+  it("leads with Keep Overhyping (Q3), says what an Overhype is and that the first is free, and drops the retired claims", async () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$4.99"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep Overhyping.");
     expect(screen.getByTestId("pricing-free-line").textContent).toMatch(/first one is free/);
     const text = document.body.textContent!;
     for (const retired of [/no ads/i, /higher limits/i, /avatar/i, /AI picture/i]) expect(text).not.toMatch(retired);

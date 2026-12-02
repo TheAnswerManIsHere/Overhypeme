@@ -72,7 +72,7 @@ async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   // Scrolling is never the way to reach these.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  await expectOnFirstScreen(page, page.getByRole("heading", { level: 1, name: "Overhype your friends." }), "the headline");
+  await expectOnFirstScreen(page, page.getByRole("heading", { level: 1, name: "Keep Overhyping." }), "the headline");
   await expectOnFirstScreen(page, page.getByTestId("pricing-free-line"), "the free-Overhype line");
   for (const offer of ["free", "pack", "legendary"]) {
     await expectOnFirstScreen(page, page.getByTestId(`pricing-offer-${offer}-price`), `the ${offer} price`);
