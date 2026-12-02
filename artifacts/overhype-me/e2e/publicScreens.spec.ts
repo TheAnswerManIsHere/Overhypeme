@@ -51,7 +51,7 @@ test.describe("Public described screens", () => {
     await expect(navbar.getByRole("link", { name: "Overhype.me" })).toBeVisible();
     await expect(navbar.getByPlaceholder("Search facts, hashtags…")).toBeVisible();
     await expect(navbar.getByRole("button", { name: /sign in/i })).toBeVisible();
-    for (const link of ["Facts", "Top Facts", "Library"]) {
+    for (const link of ["Facts", "Top Facts", "Library", "Activity"]) {
       await expect(page.getByRole("link", { name: link, exact: true })).toBeVisible();
     }
     await expect(page.getByText("About David Franklin").filter({ visible: true })).toBeVisible();
