@@ -27,7 +27,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { COST_SOURCES, type CostSource } from "@workspace/db/schema";
+import { COST_SOURCES, costSourceReadsTable, type CostSource } from "@workspace/db/schema";
 import { configuredSources, openAiServiceProject } from "./bills";
 import { DAY_MS, utcDay, utcDaysBetween } from "./record";
 import { MEMBER_PICTURE_KINDS } from "./context";
@@ -274,8 +274,15 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
     rowsOf<{ day: string; final: boolean; coverage: string | null; pictures_delivered: number | null }>(sql`
       SELECT day::text AS day, finalized_at IS NOT NULL AS final, coverage, pictures_delivered FROM ai_cost_days WHERE ${inPeriod}`),
     rowsOf<{ first: string | null }>(sql`SELECT min(day)::text AS first FROM ai_cost_days`),
-    rowsOf<{ source: CostSource; last_success_at: Date | null; last_failure_at: Date | null; last_error: string | null }>(sql`
-      SELECT source, last_success_at, last_failure_at, last_error FROM cost_source_reads`),
+    // Through the query builder, not a raw query: drizzle's node-postgres driver
+    // hands a raw query's timestamptz back as text, and the times are Dates
+    // below (Issue #1462). The raw reads above cast every day to ::text.
+    db.select({
+      source: costSourceReadsTable.source,
+      lastSuccessAt: costSourceReadsTable.lastSuccessAt,
+      lastFailureAt: costSourceReadsTable.lastFailureAt,
+      lastError: costSourceReadsTable.lastError,
+    }).from(costSourceReadsTable),
     liveModeP.then(packPrices),
   ]);
   const liveMode = await liveModeP;
@@ -375,10 +382,10 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
 
   const sources: SourceLine[] = COST_SOURCES.map((source) => {
     const r = srcRows.find((x) => x.source === source);
-    const success = r?.last_success_at ?? null;
-    const failure = r?.last_failure_at ?? null;
+    const success = r?.lastSuccessAt ?? null;
+    const failure = r?.lastFailureAt ?? null;
     const state: SourceLine["state"] = !configured[source] ? "not_set_up" : !success && !failure ? "not_read_yet" : failure && (!success || failure > success) ? "failing" : "read";
-    return { source, state, lastSuccessAt: success?.toISOString() ?? null, lastFailureAt: failure?.toISOString() ?? null, lastError: state === "failing" ? r?.last_error ?? null : null };
+    return { source, state, lastSuccessAt: success?.toISOString() ?? null, lastFailureAt: failure?.toISOString() ?? null, lastError: state === "failing" ? r?.lastError ?? null : null };
   });
 
   return {
