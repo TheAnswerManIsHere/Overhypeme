@@ -78,7 +78,7 @@ export const MAINTENANCE_URL = "https://overhypeme.replit.app/api/jobs/maintenan
  * or widened still contains every fragment.
  */
 export const GEO_EXPRESSION =
-  '(ip.src.country in {"AT" "BE" "BG" "HR" "CY" "CZ" "DK" "EE" "FI" "FR" "DE" "GR" "HU" "IE" "IT" "LV" "LT" "LU" "MT" "NL" "PL" "PT" "RO" "SK" "SI" "ES" "SE" "AX" "GF" "GP" "MF" "MQ" "RE" "YT" "IS" "LI" "NO" "GB" "CU" "IR" "KP"} or (ip.src.country eq "UA" and ip.src.region_code in {"43" "40" "14" "09"})) and not starts_with(http.request.uri.path, "/unavailable")';
+  '(ip.src.country in {"AT" "BE" "BG" "HR" "CY" "CZ" "DK" "EE" "FI" "FR" "DE" "GR" "HU" "IE" "IT" "LV" "LT" "LU" "MT" "NL" "PL" "PT" "RO" "SK" "SI" "ES" "SE" "AX" "GF" "GP" "MF" "MQ" "RE" "YT" "IS" "LI" "NO" "GB" "CU" "IR" "KP"} or (ip.src.country eq "UA" and ip.src.region_code in {"43" "40" "14" "09"})) and not starts_with(http.request.uri.path, "/unavailable") and http.request.uri.path ne "/unsubscribe" and not starts_with(http.request.uri.path, "/api/email/unsubscribe")';
 export const REDIRECT_RULES = [
   { expression: '(http.request.full_uri wildcard r"https://www.*")', status: 301 },
   { expression: GEO_EXPRESSION, status: 302, target: "https://overhype.me/unavailable" },

@@ -2,6 +2,10 @@
  * @purpose The one link-building convention for email (launch Phase 12, increment 1; plan *Attribution*): every first-party page link in a message gets server-authored campaign tags (utm_source=email, utm_medium=email, utm_campaign=<kind>) before the message is frozen, in its HTML and its plain text, keeping the link's own path, query (tokens included) and fragment. API links and links already tagged are left alone; no redirect or click-tracking service is involved.
  * @subsystem accounts-auth
  */
+// Where the standalone unsubscribe page is served (outside the SPA, like
+// /unavailable), and the token endpoints' prefix (routes/emailUnsubscribe.ts).
+import { UNSUBSCRIBE_API_PATH, UNSUBSCRIBE_PAGE_PATH } from "./geography";
+export { UNSUBSCRIBE_API_PATH, UNSUBSCRIBE_PAGE_PATH };
 
 /** The values the web app's analytics allowlist carries into GA4 and PostHog (overhype-me src/lib/analytics.ts). */
 export const EMAIL_UTM = { source: "email", medium: "email" } as const;
@@ -40,10 +44,6 @@ export function tagEmailLinks(content: string, campaign: string, siteBaseUrl: st
   return content.replace(pattern, (url) => tagLink(url, campaign));
 }
 
-/** Where the standalone unsubscribe page is served (outside the SPA, like /unavailable). Same path as overhype-me server/serve.mjs. */
-export const UNSUBSCRIBE_PAGE_PATH = "/unsubscribe";
-/** The token endpoints' prefix, mounted outside session, CSRF and the eligibility gate (routes/emailUnsubscribe.ts). */
-export const UNSUBSCRIBE_API_PATH = "/api/email/unsubscribe";
 
 /** The unsubscribe links and headers one list email carries, all frozen with its message. */
 export function listUnsubscribeParts(siteBaseUrl: string, token: string, topic: string) {
