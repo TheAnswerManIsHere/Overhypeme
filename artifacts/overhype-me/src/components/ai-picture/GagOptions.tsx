@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import type { GagOption } from "./pictureApi";
+import { StepHeading } from "./StepHeading";
 
 /**
  * "Fact Visual Interpretations" (plan PLAN_PHASE7_OVERHYPES.md §6): each gag
@@ -13,6 +14,10 @@ import type { GagOption } from "./pictureApi";
  */
 
 interface Props {
+  /** Its number among the page's visible steps. */
+  step: number;
+  /** Who the Overhype will show ("you", "Sam", "your pet"): the examples star someone else. */
+  who: string;
   gags: GagOption[];
   selectedGagId: number | null;
   onSelect: (gagId: number) => void;
@@ -23,14 +28,16 @@ interface Props {
   nameIsFallback?: boolean;
 }
 
-export function GagOptions({ gags, selectedGagId, onSelect, subjectName, subjectPronouns, nameIsFallback }: Props) {
+export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectName, subjectPronouns, nameIsFallback }: Props) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const open = openIndex === null ? null : gags[openIndex] ?? null;
   const label = (i: number) => `Interpretation ${i + 1}`;
 
   return (
     <section className="space-y-2" aria-labelledby="gag-options-heading">
-      <h2 id="gag-options-heading" className="text-sm font-medium">Fact Visual Interpretations</h2>
+      <StepHeading step={step} id="gag-options-heading" line={`Each is a different way to picture this fact. The examples star someone else; yours will star ${who}.`}>
+        Fact Visual Interpretations
+      </StepHeading>
       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
         {gags.map((g, i) => {
           const picked = g.gagId === selectedGagId;

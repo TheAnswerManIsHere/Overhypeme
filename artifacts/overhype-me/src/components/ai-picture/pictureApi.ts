@@ -90,6 +90,7 @@ export const pictureKeys = {
   one: (attemptId: number | null) => ["member-pictures", "one", attemptId] as const,
   finished: (factId: string) => ["member-pictures", "finished", factId] as const,
   photoCheck: (uploadKey: string) => ["member-pictures", "photo-check", uploadKey] as const,
+  typicalTime: (lookStyleId: string | null) => ["member-pictures", "typical-time", lookStyleId ?? ""] as const,
   overhype: (slug: string) => ["overhypes", slug] as const,
 };
 
@@ -112,6 +113,14 @@ async function readJson<T>(res: Response, fallback: string): Promise<T> {
 export function fetchPictureOptions(factId: string): Promise<PictureOptions> {
   return fetch(`/api/facts/${encodeURIComponent(factId)}/picture-options`, { credentials: "include" })
     .then((r) => readJson<PictureOptions>(r, "We couldn't load this fact's Overhypes."));
+}
+
+/** How long a new Overhype in this look usually takes: its engine's measured time, or null before it is measured (plan PLAN_OVERHYPE_GUIDANCE.md). */
+export function fetchTypicalTime(lookStyleId: string | null): Promise<MemberPacing | null> {
+  const q = lookStyleId ? `?${new URLSearchParams({ look: lookStyleId })}` : "";
+  return fetch(`/api/member-pictures/typical-time${q}`, { credentials: "include" })
+    .then((r) => readJson<{ pacing: MemberPacing | null }>(r, "We couldn't read how long it takes."))
+    .then((b) => b.pacing ?? null);
 }
 
 export function fetchLookStyles(): Promise<LookStyle[]> {
