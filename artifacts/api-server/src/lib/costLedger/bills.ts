@@ -22,10 +22,13 @@
  * Every day in a window that was read is written, zero included, so a day
  * with no bill reads "billed nothing", never "not read".
  *
- * Each source's last try, success and failure is kept (`cost_source_reads`);
- * a configured source not read for two days rings once, until a read
- * succeeds (plan, *When the row is written*: "a vendor not read successfully
- * for two days").
+ * The readers here throw a `ProviderReadError` for anything the provider did
+ * (refused, timed out, answered in a shape we cannot read); our own database's
+ * failure propagates as itself. `readSource` notes each source's last try,
+ * success and failure (`cost_source_reads`), swallowing only the provider's
+ * failure, so the scheduler still sees a database outage. A configured source
+ * not read for two days rings once, until a read succeeds (plan, *When the row
+ * is written*: "a vendor not read successfully for two days").
  *
  * The keys are used only here, never logged, and named on the rotation
  * checklist (plan, *Security*).
@@ -38,9 +41,8 @@ import { billingWindows } from "../renderBilling";
 import { logger } from "../logger";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { stripeDriver } from "../stripeDriver";
-import { utcDay } from "./record";
+import { DAY_MS, utcDay, utcDaysBetween } from "./record";
 
-const DAY_MS = 24 * 60 * 60_000;
 /** Detail rows looked up in one run. */
 const REQUEST_BATCH = 500;
 /** How far back each run re-reads the daily bills, so a late bill corrects its day. */
@@ -49,6 +51,42 @@ export const DAILY_BILL_WINDOW_DAYS = 7;
 export const UNREAD_ALERT_MS = 2 * DAY_MS;
 
 // ── Source bookkeeping ───────────────────────────────────────────────
+
+/** A provider could not be read: refused, unreachable, or answered in a shape we cannot use. */
+export class ProviderReadError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "ProviderReadError";
+  }
+}
+
+/** Run a call to a provider; whatever it throws is the provider's failure. */
+export async function fromProvider<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    throw err instanceof ProviderReadError ? err : new ProviderReadError((err as Error).message, { cause: err });
+  }
+}
+
+/**
+ * Read one source and note the outcome. The provider's failure is noted and
+ * logged, never thrown: David hears of it only when the source stays unread
+ * for two days, not from the scheduler's overdue check an hour into a
+ * provider's outage. Any other failure (our database) throws. True when read.
+ */
+export async function readSource(source: CostSource, now: Date, read: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await read();
+  } catch (err) {
+    if (!(err instanceof ProviderReadError)) throw err;
+    logger.warn({ err: err.message, source }, "[costLedger] a bill or revenue source could not be read this run");
+    await noteSourceRead(source, false, err.message, now);
+    return false;
+  }
+  await noteSourceRead(source, true, null, now);
+  return true;
+}
 
 /** Note one read of `source`. A failure keeps a short reason, never a body or a key. */
 export async function noteSourceRead(source: CostSource, ok: boolean, reason: string | null = null, now = new Date()): Promise<void> {
@@ -114,67 +152,74 @@ export async function fillFalRequestBills(opts: { fetchEvents?: BillingFetcher; 
   if (!fetchEvents) return counts;
   const now = opts.now ?? new Date();
   const t = aiCostRecordsTable;
-  const rows = (await db.select({ id: t.id, providerRequestId: t.providerRequestId, occurredAt: t.occurredAt })
+  const rows = await db.select({ id: t.id, providerRequestId: t.providerRequestId, createdAt: t.occurredAt })
     .from(t)
     .leftJoin(aiCostDaysTable, eq(aiCostDaysTable.day, t.day))
     .where(and(eq(t.provider, "fal"), isNotNull(t.providerRequestId), ne(t.billState, "billed"), isNull(aiCostDaysTable.finalizedAt)))
     .orderBy(sql`${t.billCheckedAt} ASC NULLS FIRST`, asc(t.occurredAt))
-    .limit(opts.batch ?? REQUEST_BATCH)).map((r) => ({ ...r, createdAt: r.occurredAt }));
+    .limit(opts.batch ?? REQUEST_BATCH);
   let failed = 0;
   for (const w of billingWindows(rows, now)) {
     const ids = w.rows.map((r) => r.id);
+    counts.checked += ids.length;
     let events: BillingEvent[];
     try {
-      events = await fetchEvents(w.start.toISOString(), w.end.toISOString());
+      events = await fromProvider(() => fetchEvents(w.start.toISOString(), w.end.toISOString()));
     } catch (err) {
+      if (!(err instanceof ProviderReadError)) throw err;
       failed++;
-      logger.warn({ err: (err as Error).message, start: w.start, end: w.end }, "[costLedger] fal's billing lookup failed; these submissions are marked unread");
       await db.update(t).set({ billState: "read_failed", billCheckedAt: now }).where(and(inArray(t.id, ids), ne(t.billState, "billed")));
       counts.readFailed += ids.length;
-      counts.checked += ids.length;
       continue;
     }
     const costOf = sumBilledByRequest(events);
-    const missing: number[] = [];
-    for (const r of w.rows) {
-      const cost = costOf.get(r.providerRequestId!);
-      if (cost === undefined) {
-        missing.push(r.id);
-        continue;
-      }
-      await db.update(t).set({ billedUsd: cost.toFixed(6), billState: "billed", billCheckedAt: now })
-        .where(and(eq(t.id, r.id), ne(t.billState, "billed"), eq(t.providerRequestId, r.providerRequestId!)));
-      counts.billed++;
+    const billed = w.rows.filter((r) => costOf.has(r.providerRequestId!));
+    const missing = w.rows.filter((r) => !costOf.has(r.providerRequestId!)).map((r) => r.id);
+    if (billed.length) {
+      // One statement for the window's bills; a row billed meanwhile is left as it is.
+      const bids = sql`ARRAY[${sql.join(billed.map((r) => sql`${r.id}`), sql`, `)}]::bigint[]`;
+      const usds = sql`ARRAY[${sql.join(billed.map((r) => sql`${costOf.get(r.providerRequestId!)!.toFixed(6)}`), sql`, `)}]::numeric[]`;
+      await db.execute(sql`
+        UPDATE ai_cost_records r SET billed_usd = b.usd, bill_state = 'billed', bill_checked_at = ${now}
+        FROM unnest(${bids}, ${usds}) AS b(id, usd)
+        WHERE r.id = b.id AND r.bill_state <> 'billed'
+      `);
     }
     if (missing.length) await db.update(t).set({ billState: "none_yet", billCheckedAt: now }).where(and(inArray(t.id, missing), ne(t.billState, "billed")));
+    counts.billed += billed.length;
     counts.noneYet += missing.length;
-    counts.checked += ids.length;
   }
-  await noteSourceRead("fal_requests", failed === 0, failed ? `${failed} lookup(s) failed` : null, now);
-  if (failed) throw new Error(`${failed} fal billing lookup(s) failed`);
+  if (failed) throw new ProviderReadError(`${failed} fal billing lookup(s) failed`);
   return counts;
 }
 
 // ── The daily bills ──────────────────────────────────────────────────
 
-/** The UTC days from `DAILY_BILL_WINDOW_DAYS` ago through today, oldest first. */
+/** The UTC days from `days` ago through today, oldest first. */
 export function trailingDays(now: Date, days = DAILY_BILL_WINDOW_DAYS): string[] {
-  const out: string[] = [];
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  for (let i = days; i >= 0; i--) out.push(utcDay(new Date(today - i * DAY_MS)));
-  return out;
+  return utcDaysBetween(utcDay(new Date(now.getTime() - days * DAY_MS)), utcDay(now));
 }
 
-/** Write a provider's bills for `days`, zero for a day with none, replacing what an earlier read said. */
-async function storeDailyBills(provider: AiCostProvider, days: string[], byScopeDay: Map<string, Map<string, number>>, now: Date): Promise<void> {
-  const values: Array<typeof providerDailyBillsTable.$inferInsert> = [];
-  if (!byScopeDay.has("account")) byScopeDay.set("account", new Map());
-  for (const [scope, byDay] of byScopeDay) {
-    for (const day of days) values.push({ provider, day, scope, billedUsd: (byDay.get(day) ?? 0).toFixed(6), readAt: now });
-  }
+/** One provider bill amount: a scope ("account", or "project:<id>"), a day and dollars. */
+interface BillAmount {
+  scope: string;
+  day: string;
+  usd: number;
+}
+
+/**
+ * Replace a provider's bills for `days`. Every scope seen, and always the
+ * account, gets a row for every day, zero included, so a day with no bill
+ * reads "billed nothing", never "not read".
+ */
+async function storeDailyBills(provider: AiCostProvider, days: string[], amounts: BillAmount[], now: Date): Promise<void> {
+  const total = new Map<string, number>();
+  for (const a of amounts) total.set(`${a.scope}|${a.day}`, (total.get(`${a.scope}|${a.day}`) ?? 0) + a.usd);
+  const scopes = new Set(["account", ...amounts.map((a) => a.scope)]);
+  const values = [...scopes].flatMap((scope) => days.map((day) => ({ provider, day, scope, billedUsd: (total.get(`${scope}|${day}`) ?? 0).toFixed(6), readAt: now })));
   await db.transaction(async (tx) => {
     await tx.delete(providerDailyBillsTable).where(and(eq(providerDailyBillsTable.provider, provider), inArray(providerDailyBillsTable.day, days)));
-    if (values.length) await tx.insert(providerDailyBillsTable).values(values);
+    await tx.insert(providerDailyBillsTable).values(values);
   });
 }
 
@@ -185,22 +230,13 @@ export async function readFalDailyBills(opts: { fetchEvents?: BillingFetcher; no
   if (!fetchEvents) return 0;
   const now = opts.now ?? new Date();
   const days = trailingDays(now);
-  try {
-    const events = await fetchEvents(`${days[0]}T00:00:00.000Z`, now.toISOString());
-    const byDay = new Map<string, number>();
-    for (const e of events) {
-      const at = e.timestamp ? new Date(e.timestamp) : null;
-      if (!at || Number.isNaN(at.getTime())) throw new Error("a fal billing event carries no readable timestamp");
-      const day = utcDay(at);
-      byDay.set(day, (byDay.get(day) ?? 0) + e.cost_total);
-    }
-    await storeDailyBills("fal", days, new Map([["account", byDay]]), now);
-    await noteSourceRead("fal_account", true, null, now);
-    return days.length;
-  } catch (err) {
-    await noteSourceRead("fal_account", false, (err as Error).message, now);
-    throw err;
-  }
+  const amounts = await fromProvider(async () => (await fetchEvents(`${days[0]}T00:00:00.000Z`, now.toISOString())).map((e) => {
+    const at = e.timestamp ? new Date(e.timestamp) : null;
+    if (!at || Number.isNaN(at.getTime())) throw new Error("a fal billing event carries no readable timestamp");
+    return { scope: "account", day: utcDay(at), usd: e.cost_total };
+  }));
+  await storeDailyBills("fal", days, amounts, now);
+  return days.length;
 }
 
 /** The OpenAI organisation admin key, or null when David has not set it yet. */
@@ -272,65 +308,17 @@ export async function readOpenAiDailyBills(opts: { fetchCosts?: OpenAiCostsFetch
   if (!fetchCosts) return 0;
   const now = opts.now ?? new Date();
   const days = trailingDays(now);
-  try {
-    const start = Math.floor(Date.parse(`${days[0]}T00:00:00.000Z`) / 1000);
-    const buckets = await fetchCosts(start, Math.floor(now.getTime() / 1000));
-    const byScope = new Map<string, Map<string, number>>([["account", new Map()]]);
-    const add = (scope: string, day: string, usd: number) => {
-      if (!byScope.has(scope)) byScope.set(scope, new Map());
-      const m = byScope.get(scope)!;
-      m.set(day, (m.get(day) ?? 0) + usd);
-    };
-    for (const b of buckets) {
-      const day = utcDay(new Date(b.start_time * 1000));
-      for (const r of b.results) {
-        const value = r.amount?.value ?? 0;
-        if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("an OpenAI cost carries no readable amount");
-        const currency = (r.amount?.currency ?? "usd").toLowerCase();
-        if (currency !== "usd") throw new Error(`OpenAI billed in ${currency}, which the ledger does not convert`);
-        add("account", day, value);
-        if (r.project_id) add(`project:${r.project_id}`.slice(0, 64), day, value);
-      }
-    }
-    await storeDailyBills("openai", days, byScope, now);
-    await noteSourceRead("openai_account", true, null, now);
-    return days.length;
-  } catch (err) {
-    await noteSourceRead("openai_account", false, (err as Error).message, now);
-    throw err;
-  }
-}
-
-/**
- * One hourly run: fal per submission, then both daily bills, then the unread
- * alert. A provider that cannot be read is noted against its source and logged,
- * never thrown: David is told only when a source stays unread for two days
- * (plan, *When the row is written*), not by the scheduler's overdue check an
- * hour into a provider's outage. A database failure still throws.
- */
-export async function runBillReads(now = new Date()): Promise<void> {
-  for (const [name, step] of [
-    ["fal requests", () => fillFalRequestBills({ now })],
-    ["fal daily", () => readFalDailyBills({ now })],
-    ["openai daily", () => readOpenAiDailyBills({ now })],
-  ] as const) {
-    try {
-      await step();
-    } catch (err) {
-      if (isDatabaseError(err)) throw err;
-      logger.warn({ err: (err as Error).message, step: name }, "[costLedger] a bill could not be read this run");
-    }
-  }
-  await alertUnreadSources(now);
-}
-
-/**
- * A failure of our own database, which the scheduler should see, as opposed to
- * a provider's. pg puts the SQLSTATE, or the socket's code, on the error
- * itself; fetch puts a socket's code on `cause`, so a provider's dropped
- * connection is not mistaken for ours.
- */
-export function isDatabaseError(err: unknown): boolean {
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === "string" && (/^[0-9A-Z]{5}$/.test(code) || code === "ECONNREFUSED" || code === "ECONNRESET");
+  const start = Math.floor(Date.parse(`${days[0]}T00:00:00.000Z`) / 1000);
+  const amounts = await fromProvider(async () => (await fetchCosts(start, Math.floor(now.getTime() / 1000))).flatMap((b) => {
+    const day = utcDay(new Date(b.start_time * 1000));
+    return b.results.flatMap((r) => {
+      const usd = r.amount?.value ?? 0;
+      if (typeof usd !== "number" || !Number.isFinite(usd)) throw new Error("an OpenAI cost carries no readable amount");
+      const currency = (r.amount?.currency ?? "usd").toLowerCase();
+      if (currency !== "usd") throw new Error(`OpenAI billed in ${currency}, which the ledger does not convert`);
+      return [{ scope: "account", day, usd }, ...(r.project_id ? [{ scope: `project:${r.project_id}`.slice(0, 64), day, usd }] : [])];
+    });
+  }));
+  await storeDailyBills("openai", days, amounts, now);
+  return days.length;
 }

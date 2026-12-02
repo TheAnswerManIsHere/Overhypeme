@@ -14,6 +14,8 @@ import { requireAdmin } from "./admin";
 import { buildCostsReport, parsePeriod } from "../lib/costLedger/report";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { logger } from "../lib/logger";
+import { runCostLedgerReads } from "../lib/costLedger/reads";
+import { recomputeOpenDays } from "../lib/costLedger/upkeep";
 
 const router: IRouter = Router();
 
@@ -48,11 +50,7 @@ router.post("/admin/costs/read-now", requireAdmin, async (req: Request, res: Res
     return;
   }
   try {
-    const { runBillReads } = await import("../lib/costLedger/bills");
-    const { readRevenue } = await import("../lib/costLedger/revenue");
-    const { recomputeOpenDays } = await import("../lib/costLedger/upkeep");
-    await runBillReads();
-    await readRevenue();
+    await runCostLedgerReads();
     await recomputeOpenDays();
     res.json({ ok: true });
   } catch (err) {

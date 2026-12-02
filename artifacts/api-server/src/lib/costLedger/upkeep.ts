@@ -32,13 +32,12 @@ import { WORKER_INSTANCE_ID } from "../workerHeartbeats";
 import type { CostKind } from "./context";
 import { falSubmissionCost } from "./pricing";
 import { ADVISORY_LOCK_KEYS } from "../advisoryLockKeys";
-import { noteWriteResult, utcDay, writeSubmission } from "./record";
+import { DAY_MS, noteWriteResult, utcDay, writeSubmission } from "./record";
 
 /** Detail is kept this long, then removed a whole day at a time once the day is final. */
 export const DETAIL_RETENTION_DAYS = 120;
 const SLOT_MS = 10 * 60_000;
 const SLOTS_PER_DAY = (24 * 60 * 60_000) / SLOT_MS;
-const DAY_MS = 24 * 60 * 60_000;
 /** A request this young may still be recorded by the live write. */
 const REPAIR_MIN_AGE_MS = 60 * 60_000;
 const REPAIR_BATCH = 500;

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
+import { formatAmount } from "@/components/subscriptionHelpers";
 
 type Period = { from: string; to: string };
 
@@ -129,9 +130,9 @@ export function usd(n: number | null | undefined, digits = 2): string {
   return `${n < 0 ? "−" : ""}$${abs.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 }
 
+/** Stripe's minor units: dollars through `usd` (sub-cent aware), any other currency as Stripe names it, unconverted. */
 function money(minor: number, currency: string): string {
-  const v = minor / 100;
-  return currency === "usd" ? usd(v) : `${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency.toUpperCase()}`;
+  return currency === "usd" ? usd(minor / 100) : formatAmount(minor, currency);
 }
 
 function when(iso: string | null): string {
@@ -172,7 +173,7 @@ export default function AdminCosts() {
   const [data, setData] = useState<CostsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [reading, setReading] = useState<"idle" | "reading" | "done" | string>("idle");
+  const [reading, setReading] = useState<{ status: "idle" | "reading" | "done" | "failed"; message?: string }>({ status: "idle" });
 
   const load = useCallback(async (p: Period | null) => {
     setLoading(true);
@@ -201,15 +202,15 @@ export default function AdminCosts() {
   };
 
   const readNow = async () => {
-    setReading("reading");
+    setReading({ status: "reading" });
     try {
       const res = await fetch("/api/admin/costs/read-now", { method: "POST", credentials: "include" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-      setReading("done");
+      setReading({ status: "done" });
       await load(period);
     } catch (e) {
-      setReading((e as Error).message);
+      setReading({ status: "failed", message: (e as Error).message });
     }
   };
 
@@ -259,16 +260,13 @@ export default function AdminCosts() {
           </Button>
           {loading && <Loader2 className="w-4 h-4 animate-spin" aria-label="Loading" />}
           <div className="flex-1" />
-          <Button variant="outline" size="sm" onClick={() => void readNow()} disabled={reading === "reading"}>
-            {reading === "reading" ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+          <Button variant="outline" size="sm" onClick={() => void readNow()} disabled={reading.status === "reading"}>
+            {reading.status === "reading" ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
             Read the bills now
           </Button>
         </div>
-        {reading !== "idle" && reading !== "reading" && (
-          <p className="text-xs text-muted-foreground" role="status">
-            {reading === "done" ? "The bills and takings were read just now." : reading}
-          </p>
-        )}
+        {reading.status === "done" && <p className="text-xs text-muted-foreground" role="status">The bills and takings were read just now.</p>}
+        {reading.status === "failed" && <p className="text-xs text-destructive" role="alert">{reading.message}</p>}
         {error && <p className="text-xs text-destructive" role="alert">Could not load that period: {error}</p>}
 
         {/* What the page does not yet hold, said plainly */}

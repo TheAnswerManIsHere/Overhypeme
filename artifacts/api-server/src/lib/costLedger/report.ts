@@ -21,16 +21,17 @@
  * - **Kinds of work** are ordered by share of the period's recorded AI spend,
  *   with any unlabelled kind and any kind with no spend in the previous period
  *   listed first, flagged, whatever their size (plan item 12).
- * - **Cost per delivered member picture:** all member-picture and photo-check
- *   spending in the period over the member pictures delivered in it.
+ * - **Cost per delivered member picture:** the spending of the kinds that make
+ *   up a member picture (`MEMBER_PICTURE_KINDS`, declared with the kinds) over
+ *   the member pictures delivered in the period.
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { COST_SOURCES, type CostSource } from "@workspace/db/schema";
 import { configuredSources, openAiServiceProject } from "./bills";
-import { utcDay } from "./record";
+import { DAY_MS, utcDay, utcDaysBetween } from "./record";
+import { MEMBER_PICTURE_KINDS } from "./context";
 
-const DAY_MS = 24 * 60 * 60_000;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The longest period one request may cover. */
 export const MAX_PERIOD_DAYS = 400;
@@ -174,14 +175,12 @@ export interface CostsReport {
   unknownDays: number;
 }
 
-const num = (v: unknown): number => (v == null ? 0 : Number(v));
-
 async function kindTotals(p: Period): Promise<Map<string, number>> {
   const rows = (await db.execute(sql`
     SELECT kind, sum(recorded_usd)::float8 AS usd FROM ai_cost_daily_totals
     WHERE day BETWEEN ${p.from}::date AND ${p.to}::date GROUP BY kind
   `)).rows as Array<{ kind: string; usd: number }>;
-  return new Map(rows.map((r) => [r.kind, num(r.usd)]));
+  return new Map(rows.map((r) => [r.kind, r.usd]));
 }
 
 /** Pack prices from the synced Stripe catalogue; never throws (the page shows none). */
@@ -214,164 +213,171 @@ async function stripeLiveMode(): Promise<boolean> {
   }
 }
 
+type Provider = "fal" | "openai";
+const PROVIDERS: Provider[] = ["fal", "openai"];
+
+/**
+ * One provider's figures for one day, and the one rule the page's totals use:
+ * the account's bill where that day's was read, our recorded figure where not.
+ */
+interface ProviderDay {
+  recorded: number;
+  /** Bills read for submissions matched to them (fal). */
+  matchedBilled: number;
+  unmatched: number;
+  unpaid: number;
+  accountBill: number | undefined;
+  scopeBill: number | undefined;
+  topLine: number;
+}
+
+/** Member pictures delivered on each open day of `days`, counted live; a final day's count is frozen in `ai_cost_days`. */
+async function deliveredOnOpenDays(openDays: string[]): Promise<Map<string, number>> {
+  if (openDays.length === 0) return new Map();
+  const list = sql`ARRAY[${sql.join(openDays.map((d) => sql`${d}`), sql`, `)}]::date[]`;
+  const rows = (await db.execute(sql`
+    SELECT d::text AS day, (SELECT count(*)::int FROM image_prompt_attempts a
+      WHERE a.member_delivered_at >= d::timestamp AT TIME ZONE 'UTC' AND a.member_delivered_at < (d + 1)::timestamp AT TIME ZONE 'UTC') AS n
+    FROM unnest(${list}) AS d
+  `)).rows as Array<{ day: string; n: number }>;
+  return new Map(rows.map((r) => [r.day, r.n]));
+}
+
 /** Build the page's report for `period`. */
 export async function buildCostsReport(period: Period, now = new Date()): Promise<CostsReport> {
   const prev = previousPeriod(period);
-  const liveMode = await stripeLiveMode();
-  const days: string[] = [];
-  for (let t = Date.parse(period.from); t <= Date.parse(period.to); t += DAY_MS) days.push(utcDay(new Date(t)));
-
-  const [kindsNow, kindsPrev] = await Promise.all([kindTotals(period), kindTotals(prev)]);
-
-  // Per provider and day: recorded, matched and billed, from the totals.
-  const perDay = (await db.execute(sql`
-    SELECT day::text AS day, provider,
-           sum(recorded_usd)::float8 AS recorded,
-           sum(billed_usd)::float8 AS billed,
-           sum(unmatched_recorded_usd)::float8 AS unmatched,
-           sum(recorded_usd) FILTER (WHERE funding = 'unpaid')::float8 AS unpaid
-    FROM ai_cost_daily_totals WHERE day BETWEEN ${period.from}::date AND ${period.to}::date
-    GROUP BY day, provider
-  `)).rows as Array<{ day: string; provider: "fal" | "openai"; recorded: number; billed: number; unmatched: number; unpaid: number | null }>;
-
-  const bills = (await db.execute(sql`
-    SELECT provider, day::text AS day, scope, billed_usd::float8 AS usd FROM provider_daily_bills
-    WHERE day BETWEEN ${period.from}::date AND ${period.to}::date
-  `)).rows as Array<{ provider: "fal" | "openai"; day: string; scope: string; usd: number }>;
-  const accountBill = new Map<string, number>(); // provider|day
-  const scopeBill = new Map<string, number>(); // day, for OpenAI's named project
+  const days = utcDaysBetween(period.from, period.to);
+  const inPeriod = sql`day BETWEEN ${period.from}::date AND ${period.to}::date`;
+  const rowsOf = async <T>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
   const project = openAiServiceProject();
+  const configured = configuredSources();
+
+  // Every read is independent but the revenue, which needs the Stripe mode.
+  const liveModeP = stripeLiveMode();
+  const [kindsNow, kindsPrev, perDay, bills, initiators, revRows, dayMeta, [{ first } = { first: null }], srcRows, packs] = await Promise.all([
+    kindTotals(period),
+    kindTotals(prev),
+    rowsOf<{ day: string; provider: Provider; recorded: number; billed: number; unmatched: number; unpaid: number | null }>(sql`
+      SELECT day::text AS day, provider,
+             sum(recorded_usd)::float8 AS recorded, sum(billed_usd)::float8 AS billed,
+             sum(unmatched_recorded_usd)::float8 AS unmatched,
+             coalesce(sum(recorded_usd) FILTER (WHERE funding = 'unpaid'), 0)::float8 AS unpaid
+      FROM ai_cost_daily_totals WHERE ${inPeriod} GROUP BY day, provider`),
+    rowsOf<{ provider: Provider; day: string; scope: string; usd: number }>(sql`
+      SELECT provider, day::text AS day, scope, billed_usd::float8 AS usd FROM provider_daily_bills WHERE ${inPeriod}`),
+    rowsOf<{ initiator: string; usd: number }>(sql`
+      SELECT initiator, sum(recorded_usd)::float8 AS usd FROM ai_cost_daily_totals WHERE ${inPeriod} GROUP BY initiator ORDER BY 2 DESC`),
+    liveModeP.then((live) => rowsOf<{ day: string; currency: string; charges: number; gross: number; refunds: number; disputes: number; app_fees: number; account_fees: number }>(sql`
+      SELECT day::text AS day, currency, charges, gross_minor::float8 AS gross, refunds_minor::float8 AS refunds, disputes_minor::float8 AS disputes,
+             app_fees_minor::float8 AS app_fees, account_fees_minor::float8 AS account_fees
+      FROM revenue_daily_totals WHERE livemode = ${live} AND ${inPeriod}`)),
+    rowsOf<{ day: string; final: boolean; coverage: string | null; pictures_delivered: number | null }>(sql`
+      SELECT day::text AS day, finalized_at IS NOT NULL AS final, coverage, pictures_delivered FROM ai_cost_days WHERE ${inPeriod}`),
+    rowsOf<{ first: string | null }>(sql`SELECT min(day)::text AS first FROM ai_cost_days`),
+    rowsOf<{ source: CostSource; last_success_at: Date | null; last_failure_at: Date | null; last_error: string | null }>(sql`
+      SELECT source, last_success_at, last_failure_at, last_error FROM cost_source_reads`),
+    liveModeP.then(packPrices),
+  ]);
+  const liveMode = await liveModeP;
+
+  // One record per provider and day; every total below folds over it.
+  const meta = new Map(dayMeta.map((d) => [d.day, d]));
+  const recordedBy = new Map(perDay.map((r) => [`${r.provider}|${r.day}`, r]));
+  const billBy = new Map<string, number>();
   for (const b of bills) {
-    if (b.scope === "account") accountBill.set(`${b.provider}|${b.day}`, num(b.usd));
-    else if (b.provider === "openai" && project && b.scope === `project:${project}`) scopeBill.set(b.day, num(b.usd));
+    if (b.scope === "account") billBy.set(`${b.provider}|${b.day}|account`, b.usd);
+    else if (b.provider === "openai" && project && b.scope === `project:${project}`) billBy.set(`openai|${b.day}|scope`, b.usd);
+  }
+  const grid = new Map<string, ProviderDay>();
+  for (const provider of PROVIDERS) {
+    for (const day of days) {
+      const r = recordedBy.get(`${provider}|${day}`);
+      const accountBill = billBy.get(`${provider}|${day}|account`);
+      const recorded = r?.recorded ?? 0;
+      grid.set(`${provider}|${day}`, {
+        recorded,
+        matchedBilled: r?.billed ?? 0,
+        unmatched: r?.unmatched ?? 0,
+        unpaid: r?.unpaid ?? 0,
+        accountBill,
+        scopeBill: billBy.get(`${provider}|${day}|scope`),
+        topLine: accountBill ?? recorded,
+      });
+    }
   }
 
-  const providers: ProviderLine[] = (["fal", "openai"] as const).map((provider) => {
-    let recorded = 0, billedMatched = 0, unmatched = 0, account = 0, scope = 0, billedDays = 0, top = 0, scopeDays = 0;
-    for (const day of days) {
-      const r = perDay.find((x) => x.day === day && x.provider === provider);
-      const rec = num(r?.recorded);
-      recorded += rec;
-      billedMatched += num(r?.billed);
-      unmatched += num(r?.unmatched);
-      const bill = accountBill.get(`${provider}|${day}`);
-      if (bill !== undefined) {
-        billedDays++;
-        account += bill;
-        top += bill;
-      } else {
-        top += rec;
-      }
-      const sb = scopeBill.get(day);
-      if (sb !== undefined) {
-        scopeDays++;
-        scope += sb;
-      }
-    }
+  const providers: ProviderLine[] = PROVIDERS.map((provider) => {
+    const cells = days.map((day) => grid.get(`${provider}|${day}`)!);
+    const sum = (f: (c: ProviderDay) => number) => cells.reduce((a, c) => a + f(c), 0);
+    const billed = cells.filter((c) => c.accountBill !== undefined);
+    const scoped = cells.filter((c) => c.scopeBill !== undefined);
+    const recorded = sum((c) => c.recorded);
+    const unmatched = sum((c) => c.unmatched);
     const isFal = provider === "fal";
     return {
       provider,
       recordedUsd: recorded,
       matchedRecordedUsd: isFal ? recorded - unmatched : null,
-      matchedBilledUsd: isFal ? billedMatched : null,
+      matchedBilledUsd: isFal ? sum((c) => c.matchedBilled) : null,
       unmatchedRecordedUsd: isFal ? unmatched : recorded,
-      accountBilledUsd: billedDays > 0 ? account : null,
-      scopeBilledUsd: !isFal && scopeDays > 0 ? scope : null,
+      accountBilledUsd: billed.length ? billed.reduce((a, c) => a + c.accountBill!, 0) : null,
+      scopeBilledUsd: !isFal && scoped.length ? scoped.reduce((a, c) => a + c.scopeBill!, 0) : null,
       scopeLabel: !isFal && project ? `project ${project}` : null,
-      outsideServiceUsd: isFal && billedDays > 0 ? account - billedMatchedOnBilledDays(perDay, accountBill, days) : null,
-      billedDays,
+      // The account's bill less the part matched to this service, over the same days.
+      outsideServiceUsd: isFal && billed.length ? billed.reduce((a, c) => a + c.accountBill! - c.matchedBilled, 0) : null,
+      billedDays: billed.length,
       days: days.length,
-      topLineUsd: top,
+      topLineUsd: sum((c) => c.topLine),
     };
   });
 
-  const initiators = ((await db.execute(sql`
-    SELECT initiator, sum(recorded_usd)::float8 AS usd FROM ai_cost_daily_totals
-    WHERE day BETWEEN ${period.from}::date AND ${period.to}::date GROUP BY initiator ORDER BY 2 DESC
-  `)).rows as Array<{ initiator: string; usd: number }>).map((r) => ({ initiator: r.initiator, recordedUsd: num(r.usd) }));
-
-  const revRows = (await db.execute(sql`
-    SELECT day::text AS day, currency, charges, gross_minor, refunds_minor, disputes_minor, app_fees_minor, account_fees_minor
-    FROM revenue_daily_totals WHERE livemode = ${liveMode} AND day BETWEEN ${period.from}::date AND ${period.to}::date
-  `)).rows as Array<Record<string, unknown>>;
+  const net = (r: { gross: number; refunds: number; disputes: number }) => r.gross - r.refunds - r.disputes;
   const revenueBy = new Map<string, RevenueLine>();
+  const usdByDay = new Map<string, { net: number; fees: number }>();
   for (const r of revRows) {
-    const c = String(r.currency);
-    const line = revenueBy.get(c) ?? { currency: c, charges: 0, grossMinor: 0, refundsMinor: 0, disputesMinor: 0, netMinor: 0, appFeesMinor: 0, accountFeesMinor: 0 };
-    line.charges += num(r.charges);
-    line.grossMinor += num(r.gross_minor);
-    line.refundsMinor += num(r.refunds_minor);
-    line.disputesMinor += num(r.disputes_minor);
-    line.appFeesMinor += num(r.app_fees_minor);
-    line.accountFeesMinor += num(r.account_fees_minor);
-    line.netMinor = line.grossMinor - line.refundsMinor - line.disputesMinor;
-    revenueBy.set(c, line);
+    let line = revenueBy.get(r.currency);
+    if (!line) revenueBy.set(r.currency, (line = { currency: r.currency, charges: 0, grossMinor: 0, refundsMinor: 0, disputesMinor: 0, netMinor: 0, appFeesMinor: 0, accountFeesMinor: 0 }));
+    line.charges += r.charges;
+    line.grossMinor += r.gross;
+    line.refundsMinor += r.refunds;
+    line.disputesMinor += r.disputes;
+    line.netMinor += net(r);
+    line.appFeesMinor += r.app_fees;
+    line.accountFeesMinor += r.account_fees;
+    if (r.currency === "usd") usdByDay.set(r.day, { net: net(r), fees: r.app_fees });
   }
   const revenue = [...revenueBy.values()].sort((a, b) => (a.currency === "usd" ? -1 : b.currency === "usd" ? 1 : a.currency.localeCompare(b.currency)));
 
-  const dayMeta = (await db.execute(sql`
-    SELECT day::text AS day, finalized_at IS NOT NULL AS final, coverage, pictures_delivered FROM ai_cost_days
-    WHERE day BETWEEN ${period.from}::date AND ${period.to}::date
-  `)).rows as Array<{ day: string; final: boolean; coverage: string | null; pictures_delivered: number | null }>;
+  // Pictures delivered: a final day's frozen count; an open day's live count, never below what was frozen.
+  const live = await deliveredOnOpenDays(days.filter((d) => !meta.get(d)?.final));
+  const pictures = days.reduce((a, d) => a + (meta.get(d)?.final ? meta.get(d)!.pictures_delivered ?? 0 : Math.max(live.get(d) ?? 0, meta.get(d)?.pictures_delivered ?? 0)), 0);
+  const memberPictureUsd = MEMBER_PICTURE_KINDS.reduce((a, k) => a + (kindsNow.get(k) ?? 0), 0);
 
-  // Pictures delivered: the frozen count for a final day, the live count for an open one.
-  const deliveredLive = (await db.execute(sql`
-    SELECT (member_delivered_at AT TIME ZONE 'UTC')::date::text AS day, count(*)::int AS n FROM image_prompt_attempts
-    WHERE member_delivered_at >= ${`${period.from}T00:00:00Z`}::timestamptz AND member_delivered_at < (${period.to}::date + 1)::timestamp AT TIME ZONE 'UTC'
-    GROUP BY 1
-  `)).rows as Array<{ day: string; n: number }>;
-  const liveCount = new Map(deliveredLive.map((r) => [r.day, num(r.n)]));
-  let pictures = 0;
-  for (const day of days) {
-    const meta = dayMeta.find((d) => d.day === day);
-    pictures += meta?.final ? num(meta.pictures_delivered) : Math.max(liveCount.get(day) ?? 0, num(meta?.pictures_delivered));
-  }
-  const memberPictureUsd = (kindsNow.get("member_picture") ?? 0) + (kindsNow.get("photo_check") ?? 0);
-
-  const [{ first } = { first: null }] = (await db.execute(sql`SELECT min(day)::text AS first FROM ai_cost_days`)).rows as Array<{ first: string | null }>;
-
-  const revenueByDay = new Map<string, { net: number; fees: number }>();
-  for (const r of revRows) {
-    if (String(r.currency) !== "usd") continue;
-    const d = String(r.day);
-    const cur = revenueByDay.get(d) ?? { net: 0, fees: 0 };
-    cur.net += num(r.gross_minor) - num(r.refunds_minor) - num(r.disputes_minor);
-    cur.fees += num(r.app_fees_minor);
-    revenueByDay.set(d, cur);
-  }
-  const todayStr = utcDay(now);
-  const dayLines: DayLine[] = days.map((day): DayLine => {
-    const meta = dayMeta.find((d) => d.day === day);
-    let recorded = 0, top = 0;
-    for (const provider of ["fal", "openai"] as const) {
-      const rec = num(perDay.find((x) => x.day === day && x.provider === provider)?.recorded);
-      recorded += rec;
-      top += accountBill.get(`${provider}|${day}`) ?? rec;
-    }
-    const rv = revenueByDay.get(day);
+  const today = utcDay(now);
+  const dayLines: DayLine[] = days.filter((d) => d <= today).map((day): DayLine => {
+    const m = meta.get(day);
+    const cells = PROVIDERS.map((p) => grid.get(`${p}|${day}`)!);
     return {
       day,
-      aiRecordedUsd: recorded,
-      aiTopLineUsd: top,
-      revenueNetMinor: rv?.net ?? 0,
-      feesMinor: rv?.fees ?? 0,
-      coverage: meta?.final ? (meta.coverage === "covered" ? "covered" : "unknown") : "open",
-      final: !!meta?.final,
+      aiRecordedUsd: cells.reduce((a, c) => a + c.recorded, 0),
+      aiTopLineUsd: cells.reduce((a, c) => a + c.topLine, 0),
+      revenueNetMinor: usdByDay.get(day)?.net ?? 0,
+      feesMinor: usdByDay.get(day)?.fees ?? 0,
+      coverage: m?.final ? (m.coverage === "covered" ? "covered" : "unknown") : "open",
+      final: !!m?.final,
     };
-  }).filter((d) => d.day <= todayStr);
+  });
 
   const topLine = providers.reduce((a, p) => a + p.topLineUsd, 0);
   const recordedAll = providers.reduce((a, p) => a + p.recordedUsd, 0);
-  const unpaid = perDay.reduce((a, r) => a + num(r.unpaid), 0);
-  const usd = revenue.find((r) => r.currency === "usd");
+  const unpaid = [...grid.values()].reduce((a, c) => a + c.unpaid, 0);
+  const usd = revenueBy.get("usd");
 
-  const configured = configuredSources();
-  const srcRows = (await db.execute(sql`SELECT source, last_success_at, last_failure_at, last_error FROM cost_source_reads`)).rows as Array<{ source: CostSource; last_success_at: Date | null; last_failure_at: Date | null; last_error: string | null }>;
   const sources: SourceLine[] = COST_SOURCES.map((source) => {
     const r = srcRows.find((x) => x.source === source);
-    const success = r?.last_success_at ? new Date(r.last_success_at) : null;
-    const failure = r?.last_failure_at ? new Date(r.last_failure_at) : null;
-    const state: SourceLine["state"] = !configured[source] ? "not_set_up" : !r || (!success && !failure) ? "not_read_yet" : failure && (!success || failure > success) ? "failing" : "read";
+    const success = r?.last_success_at ?? null;
+    const failure = r?.last_failure_at ?? null;
+    const state: SourceLine["state"] = !configured[source] ? "not_set_up" : !success && !failure ? "not_read_yet" : failure && (!success || failure > success) ? "failing" : "read";
     return { source, state, lastSuccessAt: success?.toISOString() ?? null, lastFailureAt: failure?.toISOString() ?? null, lastError: state === "failing" ? r?.last_error ?? null : null };
   });
 
@@ -387,32 +393,18 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
       paidUsd: recordedAll - unpaid,
       providers,
       kinds: orderKinds(kindsNow, kindsPrev),
-      initiators,
+      initiators: initiators.map((r) => ({ initiator: r.initiator, recordedUsd: r.usd })),
     },
     revenue,
     unit: {
       memberPictureUsd,
       picturesDelivered: pictures,
       costPerPictureUsd: pictures > 0 ? memberPictureUsd / pictures : null,
-      packs: await packPrices(liveMode),
+      packs,
     },
     netUsd: revenue.length > 0 && !usd ? null : ((usd?.netMinor ?? 0) - (usd?.appFeesMinor ?? 0)) / 100 - topLine,
     days: dayLines,
     sources,
     unknownDays: dayLines.filter((d) => d.coverage === "unknown").length,
   };
-}
-
-/** The bills matched to recorded submissions, over the days whose account bill was read, so the remainder compares like with like. */
-function billedMatchedOnBilledDays(
-  perDay: Array<{ day: string; provider: string; billed: number }>,
-  accountBill: Map<string, number>,
-  days: string[],
-): number {
-  let sum = 0;
-  for (const day of days) {
-    if (!accountBill.has(`fal|${day}`)) continue;
-    sum += num(perDay.find((x) => x.day === day && x.provider === "fal")?.billed);
-  }
-  return sum;
 }

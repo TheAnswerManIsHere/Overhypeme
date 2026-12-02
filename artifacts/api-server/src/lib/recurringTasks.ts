@@ -197,15 +197,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "cost_bill_reads",
-    label: "What fal and OpenAI billed (per submission and per day)",
-    site: "index.ts",
-    cadenceMs: () => HOUR,
-    firstRunMs: 5 * MINUTE,
-    graceMs: 30 * MINUTE,
-  },
-  {
-    id: "cost_revenue_read",
-    label: "Stripe takings and fees per day",
+    label: "What fal and OpenAI billed, and Stripe takings and fees",
     site: "index.ts",
     cadenceMs: () => HOUR,
     firstRunMs: 5 * MINUTE,

@@ -47,7 +47,8 @@ import {
   readFalDailyBills,
   readOpenAiDailyBills,
   trailingDays,
-  isDatabaseError,
+  readSource,
+  ProviderReadError,
 } from "../lib/costLedger/bills.js";
 import { foldTransactions, readRevenue, categoryOf } from "../lib/costLedger/revenue.js";
 import { buildCostsReport, orderKinds, parsePeriod, previousPeriod } from "../lib/costLedger/report.js";
@@ -161,6 +162,7 @@ describe("each provider's daily bill", () => {
 
   it("refuses a fal event it cannot date, and notes the source as failing", async () => {
     await assert.rejects(readFalDailyBills({ now: at(D(10)), fetchEvents: async () => [{ request_id: "a", cost_total: 0.1 }] }), /timestamp/);
+    assert.equal(await readSource("fal_account", at(D(10)), () => readFalDailyBills({ now: at(D(10)), fetchEvents: async () => [{ request_id: "a", cost_total: 0.1 }] })), false);
     const [src] = await db.select().from(costSourceReadsTable).where(eq(costSourceReadsTable.source, "fal_account"));
     assert.ok(src?.lastFailureAt && !src.lastSuccessAt);
   });
@@ -197,10 +199,13 @@ describe("each provider's daily bill", () => {
     }
   });
 
-  it("tells our database's failure from a provider's", () => {
-    assert.equal(isDatabaseError(Object.assign(new Error("x"), { code: "57P01" })), true);
-    assert.equal(isDatabaseError(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } })), false);
-    assert.equal(isDatabaseError(new Error("OpenAI's costs answered HTTP 500")), false);
+  it("swallows and notes only a provider's failure; our database's failure propagates", async () => {
+    const now = at(D(13));
+    assert.equal(await readSource("openai_account", now, async () => { throw new ProviderReadError("HTTP 500"); }), false);
+    const [src] = await db.select().from(costSourceReadsTable).where(eq(costSourceReadsTable.source, "openai_account"));
+    assert.equal(src!.lastError, "HTTP 500");
+    await assert.rejects(readSource("openai_account", now, async () => { throw Object.assign(new Error("terminating connection"), { code: "57P01" }); }), /terminating/);
+    assert.equal(await readSource("openai_account", new Date(now.getTime() + 1000), async () => undefined), true);
   });
 });
 
@@ -278,7 +283,8 @@ describe("revenue and Stripe's fees", () => {
     const live = await db.select().from(revenueDailyTotalsTable).where(and(eq(revenueDailyTotalsTable.day, D(24)), eq(revenueDailyTotalsTable.livemode, true)));
     const test = await db.select().from(revenueDailyTotalsTable).where(and(eq(revenueDailyTotalsTable.day, D(24)), eq(revenueDailyTotalsTable.livemode, false)));
     assert.deepEqual([live.length, live[0]!.grossMinor, test[0]!.grossMinor], [1, 999, 100]);
-    await readRevenue({ now: new Date(now.getTime() + 60_000), client: async () => { throw new Error("Stripe is down"); } });
+    assert.equal(await readSource("stripe", now, () => readRevenue({ now, client: client([charge], true) })), true);
+    assert.equal(await readSource("stripe", new Date(now.getTime() + 60_000), () => readRevenue({ now, client: async () => { throw new Error("Stripe is down"); } })), false);
     const after = await db.select().from(revenueDailyTotalsTable).where(and(eq(revenueDailyTotalsTable.day, D(24)), eq(revenueDailyTotalsTable.livemode, true)));
     assert.equal(after[0]!.grossMinor, 999);
     const [src] = await db.select().from(costSourceReadsTable).where(eq(costSourceReadsTable.source, "stripe"));

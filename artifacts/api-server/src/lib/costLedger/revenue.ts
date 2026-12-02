@@ -25,6 +25,10 @@
  *   converted.
  * - **Test or live**, as the server's Stripe mode is when read; the page
  *   labels test-mode figures.
+ *
+ * Ownership is memoised for one run only and looked up one charge at a time:
+ * pre-launch volume is a handful of payments a day, and a charge's metadata is
+ * cheap to re-read hourly. Revisit with a cross-run cache if volume grows.
  */
 import type Stripe from "stripe";
 import { and, eq, inArray } from "drizzle-orm";
@@ -32,8 +36,7 @@ import { db } from "@workspace/db";
 import { revenueDailyTotalsTable } from "@workspace/db/schema";
 import { isThisAppsStripeObject } from "../excludedClassesInventory";
 import type { StripeApi } from "../stripeApi";
-import { logger } from "../logger";
-import { noteSourceRead, trailingDays, isDatabaseError } from "./bills";
+import { fromProvider, trailingDays } from "./bills";
 import { utcDay } from "./record";
 
 /** How far back each run re-reads, so a month on the page is whole from the first run. */
@@ -101,18 +104,22 @@ function appOwnership(stripe: StripeApi) {
   };
 }
 
-/** Fold balance transactions into daily rows for `livemode`. Exported for tests. */
-export async function foldTransactions(stripe: StripeApi, txns: Stripe.BalanceTransaction[], livemode: boolean): Promise<Row[]> {
+/**
+ * Fold balance transactions into daily rows for `livemode` as they stream in,
+ * so only the day totals are held. Exported for tests.
+ */
+export async function foldTransactions(stripe: StripeApi, txns: AsyncIterable<Stripe.BalanceTransaction> | Iterable<Stripe.BalanceTransaction>, livemode: boolean): Promise<Row[]> {
   const isOurs = appOwnership(stripe);
   const rows = new Map<string, Row>();
   const row = (day: string, currency: string): Row => {
     const key = `${day}|${currency}`;
-    if (!rows.has(key)) {
-      rows.set(key, { day, livemode, currency, charges: 0, grossMinor: 0, refundsMinor: 0, disputesMinor: 0, appFeesMinor: 0, accountFeesMinor: 0 });
-    }
-    return rows.get(key)!;
+    let r = rows.get(key);
+    if (!r) rows.set(key, (r = { day, livemode, currency, charges: 0, grossMinor: 0, refundsMinor: 0, disputesMinor: 0, appFeesMinor: 0, accountFeesMinor: 0 }));
+    return r;
   };
-  for (const bt of txns) {
+  let seen = 0;
+  for await (const bt of txns) {
+    if (++seen > MAX_TRANSACTIONS) throw new Error(`more than ${MAX_TRANSACTIONS} Stripe transactions in ${REVENUE_WINDOW_DAYS} days`);
     const category = categoryOf(bt);
     if (!category) continue;
     const r = row(utcDay(new Date(bt.created * 1000)), bt.currency.toLowerCase().slice(0, 3));
@@ -145,34 +152,21 @@ const defaultClient: RevenueClient = async () => (await import("../stripeClient"
 
 /**
  * One run: read the window's balance transactions and replace its days'
- * totals for this mode. A Stripe failure is noted against the source, not
- * thrown (the two-day unread alert tells David); a database failure throws.
+ * totals for this mode. Stripe's failure is a `ProviderReadError` (noted by
+ * `readSource`); our database's propagates. A failed read changes no day.
  */
 export async function readRevenue(opts: { client?: RevenueClient; now?: Date } = {}): Promise<number> {
   const now = opts.now ?? new Date();
   const days = trailingDays(now, REVENUE_WINDOW_DAYS);
-  let rows: Row[];
-  let livemode: boolean;
-  try {
+  const gte = Math.floor(Date.parse(`${days[0]}T00:00:00.000Z`) / 1000);
+  const { rows, livemode } = await fromProvider(async () => {
     const { client, liveMode } = await (opts.client ?? defaultClient)();
-    livemode = liveMode;
-    const txns: Stripe.BalanceTransaction[] = [];
-    const gte = Math.floor(Date.parse(`${days[0]}T00:00:00.000Z`) / 1000);
-    for await (const bt of client.balanceTransactions.list({ created: { gte }, limit: 100, expand: ["data.source"] })) {
-      txns.push(bt);
-      if (txns.length >= MAX_TRANSACTIONS) throw new Error(`more than ${MAX_TRANSACTIONS} Stripe transactions in ${REVENUE_WINDOW_DAYS} days`);
-    }
-    rows = await foldTransactions(client, txns, liveMode);
-  } catch (err) {
-    if (isDatabaseError(err)) throw err;
-    logger.warn({ err: (err as Error).message }, "[costLedger] Stripe's takings could not be read this run");
-    await noteSourceRead("stripe", false, (err as Error).message, now);
-    return 0;
-  }
+    const txns = client.balanceTransactions.list({ created: { gte }, limit: 100, expand: ["data.source"] });
+    return { rows: await foldTransactions(client, txns, liveMode), livemode: liveMode };
+  });
   await db.transaction(async (tx) => {
     await tx.delete(revenueDailyTotalsTable).where(and(eq(revenueDailyTotalsTable.livemode, livemode), inArray(revenueDailyTotalsTable.day, days)));
     if (rows.length) await tx.insert(revenueDailyTotalsTable).values(rows.map((r) => ({ ...r, readAt: now })));
   });
-  await noteSourceRead("stripe", true, null, now);
   return rows.length;
 }

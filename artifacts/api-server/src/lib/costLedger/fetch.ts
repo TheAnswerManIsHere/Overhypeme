@@ -155,7 +155,7 @@ function falRequestId(answer: unknown): string | null {
  * midnight UTC lands on the day it was sent, the day its bill names (launch
  * Phase 11, increment 2; PR #1436 finding 4765156091).
  */
-function recordLater(req: PaidRequest, outcome: AiCostOutcome, readAnswer: () => unknown, at: Date = new Date()): void {
+function recordLater(req: PaidRequest, outcome: AiCostOutcome, readAnswer: () => unknown, at: Date): void {
   const ctx = currentCostContext();
   track((async () => {
     let answer: unknown = null;
@@ -215,5 +215,5 @@ export const ledgeredFetch = ((input: Parameters<Fetch>[0], init?: RequestInit) 
  * the record exactly as production does.
  */
 export function recordDoubleSubmission(req: PaidRequest, outcome: "answered" | "failed", response?: unknown): void {
-  recordLater(req, outcome, () => response ?? null);
+  recordLater(req, outcome, () => response ?? null, new Date());
 }
