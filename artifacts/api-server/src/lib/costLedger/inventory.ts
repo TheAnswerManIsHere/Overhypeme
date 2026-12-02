@@ -88,8 +88,14 @@ export const VENDORS: readonly Vendor[] = [
     id: "arachnid", name: "Project Arachnid (Shield)", billsFor: "Known child-abuse image matching on uploads", category: "running_fixed", source: "entered", shared: false,
     credentials: ["ARACHNID_SHIELD_*"], packages: [],
   },
+  // The two agent subscriptions are separate vendors, each with its own share (David, UAT of PR #1463, 2026-12-02).
+  // The fleet's paid AI runs are not here: they are billed on the fal and OpenAI accounts, and divided there by allocation.
   {
-    id: "agent_tools", name: "Agent tools (Claude, ChatGPT and Codex) and the fleet's paid AI runs", billsFor: "Building the platform", category: "building",
+    id: "claude", name: "Claude", billsFor: "The Claude subscription that builds the platform", category: "building",
+    source: "entered", shared: true, credentials: [], packages: [],
+  },
+  {
+    id: "chatgpt", name: "ChatGPT (with Codex)", billsFor: "The ChatGPT subscription, which includes Codex, that builds and reviews the platform", category: "building",
     source: "entered", shared: true, credentials: [], packages: [],
   },
   { id: "github", name: "GitHub", billsFor: "The repository and its CI", category: "building", source: "entered", shared: true, credentials: [], packages: [] },
