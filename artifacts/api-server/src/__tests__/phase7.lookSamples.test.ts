@@ -1,0 +1,165 @@
+/**
+ * Launch Phase 7, increment 6 (Issue #1438; plan PLAN_PHASE7_IMAGE_OFFERING.md
+ * §6): one site-wide sample per look. An admin makes an engine-evaluation
+ * picture its look's sample; it is copied to a new public object and the
+ * look's preview_image_path points at it. A picture of another look, one not
+ * drawn on the styled engine members get, or one not ready is refused, and
+ * nothing changes.
+ */
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { db } from "@workspace/db";
+import {
+  adminActionsTable,
+  comparisonCellsTable,
+  comparisonPanelsTable,
+  comparisonSetsTable,
+  factsTable,
+  lookStylesTable,
+  usersTable,
+} from "@workspace/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
+import adminComparisonRouter from "../routes/adminComparison.js";
+import { buildTestApp } from "./helpers/buildTestApp.js";
+import { VALID_ENRICHMENT } from "./helpers/validEnrichment.js";
+import { blindToken } from "../lib/comparison/blindToken.js";
+import { __setLookSampleStorageForTest } from "../lib/lookSamples.js";
+
+const P = `t-ls-${randomUUID().slice(0, 6)}`;
+const LOOK = `${P}-anime`;
+const OTHER_LOOK = `${P}-caricature`;
+let adminId = "";
+let memberId = "";
+let factId = 0;
+
+const written: Array<{ subPath: string; bytes: Buffer; contentType: string }> = [];
+before(async () => {
+  __setLookSampleStorageForTest({
+    async read(objectPath) { return { bytes: Buffer.from(`bytes of ${objectPath}`), contentType: "image/png" }; },
+    async writePublic(subPath, bytes, contentType) { written.push({ subPath, bytes, contentType }); return `/objects/${subPath}`; },
+  });
+  adminId = `${P}-admin`;
+  memberId = `${P}-member`;
+  await db.insert(usersTable).values([
+    { id: adminId, email: `${adminId}@test.local`, membershipTier: "legendary", isAdmin: true },
+    { id: memberId, email: `${memberId}@test.local` },
+  ]);
+  await db.insert(lookStylesTable).values([
+    { id: LOOK, label: "Test anime", promptSuffix: "s", promptSuffixReference: "s", sortOrder: 9001 },
+    { id: OTHER_LOOK, label: "Test caricature", promptSuffix: "s", promptSuffixReference: "s", sortOrder: 9002 },
+  ]);
+  const [fact] = await db.insert(factsTable).values({ text: `${P} {NAME} lifts a mountain`, isActive: false, enrichment: VALID_ENRICHMENT as never }).returning({ id: factsTable.id });
+  factId = fact!.id;
+});
+
+after(async () => {
+  __setLookSampleStorageForTest(null);
+  await db.delete(comparisonSetsTable).where(eq(comparisonSetsTable.label, P));
+  await db.delete(adminActionsTable).where(eq(adminActionsTable.factId, factId));
+  await db.delete(factsTable).where(eq(factsTable.id, factId));
+  await db.delete(lookStylesTable).where(inArray(lookStylesTable.id, [LOOK, OTHER_LOOK]));
+  await db.delete(usersTable).where(inArray(usersTable.id, [adminId, memberId]));
+});
+
+beforeEach(async () => {
+  written.length = 0;
+  await db.update(lookStylesTable).set({ previewImagePath: null, isActive: true }).where(inArray(lookStylesTable.id, [LOOK, OTHER_LOOK]));
+});
+
+/** A prepared styled panel with one rendered cell per engine; returns each cell's blind token. */
+async function styledPanel(lookStyleId: string, engines: Array<{ engineId: string; rendered: boolean }>): Promise<{ panelId: number; tokens: Record<string, string> }> {
+  const [set] = await db.insert(comparisonSetsTable).values({
+    label: P, round: 1, factIds: [factId], scenarioKeys: ["i2i_male_default"], lookStyleIds: [lookStyleId], engineFamilies: ["nano-banana", "gpt-image"],
+  }).returning();
+  const [panel] = await db.insert(comparisonPanelsTable).values({
+    setId: set!.id, factId, scenarioKey: "i2i_male_default", lookStyleId, imageMode: "i2i", shuffleSeed: 7, state: "prepared",
+  }).returning();
+  const tokens: Record<string, string> = {};
+  for (const e of engines) {
+    const [cell] = await db.insert(comparisonCellsTable).values({
+      panelId: panel!.id, engineId: e.engineId,
+      ...(e.rendered ? { state: "rendered", imageObjectPath: `/objects/comparison/panel-${panel!.id}/${e.engineId}.png` } : {}),
+    }).returning();
+    tokens[e.engineId] = blindToken(panel!, cell!.id);
+  }
+  return { panelId: panel!.id, tokens };
+}
+
+const admin = () => buildTestApp({ kind: "authenticated", userId: adminId }, adminComparisonRouter);
+const path = (panelId: number) => `/api/admin/comparison/panels/${panelId}/look-sample`;
+const previewOf = async (id: string) => (await db.select({ p: lookStylesTable.previewImagePath }).from(lookStylesTable).where(eq(lookStylesTable.id, id)))[0]?.p ?? null;
+
+describe("a look's sample comes from an evaluation picture drawn in that look on the styled engine", () => {
+  it("sets the look's sample to a new public copy of the picture, and records who did it", async () => {
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }, { engineId: "gpt-image-2-6-edit", rendered: true }]);
+    const res = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.lookStyleId, LOOK);
+    assert.match(res.body.previewImagePath, new RegExp(`^/objects/look-samples/${LOOK}-[0-9a-f-]{36}\\.png$`));
+    assert.equal(await previewOf(LOOK), res.body.previewImagePath);
+    assert.equal(written.length, 1);
+    assert.equal(written[0]!.bytes.toString(), `bytes of /objects/comparison/panel-${panelId}/nano-banana-2-1-edit.png`, "the chosen picture's own bytes are copied");
+    const [action] = await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.factId, factId), eq(adminActionsTable.action, "look_sample_set")));
+    assert.equal(action?.actorId, adminId);
+    assert.equal((action?.detail as Record<string, unknown>)["lookStyleId"], LOOK);
+  });
+
+  it("a later choice replaces the sample with a new object", async () => {
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    const first = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    const second = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    assert.equal(second.status, 200);
+    assert.notEqual(second.body.previewImagePath, first.body.previewImagePath);
+    assert.equal(await previewOf(LOOK), second.body.previewImagePath);
+  });
+
+  it("refuses a picture drawn on the photoreal engine, and changes nothing", async () => {
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }, { engineId: "gpt-image-2-6-edit", rendered: true }]);
+    const res = await request(admin()).post(path(panelId)).send({ token: tokens["gpt-image-2-6-edit"] });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error, "look_sample_refused");
+    assert.match(res.body.refusal, /Nano Banana 2\.1/);
+    assert.equal(await previewOf(LOOK), null);
+    assert.equal(written.length, 0);
+  });
+
+  it("refuses a picture that is not ready", async () => {
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: false }]);
+    const res = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    assert.equal(res.status, 409);
+    assert.match(res.body.refusal, /not ready/);
+    assert.equal(await previewOf(LOOK), null);
+  });
+
+  it("refuses a look no longer offered", async () => {
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    await db.update(lookStylesTable).set({ isActive: false }).where(eq(lookStylesTable.id, LOOK));
+    const res = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    assert.equal(res.status, 409);
+    assert.equal(await previewOf(LOOK), null);
+  });
+
+  it("a panel with no look, or a token from another panel, sets nothing", async () => {
+    const none = await styledPanel("none", [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    const res = await request(admin()).post(path(none.panelId)).send({ token: none.tokens["nano-banana-2-1-edit"] });
+    assert.equal(res.status, 409);
+    const other = await styledPanel(OTHER_LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    const mine = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    const cross = await request(admin()).post(path(mine.panelId)).send({ token: other.tokens["nano-banana-2-1-edit"] });
+    assert.equal(cross.status, 409);
+    assert.equal(await previewOf(LOOK), null);
+    assert.equal(await previewOf(OTHER_LOOK), null);
+  });
+
+  it("is admin-only and validates its body", async () => {
+    const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }]);
+    const member = buildTestApp({ kind: "authenticated", userId: memberId }, adminComparisonRouter);
+    const refused = await request(member).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
+    assert.ok(refused.status === 401 || refused.status === 403, `member got ${refused.status}`);
+    assert.equal((await request(admin()).post(path(panelId)).send({ token: "nope" })).status, 400);
+    assert.equal((await request(admin()).post(path(999999999)).send({ token: tokens["nano-banana-2-1-edit"] })).status, 404);
+    assert.equal(await previewOf(LOOK), null);
+  });
+});

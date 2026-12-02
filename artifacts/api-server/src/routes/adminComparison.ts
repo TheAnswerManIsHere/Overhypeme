@@ -55,6 +55,8 @@ import { eq } from "drizzle-orm";
 import { blindImagePath, ComparisonPickRefused, editionOfSets, getBlindSet, getComparisonResults, getJudgedResults, recordJudgement, recordPick } from "../lib/comparison/judging";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
+import { LookSampleRefused, setLookSample } from "../lib/lookSamples";
+import { z } from "zod";
 
 type BlindImageStorage = Pick<ObjectStorageService, "getObjectEntityFile" | "downloadObject">;
 const liveBlindImageStorage = new ObjectStorageService();
@@ -295,6 +297,27 @@ router.post("/admin/comparison/panels/:id/pick", requireAdmin, async (req: Authe
     res.json({ pick: await recordPick(id, parsed.data, req.user.id) });
   } catch (err) {
     if (err instanceof ComparisonPickRefused) { res.status(409).json({ error: "pick_refused", refusal: err.message }); return; }
+    throw err;
+  }
+});
+
+// POST /admin/comparison/panels/:id/look-sample — make one of a styled
+// panel's pictures its look's site-wide sample (launch Phase 7, increment 6):
+// the picture "Stylize it" shows under that look. lib/lookSamples.ts refuses a
+// picture of another look or from an engine members' styled pictures do not use.
+const lookSampleBody = z.object({ token: z.string().regex(/^[0-9a-f]{16}$/) }).strict();
+router.post("/admin/comparison/panels/:id/look-sample", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const id = idParam(req);
+  if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
+  const parsed = lookSampleBody.safeParse(req.body ?? {});
+  if (!parsed.success) { res.status(400).json({ error: "Invalid body", details: parsed.error.flatten() }); return; }
+  const [panel] = await db.select({ lookStyleId: comparisonPanelsTable.lookStyleId }).from(comparisonPanelsTable).where(eq(comparisonPanelsTable.id, id));
+  if (!panel) { res.status(404).json({ error: "panel_not_found" }); return; }
+  try {
+    const out = await setLookSample({ lookStyleId: panel.lookStyleId, panelId: id, token: parsed.data.token, adminUserId: req.user.id });
+    res.json({ lookStyleId: panel.lookStyleId, ...out });
+  } catch (err) {
+    if (err instanceof LookSampleRefused) { res.status(409).json({ error: "look_sample_refused", refusal: err.message }); return; }
     throw err;
   }
 });
