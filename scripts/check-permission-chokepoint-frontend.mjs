@@ -102,6 +102,14 @@ const ALLOWLIST = [
     reason: "Billing-panel membership status display, not a feature gate.",
   },
   {
+    file: "artifacts/overhype-me/src/components/pricing/useAccountSummary.ts",
+    pattern: /const isLegendary = user\?\.membershipTier === "legendary";/,
+    reason:
+      "Pricing-page account strip (#1447): names the account's membership and " +
+      "offers Manage membership instead of Join, the same display the billing " +
+      "panel makes. No feature is gated; the checkout routes decide on the server.",
+  },
+  {
     file: "artifacts/overhype-me/src/pages/admin/users.tsx",
     pattern: /tier === "legendary"/,
     reason: "Admin user-list tier badge/label rendering, not a feature gate.",
