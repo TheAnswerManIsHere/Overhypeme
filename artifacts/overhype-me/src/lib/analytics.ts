@@ -26,7 +26,7 @@ export type FunnelEvent =
   | "upgrade";
 
 export const SIGN_UP_METHODS = ["password", "google", "apple"] as const;
-export const SHARE_PLATFORMS = ["twitter", "web_share", "copy_link", "email"] as const;
+export const SHARE_PLATFORMS = ["copy_link", "web_share", "twitter", "facebook", "whatsapp", "telegram", "linkedin", "email"] as const;
 export type SignUpMethod = (typeof SIGN_UP_METHODS)[number];
 export type SharePlatform = (typeof SHARE_PLATFORMS)[number];
 

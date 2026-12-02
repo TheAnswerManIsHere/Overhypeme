@@ -1373,6 +1373,13 @@
       "when": 1792800000000,
       "tag": "0195_fact_of_the_day_sends",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1792900000000,
+      "tag": "0196_share_intents_three_kinds",
+      "breakpoints": true
     }
   ]
 }

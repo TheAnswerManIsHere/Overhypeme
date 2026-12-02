@@ -8,6 +8,8 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
+import { memeForRequest } from "../lib/memeVisibility";
+import { overhypeForRequest } from "../lib/overhypes";
 
 const router: IRouter = Router();
 
@@ -17,11 +19,13 @@ const RECIPIENT_LIMIT_PER_WINDOW = 3;
 const ORIGIN_LIMIT_PER_WINDOW = 10;
 const MIN_REQUEST_AGE_MS = 1200;
 const RECENT_FINGERPRINT_WINDOW_MS = 10 * 60 * 1000;
-// The pages a share invite may point at: the home page and a fact page. The
+// The pages a share invite may point at: the home page, a fact page, a meme
+// (`/m/<slug>`) and an Overhype (`/o/<slug>`; launch Phase 6, increment 2). The
 // link the email carries is rebuilt on our own address from these, never sent
 // as the client wrote it (#374): the old allowlist named a placeholder host and
 // a /share/ path no page has, so every real invite was refused.
 const SHARE_PATH = /^\/(?:facts\/[1-9][0-9]{0,9})?$/;
+const ITEM_PATH = /^\/(m|o)\/([A-Za-z0-9]{1,16})$/;
 const SHARE_PRONOUNS_MAX = 120;
 
 type Bucket = { count: number; resetAt: number };
@@ -52,15 +56,18 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
+/** What an invite links to: a page personalised for the recipient, or a meme or an Overhype, which is the same for everyone. */
+export type ShareTarget =
+  | { kind: "page"; path: string; pronouns: string | null }
+  | { kind: "meme" | "overhype"; path: string; slug: string };
+
 /**
- * The link an invite email carries, rebuilt on the site's own address
- * (`getSiteBaseUrl`) from the page the client named, or null when that page is
- * not one a share may point at. Only the path and the two personalisation
- * fields survive: the client's host, port, other query parameters and fragment
- * are dropped, so the email can never carry someone else's link (#374). The
- * name is the validated recipient name, not whatever the URL held.
+ * The page the client's link names, or null when it is not one a share may
+ * point at. Only the path (and, for a page, the pronouns) is kept: the
+ * client's host, port, other query parameters and fragment are dropped, so the
+ * email can never carry someone else's link (#374).
  */
-export function canonicalShareUrl(value: string, recipientName: string): string | null {
+export function shareTargetOf(value: string): ShareTarget | null {
   let parsed: URL;
   try {
     parsed = new URL(value);
@@ -69,11 +76,42 @@ export function canonicalShareUrl(value: string, recipientName: string): string 
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
   const path = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, "") : parsed.pathname;
+  const item = ITEM_PATH.exec(path);
+  if (item) return { kind: item[1] === "m" ? "meme" : "overhype", path, slug: item[2]! };
   if (!SHARE_PATH.test(path)) return null;
-  const params = new URLSearchParams({ displayName: recipientName });
   const pronouns = parsed.searchParams.get("pronouns")?.trim();
-  if (pronouns && pronouns.length <= SHARE_PRONOUNS_MAX) params.set("pronouns", pronouns);
+  return { kind: "page", path, pronouns: pronouns && pronouns.length <= SHARE_PRONOUNS_MAX ? pronouns : null };
+}
+
+/**
+ * The link an invite email carries, rebuilt on the site's own address
+ * (`getSiteBaseUrl`) from the page the client named (`shareTargetOf`), or null
+ * for a page with no recipient name. A page carries the validated recipient name
+ * (not whatever the URL held) and the pronouns; a meme's or an Overhype's link
+ * carries nothing, since it shows the same thing to everyone.
+ */
+export function canonicalShareUrl(target: ShareTarget, recipientName: string | null): string | null {
+  if (target.kind !== "page") return `${getSiteBaseUrl()}${target.path}`;
+  if (!recipientName) return null;
+  return pageUrl(target, recipientName);
+}
+
+function pageUrl(target: Extract<ShareTarget, { kind: "page" }>, recipientName: string): string {
+  const { path, pronouns } = target;
+  const params = new URLSearchParams({ displayName: recipientName });
+  if (pronouns) params.set("pronouns", pronouns);
   return `${getSiteBaseUrl()}${path}?${params.toString()}`;
+}
+
+/**
+ * Whether the sender may view the meme or Overhype the invite names, by the
+ * one privacy rule: a private item is its owner's (and an admin's) to send, a
+ * removed or missing one nobody's. A refusal answers like a bad path, so it
+ * says nothing of whether a private item exists.
+ */
+async function senderMayView(target: Extract<ShareTarget, { kind: "meme" | "overhype" }>, req: Request): Promise<boolean> {
+  if (target.kind === "overhype") return (await overhypeForRequest(target.slug, req)).status === "viewable";
+  return (await memeForRequest(target.slug, req)).access === "viewable";
 }
 
 function audit(event: Record<string, unknown>): void {
@@ -110,21 +148,26 @@ router.post("/share/invite", async (req: Request, res: Response) => {
     res.status(400).json({ error: "recipientEmail is required" });
     return;
   }
-  if (!recipientName || typeof recipientName !== "string") {
-    res.status(400).json({ error: "recipientName is required" });
-    return;
-  }
-  // The recipient's name follows the shared name rule (identity-flow Phase 2):
-  // it goes into the invite email and the link's personalisation.
-  const recipientNameCheck = checkPersonalName(recipientName);
-  if (!recipientNameCheck.ok) {
-    res.status(400).json({ error: recipientNameCheck.error });
-    return;
-  }
   if (!shareUrl || typeof shareUrl !== "string") {
     res.status(400).json({ error: "shareUrl is required" });
     return;
   }
+  const target = shareTargetOf(shareUrl.trim());
+  // A page is personalised for the recipient, so it needs their name; a meme
+  // or an Overhype is the same for everyone, so the name is optional there.
+  const nameGiven = typeof recipientName === "string" && recipientName.trim().length > 0;
+  if (!nameGiven && (!target || target.kind === "page")) {
+    res.status(400).json({ error: "recipientName is required" });
+    return;
+  }
+  // The recipient's name follows the shared name rule (identity-flow Phase 2):
+  // it goes into the invite email and, for a page, the link's personalisation.
+  const recipientNameCheck = nameGiven ? checkPersonalName(recipientName!) : null;
+  if (recipientNameCheck && !recipientNameCheck.ok) {
+    res.status(400).json({ error: recipientNameCheck.error });
+    return;
+  }
+  const checkedName = recipientNameCheck?.ok ? recipientNameCheck.value : null;
 
   if (typeof hpField === "string" && hpField.trim().length > 0) {
     audit({ outcome: "blocked_honeypot", ip, sid: !!sid });
@@ -140,7 +183,7 @@ router.post("/share/invite", async (req: Request, res: Response) => {
 
   const recipientNormalized = trimAndLower(recipientEmail);
   const fingerprint = createHash("sha256")
-    .update(`${ip}|${recipientNormalized}|${trimAndLower(recipientName)}|${trimAndLower(shareUrl)}`)
+    .update(`${ip}|${recipientNormalized}|${trimAndLower(checkedName ?? "")}|${trimAndLower(shareUrl)}`)
     .digest("hex");
   const prevSeenAt = seenFingerprints.get(fingerprint);
   if (prevSeenAt && Date.now() - prevSeenAt < RECENT_FINGERPRINT_WINDOW_MS) {
@@ -155,8 +198,8 @@ router.post("/share/invite", async (req: Request, res: Response) => {
     res.status(400).json({ error: "Invalid email address" });
     return;
   }
-  const inviteUrl = canonicalShareUrl(shareUrl.trim(), recipientNameCheck.value);
-  if (!inviteUrl) {
+  const inviteUrl = target && canonicalShareUrl(target, checkedName);
+  if (!inviteUrl || (target.kind !== "page" && !(await senderMayView(target, req)))) {
     res.status(400).json({ error: "shareUrl host/path not allowed" });
     return;
   }
@@ -208,7 +251,7 @@ router.post("/share/invite", async (req: Request, res: Response) => {
     // best effort only
   }
 
-  const payload = buildShareInviteEmail(recipientNameCheck.value, inviteUrl, senderName);
+  const payload = buildShareInviteEmail(checkedName, inviteUrl, senderName, target.kind);
 
   try {
     await sendEmail({

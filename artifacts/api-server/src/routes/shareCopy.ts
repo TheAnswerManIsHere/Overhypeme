@@ -13,9 +13,9 @@
  * meme by slug, render the templates, and emit an absolute permalink so
  * the share content is host-independent.
  *
- * Auth required (sharing is gated to free+ via the CTA matrix; an
- * authenticated viewer is required even at the API surface as belt-and-
- * suspenders for the UI gate). Rate-limited per-user to prevent enumeration.
+ * Open to anyone who can view the item (launch Phase 6, increment 2: Q13,
+ * signed-out visitors may share public memes and Overhypes). Rate-limited per
+ * member, or per address when signed out, to keep slug enumeration slow.
  *
  * Supported template variables: {name}, {fact_text}, {permalink}.
  *   - {name}       — the meme creator's display name (the SUBJECT of the
@@ -58,6 +58,15 @@ function takeBucket(key: string): boolean {
   if (entry.count >= RATE_MAX) return false;
   entry.count += 1;
   return true;
+}
+/**
+ * A member is limited per account; a signed-out visitor per address. Anyone
+ * who can view a public meme or Overhype may share it (Q13: yes, David,
+ * 2026-11-30), so the copy is no longer for members only; what each viewer
+ * sees is still decided by the privacy rule.
+ */
+function rateKeyFor(req: Request): string {
+  return req.isAuthenticated() ? `share-copy:${req.user.id}` : `share-copy:ip:${req.ip ?? "unknown"}`;
 }
 export function __resetShareCopyRateLimitForTests(): void {
   buckets.clear();
@@ -200,13 +209,7 @@ function buildMailtoUrl(subject: string, body: string): string {
 
 // ── Route handler ──────────────────────────────────────────────────────────
 router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) => {
-  if (!req.isAuthenticated()) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
-
-  const rateKey = `share-copy:${req.user.id}`;
-  if (!takeBucket(rateKey)) {
+  if (!takeBucket(rateKeyFor(req))) {
     res.status(429).json({ error: "Too many requests" });
     return;
   }
@@ -248,8 +251,7 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
  * admins, and a deleted one is not found.
  */
 router.get("/share-copy/o/:slug/:platform", async (req: Request, res: Response) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Authentication required" }); return; }
-  if (!takeBucket(`share-copy:${req.user.id}`)) { res.status(429).json({ error: "Too many requests" }); return; }
+  if (!takeBucket(rateKeyFor(req))) { res.status(429).json({ error: "Too many requests" }); return; }
   const slug = String(req.params["slug"] ?? "").trim();
   const platform = String(req.params["platform"] ?? "").trim();
   if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
