@@ -4,28 +4,22 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 
-import { db } from "@workspace/db";
-import { ncmecReportsTable } from "@workspace/db/schema";
-import { readSubmissionConfig } from "../lib/moderation/ncmecJobs";
 import { logger } from "../lib/logger";
 import {
-  listSafetyCases,
   recordFiling,
   resolveSafetyActor,
   resumeAutomatic,
   SafetyCaseError,
-  safetySummary,
   setHold,
   takeManualHandling,
 } from "../lib/moderation/safetyCases";
 import {
   acknowledgeTestFiling,
-  caseAutomation,
   checkConnectivity,
-  filingPanel,
   resolveHeldReport,
   resolveHeldReportByPortal,
   resolveTestAttempt,
+  safetyScreen,
   markNotReportable,
   reopenCase,
   retryCase,
@@ -67,12 +61,9 @@ async function asAdmin(req: Request, res: Response, write: (actor: Actor, id: nu
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 router.get("/admin/safety", requireAdmin, async (_req: Request, res: Response) => {
-  // The full rows: the automation state reads columns the case list does not project.
-  const config = await readSubmissionConfig();
-  const [cases, summary, filing, rows] = await Promise.all([listSafetyCases(), safetySummary(), filingPanel(process.env, config), db.select().from(ncmecReportsTable)]);
-  const automation = await caseAutomation(rows, config);
+  const screen = await safetyScreen(process.env);
   res.setHeader("Cache-Control", "no-store");
-  res.json({ cases: cases.map((c) => ({ ...c, automation: automation.get(c.id) ?? null })), summary, filing });
+  res.json(screen);
 });
 
 // NCMEC's connectivity check, for the environment given (test, or production from the published app only).

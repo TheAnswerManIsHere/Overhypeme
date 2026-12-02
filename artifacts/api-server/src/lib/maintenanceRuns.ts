@@ -6,6 +6,8 @@ import { db } from "@workspace/db";
 import { maintenanceRunsTable } from "@workspace/db/schema";
 import { desc, eq, sql } from "drizzle-orm";
 
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /** How long a run's record is kept. */
 export const MAINTENANCE_RUN_RETENTION = "90 days";
 
@@ -23,10 +25,10 @@ export interface LastMaintenanceRuns {
   lastSuccessfulRunAt: Date | null;
 }
 
-export async function lastMaintenanceRuns(): Promise<LastMaintenanceRuns> {
+export async function lastMaintenanceRuns(ex: Executor = db): Promise<LastMaintenanceRuns> {
   const [[last], [lastOk]] = await Promise.all([
-    db.select({ at: maintenanceRunsTable.finishedAt, ok: maintenanceRunsTable.ok }).from(maintenanceRunsTable).orderBy(desc(maintenanceRunsTable.finishedAt)).limit(1),
-    db.select({ at: maintenanceRunsTable.finishedAt }).from(maintenanceRunsTable).where(eq(maintenanceRunsTable.ok, true)).orderBy(desc(maintenanceRunsTable.finishedAt)).limit(1),
+    ex.select({ at: maintenanceRunsTable.finishedAt, ok: maintenanceRunsTable.ok }).from(maintenanceRunsTable).orderBy(desc(maintenanceRunsTable.finishedAt)).limit(1),
+    ex.select({ at: maintenanceRunsTable.finishedAt }).from(maintenanceRunsTable).where(eq(maintenanceRunsTable.ok, true)).orderBy(desc(maintenanceRunsTable.finishedAt)).limit(1),
   ]);
   return { lastRunAt: last?.at ?? null, lastRunOk: last?.ok ?? null, lastSuccessfulRunAt: lastOk?.at ?? null };
 }
