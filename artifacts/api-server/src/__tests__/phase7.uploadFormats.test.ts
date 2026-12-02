@@ -14,12 +14,13 @@ import express from "express";
 
 import { db } from "@workspace/db";
 import { imageProvenanceTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import storageRouter from "../routes/storage.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation.js";
 import { logger } from "../lib/logger.js";
+import { reserveHeicSlot } from "../lib/heicToJpeg.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 
@@ -68,7 +69,17 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     png = await sharp(FACE_JPEG).rotate().resize({ width: 1600 }).png().toBuffer();
   });
 
+  /** The member's daily upload count, summed over the addresses the test requests came from. */
+  const uploadsCounted = async (): Promise<number> => {
+    const rows = await db.execute(sql`
+      SELECT coalesce(sum(count), 0)::int AS n FROM rate_limit_counters
+      WHERE key_raw LIKE ${"rl|upload-photo-daily|%|uid:" + memberId.toLowerCase() + "|%"}
+    `);
+    return (rows.rows[0] as { n: number }).n;
+  };
+
   after(async () => {
+    await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE ${"rl|upload-photo-daily|%|uid:" + memberId.toLowerCase() + "|%"}`);
     await db.delete(imageProvenanceTable).where(eq(imageProvenanceTable.actorUserId, memberId));
     await db.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, memberId));
     await db.delete(usersTable).where(eq(usersTable.id, memberId));
@@ -153,6 +164,67 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
       .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version)
       .send(JSON.stringify(["image/png"]));
     assert.equal(json.status, 400, JSON.stringify(json.body));
+  });
+
+  it("a PNG tagged as rotated is stored upright, as the browser's conversion draws it", async () => {
+    // 80 × 60 pixels with EXIF orientation 6 (rotate 90° to view): upright it is 60 × 80.
+    const tagged = await sharp({ create: { width: 80, height: 60, channels: 3, background: "#336699" } })
+      .png()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    assert.equal((await sharp(tagged).metadata()).orientation, 6, "the fixture carries the tag");
+    const res = await upload("image/png", tagged);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const meta = await sharp(await stored(res.body.objectPath)).metadata();
+    assert.deepEqual([meta.width, meta.height, meta.orientation], [60, 80, undefined]);
+  });
+
+  it("a HEIC that finds both conversion slots in use is told to retry, and keeps its daily upload", async () => {
+    const before = await uploadsCounted();
+    const a = reserveHeicSlot();
+    const b = reserveHeicSlot();
+    assert.ok(a && b, "the test holds both slots");
+    try {
+      const res = await upload("image/heic", PHONE_HEIC);
+      assert.equal(res.status, 503, JSON.stringify(res.body));
+      assert.equal(res.body.code, "conversion_busy");
+      assert.ok(res.headers["retry-after"], "says when to retry");
+      assert.doesNotMatch(res.body.error, /not a valid/, "a valid photo is not called invalid");
+    } finally {
+      a.release();
+      b.release();
+    }
+    assert.equal(await uploadsCounted(), before, "the busy refusal used none of the daily allowance");
+    // With the slots free the same photo uploads, and counts once.
+    const ok = await upload("image/heic", PHONE_HEIC);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(await uploadsCounted(), before + 1);
+  });
+
+  it("an upload refused for its type, its bytes or its confirmation uses none of the daily allowance", async () => {
+    const before = await uploadsCounted();
+    assert.equal((await upload("image/webp", Buffer.from("RIFF0000WEBPVP8 "))).status, 415);
+    assert.equal((await upload("image/heic", FACE_JPEG)).status, 422);
+    const unconfirmed = await request(app()).post("/api/storage/upload-meme").set("Content-Type", "image/heic").send(PHONE_HEIC);
+    assert.equal(unconfirmed.status, 409, JSON.stringify(unconfirmed.body));
+    assert.equal(await uploadsCounted(), before);
+  });
+
+  it("an account over its daily allowance is refused before any conversion starts", async () => {
+    await upload("image/jpeg", FACE_JPEG); // makes sure the member's counter exists
+    await db.execute(sql`UPDATE rate_limit_counters SET count = 1000000 WHERE key_raw LIKE ${"rl|upload-photo-daily|%|uid:" + memberId.toLowerCase() + "|%"}`);
+    // A HEIC whose header reads but whose picture does not: had the converter
+    // run, this would be 422; the allowance refuses it first.
+    const halfHeic = PHONE_HEIC.subarray(0, Math.floor(PHONE_HEIC.length / 2));
+    const res = await upload("image/heic", halfHeic);
+    assert.equal(res.status, 429, JSON.stringify(res.body));
+    // Both slots are free: the refused request did not keep one.
+    const a = reserveHeicSlot();
+    const b = reserveHeicSlot();
+    assert.ok(a && b);
+    a.release();
+    b.release();
+    await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE ${"rl|upload-photo-daily|%|uid:" + memberId.toLowerCase() + "|%"}`);
   });
 
   it("a type the server does not take is refused with 415", async () => {

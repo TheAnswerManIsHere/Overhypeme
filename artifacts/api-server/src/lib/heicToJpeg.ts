@@ -1,5 +1,5 @@
 /**
- * @purpose Converts a HEIC photo to JPEG with the WebAssembly decoder `heic-convert`, in a worker thread so a large phone photo does not stall other requests; at most two run at once, each is stopped after a time limit, and a failure rejects (plan PLAN_PHASE7_IMAGE_OFFERING.md §7).
+ * @purpose Converts a HEIC photo to JPEG with the WebAssembly decoder `heic-convert`, in a worker thread so a large phone photo does not stall other requests. At most two run at once and nothing waits: a caller reserves a slot first and is told at once when none is free; each conversion is stopped after a time limit, and a failure rejects (plan PLAN_PHASE7_IMAGE_OFFERING.md §7).
  * @subsystem studio
  */
 import { Worker } from "node:worker_threads";
@@ -39,20 +39,50 @@ const HEIC_CONVERT_TIMEOUT_MS = 30_000;
 const MAX_CONCURRENT = 2;
 
 let running = 0;
-const queue: Array<() => void> = [];
 
-async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
-  // A slot freed while others wait is handed straight to the next, so a new
-  // caller can never take it in between and make one more than the limit.
-  if (running >= MAX_CONCURRENT) await new Promise<void>((resolve) => queue.push(resolve));
-  else running += 1;
-  try {
-    return await fn();
-  } finally {
-    const next = queue.shift();
-    if (next) next();
-    else running -= 1;
+/** Thrown when every conversion slot is taken: a temporary shortage, not a bad file. */
+export class HeicConverterBusy extends Error {
+  constructor() {
+    super("Every HEIC conversion slot is in use");
+    this.name = "HeicConverterBusy";
   }
+}
+
+/** One of the converter's slots, held until it is used or released. */
+export interface HeicSlot {
+  /** Convert HEIC bytes to JPEG bytes in this slot, then free it. Rejects if the bytes do not decode or the time limit passes. */
+  convert(input: Buffer, opts?: { timeoutMs?: number }): Promise<Buffer>;
+  /** Free the slot without converting. Safe to call more than once, or after `convert`. */
+  release(): void;
+}
+
+/**
+ * Take a conversion slot, or null when all are in use. Nothing queues: a
+ * caller that gets null refuses its request at once, so no upload is held in
+ * memory waiting for a slot (Codex security review on PR #1452). A caller
+ * reserves before it does anything that should not happen for a request it
+ * then turns away, such as counting it against a daily allowance.
+ */
+export function reserveHeicSlot(): HeicSlot | null {
+  if (running >= MAX_CONCURRENT) return null;
+  running += 1;
+  let held = true;
+  const release = () => {
+    if (!held) return;
+    held = false;
+    running -= 1;
+  };
+  return {
+    release,
+    async convert(input, opts = {}) {
+      if (!held) throw new Error("HEIC conversion slot already released");
+      try {
+        return await convertInWorker(input, opts.timeoutMs ?? HEIC_CONVERT_TIMEOUT_MS);
+      } finally {
+        release();
+      }
+    },
+  };
 }
 
 function convertInWorker(input: Buffer, timeoutMs: number): Promise<Buffer> {
@@ -83,7 +113,9 @@ function convertInWorker(input: Buffer, timeoutMs: number): Promise<Buffer> {
   });
 }
 
-/** Convert HEIC bytes to JPEG bytes off the request thread. Rejects if the bytes do not decode or the time limit passes. */
+/** Convert HEIC bytes to JPEG bytes off the request thread in a slot of its own. Rejects with `HeicConverterBusy` when none is free. */
 export function heicToJpeg(input: Buffer, opts: { timeoutMs?: number } = {}): Promise<Buffer> {
-  return withSlot(() => convertInWorker(input, opts.timeoutMs ?? HEIC_CONVERT_TIMEOUT_MS));
+  const slot = reserveHeicSlot();
+  if (!slot) return Promise.reject(new HeicConverterBusy());
+  return slot.convert(input, opts);
 }

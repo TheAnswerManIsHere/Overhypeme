@@ -1,5 +1,5 @@
 /**
- * @purpose Meme-builder upload hook: accepts JPEG, PNG, WebP or HEIC up to 15 MB client-side, re-encodes anything but a JPEG to JPEG in the browser where it can (a JPEG goes up unchanged), and sends a PNG or HEIC the browser cannot convert as it is, for /api/storage/upload-meme to convert (plan PLAN_PHASE7_IMAGE_OFFERING.md §7); refuses a file still over 15 MB, previews the bytes it sends (a HEIC from the stored JPEG), POSTs them, and maps 413, 415, 422, a failed conversion and other failures to the too-large, invalid-format, rejected and network states.
+ * @purpose Meme-builder upload hook: accepts JPEG, PNG, WebP or HEIC up to 15 MB client-side, re-encodes anything but a JPEG to JPEG in the browser where it can (a JPEG goes up unchanged), and sends a PNG or HEIC the browser cannot convert as it is, for /api/storage/upload-meme to convert (plan PLAN_PHASE7_IMAGE_OFFERING.md §7); refuses a file still over 15 MB, previews the bytes it sends (a HEIC from the stored JPEG), POSTs them, and maps 413, 415, 422, a busy server converter (503 conversion_busy), a failed conversion and other failures to the too-large, invalid-format, rejected, busy and network states.
  * @subsystem studio
  */
 import { useCallback, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { toStorageUrl } from "../integration/sourceKinds";
 
 export type UploadStatus = "idle" | "previewing" | "uploading" | "moderating" | "ready" | "error";
 
-export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "network";
+export type UploadError = "too-large" | "invalid-format" | "rejected" | "unconfirmed" | "paused" | "busy" | "network";
 
 export interface UploadedImage {
   objectPath: string;
@@ -123,6 +123,8 @@ export function useUploadModeration() {
       if (!res.ok) {
         // A read-only refusal says the site is paused, not that the connection failed (#1109 D8).
         const body = res.status === 503 ? await res.clone().json().catch(() => null) : null;
+        // Both server photo-converter slots were in use: the photo is fine, so try again (PR #1452).
+        if ((body as { code?: unknown } | null)?.code === "conversion_busy") return fail("busy");
         return fail(isReadOnlyRefusal(res, body) ? "paused" : "network");
       }
 

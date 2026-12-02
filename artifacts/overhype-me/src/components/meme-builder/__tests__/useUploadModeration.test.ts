@@ -78,6 +78,23 @@ describe("useUploadModeration", () => {
     expect(result.current.error).toBe("network");
   });
 
+  it("maps a busy server converter (503 conversion_busy) to busy, not network", async () => {
+    vi.spyOn(global, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "Photo conversion is busy. Try again in a moment.", code: "conversion_busy" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json", "Retry-After": "5" },
+      }),
+    );
+    const { result } = renderHook(() => useUploadModeration());
+
+    await act(async () => {
+      await result.current.upload(validFile());
+    });
+
+    expect(result.current.status).toBe("error");
+    expect(result.current.error).toBe("busy");
+  });
+
   it("maps HTTP 200 → ready, exposes objectPath + dims", async () => {
     vi.spyOn(global, "fetch").mockResolvedValueOnce(
       new Response(

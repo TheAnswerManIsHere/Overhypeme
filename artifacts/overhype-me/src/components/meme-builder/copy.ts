@@ -50,6 +50,7 @@ export const UPLOAD_ERROR_COPY = {
   "invalid-format": "Use a JPEG, PNG, WebP, or HEIC image.",
   rejected: "This image cannot be used. Please try a different one.",
   paused: READ_ONLY_REFUSED_FULL,
+  busy: "We're converting a lot of photos right now. Try again in a moment.",
   network: "Something went wrong. Check your connection and try again.",
 } as const;
 
