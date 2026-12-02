@@ -125,10 +125,13 @@ function OverhypeView({ overhype: o }: { overhype: OverhypeView }) {
   return (
     <Layout>
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:grid-cols-[3fr_2fr]" data-testid="overhype-page">
-        <div className="relative flex items-start justify-center">
-          <img src={o.imageUrl} alt={o.factText} className="max-h-[75vh] w-auto rounded-lg object-contain shadow-lg" data-testid="overhype-image" />
-          {/* The picture carries "Made with AI" drawn in; the label only for an older one without it (#1398). */}
-          {!o.marked && <MadeWithAiLabel className="absolute bottom-2 left-2" />}
+        <div className="flex min-w-0 items-start justify-center">
+          {/* The label's frame is the picture's own box, not the grid row, which the owner's column can make taller (#1472). */}
+          <div className="relative min-w-0">
+            <img src={o.imageUrl} alt={o.factText} className="block max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-lg" data-testid="overhype-image" />
+            {/* The picture carries "Made with AI" drawn in; the label only for an older one without it (#1398). */}
+            {!o.marked && <MadeWithAiLabel className="absolute bottom-2 left-2" />}
+          </div>
         </div>
         <div className="space-y-5">
           <p className="font-display text-2xl leading-snug" data-testid="overhype-fact">

@@ -373,3 +373,37 @@ for (const signedIn of [false, true]) {
     }
   });
 }
+
+test("an older Overhype's \"Made with AI\" label sits on the picture's lower-left corner, at an iPad's width and a phone's, landscape or portrait, for its owner (#1472)", async ({ page }) => {
+  // A picture made before drawn marks (no `marked`), so the page lays the label over it. The owner's
+  // column (Share, What now?, the meme button, the switch, Delete) is taller than a landscape picture
+  // at an iPad's width: the label must follow the picture, not the row.
+  const picture = (w: number, h: number) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#4a7"/></svg>`;
+  let size = { w: 1600, h: 1200 };
+  await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(size.w, size.h) }));
+  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
+  await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
+
+  for (const viewport of [{ width: 820, height: 1180 }, { width: 390, height: 844 }]) {
+    for (const shape of [{ w: 1600, h: 1200 }, { w: 1024, h: 1536 }]) {
+      size = shape;
+      await page.setViewportSize(viewport);
+      await page.goto(`/o/${SLUG}`);
+      const image = page.getByTestId("overhype-image");
+      await expect(image).toBeVisible();
+      await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(shape.w);
+      const label = page.getByTestId("made-with-ai");
+      await expect(label).toBeVisible();
+      const pic = (await image.boundingBox())!;
+      const tag = (await label.boundingBox())!;
+      const where = `${viewport.width}px wide, a ${shape.w}×${shape.h} picture`;
+      expect(tag.y, `the label is inside the picture, ${where}`).toBeGreaterThanOrEqual(pic.y);
+      expect(tag.y + tag.height, `the label's foot is on the picture, ${where}`).toBeLessThanOrEqual(pic.y + pic.height);
+      expect(pic.y + pic.height - (tag.y + tag.height), `the label hugs the picture's foot, ${where}`).toBeLessThan(16);
+      expect(tag.x - pic.x, `the label hugs the picture's left edge, ${where}`).toBeGreaterThanOrEqual(0);
+      expect(tag.x - pic.x, `the label hugs the picture's left edge, ${where}`).toBeLessThan(16);
+      expect(pic.x + pic.width, `the picture stays within the page, ${where}`).toBeLessThanOrEqual(viewport.width);
+    }
+  }
+});
