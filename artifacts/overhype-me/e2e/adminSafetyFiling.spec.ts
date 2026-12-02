@@ -1,0 +1,111 @@
+/**
+ * The Safety screen runs automated NCMEC filing (launch Phase 14, increment
+ * 7b.2; plan docs/plans/PLAN_PHASE14_7B_NCMEC_API.md, Testing Plan, `scripted`):
+ * each case's state is in words, its actions are offered only where they
+ * apply, the switch panel says why real filing cannot be switched on yet, and
+ * nothing on the page carries an evidence path or a credential. The screen's
+ * API is stubbed with one case per state; the server side is the API suite's.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+const now = new Date().toISOString();
+const report = { incidentAt: now, matchSource: "arachnid", uploaderEmail: "u@test.local", uploaderDisplayName: "U", uploaderAccountId: "u1", ipAddress: "203.0.113.9", userAgent: "T", accountDeleted: false };
+const automation = (over: Record<string, unknown>) => ({
+  state: "in_flight", liveJob: null, retrying: false, attempts: 0, lastError: null, lastErrorAt: null,
+  heldReportId: null, manualHandlingSince: null, test: { reportId: null, submittedAt: null, uncertain: false }, ...over,
+});
+const kase = (id: number, over: Record<string, unknown> = {}, auto: Record<string, unknown> | null = {}) => ({
+  id, createdAt: now, filingStatus: "needs_filing", filedAt: null, ncmecReportId: null, filedBy: null, onHold: false, holdReason: null,
+  evidenceRetentionUntil: null, evidenceDeletedAt: null, evidenceDeletionError: null, lastAlertedAt: null, report,
+  automation: auto === null ? null : automation(auto), ...over,
+});
+
+const PAYLOAD = {
+  cases: [
+    kase(1, {}, { state: "failed", lastError: "4100 Validation failed", lastErrorAt: now }),
+    kase(2, {}, { state: "in_flight", liveJob: "queued" }),
+    kase(3, {}, { state: "in_flight", liveJob: "queued", retrying: true, lastError: "1000 Server error", lastErrorAt: now }),
+    kase(4, {}, { state: "failed", heldReportId: "777001" }),
+    kase(5, {}, { state: "manual_handling", manualHandlingSince: now }),
+    kase(6, {}, { state: "submission_disabled" }),
+    kase(7, { filingStatus: "filed", filedAt: now, ncmecReportId: "888001", filedBy: "automated", evidenceRetentionUntil: now }, { state: "filed" }),
+  ],
+  summary: { needsFiling: 6, casesLast90Days: 7, automationTrigger: 5, automationTriggerPassed: true, lastSuccessfulRunAt: now, lastRunAt: now, lastRunOk: true, safetyAlertAddress: "legal@overhype.me" },
+  filing: {
+    submissionEnabled: false, environment: "test", publishedApp: false, credentialsConfigured: true, reportingContactConfigured: false,
+    testAcknowledged: null, inFlight: 0,
+    productionBlockers: ["Real filing runs only in the published app; this process is not it.", "No complete test filing has been acknowledged here yet."],
+  },
+};
+
+async function open(page: Page): Promise<string[]> {
+  const posts: string[] = [];
+  await page.route("**/api/admin/safety", (route) => route.fulfill({ json: PAYLOAD }));
+  await page.route("**/api/admin/safety/**", async (route) => {
+    posts.push(new URL(route.request().url()).pathname);
+    await route.fulfill({ json: { saved: true } });
+  });
+  await page.goto("/admin/safety");
+  await expect(page.getByTestId("safety-case-1")).toBeVisible();
+  return posts;
+}
+
+const card = (page: Page, id: number) => page.getByTestId(`safety-case-${id}`);
+
+test.describe("Admin · Safety · automated filing", () => {
+  test.beforeEach(async ({ context }) => {
+    const login = await context.request.post("/api/auth/dev-admin-login");
+    expect(login.ok(), `dev-admin-login should be 200, got ${login.status()}`).toBe(true);
+  });
+
+  test("every case's state is in words", async ({ page }) => {
+    await open(page);
+    await expect(card(page, 1)).toContainText("Failed — 4100 Validation failed");
+    await expect(card(page, 2)).toContainText("Queued for NCMEC");
+    await expect(card(page, 3)).toContainText("Retrying — last error: 1000 Server error");
+    await expect(card(page, 4)).toContainText("NCMEC may already hold report 777001");
+    await expect(card(page, 5)).toContainText("In manual handling");
+    await expect(card(page, 6)).toContainText("automatic filing is off; file it by hand");
+    await expect(card(page, 7)).toContainText("NCMEC 888001 (filed automatically)");
+  });
+
+  test("a failed case offers retry and manual handling; a held one only settling it", async ({ page }) => {
+    const posts = await open(page);
+    const failed = card(page, 1);
+    await expect(failed.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(failed.getByRole("button", { name: "Take into manual handling" })).toBeVisible();
+    await failed.getByLabel("Why (a sentence)").first().fill("NCMEC's outage is over now");
+    await failed.getByRole("button", { name: "Retry" }).click();
+    await expect.poll(() => posts).toContain("/api/admin/safety/cases/1/retry");
+
+    const held = card(page, 4);
+    await expect(held.getByRole("button", { name: "Ask NCMEC" })).toBeVisible();
+    await expect(held.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    await expect(held.getByText("Record the filing")).toHaveCount(0);
+    await expect(held.getByRole("button", { name: "Take into manual handling" })).toHaveCount(0);
+  });
+
+  test("a queued case offers no action that would race it; one in manual handling offers resume", async ({ page }) => {
+    await open(page);
+    await expect(card(page, 2).getByRole("button", { name: "Take into manual handling" })).toHaveCount(0);
+    await expect(card(page, 2).getByText("Record the filing")).toHaveCount(0);
+    await card(page, 5).click();
+    await expect(card(page, 5).getByRole("button", { name: "Resume automatic filing" })).toBeVisible();
+  });
+
+  test("the switch panel says why real filing cannot be switched on", async ({ page }) => {
+    await open(page);
+    const panel = page.getByTestId("safety-switch-panel");
+    await expect(panel).toContainText("Off — NCMEC's test system");
+    await expect(panel).toContainText("published app");
+    await expect(panel).toContainText("No complete test filing has been acknowledged");
+    await expect(panel.getByRole("button", { name: "Check real filing" })).toBeDisabled();
+  });
+
+  test("nothing on the page carries an evidence path or a credential", async ({ page }) => {
+    await open(page);
+    const html = await page.content();
+    expect(html).not.toMatch(/restricted\//);
+    expect(html).not.toMatch(/NCMEC_ISPWS_PASSWORD|Authorization: Basic/i);
+  });
+});

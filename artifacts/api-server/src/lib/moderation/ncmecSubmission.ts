@@ -141,7 +141,7 @@ export function _setSubmissionDepsForTests(override?: Partial<SubmissionDeps>): 
  * process is the published app (A17), whatever the configuration or the
  * credentials say.
  */
-function clientFor(environment: NcmecEnvironment): NcmecClient {
+export function clientFor(environment: NcmecEnvironment): NcmecClient {
   if (environment === "production") {
     const refusal = productionRefusal(deps().env);
     if (refusal) throw new ProductionRefusedError(refusal);
@@ -158,6 +158,14 @@ export type SubmissionMode = "production" | "test";
 export interface NcmecSubmitPayload {
   caseId: number;
   mode: SubmissionMode;
+  /** A test send's attempt and who asked for it (7b.2, July G8): its `send_to_test_started` and `_completed` audit rows share the attempt id. */
+  testSend?: TestSendAudit;
+}
+
+export interface TestSendAudit {
+  attemptId: string;
+  actorUserId: string | null;
+  actorLabel: string;
 }
 
 /**
@@ -166,11 +174,11 @@ export interface NcmecSubmitPayload {
  * an operator asked for it and sees its outcome; a production filing gets the
  * full retry budget.
  */
-export async function enqueueSubmission(caseId: number, mode: SubmissionMode, tx?: Parameters<typeof enqueueJob>[1]) {
+export async function enqueueSubmission(caseId: number, mode: SubmissionMode, tx?: Parameters<typeof enqueueJob>[1], testSend?: TestSendAudit) {
   return enqueueJob(
     {
       queue: NCMEC_SUBMIT_QUEUE,
-      payload: { caseId, mode } satisfies NcmecSubmitPayload as unknown as Record<string, unknown>,
+      payload: { caseId, mode, ...(testSend ? { testSend } : {}) } satisfies NcmecSubmitPayload as unknown as Record<string, unknown>,
       dedupeKey: submitDedupeKey(caseId),
       maxAttempts: mode === "production" ? NCMEC_SUBMIT_MAX_ATTEMPTS : 1,
     },
@@ -406,10 +414,19 @@ async function recordFinished(caseId: number, mode: SubmissionMode, ncmecReportI
   else await markTestSubmitted(caseId, ncmecReportId);
 }
 
+function isTestSendAudit(t: unknown): t is TestSendAudit {
+  const a = t as Partial<TestSendAudit> | null | undefined;
+  return !!a && typeof a.attemptId === "string" && typeof a.actorLabel === "string" && (a.actorUserId === null || typeof a.actorUserId === "string");
+}
+
 function parsePayload(payload: unknown): NcmecSubmitPayload | null {
   const p = payload as Partial<NcmecSubmitPayload> | null;
   if (!p || typeof p.caseId !== "number" || !Number.isInteger(p.caseId) || (p.mode !== "production" && p.mode !== "test")) return null;
-  return { caseId: p.caseId, mode: p.mode };
+  return {
+    caseId: p.caseId,
+    mode: p.mode,
+    ...(isTestSendAudit(p.testSend) ? { testSend: p.testSend } : {}),
+  };
 }
 
 async function loadCase(caseId: number): Promise<NcmecReport | null> {
@@ -690,6 +707,29 @@ async function runAttempt(p: NcmecSubmitPayload, attempt: { generation: number |
   return { kind: "done", result: { ncmecReportId, fileId: uploaded.fileId, environment: p.mode } };
 }
 
+/**
+ * The second of a test send's two audit rows (July G8: the deliberate
+ * exception to one row per mutation), sharing the first's attempt id: what
+ * NCMEC's test system answered. Best-effort: the case's own test fields carry
+ * the outcome either way.
+ */
+async function recordTestSendOutcome(p: NcmecSubmitPayload, step: Step): Promise<void> {
+  const t = p.testSend;
+  if (!t) return;
+  const [row] = await db.select({ testReportId: ncmecReportsTable.testReportId, testSubmittedAt: ncmecReportsTable.testSubmittedAt, testSubmissionStartedAt: ncmecReportsTable.testSubmissionStartedAt })
+    .from(ncmecReportsTable).where(eq(ncmecReportsTable.id, p.caseId));
+  await db.insert(ncmecSafetyAuditLogTable).values({
+    reportId: p.caseId,
+    actorUserId: t.actorUserId,
+    actorLabel: t.actorLabel,
+    action: "send_to_test_completed",
+    reason: step.kind === "done" ? "NCMEC's test system answered" : step.message.slice(0, 2000),
+    attemptId: t.attemptId,
+    beforeState: { testSubmissionStartedAt: row?.testSubmissionStartedAt?.toISOString() ?? null },
+    afterState: { outcome: step.kind, testReportId: row?.testReportId ?? null, testSubmittedAt: row?.testSubmittedAt?.toISOString() ?? null },
+  }).catch((err: unknown) => logger.error({ err, caseId: p.caseId }, "[ncmec] could not record a test send's outcome"));
+}
+
 const LOST_CLAIM: HandlerResult = { ok: false, error: "this run lost its claim on the case; another run continues it" };
 
 /** The queue's handler: runs the sequence and turns its step into the queue's outcome. */
@@ -704,11 +744,10 @@ export const ncmecSubmitHandler = {
       if (err instanceof JobOwnershipLostError) return LOST_CLAIM;
       step = { kind: "retry", code: null, message: err instanceof Error ? err.message : String(err) };
     }
+    if (p.mode === "test") await recordTestSendOutcome(p, step);
     if (step.kind === "done") return { ok: true, result: step.result };
-    if (p.mode === "test") {
-      // A test send never makes a case failed (A14); its outcome is the job's.
-      return terminalFailure(step.kind === "fail" ? "test_failed" : "test_retryable", step.message);
-    }
+    // A test send never makes a case failed (A14); its outcome is the job's.
+    if (p.mode === "test") return terminalFailure(step.kind === "fail" ? "test_failed" : "test_retryable", step.message);
     const maxAttempts = job.maxAttempts > 0 ? job.maxAttempts : NCMEC_SUBMIT_MAX_ATTEMPTS;
     const lastAttempt = (job.attempts ?? 0) + 1 >= maxAttempts;
     if (step.kind === "fail" || lastAttempt) {
