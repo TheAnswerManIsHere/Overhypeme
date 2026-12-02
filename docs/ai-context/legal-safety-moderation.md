@@ -99,18 +99,35 @@ operational would be actively harmful.
 - `isSubmittable` / `classifyWaitingState` (`ncmecWorker.ts`), now with a
   manual-handling refusal and waiting state.
 
-**Switched off:** `ncmec_submission_enabled` is seeded false and is
-writable by nothing yet (the guarded switch panel is increment 7b.2), and
-real filing is refused anywhere but the published app
-(`ncmecSubmission.productionRefusal`, A17). Classifier-hit reporting is
-hard-blocked in code pending an answer from NCMEC on which incident type
-applies (`0097_ncmec_submission.sql:1014-1022`).
+**The Safety screen runs it (launch Phase 14, increment 7b.2;
+`safetyFiling.ts`, `routes/adminSafety.ts`):** each unfiled case carries its
+automation state in words (queued, retrying with the last error, failed, a
+report NCMEC may already hold, manual handling, test-system outcome), and
+offers only the actions that cannot race a live job: retry (a failed case,
+fresh attempt budget), take into / resume from manual handling, send to
+NCMEC's test system (test environment only), settle a held report id (ask
+NCMEC by retracting it — 5102 records the filing as confirmed; or record
+what NCMEC's portal shows), settle an uncertain test send (recovering its
+number only, never its completion), and mark a case that is not a real case
+not reportable (A8; audited as `mark_not_reportable`, migration 0191; undone
+by Reopen into manual handling). Counts per state sit above the cards, and
+the screen re-reads itself while anything is being filed. Every action
+needs a reason and writes an audit row. The switch panel shows the switch,
+the environment, in-flight count and what blocks real filing; it writes
+`ncmec_submission_enabled` / `ncmec_ispws_environment` with a `config_write`
+audit row, and refuses production unless the process is the published app,
+credentials and the reporting contact are set, a complete test filing is
+acknowledged (A8), and a live connectivity check against production passes.
 
-**Not built yet:** the Safety screen's automated-filing states and actions
-(send to test, retry, the switch panel; 7b.2), the test filing and David's
-production switch (7b.3), and — never — any viewer, download, or exit
-mechanism for quarantined content beyond the audited transfers. The Safety
-screen shows case records, never content or a storage path.
+**Switched off:** `ncmec_submission_enabled` is seeded false; real filing is
+refused anywhere but the published app (`ncmecSubmission.productionRefusal`,
+A17). The test filing and David's production switch are increment 7b.3.
+Classifier-hit reporting is hard-blocked in code pending an answer from NCMEC
+on which incident type applies (`0097_ncmec_submission.sql:1014-1022`).
+
+**Never built:** any viewer, download, or exit mechanism for quarantined
+content beyond the audited transfers. The Safety screen shows case records,
+never content or a storage path.
 
 **Never happened: an automated CyberTipline filing.** Filing so far is
 manual, through NCMEC's web form, and recorded on the Safety screen.

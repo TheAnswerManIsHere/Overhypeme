@@ -304,7 +304,7 @@ function str(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
-const iso = (d: Date | null) => (d ? d.toISOString() : null);
+export const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export async function listSafetyCases(): Promise<SafetyCase[]> {
   const rows = await db
@@ -419,9 +419,9 @@ export class SafetyCaseError extends Error {
   }
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function audit(
+export async function audit(
   tx: Tx,
   reportId: number,
   actor: SafetyActor,
@@ -434,7 +434,7 @@ async function audit(
 }
 
 /** A CyberTipline report id: what NCMEC issues is numeric; allow letters and dashes, nothing else. */
-const REPORT_ID_RE = /^[A-Za-z0-9-]{3,64}$/;
+export const REPORT_ID_RE = /^[A-Za-z0-9-]{3,64}$/;
 
 /**
  * Records a filing: the NCMEC report id (typed twice, compared here) and the
@@ -492,7 +492,7 @@ export async function recordFiling(
 
 // ─── Manual handling (7b, A4) ───────────────────────────────────────────────
 
-type CaseRow = typeof ncmecReportsTable.$inferSelect;
+export type CaseRow = typeof ncmecReportsTable.$inferSelect;
 
 /**
  * Why automatic filing still holds this case, or null when it does not: a
@@ -500,7 +500,7 @@ type CaseRow = typeof ncmecReportsTable.$inferSelect;
  * open with NCMEC under the case, or a test send's outcome is unknown. An
  * operator filing by hand while any of these stands could file the case twice.
  */
-async function automationHold(tx: Tx, row: CaseRow): Promise<string | null> {
+export async function automationHold(tx: Tx, row: CaseRow): Promise<string | null> {
   if (row.finishStartedAt) return "NCMEC may be finishing this case's report right now. Wait for it to finish.";
   const [live] = await tx
     .select({ live: sql<boolean>`${hasLiveSubmitJobSql()}` })

@@ -3196,6 +3196,13 @@
   runbook needs to exist and run before any further phase lands, or an
   equivalent review gate needs designing from scratch — this decision does
   not carry forward past the moment real usage begins.
+- **Superseded in part (2026-12-02):** the 7b plan's A8
+  (`docs/plans/PLAN_PHASE14_7B_NCMEC_API.md`, approved by David) replaces
+  the deletion step: at activation David reviews every unfiled case on the
+  Safety screen, records any filed by hand, and marks one that is not a
+  real case not reportable with a reason (an audited action, undone by
+  Reopen into manual handling; PR #1450). Still no audit ceremony, cutoff
+  or waiting state.
 
 ---
 

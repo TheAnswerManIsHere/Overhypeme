@@ -34,7 +34,7 @@ export function isListTopic(value: unknown): value is EmailListTopic {
 /**
  * Give every onboarded member who has none their two choice rows from the
  * sign-up answer, each with a `signup` history row; rows already present are
- * kept and get no history. The same statement as migration 0191's backfill,
+ * kept and get no history. The same statement as migration 0192's backfill,
  * optionally for one member. Returns how many rows it inserted.
  */
 export async function backfillListChoices(executor: Executor = db, userId?: string): Promise<number> {
