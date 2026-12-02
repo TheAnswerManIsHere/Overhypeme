@@ -40,7 +40,7 @@ interface PricedEngine {
  * gating on the ceiling would refuse a free account's styled picture before
  * anything was spent. Null when nothing prices it.
  */
-function expectedCallUsd(engine: PricedEngine): number | null {
+export function expectedCallUsd(engine: PricedEngine): number | null {
   const typical = engine.priceModel ? perImagePrice(engine.priceModel as PriceModel)?.usd ?? null : null;
   if (typical != null) return typical;
   const est = engine.estimatedCostUsdPerCall != null ? Number(engine.estimatedCostUsdPerCall) : NaN;

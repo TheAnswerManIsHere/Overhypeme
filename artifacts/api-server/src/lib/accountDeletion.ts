@@ -679,7 +679,6 @@ async function purgeAccount(userId: string): Promise<void> {
     // to them are blanked, under the user row's own lock, so a cost write
     // racing this purge either committed first and is blanked here, or waits
     // and then finds no account and stores no id.
-    await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
     await blankRequestIdsForAccount(tx, userId);
 
     // Last: the user row. Its cascades take sessions, tokens, entitlements,

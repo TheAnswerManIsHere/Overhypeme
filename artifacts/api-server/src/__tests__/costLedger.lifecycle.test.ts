@@ -62,8 +62,10 @@ const totalsFor = (endpoint: string) => db.select().from(aiCostDailyTotalsTable)
 describe("daily totals", () => {
   it("follow the detail while the day is open, and a late bill changes them once", async () => {
     const endpoint = `tcl-${randomUUID()}`;
-    await detail(Y2001(3), endpoint, 0.05);
-    await detail(Y2001(3), endpoint, 0.05);
+    // A recent day: only days within the detail's retention are recomputed.
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    await detail(yesterday, endpoint, 0.05);
+    await detail(yesterday, endpoint, 0.05);
     await recomputeOpenDays();
     let [t] = await totalsFor(endpoint);
     assert.equal(t!.submissions, 2);

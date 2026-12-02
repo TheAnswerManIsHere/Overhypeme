@@ -292,14 +292,13 @@ export async function buildAndEnqueueImagePromptAttempt(
   // it (launch Phase 11): paid only when the lot drawn was bought, decided
   // here at admission and never inferred later. Its planning and its render
   // are both recorded as the member's picture.
-  const funding = member ? await pictureFunding(await spendPictureCredit(args.userId!, attempt!.id, tx), tx) : null;
-  const enqueuePrompt = () => enqueueJob({
-    queue: IMAGE_PROMPT_QUEUE,
-    payload: { attemptId: attempt!.id },
-    dedupeKey: promptJobDedupeKey(attempt!.id),
-  }, tx);
-  if (funding) await withCostContext({ kind: "member_picture", initiator: "member", funding }, enqueuePrompt);
-  else await enqueuePrompt();
+  const promptJob = { queue: IMAGE_PROMPT_QUEUE, payload: { attemptId: attempt!.id }, dedupeKey: promptJobDedupeKey(attempt!.id) };
+  if (member) {
+    const funding = await pictureFunding(await spendPictureCredit(args.userId!, attempt!.id, tx), tx);
+    await withCostContext({ kind: "member_picture", initiator: "member", funding }, () => enqueueJob(promptJob, tx));
+  } else {
+    await enqueueJob(promptJob, tx);
+  }
 
   return { renderJobId, attemptId: attempt!.id };
   });

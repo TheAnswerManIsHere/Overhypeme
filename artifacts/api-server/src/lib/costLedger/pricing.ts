@@ -9,67 +9,81 @@
  *    table the recorder already keeps (`OPENAI_PRICES`);
  *  - `rate`: fal's published rate from the pricing cache the `pricing_refresh`
  *    task keeps, when fresh;
- *  - `estimate`: the engine catalogue's figure, a known fixed price, or the
- *    unpriced bound. Never zero for a call that may have been charged.
+ *  - `estimate`: the member gate's own expectation for an engine, the output
+ *    classifier's fixed figure, or the unpriced bound. Never zero for a fal
+ *    call that may have been charged.
  */
-import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { falPricingCacheTable, type AiCostBasis } from "@workspace/db/schema";
 import { OPENAI_PRICES, WEB_SEARCH_ALLOWANCE_USD } from "../aiDouble/recorder";
-import { falCallPrice } from "../falClient";
-import { codeEngineDefinitions } from "../engineInterpreter";
-import { perCallBoundUsd, perImagePrice, type PriceModel } from "../engines/types";
+import { CACHED_PRICE_FRESH_MS, falCallPrice } from "../falClient";
+// The engine catalogue and the member picture's own figures are loaded on
+// first use: importing them here at load would close an import cycle through
+// the member-picture modules, which import this seam's callers.
+
+/** The member gate's unpriced bound (`UNPRICED_CALL_BOUND_USD`), for when even that module cannot load. */
+const UNPRICED_FAL_CALL_USD = 0.25;
 
 export interface PricedCost {
   usd: number;
   basis: AiCostBasis;
 }
 
-/** When nothing prices a fal endpoint, it is recorded at this (the member gate's own bound). */
-export const UNPRICED_FAL_CALL_USD = 0.25;
-/** When nothing prices an OpenAI model or its usage is unreadable. */
-export const UNPRICED_OPENAI_CALL_USD = 0.05;
+/** An OpenAI refusal with a status: OpenAI bills none. */
+export const OPENAI_FAILED_COST: PricedCost = { usd: 0, basis: "estimate" };
+/** An OpenAI submission that may have been charged but reported no usage. */
+export const OPENAI_UNCERTAIN_COST: PricedCost = { usd: 0.05, basis: "estimate" };
 
-/** Fixed prices of fal utility endpoints the catalogue does not hold. */
-const FAL_FIXED_USD: Record<string, number> = {
-  // The output safety check's own figure (memberPictures/outputCheck.ts).
-  "fal-ai/imageutils/nsfw": 0.001,
-};
+/** Pricing cache rows, read at most once a minute per process rather than once per submission. */
+const CACHE_READ_MS = 60_000;
+let cacheRows: { at: number; rows: Map<string, { unitPrice: number; unit: string; fetchedAt: Date }> } | null = null;
 
-const PRICE_FRESH_MS = 60 * 60_000;
+async function pricingCache(): Promise<Map<string, { unitPrice: number; unit: string; fetchedAt: Date }>> {
+  if (cacheRows && Date.now() - cacheRows.at < CACHE_READ_MS) return cacheRows.rows;
+  const rows = await db.select().from(falPricingCacheTable);
+  cacheRows = { at: Date.now(), rows: new Map(rows.map((r) => [r.endpointId, { unitPrice: Number(r.unitPrice), unit: r.unit, fetchedAt: r.fetchedAt }])) };
+  return cacheRows.rows;
+}
 
-/** The catalogue's typical figure for an endpoint, else its estimate, else its worst case. */
-function catalogueUsd(endpoint: string): number | null {
-  const def = codeEngineDefinitions().find((d) => d.endpointId === endpoint);
-  if (!def) return null;
-  const model = def.priceModel as PriceModel | undefined;
-  const typical = model ? perImagePrice(model)?.usd ?? null : null;
-  if (typical != null) return typical;
-  const est = (def as { estimatedCostUsdPerCall?: unknown }).estimatedCostUsdPerCall;
-  if (est != null && Number.isFinite(Number(est))) return Number(est);
-  return model ? perCallBoundUsd(model) : null;
+/** The engine catalogue's expectation per endpoint, built once: the catalogue is code. */
+let figures: { catalogue: Map<string, number | null>; nsfwEndpoint: string; classifierUsd: number; unpricedUsd: number } | null = null;
+
+async function falFigures(): Promise<NonNullable<typeof figures>> {
+  if (figures) return figures;
+  const [{ codeEngineDefinitions }, { DEFAULT_NSFW_ENDPOINT }, { CLASSIFIER_CALL_USD }, { expectedCallUsd, UNPRICED_CALL_BOUND_USD }] = await Promise.all([
+    import("../engineInterpreter"),
+    import("../moderation/nsfwClassifier"),
+    import("../memberPictures/outputCheck"),
+    import("../memberPictures/spend"),
+  ]);
+  figures = {
+    catalogue: new Map(codeEngineDefinitions().map((d) => [d.endpointId, expectedCallUsd(d as Parameters<typeof expectedCallUsd>[0])])),
+    nsfwEndpoint: DEFAULT_NSFW_ENDPOINT,
+    classifierUsd: CLASSIFIER_CALL_USD,
+    unpricedUsd: UNPRICED_CALL_BOUND_USD,
+  };
+  return figures;
 }
 
 /** One fal submission's recorded cost. Never throws. */
 export async function falSubmissionCost(endpoint: string, input: unknown): Promise<PricedCost> {
   try {
-    const [cached] = await db.select().from(falPricingCacheTable).where(eq(falPricingCacheTable.endpointId, endpoint)).limit(1);
-    if (cached && Date.now() - cached.fetchedAt.getTime() <= PRICE_FRESH_MS) {
-      const usd = falCallPrice({ prices: [{ endpoint_id: endpoint, unit_price: Number(cached.unitPrice), unit: cached.unit }] }, endpoint, input);
+    const cached = (await pricingCache()).get(endpoint);
+    if (cached && Date.now() - cached.fetchedAt.getTime() <= CACHED_PRICE_FRESH_MS) {
+      const usd = falCallPrice({ prices: [{ endpoint_id: endpoint, unit_price: cached.unitPrice, unit: cached.unit }] }, endpoint, input);
       if (usd != null) return { usd, basis: "rate" };
     }
   } catch {
     // No readable cache: fall through to the estimate.
   }
-  const fixed = FAL_FIXED_USD[endpoint];
-  if (fixed != null) return { usd: fixed, basis: "estimate" };
   try {
-    const usd = catalogueUsd(endpoint);
-    if (usd != null) return { usd, basis: "estimate" };
+    const f = await falFigures();
+    if (endpoint === f.nsfwEndpoint) return { usd: f.classifierUsd, basis: "estimate" };
+    return { usd: f.catalogue.get(endpoint) ?? f.unpricedUsd, basis: "estimate" };
   } catch {
-    // The catalogue could not be read: the bound below.
+    // The figures could not be loaded: the member gate's own bound.
+    return { usd: UNPRICED_FAL_CALL_USD, basis: "estimate" };
   }
-  return { usd: UNPRICED_FAL_CALL_USD, basis: "estimate" };
 }
 
 type OpenAiPath = "chat" | "responses" | "embeddings";
@@ -95,10 +109,10 @@ export function openAiAnswerCost(path: OpenAiPath, model: string, body: unknown,
       if (i != null) return { usd: (i * price.input) / 1e6, basis: "usage" };
     }
   }
-  return { usd: UNPRICED_OPENAI_CALL_USD, basis: "estimate" };
+  return OPENAI_UNCERTAIN_COST;
 }
 
-/** A submission that may have been charged but returned no usage (cut off, or an unreadable answer). */
-export function openAiUncertainCost(): PricedCost {
-  return { usd: UNPRICED_OPENAI_CALL_USD, basis: "estimate" };
+/** Test-only: forget the cached pricing rows. */
+export function __resetPricingCacheForTests(): void {
+  cacheRows = null;
 }

@@ -17,7 +17,7 @@
  *   row when the live write never landed, through the same atomic decision as
  *   the live write, never for a day already final or before recording began.
  */
-import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   aiCostDaysTable,
@@ -31,7 +31,8 @@ import { logger } from "../logger";
 import { WORKER_INSTANCE_ID } from "../workerHeartbeats";
 import type { CostKind } from "./context";
 import { falSubmissionCost } from "./pricing";
-import { noteWriteResult, writeSubmission } from "./record";
+import { ADVISORY_LOCK_KEYS } from "../advisoryLockKeys";
+import { noteWriteResult, utcDay, writeSubmission } from "./record";
 
 /** Detail is kept this long, then removed a whole day at a time once the day is final. */
 export const DETAIL_RETENTION_DAYS = 120;
@@ -41,8 +42,6 @@ const DAY_MS = 24 * 60 * 60_000;
 /** A request this young may still be recorded by the live write. */
 const REPAIR_MIN_AGE_MS = 60 * 60_000;
 const REPAIR_BATCH = 500;
-/** Serialises recompute, finalize and repair across servers. */
-const UPKEEP_LOCK = 1_101_427_001;
 
 function release(): string | null {
   try {
@@ -51,8 +50,6 @@ function release(): string | null {
     return null;
   }
 }
-
-const utcDay = (d: Date): string => d.toISOString().slice(0, 10);
 
 /** Write this process's start, durably, with its release. Never throws. */
 export async function noteServerStart(): Promise<void> {
@@ -87,34 +84,41 @@ export async function dayCoverage(day: string): Promise<"covered" | "unknown"> {
   return slots >= SLOTS_PER_DAY ? "covered" : "unknown";
 }
 
-/** Recompute the totals of every open day that has detail. Returns the days recomputed. */
-export async function recomputeOpenDays(): Promise<number> {
+/**
+ * Recompute the totals of every open day that has detail and is still within
+ * the detail's retention (an older day is recomputed once more as it is made
+ * final). Three statements whatever the number of days. Returns the days.
+ */
+export async function recomputeOpenDays(now = new Date()): Promise<number> {
+  const cutoff = utcDay(new Date(now.getTime() - DETAIL_RETENTION_DAYS * DAY_MS));
   return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${UPKEEP_LOCK})`);
-    const open = (await tx.execute(sql`
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.costLedgerUpkeep})`);
+    const open = ((await tx.execute(sql`
       SELECT DISTINCT r.day::text AS day FROM ai_cost_records r
       LEFT JOIN ai_cost_days d ON d.day = r.day
-      WHERE d.finalized_at IS NULL
-    `)).rows as Array<{ day: string }>;
-    for (const { day } of open) await recomputeDay(tx, day);
+      WHERE d.finalized_at IS NULL AND r.day >= ${cutoff}::date
+    `)).rows as Array<{ day: string }>).map((r) => r.day);
+    await recomputeDays(tx, open);
     return open.length;
   });
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function recomputeDay(tx: Tx, day: string): Promise<void> {
-  await tx.execute(sql`DELETE FROM ai_cost_daily_totals WHERE day = ${day}::date`);
+async function recomputeDays(tx: Tx, days: string[]): Promise<void> {
+  if (days.length === 0) return;
+  const list = sql`ARRAY[${sql.join(days.map((d) => sql`${d}`), sql`, `)}]::date[]`;
+  await tx.execute(sql`DELETE FROM ai_cost_daily_totals WHERE day = ANY(${list})`);
   await tx.execute(sql`
     INSERT INTO ai_cost_daily_totals (day, provider, endpoint, kind, initiator, funding, submissions, recorded_usd, billed_usd, unmatched_recorded_usd)
     SELECT day, provider, endpoint, kind, initiator, funding, count(*)::int,
            sum(recorded_cost_usd),
            coalesce(sum(billed_usd) FILTER (WHERE bill_state = 'billed'), 0),
            coalesce(sum(recorded_cost_usd) FILTER (WHERE bill_state <> 'billed'), 0)
-    FROM ai_cost_records WHERE day = ${day}::date
+    FROM ai_cost_records WHERE day = ANY(${list})
     GROUP BY day, provider, endpoint, kind, initiator, funding
   `);
-  await tx.insert(aiCostDaysTable).values({ day }).onConflictDoNothing();
+  await tx.insert(aiCostDaysTable).values(days.map((day) => ({ day }))).onConflictDoNothing();
 }
 
 /**
@@ -134,8 +138,8 @@ export async function finalizeExpiredDays(now = new Date()): Promise<number> {
   for (const { day } of days) {
     const coverage = await dayCoverage(day);
     await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(${UPKEEP_LOCK})`);
-      await recomputeDay(tx, day);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.costLedgerUpkeep})`);
+      await recomputeDays(tx, [day]);
       await tx.update(aiCostDaysTable).set({ finalizedAt: now, coverage }).where(eq(aiCostDaysTable.day, day));
       await tx.execute(sql`DELETE FROM ai_cost_records WHERE day = ${day}::date`);
     });
@@ -177,10 +181,9 @@ export async function repairRenderReceipts(now = new Date()): Promise<{ confirme
     // A day past the detail's retention is final or about to be: never repaired.
     gte(imageGenerationRequestsTable.createdAt, new Date(now.getTime() - DETAIL_RETENTION_DAYS * DAY_MS)),
   )).orderBy(imageGenerationRequestsTable.id).limit(REPAIR_BATCH);
+  const finalDays = new Set((await db.select({ day: aiCostDaysTable.day }).from(aiCostDaysTable).where(isNotNull(aiCostDaysTable.finalizedAt))).map((d) => d.day));
   for (const row of rows) {
-    const day = utcDay(row.createdAt);
-    const [final] = await db.select({ f: aiCostDaysTable.finalizedAt }).from(aiCostDaysTable).where(eq(aiCostDaysTable.day, day)).limit(1);
-    if (final?.f) continue;
+    if (finalDays.has(utcDay(row.createdAt))) continue;
     // Confirmed: fal gave its id. Failed: fal answered with an error, so it
     // did not take the request. Possible: no id, and no answer we can trust.
     const status = row.vendorStatus;
@@ -205,12 +208,4 @@ export async function repairRenderReceipts(now = new Date()): Promise<{ confirme
     }
   }
   return counts;
-}
-
-/** The hourly upkeep: repair, recompute open days, finalize expired ones. */
-export async function runCostLedgerUpkeep(now = new Date()): Promise<{ repaired: { confirmed: number; possible: number; failed: number }; recomputed: number; finalized: number }> {
-  const repaired = await repairRenderReceipts(now);
-  const recomputed = await recomputeOpenDays();
-  const finalized = await finalizeExpiredDays(now);
-  return { repaired, recomputed, finalized };
 }

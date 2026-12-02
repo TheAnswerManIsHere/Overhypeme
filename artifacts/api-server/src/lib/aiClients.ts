@@ -27,7 +27,7 @@ import { getOpenAIClient as getVendorOpenAIClient } from "@workspace/integration
 import { selectedBackend } from "./doubleSelection";
 import { openaiDouble } from "./aiDouble/doubles";
 import { Allowance, recordingOpenAI, type RecorderContext } from "./aiDouble/recorder";
-import { ledgerFetch } from "./costLedger/fetch";
+import { ledgeredFetch } from "./costLedger/fetch";
 
 export type AiBackend = "vendors" | "recorded-double" | "recorder";
 
@@ -60,7 +60,7 @@ export function recorder(): { allowance: Allowance; ctx: RecorderContext; openai
   };
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("OPENAI_API_KEY must be set for AI_BACKEND=recorder.");
-  const openai = recordingOpenAI(new OpenAI({ apiKey, maxRetries: 0, fetch: ledgerFetch() }), allowance, ctx);
+  const openai = recordingOpenAI(new OpenAI({ apiKey, maxRetries: 0, fetch: ledgeredFetch }), allowance, ctx);
   recorderState = { allowance, ctx, openai };
   return recorderState;
 }
@@ -82,7 +82,7 @@ export function getOpenAIClient(): OpenAI {
   // modules, so the wrapper is put on here, once per vendor client.
   return openaiFor(() => {
     const vendor = getVendorOpenAIClient() as unknown as OpenAI;
-    if (ledgeredVendor?.from !== vendor) ledgeredVendor = { from: vendor, client: vendor.withOptions({ fetch: ledgerFetch() }) };
+    if (ledgeredVendor?.from !== vendor) ledgeredVendor = { from: vendor, client: vendor.withOptions({ fetch: ledgeredFetch }) };
     return ledgeredVendor.client;
   });
 }
@@ -94,6 +94,6 @@ export function getEmbeddingsClient(): OpenAI {
   return openaiFor(() => {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
-    return new OpenAI({ apiKey, fetch: ledgerFetch() });
+    return new OpenAI({ apiKey, fetch: ledgeredFetch });
   });
 }

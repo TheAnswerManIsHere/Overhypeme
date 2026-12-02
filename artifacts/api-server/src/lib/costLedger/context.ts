@@ -13,6 +13,7 @@
  * fault errs towards the tripwire.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { NextFunction, Request, Response } from "express";
 import type { AiCostFunding, AiCostInitiator } from "@workspace/db/schema";
 
 /** Every kind of AI work, closed: a call with none is recorded as "unlabelled", and CI fails on one. */
@@ -128,4 +129,25 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
 export function runWithJobCostContext<T>(queue: string, stored: unknown, fn: () => T): T {
   const ctx = parseStoredCostContext(stored);
   return store.run(ctx.kind ? ctx : { ...ctx, kind: QUEUE_COST_KIND[queue] ?? undefined, kindIsDefault: true }, fn);
+}
+
+/** Default kinds by route group: used only where the work names none, never inherited by a job a request enqueues. */
+const ROUTE_DEFAULT_KINDS: Array<[prefix: string, kind: CostKind]> = [
+  ["/api/ai/tokenize-enrichment", "enrichment"],
+  ["/api/ai/", "submission_helper"],
+  ["/api/facts", "submission_helper"],
+  ["/api/admin", "admin_analysis"],
+];
+
+/**
+ * Who started any AI work a request pays for: a member, an admin or a visitor,
+ * unpaid unless a purchase-funded admission says otherwise, with its route
+ * group's default kind. After the auth middleware, which sets `req.user`.
+ */
+export function costContextMiddleware() {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const user = (req as Request & { user?: { isAdmin?: boolean } }).user;
+    const kind = ROUTE_DEFAULT_KINDS.find(([prefix]) => req.originalUrl.startsWith(prefix))?.[1];
+    store.run({ initiator: user ? (user.isAdmin ? "admin" : "member") : "visitor", funding: "unpaid", ...(kind ? { kind, kindIsDefault: true } : {}) }, next);
+  };
 }

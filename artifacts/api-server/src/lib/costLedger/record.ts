@@ -72,35 +72,26 @@ function stream(key: string): Stream {
 
 /** Note one write's result for a stream; returns true when this result rang. Exported for tests. */
 export function noteWriteResult(writer: CostWriter, provider: AiCostProvider, ok: boolean, now = Date.now()): boolean {
-  const key = `${writer}:${provider}`;
-  const s = stream(key);
+  const s = stream(`${writer}:${provider}`);
   s.events.push({ at: now, ok });
   while (s.events.length && s.events[0]!.at < now - WINDOW_MS) s.events.shift();
+  const failures = s.events.filter((e) => !e.ok).length;
+  const successes = s.events.length - failures;
   if (ok) {
     s.consecutive = 0;
-    const failures = s.events.filter((e) => !e.ok).length;
     // Recovery is a success, not a quiet interval: once successes hold the
     // window again, a new episode may ring.
-    if (failures <= s.events.length - failures) s.rang = false;
+    if (failures <= successes) s.rang = false;
     return false;
   }
   s.consecutive += 1;
   if (s.rang) return false;
-  const failures = s.events.filter((e) => !e.ok).length;
-  const successes = s.events.length - failures;
   if (s.consecutive >= CONSECUTIVE_TO_RING || (failures >= WINDOW_FAILURES_TO_RING && failures > successes)) {
     s.rang = true;
     reportOperationalAlert("unrecorded_spend", { what: "ai_cost_record", writer, provider, consecutive: s.consecutive, failuresIn30m: failures });
     return true;
   }
   return false;
-}
-
-/** Failures counted since start, by stream, for the Costs page (increment 2). */
-export function recordingFailureCounts(): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [k, s] of streams) out[k] = s.events.filter((e) => !e.ok).length;
-  return out;
 }
 
 /** Test-only reset. */
@@ -110,7 +101,8 @@ export function __resetCostEpisodesForTests(): void {
 
 // ── The write ────────────────────────────────────────────────────────
 
-function utcDay(d: Date): string {
+/** The UTC day a moment falls on, as the record keys it (YYYY-MM-DD). */
+export function utcDay(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
@@ -184,8 +176,14 @@ export async function flushCostWrites(): Promise<void> {
   while (pending.size) await Promise.all([...pending]);
 }
 
-/** For the account purge: called inside its transaction after it has locked the user row FOR UPDATE. */
+/**
+ * For the account purge, inside its transaction: lock the user row, then blank
+ * the fal request ids image provenance links to the account. The lock is what
+ * makes it race-safe (`writeSubmission` holds the row FOR SHARE), so it is
+ * taken here, not left to the caller.
+ */
 export async function blankRequestIdsForAccount(tx: { execute: (query: SQL) => Promise<unknown> }, userId: string): Promise<void> {
+  await tx.execute(sql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`);
   await tx.execute(sql`
     UPDATE ai_cost_records SET provider_request_id = NULL
     WHERE provider_request_id IN (

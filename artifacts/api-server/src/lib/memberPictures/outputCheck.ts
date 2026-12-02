@@ -29,7 +29,7 @@ export function __setOutputClassifierForTest(fn: Classifier | null): void {
 }
 
 /** The classifier's cost per call, for the gate and the ledger: a fraction of a cent, recorded as an estimate. */
-const CLASSIFIER_CALL_USD = 0.001;
+export const CLASSIFIER_CALL_USD = 0.001;
 
 export async function checkMemberPictureOutput(args: {
   attemptId: number;

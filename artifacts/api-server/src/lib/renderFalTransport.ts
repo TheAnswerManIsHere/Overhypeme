@@ -21,11 +21,9 @@
 import { falQueueSubmitHeaders } from "./falRetention";
 import { aiBackend } from "./aiClients";
 import { fal, getFalApiKey } from "./falClient";
-import { ledgerFetch } from "./costLedger/fetch";
+import { ledgeredFetch } from "./costLedger/fetch";
 
-/** The submit's fetch: through the cost ledger, which records it (launch Phase 11). Made on first use: the ledger's module sits in an import cycle with the fal client. */
-let ledgered: typeof fetch | null = null;
-const submitFetch: typeof fetch = (input, init) => (ledgered ??= ledgerFetch())(input, init);
+
 
 export interface RenderFal {
   /** Submit once; resolves to fal's request id. Never retried. */
@@ -79,7 +77,7 @@ async function parseBody(text: string): Promise<unknown> {
 
 const liveFal: RenderFal = {
   async submit(endpointId, input, signal) {
-    const res = await submitFetch(`${FAL_QUEUE_BASE}/${endpointId}`, {
+    const res = await ledgeredFetch(`${FAL_QUEUE_BASE}/${endpointId}`, {
       method: "POST",
       headers: falQueueSubmitHeaders(liveKey()),
       body: JSON.stringify(input),
