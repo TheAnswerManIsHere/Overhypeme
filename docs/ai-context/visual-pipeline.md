@@ -229,7 +229,7 @@ beside the eval run rather than inside it (plan
   (`look_styles.preview_image_path`). It is made by running an evaluation with
   the Nano Banana family over the looks and the man, woman and pet scenarios,
   then pressing "Use as the <look> sample" under a picture on the judging
-  page (`POST /admin/comparison/panels/:id/look-sample`, `lib/lookSamples.ts`).
+  page (`POST /admin/comparison/panels/:id/look-sample`, `artifacts/api-server/src/lib/lookSamples.ts`).
   The server refuses a picture from a panel of another look, one not yet
   rendered, and one not drawn on the styled engine for its mode
   (`IMAGE_ENGINE_IDS.styled`), so a sample always shows what a member choosing
