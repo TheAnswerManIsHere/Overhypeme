@@ -339,7 +339,7 @@ to the authenticated admin by design. Full mechanics:
 
 What the platform spends on AI, recorded for David's burn-rate view (plan
 `docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md`, approved 2026-12-02; module
-`lib/costLedger/`). Distinct from the per-account backstop below, which it
+`artifacts/api-server/src/lib/costLedger/`). Distinct from the per-account backstop below, which it
 never feeds.
 
 - **One seam.** Every paid submission to fal or OpenAI passes one fetch
@@ -369,7 +369,7 @@ fail-closed control, not just a budgeting nicety — an unbounded generation pat
 spends real money with no upper limit.
 
 **Its one caller is the member picture** (launch Phase 7): `gateMemberCall`
-(`lib/memberPictures/spend.ts`) checks it before each paid render and photo
+(`artifacts/api-server/src/lib/memberPictures/spend.ts`) checks it before each paid render and photo
 check. The platform's own spending record is the separate AI cost record
 above (launch Phase 11), which this gate never reads.
 
