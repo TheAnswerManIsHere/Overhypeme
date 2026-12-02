@@ -31,6 +31,7 @@ import {
 import { getConfigInt } from "./adminConfig";
 import { logger } from "./logger";
 import { JobInvocation, LEASE_INTERVAL, ownedBy, runAsInvocation } from "./jobFence";
+import { runWithJobCostContext, storableCostContext } from "./costLedger/context";
 import {
   WORKER_INSTANCE_ID,
   stampLaneScheduled,
@@ -402,6 +403,8 @@ export async function enqueueJob(
       maxAttempts: options.maxAttempts ?? USE_CONFIGURED_MAX_ATTEMPTS,
       nextAttemptAt: options.nextAttemptAt ?? new Date(),
       externalId: options.externalId ?? null,
+      // Who started this and what funded it, restored around its handler.
+      costContext: storableCostContext(),
     })
     .returning({ id: asyncJobsTable.id, status: asyncJobsTable.status });
   // Inside a caller's transaction, the insert runs under a savepoint: a dedupe
@@ -554,7 +557,9 @@ async function processClaimedJob(
     // nothing, because the claim it would need is gone.
     const run = runAsInvocation(invocation, async (): Promise<HandlerResult> => {
       try {
-        return await handler.run(row.payload, row);
+        // Under the cost context its enqueuer stored (launch Phase 11), so the
+        // AI it pays for is recorded as theirs, with its queue's kind of work.
+        return await runWithJobCostContext(row.queue, row.costContext, () => handler.run(row.payload, row));
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
       }

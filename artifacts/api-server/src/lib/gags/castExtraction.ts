@@ -42,6 +42,7 @@ import {
 import { callUtilityLLM, resolveLLMSettings } from "../utilityLLM";
 import { CANONICAL_SUBJECT_NAME_FORMS_LC, renderPersonalized } from "../renderCanonical";
 import { shortSpeakerRole } from "../imagePrompt/compilers/nanoBanana2";
+import { withDefaultCostKind } from "../costLedger/context";
 
 /** Bumped whenever the prompt or the normalization below changes. v2: the stand-in name is removed from descriptions. */
 export const CAST_EXTRACTION_PROMPT_VERSION = "v2";
@@ -180,13 +181,13 @@ export async function extractCastWithModel(input: CastExtractionInput, callModel
 /** The real call, on the utility model. */
 export async function extractCast(input: CastExtractionInput): Promise<CastExtractionResult> {
   return extractCastWithModel(input, async (system, user) => {
-    const response = await callUtilityLLM({
+    const response = await withDefaultCostKind("gag_writing", () => callUtilityLLM({
       responseFormat: zodResponseFormat(castWireSchema, "gag_cast"),
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
       ],
-    });
+    }));
     return response.choices[0]?.message?.content ?? "";
   });
 }

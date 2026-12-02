@@ -29,7 +29,7 @@ export const COST_KINDS = [
   "visual_concepts",
   "embeddings",
   "reference_research",
-  "signup_helper",
+  "submission_helper",
   "admin_analysis",
   "unlabelled",
 ] as const;
@@ -41,6 +41,8 @@ export interface CostContext {
   funding: AiCostFunding;
   /** The image request row a render submission belongs to, so the record and the "already counted" mark commit together. */
   generationRequestId?: number;
+  /** The kind is a default (a job queue's, a route group's), not named by the work: a child job does not inherit it. */
+  kindIsDefault?: boolean;
 }
 
 const DEFAULT_CONTEXT: CostContext = { initiator: "system", funding: "unpaid" };
@@ -53,7 +55,18 @@ export function currentCostContext(): CostContext {
 
 /** Run `fn` with the current context changed by `patch`. */
 export function withCostContext<T>(patch: Partial<CostContext>, fn: () => T): T {
-  return store.run({ ...currentCostContext(), ...patch }, fn);
+  return store.run({ ...currentCostContext(), ...(patch.kind ? { kindIsDefault: false } : {}), ...patch }, fn);
+}
+
+/**
+ * Name the kind of work `fn` does only where nothing more specific was named:
+ * a route group's or a job queue's default. A default is never stored with a
+ * job it enqueues, so the job takes its own queue's kind.
+ */
+export function withDefaultCostKind<T>(kind: CostKind, fn: () => T): T {
+  const ctx = currentCostContext();
+  if (ctx.kind && !ctx.kindIsDefault) return fn();
+  return store.run({ ...ctx, kind, kindIsDefault: true }, fn);
 }
 
 /** Name the kind of work `fn` does. */
@@ -74,7 +87,7 @@ export interface StoredCostContext {
 }
 
 export function storableCostContext(ctx: CostContext = currentCostContext()): StoredCostContext {
-  return { ...(ctx.kind ? { kind: ctx.kind } : {}), initiator: ctx.initiator, funding: ctx.funding };
+  return { ...(ctx.kind && !ctx.kindIsDefault ? { kind: ctx.kind } : {}), initiator: ctx.initiator, funding: ctx.funding };
 }
 
 const INITIATORS = new Set<string>(["member", "visitor", "admin", "system"]);
@@ -108,5 +121,5 @@ export const QUEUE_COST_KIND: Record<string, CostKind | undefined> = {
 /** Run a job's handler under the context its enqueuer stored, with its queue's kind where none was named. */
 export function runWithJobCostContext<T>(queue: string, stored: unknown, fn: () => T): T {
   const ctx = parseStoredCostContext(stored);
-  return store.run({ ...ctx, kind: ctx.kind ?? QUEUE_COST_KIND[queue] }, fn);
+  return store.run(ctx.kind ? ctx : { ...ctx, kind: QUEUE_COST_KIND[queue], kindIsDefault: true }, fn);
 }

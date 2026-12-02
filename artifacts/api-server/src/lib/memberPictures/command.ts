@@ -29,6 +29,7 @@ import { uploadMemberReference } from "./reference";
 import { admitFriendPhoto, deleteVendorFile, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
 import { logger } from "../logger";
+import { withCostKind } from "../costLedger/context";
 
 type MemberPictureErrorCode =
   | "request_reused"
@@ -421,14 +422,14 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   let analysis: SourceImageAnalysis;
   try {
     await gateMemberCall(userId, PHOTO_CHECK_ENDPOINT);
-    analysis = await analyzeSourceImage({ uploadedObjectPath: uploadKey, imageUrl: referenceImageUrl }, {
+    analysis = await withCostKind("photo_check", () => analyzeSourceImage({ uploadedObjectPath: uploadKey, imageUrl: referenceImageUrl }, {
       onPaidCheck: () => recordCost({
         userId, jobType: "image", endpointId: PHOTO_CHECK_ENDPOINT.endpointId,
         unitPriceAtCreation: PHOTO_CHECK_ENDPOINT.estimatedCostUsdPerCall, billingUnits: 1,
         computedCostUsd: PHOTO_CHECK_ENDPOINT.estimatedCostUsdPerCall, pricingFetchedAt: new Date(),
         jobReferenceId: `check:photo:${createHash("sha256").update(uploadKey).digest("hex")}:${randomUUID()}`, isEstimated: true,
       }),
-    });
+    }));
   } catch (err) {
     if (err instanceof MemberSpendRefusedError) throw new MemberPictureError("temporarily_unavailable", "Pictures are temporarily unavailable for this account.", 503);
     throw err;

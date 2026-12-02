@@ -29,7 +29,8 @@ import { FROZEN_FALLBACK_KEY, freezeFallbackChoice } from "./engineFallback";
 import { isValidRenderStyleSnapshot, resolveAndFreezeRenderStyle, type ResolvedRenderStyleSnapshot } from "./imagePrompt/styleResolution";
 import { engineFamilyOf, liveRecipeVersionIdForFamily } from "./imagePrompt/recipeStore";
 import { currentEnginePacing } from "./memberPictures/pacing";
-import { assertCanSpendPicture, lockAccountForSpend, pictureHasLedgerRow, spendPictureCredit } from "./credits/pictures";
+import { assertCanSpendPicture, lockAccountForSpend, pictureFunding, pictureHasLedgerRow, spendPictureCredit } from "./credits/pictures";
+import { withCostContext } from "./costLedger/context";
 
 /** RenderControls plus the route-attached fields `imagePromptJobs` reads. */
 export type RenderControlsWithRefs = RenderControls & {
@@ -287,12 +288,18 @@ export async function buildAndEnqueueImagePromptAttempt(
     })
     .returning({ id: imagePromptAttemptsTable.id });
 
-  await enqueueJob({
+  // A member's picture spends its credit first, so its jobs carry what funded
+  // it (launch Phase 11): paid only when the lot drawn was bought, decided
+  // here at admission and never inferred later. Its planning and its render
+  // are both recorded as the member's picture.
+  const funding = member ? await pictureFunding(await spendPictureCredit(args.userId!, attempt!.id, tx), tx) : null;
+  const enqueuePrompt = () => enqueueJob({
     queue: IMAGE_PROMPT_QUEUE,
     payload: { attemptId: attempt!.id },
     dedupeKey: promptJobDedupeKey(attempt!.id),
   }, tx);
-  if (member) await spendPictureCredit(args.userId!, attempt!.id, tx);
+  if (funding) await withCostContext({ kind: "member_picture", initiator: "member", funding }, enqueuePrompt);
+  else await enqueuePrompt();
 
   return { renderJobId, attemptId: attempt!.id };
   });

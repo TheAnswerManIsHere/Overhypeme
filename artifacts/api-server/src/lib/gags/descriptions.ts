@@ -45,6 +45,7 @@ import { callUtilityLLM } from "../utilityLLM";
 import { renderedGagProjection } from "../imagePrompt/directInput";
 import { stableStringify } from "../factRenderScenarios";
 import { logger } from "../logger";
+import { withDefaultCostKind } from "../costLedger/context";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Db = typeof db | Tx;
@@ -295,13 +296,13 @@ export type DescriptionDrafter = (content: VisualPromptStrategyOverride, factTex
  * DESCRIPTION_SWEEP_BATCH versions a run, each try counted in `attempts`.
  */
 export const draftDescriptionWithModel: DescriptionDrafter = async (content, factText) => {
-  const response = await callUtilityLLM({
+  const response = await withDefaultCostKind("gag_writing", () => callUtilityLLM({
     responseFormat: zodResponseFormat(draftWireSchema, "gag_description"),
     messages: [
       { role: "system", content: DESCRIPTION_SYSTEM_PROMPT },
       { role: "user", content: buildDescriptionUserMessage(content, factText) },
     ],
-  });
+  }));
   return parseDescriptionResponse(response.choices[0]?.message?.content ?? "");
 };
 

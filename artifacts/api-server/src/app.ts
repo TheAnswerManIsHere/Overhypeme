@@ -1,4 +1,5 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
+import { runWithCostContext, withDefaultCostKind } from "./lib/costLedger/context";
 import crypto from "crypto";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -323,6 +324,21 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
   // isolation scope so every reported error/transaction in this request can be
   // filtered by user. Using the isolation scope (not setUser on the global scope)
   // ensures concurrent requests don't leak each other's user context.
+  // Who started any AI work this request pays for (launch Phase 11): the
+  // cost record's initiator. Funding is unpaid unless a purchase-funded
+  // admission says otherwise; nothing here identifies the person.
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    runWithCostContext({ initiator: req.user ? (req.user.isAdmin ? "admin" : "member") : "visitor", funding: "unpaid" }, next);
+  });
+  // Default kinds of work by route group, used only where the work names none
+  // and never inherited by a job a request enqueues: the submission helpers,
+  // and an admin's analysis tools (launch Phase 11).
+  app.use("/api/ai", (req: Request, _res: Response, next: NextFunction) => {
+    withDefaultCostKind(req.path.startsWith("/tokenize-enrichment") ? "enrichment" : "submission_helper", next);
+  });
+  app.use("/api/facts", (_req: Request, _res: Response, next: NextFunction) => withDefaultCostKind("submission_helper", next));
+  app.use("/api/admin", (_req: Request, _res: Response, next: NextFunction) => withDefaultCostKind("admin_analysis", next));
+
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const scope = Sentry.getIsolationScope();
     if (req.user?.id) {
