@@ -7,6 +7,7 @@
  *   POST /api/facts/:factId/member-pictures              make one picture (one credit)
  *   POST /api/member-pictures/photo-check                whether an owned photo shows a person or a pet (no credit)
  *   GET  /api/member-pictures                            the member's pictures not yet finished, and recent ones
+ *   GET  /api/member-pictures/typical-time?look=         how long a new one in that look usually takes
  *   GET  /api/member-pictures/:attemptId                 one picture's state
  *
  * A finished picture is served through `GET /api/memes/ai-user/image`, which
@@ -26,6 +27,7 @@ import { checkMemberPhoto, MemberPictureError, requestMemberPicture, type Member
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { memberFailureWords } from "../lib/memberPictures/failures";
 import type { MemberPacing } from "../lib/memberPictures/pacing";
+import { typicalTimeForLook } from "../lib/memberPictures/typicalTime";
 import { showOrdinals, showSeed } from "../lib/memberPictures/show";
 import { liveContent } from "../lib/contentVisibility";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
@@ -357,6 +359,20 @@ router.get("/member-pictures", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const [pictures, credits] = await Promise.all([statesFor(req.user.id, null), creditBalance(req.user.id)]);
   res.json({ pictures, credits });
+});
+
+// The Overhype page's "How it works" card (plan PLAN_OVERHYPE_GUIDANCE.md):
+// the measured typical time of the engine a new picture in this look would be
+// routed to, or null. Registered before `/:attemptId`, which would read the
+// path as an id.
+const typicalTimeQuery = z.object({ look: z.string().trim().min(1).max(64).optional() });
+router.get("/member-pictures/typical-time", async (req: Request, res: Response) => {
+  setNoStore(res);
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const q = typicalTimeQuery.safeParse(req.query);
+  if (!q.success) { res.status(400).json({ error: "Invalid look" }); return; }
+  const pacing: MemberPacing | null = await typicalTimeForLook(q.data.look ?? null);
+  res.json({ pacing });
 });
 
 router.get("/member-pictures/:attemptId", async (req: Request, res: Response) => {

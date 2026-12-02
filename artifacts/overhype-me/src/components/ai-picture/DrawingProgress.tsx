@@ -95,6 +95,16 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
   return (
     <section className="space-y-4 rounded-md border border-white/10 p-4" role="status" aria-live="polite" data-testid="ai-picture-drawing-progress"
       data-animation={animation} data-phrase-set={set}>
+      {/* What is happening and what comes next, from the first frame (plan PLAN_OVERHYPE_GUIDANCE.md). */}
+      {!done && (
+        <div className="space-y-1" data-testid="ai-picture-drawing-guide">
+          <p className="text-sm font-medium">We're drawing your Overhype now.</p>
+          <p className="text-sm text-muted-foreground">
+            When it's done you'll see it here, then it opens on its own page. You can leave: it keeps drawing and will be waiting in{" "}
+            <a href="/library" className="underline" data-testid="ai-picture-drawing-library">Library → My Overhypes</a>.
+          </p>
+        </div>
+      )}
       {pacing && (
         <p className="text-sm text-muted-foreground" data-testid="ai-picture-typical">Usually takes {typicalWords(pacing.medianMs)}.</p>
       )}
@@ -127,7 +137,7 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
       </ol>
       {!done && isLongWait(elapsed, pacing) && (
         <p className="text-sm text-muted-foreground" data-testid="ai-picture-long-wait">
-          Taking longer than usual — it'll keep going. You can leave; it will be in your Library.
+          Taking longer than usual, but it'll keep going.
         </p>
       )}
       {readFailed && (

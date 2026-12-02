@@ -145,6 +145,20 @@ function OverhypeView({ overhype: o }: { overhype: OverhypeView }) {
 
           {o.isOwner && (
             <div className="space-y-4" data-testid="overhype-owner">
+              {/* What its maker can do now (plan PLAN_OVERHYPE_GUIDANCE.md): every visit, no first-run state. */}
+              <section className="space-y-1 rounded-md border border-white/10 bg-white/5 p-4 text-sm" aria-labelledby="overhype-what-now" data-testid="overhype-what-now">
+                <h2 id="overhype-what-now" className="font-display text-lg uppercase tracking-wide">What now?</h2>
+                <ul className="list-disc space-y-1 pl-5">
+                  <li data-testid="overhype-what-now-share">
+                    {o.isPublic
+                      ? "Share it: anyone with the link can see it."
+                      : "It's private, so its link opens for you alone. Make it public below to share it."}
+                  </li>
+                  <li>Turn it into a meme to add your own caption.</li>
+                  <li>Change who can see it, or delete it, below.</li>
+                  <li>It's kept in <Link href="/library" className="underline">Library → My Overhypes</Link>.</li>
+                </ul>
+              </section>
               <PausedWhenReadOnly className="w-full">
                 <Button variant="outline" size="lg" className="w-full gap-2" onClick={turnIntoMeme} data-testid="overhype-turn-into-meme">
                   <Wand2 className="h-4 w-4" /> Turn this into a meme
