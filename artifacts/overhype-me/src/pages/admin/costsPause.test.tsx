@@ -4,7 +4,7 @@
 // resume, and the tripwire's level.
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
-import { AiPausePanel, type PauseStatus } from "./costsPause";
+import { AiPausePanel, PAUSE_POLL_MS, type PauseStatus } from "./costsPause";
 
 const RUNNING: PauseStatus = {
   state: { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null },
@@ -85,6 +85,42 @@ describe("the AI pause panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume paid AI work" }));
     await waitFor(() => expect(screen.getByText("The resume could not be saved.")).toBeTruthy());
     expect(screen.getByTestId("costs-pause-paused")).toBeTruthy();
+  });
+
+  it("a pause that happens while the page is open shows on the next read, and a level being typed is kept", async () => {
+    let current: PauseStatus = RUNNING;
+    calls = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? "GET" });
+      return new Response(JSON.stringify(current), { status: 200 });
+    }));
+    render(<AiPausePanel />);
+    await screen.findByTestId("costs-pause-running");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "40" } });
+    // The tripwire trips elsewhere; the page is looked at again.
+    current = TRIPPED;
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await screen.findByTestId("costs-pause-paused");
+    expect(screen.getByRole("button", { name: "Resume paid AI work" })).toBeTruthy();
+    expect((screen.getByRole("textbox") as HTMLInputElement).value, "the edit in progress is kept").toBe("40");
+    expect(calls.filter((c) => c.method === "GET").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("the panel re-reads the pause on its own while open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let current: PauseStatus = RUNNING;
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(current), { status: 200 })));
+      render(<AiPausePanel />);
+      await screen.findByTestId("costs-pause-running");
+      current = TRIPPED;
+      await vi.advanceTimersByTimeAsync(PAUSE_POLL_MS);
+      await screen.findByTestId("costs-pause-paused");
+      expect((screen.getByRole("textbox") as HTMLInputElement).value, "an untouched field follows the server").toBe("25");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("an unconfirmed state is shown as refusing", async () => {

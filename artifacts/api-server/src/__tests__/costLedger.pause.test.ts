@@ -46,7 +46,7 @@ import { aiPauseResponseMiddleware } from "../lib/costLedger/pauseResponses.js";
 import { ledgerFetch } from "../lib/costLedger/fetch.js";
 import { flushCostWrites } from "../lib/costLedger/record.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
-import { __resetHandlersForTest, asyncJobsTick, enqueueJob, registerJobHandler, terminalFailure, AI_PAUSE_RETRY_MS } from "../lib/asyncJobs.js";
+import { __resetHandlersForTest, asyncJobsTick, enqueueJob, registerJobHandler, terminalFailure, AI_PAUSE_RETRY_MS, AI_PAUSE_WAITING } from "../lib/asyncJobs.js";
 
 const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null };
 const STOPPED: AiPauseState = { ...RUNNING, paused: true, reason: "stop", since: "2099-01-01T00:00:00Z" };
@@ -228,6 +228,39 @@ describe("the job queue", () => {
     assert.notEqual(row!.status, "failed");
     assert.ok(row!.nextAttemptAt!.getTime() >= before + AI_PAUSE_RETRY_MS - 1_000);
     assert.deepEqual(alerts, []);
+  });
+
+  it("a waiting job is not handed to its handler again while the pause lasts, and runs once after the resume", async () => {
+    __setPauseReaderForTest(async () => ({ state: STOPPED }));
+    const queue = `${QUEUE_PREFIX}${randomUUID().slice(0, 8)}`;
+    let runs = 0;
+    registerJobHandler(queue, {
+      async run() {
+        runs += 1;
+        await assertAiNotPaused();
+        return { ok: true };
+      },
+    });
+    const { jobId } = await enqueueJob({ queue, payload: {} });
+    const due = () => db.update(asyncJobsTable).set({ nextAttemptAt: new Date(Date.now() - 1_000) }).where(eq(asyncJobsTable.id, jobId));
+    await asyncJobsTick(db, new Date(), { queues: [queue] });
+    assert.equal(runs, 1, "the first run meets the pause");
+    for (let minute = 0; minute < 3; minute++) {
+      await due();
+      await asyncJobsTick(db, new Date(), { queues: [queue] });
+    }
+    assert.equal(runs, 1, "held, not run, each minute the pause lasts");
+    const [held] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, jobId));
+    assert.equal(held!.attempts, 0);
+    assert.equal(held!.lastError, AI_PAUSE_WAITING);
+
+    __resetPauseCacheForTest();
+    __setPauseReaderForTest(async () => ({ state: RUNNING }));
+    await due();
+    await asyncJobsTick(db, new Date(), { queues: [queue] });
+    assert.equal(runs, 2, "it runs after the resume");
+    const [done] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, jobId));
+    assert.equal(done!.status, "done");
   });
 
   it("a job that ended itself because of the pause (a member's picture) ends, and rings no failure alert", async () => {

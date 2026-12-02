@@ -41,6 +41,7 @@ import gagsRouter from "../routes/gags.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { runEnrichmentForFact } from "../lib/enrichmentJobs.js";
 import { EnrichmentError } from "../lib/factEnrichment.js";
+import { AiPausedError } from "../lib/costLedger/pause.js";
 import { compileDirect } from "../lib/imagePrompt/compilers/nanoBanana2.js";
 import { directGagInput } from "../lib/imagePrompt/directInput.js";
 import { withCast } from "./helpers/gagCast.js";
@@ -265,6 +266,16 @@ describe("taxonomy run history (plan item 16; Issue #1018, increment 2.1b)", () 
     assert.equal(rows[0]!.requestedBy, adminId);
     assert.equal(rows[0]!.error, null);
     assert.deepEqual(rows[0]!.output, (await db.select().from(factsTable).where(eq(factsTable.id, id)))[0]!.enrichment);
+  });
+
+  // Launch Phase 11, increment 4 (PR #1486 round 1): the pause is no failure.
+  it("a call the AI pause refused writes no failed status and no history row; the run after the resume classifies", async () => {
+    const id = await insertFact({ enrichmentStatus: "pending", isActive: true, enrichment: buildPlaceholderFactEnrichment() });
+    await assert.rejects(runEnrichmentForFact(id, { classify: async () => { throw new AiPausedError("stop"); } }), AiPausedError);
+    assert.equal((await history(id)).length, 0, "no row for a run that sent nothing");
+    assert.equal((await db.select().from(factsTable).where(eq(factsTable.id, id)))[0]!.enrichmentStatus, "pending", "the fact still waits");
+    await runEnrichmentForFact(id, { classify: async () => ({ ...OTHER }) });
+    assert.deepEqual((await history(id)).map((r) => r.outcome), ["ok"]);
   });
 
   it("a failed call leaves a failed row with the error and no output, and the earlier taxonomy stays", async () => {

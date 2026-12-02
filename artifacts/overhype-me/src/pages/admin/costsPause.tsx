@@ -10,7 +10,7 @@
  * credits never counts. Its own load, so a failure here never hides the
  * figures, and the figures' failure never hides the pause.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2, PauseCircle, PlayCircle } from "lucide-react";
 import { usd } from "./costsFormat";
@@ -44,6 +44,9 @@ async function pauseRequest(path: string, init?: RequestInit): Promise<PauseStat
   return body;
 }
 
+/** How often the panel re-reads the pause while open: a tripwire or another admin can change it meanwhile. */
+export const PAUSE_POLL_MS = 30_000;
+
 function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "an unknown time";
 }
@@ -65,9 +68,16 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
   const [level, setLevel] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
 
-  const show = useCallback((body: PauseStatus) => {
+  // The level last shown from the server: the field differing from it is an
+  // edit in progress, which a background refresh leaves alone.
+  const shownLevel = useRef<string | null>(null);
+  const busyRef = useRef(false);
+
+  const show = useCallback((body: PauseStatus, keepEdit = false) => {
     setStatus(body);
-    setLevel(String(body.levelUsd));
+    const next = String(body.levelUsd);
+    setLevel((current) => (keepEdit && shownLevel.current !== null && current !== shownLevel.current ? current : next));
+    shownLevel.current = next;
     setError(null);
   }, []);
 
@@ -79,12 +89,32 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
     }
   }, [show]);
 
+  // A background re-read: the state as it is now, an edit in progress kept,
+  // and a failed read keeping what is shown (its error is for the first load).
+  const refresh = useCallback(async () => {
+    if (busyRef.current) return;
+    try {
+      const body = await pauseRequest("/api/admin/costs/pause");
+      if (!busyRef.current) show(body, true);
+    } catch {
+      // Kept as shown; the next read tries again.
+    }
+  }, [show]);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    const timer = window.setInterval(() => void refresh(), PAUSE_POLL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load, refresh]);
 
   const send = async (what: "stop" | "resume" | "level", path: string, init: RequestInit) => {
     setBusy(what);
+    busyRef.current = true;
     setSaved(null);
     try {
       const body = await pauseRequest(path, { headers: { "Content-Type": "application/json" }, ...init });
@@ -96,6 +126,7 @@ export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
       setError((e as Error).message);
     } finally {
       setBusy(null);
+      busyRef.current = false;
     }
   };
 

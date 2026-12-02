@@ -9,6 +9,7 @@ import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 import { registerJobHandler, type JobHandler } from "../asyncJobs";
 import { logger } from "../logger";
+import { isAiPaused } from "../costLedger/pause";
 import { PHOTO_SUBJECT_CHECK_QUEUE, SUBJECT_CHECK_LIMIT_MS, admitSubjectCheck, needsSubjectCheck, verdictOf, type AdmittedSubjectCheck } from "../photoSubjectCheck";
 import { analyzeMemberPhoto } from "./command";
 
@@ -49,6 +50,10 @@ export async function runPhotoSubjectCheck(check: AdmittedSubjectCheck): Promise
     await settle(check, { subjectCheckState: "checked", sourceImageAnalysis: analysis, sourceImageAnalysisVersion: SOURCE_IMAGE_ANALYZER_VERSION });
     return verdict.subject;
   } catch (err) {
+    // Paused (launch Phase 11, increment 4): nothing was checked, and the
+    // photo stays pending for this very check. The queue puts the job back to
+    // wait and runs it after the resume; the backfill settles it itself.
+    if (isAiPaused(err)) throw err;
     logger.warn({ err, objectPath }, "[photo-subject-check] the check could not run");
     await settle(check, { subjectCheckState: "failed" }).catch(() => undefined);
     return "failed";
@@ -122,7 +127,16 @@ export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd
     // The same admission as an upload or Check again: a photo whose check is
     // already pending and can still finish is left to it, counted as skipped.
     const admitted = await admitSubjectCheck(objectPath, userId!);
-    counts[admitted ? await runPhotoSubjectCheck(admitted) : "skipped"] += 1;
+    try {
+      counts[admitted ? await runPhotoSubjectCheck(admitted) : "skipped"] += 1;
+    } catch (err) {
+      if (!isAiPaused(err) || !admitted) throw err;
+      // Paused: this photo was not checked. It reads as failed, for Check
+      // again or the next run (it is still selected), and the run stops here:
+      // the backfill is resumable, so a run after the resume checks the rest.
+      await settle(admitted, { subjectCheckState: "failed" }).catch(() => undefined);
+      throw new Error(`Paid AI work is paused; the backfill stopped after ${counts.person + counts.pet + counts.unusable + counts.failed} checks. Run it again after the resume.`, { cause: err });
+    }
   }
   return counts;
 }

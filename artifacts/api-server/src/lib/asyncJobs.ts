@@ -32,7 +32,7 @@ import { getConfigInt } from "./adminConfig";
 import { logger } from "./logger";
 import { JobInvocation, LEASE_INTERVAL, ownedBy, runAsInvocation } from "./jobFence";
 import { runWithJobCostContext, storableCostContext } from "./costLedger/context";
-import { aiPauseReasonOf, endedByPause, watchForPause } from "./costLedger/pause";
+import { aiPauseReasonOf, currentPauseRefusal, endedByPause, watchForPause } from "./costLedger/pause";
 import {
   WORKER_INSTANCE_ID,
   stampLaneScheduled,
@@ -646,6 +646,26 @@ type PausedRun = { paused: true; reason: string | null };
 /** How long a job that met the AI pause waits before it is tried again: the pause is re-read about every half minute. */
 export const AI_PAUSE_RETRY_MS = 60_000;
 
+/** The `lastError` of a job put back to wait for the resume; the claim holds such a job while the pause is still on. */
+export const AI_PAUSE_WAITING = "waiting: paid AI work is paused";
+
+/**
+ * Hold a job that already met the pause while this server still reads the
+ * pause as on: it is not handed to its handler again, so a waiting job does
+ * no work (an upload, a request row) once per minute for the pause's whole
+ * length. Its wait is pushed on by a minute; it runs within a minute or so of
+ * the resume.
+ */
+async function holdWhilePaused(row: AsyncJobRow, paused: boolean, tx: unknown, lane?: JobLane): Promise<boolean> {
+  if (!paused || row.lastError !== AI_PAUSE_WAITING) return false;
+  await (tx as Pick<typeof defaultDb, "update">)
+    .update(asyncJobsTable)
+    .set({ nextAttemptAt: new Date(Date.now() + AI_PAUSE_RETRY_MS), updatedAt: new Date() })
+    .where(eq(asyncJobsTable.id, row.id));
+  logger.debug({ ...laneField(lane), id: row.id, queue: row.queue }, `${lanePrefix(lane)} AI still paused — job held`);
+  return true;
+}
+
 /**
  * Put a job that met the AI pause back to wait (launch Phase 11, increment 4,
  * plan *What a pause does to each kind of caller*): it does not use up an
@@ -660,7 +680,7 @@ async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, le
         .update(asyncJobsTable)
         .set({
           status: requeueStatus(row),
-          lastError: "waiting: paid AI work is paused",
+          lastError: AI_PAUSE_WAITING,
           nextAttemptAt: new Date(Date.now() + AI_PAUSE_RETRY_MS),
           ...LEASE_RELEASED,
           updatedAt: new Date(),
@@ -899,6 +919,8 @@ async function claimOne(
   queues: readonly string[],
   lane?: JobLane,
 ): Promise<ClaimedJobRow | null> {
+  // Read before the claim's transaction, so no row lock waits on it.
+  const paused = (await currentPauseRefusal()) != null;
   return dbInstance.transaction(async (tx) => {
     // Bounded: each deferred row leaves the due set, so this cannot spin.
     for (let guard = 0; guard < TICK_CLAIM_LIMIT; guard++) {
@@ -914,6 +936,7 @@ async function claimOne(
       if (!row) return null;
       const handler = HANDLERS.get(row.queue)!;
       if (await deferWhileHandlerUnavailable(row, handler, tx, lane)) continue;
+      if (await holdWhilePaused(row, paused, tx, lane)) continue;
       const [claimed] = (await tx
         .update(asyncJobsTable)
         .set({

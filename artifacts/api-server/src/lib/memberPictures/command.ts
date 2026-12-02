@@ -30,11 +30,17 @@ import { admitFriendPhoto, deleteVendorFile, friendPhotoState, friendReferenceUr
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
 import { logger } from "../logger";
 import { withCostKind } from "../costLedger/context";
-import { AI_PAUSED_MEMBER_MESSAGE, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
+import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
 
-/** Paid AI work is paused (launch Phase 11, increment 4): refused before any credit is spent. */
-function pausedRefusal(): MemberPictureError {
-  return new MemberPictureError("ai_paused", AI_PAUSED_MEMBER_MESSAGE, 503);
+/**
+ * Paid AI work is paused (launch Phase 11, increment 4): refused before any
+ * credit is spent. Carries the pause's refusal as its cause, when there is
+ * one, so `isAiPaused` still recognises it further up.
+ */
+function pausedRefusal(cause?: unknown): MemberPictureError {
+  const err = new MemberPictureError("ai_paused", AI_PAUSED_MEMBER_MESSAGE, 503);
+  if (cause !== undefined) (err as { cause?: unknown }).cause = cause;
+  return err;
 }
 
 type MemberPictureErrorCode =
@@ -425,6 +431,11 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   if (!(await isPhotoConfirmed(userId, uploadKey))) {
     throw new MemberPictureError("photo_confirmation_required", "Confirm this photo before using it.", 409);
   }
+  // Paused: refused before the photo is copied to the engine's storage, so a
+  // check waiting for the resume uploads nothing (launch Phase 11, increment 4).
+  if (!opts.referenceImageUrl) {
+    try { await assertAiNotPaused(); } catch (err) { throw pausedRefusal(err); }
+  }
   // The member's photo, at the size the engines are priced for, where the
   // photo check and the engine can fetch it. A friend's photo has one tracked
   // copy on its own short lifetime, and none once it closes (plan PLAN_OVERHYPE_WHO.md, C3).
@@ -443,7 +454,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
     }));
   } catch (err) {
     if (err instanceof MemberSpendRefusedError) throw new MemberPictureError("temporarily_unavailable", "Pictures are temporarily unavailable for this account.", 503);
-    if (isAiPaused(err)) throw pausedRefusal();
+    if (isAiPaused(err)) throw pausedRefusal(err);
     throw err;
   }
   return { analysis, referenceImageUrl };

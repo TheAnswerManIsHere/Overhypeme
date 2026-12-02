@@ -41,7 +41,8 @@ import { PHOTO_SUBJECT_CHECK_QUEUE, readSubjectCheck, requestSubjectCheck, store
 import {
   PHOTO_CHECK_RECOVERY_PROTOCOL, backfillSubjectChecks, photoSubjectCheckHandler, registerPhotoSubjectCheckHandler, runPhotoSubjectCheck,
 } from "../lib/memberPictures/photoCheckJob.js";
-import { recoverStuckProcessing } from "../lib/asyncJobs.js";
+import { asyncJobsTick, recoverStuckProcessing } from "../lib/asyncJobs.js";
+import { __resetPauseCacheForTest, __setPauseReaderForTest, type AiPauseState } from "../lib/costLedger/pause.js";
 import { listUploadsPage } from "../lib/myContent.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -365,5 +366,70 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     assert.ok(!(await Promise.all([a, b].map((p) => readSubjectCheck(p, userId)))).some((c) => c.state !== "checked"));
     assert.equal(again.population, 0, "the second run finds nothing left");
     assert.equal(visionCalls, calls, "and calls nothing");
+  });
+
+  describe("the AI pause (launch Phase 11, increment 4)", () => {
+    const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null };
+    const STOPPED: AiPauseState = { ...RUNNING, paused: true, reason: "stop", since: "2099-01-01T00:00:00Z" };
+    let uploads = 0;
+    const pause = (state: AiPauseState) => { __resetPauseCacheForTest(); __setPauseReaderForTest(async () => ({ state })); };
+    beforeEach(() => {
+      uploads = 0;
+      __setReferenceFalUploadForTest(async () => { uploads += 1; return "https://example.test/member-reference.jpg"; });
+    });
+    afterEach(() => { __setPauseReaderForTest(null); __resetPauseCacheForTest(); });
+
+    /** Make only this job due, as a minute passing would: other tests' pending jobs stay out of the tick. */
+    async function onlyDue(jobId: number): Promise<void> {
+      await db.execute(sql`UPDATE async_jobs SET next_attempt_at = CASE WHEN id = ${jobId} THEN now() - interval '1 second' ELSE now() + interval '1 day' END
+        WHERE queue = ${PHOTO_SUBJECT_CHECK_QUEUE} AND status IN ('pending', 'recovering')`);
+    }
+    const tick = () => asyncJobsTick(db, new Date(), { queues: [PHOTO_SUBJECT_CHECK_QUEUE] });
+
+    it("a check queued while paused waits, uploads nothing, is held while the pause lasts, and checks the photo after the resume", async () => {
+      registerPhotoSubjectCheckHandler();
+      const userId = await member();
+      const objectPath = await seedPhoto(userId);
+      await queued(objectPath);
+      const [job] = await jobsFor(objectPath);
+      pause(STOPPED);
+
+      await onlyDue(job!.id);
+      await tick();
+      const [waiting] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
+      assert.equal(waiting!.status, "pending", "put back to wait, not done");
+      assert.equal(waiting!.lastError, "waiting: paid AI work is paused");
+      assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "pending" }, "the photo still waits for this check");
+
+      // Still paused a minute later: the queue holds the job without running it.
+      await onlyDue(job!.id);
+      await tick();
+      assert.equal(uploads, 0, "the member's photo is not copied to the engine while paused");
+      assert.equal(visionCalls, 0);
+      const [held] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
+      assert.equal(held!.attempts, 0, "the pause uses no attempt");
+      assert.ok(held!.nextAttemptAt!.getTime() > Date.now(), "its wait is pushed on");
+
+      pause(RUNNING);
+      await onlyDue(job!.id);
+      await tick();
+      assert.equal(visionCalls, 1, "one check, after the resume");
+      assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "checked", subject: "person" });
+    });
+
+    it("the backfill stops at the pause: the photo it reached reads as failed for the next run, and nothing is called", async () => {
+      const userId = await member();
+      const objectPath = await seedPhoto(userId);
+      await queued(objectPath);
+      await db.update(t).set({ subjectCheckState: "failed" }).where(eq(t.objectPath, objectPath));
+      pause(STOPPED);
+      await assert.rejects(backfillSubjectChecks({ apply: true, allowanceUsd: 10, userIds: [userId] }), /paused/);
+      assert.equal(visionCalls, 0);
+      assert.equal(uploads, 0);
+      assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "failed" });
+      pause(RUNNING);
+      const after = await backfillSubjectChecks({ apply: true, allowanceUsd: 10, userIds: [userId] });
+      assert.equal(after.person, 1, "the run after the resume checks it");
+    });
   });
 });

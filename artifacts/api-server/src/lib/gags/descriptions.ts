@@ -45,6 +45,7 @@ import { callUtilityLLM } from "../utilityLLM";
 import { renderedGagProjection } from "../imagePrompt/directInput";
 import { stableStringify } from "../factRenderScenarios";
 import { logger } from "../logger";
+import { isAiPaused } from "../costLedger/pause";
 import { withDefaultCostKind } from "../costLedger/context";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -332,6 +333,8 @@ export interface DescriptionSweepResult {
   skipped: number;
   /** Claimed versions that another writer filled first. */
   noop: number;
+  /** The sweep stopped at the AI pause (launch Phase 11, increment 4); what it claimed was given back. */
+  paused?: boolean;
 }
 
 /**
@@ -407,6 +410,20 @@ export async function runDescriptionSweep(opts: { batch?: number; drafter?: Desc
         .returning({ id: factGagDescriptionsTable.id });
       if (written.length) result.drafted++; else result.noop++;
     } catch (err) {
+      if (isAiPaused(err)) {
+        // Paused (launch Phase 11, increment 4): nothing was drafted. The
+        // claim is given back, so a pause never uses up an attempt, and the
+        // sweep stops; its next run after the resume drafts the rest.
+        await (t.retry
+          ? db.update(factGagDescriptionsTable)
+            .set({ attempts: sql`${factGagDescriptionsTable.attempts} - 1`, updatedAt: new Date(0) })
+            .where(and(eq(factGagDescriptionsTable.id, id), isNull(factGagDescriptionsTable.text)))
+          : db.delete(factGagDescriptionsTable)
+            .where(and(eq(factGagDescriptionsTable.id, id), isNull(factGagDescriptionsTable.text))));
+        result.queued--;
+        result.paused = true;
+        break;
+      }
       result.failed++;
       const message = err instanceof Error ? err.message : String(err);
       logger.warn({ err, gagId: t.gagId }, "[gag-descriptions] drafting failed; retried by a later run");
