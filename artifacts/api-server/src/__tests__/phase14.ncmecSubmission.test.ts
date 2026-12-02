@@ -146,6 +146,9 @@ after(async () => {
     WHERE evidence_uri LIKE ${`${EVIDENCE_PREFIX}%`}`);
   await db.execute(sql`UPDATE quarantined_memes SET report_intent = false WHERE evidence_object_path LIKE ${`${EVIDENCE_PREFIX}%`}`);
   for (const id of ids) await db.delete(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
+  // The reconciler tests queue every owed case in the shared database, other
+  // suites' included; no suite but this one makes filing jobs, so remove them all.
+  await db.delete(asyncJobsTable).where(eq(asyncJobsTable.queue, "ncmec_submit"));
 });
 
 // ─── The sequence ───────────────────────────────────────────────────────────
