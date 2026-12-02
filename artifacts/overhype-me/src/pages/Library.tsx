@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, Bell, ChevronLeft, ChevronRight, Clock,
-  FileText, ImageIcon, Images, Lock, Plus, RotateCcw, ThumbsUp, Trash2,
+  FileText, ImageIcon, Images, Lock, Plus, RotateCcw, Sparkles, ThumbsUp, Trash2,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { MemberPicturesSection } from "@/components/library/MemberPicturesSection";
@@ -23,14 +23,21 @@ import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
-type LibraryTab = "liked" | "submitted" | "history" | "images" | "memes" | "deleted";
+type LibraryTab = "overhypes" | "memes" | "photos" | "liked" | "submitted" | "history" | "deleted";
 
-const LIBRARY_TABS: readonly LibraryTab[] = ["liked", "submitted", "history", "images", "memes", "deleted"];
+const LIBRARY_TABS: readonly LibraryTab[] = ["overhypes", "memes", "photos", "liked", "submitted", "history", "deleted"];
+
+/** The tab `/library` opens on, with no `?tab=`: the first in the row. */
+const DEFAULT_TAB: LibraryTab = "overhypes";
+
+/** Earlier names of a tab, so an old link still opens it ("My Images" is now My Photos). */
+const TAB_ALIASES: Record<string, LibraryTab> = { images: "photos" };
 
 /** The open tab is in the address (`?tab=`), so a link, a reload or Back returns to it. */
 function tabFrom(search: string): LibraryTab {
-  const tab = new URLSearchParams(search).get("tab");
-  return (LIBRARY_TABS as readonly string[]).includes(tab ?? "") ? (tab as LibraryTab) : "liked";
+  const raw = new URLSearchParams(search).get("tab") ?? "";
+  const tab = TAB_ALIASES[raw] ?? raw;
+  return (LIBRARY_TABS as readonly string[]).includes(tab) ? (tab as LibraryTab) : DEFAULT_TAB;
 }
 
 interface UploadItem {
@@ -130,7 +137,7 @@ export default function Library() {
   const activeTab = tabFrom(search);
   // A tab change is a history entry, and starts the new tab's view afresh.
   const setActiveTab = (tab: LibraryTab) => {
-    if (tab !== activeTab) setLocation(tab === "liked" ? "/library" : `/library?tab=${tab}`);
+    if (tab !== activeTab) setLocation(tab === DEFAULT_TAB ? "/library" : `/library?tab=${tab}`);
   };
   const submissionCounts = useSubmissionCounts("", isAuthenticated);
   const submissionCount = submissionTotal(submissionCounts.data);
@@ -166,12 +173,12 @@ export default function Library() {
 
   const uploads = usePagedList<UploadItem>(
     "my-uploads", `${BASE_URL}api/users/me/uploads`,
-    (page) => page.uploads as UploadItem[], isAuthenticated && activeTab === "images",
+    (page) => page.uploads as UploadItem[], isAuthenticated && activeTab === "photos",
   );
   // The member's own Overhypes (launch Phase 7), and the ones still drawing.
   const memberPictures = usePagedList<AiImageItem>(
     "my-member-pictures", `${BASE_URL}api/users/me/ai-images?imageType=member_picture`,
-    (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "images",
+    (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "overhypes",
   );
   const { data: drawingData } = useQuery<{ pictures: MemberPictureState[] }>({
     queryKey: ["my-member-pictures-drawing"],
@@ -180,7 +187,7 @@ export default function Library() {
       if (!res.ok) throw new Error("Failed to load your Overhypes");
       return res.json();
     },
-    enabled: isAuthenticated && activeTab === "images",
+    enabled: isAuthenticated && activeTab === "overhypes",
     // While any picture draws, follow it; a finished one lands in the list below.
     refetchInterval: (q) => (q.state.data?.pictures.some(isInFlight) ? 3000 : false),
   });
@@ -197,7 +204,7 @@ export default function Library() {
   }, [drawingData, queryClient]);
   const aiImages = usePagedList<AiImageItem>(
     "my-ai-images", `${BASE_URL}api/users/me/ai-images?imageType=reference`,
-    (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "images",
+    (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "photos",
   );
   const myMemes = usePagedList<MyMemeItem>(
     "profile-my-memes", `${BASE_URL}api/users/me/memes`,
@@ -321,22 +328,24 @@ export default function Library() {
             onScroll={updateTabScroll}
             className="flex overflow-x-auto gap-2 border-b-2 border-border no-scrollbar"
           >
+            <TabButton active={activeTab === "overhypes"} onClick={() => setActiveTab("overhypes")}
+              icon={<Sparkles className="w-5 h-5" />} label="My Overhypes" />
+            <TabButton active={false} onClick={() => setLocation("/activity")}
+              icon={<Bell className="w-5 h-5" />} label="Activity" />
+            <TabButton active={activeTab === "memes"} onClick={() => setActiveTab("memes")}
+              icon={<ImageIcon className="w-5 h-5" />} label="My Memes" />
+            <TabButton active={activeTab === "photos"} onClick={() => setActiveTab("photos")}
+              icon={<Images className="w-5 h-5" />} label="My Photos" />
             <TabButton active={activeTab === "liked"} onClick={() => setActiveTab("liked")}
               icon={<ThumbsUp className="w-5 h-5" />} label={`Liked Facts (${profile.likedFacts.length})`} />
             <TabButton active={activeTab === "submitted"} onClick={() => setActiveTab("submitted")}
               icon={<FileText className="w-5 h-5" />}
               label={submissionCount === null ? "Submissions" : `Submissions (${submissionCount})`} />
-            <TabButton active={activeTab === "memes"} onClick={() => setActiveTab("memes")}
-              icon={<ImageIcon className="w-5 h-5" />} label="My Memes" />
-            <TabButton active={activeTab === "images"} onClick={() => setActiveTab("images")}
-              icon={<Images className="w-5 h-5" />} label="My Images" />
+            <TabButton active={activeTab === "history"} onClick={() => setActiveTab("history")}
+              icon={<Clock className="w-5 h-5" />} label="Search History" />
             <TabButton active={activeTab === "deleted"} onClick={() => setActiveTab("deleted")}
               icon={<Trash2 className="w-5 h-5" />}
               label={deletedData && deletedData.items.length > 0 ? `Recently Deleted (${deletedData.items.length}${deletedData.truncated ? "+" : ""})` : "Recently Deleted"} />
-            <TabButton active={activeTab === "history"} onClick={() => setActiveTab("history")}
-              icon={<Clock className="w-5 h-5" />} label="Search History" />
-            <TabButton active={false} onClick={() => setLocation("/activity")}
-              icon={<Bell className="w-5 h-5" />} label="Activity" />
           </div>
         </div>
 
@@ -364,13 +373,45 @@ export default function Library() {
             </div>
           )}
 
-          {activeTab === "images" && (
+          {activeTab === "overhypes" && (
+            <MemberPicturesSection drawing={drawing} recentlyFailed={recentlyFailed} list={memberPictures} empty={
+              <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm" data-testid="my-overhypes-empty">
+                <Sparkles className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
+                <p className="text-muted-foreground text-lg font-medium mb-2">No Overhypes yet.</p>
+                <p className="text-muted-foreground text-sm mb-6">Open a fact and choose Overhype Me to draw you or your pet into it.</p>
+                <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
+              </div>
+            }>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {(memberPictures.items ?? []).map((img) => {
+                  const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
+                  return (
+                    <ImageCard
+                      key={img.id}
+                      src={imgUrl}
+                      alt="Your Overhype"
+                      isAuthProtected
+                      aspectRatio="aspect-[3/4]"
+                      href={img.permalinkSlug ? `/o/${img.permalinkSlug}` : undefined}
+                      actions={["delete", "openFull"]}
+                      onDelete={() => deleteAiImage(img.id)}
+                      deleteConfirmMessage={`Delete this Overhype? It moves to Recently deleted, where you can restore it for ${windowDays} days. Its credit is not returned.`}
+                      footer={<AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />}
+                    />
+                  );
+                })}
+              </div>
+              <LoadMore list={memberPictures} />
+            </MemberPicturesSection>
+          )}
+
+          {activeTab === "photos" && (
             <div>
-              <p className="text-sm text-muted-foreground mb-6">Images you've uploaded for meme creation. Click an image to open it full size. The one marked Profile is your picture and can't be deleted; choose another on your Profile to change it.</p>
+              <p className="text-sm text-muted-foreground mb-6">Photos you've uploaded for meme creation. Click an image to open it full size. The one marked Profile is your picture and can't be deleted; choose another on your Profile to change it.</p>
               {uploads.isError ? (
                 <div className="text-center py-12 bg-card border-2 border-destructive/30 rounded-sm">
                   <AlertTriangle className="w-10 h-10 text-destructive/60 mx-auto mb-3" />
-                  <p className="text-muted-foreground font-medium">Could not load your images. Please try again later.</p>
+                  <p className="text-muted-foreground font-medium">Could not load your photos. Please try again later.</p>
                 </div>
               ) : uploads.isLoading ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -419,36 +460,11 @@ export default function Library() {
               ) : (
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <Images className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
-                  <p className="text-muted-foreground text-lg font-medium mb-2">No images uploaded yet.</p>
+                  <p className="text-muted-foreground text-lg font-medium mb-2">No photos uploaded yet.</p>
                   <p className="text-muted-foreground text-sm mb-6">Upload a custom photo in the meme builder and it will appear here for easy reuse.</p>
                   <Link href="/"><Button variant="outline">GO TO MEME BUILDER</Button></Link>
                 </div>
               )}
-
-              <MemberPicturesSection drawing={drawing} recentlyFailed={recentlyFailed} list={memberPictures}>
-                <>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                  {(memberPictures.items ?? []).map((img) => {
-                    const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
-                    return (
-                      <ImageCard
-                        key={img.id}
-                        src={imgUrl}
-                        alt="Your Overhype"
-                        isAuthProtected
-                        aspectRatio="aspect-[3/4]"
-                        href={img.permalinkSlug ? `/o/${img.permalinkSlug}` : undefined}
-                        actions={["delete", "openFull"]}
-                        onDelete={() => deleteAiImage(img.id)}
-                        deleteConfirmMessage={`Delete this Overhype? It moves to Recently deleted, where you can restore it for ${windowDays} days. Its credit is not returned.`}
-                        footer={<AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />}
-                      />
-                    );
-                  })}
-                </div>
-                <LoadMore list={memberPictures} />
-                </>
-              </MemberPicturesSection>
 
               {(aiImages.isLoading || (aiImages.items && aiImages.items.length > 0)) && (
                 <div className="mt-10">

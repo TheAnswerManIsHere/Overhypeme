@@ -141,7 +141,7 @@ routes, delete, git keeps it) · **your call**.
 | C8 | Comment hearts | Toggle | doc | follows C6 |
 | C9 | **Report content** | **Does not exist** (no route for facts, memes or comments) | doc | your call: minimal "Report" → admin queue for launch (recommended for a site hosting images of real people), or `next` |
 | C10 | Author notifications | Activity + email on approve/reject | doc | ship, verify |
-| C11 | Library tabs (Liked, Submissions, My Memes, My Images, Search History, Activity) | Self-view | doc | ship, verify each tab |
+| C11 | Library tabs (My Overhypes, Activity, My Memes, My Photos, Liked Facts, Submissions, Search History, Recently Deleted) | Self-view | doc | ship, verify each tab |
 | C12 | Per-user fact image preference | Which image shows for a fact | code only | verify it's wired in UI; else delete. *Not wired; deleted 2026-10-23 with Pexels (Phase 4, removal 6; ledger [`docs/retired/README.md`](../retired/README.md))* |
 | C13 | Per-user AI-meme preference | Which AI background shows | code only | verify it's wired in UI; else delete. *Not wired; deleted 2026-10-23 with Pexels (Phase 4, removal 6; ledger [`docs/retired/README.md`](../retired/README.md))* |
 | C14 | Fact variants | Admin-side; queued not published | PR242/PR256 UATs | Journey I. *Retired 2026-11-15 (David, Q1): every fact stands alone ([decision](./decisions.md#2026-11-15--variants-are-retired-every-fact-stands-alone-and-the-existing-ones-are-deleted); ledger [`docs/retired/README.md`](../retired/README.md))* |
