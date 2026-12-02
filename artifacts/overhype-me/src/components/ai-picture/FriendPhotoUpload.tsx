@@ -4,6 +4,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { uploadUserImage } from "@/lib/image-upload";
+import { MEME_PICKER_ACCEPT, browserShows, imageTypeOf } from "@/lib/image-types";
+import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -21,7 +23,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.previewUrl); }, [photo]);
+  useEffect(() => () => { if (photo?.previewUrl.startsWith("blob:")) URL.revokeObjectURL(photo.previewUrl); }, [photo]);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -30,7 +32,9 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
     onUploadStart?.();
     try {
       const res = await uploadUserImage(file, { kind: "meme", purpose: "friend" });
-      onUploaded({ objectPath: res.objectPath, previewUrl: URL.createObjectURL(file) });
+      // A HEIC can't be shown from the file in most browsers, so it is shown from the stored JPEG.
+      const previewUrl = browserShows(imageTypeOf(file)) ? URL.createObjectURL(file) : toStorageUrl(res.objectPath);
+      onUploaded({ objectPath: res.objectPath, previewUrl });
     } catch (err) {
       onUploaded(null);
       setError((err as Error).message || "That photo didn't upload. Try another.");
@@ -46,7 +50,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={MEME_PICKER_ACCEPT}
         className="sr-only"
         onChange={(e) => void choose(e.target.files?.[0])}
         aria-label="Upload a photo of them"

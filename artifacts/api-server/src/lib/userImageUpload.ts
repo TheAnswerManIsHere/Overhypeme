@@ -1,5 +1,5 @@
 /**
- * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants: a meme must decode as a JPEG, while an avatar is accepted on its declared content type without decoding; it then runs the upload moderation checks, stores the bytes (avatar public, meme private) and records upload_image_metadata; on any rejection it has already written the response.
+ * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, (for a meme) header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG; then the moderation scans run on the stored bytes, which are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
  * @subsystem studio
  */
 import { randomUUID } from "crypto";
@@ -21,6 +21,7 @@ import { checkConfirmationVersion, recordPhotoConfirmation, sendRefusal } from "
 import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
 import { withCostKind } from "./costLedger/context";
+import { reserveHeicSlot, type HeicSlot } from "./heicToJpeg";
 
 /**
  * Unified user-image upload pipeline.
@@ -44,8 +45,29 @@ function parseEnvInt(name: string, defaultValue: number, min?: number, max?: num
 
 export const MAX_UPLOAD_SIZE_MB = parseEnvInt("MAX_UPLOAD_SIZE_MB", 15, 1);
 export const LOW_RES_THRESHOLD_PX = parseEnvInt("LOW_RES_THRESHOLD_PX", 1500, 1);
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
 
-const MEME_ALLOWED_TYPES = ["image/jpeg"] as const;
+/**
+ * What a meme upload may claim to be, and the format `sharp` must read in its
+ * bytes for that claim to hold. Whatever arrives is stored as JPEG: a PNG or a
+ * HEIC is converted on this server, so the browser's own conversion is an
+ * optimisation, not a requirement (plan PLAN_PHASE7_IMAGE_OFFERING.md §7).
+ */
+type ConvertedFormat = { format: "png" | "heif"; label: string };
+const MEME_ACCEPTED_TYPES = new Map<string, { format: "jpeg"; label: string } | ConvertedFormat>([
+  ["image/jpeg", { format: "jpeg", label: "JPEG" }],
+  ["image/png", { format: "png", label: "PNG" }],
+  ["image/heic", { format: "heif", label: "HEIC" }],
+  ["image/heif", { format: "heif", label: "HEIC" }],
+]);
+/**
+ * The largest photo converted, in pixels. A 48-megapixel phone photo
+ * (8064 × 6048) is about 49 million; the cap keeps a crafted file from asking
+ * the decoder for gigabytes before anything else has looked at it.
+ */
+const MAX_CONVERT_PIXELS = 100_000_000;
+/** JPEG quality for a PNG converted by `sharp`. */
+const CONVERTED_JPEG_QUALITY = 92;
 const AVATAR_ALLOWED_TYPES = [
   "image/jpeg",
   "image/png",
@@ -100,61 +122,146 @@ interface ArachnidScanColumns {
 
 const objectStorageService = new ObjectStorageService();
 
+function tooLarge(res: Response): null {
+  res.status(413).json({ error: `File too large. Maximum upload size is ${MAX_UPLOAD_SIZE_MB}MB.` });
+  return null;
+}
+
 /**
- * Validate the inbound payload's content-type and (for meme uploads) decode
- * the JPEG header to read width/height. Sends the appropriate error response
- * and returns null on rejection.
+ * What the cheap checks decided about an upload, before anything is counted
+ * or converted: a meme's claimed type (and, for a PNG or HEIC, that its header
+ * reads as that type within the pixel cap), or an avatar's declared type.
  */
-async function validateAndProbe(
+type ScreenedUpload =
+  | { variant: "meme"; claimed: { format: "jpeg"; label: string } | ConvertedFormat }
+  | { variant: "avatar" };
+
+/**
+ * The checks that cost nothing to fail: the type, the size, and for a meme
+ * that its header reads as the type it claims. They run before the daily
+ * allowance is counted, so a file refused here does not use one up. Sends the
+ * response and returns null on refusal.
+ */
+async function screenUpload(
   req: Request,
   res: Response,
   buffer: Buffer,
   contentType: string,
   variant: UploadVariant,
-): Promise<UploadImageMetadata | null> {
-  if (variant === "meme") {
-    if (contentType !== "image/jpeg") {
-      res.status(415).json({ error: "Only JPEG uploads are accepted." });
+): Promise<ScreenedUpload | null> {
+  if (variant === "avatar") {
+    if (!AVATAR_ALLOWED_TYPES.includes(contentType as typeof AVATAR_ALLOWED_TYPES[number])) {
+      res.status(400).json({ error: "Only JPEG, PNG, WebP, or GIF images are accepted" });
       return null;
     }
-    if (buffer.length > MAX_UPLOAD_SIZE_MB * 1024 * 1024) {
-      res
-        .status(413)
-        .json({ error: `File too large. Maximum upload size is ${MAX_UPLOAD_SIZE_MB}MB.` });
-      return null;
-    }
-    try {
-      const meta = await sharp(buffer, { failOn: "error" }).metadata();
-      if (meta.format !== "jpeg" || !meta.width || !meta.height) {
-        res.status(422).json({ error: "The uploaded file is not a valid JPEG image." });
-        return null;
-      }
-      const longestEdge = Math.max(meta.width, meta.height);
-      return {
-        width: meta.width,
-        height: meta.height,
-        isLowRes: longestEdge < LOW_RES_THRESHOLD_PX,
-        fileSizeBytes: buffer.length,
-      };
-    } catch (err) {
-      req.log.warn({ err }, "[user-upload] image header parse failed — not a valid JPEG");
-      res.status(422).json({ error: "The uploaded file is not a valid JPEG image." });
-      return null;
-    }
+    return { variant: "avatar" };
   }
-
-  // avatar
-  if (!AVATAR_ALLOWED_TYPES.includes(contentType as typeof AVATAR_ALLOWED_TYPES[number])) {
-    res.status(400).json({ error: "Only JPEG, PNG, WebP, or GIF images are accepted" });
+  const claimed = MEME_ACCEPTED_TYPES.get(contentType);
+  if (!claimed) {
+    res.status(415).json({ error: "Only JPEG, PNG or HEIC uploads are accepted." });
     return null;
   }
-  // Avatars skip dimension decoding (the route never used it); width/height
-  // are recorded as 0 in metadata.
-  return { width: 0, height: 0, isLowRes: false, fileSizeBytes: buffer.length };
+  if (buffer.length > MAX_UPLOAD_BYTES) return tooLarge(res);
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
+  try {
+    meta = await sharp(buffer, { failOn: "error" }).metadata();
+  } catch (err) {
+    req.log.warn({ err }, `[user-upload] image header parse failed — not a valid ${claimed.label}`);
+    return notValid(res, claimed.label);
+  }
+  if (meta.format !== claimed.format || !meta.width || !meta.height) return notValid(res, claimed.label);
+  if (claimed.format !== "jpeg" && meta.width * meta.height > MAX_CONVERT_PIXELS) {
+    res.status(422).json({ error: "The uploaded image is too large to use. Try a smaller photo." });
+    return null;
+  }
+  return { variant: "meme", claimed };
+}
+
+function notValid(res: Response, label: string): null {
+  res.status(422).json({ error: `The uploaded file is not a valid ${label} image.` });
+  return null;
 }
 
 /**
- * Layer 1 — daily rate limit + Arachnid Shield CSAM hash scan. On match,
+ * Convert a screened PNG or HEIC to JPEG bytes, a HEIC in the slot reserved
+ * for it. Returns null, with the response written, when the conversion fails.
+ */
+async function convertToJpeg(
+  req: Request,
+  res: Response,
+  buffer: Buffer,
+  claimed: ConvertedFormat,
+  heicSlot: HeicSlot | null,
+): Promise<Buffer | null> {
+  try {
+    if (claimed.format === "heif") return await heicSlot!.convert(buffer);
+    // The photo is turned upright first, as the browser's conversion draws it,
+    // since the JPEG keeps no orientation tag. A transparent area comes out
+    // black, as it does from the browser's conversion, so the same PNG is
+    // stored the same way on either path.
+    return await sharp(buffer, { failOn: "error" })
+      .autoOrient()
+      .flatten({ background: "#000000" })
+      .jpeg({ quality: CONVERTED_JPEG_QUALITY })
+      .toBuffer();
+  } catch (err) {
+    req.log.warn({ err }, `[user-upload] ${claimed.label} to JPEG conversion failed`);
+    return notValid(res, claimed.label);
+  }
+}
+
+/**
+ * Read the width and height of the JPEG every meme upload is stored as,
+ * converted or not. Sends the response and returns null on refusal.
+ */
+async function probeStoredJpeg(
+  req: Request,
+  res: Response,
+  jpeg: Buffer,
+): Promise<UploadImageMetadata | null> {
+  try {
+    const meta = await sharp(jpeg, { failOn: "error" }).metadata();
+    if (meta.format !== "jpeg" || !meta.width || !meta.height) return notValid(res, "JPEG");
+    const longestEdge = Math.max(meta.width, meta.height);
+    return {
+      width: meta.width,
+      height: meta.height,
+      isLowRes: longestEdge < LOW_RES_THRESHOLD_PX,
+      fileSizeBytes: jpeg.length,
+    };
+  } catch (err) {
+    req.log.warn({ err }, "[user-upload] image header parse failed — not a valid JPEG");
+    return notValid(res, "JPEG");
+  }
+}
+
+/**
+ * The daily upload allowance: counted once per upload, after the free checks
+ * and before any conversion, so an account over its allowance never starts
+ * one. Sends 429 and returns false when the allowance is used up.
+ */
+async function admitByDailyAllowance(req: Request, res: Response): Promise<boolean> {
+  const user = req.user!;
+  const rl = await checkUploadRateLimit({
+    userId: user.id,
+    membershipTier: user.membershipTier ?? null,
+    isAdmin: !!user.isRealAdmin,
+    ip: req.ip ?? null,
+  });
+  if (rl.allowed) return true;
+  const retryAfter = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
+  res.setHeader("Retry-After", String(retryAfter));
+  res.status(429).json({
+    error: "Daily upload limit reached. Try again later.",
+    limit: rl.limit,
+    retryAfterSeconds: retryAfter,
+  });
+  return false;
+}
+
+/**
+ * Layer 1 — Arachnid Shield CSAM hash scan (the daily allowance is counted
+ * earlier, by admitByDailyAllowance). On match,
  * quarantines the bytes, reports to NCMEC, and sends a 422. On error, fails
  * open or closed per `isArachnidFailOpen()`.
  */
@@ -165,23 +272,6 @@ async function runLayer1Moderation(
   contentType: string,
 ): Promise<{ state: "proceed"; arachnid?: ArachnidScanColumns } | { state: "rejected" }> {
   const user = req.user!;
-  const rl = await checkUploadRateLimit({
-    userId: user.id,
-    membershipTier: user.membershipTier ?? null,
-    isAdmin: !!user.isRealAdmin,
-    ip: req.ip ?? null,
-  });
-  if (!rl.allowed) {
-    const retryAfter = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
-    res.setHeader("Retry-After", String(retryAfter));
-    res.status(429).json({
-      error: "Daily upload limit reached. Try again later.",
-      limit: rl.limit,
-      retryAfterSeconds: retryAfter,
-    });
-    return { state: "rejected" };
-  }
-
   const scan = await scanFaceSource({ bytes: buffer, mimeType: contentType });
   if (scan.outcome === "match") {
     try {
@@ -370,36 +460,97 @@ export async function getUploadImageMetadata(
 export async function processAndStoreUserUpload(
   req: Request,
   res: Response,
-  buffer: Buffer,
-  contentType: string,
+  /**
+   * The request body as the route received it. Its type is checked here: a
+   * global JSON or form parser that ran first leaves an object, an array or a
+   * string, never a Buffer, and that is refused.
+   */
+  body: unknown,
+  contentType: unknown,
   options: ProcessAndStoreUploadOptions,
 ): Promise<ProcessAndStoreUploadResult | null> {
   if (!req.isAuthenticated() || !req.user) {
     res.status(401).json({ error: "Authentication required" });
     return null;
   }
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+  // A JSON or form parser that ran first leaves a string, an array or an
+  // object, none of which is a photo; each is refused by name.
+  if (typeof body === "string" || Array.isArray(body) || !(body instanceof Buffer) || body.length === 0) {
     res.status(400).json({ error: "No file data received" });
     return null;
   }
+  const buffer: Buffer = body;
 
-  const normalizedContentType = (contentType ?? "").split(";")[0].trim().toLowerCase();
+  const normalizedContentType = (typeof contentType === "string" ? contentType : "").split(";")[0].trim().toLowerCase();
 
-  // Type and size are checked here, on this server; nothing has left it yet.
-  const probed = await validateAndProbe(req, res, buffer, normalizedContentType, options.variant);
-  if (!probed) return null;
-
+  // The checks that cost nothing come first: the type, size and header, then
+  // the photo confirmation. A request refused by any of them uses none of the
+  // daily allowance and starts no conversion (Codex review rounds 1 and 2 on
+  // PR #1452).
+  const screened = await screenUpload(req, res, buffer, normalizedContentType, options.variant);
+  if (!screened) return null;
   const refusal = checkConfirmationVersion(options.confirmation);
   if (refusal) {
     sendRefusal(res, refusal);
     return null;
   }
+  const claimed = screened.variant === "meme" ? screened.claimed : null;
+
+  // A HEIC needs one of the converter's two slots. It is taken before the
+  // allowance is counted, so a member told "busy, try again" keeps that upload;
+  // nothing waits for a slot, so no upload sits in memory queueing for one.
+  let heicSlot: HeicSlot | null = null;
+  if (claimed?.format === "heif") {
+    heicSlot = reserveHeicSlot();
+    if (!heicSlot) {
+      res.setHeader("Retry-After", "5");
+      res.status(503).json({
+        error: "Photo conversion is busy. Try again in a moment.",
+        code: "conversion_busy",
+      });
+      return null;
+    }
+  }
+
+  let storedBytes: Buffer;
+  let storedContentType: string;
+  let probed: UploadImageMetadata;
+  try {
+    // Counted once, here, for every upload that reaches it.
+    if (!(await admitByDailyAllowance(req, res))) return null;
+
+    if (screened.variant === "avatar") {
+      // Avatars skip dimension decoding (the route never used it); width/height
+      // are recorded as 0 in metadata.
+      storedBytes = buffer;
+      storedContentType = normalizedContentType;
+      probed = { width: 0, height: 0, isLowRes: false, fileSizeBytes: buffer.length };
+    } else {
+      let jpeg = buffer;
+      if (claimed && claimed.format !== "jpeg") {
+        const converted = await convertToJpeg(req, res, buffer, claimed, heicSlot);
+        if (!converted) return null;
+        // The stored JPEG is held to the same limit as an uploaded one.
+        if (converted.length > MAX_UPLOAD_BYTES) return tooLarge(res);
+        jpeg = converted;
+      }
+      // Every meme upload, converted or not, passes the same JPEG check.
+      const meta = await probeStoredJpeg(req, res, jpeg);
+      if (!meta) return null;
+      storedBytes = jpeg;
+      storedContentType = "image/jpeg";
+      probed = meta;
+    }
+  } finally {
+    heicSlot?.release();
+  }
+  const converted = storedBytes !== buffer;
 
   // The photo's address is chosen now, so its confirmation can be recorded
   // against it before the moderation scans send the bytes anywhere: an upload
   // they then refuse keeps its confirmation and never gets an upload row
   // (plan PLAN_PHASE14_COMPLIANCE.md, Proposed Design 5).
-  const ext = EXT_BY_CONTENT_TYPE[normalizedContentType] ?? "jpg";
+  const ext = EXT_BY_CONTENT_TYPE[storedContentType] ?? "jpg";
   const subPath = uploadKey(randomUUID(), ext);
   try {
     await recordPhotoConfirmation(req.user.id, storedObjectPath(subPath), options.purpose === "friend" ? "friend_photo" : "photo");
@@ -409,10 +560,10 @@ export async function processAndStoreUserUpload(
     return null;
   }
 
-  const layer1 = await runLayer1Moderation(req, res, buffer, normalizedContentType);
+  const layer1 = await runLayer1Moderation(req, res, storedBytes, storedContentType);
   if (layer1.state === "rejected") return null;
 
-  const layer2 = await runNsfwClassifier(req, res, buffer, normalizedContentType);
+  const layer2 = await runNsfwClassifier(req, res, storedBytes, storedContentType);
   if (layer2.state === "rejected") return null;
 
   try {
@@ -428,11 +579,15 @@ export async function processAndStoreUserUpload(
       store: objectStorageService,
       subPathFor: () => subPath,
       aclPolicy: { owner: req.user.id, visibility },
-      bytes: buffer,
+      bytes: storedBytes,
       kind: "upload",
       actor: { kind: "member", userId: req.user.id, email: req.user.email ?? null },
       stamp: false,
-      snapshot: { variant: options.variant, declaredContentType: normalizedContentType },
+      snapshot: {
+        variant: options.variant,
+        declaredContentType: normalizedContentType,
+        ...(converted ? { convertedToJpeg: true } : {}),
+      },
     });
 
     await persistUploadMetadata(objectPath, probed, req.user.id, layer1.arachnid, layer2.isNsfw, options.purpose);

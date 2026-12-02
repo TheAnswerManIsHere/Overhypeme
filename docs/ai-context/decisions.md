@@ -13,6 +13,12 @@
 
 ---
 
+### 2026-12-02 · Each look has one universal sample; styled examples on a gag are dropped from Phase 7 (Issue #1289, Q14: 1)
+- **Decision:** David, Q14: 1 (2026-12-02). The Phase 7 plan's optional styled examples on a gag (`docs/plans/PLAN_PHASE7_IMAGE_OFFERING.md` §6) are not built. Each look has one site-wide sample, chosen from an evaluation picture (PR #1446 — Launch Phase 7, increment 6b), and that sample is the look's example everywhere. Increment 6 is complete without them.
+- **Why:** David: *"We're going to use a universal example of each style rather than one for each gag."* The plan assumed a gag's required examples were the man, the woman and the pet; since #1345 only the man's is required and the fact page shows only that one, so nothing would show a styled example, while building them touched the examples table and about ten read paths. Claude recommended 1.
+- **Reference:** Issue #1289 (Q14 and David's answer); Issue #1438; plan §6.
+- **Revisit if:** the fact page shows more than one example per gag, or members ask to see a look on a particular gag before spending a credit.
+
 ### 2026-11-30 · Test-mode cost exposure on credits is accepted until Phase 11 (Issue #1289, Q2: 1)
 - **Decision:** David, Q2: 1 (2026-11-30). While Stripe runs in test mode, anyone who reaches the dev preview can buy credit packs with Stripe's public test card and spend them on AI pictures drawn on the real engine account (about six cents each, with no overall cap). No brake is built before Launch Phase 11's service-wide spend ceiling.
 - **Why:** pre-launch the exposure is small and bounded by who knows the preview's address; a dedicated brake now would duplicate the ceiling Phase 11 builds for every paid path. Raised by the Fable assessor on PR #1413 (the credit pack).

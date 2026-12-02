@@ -126,16 +126,16 @@ describe("POST /storage/upload-meme — pre-GCS gates", () => {
     assert.equal(res.status, 401);
   });
 
-  it("returns 415 for non-JPEG content types", async () => {
+  it("returns 415 for a type it does not take (it takes JPEG, PNG and HEIC)", async () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
     const res = await request(makeApp())
       .post("/storage/upload-meme")
       .set("authorization", `Bearer ${sid}`)
-      .set("content-type", "image/png")
+      .set("content-type", "image/gif")
       .send(Buffer.from("anything"));
     assert.equal(res.status, 415);
-    assert.match(res.body.error, /JPEG/);
+    assert.match(res.body.error, /JPEG, PNG or HEIC/);
   });
 
   // Note: a 'bogus jpeg → 422' test would be ideal, but sharp's behaviour on

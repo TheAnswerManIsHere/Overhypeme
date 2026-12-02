@@ -6,6 +6,7 @@ import { UPLOAD_ERROR_COPY } from "../copy";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
+import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
 
 interface Props {
   onUploaded: (objectPath: string) => void;
@@ -66,7 +67,7 @@ export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true 
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={MEME_PICKER_ACCEPT}
         className="hidden"
         onChange={onChange}
       />
@@ -74,7 +75,7 @@ export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true 
       {status === "idle" && !image && (
         <div className="space-y-3">
           <p className="font-display text-lg uppercase">Drop a photo of yourself</p>
-          <p className="text-sm text-muted-foreground">We need to see a face. JPEG, PNG, or WebP. Up to 15 MB.</p>
+          <p className="text-sm text-muted-foreground">We need to see a face. JPEG, PNG, WebP, or HEIC. Up to 15 MB.</p>
           <PausedWhenReadOnly><Button type="button" onClick={() => inputRef.current?.click()}>Choose file</Button></PausedWhenReadOnly>
         </div>
       )}

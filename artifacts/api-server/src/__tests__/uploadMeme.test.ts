@@ -8,8 +8,8 @@ import storageRouter from "../routes/storage.js";
 /**
  * Boots a minimal Express app that mounts the real storage router with a
  * stubbed authentication middleware. Lets us exercise the upload-meme route's
- * validation (415, 413) without touching the DB or object storage — both 415
- * and 413 short-circuit before any persistence work.
+ * validation (415, 422, 413) without touching the DB or object storage — all three
+ * short-circuit before any persistence work.
  */
 function startServer(): Promise<{ url: string; close: () => Promise<void> }> {
   return new Promise((resolve) => {
@@ -67,18 +67,32 @@ function postBuffer(
   });
 }
 
-test("/storage/upload-meme rejects non-JPEG content types with 415", async () => {
+test("/storage/upload-meme rejects a type it does not take with 415", async () => {
   const { url, close } = await startServer();
   try {
-    // Minimal PNG signature + a few bytes of payload.
+    // A WebP header; the route takes JPEG, PNG and HEIC (plan PLAN_PHASE7_IMAGE_OFFERING.md §7).
+    const webpBuf = Buffer.concat([Buffer.from("RIFF\0\0\0\0WEBPVP8 ", "latin1"), Buffer.alloc(64, 0)]);
+    const res = await postBuffer(`${url}/storage/upload-meme`, "image/webp", webpBuf);
+    assert.equal(res.status, 415, `expected 415 for WebP upload, got ${res.status} (${res.body})`);
+    const parsed = JSON.parse(res.body) as { error?: string };
+    assert.match(parsed.error ?? "", /JPEG, PNG or HEIC/);
+  } finally {
+    await close();
+  }
+});
+
+test("/storage/upload-meme refuses a PNG whose bytes do not decode with 422", async () => {
+  const { url, close } = await startServer();
+  try {
+    // A PNG signature and nothing a decoder can read.
     const pngBuf = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       Buffer.alloc(64, 0),
     ]);
     const res = await postBuffer(`${url}/storage/upload-meme`, "image/png", pngBuf);
-    assert.equal(res.status, 415, `expected 415 for PNG upload, got ${res.status} (${res.body})`);
+    assert.equal(res.status, 422, `expected 422 for a broken PNG, got ${res.status} (${res.body})`);
     const parsed = JSON.parse(res.body) as { error?: string };
-    assert.match(parsed.error ?? "", /JPEG/i);
+    assert.match(parsed.error ?? "", /not a valid PNG/);
   } finally {
     await close();
   }
