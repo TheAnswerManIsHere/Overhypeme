@@ -9,6 +9,7 @@ import { getFalApiKey } from "../falClient";
 import { logger } from "../logger";
 import { gateMemberCall } from "./spend";
 import { recordCost } from "../budgetGate";
+import { withCostKind } from "../costLedger/context";
 
 type OutputCheckOutcome =
   | { outcome: "pass" }
@@ -17,7 +18,7 @@ type OutputCheckOutcome =
   | { outcome: "unavailable"; message: string };
 
 type Classifier = (imageUrl: string) => ReturnType<typeof classifyAndDecide>;
-const defaultClassify: Classifier = (url) => classifyAndDecide(url, { nsfwModeEnabled: false });
+const defaultClassify: Classifier = (url) => withCostKind("safety_check", () => classifyAndDecide(url, { nsfwModeEnabled: false }));
 const defaultKeyPresent = (): boolean => Boolean(getFalApiKey());
 let classify = defaultClassify;
 let keyPresent = defaultKeyPresent;
@@ -28,7 +29,7 @@ export function __setOutputClassifierForTest(fn: Classifier | null): void {
 }
 
 /** The classifier's cost per call, for the gate and the ledger: a fraction of a cent, recorded as an estimate. */
-const CLASSIFIER_CALL_USD = 0.001;
+export const CLASSIFIER_CALL_USD = 0.001;
 
 export async function checkMemberPictureOutput(args: {
   attemptId: number;

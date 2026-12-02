@@ -738,7 +738,11 @@ context, never as a cast list. A list is
 The named visual style applied to a render, contributing a suffix to the
 compiled prompt. Frozen at attempt-construction as the [resolved-style
 snapshot](#resolved-style-snapshot), so editing or deactivating a style can't
-change a render already in flight.
+change a render already in flight. The catalogue is David's short list
+(Issue #888, 2026-11-28): photoreal (no style) plus anime, 3D cartoon,
+caricature, retro photo and painting; its copy lives in code
+(`config/imageStyles.ts`) and reaches `look_styles` by migration (0188). A
+chosen look is drawn on Nano Banana 2.1, no look on GPT Image 2.6.
 → [visual-pipeline](./visual-pipeline.md)
 
 ### Reference image

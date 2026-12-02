@@ -65,9 +65,9 @@ BEGIN
      AND (report_id IS NULL OR finished_at IS NULL OR filing_time_basis IS NULL OR evidence_retention_until IS NULL);
   IF v_bad = 0 THEN
     ALTER TABLE "ncmec_reports" VALIDATE CONSTRAINT "ncmec_reports_submitted_is_filed_check";
-    RAISE NOTICE '0187: submitted-is-filed check validated';
+    RAISE NOTICE '0189: submitted-is-filed check validated';
   ELSE
-    RAISE WARNING '0187: % submitted row(s) lack a complete filing; the check stays NOT VALID (new writes are still checked). Resolve them, then VALIDATE.', v_bad;
+    RAISE WARNING '0189: % submitted row(s) lack a complete filing; the check stays NOT VALID (new writes are still checked). Resolve them, then VALIDATE.', v_bad;
   END IF;
 END $$;
 --> statement-breakpoint
@@ -76,7 +76,7 @@ END $$;
 -- Same shape and the same reasons as 0185's block: an unconditional rebuild
 -- (every existing row is in the old vocabulary, a subset of this one), and a
 -- warning naming the statement to run when this role does not own the table.
--- >>> ncmec-0187 action check block (start)
+-- >>> ncmec-0189 action check block (start)
 DO $$
 DECLARE
   ledger_schema text;
@@ -90,7 +90,7 @@ BEGIN
   CHECK (((action)::text = ANY (ARRAY[('retry'::character varying)::text, ('send_to_test_started'::character varying)::text, ('send_to_test_completed'::character varying)::text, ('backlog_audit'::character varying)::text, ('approve_identity_omission'::character varying)::text, ('mark_manually_filed'::character varying)::text, ('correct_manual_filing'::character varying)::text, ('reopen'::character varying)::text, ('config_write'::character varying)::text, ('place_hold'::character varying)::text, ('release_hold'::character varying)::text, ('evidence_deleted'::character varying)::text, ('evidence_transfer_started'::character varying)::text, ('evidence_transferred'::character varying)::text, ('take_manual_handling'::character varying)::text, ('resume_automatic'::character varying)::text, ('acknowledge_test_filing'::character varying)::text, ('resolve_automated_id'::character varying)::text, ('resolve_test_attempt'::character varying)::text, ('submission_finished'::character varying)::text, ('submission_failed'::character varying)::text])))$stmt$;
   EXCEPTION WHEN insufficient_privilege THEN
     RAISE WARNING '%', format(
-      '0187: could not rebuild ncmec_safety_audit_log_action_check — this role does not own %I.%I. Run, as the table''s owner: ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"; ALTER TABLE %I.%I ADD CONSTRAINT "ncmec_safety_audit_log_action_check" CHECK ("action" IN (%s));',
+      '0189: could not rebuild ncmec_safety_audit_log_action_check — this role does not own %I.%I. Run, as the table''s owner: ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"; ALTER TABLE %I.%I ADD CONSTRAINT "ncmec_safety_audit_log_action_check" CHECK ("action" IN (%s));',
       ledger_schema, 'ncmec_safety_audit_log',
       ledger_schema, 'ncmec_safety_audit_log',
       ledger_schema, 'ncmec_safety_audit_log',
@@ -99,4 +99,4 @@ BEGIN
     );
   END;
 END $$;
--- <<< ncmec-0187 action check block (end)
+-- <<< ncmec-0189 action check block (end)

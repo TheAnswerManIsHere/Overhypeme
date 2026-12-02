@@ -20,6 +20,7 @@ import { finishAndStore, storedObjectPath } from "./provenance/records";
 import { checkConfirmationVersion, recordPhotoConfirmation, sendRefusal } from "./photoConfirmation";
 import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
+import { withCostKind } from "./costLedger/context";
 
 /**
  * Unified user-image upload pipeline.
@@ -256,7 +257,7 @@ async function runNsfwClassifier(
     const classifierUrl = await uploadForClassifier(blob);
     // The NSFW opt-in is withdrawn until adult content ships (launch Phase 5,
     // S13): a flagged upload is rejected whatever the account's old column says.
-    const decision = await classifyAndDecide(classifierUrl, { nsfwModeEnabled: false });
+    const decision = await withCostKind("safety_check", () => classifyAndDecide(classifierUrl, { nsfwModeEnabled: false }));
     if (decision.outcome === "reject") {
       try {
         await quarantineImage({

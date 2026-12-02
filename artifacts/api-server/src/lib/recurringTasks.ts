@@ -180,6 +180,22 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "ai_cost_upkeep",
+    label: "AI cost record upkeep (repair of render receipts, daily totals)",
+    site: "index.ts",
+    cadenceMs: () => HOUR,
+    firstRunMs: 5 * MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
+    id: "cost_recording_observation",
+    label: "AI cost record coverage evidence",
+    site: "index.ts",
+    cadenceMs: () => 5 * MINUTE,
+    firstRunMs: 0,
+    graceMs: 15 * MINUTE,
+  },
+  {
     id: "fingerprint_fill",
     label: "Duplicate fingerprint fill",
     site: "index.ts",

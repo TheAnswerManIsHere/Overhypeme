@@ -1,8 +1,8 @@
 /**
- * Migration 0187 (launch Phase 14, increment 7b.1; plan
+ * Migration 0189 (launch Phase 14, increment 7b.1; plan
  * docs/plans/PLAN_PHASE14_7B_NCMEC_API.md, "Data Model and Migration Impact").
  *
- * The row-state matrix, each planted on the pre-0187 shape and checked:
+ * The row-state matrix, each planted on the pre-0189 shape and checked:
  * - pending, in progress (an open report id), filed by hand, failed and not
  *   reportable rows: untouched, with attempt_generation 0 and the new columns
  *   empty;
@@ -24,10 +24,10 @@ import { pool } from "@workspace/db";
 import type { PoolClient } from "pg";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const M0187 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0187_ncmec_automated_filing.sql"), "utf8");
+const M0189 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0189_ncmec_automated_filing.sql"), "utf8");
 
-/** Back to the pre-0187 shape, inside the caller's transaction. */
-async function pre0187(client: PoolClient): Promise<void> {
+/** Back to the pre-0189 shape, inside the caller's transaction. */
+async function pre0189(client: PoolClient): Promise<void> {
   await client.query(`ALTER TABLE ncmec_reports DROP CONSTRAINT IF EXISTS ncmec_reports_submitted_is_filed_check`);
   await client.query(`ALTER TABLE ncmec_reports DROP CONSTRAINT IF EXISTS ncmec_reports_filing_time_basis_check`);
   for (const col of ["manual_handling_since", "filing_time_basis", "attempt_generation", "last_error_generation"]) {
@@ -37,7 +37,7 @@ async function pre0187(client: PoolClient): Promise<void> {
 
 async function plant(client: PoolClient, status: string, extra: Record<string, unknown> = {}): Promise<number> {
   const cols = ["match_source", "evidence_uri", "submission_status", ...Object.keys(extra)];
-  const vals = ["arachnid", `/objects/restricted/quarantine/m0187/${randomUUID()}.jpg`, status, ...Object.values(extra)];
+  const vals = ["arachnid", `/objects/restricted/quarantine/m0189/${randomUUID()}.jpg`, status, ...Object.values(extra)];
   const r = await client.query<{ id: string }>(
     `INSERT INTO ncmec_reports (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING id`,
     vals,
@@ -50,12 +50,12 @@ async function validated(client: PoolClient): Promise<boolean> {
   return r.rows[0]!.v;
 }
 
-describe("migration 0187: automated NCMEC filing", () => {
+describe("migration 0189: automated NCMEC filing", () => {
   it("leaves every existing row as it is, validates the CHECK, widens the vocabulary, and is idempotent", async () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await pre0187(client);
+      await pre0189(client);
       // No 'submitted' row may exist for the validation branch to be the one taken.
       await client.query(`UPDATE ncmec_reports SET submission_status = 'not_reportable' WHERE submission_status = 'submitted'`);
       const ids = [
@@ -69,7 +69,7 @@ describe("migration 0187: automated NCMEC filing", () => {
         FROM ncmec_reports WHERE id = ANY($1) ORDER BY id`, [ids])).rows;
       const before = await snapshot();
 
-      await client.query(M0187);
+      await client.query(M0189);
 
       assert.deepEqual(await snapshot(), before, "no existing row is changed");
       const fresh = await client.query(`SELECT attempt_generation, manual_handling_since, filing_time_basis, last_error_generation FROM ncmec_reports WHERE id = ANY($1)`, [ids]);
@@ -90,7 +90,7 @@ describe("migration 0187: automated NCMEC filing", () => {
 
       // Twice == once.
       const once = await snapshot();
-      await client.query(M0187);
+      await client.query(M0189);
       assert.deepEqual(await snapshot(), once);
       assert.equal(await validated(client), true);
     } finally {
@@ -103,10 +103,10 @@ describe("migration 0187: automated NCMEC filing", () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await pre0187(client);
+      await pre0189(client);
       const bad = await plant(client, "submitted");
       const ok = await plant(client, "pending");
-      await client.query(M0187);
+      await client.query(M0189);
       assert.equal(await validated(client), false);
       const row = await client.query(`SELECT submission_status FROM ncmec_reports WHERE id = $1`, [bad]);
       assert.equal(row.rows[0]!.submission_status, "submitted", "reported, not changed");

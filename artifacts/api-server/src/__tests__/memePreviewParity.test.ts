@@ -33,6 +33,7 @@ import {
 
 import { generateMemeBuffer } from "../lib/memeGenerator.js";
 import { storedMemeCaption } from "../lib/memeComposite.js";
+import { SaveMemeBody } from "../lib/validators/memeBuilder.js";
 
 /** A photo of four solid quadrants, so a crop or pan difference moves colour boundaries. */
 function quadrantsJpeg(w: number, h: number): Buffer {
@@ -290,5 +291,43 @@ describe("the meme's name colour and watermark (David, 2026-11-06)", () => {
       const hit = box.x0 < markBox.x1 && markBox.x0 < box.x1 && box.y0 < markBox.y1 && markBox.y0 < box.y1;
       assert.ok(!hit, `watermark at (${mark.x}, ${mark.y}) overlaps "${p.text}" at (${p.x}, ${p.y})`);
     }
+  });
+});
+
+// Issue #1391: a caption colour picked in the builder reached the preview but
+// not the saved meme, because the save schema stripped `textColor`. This runs
+// the builder's options through the save schema and the server renderer, the
+// path a saved meme takes, and reads the colour off the file.
+describe("#1391: the saved meme keeps the caption colour the builder chose", () => {
+  it("draws the caption in the chosen colour after the save schema", async () => {
+    const photo = quadrantsJpeg(1280, 960);
+    const template = "{NAME} doesn't wear a watch. {Subj} decides what time it is.";
+    const parsed = SaveMemeBody.parse({
+      factId: 1,
+      imageSource: { type: "identity" },
+      textOptions: {
+        topText: "{NAME} doesn't wear a watch.",
+        bottomText: "{Subj} decides what time it is.",
+        fontFamily: "block",
+        textColor: "#00ffff",
+        textEffect: "none",
+      },
+    });
+    const textOptions = parsed.textOptions!;
+    const saved = await generateMemeBuffer(
+      { type: "image", imageData: photo },
+      "",
+      textOptions,
+      "landscape",
+      null,
+      storedMemeCaption({ text: template, canonicalText: null }, { displayName: "David Franklin", pronouns: "he/him" }, textOptions),
+    );
+    const { data, info } = await raw(saved);
+    let cyan = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+      if (r < 60 && g > 200 && b > 200) cyan++;
+    }
+    assert.ok(cyan > 500, `the caption is drawn in the chosen colour (${cyan} cyan pixels)`);
   });
 });

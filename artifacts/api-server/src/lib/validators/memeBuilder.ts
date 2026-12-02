@@ -68,6 +68,11 @@ const TextOptionsFields = z.object({
   // the cap was 100 while the slider went to 120, so a bigger caption could
   // not be saved). 14 stays the floor, for recipes stored before the slider.
   fontSize: z.number().int().min(14).max(CAPTION_FONT_SIZE_MAX).optional(),
+  // The caption colour, as the builder sends it (Issue #1391: only `color`
+  // was named, so `z.object` stripped the builder's choice and the saved meme
+  // drew the default). `color` stays for stored recipes and older callers;
+  // the renderer reads `textColor` first.
+  textColor: z.string().regex(/^#[0-9a-fA-F]{3,8}$/).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{3,8}$/).optional(),
   align: z.enum(["left", "center", "right"]).optional(),
   verticalPosition: z.enum(["top", "middle", "bottom"]).optional(),

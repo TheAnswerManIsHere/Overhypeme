@@ -179,7 +179,7 @@ describe("migration 0097 — static contract", () => {
 
   it("ncmec_safety_audit_log's action CHECK is in lockstep with NCMEC_AUDIT_ACTIONS", () => {
     // The latest migration to rebuild the CHECK is the one the schema mirrors:
-    // 0185 and then 0187 widened 0097's vocabulary for the child-safety path,
+    // 0185 and then 0189 widened 0097's vocabulary for the child-safety path,
     // and 0097's own list must stay a subset of it.
     const actionsIn = (sqlText: string, tag: string) => {
       const match = sqlText.match(
@@ -188,7 +188,7 @@ describe("migration 0097 — static contract", () => {
       assert.ok(match?.[1], `could not find the action CHECK in ${tag}`);
       return match[1].split(",").map((s) => s.trim().replace(/^'|'$/g, "")).sort();
     };
-    // The latest migration carrying an action check block (0185, then 0187)
+    // The latest migration carrying an action check block (0185, then 0189)
     // writes the CHECK in the form PostgreSQL prints back, one
     // ('<action>'::character varying)::text per action.
     const dir = path.join(REPO_DB, "migrations");
@@ -508,7 +508,7 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
     if (!pool) return t.skip("DATABASE_URL not set");
     await inRolledBackTx(async (client) => {
       for (const status of NCMEC_SUBMISSION_STATUSES) {
-        // 0187: a 'submitted' row must carry a complete filing, so every row
+        // 0189: a 'submitted' row must carry a complete filing, so every row
         // here does (harmless on the others).
         await client.query(
           `INSERT INTO ncmec_reports (match_source, evidence_uri, submission_status, report_id, finished_at, filing_time_basis, evidence_retention_until)

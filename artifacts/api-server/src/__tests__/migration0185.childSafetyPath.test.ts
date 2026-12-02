@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Without its audit-vocabulary block: a later migration (0187) widened the
+// Without its audit-vocabulary block: a later migration (0189) widened the
 // vocabulary, so rebuilding 0185's narrower CHECK fails on any audit row a
 // later release wrote. That block's own lockstep is migrations.0097.test.ts's.
 const M0185 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0185_child_safety_path.sql"), "utf8")
@@ -33,7 +33,7 @@ describe("migration 0185: the child-safety path", () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      // The pre-0185 shape: no later CHECK (0187's) and the old retention column.
+      // The pre-0185 shape: no later CHECK (0189's) and the old retention column.
       await client.query(`ALTER TABLE ncmec_reports DROP CONSTRAINT IF EXISTS ncmec_reports_submitted_is_filed_check`);
       await client.query(`ALTER TABLE ncmec_reports DROP CONSTRAINT IF EXISTS ncmec_reports_filed_has_retention_check`);
       await client.query(`ALTER TABLE ncmec_reports ALTER COLUMN evidence_retention_until SET DEFAULT now() + interval '90 days'`);

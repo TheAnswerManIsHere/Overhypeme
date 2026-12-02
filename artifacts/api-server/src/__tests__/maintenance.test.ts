@@ -40,6 +40,7 @@ const OK_RESULTS: Record<JobName, unknown> = {
   "child-safety-filing": { recovered: 0, enqueued: 0, finalisedFailed: 0, alerted: 0, passes: 0, stillDue: 0 },
   "child-safety-recovery": { recovered: 0, unfiled: 0, alerted: 0 },
   "child-safety-evidence-purge": { selected: 0, deleted: 0, skipped: 0, failed: 0 },
+  "ai-cost-record": { finalized: 0 },
 };
 const { sweepExpiredSessions } = await import("../lib/sessionSweep.js");
 const { runRetentionWindowJobs, monthsBefore } = await import("../lib/dataLifecycle.js");

@@ -85,7 +85,7 @@ operational would be actively harmful.
   Each upload writes its transfer row before the evidence is read.
 - One finalisation for a filed case (status, NCMEC's id, the filing time
   and whether it is the `/finish` moment or a later confirmation, the
-  retention date); a CHECK (0187) ties `submitted` to all four. One
+  retention date); a CHECK (0189) ties `submitted` to all four. One
   meaning of "filed" for both methods (`ncmecJobs.isFiledSql`), which the
   screen, the re-alert and the purge read.
 - A failed case's status, audit row and alert emails commit together; the
@@ -244,7 +244,7 @@ its case is filed, then until one year and 30 days after the filing
 long as a hold is placed. `ncmec_reports.evidence_retention_until` is
 empty until a filing is recorded and is then set from it; migration 0185
 removed the old 90-days-from-detection default and cleared it on every
-unfiled row. A CHECK ties a manual filing to a retention date, and 0187's
+unfiled row. A CHECK ties a manual filing to a retention date, and 0189's
 ties an automated filing to one (retention from the `/finish` moment, or
 from the confirmation when that moment was lost, Q36).
 
@@ -381,7 +381,7 @@ quarantine.
 - `lib/db/migrations/0097_ncmec_submission.sql` — the trigger, the
   append-only ledger triggers, and the seeded switches;
   `0185_child_safety_path.sql` — the manual path's columns and the
-  retention date's new meaning; `0187_ncmec_automated_filing.sql` — manual
+  retention date's new meaning; `0189_ncmec_automated_filing.sql` — manual
   handling, the filing-time basis, the observation generation and the
   submitted-is-filed CHECK.
 - `artifacts/api-server/src/lib/moderation/safetyCases.ts` and

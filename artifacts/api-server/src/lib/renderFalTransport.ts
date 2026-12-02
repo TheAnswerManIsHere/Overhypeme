@@ -21,6 +21,9 @@
 import { falQueueSubmitHeaders } from "./falRetention";
 import { aiBackend } from "./aiClients";
 import { fal, getFalApiKey } from "./falClient";
+import { ledgeredFetch } from "./costLedger/fetch";
+
+
 
 export interface RenderFal {
   /** Submit once; resolves to fal's request id. Never retried. */
@@ -74,7 +77,7 @@ async function parseBody(text: string): Promise<unknown> {
 
 const liveFal: RenderFal = {
   async submit(endpointId, input, signal) {
-    const res = await fetch(`${FAL_QUEUE_BASE}/${endpointId}`, {
+    const res = await ledgeredFetch(`${FAL_QUEUE_BASE}/${endpointId}`, {
       method: "POST",
       headers: falQueueSubmitHeaders(liveKey()),
       body: JSON.stringify(input),

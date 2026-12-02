@@ -42,7 +42,7 @@ export function hasLiveSubmitJobSql(): SQL {
 
 /**
  * Filed with NCMEC, by either method (7b, A12): recorded as filed by hand, or
- * finally submitted to NCMEC's production service (0187 makes `submitted`
+ * finally submitted to NCMEC's production service (0189 makes `submitted`
  * imply a complete filing). A test submission sets neither. The one meaning
  * of "filed" for the screen, the re-alert, retention and the purge.
  */

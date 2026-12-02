@@ -20,6 +20,7 @@ import {
   ReferenceResearchError,
 } from "../lib/referenceResearch";
 import { logger } from "../lib/logger";
+import { withCostKind } from "../lib/costLedger/context";
 
 const router: IRouter = Router();
 
@@ -66,7 +67,7 @@ router.post("/admin/references/research", requireAdmin, async (req: Request, res
   }
 
   try {
-    const outcome = await researchCulturalReference(
+    const outcome = await withCostKind("reference_research", () => researchCulturalReference(
       {
         factText,
         sourcePhrase,
@@ -77,7 +78,7 @@ router.post("/admin/references/research", requireAdmin, async (req: Request, res
         ...(adminNotes ? { adminNotes } : {}),
       },
       { forceRefresh },
-    );
+    ));
     res.json({
       result: outcome.result,
       fromCache: outcome.fromCache,

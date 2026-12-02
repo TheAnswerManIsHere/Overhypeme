@@ -161,6 +161,10 @@ export async function analyzeSourceImage(
       sourceImageSha256: sha256,
     };
   } catch (err) {
+    // The model answered and its answer was unusable: paid for all the same,
+    // so the account's own cost row is written too (Issue #1307, case 2). A
+    // failure before an answer costs nothing and writes none.
+    if (err instanceof Tier3VisionError) await opts.onPaidCheck?.();
     const kind = photoCheckFailureKind(err);
     logger.warn({ err, kind, expected: err instanceof Tier3VisionError }, "[analyzeSourceImage] the photo check failed; the photo is not classified");
     recordCheckFailed(kind, err);
