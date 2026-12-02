@@ -51,7 +51,7 @@ export const shareIntentsTable = pgTable("share_intents", {
   check("share_intents_target_check", sql`(${table.itemKind} = 'meme' AND ${table.memeId} IS NOT NULL AND ${table.overhypeId} IS NULL AND ${table.factId} IS NULL)
     OR (${table.itemKind} = 'overhype' AND ${table.overhypeId} IS NOT NULL AND ${table.memeId} IS NULL AND ${table.factId} IS NULL)
     OR (${table.itemKind} = 'fact' AND ${table.factId} IS NOT NULL AND ${table.memeId} IS NULL AND ${table.overhypeId} IS NULL)`),
-  check("share_intents_platform_check", sql`${table.platform} IN ('copy_link','web_share','twitter','facebook','whatsapp','telegram','linkedin','email')`),
+  check("share_intents_platform_check", sql`(${table.platform})::text = ANY (ARRAY[('copy_link'::character varying)::text, ('web_share'::character varying)::text, ('twitter'::character varying)::text, ('facebook'::character varying)::text, ('whatsapp'::character varying)::text, ('telegram'::character varying)::text, ('linkedin'::character varying)::text, ('email'::character varying)::text])`),
 ]);
 
 export type ShareIntent = typeof shareIntentsTable.$inferSelect;

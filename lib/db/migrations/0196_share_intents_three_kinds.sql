@@ -74,13 +74,15 @@ BEGIN
 
   SELECT count(*) INTO bad FROM share_intents
     WHERE NOT ("platform" IN ('copy_link','web_share','twitter','facebook','whatsapp','telegram','linkedin','email'));
+  -- Written in the form pg_dump prints it (as 0156 and 0159 do), so a
+  -- database built here and one restored from a dump compare equal.
   ALTER TABLE "share_intents" DROP CONSTRAINT IF EXISTS "share_intents_platform_check";
   IF bad = 0 THEN
     ALTER TABLE "share_intents" ADD CONSTRAINT "share_intents_platform_check"
-      CHECK ("platform" IN ('copy_link','web_share','twitter','facebook','whatsapp','telegram','linkedin','email'));
+      CHECK (((platform)::text = ANY (ARRAY[('copy_link'::character varying)::text, ('web_share'::character varying)::text, ('twitter'::character varying)::text, ('facebook'::character varying)::text, ('whatsapp'::character varying)::text, ('telegram'::character varying)::text, ('linkedin'::character varying)::text, ('email'::character varying)::text])));
   ELSE
     ALTER TABLE "share_intents" ADD CONSTRAINT "share_intents_platform_check"
-      CHECK ("platform" IN ('copy_link','web_share','twitter','facebook','whatsapp','telegram','linkedin','email')) NOT VALID;
+      CHECK (((platform)::text = ANY (ARRAY[('copy_link'::character varying)::text, ('web_share'::character varying)::text, ('twitter'::character varying)::text, ('facebook'::character varying)::text, ('whatsapp'::character varying)::text, ('telegram'::character varying)::text, ('linkedin'::character varying)::text, ('email'::character varying)::text]))) NOT VALID;
   END IF;
 
   RAISE NOTICE '[0196] share_intents: % rows, all meme rows; rows outside the eight platforms (kept, check NOT VALID if any): %', total, bad;
