@@ -331,7 +331,7 @@ describe("the unsubscribe credential", () => {
     const m = await member({ method: "ticked" });
     const t1 = await issueMemberListToken(db, m.id, m.email);
     assert.equal(await issueMemberListToken(db, m.id, m.email.toUpperCase()), t1, "reused, keyed by the normal form");
-    assert.deepEqual(await resolveMemberListToken(db, t1), { userId: m.id });
+    assert.deepEqual(await resolveMemberListToken(db, t1), { userId: m.id, email: m.email });
 
     // The member moves away: the old link speaks for no one.
     await db.update(usersTable).set({ email: `away_${m.email}` }).where(eq(usersTable.id, m.id));
@@ -343,7 +343,7 @@ describe("the unsubscribe credential", () => {
     assert.equal(await resolveMemberListToken(db, t1), null);
     const t2 = await issueMemberListToken(db, other.id, m.email);
     assert.notEqual(t2, t1);
-    assert.deepEqual(await resolveMemberListToken(db, t2), { userId: other.id });
+    assert.deepEqual(await resolveMemberListToken(db, t2), { userId: other.id, email: m.email });
     assert.equal(await resolveMemberListToken(db, t1), null);
   });
 
@@ -430,6 +430,124 @@ describe("unsubscribing through the real application stack", () => {
       .type("form").send("List-Unsubscribe=One-Click");
     assert.equal(oneClick.status, 200);
     assert.deepEqual(await readChoices(db, paused.id), { fact_of_the_day: false, product_news: false });
+  });
+
+  // Plan PLAN_1471_UNSUBSCRIBE_PAGE.md: "Unsubscribe from all", its Oops, and the address.
+  it("the bulk form sets exactly the named topics in one request, answers what it replaced, and writes one history row per real change", async () => {
+    const m = await subscribed();
+    const app = createApp();
+    // Arrival turned Fact of the Day off; then "Unsubscribe from all".
+    await request(app).post("/api/email/unsubscribe").send({ token: m.token, topic: "fact_of_the_day", subscribed: false });
+    const all = await request(app).post("/api/email/unsubscribe").send({ token: m.token, choices: { fact_of_the_day: false, product_news: false } });
+    assert.equal(all.status, 200, JSON.stringify(all.body));
+    assert.deepEqual(all.body, {
+      choices: { fact_of_the_day: false, product_news: false },
+      address: m.email,
+      previous: { fact_of_the_day: false, product_news: true },
+    });
+    // Its Oops restores exactly what it replaced, and no other list.
+    const oops = await request(app).post("/api/email/unsubscribe").send({ token: m.token, choices: all.body.previous });
+    assert.deepEqual(oops.body.choices, { fact_of_the_day: false, product_news: true });
+    assert.deepEqual(oops.body.previous, { fact_of_the_day: false, product_news: false });
+    // One topic named: only that one moves.
+    const one = await request(app).post("/api/email/unsubscribe").send({ token: m.token, choices: { fact_of_the_day: true } });
+    assert.deepEqual(one.body.choices, { fact_of_the_day: true, product_news: true });
+    const changes = (await history(m.id)).filter((h) => h.source !== "signup");
+    assert.deepEqual(changes.map((h) => [h.topic, h.subscribed, h.source]), [
+      ["fact_of_the_day", false, "unsubscribe_link"],
+      ["product_news", false, "unsubscribe_link"], // fact_of_the_day was already off: no row
+      ["product_news", true, "unsubscribe_link"], // fact_of_the_day stayed off: no row
+      ["fact_of_the_day", true, "unsubscribe_link"],
+    ]);
+    // The other shapes answer the address too, and no `previous`.
+    const read = await request(app).post("/api/email/unsubscribe").send({ token: m.token });
+    assert.deepEqual(read.body, { choices: { fact_of_the_day: true, product_news: true }, address: m.email });
+  });
+
+  it("the bulk form is all-or-none: a failure on its second topic leaves the first unchanged, with no history", async () => {
+    const m = await subscribed();
+    const fn = `p12_fail_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    await db.execute(sql.raw(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.user_id = '${m.id}' AND NEW.topic = 'product_news' THEN RAISE EXCEPTION 'forced'; END IF; RETURN NEW; END $$`));
+    await db.execute(sql.raw(`CREATE TRIGGER ${fn} BEFORE INSERT ON email_list_choice_history FOR EACH ROW EXECUTE FUNCTION ${fn}()`));
+    try {
+      const r = await request(createApp()).post("/api/email/unsubscribe").send({ token: m.token, choices: { fact_of_the_day: false, product_news: false } });
+      assert.equal(r.status, 500);
+      assert.deepEqual(r.body, { error: "try_again" }, "a failure carries no address and no choices");
+    } finally {
+      await db.execute(sql.raw(`DROP TRIGGER ${fn} ON email_list_choice_history`));
+      await db.execute(sql.raw(`DROP FUNCTION ${fn}()`));
+    }
+    assert.deepEqual(await readChoices(db, m.id), { fact_of_the_day: true, product_news: true });
+    assert.deepEqual((await history(m.id)).filter((h) => h.source !== "signup"), []);
+  });
+
+  it("the bulk form's `previous` is the state it replaced, under lock: a competing choice write that commits mid-request is in it", async () => {
+    const m = await subscribed();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let holding!: () => void;
+    const isHolding = new Promise<void>((r) => { holding = r; });
+    // Profile turns Product news off, held open on its row lock.
+    const profile = db.transaction(async (tx) => {
+      await setChoice(tx, m.id, "product_news", false, "profile");
+      holding();
+      await gate;
+    });
+    await isHolding;
+    const bulk = request(createApp()).post("/api/email/unsubscribe").send({ token: m.token, choices: { fact_of_the_day: false } }).then((r) => r);
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await profile;
+    const r = await bulk;
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.previous, { fact_of_the_day: true, product_news: false }, "the bulk request waited and read the committed write");
+    assert.deepEqual(r.body.choices, { fact_of_the_day: false, product_news: false });
+  });
+
+  it("the bulk form holds the token rule: with the member's row locked by an address change, it waits, then speaks for no one and changes nothing", async () => {
+    const m = await subscribed();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let locked!: () => void;
+    const isLocked = new Promise<void>((r) => { locked = r; });
+    const change = db.transaction(async (tx) => {
+      await tx.update(usersTable).set({ email: `moved_${m.email}` }).where(eq(usersTable.id, m.id));
+      await retireMemberListTokensOnAddressChange(tx, m.id, m.email, `moved_${m.email}`);
+      locked();
+      await gate;
+    });
+    await isLocked;
+    const bulk = request(createApp()).post("/api/email/unsubscribe").send({ token: m.token, choices: { fact_of_the_day: false, product_news: false } }).then((r) => r);
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await change;
+    const r = await bulk;
+    assert.deepEqual([r.status, r.body], [404, { error: "invalid_link" }]);
+    assert.deepEqual(await readChoices(db, m.id), { fact_of_the_day: true, product_news: true });
+  });
+
+  it("malformed bulk bodies are refused before any work, and no failure answer carries an address", async () => {
+    const m = await subscribed();
+    const app = createApp();
+    for (const choices of [{}, { nope: false }, { fact_of_the_day: "no" }, [], null, "all", { fact_of_the_day: false, product_news: false, extra: false }]) {
+      const r = await request(app).post("/api/email/unsubscribe").send({ token: m.token, choices });
+      assert.deepEqual([r.status, r.body], [400, { error: "invalid_request" }], JSON.stringify(choices));
+    }
+    const mixed = await request(app).post("/api/email/unsubscribe").send({ token: m.token, topic: "fact_of_the_day", subscribed: false, choices: { product_news: false } });
+    assert.deepEqual([mixed.status, mixed.body], [400, { error: "invalid_request" }], "the shapes do not mix");
+    assert.deepEqual(await readChoices(db, m.id), { fact_of_the_day: true, product_news: true });
+    // An invite token, an unknown one and a retired one: the same answer, no address.
+    const invite = "J".repeat(32);
+    await db.insert(emailAddressTokensTable).values({ token: invite, kind: "invite", addressNormalized: m.email });
+    try {
+      for (const token of [invite, "y".repeat(32)]) {
+        const r = await request(app).post("/api/email/unsubscribe").send({ token, choices: { fact_of_the_day: false } });
+        assert.deepEqual([r.status, r.body], [404, { error: "invalid_link" }]);
+      }
+    } finally {
+      await db.delete(emailAddressTokensTable).where(eq(emailAddressTokensTable.token, invite));
+    }
   });
 
   it("a mail client's one-click POST (RFC 8058) turns off the named topic, and answers the same for an unknown token", async () => {

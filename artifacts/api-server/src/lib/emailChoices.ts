@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   asyncJobsTable,
@@ -145,6 +145,36 @@ export async function setChoice(
   return { changed: true };
 }
 
+/**
+ * Set several choices in one transaction (the unsubscribe page's "Unsubscribe
+ * from all" and its undo; plan PLAN_1471_UNSUBSCRIBE_PAGE.md). Every one of
+ * the member's choice rows is locked FOR UPDATE in topic order before the
+ * snapshot is read and held to commit, so `previous` is exactly the state the
+ * change replaced: no other writer can commit a choice between the read and
+ * the writes (an unlocked read would not do, under Read Committed). The fixed
+ * order means two such requests cannot wait on each other in a cycle.
+ */
+export async function setChoices(
+  tx: Tx,
+  userId: string,
+  assignment: Partial<ListChoices>,
+  source: EmailChoiceSource,
+): Promise<{ previous: ListChoices }> {
+  const rows = await tx
+    .select({ topic: emailListChoicesTable.topic, subscribed: emailListChoicesTable.subscribed })
+    .from(emailListChoicesTable)
+    .where(eq(emailListChoicesTable.userId, userId))
+    .orderBy(asc(emailListChoicesTable.topic))
+    .for("update");
+  const previous = Object.fromEntries(EMAIL_LIST_TOPICS.map((t) => [t, false])) as ListChoices;
+  for (const r of rows) if (isListTopic(r.topic)) previous[r.topic] = r.subscribed;
+  for (const topic of EMAIL_LIST_TOPICS) {
+    const subscribed = assignment[topic];
+    if (typeof subscribed === "boolean") await setChoice(tx, userId, topic, subscribed, source);
+  }
+  return { previous };
+}
+
 // ── The unsubscribe credential ───────────────────────────────────────────────
 
 /** 24 random bytes, URL-safe: 32 characters. */
@@ -191,7 +221,8 @@ export async function issueMemberListToken(executor: Executor, userId: string, a
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{32}$/;
 
 /**
- * The member a `member_list` token still speaks for, or null. Its authority
+ * The member a `member_list` token still speaks for, with their current
+ * address as stored (the page shows it, David 2026-12-02), or null. Its authority
  * ends with the association it was issued for: the member is gone, or the
  * address is no longer theirs (an address change also deletes the token,
  * `retireMemberListTokensOnAddressChange`, so a member who later returns to
@@ -202,7 +233,7 @@ const TOKEN_SHAPE = /^[A-Za-z0-9_-]{32}$/;
  * with it: a request already authorised finishes before the change, or the
  * change commits first and the token answers null.
  */
-export async function resolveMemberListToken(executor: Executor, token: unknown, lock = false): Promise<{ userId: string } | null> {
+export async function resolveMemberListToken(executor: Executor, token: unknown, lock = false): Promise<{ userId: string; email: string } | null> {
   if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
   const [issued] = await executor
     .select({ userId: emailAddressTokensTable.userId, addressNormalized: emailAddressTokensTable.addressNormalized })
@@ -221,7 +252,7 @@ export async function resolveMemberListToken(executor: Executor, token: unknown,
       .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.userId, issued.userId)));
     if (!still) return null;
   }
-  return { userId: issued.userId };
+  return { userId: issued.userId, email: member.email };
 }
 
 /**
