@@ -8,6 +8,7 @@ import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { renderCanonical } from "./renderCanonical";
 import { logger } from "./logger";
 import { getEmbeddingsClient } from "./aiClients";
+import { withDefaultCostKind } from "./costLedger/context";
 
 export const EMBEDDING_MODEL = "text-embedding-3-small";
 export const EMBEDDING_DIMENSIONS = 384;
@@ -18,6 +19,10 @@ function getClient(): OpenAI {
 
 /** Generate a 384-dim embedding for a piece of text. */
 export async function embedText(text: string): Promise<number[]> {
+  return withDefaultCostKind("embeddings", () => embedTextUnlabelled(text));
+}
+
+async function embedTextUnlabelled(text: string): Promise<number[]> {
   const response = await getClient().embeddings.create({
     model: EMBEDDING_MODEL,
     input: text.trim(),

@@ -106,3 +106,15 @@ export async function returnedPictures(attemptIds: number[], tx: Executor): Prom
     .where(and(eq(creditLedgerTable.kind, "picture_return"), inArray(creditLedgerTable.ref, attemptIds.map(pictureRef))));
   return new Set(rows.map((r) => Number(r.ref.slice("picture:".length))));
 }
+
+/** The kinds of lot a purchase created: a picture drawn on one is paid for (launch Phase 11, *What the tripwire counts*). */
+const PURCHASED_LOT_KINDS = new Set(["pack_grant", "membership_grant"]);
+
+/**
+ * Whether the lot a picture drew on was bought: "paid" for a pack's or a
+ * membership's credits, "unpaid" for a free or an admin-granted one.
+ */
+export async function pictureFunding(lotId: number, tx: Executor): Promise<"paid" | "unpaid"> {
+  const [lot] = await tx.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, lotId)).limit(1);
+  return lot && PURCHASED_LOT_KINDS.has(lot.kind) ? "paid" : "unpaid";
+}

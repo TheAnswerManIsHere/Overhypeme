@@ -21,6 +21,7 @@ import {
   comparisonSetsTable,
   factGagsTable,
   factsTable,
+  imageGenerationRequestsTable,
   usersTable,
   type ComparisonCell,
 } from "@workspace/db/schema";
@@ -499,6 +500,37 @@ describe("a comparison run end to end, with fakes", () => {
     } finally {
       testEngineRow(fluxSource, fluxEdit, fluxFamily);
     }
+  });
+
+  // Launch Phase 11 (PR #1436 round 2, finding 4765156101): a cell the live
+  // transport would refuse before sending anything (no fal key) writes no
+  // request row, so the cost record's receipt repair has nothing to read as a
+  // possible submission, and its reservation is released.
+  it("writes no request row for a cell refused before dispatch for a missing fal key", async () => {
+    const setId = await newSet("no-key");
+    await drain((await start(setId, "prepare")).body.run.id);
+    const render = await start(setId, "render");
+    const saved = { FAL_AI_API_KEY: process.env["FAL_AI_API_KEY"], FAL_KEY: process.env["FAL_KEY"], AI_BACKEND: process.env["AI_BACKEND"] };
+    delete process.env["FAL_AI_API_KEY"];
+    delete process.env["FAL_KEY"];
+    delete process.env["AI_BACKEND"];
+    __setComparisonFalForTest(null); // the live transport, which refuses before any fetch
+    try {
+      await drain(render.body.run.id);
+    } finally {
+      for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      __setComparisonFalForTest(fakeFal);
+    }
+    const cells = await cellsOf(setId);
+    assert.equal(cells.length, 4);
+    for (const cell of cells) {
+      assert.equal(cell.state, "failed");
+      assert.match(String(cell.error), /not rendered: .*(not set|never run in CI)/);
+    }
+    const rows = await db.select({ id: imageGenerationRequestsTable.id }).from(imageGenerationRequestsTable)
+      .where(inArray(imageGenerationRequestsTable.comparisonCellId, cells.map((c) => c.id)));
+    assert.equal(rows.length, 0, "no request row: nothing for the receipt repair to record");
+    assert.ok((await reservations(render.body.run.id)).every((r) => r.state === "released"));
   });
 
   // A cell prepared for the retired render planner can no longer be drawn

@@ -35,6 +35,7 @@ import OpenAI from "openai";
 
 import { fingerprint, normaliseRequest } from "./fingerprint";
 import { allRecordings, findRecording, NoRecordingError, type RecordedError, type RecordingKind } from "./recordings";
+import { paidRequest, recordDoubleSubmission, type PaidRequest } from "../costLedger/fetch";
 
 export interface DoubleCall {
   kind: RecordingKind;
@@ -158,9 +159,25 @@ export interface FalLike {
   config(opts: unknown): void;
 }
 
+/** Replay, and record the stand-in transmission in the cost ledger (launch Phase 11): answered, or failed when the replay throws. */
+function replayRecorded(kind: RecordingKind, target: string, request: unknown, paid: PaidRequest): unknown {
+  let response: unknown;
+  try {
+    response = replay(kind, target, request);
+  } catch (err) {
+    // A call the double has no recording for never reached a provider in
+    // production terms either; a recorded vendor error or a requested
+    // failure stands for one that did.
+    if (!(err instanceof NoRecordingError)) recordDoubleSubmission(paid, "failed");
+    throw err;
+  }
+  recordDoubleSubmission(paid, "answered", response);
+  return response;
+}
+
 export const falDouble: FalLike = {
   async subscribe(endpoint, opts) {
-    const result = replay("fal.subscribe", endpoint, falSubscribeRequest(endpoint, opts)) as Record<string, unknown>;
+    const result = replayRecorded("fal.subscribe", endpoint, falSubscribeRequest(endpoint, opts), paidRequest("fal", endpoint, (opts?.input && typeof opts.input === "object" ? opts.input : null) as Record<string, unknown> | null)) as Record<string, unknown>;
     // The real client reports a COMPLETED status before resolving; consumers
     // that watch the queue see the same final transition.
     opts?.onQueueUpdate?.({ status: "COMPLETED", request_id: result?.requestId, logs: [] });
@@ -204,18 +221,18 @@ export function openaiDouble(): OpenAI {
     chat: {
       completions: {
         async create(params: { model: string }) {
-          return replay("openai.chat", params.model, params);
+          return replayRecorded("openai.chat", params.model, params, paidRequest("openai", params.model, params as unknown as Record<string, unknown>, "chat"));
         },
       },
     },
     embeddings: {
       async create(params: { model: string }) {
-        return replay("openai.embeddings", params.model, params);
+        return replayRecorded("openai.embeddings", params.model, params, paidRequest("openai", params.model, params as unknown as Record<string, unknown>, "embeddings"));
       },
     },
     responses: {
       async create(params: { model: string }) {
-        return replay("openai.responses", params.model, params);
+        return replayRecorded("openai.responses", params.model, params, paidRequest("openai", params.model, params as unknown as Record<string, unknown>, "responses"));
       },
     },
   };

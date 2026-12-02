@@ -73,6 +73,14 @@ export const imageGenerationRequestsTable = pgTable("image_generation_requests",
   billedUsd: numeric("billed_usd", { precision: 10, scale: 4 }),
   /** When a lookup last succeeded whose window covered this request; null = not checked yet. */
   billingCheckedAt: timestamp("billing_checked_at", { withTimezone: true }),
+  /**
+   * Set, in the same transaction, when this request's submission entered the
+   * AI cost record (launch Phase 11, migration 0187). Carries no amount and no
+   * pointer to the cost row: it only says "already counted", so the receipt
+   * repair never counts a request twice, even after the cost row's request id
+   * was blanked at the account's deletion.
+   */
+  costRecordedAt: timestamp("cost_recorded_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("IDX_igr_attempt_id").on(t.attemptId),

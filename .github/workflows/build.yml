@@ -321,6 +321,14 @@ jobs:
       - name: Credit ledger single-writer check
         run: pnpm run check:credit-ledger-writer
 
+      # Every paid AI call leaves through the cost record's seam (launch Phase
+      # 11, increment 1): a provider reached any other way would be spending
+      # the record cannot see.
+      - name: Provider seam check
+        run: |
+          node --test scripts/__tests__/check-provider-seams.test.mjs
+          pnpm run check:provider-seams
+
       # Third in the same family, and the one that had been missing. checkBudget
       # returns the ADMIN EXEMPTION before resolving the proposed cost, which is
       # worth nothing if the caller resolves it eagerly — arguments evaluate

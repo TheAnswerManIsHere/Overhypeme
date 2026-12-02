@@ -335,6 +335,32 @@ never sent on an end-user payment response; the admin mode toggle returns it
 to the authenticated admin by design. Full mechanics:
 [`membership-entitlements.md`](./membership-entitlements.md#the-account-guard--no-operational-stripe-client-until-its-account-verifies).
 
+## The AI cost record (launch Phase 11)
+
+What the platform spends on AI, recorded for David's burn-rate view (plan
+`docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md`, approved 2026-12-02; module
+`artifacts/api-server/src/lib/costLedger/`). Distinct from the per-account backstop below, which it
+never feeds.
+
+- **One seam.** Every paid submission to fal or OpenAI passes one fetch
+  wrapper (`costLedger/fetch.ts`): the OpenAI clients in `aiClients.ts`, the
+  fal client in `falClient.ts` and the two queue transports are built with it,
+  so the SDKs' own retries are each recorded. `scripts/check-provider-seams.mjs`
+  (CI) refuses a provider reached from any other server file. The recorded
+  AI double records its stand-in calls the same way.
+- **No person in it.** `ai_cost_records` holds no account id, job id, fact id,
+  file name or prompt text; a fal request id, which image provenance links to
+  an account, is blanked in the account's purge under the user row's lock,
+  and the detail itself goes at 120 days, a whole day at a time after the day
+  is final. `ai_cost_daily_totals` is kept for good with no identifier.
+- **Who started it and who paid.** A request's initiator comes from its
+  session; a job restores what its enqueuer stored (`async_jobs.cost_context`).
+  Funding is paid only where a member picture's admission drew a purchased
+  credit; anything else, or anything unreadable, is unpaid.
+- **Never in the way.** A record is written after the submission resolves,
+  detached; a failed write is counted, and only persistent failure rings
+  (David, 2026-12-02), by the database-independent alert route.
+
 ## Generation spend enforcement
 
 Distinct from the membership-grant trust above: this is the per-user **spend
@@ -342,16 +368,10 @@ ceiling** on paid generation (fal.ai image calls), and it is a
 fail-closed control, not just a budgeting nicety — an unbounded generation path
 spends real money with no upper limit.
 
-**No live path reaches it today.** Since launch Phase 4 deleted PuLID and the
-user generate route (removal 3; ledger
-[`docs/retired/README.md`](../retired/README.md)), the gate has no call site:
-its last one, the per-user path in `aiMemePipeline.ts`, which no live caller
-reached (the admin AI-meme backfill passes no user), went in removal 11, and
-the generator itself was retired by the compiler review, Phase 2. The
-gate, its ledger and the
-guards below are kept for the paid generation launch Phase 7 brings back, and
-#628 Phase 11 rebuilds spend control; everything below describes the gate as
-it runs when a user path calls it.
+**Its one caller is the member picture** (launch Phase 7): `gateMemberCall`
+(`artifacts/api-server/src/lib/memberPictures/spend.ts`) checks it before each paid render and photo
+check. The platform's own spending record is the separate AI cost record
+above (launch Phase 11), which this gate never reads.
 
 **One layer now; there were two.** `checkBudget` (`budgetGate.ts`) is the
 **durable, ledger-backed per-user ceiling** and is what the rest of this

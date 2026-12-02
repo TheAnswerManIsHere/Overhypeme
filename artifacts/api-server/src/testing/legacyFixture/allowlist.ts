@@ -628,6 +628,13 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.featurePermissionsMigrationLogTable, "not-catalogue", "one-off migration bookkeeping"),
   exclude(s.imageProvenanceTable, "telemetry", "image tracing records: who made each picture, with their email at the time"),
   exclude(s.imageGenerationRequestsTable, "telemetry", "image tracing: each engine request and who started it"),
+  // The AI cost record (launch Phase 11): what the platform spent, written by
+  // the running service for itself; a catalogue fixture carries none of it.
+  exclude(s.aiCostRecordsTable, "telemetry", "each paid AI call's cost, with a fal request id provenance can link to an account"),
+  exclude(s.aiCostDailyTotalsTable, "runtime-state", "the platform's daily AI spending totals"),
+  exclude(s.aiCostDaysTable, "runtime-state", "whether each day's AI spending totals are final"),
+  exclude(s.serverStartsTable, "runtime-state", "each server start and its release, the cost record's coverage evidence"),
+  exclude(s.costRecordingObservationsTable, "runtime-state", "recording servers' presence by ten-minute slot"),
 ];
 
 /** Every table the schema exports, by SQL name. */

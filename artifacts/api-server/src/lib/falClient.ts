@@ -30,6 +30,7 @@ import { aiBackend, recorder } from "./aiClients";
 import { falDouble, falPricingReplay, type FalLike } from "./aiDouble/doubles";
 import { recordingFal, recordFalPricing } from "./aiDouble/recorder";
 import { imageSizePresetPx } from "./aiDouble/falPresetSizes";
+import { ledgeredFetch } from "./costLedger/fetch";
 
 let configured = false;
 let configuredKey: string | null = null;
@@ -64,7 +65,9 @@ export function ensureFalConfigured(): void {
     );
   }
   if (configured && configuredKey === apiKey) return;
-  vendorFal.config({ credentials: apiKey });
+  // Every fal request goes through the cost ledger's fetch (launch Phase 11);
+  // it records the paid submissions and passes everything else untouched.
+  vendorFal.config({ credentials: apiKey, fetch: ledgeredFetch });
   configured = true;
   configuredKey = apiKey;
   if (!configured) {
@@ -185,7 +188,7 @@ export async function falCachedCallPrice(endpoint: string, input?: unknown): Pro
 }
 
 /** The age past which `falPricing.ts` refreshes a cached price (its CACHE_STALE_MS). */
-const CACHED_PRICE_FRESH_MS = 60 * 60 * 1000;
+export const CACHED_PRICE_FRESH_MS = 60 * 60 * 1000;
 
 /**
  * One call's price from a pricing answer. A per-image or per-request unit is

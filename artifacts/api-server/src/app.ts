@@ -1,4 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
+import { costContextMiddleware } from "./lib/costLedger/context";
+// Registers the cost record's pricer with its seam (see costLedger/pricing.ts).
+import "./lib/costLedger/pricing";
 import crypto from "crypto";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -318,6 +321,9 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
   // the body parsers (a name-only profile save is read from the body), and
   // after the Stripe webhook, which is registered above everything.
   app.use(readOnlyGate);
+
+  // The cost record's initiator and default kind (launch Phase 11).
+  app.use(costContextMiddleware());
 
   // Attach the authenticated user (id only — no PII) to the per-request Sentry
   // isolation scope so every reported error/transaction in this request can be

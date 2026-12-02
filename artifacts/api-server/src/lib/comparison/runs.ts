@@ -50,7 +50,7 @@ import {
 } from "@workspace/api-zod";
 import { RESUMES_FROM_CHECKPOINTS, enqueueJob, registerJobHandler, terminalFailure, type HandlerResult } from "../asyncJobs";
 import { JobOwnershipLostError, assertJobOwnership, fencedTransaction } from "../jobFence";
-import { reportOperationalAlert } from "../operationalAlerts";
+import { noteWriteResult } from "../costLedger/record";
 import { defaultScenarioRenderControls, syntheticAnalysisForReference } from "../reviewRenderScenarios";
 import { ReferenceAssetUnavailableError, resolveDefaultReferenceUrl } from "../defaultReferenceResolver";
 import { resolveRenderReviewInput } from "../imagePrompt/resolveRenderReviewInput";
@@ -80,8 +80,9 @@ import { logger } from "../logger";
 import { gagRenderInput, normaliseGagContent, primaryGag, type GagContent } from "../gags/resolver";
 import { planRun, type RunPlan, type WorkItem } from "./admission";
 import { loadSetRows, runItems, type RunScope } from "./sets";
-import { awaitResult, comparisonFal } from "./transport";
+import { awaitResult, comparisonFal, comparisonSubmitRefusal } from "./transport";
 import { falContentRefusal, falSubmitErrorMessage } from "../falClient";
+import { withCostContext } from "../costLedger/context";
 
 export const COMPARISON_PREPARE_QUEUE = "comparison_prepare";
 /** The prompt text a panel's frozen compiled prompt sends to every engine, or null. */
@@ -232,11 +233,12 @@ export async function settleAtBound(reservationId: number): Promise<void> {
     // exactly as before. A run that lost its claim is not reported: the write
     // was refused because another run holds the job, not because the ledger
     // failed, and the job's own outcome is that other run's.
-    if (!(err instanceof JobOwnershipLostError)) {
-      reportOperationalAlert("unrecorded_spend", { what: "comparison_settlement", reservationId });
-    }
+    // It rings only when settlement keeps failing (David, 2026-12-02), by the
+    // cost record's episode rule, as its own stream.
+    if (!(err instanceof JobOwnershipLostError)) noteWriteResult("comparison", "fal", false);
     throw err;
   }
+  noteWriteResult("comparison", "fal", true);
 }
 
 /** A run ends when none of its items is still in flight. */
@@ -621,6 +623,14 @@ async function renderCellInFlight(cell: ComparisonCell, p: RenderPayload): Promi
   // been made, committed before it; the id is stored before polling.
   let requestId = cell.falRequestId;
   if (!requestId) {
+    // Refused before dispatch (no fal key): ended before the marker and the
+    // request row, so nothing reads as a possible submission (launch Phase 11).
+    const unsendable = comparisonSubmitRefusal();
+    if (unsendable) {
+      await failCell(cell.id, `not rendered: ${unsendable}`);
+      await release(p.reservationId);
+      return { ok: true, result: "refused before dispatch" };
+    }
     // The submission's clock starts here, with the marker (David, 2026-11-10: render time matters).
     await fencedTransaction(db, (tx) => tx.update(comparisonCellsTable).set({ requestSettings, promptText, submittedAt: new Date(), completedAt: null, updatedAt: new Date() }).where(eq(comparisonCellsTable.id, cell.id)));
     // Image tracing: the exact input and the admin who started the run,
@@ -640,7 +650,7 @@ async function renderCellInFlight(cell: ComparisonCell, p: RenderPayload): Promi
     // The picture is paid: only while this run still owns its job (plan PLAN_JOB_RESUME.md §A, §G).
     await assertJobOwnership();
     try {
-      requestId = await comparisonFal().submit(engine!.endpointId, input);
+      requestId = await withCostContext({ generationRequestId }, () => comparisonFal().submit(engine!.endpointId, input));
       await setVendorRequestId(generationRequestId, requestId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

@@ -18,4 +18,6 @@ export const ADVISORY_LOCK_KEYS = {
   mediaBackup: 7_654_323,
   /** One Fact of the Day send at a time across every server instance, held for the whole send. */
   factOfTheDay: 7_654_324,
+  /** The AI cost record's recompute, finalization and repair (launch Phase 11), held for one transaction. */
+  costLedgerUpkeep: 1_101_427_001,
 } as const;

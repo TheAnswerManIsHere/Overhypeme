@@ -27,6 +27,7 @@ import { getOpenAIClient as getVendorOpenAIClient } from "@workspace/integration
 import { selectedBackend } from "./doubleSelection";
 import { openaiDouble } from "./aiDouble/doubles";
 import { Allowance, recordingOpenAI, type RecorderContext } from "./aiDouble/recorder";
+import { ledgeredFetch } from "./costLedger/fetch";
 
 export type AiBackend = "vendors" | "recorded-double" | "recorder";
 
@@ -59,7 +60,7 @@ export function recorder(): { allowance: Allowance; ctx: RecorderContext; openai
   };
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("OPENAI_API_KEY must be set for AI_BACKEND=recorder.");
-  const openai = recordingOpenAI(new OpenAI({ apiKey, maxRetries: 0 }), allowance, ctx);
+  const openai = recordingOpenAI(new OpenAI({ apiKey, maxRetries: 0, fetch: ledgeredFetch }), allowance, ctx);
   recorderState = { allowance, ctx, openai };
   return recorderState;
 }
@@ -76,14 +77,23 @@ function openaiFor(real: () => OpenAI): OpenAI {
 export function getOpenAIClient(): OpenAI {
   // The integration package resolves its own copy of `openai` (a different
   // zod peer), so the class identity differs while the surface is the same.
-  return openaiFor(() => getVendorOpenAIClient() as unknown as OpenAI);
+  // Every request it sends, its own retries included, goes through the cost
+  // ledger's fetch (launch Phase 11): the package cannot import application
+  // modules, so the wrapper is put on here, once per vendor client.
+  return openaiFor(() => {
+    const vendor = getVendorOpenAIClient() as unknown as OpenAI;
+    if (ledgeredVendor?.from !== vendor) ledgeredVendor = { from: vendor, client: vendor.withOptions({ fetch: ledgeredFetch }) };
+    return ledgeredVendor.client;
+  });
 }
+
+let ledgeredVendor: { from: OpenAI; client: OpenAI } | null = null;
 
 /** The client for embeddings (a direct OpenAI key; the Replit proxy has no /embeddings). */
 export function getEmbeddingsClient(): OpenAI {
   return openaiFor(() => {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
-    return new OpenAI({ apiKey });
+    return new OpenAI({ apiKey, fetch: ledgeredFetch });
   });
 }

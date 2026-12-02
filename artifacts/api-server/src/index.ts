@@ -340,6 +340,41 @@ function scheduleGagDescriptionSweep() {
 // fails is logged and tried again next run. A run in which every fact failed
 // is a failed run, so it is retried soon and, still failing, reads as overdue
 // on the health check (Issue #1018, increment 3.3).
+// The AI cost record (launch Phase 11, increment 1): this server's start is
+// written once, durably, and its presence every ten-minute slot, so a day's
+// coverage rests on evidence a heartbeat prune cannot erase. Hourly: render
+// receipts whose live cost write never landed are repaired, and open days'
+// totals recomputed. Making days final and removing their detail is the daily
+// maintenance run's job ("ai-cost-record").
+function scheduleCostLedger() {
+  void import("./lib/costLedger/upkeep").then((m) => m.noteServerStart());
+  scheduleRecurringTask({
+    cadenceMs: 5 * 60 * 1000,
+    steps: [
+      {
+        id: "cost_recording_observation",
+        run: async () => (await import("./lib/costLedger/upkeep")).observeRecording(),
+        failureMessage: "[costLedger] coverage observation failed",
+      },
+    ],
+  });
+  scheduleRecurringTask({
+    cadenceMs: HOURLY_MS,
+    steps: [
+      {
+        id: "ai_cost_upkeep",
+        run: async () => {
+          const { repairRenderReceipts, recomputeOpenDays } = await import("./lib/costLedger/upkeep");
+          const repaired = await repairRenderReceipts();
+          const recomputed = await recomputeOpenDays();
+          if (repaired.confirmed + repaired.possible + repaired.failed > 0) logger.info({ repaired, recomputed }, "[costLedger] upkeep run");
+        },
+        failureMessage: "[costLedger] upkeep failed",
+      },
+    ],
+  });
+}
+
 function scheduleFingerprintFill() {
   scheduleRecurringTask({
     cadenceMs: HOURLY_MS,
@@ -644,6 +679,7 @@ import("./lib/membershipSchedules")
   .catch((err: unknown) => logger.error({ err }, "Membership job scheduling failed"));
 backfillWilsonScores().catch((err: unknown) => logger.error({ err }, "Wilson backfill failed"));
 scheduleFingerprintFill();
+scheduleCostLedger();
 // When monitoring of each recurring task began (launch Phase 16): the health
 // check's reference for a task that has not completed a run yet.
 void beginTaskMonitoring();

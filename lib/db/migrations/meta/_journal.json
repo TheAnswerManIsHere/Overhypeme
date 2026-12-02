@@ -1312,6 +1312,13 @@
       "breakpoints": true
     },
     {
+      "idx": 187,
+      "version": "7",
+      "when": 1792000000000,
+      "tag": "0187_ai_cost_record",
+      "breakpoints": true
+    },
+    {
       "idx": 188,
       "version": "7",
       "when": 1792100000000,
