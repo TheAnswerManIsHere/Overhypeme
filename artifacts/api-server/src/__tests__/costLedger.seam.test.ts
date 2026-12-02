@@ -9,7 +9,7 @@
  * kind, initiator and funding. Talks to the test database; each test uses its
  * own endpoint name ("tcl-…") and deletes its rows.
  */
-import { describe, it, afterEach } from "node:test";
+import { describe, it, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
@@ -97,6 +97,27 @@ describe("one row per transmission", () => {
     await ledgerFetch(base)("https://api.openai.com/v1/chat/completions", { method: "POST", body: JSON.stringify({ model }) });
     await flushCostWrites();
     assert.deepEqual((await rowsFor(model)).map((r) => r.outcome), ["answered"]);
+  });
+});
+
+describe("the day a row is dated (increment 2: the bills date a request when it is sent)", () => {
+  it("dates a call sent before midnight UTC and answered after it on the day it was sent", async () => {
+    const endpoint = `tcl/${randomUUID()}`;
+    const sent = new Date(Date.UTC(2026, 11, 2, 23, 59, 59, 900));
+    mock.timers.enable({ apis: ["Date"], now: sent });
+    try {
+      const base = (async () => {
+        mock.timers.tick(600); // the provider answers at 00:00:00.5 the next day
+        return json({ request_id: "r" });
+      }) as typeof fetch;
+      await ledgerFetch(base)(`https://queue.fal.run/${endpoint}`, { method: "POST", body: "{}" });
+    } finally {
+      mock.timers.reset();
+    }
+    await flushCostWrites();
+    const [row] = await rowsFor(endpoint);
+    assert.equal(row!.day, "2026-12-02");
+    assert.equal(row!.occurredAt.toISOString(), sent.toISOString());
   });
 });
 

@@ -635,6 +635,9 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.aiCostDaysTable, "runtime-state", "whether each day's AI spending totals are final"),
   exclude(s.serverStartsTable, "runtime-state", "each server start and its release, the cost record's coverage evidence"),
   exclude(s.costRecordingObservationsTable, "runtime-state", "recording servers' presence by ten-minute slot"),
+  exclude(s.providerDailyBillsTable, "runtime-state", "what fal and OpenAI billed per day"),
+  exclude(s.revenueDailyTotalsTable, "runtime-state", "Stripe's takings and fees per day"),
+  exclude(s.costSourceReadsTable, "runtime-state", "when each bill and revenue source was last read"),
 ];
 
 /** Every table the schema exports, by SQL name. */

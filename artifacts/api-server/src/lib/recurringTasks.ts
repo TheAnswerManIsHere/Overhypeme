@@ -196,6 +196,22 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "cost_bill_reads",
+    label: "What fal and OpenAI billed (per submission and per day)",
+    site: "index.ts",
+    cadenceMs: () => HOUR,
+    firstRunMs: 5 * MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
+    id: "cost_revenue_read",
+    label: "Stripe takings and fees per day",
+    site: "index.ts",
+    cadenceMs: () => HOUR,
+    firstRunMs: 5 * MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "cost_recording_observation",
     label: "AI cost record coverage evidence",
     site: "index.ts",
