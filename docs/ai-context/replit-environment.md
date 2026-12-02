@@ -421,6 +421,43 @@ it (scoped: start the existing workflows, change nothing) to start them.
 then, not minutes later, and if either is still down, find out why before
 asking him to test.
 
+### It shuts itself down within minutes of idleness, so it misses webhooks
+
+**The dev app stops itself very aggressively** (David, 2026-12-02): unless
+someone is loading its pages every few minutes, it turns off. Anything
+that reaches it asynchronously, such as Stripe's webhooks, an external
+callback, or a provider's retry an hour later, is likely to find it
+off. Nothing in the app sees the miss. Stripe records a bodyless
+**`502`** for the delivery, which is the hosting proxy saying nothing was
+listening, and Stripe then retries on its own schedule. Measured on
+#1456: a test-mode refund made at 17:34:39 UTC got `502 ERR` with an
+empty body on all eight deliveries (four events, first attempt and the
+retry 14 seconds later), the app wrote no audit row, and the purchase's
+deliveries earlier that day, made while David was on the page, got
+`200 OK`.
+
+So:
+
+- **A dev UAT step that waits on a webhook** is run while the app is
+  being kept awake, and is checked within a minute or two of the action
+  that fires the event, not after a pause. A missed delivery is first
+  checked against the endpoint's *Event deliveries* in Stripe's
+  dashboard: a bodyless `502` there is this, not a product bug. That
+  panel is not in Stripe's public API, so the Stripe connector cannot read
+  it; `pending_webhooks` on the event says only that one is outstanding.
+- **Requests from a Claude session may not count as activity.** An HTTP
+  ping to the dev URL keeps the app awake only if Replit counts that
+  traffic, and that is unmeasured (unable to verify: whether a
+  once-a-minute ping across a provider's retry window keeps it up; the
+  #1456 retry at about 18:35 UTC is the first such measurement).
+- **The steadier target for webhook-dependent testing is the published
+  deployment.** It stays up, but reaching it means a publish, which is
+  David's every time (`claude-core.md`, *Connectors*, Replit). Its test
+  mode already pays into the Production Sandbox, not real money
+  (`membership-entitlements.md`, the per-environment Stripe accounts).
+  Moving those UAT steps there is a process change for David to approve,
+  not a default.
+
 ## The dev preview address is public, so its admin shortcut needs a key
 
 The workspace preview address (`*.replit.dev`) answers the open internet
