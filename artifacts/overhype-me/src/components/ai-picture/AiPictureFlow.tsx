@@ -321,8 +321,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   });
   const typicalMs = typical.isSuccess ? typical.data?.medianMs ?? null : null;
   // The steps are numbered in the order they show: the interpretations step only shows when there is a choice.
-  const hasGagChoice = !!gags && gags.length > 1;
-  const step = (n: number) => (hasGagChoice || n < 2 ? n : n - 1);
+  const gagChoice = gags && gags.length > 1 ? gags : null;
+  const steps = ["who", ...(gagChoice ? ["gag"] : []), "style", "shape", "sharing", "make"] as const;
+  const step = (key: (typeof steps)[number]) => steps.indexOf(key) + 1;
 
   // Why Make it cannot be pressed yet, in words (#1315: no silent disabled form).
   const blocker = (() => {
@@ -470,7 +471,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
 
           <section className="space-y-3">
-            <StepHeading step={step(1)} id="ai-picture-who-label" line="Choose who we're drawing, then a clear photo of their face.">
+            <StepHeading step={step("who")} id="ai-picture-who-label" line="Choose who we're drawing, then a clear photo of their face.">
               Who are we Overhyping?
             </StepHeading>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="ai-picture-who-label" data-testid="ai-picture-who">
@@ -584,19 +585,19 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           )}
           {options.isPending && <p className="text-sm text-muted-foreground">Loading this fact's Overhypes…</p>}
 
-          {hasGagChoice && gags && (
-            <GagOptions step={step(2)} who={whoWords} gags={gags} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
+          {gagChoice && (
+            <GagOptions step={step("gag")} who={whoWords} gags={gagChoice} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
           )}
 
-          {looks.data && <StylePicker step={step(3)} who={whoWords} looks={looks.data} value={lookStyleId} onChange={setLookStyleId} />}
+          {looks.data && <StylePicker step={step("style")} who={whoWords} looks={looks.data} value={lookStyleId} onChange={setLookStyleId} />}
 
           <section className="space-y-2">
-            <StepHeading step={step(4)} line="The shape your Overhype is drawn in.">Shape</StepHeading>
+            <StepHeading step={step("shape")} line="The shape your Overhype is drawn in.">Shape</StepHeading>
             <AspectRatioToggle value={shape} onChange={setShape} />
           </section>
 
           <section className="space-y-2">
-            <StepHeading step={step(5)} line="Choose who can see it, and whether it carries the Overhype.me watermark.">Sharing</StepHeading>
+            <StepHeading step={step("sharing")} line="Choose who can see it, and whether it carries the Overhype.me watermark.">Sharing</StepHeading>
             <VisibilityToggle
               isPublic={isPublic}
               onChange={setIsPublic}
@@ -609,7 +610,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
 
           <section className="space-y-2">
-            <StepHeading step={step(6)} line="Check the cost, then tap Make it. Drawing starts straight away.">Make it</StepHeading>
+            <StepHeading step={step("make")} line="Check the cost, then tap Make it. Drawing starts straight away.">Make it</StepHeading>
             <p className="text-sm" data-testid="ai-picture-cost">
               {options.data ? (
                 <>Costs {cost}. {canAfford ? `${credits - 1} ${credits - 1 === 1 ? "credit" : "credits"} left after.` : ""}</>

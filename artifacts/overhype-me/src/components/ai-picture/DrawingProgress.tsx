@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
+import { Link } from "wouter";
 import { useReducedMotion } from "framer-motion";
 import type { MemberPictureState } from "./pictureApi";
 import { barAt, DEFAULT_PACING, elapsedSince, isLongWait, typicalWords } from "./show/pacing";
@@ -101,7 +102,7 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
           <p className="text-sm font-medium">We're drawing your Overhype now.</p>
           <p className="text-sm text-muted-foreground">
             When it's done you'll see it here, then it opens on its own page. You can leave: it keeps drawing and will be waiting in{" "}
-            <a href="/library" className="underline" data-testid="ai-picture-drawing-library">Library → My Overhypes</a>.
+            <Link href="/library" className="underline" data-testid="ai-picture-drawing-library">Library → My Overhypes</Link>.
           </p>
         </div>
       )}

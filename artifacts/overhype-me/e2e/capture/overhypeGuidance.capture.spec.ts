@@ -69,9 +69,11 @@ async function openOverhypePage(page: Page): Promise<void> {
 for (const { name, viewport } of VIEWPORTS) {
   test.describe(`on ${name}`, () => {
     test.use({ viewport });
+    test.beforeEach(async ({ page }) => {
+      await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    });
 
     test(`the Overhype page opens with How it works and numbered steps (${name})`, async ({ page }) => {
-      await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await stubOverhypePage(page);
       await openOverhypePage(page);
       await expect(page.getByTestId("ai-picture-how-time")).toContainText("about 45 seconds");
@@ -82,7 +84,6 @@ for (const { name, viewport } of VIEWPORTS) {
     });
 
     test(`a look's sample reads as an example, inline and enlarged (${name})`, async ({ page }) => {
-      await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await stubOverhypePage(page);
       await openOverhypePage(page);
       await page.getByTestId("ai-picture-style").selectOption("anime");
@@ -106,7 +107,6 @@ for (const { name, viewport } of VIEWPORTS) {
     });
 
     test(`the drawing screen says what is happening and what comes next (${name})`, async ({ page }) => {
-      await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await stubOverhypePage(page, { drawingNow: true });
       await openOverhypePage(page);
       await expect(page.getByTestId("ai-picture-drawing-guide")).toContainText("Library → My Overhypes");
@@ -117,7 +117,6 @@ for (const { name, viewport } of VIEWPORTS) {
     });
 
     test(`a finished Overhype's owner is told what to do now (${name})`, async ({ page }) => {
-      await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/jpeg", body: SAMPLE }));
       await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, {
         slug: SLUG, factId: FACT_ID, factText: "Alex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,

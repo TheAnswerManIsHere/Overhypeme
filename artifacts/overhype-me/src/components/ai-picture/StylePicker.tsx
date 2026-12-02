@@ -45,13 +45,6 @@ export function StylePicker({ looks, value, onChange, step, who }: Props) {
   // The size belongs to the image it was read from: a different sample starts square until it loads.
   const dims = natural && natural.src === sample ? natural : { w: 0, h: 0 };
   const caption = chosen ? sampleCaption(chosen.label, who) : "";
-  // Read the sample's own size once it has loaded, whether the load event comes
-  // after mounting or the image was already loaded (cached) when it mounted.
-  const measure = (img: HTMLImageElement | null) => {
-    if (!img || !sample || !img.complete || img.naturalWidth === 0) return;
-    if (natural?.src === sample && natural.w === img.naturalWidth && natural.h === img.naturalHeight) return;
-    setNatural({ src: sample, w: img.naturalWidth, h: img.naturalHeight });
-  };
 
   return (
     <section className="space-y-2">
@@ -88,8 +81,7 @@ export function StylePicker({ looks, value, onChange, step, who }: Props) {
                 alt=""
                 className="block h-auto w-full"
                 loading="lazy"
-                ref={measure}
-                onLoad={(e) => measure(e.currentTarget)}
+                onLoad={(e) => setNatural({ src: sample, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
               />
               <ExampleMark width={dims.w} height={dims.h} />
               <span

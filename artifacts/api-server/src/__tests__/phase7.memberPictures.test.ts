@@ -1365,6 +1365,16 @@ describe("The drawing screen's show (plan PLAN_DRAWING_SHOW.md)", () => {
       await db.update(lookStylesTable).set({ isActive: false }).where(eq(lookStylesTable.id, LOOK));
       assert.equal(await typical(LOOK), null, "an inactive look: nothing is claimed");
       assert.equal((await request(buildTestApp({ kind: "unauthenticated" }, memberPicturesRouter)).get("/api/member-pictures/typical-time")).status, 401);
+
+      // The figure quoted before drawing is the one a picture made with the same choices stores: the two cannot drift apart.
+      await db.update(lookStylesTable).set({ isActive: true }).where(eq(lookStylesTable.id, LOOK));
+      const maker = await newMember(2);
+      const { factId } = await liveFact();
+      for (const look of [undefined, LOOK]) {
+        const quoted = await typical(look);
+        const { attemptId } = await requestMemberPicture(await command(maker, factId, { lookStyleId: look ?? null }));
+        assert.deepEqual((await attempt(attemptId)).memberPacing, quoted, `the ${look ?? "no-style"} picture stores the time the page quoted`);
+      }
     } finally {
       await db.delete(lookStylesTable).where(eq(lookStylesTable.id, LOOK));
     }
