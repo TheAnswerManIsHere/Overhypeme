@@ -28,7 +28,15 @@
       "mcp__claude-code-remote__delete_trigger",
       "mcp__claude-code-remote__fire_trigger",
       "mcp__claude-code-remote__subscribe_pr_activity",
-      "mcp__claude-code-remote__unsubscribe_pr_activity"
+      "mcp__claude-code-remote__unsubscribe_pr_activity",
+      "mcp__Replit__update_app_using_prompt",
+      "mcp__Replit__ask_question",
+      "mcp__Replit__list_app_files",
+      "mcp__Replit__read_app_file",
+      "mcp__Replit__list_apps",
+      "mcp__Replit__resolve_app_by_name",
+      "mcp__Replit__search_apps",
+      "mcp__Replit__get_publish_status"
     ],
     "deny": [
       "Bash(drizzle-kit push*)",
