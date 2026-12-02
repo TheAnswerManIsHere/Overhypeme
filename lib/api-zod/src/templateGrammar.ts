@@ -200,8 +200,16 @@ const ADVERB_RUN_RE_SRC = `(?:(?:${SKIPPABLE_ADVERB_RE_SRC})\\s+)*`;
 // "isn't") are captured; it cannot match a "{...}" token or an existing
 // "{a|b}" pair (those start with "{", not a letter), which keeps the pass
 // idempotent.
+//
+// The candidate is never itself a whole skippable adverb (#1421). Without that
+// lookahead, an adverb before an existing pair ("{Subj} always {does|do}")
+// leaves the adverb run nothing to end on, so the regex backtracks, matches
+// an empty run and takes the adverb as the verb: "{always|alway}", which
+// renders "They alway do".
 const PERSON_SUBJECT_VERB_RE = new RegExp(
-  `(\\{(?:SUBJ|Subj)\\}\\s+${ADVERB_RUN_RE_SRC})([A-Za-z]+(?:['’][A-Za-z]+)?)`,
+  `(\\{(?:SUBJ|Subj)\\}\\s+${ADVERB_RUN_RE_SRC})` +
+    `(?!(?:${SKIPPABLE_ADVERB_RE_SRC})(?![A-Za-z'’]))` +
+    `([A-Za-z]+(?:['’][A-Za-z]+)?)`,
   "g",
 );
 

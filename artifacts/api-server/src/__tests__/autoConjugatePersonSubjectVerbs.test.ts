@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { autoConjugatePersonSubjectVerbs } from "../lib/templateGrammar.js";
+import { autoConjugatePersonSubjectVerbs, applyDeterministicGrammar } from "../lib/templateGrammar.js";
 
 const conj = autoConjugatePersonSubjectVerbs;
 
@@ -84,5 +84,46 @@ describe("autoConjugatePersonSubjectVerbs — idempotent", () => {
     const input = "{Subj} keeps it and {NAME} has a {POSS} plan";
     const once = conj(input);
     assert.equal(conj(once), once);
+  });
+});
+
+// Issue #1421: when the verb after an adverb was already a pair, the adverb
+// run had nothing left to reach, so the regex backtracked and took the adverb
+// itself as the verb: "{Subj} always {does|do}" → "{Subj} {always|alway} ...",
+// which renders "They alway do". The invariant: a word in the skippable-adverb
+// set is never the verb the net wraps, whatever follows it.
+describe("autoConjugatePersonSubjectVerbs — never wraps a skippable adverb (#1421)", () => {
+  // Every bare adverb in the shared set, plus "…ly" representatives.
+  const adverbs = [
+    "always", "never", "often", "sometimes", "still", "just", "also",
+    "secretly", "once", "only", "really", "simply", "quickly", "nervously",
+  ];
+
+  it("leaves each adverb plain before an existing pair, a token, or the end", () => {
+    for (const adv of adverbs) {
+      for (const tail of [" {does|do} it.", " {is|are} late.", " {NAME}.", "."]) {
+        const t = `{Subj} ${adv}${tail}`;
+        assert.equal(conj(t), t, `wrapped "${adv}" in ${t}`);
+      }
+    }
+  });
+
+  it("leaves a run of adverbs plain before an existing pair", () => {
+    assert.equal(conj("{Subj} really always {does|do}."), "{Subj} really always {does|do}.");
+    assert.equal(conj("{SUBJ} still sometimes {wins|win}."), "{SUBJ} still sometimes {wins|win}.");
+  });
+
+  it("still wraps the plain verb after each adverb", () => {
+    for (const adv of adverbs) {
+      assert.equal(conj(`{Subj} ${adv} keeps it.`), `{Subj} ${adv} {keeps|keep} it.`, `after "${adv}"`);
+    }
+  });
+
+  it("the full net renders real words for they/them and he/him", () => {
+    for (const adv of ["always", "sometimes"]) {
+      const out = applyDeterministicGrammar(`{Subj} ${adv} {does|do}.`);
+      assert.equal(out, `{Subj} ${adv} {does|do}.`);
+      assert.equal(applyDeterministicGrammar(out), out, "not idempotent");
+    }
   });
 });
