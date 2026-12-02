@@ -35,6 +35,7 @@ import { fencedTransaction, jobAbortSignal, rethrowIfOwnershipLost } from "./job
 import { FAL_PENDING_STATUSES, renderFal } from "./renderFalTransport";
 import { stableStringify } from "./factRenderScenarios";
 import { logger } from "./logger";
+import { withCostContext } from "./costLedger/context";
 
 /** How old a receipt-less request row must be before fal's history is searched for it. */
 export const LOST_RECEIPT_HORIZON_MS = 6 * 60_000;
@@ -208,7 +209,8 @@ async function submitAndCollect(req: DrawRequest): Promise<DrawOutcome> {
   const rowId = await req.record();
   let vendorRequestId: string;
   try {
-    vendorRequestId = await renderFal().submit(req.endpointId, req.input, jobAbortSignal());
+    // The cost record and this row's "already counted" mark commit together (launch Phase 11).
+    vendorRequestId = await withCostContext({ generationRequestId: rowId }, () => renderFal().submit(req.endpointId, req.input, jobAbortSignal()));
   } catch (err) {
     rethrowIfOwnershipLost(err);
     // fal answered with an error, so it did not accept the request: nothing to

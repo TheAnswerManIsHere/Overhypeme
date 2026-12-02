@@ -52,6 +52,7 @@ export const MAINTENANCE_JOB_NAMES = [
   "media-backup",
   "child-safety-recovery",
   "child-safety-evidence-purge",
+  "ai-cost-record",
 ] as const;
 export type MaintenanceJobName = (typeof MAINTENANCE_JOB_NAMES)[number];
 
@@ -249,6 +250,13 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
     // The only deleter of restricted evidence: filed cases past their date, no hold.
     run: async () => (await import("./moderation/safetyCases")).purgeChildSafetyEvidence(),
     failure: evidencePurgeFailure,
+  },
+  "ai-cost-record": {
+    // The AI cost record's detail past 120 days (launch Phase 11): each such
+    // day is made final, with its totals and coverage frozen, and only then
+    // is its detail removed, all of it together.
+    run: async () => ({ finalized: await (await import("./costLedger/upkeep")).finalizeExpiredDays() }),
+    failure: shapeOnly(["finalized"]),
   },
 };
 

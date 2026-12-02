@@ -82,6 +82,7 @@ import { planRun, type RunPlan, type WorkItem } from "./admission";
 import { loadSetRows, runItems, type RunScope } from "./sets";
 import { awaitResult, comparisonFal } from "./transport";
 import { falContentRefusal, falSubmitErrorMessage } from "../falClient";
+import { withCostContext } from "../costLedger/context";
 
 export const COMPARISON_PREPARE_QUEUE = "comparison_prepare";
 /** The prompt text a panel's frozen compiled prompt sends to every engine, or null. */
@@ -640,7 +641,7 @@ async function renderCellInFlight(cell: ComparisonCell, p: RenderPayload): Promi
     // The picture is paid: only while this run still owns its job (plan PLAN_JOB_RESUME.md §A, §G).
     await assertJobOwnership();
     try {
-      requestId = await comparisonFal().submit(engine!.endpointId, input);
+      requestId = await withCostContext({ generationRequestId }, () => comparisonFal().submit(engine!.endpointId, input));
       await setVendorRequestId(generationRequestId, requestId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

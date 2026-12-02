@@ -224,6 +224,30 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "kept", reason: "the provenance record outlives deletion, indefinitely by default (decisions.md 2026-11-10)" },
     ],
   },
+  // ── What the platform spends on AI (launch Phase 11) ────────────────────
+  ai_cost_records: {
+    personal: "no account id; a fal request id, which image provenance can link to a person until the account is purged",
+    rules: [
+      { kind: "job", job: "ai-cost-record", window: "120 days, a whole day at a time once the day is final" },
+      { kind: "account-deletion", effect: "anonymised" },
+    ],
+  },
+  ai_cost_daily_totals: {
+    personal: null,
+    rules: [{ kind: "kept", reason: "the platform's spending history, with no identifier of any kind (David, 2026-11-30: a ledger of all our spending)" }],
+  },
+  ai_cost_days: {
+    personal: null,
+    rules: [{ kind: "kept", reason: "whether each day's spending totals are final and complete" }],
+  },
+  server_starts: {
+    personal: null,
+    rules: [{ kind: "kept", reason: "the evidence a day's spending record is complete rests on; one row per server start" }],
+  },
+  cost_recording_observations: {
+    personal: null,
+    rules: [{ kind: "job", job: "ai-cost-record", window: "until the day it evidences is final (120 days)" }],
+  },
   image_generation_requests: {
     personal: "the account id and email of whoever asked, and the request sent to the engine",
     rules: [

@@ -40,6 +40,7 @@ import { refreshTargetCounts } from "./reactions";
 import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
 import { aiImageObjectPaths } from "./objectAccess";
+import { blankRequestIdsForAccount } from "./costLedger/record";
 
 
 /** The cooling-off before a self-service deletion is purged (David, pick 1). */
@@ -672,6 +673,14 @@ async function purgeAccount(userId: string): Promise<void> {
     const [owner] = await tx.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, userId));
     const sentFromAddress = owner?.email ? sql`lower(${supportRequestsTable.email}) = lower(${owner.email})` : undefined;
     await tx.delete(supportRequestsTable).where(or(eq(supportRequestsTable.userId, userId), sentFromAddress));
+
+    // The AI cost record keeps what this person's work cost the platform,
+    // never who (launch Phase 11): the fal request ids image provenance links
+    // to them are blanked, under the user row's own lock, so a cost write
+    // racing this purge either committed first and is blanked here, or waits
+    // and then finds no account and stores no id.
+    await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+    await blankRequestIdsForAccount(tx, userId);
 
     // Last: the user row. Its cascades take sessions, tokens, entitlements,
     // preferences, share intents and this request; `ncmec_reports` and

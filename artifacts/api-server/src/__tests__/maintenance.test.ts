@@ -39,6 +39,7 @@ const OK_RESULTS: Record<JobName, unknown> = {
   "media-backup": "skipped: not the published deployment",
   "child-safety-recovery": { recovered: 0, unfiled: 0, alerted: 0 },
   "child-safety-evidence-purge": { selected: 0, deleted: 0, skipped: 0, failed: 0 },
+  "ai-cost-record": { finalized: 0 },
 };
 const { sweepExpiredSessions } = await import("../lib/sessionSweep.js");
 const { runRetentionWindowJobs, monthsBefore } = await import("../lib/dataLifecycle.js");

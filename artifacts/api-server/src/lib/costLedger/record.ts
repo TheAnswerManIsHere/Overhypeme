@@ -22,7 +22,7 @@
  *   ends it. The episode lives in the process and the alert goes by the
  *   database-independent route.
  */
-import { eq, isNull, and, sql } from "drizzle-orm";
+import { eq, isNull, and, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   aiCostRecordsTable,
@@ -185,7 +185,7 @@ export async function flushCostWrites(): Promise<void> {
 }
 
 /** For the account purge: called inside its transaction after it has locked the user row FOR UPDATE. */
-export async function blankRequestIdsForAccount(tx: { execute: typeof db.execute }, userId: string): Promise<void> {
+export async function blankRequestIdsForAccount(tx: { execute: (query: SQL) => Promise<unknown> }, userId: string): Promise<void> {
   await tx.execute(sql`
     UPDATE ai_cost_records SET provider_request_id = NULL
     WHERE provider_request_id IN (

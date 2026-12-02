@@ -159,6 +159,13 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // Image tracing (PLAN_IMAGE_TRACING.md): how each picture was made. Product
   // data like the pictures it describes; it outlives them by design.
   image_generation_requests: { class: "product" },
+  // The AI cost record (launch Phase 11): what the platform spends, which the
+  // system writes for itself; none of it is configuration or a person's work.
+  ai_cost_records: { class: "runtime" },
+  ai_cost_daily_totals: { class: "runtime" },
+  ai_cost_days: { class: "runtime" },
+  server_starts: { class: "runtime" },
+  cost_recording_observations: { class: "runtime" },
   image_prompt_attempts: { class: "product" },
   image_provenance: { class: "product" },
   memes: { class: "product" },
