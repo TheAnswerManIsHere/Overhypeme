@@ -83,7 +83,8 @@ export const aiCostDailyTotalsTable = pgTable("ai_cost_daily_totals", {
   /** Recorded cost of submissions no bill was matched to, so "final" never reads as "fully reconciled". */
   unmatchedRecordedUsd: numeric("unmatched_recorded_usd", { precision: 14, scale: 6 }).notNull(),
 }, (t) => [
-  primaryKey({ columns: [t.day, t.provider, t.endpoint, t.kind, t.initiator, t.funding] }),
+  // Named: the default name is 68 characters and PostgreSQL truncates at 63.
+  primaryKey({ name: "ai_cost_daily_totals_pk", columns: [t.day, t.provider, t.endpoint, t.kind, t.initiator, t.funding] }),
 ]);
 
 /** One row per UTC day the ledger has touched: whether it is final, and its frozen coverage. */

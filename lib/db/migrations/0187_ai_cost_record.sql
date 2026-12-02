@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS "ai_cost_daily_totals" (
   "recorded_usd" numeric(14, 6) NOT NULL,
   "billed_usd" numeric(14, 6) NOT NULL,
   "unmatched_recorded_usd" numeric(14, 6) NOT NULL,
-  CONSTRAINT "ai_cost_daily_totals_day_provider_endpoint_kind_initiator_funding_pk" PRIMARY KEY ("day", "provider", "endpoint", "kind", "initiator", "funding")
+  CONSTRAINT "ai_cost_daily_totals_pk" PRIMARY KEY ("day", "provider", "endpoint", "kind", "initiator", "funding")
 );
 
 CREATE TABLE IF NOT EXISTS "ai_cost_days" (
