@@ -48,7 +48,10 @@ export interface CaseAutomation {
   lastErrorAt: string | null;
   heldReportId: string | null;
   manualHandlingSince: string | null;
-  test: { reportId: string | null; submittedAt: string | null; startedAt: string | null; uncertain: boolean };
+  test: {
+    reportId: string | null; submittedAt: string | null; startedAt: string | null; uncertain: boolean;
+    lastSend: { outcome: "completed" | "failed" | "not_sent" | "not_completed"; reason: string | null; at: string | null } | null;
+  };
 }
 
 export interface FilingPanel {
@@ -324,6 +327,18 @@ function SettleTestAttempt({ c, onSaved }: { c: SafetyCase; onSaved: () => void 
   );
 }
 
+/** How the latest test send ended, in words: a test number is a test filing only once its completion was recorded. */
+function testSendWords(t: NonNullable<CaseAutomation["test"]["lastSend"]>, reportId: string | null): string {
+  const number = reportId ? ` (test report ${reportId})` : "";
+  const at = t.at ? `, ${when(t.at)}` : "";
+  switch (t.outcome) {
+    case "completed": return `Completed in NCMEC's test system${number}${at} — not a filing`;
+    case "failed": return `Failed${number}${at} — ${t.reason ?? "no reason recorded"}`;
+    case "not_sent": return `Not sent${at} — ${t.reason ?? "no reason recorded"}`;
+    default: return `Did not complete${number}${at}; its details are no longer kept`;
+  }
+}
+
 /** The automatic-filing facts and actions for one case not yet filed. */
 function AutomationPanel({ c, filing, onSaved }: { c: SafetyCase; filing: FilingPanel | null; onSaved: () => void }) {
   const a = c.automation;
@@ -335,7 +350,7 @@ function AutomationPanel({ c, filing, onSaved }: { c: SafetyCase; filing: Filing
       <div className="flex flex-col gap-1 text-sm">
         <Field label="Attempts" value={String(a.attempts)} />
         {a.lastError && <Field label="Last error" value={`${a.lastError} (${when(a.lastErrorAt)})`} />}
-        {a.test.reportId && <Field label="Test system" value={`test report ${a.test.reportId}${a.test.submittedAt ? `, ${when(a.test.submittedAt)}` : ""} — not a filing`} />}
+        {a.test.lastSend && <Field label="Last test send" value={testSendWords(a.test.lastSend, a.test.reportId)} />}
       </div>
       {a.heldReportId && <SettleHeldReport c={c} reportId={a.heldReportId} onSaved={onSaved} />}
       {a.test.uncertain && <SettleTestAttempt c={c} onSaved={onSaved} />}
@@ -472,8 +487,9 @@ export default function AdminSafety() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  // `quiet`: a background re-read, which never shows the loading state.
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const res = await fetch("/api/admin/safety", { credentials: "include" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -482,10 +498,21 @@ export default function AdminSafety() {
     } catch (e) {
       setError(`Couldn't load the cases (${e instanceof Error ? e.message : "unknown error"}).`);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+
+  // While anything is being filed, read again every few seconds, so a send's
+  // outcome shows without a refresh (the async-status contract). Forms keep
+  // what is typed in them: a re-read re-renders the same cards.
+  const outstanding = (data?.filing?.inFlight ?? 0) > 0
+    || (data?.cases ?? []).some((c) => c.automation?.liveJob != null || c.automation?.state === "awaiting_reconciliation");
+  useEffect(() => {
+    if (!outstanding) return;
+    const t = setInterval(() => { void load(true); }, 5000);
+    return () => clearInterval(t);
+  }, [outstanding, load]);
 
   const s = data?.summary;
   return (

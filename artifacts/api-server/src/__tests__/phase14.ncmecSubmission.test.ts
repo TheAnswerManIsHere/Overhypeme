@@ -687,6 +687,58 @@ describe("each case's filing state in words (7b.2)", () => {
   });
 });
 
+describe("a test send's outcome is on the screen, never in the production fields (round 2)", () => {
+  it("names a completed, failed, refused, not-sent and purged send, and a newer send supersedes an older failure", async () => {
+    const job = (id: number, status: "done" | "failed", extra: Partial<typeof asyncJobsTable.$inferInsert> = {}) =>
+      db.insert(asyncJobsTable).values({ queue: "ncmec_submit", payload: { caseId: id, mode: "test" }, dedupeKey: submitDedupeKey(id), status, maxAttempts: 1, nextAttemptAt: new Date(), ...extra });
+    const started = new Date(Date.now() - 60_000);
+    const afterNumber = await newCase({ testSubmissionStartedAt: started, testReportId: "T-801" });
+    await job(afterNumber, "failed", { lastError: "4100 the upload was refused" });
+    const beforeNumber = await newCase({ testSubmissionStartedAt: started });
+    await job(beforeNumber, "failed", { lastError: "4100 Validation failed" });
+    const notSent = await newCase();
+    await job(notSent, "done", { result: { skipped: "the reporting contact is not configured" } });
+    const completed = await newCase({ testSubmissionStartedAt: started, testReportId: "T-802", testSubmittedAt: new Date() });
+    await job(completed, "failed", { lastError: "an older failure" });
+    await job(completed, "done", { result: { ncmecReportId: "T-802" } });
+    const purged = await newCase({ testSubmissionStartedAt: started, testReportId: "T-803" });
+    try {
+      const ids = [afterNumber, beforeNumber, notSent, completed, purged];
+      const map = await caseAutomation(await Promise.all(ids.map(rowOf)), { submissionEnabled: false, environment: "test" });
+      assert.deepEqual(pick(map.get(afterNumber)!.test.lastSend), { outcome: "failed", reason: "4100 the upload was refused" });
+      assert.deepEqual(pick(map.get(beforeNumber)!.test.lastSend), { outcome: "failed", reason: "4100 Validation failed" });
+      assert.equal(map.get(beforeNumber)!.test.uncertain, true, "still asks for the portal check, now with NCMEC's reason beside it");
+      assert.deepEqual(pick(map.get(notSent)!.test.lastSend), { outcome: "not_sent", reason: "the reporting contact is not configured" });
+      assert.deepEqual(pick(map.get(completed)!.test.lastSend), { outcome: "completed", reason: null });
+      assert.deepEqual(pick(map.get(purged)!.test.lastSend), { outcome: "not_completed", reason: null });
+      for (const id of ids) {
+        const row = await getCase(id);
+        assert.equal(row.submissionStatus, "pending");
+        assert.equal(row.lastError, null);
+        assert.equal(row.attemptCount, 0);
+        assert.equal(row.evidenceRetentionUntil, null);
+      }
+    } finally {
+      for (const id of [afterNumber, beforeNumber, notSent, completed]) await db.delete(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
+    }
+  });
+
+  it("a test send NCMEC refuses leaves its reason on the job, and the case's production fields untouched", async () => {
+    fakeIspws({ submit: () => resp(4100) });
+    const id = await newCase();
+    const result = await ncmecSubmitHandler.run({ caseId: id, mode: "test" }, { attempts: 0, maxAttempts: 1 } as never);
+    assert.equal(result.ok, false);
+    assert.match(String((result as { error?: unknown }).error ?? ""), /4100|refused|Validation/i);
+    const row = await getCase(id);
+    assert.equal(row.lastError, null);
+    assert.equal(row.attemptCount, 0);
+  });
+});
+
+function pick(t: { outcome: string; reason: string | null } | null) {
+  return t ? { outcome: t.outcome, reason: t.reason } : null;
+}
+
 describe("the switches are read as one decision (round 1)", () => {
   it("reads both rows from one snapshot: a reader during a switch write sees the old pair, after it the new", async () => {
     _setSubmissionConfigForTests(); // the database's switches

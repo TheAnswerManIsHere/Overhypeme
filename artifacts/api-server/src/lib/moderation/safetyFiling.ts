@@ -34,7 +34,20 @@ export interface CaseAutomation {
   heldReportId: string | null;
   manualHandlingSince: string | null;
   /** `uncertain`: a stopped test send never reported back; `startedAt` names that attempt when settling it (G6). */
-  test: { reportId: string | null; submittedAt: string | null; startedAt: string | null; uncertain: boolean };
+  test: { reportId: string | null; submittedAt: string | null; startedAt: string | null; uncertain: boolean; lastSend: TestSendOutcome | null };
+}
+
+/**
+ * How the case's latest stopped test send ended (A14: never in the production
+ * fields). `completed` only when its completion was recorded on the case;
+ * `not_sent` when the worker stopped before calling NCMEC (its reason);
+ * `failed` with the job's error; `not_completed` once the job record has been
+ * purged and the case shows a send that never completed.
+ */
+export interface TestSendOutcome {
+  outcome: "completed" | "failed" | "not_sent" | "not_completed";
+  reason: string | null;
+  at: string | null;
 }
 
 /** States a live job does not replace: final ones, and those waiting on a person. */
@@ -68,9 +81,42 @@ async function liveJobs(caseIds: number[]): Promise<Map<number, LiveJob>> {
   return out;
 }
 
+type StoppedTestJob = { status: string; lastError: string | null; skipped: string | null; at: Date };
+
+/** The latest stopped test send of each case, by case id (its job row, while the queue keeps it). */
+async function lastTestJobs(caseIds: number[]): Promise<Map<number, StoppedTestJob>> {
+  const out = new Map<number, StoppedTestJob>();
+  if (caseIds.length === 0) return out;
+  const rows = await db.execute<{ key: string; status: string; last_error: string | null; skipped: string | null; at: Date }>(sql`
+    SELECT DISTINCT ON (dedupe_key) dedupe_key AS key, status, last_error, result->>'skipped' AS skipped, updated_at AS at
+      FROM async_jobs
+     WHERE queue = ${NCMEC_SUBMIT_QUEUE}
+       AND dedupe_key IN (${sql.join(caseIds.map((id) => sql`${submitDedupeKey(id)}`), sql`, `)})
+       AND payload->>'mode' = 'test'
+       AND status IN ('done', 'failed')
+     ORDER BY dedupe_key, id DESC`);
+  for (const r of rows.rows) {
+    out.set(Number(String(r.key).split(":").pop()), { status: r.status, lastError: r.last_error, skipped: r.skipped, at: new Date(r.at) });
+  }
+  return out;
+}
+
+function testSendOutcome(r: CaseRow, job: StoppedTestJob | undefined): TestSendOutcome | null {
+  if (job) {
+    if (job.status === "failed") return { outcome: "failed", reason: job.lastError, at: iso(job.at) };
+    if (job.skipped) return { outcome: "not_sent", reason: job.skipped, at: iso(job.at) };
+    if (r.testSubmittedAt) return { outcome: "completed", reason: null, at: iso(r.testSubmittedAt) };
+    return { outcome: "not_completed", reason: null, at: iso(job.at) };
+  }
+  if (r.testSubmittedAt) return { outcome: "completed", reason: null, at: iso(r.testSubmittedAt) };
+  if (r.testReportId || r.testSubmissionStartedAt) return { outcome: "not_completed", reason: null, at: iso(r.testSubmissionStartedAt) };
+  return null;
+}
+
 /** Each case's filing state, for the cases the screen lists. */
 export async function caseAutomation(rows: CaseRow[], config?: NcmecEligibilityConfig): Promise<Map<number, CaseAutomation>> {
-  const [cfg, jobs] = await Promise.all([config ?? readSubmissionConfig(), liveJobs(rows.map((r) => r.id))]);
+  const ids = rows.map((r) => r.id);
+  const [cfg, jobs, testJobs] = await Promise.all([config ?? readSubmissionConfig(), liveJobs(ids), lastTestJobs(ids)]);
   const out = new Map<number, CaseAutomation>();
   for (const r of rows) {
     const live = jobs.get(r.id) ?? null;
@@ -94,7 +140,7 @@ export async function caseAutomation(rows: CaseRow[], config?: NcmecEligibilityC
       lastErrorAt: iso(r.lastAttemptFailedAt),
       heldReportId: stopped && r.reportId && r.submissionStatus !== "submitted" ? r.reportId : null,
       manualHandlingSince: iso(r.manualHandlingSince),
-      test: { reportId: r.testReportId, submittedAt: iso(r.testSubmittedAt), startedAt: iso(r.testSubmissionStartedAt), uncertain: stopped && r.testSubmissionStartedAt != null && r.testReportId == null },
+      test: { reportId: r.testReportId, submittedAt: iso(r.testSubmittedAt), startedAt: iso(r.testSubmissionStartedAt), uncertain: stopped && r.testSubmissionStartedAt != null && r.testReportId == null, lastSend: testSendOutcome(r, testJobs.get(r.id)) },
     });
   }
   return out;

@@ -12,7 +12,7 @@ const now = new Date().toISOString();
 const report = { incidentAt: now, matchSource: "arachnid", uploaderEmail: "u@test.local", uploaderDisplayName: "U", uploaderAccountId: "u1", ipAddress: "203.0.113.9", userAgent: "T", accountDeleted: false };
 const automation = (over: Record<string, unknown>) => ({
   state: "in_flight", liveJob: null, liveJobMode: null, retrying: false, attempts: 0, lastError: null, lastErrorAt: null,
-  heldReportId: null, manualHandlingSince: null, test: { reportId: null, submittedAt: null, startedAt: null, uncertain: false }, ...over,
+  heldReportId: null, manualHandlingSince: null, test: { reportId: null, submittedAt: null, startedAt: null, uncertain: false, lastSend: null }, ...over,
 });
 const kase = (id: number, over: Record<string, unknown> = {}, auto: Record<string, unknown> | null = {}) => ({
   id, createdAt: now, filingStatus: "needs_filing", filedAt: null, ncmecReportId: null, filedBy: null, onHold: false, holdReason: null,
@@ -27,7 +27,7 @@ const PAYLOAD = {
     kase(3, {}, { state: "in_flight", liveJob: "queued", liveJobMode: "production", retrying: true, lastError: "1000 Server error", lastErrorAt: now }),
     kase(4, {}, { state: "failed", heldReportId: "777001" }),
     kase(5, {}, { state: "manual_handling", manualHandlingSince: now }),
-    kase(6, {}, { state: "submission_disabled" }),
+    kase(6, {}, { state: "submission_disabled", test: { reportId: "T-9", submittedAt: null, startedAt: now, uncertain: false, lastSend: { outcome: "failed", reason: "4100 Upload refused", at: now } } }),
     kase(7, { filingStatus: "filed", filedAt: now, ncmecReportId: "888001", filedBy: "automated", evidenceRetentionUntil: now }, { state: "filed" }),
   ],
   summary: { needsFiling: 6, casesLast90Days: 7, automationTrigger: 5, automationTriggerPassed: true, lastSuccessfulRunAt: now, lastRunAt: now, lastRunOk: true, safetyAlertAddress: "legal@overhype.me" },
@@ -100,6 +100,28 @@ test.describe("Admin · Safety · automated filing", () => {
     await expect(panel).toContainText("published app");
     await expect(panel).toContainText("No complete test filing has been acknowledged");
     await expect(panel.getByRole("button", { name: "Check real filing" })).toBeDisabled();
+  });
+
+  test("a failed test send says so, with its reason", async ({ page }) => {
+    await open(page);
+    await expect(card(page, 6)).toContainText(/Failed \(test report T-9\), .* — 4100 Upload refused/);
+  });
+
+  test("a queued case updates without a refresh, and reading stops once nothing is outstanding", async ({ page }) => {
+    let reads = 0;
+    await page.route("**/api/admin/safety", (route) => {
+      reads += 1;
+      const queued = reads <= 1;
+      const cases = [kase(2, queued ? {} : { filingStatus: "filed", filedAt: now, ncmecReportId: "888002", filedBy: "automated" },
+        queued ? { state: "in_flight", liveJob: "queued", liveJobMode: "production" } : { state: "filed" })];
+      return route.fulfill({ json: { ...PAYLOAD, cases, filing: { ...PAYLOAD.filing, inFlight: 0 } } });
+    });
+    await page.goto("/admin/safety");
+    await expect(card(page, 2)).toContainText("Queued for NCMEC");
+    await expect(card(page, 2)).toContainText("NCMEC 888002 (filed automatically)", { timeout: 15_000 });
+    const settled = reads;
+    await page.waitForTimeout(6_000);
+    expect(reads).toBe(settled);
   });
 
   test("nothing on the page carries an evidence path or a credential", async ({ page }) => {

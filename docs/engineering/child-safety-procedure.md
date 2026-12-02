@@ -144,9 +144,13 @@ or the test system, never files a real report.
 
 1. **Prove it on NCMEC's test system first**, in the dev app: with the test
    system selected, a case offers **Send to NCMEC's test system**, which runs
-   the whole filing there and leaves the case to be filed. If a test send does
-   not report back, the case says so; check NCMEC's test portal and record
-   whether the test report is there.
+   the whole filing there and leaves the case to be filed. The screen updates
+   by itself while it runs. The case's **Last test send** line then says how it
+   ended: **Completed in NCMEC's test system (test report N)** is a complete
+   test filing; **Failed — …** or **Not sent — …** gives the reason (a missing
+   reporting contact shows here). If a test send does not report back, the
+   case says so; check NCMEC's test portal and record whether the test report
+   is there.
 2. **Acknowledge the complete test filing** in the panel with its test report
    number. Real filing cannot be switched on without one.
 3. **Switch on real filing**, only in the published app, once the panel lists
