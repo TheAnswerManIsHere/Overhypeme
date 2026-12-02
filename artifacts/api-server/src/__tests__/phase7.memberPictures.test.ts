@@ -1381,3 +1381,31 @@ describe("The drawing screen's show (plan PLAN_DRAWING_SHOW.md)", () => {
     assert.equal(typeof state.showOrdinal, "number", "carried in the state");
   });
 });
+
+describe("Launch Phase 11: what funded a member's picture is decided at admission", () => {
+  const promptJobContext = async (attemptId: number) => {
+    const [job] = await db.select({ costContext: asyncJobsTable.costContext }).from(asyncJobsTable)
+      .where(and(eq(asyncJobsTable.queue, "image_prompt_generation"), sql`${asyncJobsTable.payload}->>'attemptId' = ${String(attemptId)}`));
+    return job!.costContext as { kind?: string; initiator?: string; funding?: string };
+  };
+
+  it("a picture drawn on the free credit is unpaid, the next drawn on a pack's credit is paid, both the member's picture", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact(["{NAME} one.", "{NAME} two."]);
+    const free = await requestMemberPicture(await command(userId, factId));
+    // A bought lot after the free one: lots are drawn oldest first.
+    await db.insert(creditLedgerTable).values({ userId, kind: "pack_grant", credits: 1, ref: `pi_t11_${randomUUID()}` });
+    const bought = await requestMemberPicture(await command(userId, factId));
+    assert.deepEqual(await promptJobContext(free.attemptId), { kind: "member_picture", initiator: "member", funding: "unpaid" });
+    assert.deepEqual(await promptJobContext(bought.attemptId), { kind: "member_picture", initiator: "member", funding: "paid" });
+  });
+
+  it("an admin-granted credit is unpaid: nobody bought it", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    // Spend the free credit first, so the next draws the admin grant.
+    await requestMemberPicture(await command(userId, factId));
+    const granted = await requestMemberPicture(await command(userId, factId));
+    assert.equal((await promptJobContext(granted.attemptId)).funding, "unpaid");
+  });
+});

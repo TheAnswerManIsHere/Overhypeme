@@ -103,8 +103,14 @@ export function parseStoredCostContext(raw: unknown): StoredCostContext {
   };
 }
 
-/** The kind of work a queue does when its enqueuer named none. A queue with no AI work maps to nothing. */
-export const QUEUE_COST_KIND: Record<string, CostKind | undefined> = {
+/**
+ * The kind of work each queue does when its enqueuer named none; null for a
+ * queue that makes no AI call. Every registered queue is listed: a test holds
+ * the list to the registrations, so a new queue cannot record as unlabelled.
+ */
+export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
+  email: null,
+  operations_drill: null,
   image_prompt_generation: "prompt_planning",
   image_generation: "review_render",
   photo_subject_check: "photo_check",
@@ -121,5 +127,5 @@ export const QUEUE_COST_KIND: Record<string, CostKind | undefined> = {
 /** Run a job's handler under the context its enqueuer stored, with its queue's kind where none was named. */
 export function runWithJobCostContext<T>(queue: string, stored: unknown, fn: () => T): T {
   const ctx = parseStoredCostContext(stored);
-  return store.run(ctx.kind ? ctx : { ...ctx, kind: QUEUE_COST_KIND[queue], kindIsDefault: true }, fn);
+  return store.run(ctx.kind ? ctx : { ...ctx, kind: QUEUE_COST_KIND[queue] ?? undefined, kindIsDefault: true }, fn);
 }

@@ -176,3 +176,33 @@ describe("the persistent-failure alert (David, 2026-12-02)", () => {
     assert.equal(noteWriteResult("seam", "fal", false, t0 + 42 * min), true);
   });
 });
+
+describe("every job queue names its kind of work", () => {
+  it("lists every queue the server registers, so none records as unlabelled", async () => {
+    const { readFileSync, readdirSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { QUEUE_COST_KIND } = await import("../lib/costLedger/context.js");
+    const src = join(import.meta.dirname, "..");
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        if (n === "__tests__" || n === "node_modules") continue;
+        const f = join(d, n);
+        if (statSync(f).isDirectory()) walk(f);
+        else if (f.endsWith(".ts")) files.push(f);
+      }
+    };
+    walk(src);
+    // Code only: a doc comment's example registration is not a queue.
+    const text = files.map((f) => readFileSync(f, "utf8")).join("\n").split("\n").filter((l) => !/^\s*(\*|\/\/)/.test(l)).join("\n");
+    const constants = new Map([...text.matchAll(/\b([A-Z_]+QUEUE[A-Z_]*)\s*=\s*"([a-z_]+)"/g)].map((m) => [m[1]!, m[2]!]));
+    const queues = new Set<string>();
+    for (const m of text.matchAll(/registerJobHandler\(\s*("([a-z_]+)"|([A-Z_]+))/g)) {
+      const q = m[2] ?? constants.get(m[3]!);
+      assert.ok(q, `could not resolve the queue ${m[3]}`);
+      queues.add(q!);
+    }
+    assert.ok(queues.size >= 10, `found only ${queues.size} queues`);
+    for (const q of queues) assert.ok(q in QUEUE_COST_KIND, `queue "${q}" has no kind of work in QUEUE_COST_KIND`);
+  });
+});
