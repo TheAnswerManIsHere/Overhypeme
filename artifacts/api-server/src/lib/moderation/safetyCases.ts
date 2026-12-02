@@ -82,6 +82,30 @@ const isOnHoldSql = sql`(${ncmecReportsTable.holdPlacedAt} IS NOT NULL AND ${ncm
 
 // ─── Alerts ─────────────────────────────────────────────────────────────────
 
+/** The Safety screen, as an alert links it. */
+export function safetyScreenUrl(): string {
+  return `${getSiteBaseUrl()}/admin/safety`;
+}
+
+/**
+ * Every child-safety alert's envelope: one plain-text message (in a <pre>
+ * for HTML) to each case-alert recipient. Given a transaction, the email jobs
+ * are enqueued in it, so they commit with what they report; without one,
+ * they are enqueued at once. Throws when an enqueue fails.
+ */
+export async function sendSafetyEmails(
+  message: { subject: string; text: string },
+  opts: { tx?: Tx; recipients?: string[] } = {},
+): Promise<void> {
+  const recipients = opts.recipients ?? await caseAlertRecipients();
+  const payload = (to: string) => ({ to, kind: "admin_ncmec_alert", subject: message.subject, text: message.text, html: `<pre>${escapeHtml(message.text)}</pre>` });
+  if (opts.tx) {
+    for (const to of recipients) await sendEmail(payload(to), opts.tx, { insertUnderTestKey: false });
+  } else {
+    await Promise.all(recipients.map((to) => sendEmail(payload(to))));
+  }
+}
+
 /**
  * Emails the safety address and every reachable admin with notifications on
  * about these cases, then stamps them alerted. The message names case numbers
@@ -98,18 +122,15 @@ export async function sendCaseAlert(reportIds: number[]): Promise<void> {
     .orderBy(ncmecReportsTable.createdAt);
   if (cases.length === 0) return;
 
-  const recipients = await caseAlertRecipients();
-
   const now = Date.now();
   const lines = cases.map((c) => `  Case ${c.id} — waiting ${Math.floor((now - c.createdAt.getTime()) / 86_400_000)} day(s)`);
-  const screen = `${getSiteBaseUrl()}/admin/safety`;
+  const screen = safetyScreenUrl();
   const text =
     `${cases.length} child-safety case(s) are not yet filed with NCMEC's CyberTipline.\n\n` +
     `${lines.join("\n")}\n\n` +
     `Open the Safety screen to see where each stands and what it needs:\n${screen}\n\n` +
     `This alert repeats daily until each case is filed. The procedure: docs/engineering/child-safety-procedure.md.\n`;
-  const subject = `[Child safety] ${cases.length} case(s) to file`;
-  await Promise.all(recipients.map((to) => sendEmail({ to, kind: "admin_ncmec_alert", subject, text, html: `<pre>${escapeHtml(text)}</pre>` })));
+  await sendSafetyEmails({ subject: `[Child safety] ${cases.length} case(s) to file`, text });
 
   await db
     .update(ncmecReportsTable)

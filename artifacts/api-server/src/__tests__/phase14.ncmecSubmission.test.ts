@@ -2,7 +2,7 @@
  * @purpose Proves launch Phase 14 increment 7b.1's automated NCMEC filing invariants (plan PLAN_PHASE14_7B_NCMEC_API.md, Testing Plan) against a fake ISPWS: a case is filed once, end to end, with its retention set from the filing; the dev process and the switch refuse real filing; an open report is retracted before another is opened, and one NCMEC says is finished is recorded, not filed again (5102), with retention from the confirmation; a lost /submit answer never leads to an upload; evidence never leaves without its transfer row, and an interrupted upload is recorded uncertain; a refusal or exhausted retries make the case failed with its alert; manual handling stops automation and is refused while a job holds the case; a test send never makes a case final or failed; the reconciler queues, finalises and alerts as its passes say; an older observation never overwrites a newer one; the "filed" predicate serves the purge for automated filings.
  * @subsystem legal-safety
  */
-import { describe, it, before, after, beforeEach, afterEach } from "node:test";
+import { describe, it as nodeIt, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 
@@ -25,7 +25,7 @@ import {
   reconcileSubmissions,
   submitCase,
 } from "../lib/moderation/ncmecSubmission.js";
-import { _setSubmissionConfigForTests, submitDedupeKey } from "../lib/moderation/ncmecJobs.js";
+import { _setSubmissionConfigForTests, runInSubmissionTestContext, submitDedupeKey } from "../lib/moderation/ncmecJobs.js";
 import { classifyWaitingState } from "../lib/moderation/ncmecWorker.js";
 import {
   purgeChildSafetyEvidence,
@@ -126,12 +126,17 @@ const days = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 86_400_000;
 
 before(() => registerJobHandler("ncmec_submit", ncmecSubmitHandler));
 
-beforeEach(() => _setSubmissionConfigForTests(ON));
-
-afterEach(() => {
-  _setSubmissionConfigForTests();
-  _setSubmissionDepsForTests();
-});
+/**
+ * Each test runs in its own context, filing switched on for it alone: the
+ * runner shares one process across files, and a switch pinned for the whole
+ * process would reach the suites beside this one.
+ */
+function it(name: string, fn: () => Promise<void>): void {
+  nodeIt(name, () => runInSubmissionTestContext(async () => {
+    _setSubmissionConfigForTests(ON);
+    await fn();
+  }));
+}
 
 after(async () => {
   // Retire every case this suite planted (the audit ledger forbids deleting

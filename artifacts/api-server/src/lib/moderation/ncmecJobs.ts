@@ -4,6 +4,7 @@
  */
 import { IN_FLIGHT_JOB_STATUSES } from "@workspace/db";
 import { ncmecReportsTable } from "@workspace/db/schema";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sql, type SQL } from "drizzle-orm";
 import { getConfigStringStrict } from "../adminConfig";
 import type { NcmecEligibilityConfig } from "./ncmecWorker";
@@ -17,8 +18,11 @@ export const NCMEC_SUBMIT_QUEUE = "ncmec_submit";
  * admits one live job per key.
  */
 export function submitDedupeKey(caseId: number): string {
-  return `ncmec:submit:${caseId}`;
+  return `${SUBMIT_DEDUPE_PREFIX}${caseId}`;
 }
+
+/** The key's prefix, shared by `submitDedupeKey` and `hasLiveSubmitJobSql`. */
+const SUBMIT_DEDUPE_PREFIX = "ncmec:submit:";
 
 /**
  * The retry budget (July plan §5.2): 8 attempts, the fourth and later delays
@@ -32,7 +36,7 @@ export const NCMEC_SUBMIT_RETRY_DELAYS_MS = [5 * 60_000, 30 * 60_000, 2 * 3_600_
 export function hasLiveSubmitJobSql(): SQL {
   return sql`EXISTS (SELECT 1 FROM async_jobs j
     WHERE j.queue = ${NCMEC_SUBMIT_QUEUE}
-      AND j.dedupe_key = 'ncmec:submit:' || ${ncmecReportsTable.id}::text
+      AND j.dedupe_key = ${SUBMIT_DEDUPE_PREFIX} || ${ncmecReportsTable.id}::text
       AND j.status IN (${sql.join(IN_FLIGHT_JOB_STATUSES.map((s) => sql`${s}`), sql`, `)}))`;
 }
 
@@ -56,7 +60,8 @@ export function isUnfiledSql(): SQL {
  * default on a failed read): a worker must not act on a superseded value.
  */
 export async function readSubmissionConfig(): Promise<NcmecEligibilityConfig> {
-  if (configOverride) return configOverride;
+  const pinned = TEST_CONTEXT.getStore()?.config;
+  if (pinned) return pinned;
   const [enabled, environment] = await Promise.all([
     getConfigStringStrict("ncmec_submission_enabled"),
     getConfigStringStrict("ncmec_ispws_environment"),
@@ -64,13 +69,32 @@ export async function readSubmissionConfig(): Promise<NcmecEligibilityConfig> {
   return { submissionEnabled: enabled === "true", environment: environment === "production" ? "production" : "test" };
 }
 
-let configOverride: NcmecEligibilityConfig | null = null;
-
 /**
- * Pin the switch and environment for this process, for a test; no argument
- * restores the database read. Process-local on purpose: a test that writes
- * the shared config rows would switch filing on for every suite beside it.
+ * A test's own pinned switch and seams, scoped to its async context so a test
+ * file running beside another in the same process never switches filing on
+ * for the other (the runner shares one process across files).
  */
+export interface SubmissionTestContext {
+  config?: NcmecEligibilityConfig;
+  /** `ncmecSubmission.SubmissionDeps`, kept untyped here to avoid an import cycle. */
+  deps?: unknown;
+}
+
+const TEST_CONTEXT = new AsyncLocalStorage<SubmissionTestContext>();
+
+/** Run `fn` in its own test context. */
+export function runInSubmissionTestContext<T>(fn: () => Promise<T>): Promise<T> {
+  return TEST_CONTEXT.run({}, fn);
+}
+
+/** The current test context, if any (`ncmecSubmission` reads its seams from it). */
+export function submissionTestContext(): SubmissionTestContext | undefined {
+  return TEST_CONTEXT.getStore();
+}
+
+/** Pin the switch and environment within the current test context; no argument restores the database read. */
 export function _setSubmissionConfigForTests(config?: NcmecEligibilityConfig): void {
-  configOverride = config ?? null;
+  const ctx = TEST_CONTEXT.getStore();
+  if (!ctx) throw new Error("_setSubmissionConfigForTests outside runInSubmissionTestContext");
+  ctx.config = config;
 }

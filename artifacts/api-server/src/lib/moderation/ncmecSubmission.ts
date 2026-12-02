@@ -47,12 +47,9 @@ import {
   type ClaimedJobRow,
   type HandlerResult,
 } from "../asyncJobs";
-import { sendEmail } from "../email";
 import { isPublishedDeployment } from "../env";
-import { escapeHtml } from "../htmlEscape";
 import { assertJobOwnership, fencedTransaction, JobOwnershipLostError } from "../jobFence";
 import { logger } from "../logger";
-import { getSiteBaseUrl } from "../siteUrl";
 import { NCMEC_RESPONSE_CODES, NcmecClient, ncmecBaseUrlFor, type NcmecCallErr, type NcmecEnvironment } from "./ncmecClient";
 import {
   NCMEC_SUBMIT_MAX_ATTEMPTS,
@@ -60,11 +57,13 @@ import {
   NCMEC_SUBMIT_RETRY_DELAYS_MS,
   hasLiveSubmitJobSql,
   readSubmissionConfig,
+  submissionTestContext,
   submitDedupeKey,
 } from "./ncmecJobs";
+import { openFromStorage } from "./evidenceTransfer";
 import { buildFileDetailsXml, buildReportXml, NcmecMappingError, type NcmecEspIdentity, type NcmecReporterSnapshot } from "./ncmecXml";
 import { isIdentityUnresolved, isSubmittable, type NcmecEligibilityConfig } from "./ncmecWorker";
-import { caseAlertRecipients, EVIDENCE_RETENTION_AFTER_FILING, recoverMissingCaseRows } from "./safetyCases";
+import { caseAlertRecipients, EVIDENCE_RETENTION_AFTER_FILING, recoverMissingCaseRows, safetyScreenUrl, sendSafetyEmails } from "./safetyCases";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
 
@@ -109,11 +108,12 @@ export interface SubmissionDeps {
   env: NodeJS.ProcessEnv;
 }
 
+/** The case's preserved bytes, through the same opener as the operator's transfer. */
 async function readEvidenceFromStorage(evidenceUri: string): Promise<EvidenceBytes> {
-  const { ObjectStorageService } = await import("../objectStorage");
-  const file = await new ObjectStorageService().getObjectEntityFile(evidenceUri);
-  const [[bytes], [meta]] = await Promise.all([file.download(), file.getMetadata()]);
-  return { bytes, contentType: (meta.contentType as string | undefined) ?? "application/octet-stream" };
+  const { stream, contentType } = await openFromStorage(evidenceUri);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  return { bytes: Buffer.concat(chunks), contentType: contentType ?? "application/octet-stream" };
 }
 
 const DEFAULT_DEPS: SubmissionDeps = {
@@ -122,11 +122,16 @@ const DEFAULT_DEPS: SubmissionDeps = {
   env: process.env,
 };
 
-let deps: SubmissionDeps = DEFAULT_DEPS;
+/** The seams in force: a test context's own, else the real ones. */
+function deps(): SubmissionDeps {
+  return (submissionTestContext()?.deps as SubmissionDeps | undefined) ?? DEFAULT_DEPS;
+}
 
-/** Replace the seams for a test; call with no argument to restore them. */
+/** Replace the seams within the current test context (`runInSubmissionTestContext`); no argument restores them. */
 export function _setSubmissionDepsForTests(override?: Partial<SubmissionDeps>): void {
-  deps = override ? { ...DEFAULT_DEPS, ...override } : DEFAULT_DEPS;
+  const ctx = submissionTestContext();
+  if (!ctx) throw new Error("_setSubmissionDepsForTests outside runInSubmissionTestContext");
+  ctx.deps = override ? { ...DEFAULT_DEPS, ...override } : undefined;
 }
 
 /**
@@ -136,10 +141,10 @@ export function _setSubmissionDepsForTests(override?: Partial<SubmissionDeps>): 
  */
 function clientFor(environment: NcmecEnvironment): NcmecClient {
   if (environment === "production") {
-    const refusal = productionRefusal(deps.env);
+    const refusal = productionRefusal(deps().env);
     if (refusal) throw new ProductionRefusedError(refusal);
   }
-  return deps.client(environment);
+  return deps().client(environment);
 }
 
 export class ProductionRefusedError extends Error {}
@@ -236,18 +241,15 @@ export async function finaliseFiled(caseId: number, ncmecReportId: string, basis
  * retried and failed again is alerted again. The email queue delivers; the
  * daily run drains it (A7).
  */
-async function alertFailure(tx: Tx, caseId: number, failedAt: Date, reason: string): Promise<void> {
-  const recipients = await caseAlertRecipients();
-  const screen = `${getSiteBaseUrl()}/admin/safety`;
-  const text =
-    `Child-safety case ${caseId} could not be filed with NCMEC automatically.\n\n` +
-    `Why: ${reason}\n\n` +
-    `Open the Safety screen to retry it, or take it into manual handling and file it on NCMEC's form:\n${screen}\n\n` +
-    `The procedure: docs/engineering/child-safety-procedure.md.\n`;
-  const subject = `[Child safety] Case ${caseId} could not be filed automatically`;
-  for (const to of recipients) {
-    await sendEmail({ to, kind: "admin_ncmec_alert", subject, text, html: `<pre>${escapeHtml(text)}</pre>` }, tx, { insertUnderTestKey: false });
-  }
+async function alertFailure(tx: Tx, caseId: number, failedAt: Date, reason: string, recipients?: string[]): Promise<void> {
+  await sendSafetyEmails({
+    subject: `[Child safety] Case ${caseId} could not be filed automatically`,
+    text:
+      `Child-safety case ${caseId} could not be filed with NCMEC automatically.\n\n` +
+      `Why: ${reason}\n\n` +
+      `Open the Safety screen to retry it, or take it into manual handling and file it on NCMEC's form:\n${safetyScreenUrl()}\n\n` +
+      `The procedure: docs/engineering/child-safety-procedure.md.\n`,
+  }, { tx, recipients });
   await tx
     .update(ncmecReportsTable)
     .set({ alertNotifiedAt: sql`now()`, lastAlertedAt: sql`now()` })
@@ -265,7 +267,7 @@ async function alertFailure(tx: Tx, caseId: number, failedAt: Date, reason: stri
  * the reconciler's third pass looks for, so the two can never come apart.
  * Fenced by the job's lease when called from a job. Returns whether it wrote.
  */
-export async function finaliseFailed(caseId: number, code: number | null, message: string, actorLabel = SYSTEM_ACTOR): Promise<boolean> {
+export async function finaliseFailed(caseId: number, code: number | null, message: string, actorLabel = SYSTEM_ACTOR, recipients?: string[]): Promise<boolean> {
   return fencedTransaction(db, async (tx) => {
     const [row] = await tx
       .update(ncmecReportsTable)
@@ -284,7 +286,7 @@ export async function finaliseFailed(caseId: number, code: number | null, messag
     await tx.insert(ncmecSafetyAuditLogTable).values({
       reportId: caseId, actorUserId: null, actorLabel, action: "submission_failed", reason: message.slice(0, 2000), afterState: { code: code ?? -1 },
     });
-    await alertFailure(tx, caseId, row.failedAt, message);
+    await alertFailure(tx, caseId, row.failedAt, message, recipients);
     return true;
   });
 }
@@ -324,10 +326,30 @@ type Step =
 const retry = (err: { responseCode: number | null; message: string }): Step => ({ kind: "retry", code: err.responseCode, message: err.message });
 const fail = (code: number | null, message: string): Step => ({ kind: "fail", code, message });
 
-/** A call error: retry when the client says a retry is safe, otherwise fail. */
+/**
+ * A call error: retry when the client says a retry is safe, otherwise fail.
+ * An ambiguous answer (no answer to /submit or /upload) is a retry too: the
+ * client will not repeat the call alone, but the next attempt starts over,
+ * retracting whatever it can name first (A13).
+ */
 function onCallError(err: NcmecCallErr): Step {
-  return err.retryable ? retry(err) : fail(err.responseCode, err.message);
+  return err.retryable || err.kind === "ambiguous" ? retry(err) : fail(err.responseCode, err.message);
 }
+
+/** A test send NCMEC finished (A14): the test fields only, never a filing. */
+async function markTestSubmitted(caseId: number, testReportId: string): Promise<void> {
+  await db.update(ncmecReportsTable).set({ testSubmittedAt: sql`now()` })
+    .where(and(eq(ncmecReportsTable.id, caseId), eq(ncmecReportsTable.testReportId, testReportId)));
+}
+
+/** NCMEC holds this report as finished: a filing in production, a test send otherwise. */
+async function recordFinished(caseId: number, mode: SubmissionMode, ncmecReportId: string, basis: "finish" | "confirmed"): Promise<void> {
+  if (mode === "production") await finaliseFiled(caseId, ncmecReportId, basis);
+  else await markTestSubmitted(caseId, ncmecReportId);
+}
+
+/** Records what an attempt saw, in production only (a test send's outcome is its job's). */
+type Observe = (err: { responseCode: number | null; message: string }) => Promise<void>;
 
 function parsePayload(payload: unknown): NcmecSubmitPayload | null {
   const p = payload as Partial<NcmecSubmitPayload> | null;
@@ -364,14 +386,14 @@ function refusal(row: NcmecReport, mode: SubmissionMode, config: NcmecEligibilit
  * Allocate this attempt's generation (G10) and confirm, under the lease, that
  * the case may still be sent. Null when it may not.
  */
-async function startAttempt(caseId: number): Promise<number | null> {
+async function startAttempt(caseId: number): Promise<NcmecReport | null> {
   return fencedTransaction(db, async (tx) => {
     const [row] = await tx
       .update(ncmecReportsTable)
       .set({ attemptGeneration: sql`${ncmecReportsTable.attemptGeneration} + 1` })
       .where(and(eq(ncmecReportsTable.id, caseId), isNonFinal, notInManualHandling))
-      .returning({ generation: ncmecReportsTable.attemptGeneration });
-    return row?.generation ?? null;
+      .returning();
+    return row ?? null;
   });
 }
 
@@ -387,15 +409,11 @@ function openReportId(row: NcmecReport, mode: SubmissionMode): string | null {
  * answer was lost) or gone (5001): clear it and carry on. Already finished
  * (5102): the previous attempt filed it, so record that and stop.
  */
-async function resolveOpenReport(row: NcmecReport, mode: SubmissionMode, openId: string, client: NcmecClient, generation: number): Promise<Step | "cleared"> {
+async function resolveOpenReport(row: NcmecReport, mode: SubmissionMode, openId: string, client: NcmecClient, observe: Observe): Promise<Step | "cleared"> {
   const r = await client.retractReport(openId);
   const code = r.status === "ok" ? NCMEC_RESPONSE_CODES.SUCCESS : r.responseCode;
   if (code === NCMEC_RESPONSE_CODES.REPORT_ALREADY_FINISHED) {
-    if (mode === "production") {
-      await finaliseFiled(row.id, openId, "confirmed");
-    } else {
-      await db.update(ncmecReportsTable).set({ testSubmittedAt: sql`now()` }).where(and(eq(ncmecReportsTable.id, row.id), eq(ncmecReportsTable.testReportId, openId)));
-    }
+    await recordFinished(row.id, mode, openId, "confirmed");
     return { kind: "done", result: { recovered: "already_finished", ncmecReportId: openId } };
   }
   if (
@@ -412,7 +430,7 @@ async function resolveOpenReport(row: NcmecReport, mode: SubmissionMode, openId:
     return "cleared";
   }
   const err = r as NcmecCallErr;
-  if (mode === "production") await recordObservation(row.id, generation, err);
+  await observe(err);
   return onCallError(err);
 }
 
@@ -422,27 +440,27 @@ async function resolveOpenReport(row: NcmecReport, mode: SubmissionMode, openId:
  * it. If the first write fails nothing is read or sent; an attempt with no
  * outcome row is an unresolved transfer.
  */
-async function uploadEvidence(row: NcmecReport, mode: SubmissionMode, ncmecReportId: string, client: NcmecClient, generation: number): Promise<{ fileId: string } | Step> {
+async function uploadEvidence(row: NcmecReport, mode: SubmissionMode, ncmecReportId: string, client: NcmecClient, observe: Observe): Promise<{ fileId: string } | Step> {
   const attemptId = randomUUID();
-  const environment = mode;
+  const common = { recipient: "NCMEC", environment: mode, ncmecReportId };
   const auditRow = (action: "evidence_transfer_started" | "evidence_transferred", afterState: Record<string, unknown>) => ({
-    reportId: row.id, actorUserId: null, actorLabel: SYSTEM_ACTOR, action, reason: `automatic filing with NCMEC (${environment})`, attemptId, afterState,
+    reportId: row.id, actorUserId: null, actorLabel: SYSTEM_ACTOR, action, reason: `automatic filing with NCMEC (${mode})`, attemptId, afterState,
   });
-  await fencedTransaction(db, (tx) => tx.insert(ncmecSafetyAuditLogTable).values(auditRow("evidence_transfer_started", { recipient: "NCMEC", environment, ncmecReportId })));
+  await fencedTransaction(db, (tx) => tx.insert(ncmecSafetyAuditLogTable).values(auditRow("evidence_transfer_started", common)));
 
   let evidence: EvidenceBytes;
   try {
-    evidence = await deps.readEvidence(row.evidenceUri);
+    evidence = await deps().readEvidence(row.evidenceUri);
   } catch (err) {
     const failure = err instanceof Error ? (err as { code?: string }).code ?? err.name : "error";
-    await db.insert(ncmecSafetyAuditLogTable).values(auditRow("evidence_transferred", { recipient: "NCMEC", environment, ncmecReportId, outcome: "not_sent", bytes: 0, failure }));
+    await db.insert(ncmecSafetyAuditLogTable).values(auditRow("evidence_transferred", { ...common, outcome: "not_sent", bytes: 0, failure }));
     return { kind: "retry", code: null, message: `the evidence could not be read (${failure})` };
   }
   const sha256 = createHash("sha256").update(evidence.bytes).digest("hex");
   const md5 = createHash("md5").update(evidence.bytes).digest("hex");
   await assertJobOwnership();
   const r = await client.uploadFile(ncmecReportId, evidence.bytes, evidence.contentType);
-  const base = { recipient: "NCMEC", environment, ncmecReportId, bytes: evidence.bytes.length, sha256, md5 };
+  const base = { ...common, bytes: evidence.bytes.length, sha256, md5 };
   if (r.status === "ok") {
     const matches = r.data.hash.toLowerCase() === md5;
     await db.insert(ncmecSafetyAuditLogTable).values(auditRow("evidence_transferred", { ...base, outcome: matches ? "delivered" : "uncertain", ncmecFileId: r.data.fileId, ncmecHash: r.data.hash }));
@@ -450,7 +468,7 @@ async function uploadEvidence(row: NcmecReport, mode: SubmissionMode, ncmecRepor
       // NCMEC received something other than what we sent. The report is open
       // under a persisted id, so the next attempt retracts it and rebuilds.
       const message = "NCMEC's copy of the evidence did not match what was sent; the report will be retracted and sent again";
-      if (mode === "production") await recordObservation(row.id, generation, { responseCode: null, message });
+      await observe({ responseCode: null, message });
       return { kind: "retry", code: null, message };
     }
     return { fileId: r.data.fileId };
@@ -458,8 +476,8 @@ async function uploadEvidence(row: NcmecReport, mode: SubmissionMode, ncmecRepor
   // NCMEC answered with an error: refused. No answer at all: it may have
   // arrived, so uncertain; the next attempt retracts and rebuilds (A13).
   await db.insert(ncmecSafetyAuditLogTable).values(auditRow("evidence_transferred", { ...base, outcome: r.responseCode == null ? "uncertain" : "refused", responseCode: r.responseCode, failure: r.kind }));
-  if (mode === "production") await recordObservation(row.id, generation, r);
-  return r.kind === "ambiguous" ? retry(r) : onCallError(r);
+  await observe(r);
+  return onCallError(r);
 }
 
 /** The report's request context, as NCMEC's `<ipCaptureEvent>` takes it. */
@@ -472,14 +490,15 @@ function ipCapture(row: NcmecReport): { ipAddress: string; eventName: string; ca
 /** One case, the whole sequence. Exported for tests; the queue calls `ncmecSubmitHandler`. */
 export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
   const config = await readSubmissionConfig();
-  let row = await loadCase(p.caseId);
-  if (!row) return fail(null, `no case ${p.caseId}`);
-  const blocked = refusal(row, p.mode, config, deps.env);
+  const found = await loadCase(p.caseId);
+  if (!found) return fail(null, `no case ${p.caseId}`);
+  const blocked = refusal(found, p.mode, config, deps().env);
   if (blocked) return { kind: "done", result: { skipped: blocked } };
 
-  const generation = await startAttempt(row.id);
-  if (generation == null) return { kind: "done", result: { skipped: "the case changed before the attempt started" } };
-  row = (await loadCase(row.id))!;
+  const row = await startAttempt(found.id);
+  if (!row) return { kind: "done", result: { skipped: "the case changed before the attempt started" } };
+  const generation = row.attemptGeneration;
+  const observe: Observe = p.mode === "production" ? (err) => recordObservation(row.id, generation, err) : async () => {};
 
   let client: NcmecClient;
   try {
@@ -493,12 +512,12 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
   const openId = openReportId(row, p.mode);
   if (openId) {
     await assertJobOwnership();
-    const resolved = await resolveOpenReport(row, p.mode, openId, client, generation);
+    const resolved = await resolveOpenReport(row, p.mode, openId, client, observe);
     if (resolved !== "cleared") return resolved;
   }
 
   // 2. Build the documents before opening anything.
-  const esp = readReportingIdentity(deps.env);
+  const esp = readReportingIdentity(deps().env);
   let reportXml: string;
   try {
     reportXml = buildReportXml({
@@ -523,7 +542,7 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
         ? { attemptCount: sql`${ncmecReportsTable.attemptCount} + 1`, submissionStatus: "in_progress", submissionEnvironment: "production" }
         : { testSubmissionStartedAt: sql`now()`, testReportId: null, testSubmittedAt: null })
       .where(and(
-        eq(ncmecReportsTable.id, row!.id), isNonFinal, notInManualHandling,
+        eq(ncmecReportsTable.id, row.id), isNonFinal, notInManualHandling,
         p.mode === "production" ? isNull(ncmecReportsTable.reportId) : sql`true`,
       ))
       .returning({ id: ncmecReportsTable.id });
@@ -534,11 +553,11 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
   await assertJobOwnership();
   const submitted = await client.submitReport(reportXml);
   if (submitted.status !== "ok") {
-    if (p.mode === "production") await recordObservation(row.id, generation, submitted);
+    await observe(submitted);
     // No answer to /submit: NCMEC may hold an unfinished draft we have no id
     // for. It is abandoned (NCMEC deletes it), and the next attempt opens a
     // new one (A13) — never a reason to stop for a person.
-    return submitted.kind === "ambiguous" ? retry(submitted) : onCallError(submitted);
+    return onCallError(submitted);
   }
   const ncmecReportId = submitted.data.reportId;
 
@@ -549,7 +568,7 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
       .update(ncmecReportsTable)
       .set(p.mode === "production" ? { reportId: ncmecReportId } : { testReportId: ncmecReportId })
       .where(and(
-        eq(ncmecReportsTable.id, row!.id), isNonFinal, notInManualHandling,
+        eq(ncmecReportsTable.id, row.id), isNonFinal, notInManualHandling,
         p.mode === "production" ? isNull(ncmecReportsTable.reportId) : isNull(ncmecReportsTable.testReportId),
       ))
       .returning({ id: ncmecReportsTable.id });
@@ -558,12 +577,12 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
   if (!persisted) return { kind: "retry", code: null, message: "NCMEC's report id could not be recorded; the draft is abandoned and the next attempt starts again" };
 
   // 5. The evidence (A16).
-  const uploaded = await uploadEvidence(row, p.mode, ncmecReportId, client, generation);
+  const uploaded = await uploadEvidence(row, p.mode, ncmecReportId, client, observe);
   if ("kind" in uploaded) return uploaded;
   if (p.mode === "production") {
     await fencedTransaction(db, (tx) =>
       tx.update(ncmecReportsTable).set({ uploadedFiles: [{ fileId: uploaded.fileId }] })
-        .where(and(eq(ncmecReportsTable.id, row!.id), isNonFinal, eq(ncmecReportsTable.reportId, ncmecReportId))));
+        .where(and(eq(ncmecReportsTable.id, row.id), isNonFinal, eq(ncmecReportsTable.reportId, ncmecReportId))));
   }
 
   // 6. The file's details.
@@ -576,7 +595,7 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
   await assertJobOwnership();
   const info = await client.submitFileInfo(ncmecReportId, fileDetails);
   if (info.status !== "ok") {
-    if (p.mode === "production") await recordObservation(row.id, generation, info);
+    await observe(info);
     return onCallError(info);
   }
 
@@ -585,17 +604,16 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
   if (p.mode === "production") {
     await fencedTransaction(db, (tx) =>
       tx.update(ncmecReportsTable).set({ finishStartedAt: sql`now()` })
-        .where(and(eq(ncmecReportsTable.id, row!.id), isNonFinal, eq(ncmecReportsTable.reportId, ncmecReportId))));
+        .where(and(eq(ncmecReportsTable.id, row.id), isNonFinal, eq(ncmecReportsTable.reportId, ncmecReportId))));
   }
   await assertJobOwnership();
   const finished = await client.finishReport(ncmecReportId);
   if (finished.status !== "ok") {
     if (finished.responseCode === NCMEC_RESPONSE_CODES.REPORT_ALREADY_FINISHED) {
-      if (p.mode === "production") await finaliseFiled(row.id, ncmecReportId, "finish");
-      else await db.update(ncmecReportsTable).set({ testSubmittedAt: sql`now()` }).where(and(eq(ncmecReportsTable.id, row.id), eq(ncmecReportsTable.testReportId, ncmecReportId)));
+      await recordFinished(row.id, p.mode, ncmecReportId, "finish");
       return { kind: "done", result: { ncmecReportId } };
     }
-    if (p.mode === "production") await recordObservation(row.id, generation, finished);
+    await observe(finished);
     // Outcome unknown (no answer): the marker stays, and the next attempt's
     // retract settles it. A definite refusal: nothing finished, so clear it.
     if (p.mode === "production" && finished.responseCode != null) {
@@ -603,13 +621,11 @@ export async function submitCase(p: NcmecSubmitPayload): Promise<Step> {
     }
     return onCallError(finished);
   }
-  if (p.mode === "production") {
-    await finaliseFiled(row.id, ncmecReportId, "finish");
-  } else {
-    await db.update(ncmecReportsTable).set({ testSubmittedAt: sql`now()` }).where(and(eq(ncmecReportsTable.id, row.id), eq(ncmecReportsTable.testReportId, ncmecReportId)));
-  }
+  await recordFinished(row.id, p.mode, ncmecReportId, "finish");
   return { kind: "done", result: { ncmecReportId, fileId: uploaded.fileId, environment: p.mode } };
 }
+
+const LOST_CLAIM: HandlerResult = { ok: false, error: "this run lost its claim on the case; another run continues it" };
 
 /** The queue's handler: runs the sequence and turns its step into the queue's outcome. */
 export const ncmecSubmitHandler = {
@@ -620,7 +636,7 @@ export const ncmecSubmitHandler = {
     try {
       step = await submitCase(p);
     } catch (err) {
-      if (err instanceof JobOwnershipLostError) return { ok: false, error: "this run lost its claim on the case; another run continues it" };
+      if (err instanceof JobOwnershipLostError) return LOST_CLAIM;
       step = { kind: "retry", code: null, message: err instanceof Error ? err.message : String(err) };
     }
     if (step.kind === "done") return { ok: true, result: step.result };
@@ -635,7 +651,7 @@ export const ncmecSubmitHandler = {
       try {
         await finaliseFailed(p.caseId, step.code, message);
       } catch (err) {
-        if (err instanceof JobOwnershipLostError) return { ok: false, error: "this run lost its claim on the case; another run continues it" };
+        if (err instanceof JobOwnershipLostError) return LOST_CLAIM;
         // Left for the reconciler, which finalises a case whose job failed.
         logger.error({ err, caseId: p.caseId }, "[ncmec] could not record a failed case; the reconciler will");
       }
@@ -645,8 +661,6 @@ export const ncmecSubmitHandler = {
   },
 };
 
-let registered = false;
-
 export function registerNcmecSubmitHandler(): void {
   registerJobHandler(NCMEC_SUBMIT_QUEUE, ncmecSubmitHandler, {
     lane: "bulk",
@@ -654,7 +668,6 @@ export function registerNcmecSubmitHandler(): void {
     executionLimitMs: 10 * 60_000,
     retryDefaults: { maxAttempts: NCMEC_SUBMIT_MAX_ATTEMPTS, delaysMs: NCMEC_SUBMIT_RETRY_DELAYS_MS },
   });
-  registered = true;
 }
 
 // ─── The reconciler (July §5.3) ─────────────────────────────────────────────
@@ -684,7 +697,7 @@ export interface ReconcileResult {
 export async function reconcileSubmissions(): Promise<ReconcileResult> {
   const recovered = await recoverMissingCaseRows();
   const config = await readSubmissionConfig();
-  const canFile = config.submissionEnabled && config.environment === "production" && productionRefusal(deps.env) == null;
+  const canFile = config.submissionEnabled && config.environment === "production" && productionRefusal(deps().env) == null;
 
   const open = await db
     .select()
@@ -692,19 +705,27 @@ export async function reconcileSubmissions(): Promise<ReconcileResult> {
     .where(and(isNonFinal, notInManualHandling, sql`NOT ${hasLiveSubmitJobSql()}`))
     .orderBy(ncmecReportsTable.id);
 
+  // Each open case's newest job, in one query.
+  const newestByKey = new Map<string, { status: string; payload: unknown; lastError: string | null }>();
+  if (open.length > 0) {
+    const newestJobs = await db
+      .selectDistinctOn([asyncJobsTable.dedupeKey], { dedupeKey: asyncJobsTable.dedupeKey, status: asyncJobsTable.status, payload: asyncJobsTable.payload, lastError: asyncJobsTable.lastError })
+      .from(asyncJobsTable)
+      .where(and(eq(asyncJobsTable.queue, NCMEC_SUBMIT_QUEUE), inArray(asyncJobsTable.dedupeKey, open.map((r) => submitDedupeKey(r.id)))))
+      .orderBy(asyncJobsTable.dedupeKey, desc(asyncJobsTable.id));
+    for (const j of newestJobs) if (j.dedupeKey) newestByKey.set(j.dedupeKey, j);
+  }
+  let recipients: string[] | undefined;
+  const alertRecipients = async () => (recipients ??= await caseAlertRecipients());
+
   let enqueued = 0;
   let finalisedFailed = 0;
   for (const row of open) {
-    const [newest] = await db
-      .select({ status: asyncJobsTable.status, payload: asyncJobsTable.payload, lastError: asyncJobsTable.lastError })
-      .from(asyncJobsTable)
-      .where(and(eq(asyncJobsTable.queue, NCMEC_SUBMIT_QUEUE), eq(asyncJobsTable.dedupeKey, submitDedupeKey(row.id))))
-      .orderBy(desc(asyncJobsTable.id))
-      .limit(1);
+    const newest = newestByKey.get(submitDedupeKey(row.id));
     const newestMode = (newest?.payload as Partial<NcmecSubmitPayload> | undefined)?.mode;
     if (newest?.status === "failed" && newestMode === "production") {
       const message = row.lastError ?? newest.lastError ?? "the filing job failed and its reason was not recorded";
-      if (await finaliseFailed(row.id, row.lastErrorCode ?? null, message, "system:ncmec-reconcile")) finalisedFailed += 1;
+      if (await finaliseFailed(row.id, row.lastErrorCode ?? null, message, "system:ncmec-reconcile", await alertRecipients())) finalisedFailed += 1;
       continue;
     }
     if (canFile && isSubmittable(row, config).submittable) {
@@ -719,7 +740,8 @@ export async function reconcileSubmissions(): Promise<ReconcileResult> {
     .where(and(eq(ncmecReportsTable.submissionStatus, "failed"), isNull(ncmecReportsTable.alertNotifiedAt), sql`${ncmecReportsTable.failedAt} IS NOT NULL`));
   let alerted = 0;
   for (const c of unalerted) {
-    await db.transaction((tx) => alertFailure(tx, c.id, c.failedAt!, c.lastError ?? "the reason was not recorded"));
+    const to = await alertRecipients();
+    await db.transaction((tx) => alertFailure(tx, c.id, c.failedAt!, c.lastError ?? "the reason was not recorded", to));
     alerted += 1;
   }
   return { recovered, enqueued, finalisedFailed, alerted };
@@ -752,7 +774,7 @@ async function countDue(): Promise<number> {
  * day, and a failure it produces is delivered by the same run.
  */
 export async function runDailyFiling(budgetMs = 120_000): Promise<FilingRunResult> {
-  if (!registered) registerNcmecSubmitHandler();
+  registerNcmecSubmitHandler(); // idempotent; the boot registers it too
   const reconciled = await reconcileSubmissions();
   const deadline = Date.now() + budgetMs;
   let passes = 0;
@@ -770,8 +792,13 @@ export const RECONCILE_INTERVAL_MS = 5 * 60_000;
 
 /** Start the reconciler's own timer (outside every lane). Returns a stop function. */
 export function startNcmecReconciler(): () => void {
+  let running = false;
   const tick = () => {
-    reconcileSubmissions().catch((err) => logger.error({ err }, "[ncmec] reconcile pass failed"));
+    if (running) return; // a long pass is never overlapped by the next
+    running = true;
+    reconcileSubmissions()
+      .catch((err) => logger.error({ err }, "[ncmec] reconcile pass failed"))
+      .finally(() => { running = false; });
   };
   const timer = setInterval(tick, RECONCILE_INTERVAL_MS);
   timer.unref();

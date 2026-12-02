@@ -30,7 +30,8 @@ export interface EvidenceTransferResult {
 /** Opens the evidence for reading. Replaced in tests. */
 export type EvidenceOpener = (evidenceUri: string) => Promise<{ stream: Readable; contentType: string | null }>;
 
-async function openFromStorage(evidenceUri: string): Promise<{ stream: Readable; contentType: string | null }> {
+/** Opens a case's preserved evidence for reading, in-process. The automated filing reads through it too. */
+export async function openFromStorage(evidenceUri: string): Promise<{ stream: Readable; contentType: string | null }> {
   const { ObjectStorageService } = await import("../objectStorage");
   const file = await new ObjectStorageService().getObjectEntityFile(evidenceUri);
   const [meta] = await file.getMetadata();
