@@ -240,3 +240,51 @@ describe("Issue #1387 — the caption font size the builder offers", () => {
     assert.equal(StoredTextOptionsSchema.safeParse({ fontSize: CAPTION_FONT_SIZE_MAX }).success, true);
   });
 });
+
+// Issue #1391: the builder sends the caption colour as `textColor`, and the
+// save and render schemas named only `color`, so `z.object` stripped it and
+// the saved meme drew the server's default. The general invariant: every
+// field the builder's text options carry (`MemeTextOptions` in the
+// frontend's meme-builder/types.ts) survives both request schemas unchanged.
+describe("Issue #1391 — the builder's text options survive save and render", () => {
+  const builderTextOptions = {
+    topText: "David can",
+    bottomText: "divide by zero",
+    fontFamily: "block",
+    fontSize: 48,
+    textColor: "#ff0000",
+    outlineColor: "#00ff00",
+    textEffect: "outline" as const,
+    allCaps: true,
+    bold: true,
+    italic: false,
+    topY: 20,
+    bottomY: 80,
+  };
+  const body = {
+    factId: 1,
+    imageSource: { type: "upload", uploadKey: "/objects/uploads/x.jpg" },
+    name: "David",
+    pronouns: "he/him",
+    textOptions: builderTextOptions,
+  };
+
+  it("keeps every builder field, the colour included, on save and on render", () => {
+    for (const [label, schema] of [["save", SaveMemeBody], ["render", RenderRequestBody]] as const) {
+      const r = schema.safeParse(body);
+      assert.equal(r.success, true, `${label} refused the builder's options`);
+      assert.deepEqual(r.success && r.data.textOptions, builderTextOptions, `${label} dropped a field`);
+    }
+  });
+
+  it("refuses a caption colour that is not a hex colour", () => {
+    const bad = { ...body, textOptions: { textColor: "red; background:url(x)" } };
+    assert.equal(SaveMemeBody.safeParse(bad).success, false);
+    assert.equal(RenderRequestBody.safeParse(bad).success, false);
+  });
+
+  it("still reads a stored recipe's colour under either spelling", () => {
+    assert.deepEqual(StoredTextOptionsSchema.parse({ color: "#123456" }), { color: "#123456" });
+    assert.deepEqual(StoredTextOptionsSchema.parse({ textColor: "#123456" }), { textColor: "#123456" });
+  });
+});
