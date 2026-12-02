@@ -13,6 +13,22 @@
 
 ---
 
+### 2026-12-02 · The unsubscribe page shows the address it acts for, offers one-click "Unsubscribe from all", and its Oops restores what the server had (Issue #1471, Q10: recommended, Q11: 1)
+- **Decision:** David, 2026-12-02, after failing UAT step T3 of PR #1453 (Launch Phase 12, increment 1: email choices and unsubscribe) on friendliness. The standalone `/unsubscribe` page:
+  - shows the member's current email address in every confirmed state;
+  - says "Oops, don't unsubscribe" in place of "Undo";
+  - shows a Subscribed/Unsubscribed pill and an opposite-action button per list;
+  - offers a large one-click "Unsubscribe from all" with no confirmation, after which every list reads Unsubscribed under "You have been unsubscribed from all mailing lists".
+  - **Q10:** that click's Oops restores exactly the lists that were on immediately before it, read on the server under lock (`previous`).
+  - **Q11: 1:** David accepted one residual limit. When the click committed but its answer was lost and the visitor retried, Oops falls back to what the page last showed, which can undo a change made in another tab meanwhile.
+  - **Q9:** Profile → Email keeps its switches.
+- **Why:**
+  - David: *"we absolutely should show the email that is being unsubscribed. Many people keep multiple email addresses and knowing which is tied to the platform is important"*; *"If the user has gotten to this page, they have already made up their mind… we should make it as clear and easy as possible."*
+  - Showing the address reverses the Phase 12 plan's line that the token "reveals nothing but those choices". It is accepted because the token reaches a visitor only inside an email sent to that address, and the address shown is the member's current one, read under the same lock that decides the token speaks for them.
+  - Exact undo after a lost answer would need a server-kept record of each bulk change; three unlikely events must coincide, and the fix is one click.
+- **Reference:** Issue #1471; `docs/plans/PLAN_1471_UNSUBSCRIBE_PAGE.md`; `docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md`, *Unsubscribing without signing in*.
+- **Revisit if:** the token starts reaching visitors by any route other than an email to its own address, or more than a few lists exist (the page lists them all).
+
 ### 2026-12-02 · Each look has one universal sample; styled examples on a gag are dropped from Phase 7 (Issue #1289, Q14: 1)
 - **Decision:** David, Q14: 1 (2026-12-02). The Phase 7 plan's optional styled examples on a gag (`docs/plans/PLAN_PHASE7_IMAGE_OFFERING.md` §6) are not built. Each look has one site-wide sample, chosen from an evaluation picture (PR #1446 — Launch Phase 7, increment 6b), and that sample is the look's example everywhere. Increment 6 is complete without them.
 - **Why:** David: *"We're going to use a universal example of each style rather than one for each gag."* The plan assumed a gag's required examples were the man, the woman and the pet; since #1345 only the man's is required and the fact page shows only that one, so nothing would show a styled example, while building them touched the examples table and about ten read paths. Claude recommended 1.
