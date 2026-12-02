@@ -34,8 +34,10 @@ export function membershipLabel(body: SubscriptionBody): string {
 }
 
 export function useAccountSummary(confirmedBalance?: number): AccountSummary | null {
-  const { isAuthenticated, user, role } = useAuth();
-  const isLegendary = role === "legendary" || user?.membershipTier === "legendary";
+  const { isAuthenticated, user } = useAuth();
+  // Membership-status display, not a feature gate: which membership the
+  // account strip names, and whether Legendary offers Join or Manage.
+  const isLegendary = user?.membershipTier === "legendary";
   const [credits, setCredits] = useState<number | null | undefined>(undefined);
   const [membership, setMembership] = useState<string | null | undefined>(undefined);
 
