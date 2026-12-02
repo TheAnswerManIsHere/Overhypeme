@@ -256,6 +256,9 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     personal: null,
     rules: [{ kind: "kept", reason: "when each bill and revenue source was last read; one row per source" }],
   },
+  vendor_cost_entries: adminRecord(null, "the costs an admin entered for the ledger: a vendor, an amount and its days, never a member"),
+  vendor_cost_shares: adminRecord(null, "Overhype.me's share of a vendor shared with other work, from a month on"),
+  cost_ledger_changes: adminRecord(null, "the record of changes to entered costs and shares"),
   cost_recording_observations: {
     personal: null,
     rules: [{ kind: "job", job: "ai-cost-record", window: "until the day it evidences is final (120 days)" }],

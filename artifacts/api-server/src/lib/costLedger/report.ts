@@ -24,6 +24,10 @@
  * - **Cost per delivered member picture:** the spending of the kinds that make
  *   up a member picture (`MEMBER_PICTURE_KINDS`, declared with the kinds) over
  *   the member pictures delivered in the period.
+ * - **Every other cost** (increment 3, Issue #1460): the vendor inventory
+ *   folded once per vendor and day by `ledger.ts` (the bill where read, else
+ *   what was entered; shares and allocations divide, never add), with each
+ *   hole marked missing. The net is revenue less that whole ledger.
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -31,6 +35,8 @@ import { COST_SOURCES, type CostSource } from "@workspace/db/schema";
 import { configuredSources, openAiServiceProject } from "./bills";
 import { DAY_MS, utcDay, utcDaysBetween } from "./record";
 import { MEMBER_PICTURE_KINDS } from "./context";
+import { VENDORS } from "./inventory";
+import { foldLedger, type CategoryAmounts, type LedgerEntry, type LedgerShare, type VendorLedgerLine } from "./ledger";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The longest period one request may cover. */
@@ -133,6 +139,8 @@ export interface DayLine {
   day: string;
   aiRecordedUsd: number;
   aiTopLineUsd: number;
+  /** Every vendor's counted cost that day, AI included. */
+  costUsd: number;
   revenueNetMinor: number;
   feesMinor: number;
   coverage: "covered" | "unknown" | "open";
@@ -168,7 +176,16 @@ export interface CostsReport {
     costPerPictureUsd: number | null;
     packs: PackPrice[];
   };
-  /** In US dollars: USD revenue net, less AI's top line and this app's USD Stripe fees. Null when revenue is not in USD. */
+  /** Every cost of the platform, folded once per vendor (`ledger.ts`). */
+  ledger: {
+    vendors: VendorLedgerLine[];
+    byCategory: CategoryAmounts;
+    totalUsd: number;
+  };
+  /** The entered costs (not removed) and every share ever set, for the page's editors. */
+  entries: Array<LedgerEntry & { createdAt: string; updatedAt: string }>;
+  shares: Array<LedgerShare & { setAt: string }>;
+  /** In US dollars: USD revenue net, less the whole ledger. Null when revenue is not in USD. */
   netUsd: number | null;
   days: DayLine[];
   sources: SourceLine[];
@@ -254,7 +271,7 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
 
   // Every read is independent but the revenue, which needs the Stripe mode.
   const liveModeP = stripeLiveMode();
-  const [kindsNow, kindsPrev, perDay, bills, initiators, revRows, dayMeta, [{ first } = { first: null }], srcRows, packs] = await Promise.all([
+  const [kindsNow, kindsPrev, perDay, bills, initiators, revRows, dayMeta, [{ first } = { first: null }], srcRows, packs, entryRows, shareRows] = await Promise.all([
     kindTotals(period),
     kindTotals(prev),
     rowsOf<{ day: string; provider: Provider; recorded: number; billed: number; unmatched: number; unpaid: number | null }>(sql`
@@ -277,6 +294,11 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
     rowsOf<{ source: CostSource; last_success_at: Date | null; last_failure_at: Date | null; last_error: string | null }>(sql`
       SELECT source, last_success_at, last_failure_at, last_error FROM cost_source_reads`),
     liveModeP.then(packPrices),
+    rowsOf<{ id: number; vendor: string; entry_type: LedgerEntry["entryType"]; category: LedgerEntry["category"]; label: string; amount_usd: number; period: LedgerEntry["period"]; start_day: string; end_day: string | null; created_at: Date | string; updated_at: Date | string }>(sql`
+      SELECT id::int AS id, vendor, entry_type, category, label, amount_usd::float8 AS amount_usd, period, start_day::text AS start_day, end_day::text AS end_day, created_at, updated_at
+      FROM vendor_cost_entries WHERE removed_at IS NULL ORDER BY vendor, start_day, id`),
+    rowsOf<{ vendor: string; from_day: string; percent: number; set_at: Date | string }>(sql`
+      SELECT vendor, from_day::text AS from_day, percent::float8 AS percent, set_at FROM vendor_cost_shares ORDER BY vendor, from_day`),
   ]);
   const liveMode = await liveModeP;
 
@@ -346,6 +368,8 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
     line.accountFeesMinor += r.account_fees;
     if (r.currency === "usd") usdByDay.set(r.day, { net: net(r), fees: r.app_fees });
   }
+  const stripeByDay = new Map<string, { appUsd: number; accountUsd: number }>();
+  for (const r of revRows) if (r.currency === "usd") stripeByDay.set(r.day, { appUsd: r.app_fees / 100, accountUsd: r.account_fees / 100 });
   const revenue = [...revenueBy.values()].sort((a, b) => (a.currency === "usd" ? -1 : b.currency === "usd" ? 1 : a.currency.localeCompare(b.currency)));
 
   // Pictures delivered: a final day's frozen count; an open day's live count, never below what was frozen.
@@ -354,6 +378,12 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
   const memberPictureUsd = MEMBER_PICTURE_KINDS.reduce((a, k) => a + (kindsNow.get(k) ?? 0), 0);
 
   const today = utcDay(now);
+  const entries: LedgerEntry[] = entryRows.map((e) => ({ id: e.id, vendor: e.vendor, entryType: e.entry_type, category: e.category, label: e.label, amountUsd: e.amount_usd, period: e.period, startDay: e.start_day, endDay: e.end_day }));
+  const shares: LedgerShare[] = shareRows.map((s) => ({ vendor: s.vendor, fromDay: s.from_day, percent: s.percent }));
+  const ai = new Map<string, { usd: number; billed: boolean }>();
+  for (const [key, c] of grid) if (recordedBy.has(key) || c.accountBill !== undefined) ai.set(key, { usd: c.topLine, billed: c.accountBill !== undefined });
+  const ledger = foldLedger({ days, today, vendors: VENDORS, entries, shares, ai, stripe: stripeByDay });
+
   const dayLines: DayLine[] = days.filter((d) => d <= today).map((day): DayLine => {
     const m = meta.get(day);
     const cells = PROVIDERS.map((p) => grid.get(`${p}|${day}`)!);
@@ -361,6 +391,7 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
       day,
       aiRecordedUsd: cells.reduce((a, c) => a + c.recorded, 0),
       aiTopLineUsd: cells.reduce((a, c) => a + c.topLine, 0),
+      costUsd: ledger.perDay.get(day) ?? 0,
       revenueNetMinor: usdByDay.get(day)?.net ?? 0,
       feesMinor: usdByDay.get(day)?.fees ?? 0,
       coverage: m?.final ? (m.coverage === "covered" ? "covered" : "unknown") : "open",
@@ -402,7 +433,10 @@ export async function buildCostsReport(period: Period, now = new Date()): Promis
       costPerPictureUsd: pictures > 0 ? memberPictureUsd / pictures : null,
       packs,
     },
-    netUsd: revenue.length > 0 && !usd ? null : ((usd?.netMinor ?? 0) - (usd?.appFeesMinor ?? 0)) / 100 - topLine,
+    ledger: { vendors: ledger.vendors, byCategory: ledger.byCategory, totalUsd: ledger.totalUsd },
+    entries: entryRows.map((e, i) => ({ ...entries[i]!, createdAt: new Date(e.created_at).toISOString(), updatedAt: new Date(e.updated_at).toISOString() })),
+    shares: shareRows.map((s, i) => ({ ...shares[i]!, setAt: new Date(s.set_at).toISOString() })),
+    netUsd: revenue.length > 0 && !usd ? null : (usd?.netMinor ?? 0) / 100 - ledger.totalUsd,
     days: dayLines,
     sources,
     unknownDays: dayLines.filter((d) => d.coverage === "unknown").length,

@@ -369,6 +369,15 @@ never feeds.
   payment, customer, request or person. The Costs page and its on-demand read
   (`routes/adminCosts.ts`) are behind `requireAdmin`; the read is
   rate-limited. A source unread for two days rings once (`cost_source_unread`).
+- **Entered costs and shares (increment 3).** Every vendor is in
+  `costLedger/inventory.ts`; `check:cost-inventory` fails CI on a credential
+  or vendor SDK it does not name. Entering, correcting, ending or removing a
+  cost and setting a share (`routes/adminCosts.ts`) are behind `requireAdmin`,
+  validated with explicit bounds (`costLedger/entries.ts`), never hard-delete,
+  and each is written to `cost_ledger_changes` with the admin and the values
+  before and after, in the same transaction. On a vendor whose bill is read,
+  an entry can only divide that bill. The admin's id on these rows is cleared
+  when that account is deleted (ON DELETE SET NULL); no member is named.
 
 ## Generation spend enforcement
 
