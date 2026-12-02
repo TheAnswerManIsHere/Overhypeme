@@ -267,7 +267,8 @@ describe("NcmecClient — response-code classification", () => {
     const result = await instance.submitReport("<report/>");
     assert.equal(result.status, "err");
     assert.equal(result.status === "err" && result.retryable, false);
-    assert.equal(result.status === "err" && result.responseCode, NCMEC_RESPONSE_CODES.SUCCESS);
+    // Never SUCCESS on an error: a consumer would read it as NCMEC's verdict.
+    assert.equal(result.status === "err" && result.responseCode, null);
     assert.match(result.status === "err" ? result.message : "", /omitted <reportId>/);
   });
 
@@ -464,9 +465,9 @@ describe("NcmecClient — parser hardening", () => {
   });
 
   it("refuses to retry an /upload answered with the wrong root", async () => {
-    // Not routed through the ambiguity downgrade — a wrong-root response carries a real
-    // responseCode, so it fails the `responseCode === null` condition — which is exactly why
-    // retryableIfWrongRoot has to be false for this endpoint independently.
+    // The wrong-root error carries no responseCode (an error never carries SUCCESS), but it
+    // is not retryable either, so the ambiguity downgrade's `retryable` condition fails —
+    // which is exactly why retryableIfWrongRoot has to be false for this endpoint.
     const { instance } = client(
       '<?xml version="1.0"?><reportDoneResponse><responseCode>0</responseCode><reportId>4564654</reportId></reportDoneResponse>',
     );
@@ -517,6 +518,7 @@ describe("NcmecClient — parser hardening", () => {
     const result = await instance.finishReport("4564654");
     assert.equal(result.status, "err");
     assert.equal(result.status === "err" && result.kind, "malformed");
+    assert.equal(result.status === "err" && result.responseCode, null);
   });
 
   it("keeps an incomplete /fileinfo acknowledgement retryable", async () => {
@@ -591,6 +593,8 @@ describe("NcmecClient — parser hardening", () => {
     assert.equal(result.status, "err");
     assert.equal(result.status === "err" && result.kind, "malformed");
     assert.equal(result.status === "err" && result.retryable, true);
+    // Never SUCCESS: the retract consumers read a 0 as "retracted" and drop the open report.
+    assert.equal(result.status === "err" && result.responseCode, null);
   });
 
   it("rejects a body that is well-formed XML but not an ISPWS envelope", async () => {

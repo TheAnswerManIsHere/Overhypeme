@@ -260,6 +260,31 @@ describe("recovery (A13)", () => {
     });
   }
 
+  // A success answer the client rejects is an error carrying no verdict, never a
+  // confirmed retraction: the open report must stay until NCMEC settles it.
+  for (const [label, answer] of [
+    ["a retract echoing a different report", () => resp(0, "<reportId>123456</reportId>")],
+    ["a retract answered on the wrong root", () => ok("<reportDoneResponse><responseCode>0</responseCode></reportDoneResponse>")],
+  ] as const) {
+    it(`keeps the open report after ${label}, and opens no second one`, async () => {
+      const fake = fakeIspws({ retract: answer });
+      const id = await newCase({ reportId: "777003", submissionStatus: "in_progress" });
+      const step = await submitCase({ caseId: id, mode: "production" });
+      assert.equal(step.kind, "retry");
+      assert.deepEqual(fake.calls.map((c) => c.route), ["retract"]);
+      assert.equal((await getCase(id)).reportId, "777003");
+    });
+  }
+
+  it("keeps the outstanding-finish marker when /finish's success answer is rejected", async () => {
+    fakeIspws({ finish: () => resp(0, "<reportId>1</reportId>") });
+    const id = await newCase();
+    await submitCase({ caseId: id, mode: "production" });
+    const row = await getCase(id);
+    assert.ok(row.reportId);
+    assert.ok(row.finishStartedAt, "an unconfirmed /finish is not a refusal");
+  });
+
   it("abandons a draft whose /submit answer was lost: nothing is uploaded, and the next attempt opens a new one", async () => {
     const fake = fakeIspws({ submit: (n) => (n === 1 ? Promise.reject(new TypeError("socket hang up")) : resp(0, "<reportId>888001</reportId>")) });
     const id = await newCase();
@@ -869,6 +894,13 @@ describe("settling a report NCMEC may already hold (7b.2; July G6, G7)", () => {
     assert.equal((await getCase(id)).reportId, null);
     _setSubmissionConfigForTests(OFF);
     await recordFiling(id, { ncmecReportId: "555700", ncmecReportIdConfirm: "555700" }, ACTOR);
+  });
+
+  it("does not clear it when NCMEC's success answer names another report", async () => {
+    fakeIspws({ retract: () => resp(0, "<reportId>123456</reportId>") });
+    const id = await newCase({ submissionStatus: "failed", failedAt: new Date(), reportId: "777602" });
+    await assert.rejects(resolveHeldReport(id, "777602", "settling the unfinished attempt", ACTOR), (e: { status?: number }) => e.status === 409);
+    assert.equal((await getCase(id)).reportId, "777602");
   });
 
   it("refuses an id the case no longer holds, and while a job holds the case", async () => {

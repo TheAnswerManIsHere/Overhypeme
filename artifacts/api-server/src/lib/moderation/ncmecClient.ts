@@ -129,7 +129,7 @@ export type NcmecErrorKind =
 
 export interface NcmecCallErr {
   status: "err";
-  /** The ISPWS `<responseCode>`, or null when we never got one. */
+  /** NCMEC's verdict: the ISPWS `<responseCode>`, or null when we never got one or refused to trust it. Never SUCCESS on an error. */
   responseCode: number | null;
   message: string;
   retryable: boolean;
@@ -602,7 +602,10 @@ export class NcmecClient {
       // verdict to classify.
       return {
         status: "err",
-        responseCode: envelope.responseCode,
+        // null, not the envelope's 0: this is an error, and every consumer reads a 0 on an
+        // error as NCMEC's success verdict (a retract confirmed, a /finish refused). The
+        // envelope's code is not NCMEC's verdict on this call, because we refuse to trust it.
+        responseCode: null,
         message: `ISPWS answered ${path} with a successful <${envelope.root}>, not the documented <${init.expectedRoot}> — refusing to trust fields read off the wrong envelope`,
         retryable: init.retryableIfWrongRoot,
         kind: "malformed",
@@ -877,7 +880,9 @@ export class NcmecClient {
 function missingElement(path: string, element: string, retryable = false): NcmecCallErr {
   return {
     status: "err",
-    responseCode: NCMEC_RESPONSE_CODES.SUCCESS,
+    // null, never SUCCESS: an error must not carry the success code, which a consumer reads
+    // as NCMEC's verdict (a retract confirmed, a /finish refused). See the wrong-root branch.
+    responseCode: null,
     message: `ISPWS ${path} reported success but omitted <${element}>`,
     retryable,
     kind: "malformed",
@@ -902,7 +907,9 @@ function missingElement(path: string, element: string, retryable = false): Ncmec
 function mismatchedReportId(path: string, expected: string, actual: string): NcmecCallErr {
   return {
     status: "err",
-    responseCode: NCMEC_RESPONSE_CODES.SUCCESS,
+    // null, never SUCCESS: an error must not carry the success code, which a consumer reads
+    // as NCMEC's verdict (a retract confirmed, a /finish refused). See the wrong-root branch.
+    responseCode: null,
     message: `ISPWS ${path} echoed <reportId>${actual}</reportId>, not the ${expected} this call was for`,
     retryable: true,
     kind: "malformed",
