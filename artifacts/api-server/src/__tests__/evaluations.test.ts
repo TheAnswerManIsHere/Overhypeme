@@ -215,11 +215,12 @@ describe("Generate Images", () => {
     });
   });
 
-  it("refuses an engine outside the candidates and a photo type outside the three at the route", async () => {
+  it("refuses an engine outside the candidates and a photo type outside the list at the route", async () => {
     const body = { requestToken: randomUUID(), description: `${P} route`, selection: { kind: "engine", factIds: [activeFact], engineFamilies: ["flux-3"], scenarioKeys: ["i2i_male_default"], lookStyleIds: ["none"] } };
     assert.equal((await request(app()).post("/api/admin/comparison/evaluations").send(body)).status, 400);
-    const female = { ...body, selection: { ...body.selection, engineFamilies: ["gpt-image-2-6"], scenarioKeys: ["i2i_female_default"] } };
-    assert.equal((await request(app()).post("/api/admin/comparison/evaluations").send(female)).status, 400);
+    // No photo is no longer a photo type (every picture starts from a photo).
+    const noPhoto = { ...body, selection: { ...body.selection, engineFamilies: ["gpt-image-2-6"], scenarioKeys: ["generic_t2i"] } };
+    assert.equal((await request(app()).post("/api/admin/comparison/evaluations").send(noPhoto)).status, 400);
   });
 
   it("a failed scene releases its pictures' reservations, shows Needs action, and Retry scene starts it and its pictures", async () => {

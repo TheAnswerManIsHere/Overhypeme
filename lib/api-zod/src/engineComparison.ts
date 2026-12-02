@@ -234,11 +234,15 @@ export const comparisonResultsQuerySchema = z.object({
 export const EVALUATION_CANDIDATE_FAMILIES = ["gpt-image-2-6", "nano-banana-2-1", "muse-image"] as const;
 
 /**
- * The photo types an evaluation can draw from (David, 2026-11-12: female and
- * non-binary dropped, "they're not necessary for judging the engine").
+ * The photo types an evaluation can draw from. David, 2026-11-12, dropped
+ * female and non-binary: "they're not necessary for judging the engine".
+ * Female is offered again (unchecked by default) for the looks: launch Phase
+ * 7's approved plan (2026-11-25, §6) has each look drawn "across the three
+ * subject kinds", a man, a woman and a pet, before its sample is chosen.
  */
 export const EVALUATION_PHOTO_TYPES = [
   { scenarioKey: "i2i_male_default", label: "Male" },
+  { scenarioKey: "i2i_female_default", label: "Female" },
   { scenarioKey: "i2i_nonhuman_animal", label: "Pet" },
 ] as const satisfies ReadonlyArray<{ scenarioKey: RenderScenarioKey; label: string }>;
 const PHOTO_TYPE_KEYS = EVALUATION_PHOTO_TYPES.map((t) => t.scenarioKey) as [RenderScenarioKey, ...RenderScenarioKey[]];
