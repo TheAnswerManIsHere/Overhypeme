@@ -37,6 +37,7 @@ import {
   type EmailJobPayload,
 } from "../lib/email.js";
 import { suspendAccount } from "../lib/accountSuspension.js";
+import type { EmailKind } from "../lib/emailKinds.js";
 import { notifyUserAccessRevoked } from "../lib/userNotify.js";
 import { __setAccountDeletionBillingForTests, acceptAccountDeletion, advanceAccountDeletion, cancelAccountDeletion } from "../lib/accountDeletion.js";
 import adminRouter from "../routes/admin.js";
@@ -73,9 +74,10 @@ async function getJob(id: number) {
 }
 
 /** A row as this release enqueues it, through `sendEmail`, moved to this file's queue. */
-async function enqueue(to: string, kind?: string): Promise<number> {
+async function enqueue(to: string, kind?: EmailKind): Promise<number> {
   const subject = `subject ${randomUUID()}`;
-  await sendEmail({ to, ...(kind ? { kind } : {}), subject, text: "body" }, db);
+  // No kind is a job an earlier release wrote: sendEmail stores none.
+  await sendEmail({ to, kind: kind as EmailKind, subject, text: "body" }, db);
   const [row] = await db.select({ id: asyncJobsTable.id }).from(asyncJobsTable)
     .where(sql`${asyncJobsTable.queue} = 'email' AND ${asyncJobsTable.payload}->>'subject' = ${subject}`).limit(1);
   await db.update(asyncJobsTable).set({ queue, nextAttemptAt: new Date(Date.now() - 1000) }).where(eq(asyncJobsTable.id, row!.id));
@@ -191,7 +193,7 @@ describe("a suspended member does not receive ordinary emails (Issue #1212)", ()
   it("R2: every permitted kind still goes to a suspended recipient, including a reinstatement notice while suspended again", async () => {
     const to = await makeUser({ suspended: true });
     const ids = [];
-    for (const kind of SUSPENSION_PERMITTED_KINDS) ids.push(await enqueue(to, kind));
+    for (const kind of SUSPENSION_PERMITTED_KINDS) ids.push(await enqueue(to, kind as EmailKind));
     await tick(); await tick(); await tick(); await tick();
     assert.equal(sent.length, SUSPENSION_PERMITTED_KINDS.size, "each permitted kind is sent once");
     assert.ok(SUSPENSION_PERMITTED_KINDS.has("account_reinstated"));
@@ -204,7 +206,8 @@ describe("a suspended member does not receive ordinary emails (Issue #1212)", ()
 
   it("R3: an unsuspended member and an address with no account receive exactly as before", async () => {
     const member = await makeUser({ suspended: false });
-    const a = await enqueue(member, "fact_of_the_day");
+    // An account kind: a list kind now also needs its member's choice (launch Phase 12).
+    const a = await enqueue(member, "review_result");
     const nobody = `nobody_${randomUUID().slice(0, 8)}@example.test`;
     const b = await enqueue(nobody);
     await tick();
@@ -226,9 +229,10 @@ describe("a suspended member does not receive ordinary emails (Issue #1212)", ()
     const frozen = (to: string) => ({ to, from: "Overhype.me <noreply@overhype.me>", subject: "frozen", text: "body", html: "<p>body</p>" });
     const now = new Date().toISOString();
 
-    const toSuspended = await enqueue(active, "fact_of_the_day");
+    // Account kinds: a list kind now also needs its member's choice (launch Phase 12).
+    const toSuspended = await enqueue(active, "review_result");
     await setDelivery(toSuspended, { state: "possibly_sent", firstDispatchAt: now, message: frozen(suspended) } as Partial<EmailDelivery>);
-    const toActive = await enqueue(suspended, "fact_of_the_day");
+    const toActive = await enqueue(suspended, "review_result");
     await setDelivery(toActive, { state: "possibly_sent", firstDispatchAt: now, message: frozen(active) } as Partial<EmailDelivery>);
 
     await tick();
@@ -251,7 +255,8 @@ describe("a suspended member does not receive ordinary emails (Issue #1212)", ()
 
   it("precedence: with the provider disabled by a 401, a suspended recipient's job is skipped rather than retried", async () => {
     const other = await makeUser({ suspended: false });
-    const tripper = await enqueue(other, "fact_of_the_day");
+    // An account kind: a list kind now also needs its member's choice (launch Phase 12).
+    const tripper = await enqueue(other, "review_result");
     answer = () => ({ data: null, error: { name: "restricted_api_key", message: "API key is invalid", statusCode: 401 } });
     await tick();
     assert.notEqual((await getJob(tripper)).status, "done", "the 401 turned delivery off for this process");

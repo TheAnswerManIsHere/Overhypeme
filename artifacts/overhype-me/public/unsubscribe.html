@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Email preferences — Overhype.me</title>
+    <!--
+      The unsubscribe page (launch Phase 12, increment 1). Standalone and
+      self-contained on purpose, like /unavailable: its markup, style and
+      script are all in this one file and its only other request is the token
+      POST, so it works from a place the site is closed to (the Cloudflare
+      rule excepts /unsubscribe and /api/email/unsubscribe) and for a member
+      the app would hold at a sign-in step. It starts no analytics. The token
+      rides in the address's fragment, which is never sent to a server.
+      Opening the page changes nothing by itself being fetched: the change is
+      this script's POST, so a mail scanner that follows the link changes
+      nothing.
+    -->
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+             background: #0b0b0f; color: #f2f2f2; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { width: 100%; max-width: 30rem; padding: 2rem 1.5rem; box-sizing: border-box; }
+      .brand { font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #ff6a00; font-size: 0.85rem; margin: 0 0 1.5rem; }
+      h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 0.75rem; }
+      p { margin: 0 0 1rem; color: #cfcfd6; }
+      a { color: #ff8a3d; }
+      button { font: inherit; cursor: pointer; border-radius: 0.6rem; padding: 0.6rem 1.1rem; border: 1px solid #3a3a42; background: #1b1b22; color: #f2f2f2; }
+      button.primary { background: #ff6a00; border-color: #ff6a00; color: #fff; font-weight: 600; }
+      button:disabled { opacity: 0.6; cursor: default; }
+      button:focus-visible, input:focus-visible { outline: 2px solid #ff8a3d; outline-offset: 2px; }
+      .choices { margin: 1.5rem 0 0; padding: 1rem; border: 1px solid #2a2a30; border-radius: 0.8rem; background: #131318; }
+      .choice { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.5rem 0; }
+      .choice input { width: 1.2rem; height: 1.2rem; margin-top: 0.2rem; accent-color: #ff6a00; }
+      .choice small { display: block; color: #9a9aa6; }
+      .status { min-height: 1.5rem; color: #9a9aa6; font-size: 0.9rem; margin: 0.75rem 0 0; }
+      .error { color: #ff8080; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="brand">Overhype.me</p>
+
+      <section id="working">
+        <h1>One moment…</h1>
+        <p>Updating your email choices.</p>
+      </section>
+
+      <section id="invalid" hidden>
+        <h1>This link is not valid</h1>
+        <p>It may be from an old email, or for an address that has since changed. Sign in and open your Profile page to choose which emails you get, or write to <a href="mailto:support@overhype.me"><!--email_off-->support@overhype.me<!--/email_off--></a>.</p>
+      </section>
+
+      <section id="failed" hidden>
+        <h1>That didn't work</h1>
+        <p id="failed-text">We couldn't update your email choices just now.</p>
+        <button type="button" class="primary" id="retry">Try again</button>
+      </section>
+
+      <section id="done" hidden>
+        <h1 id="done-title">Your email choices</h1>
+        <p id="done-text"></p>
+        <button type="button" id="undo" hidden>Undo</button>
+        <div class="choices">
+          <label class="choice">
+            <input type="checkbox" id="choice-fact_of_the_day" data-topic="fact_of_the_day" />
+            <span>Fact of the Day<small>One fact a day, made about you.</small></span>
+          </label>
+          <label class="choice">
+            <input type="checkbox" id="choice-product_news" data-topic="product_news" />
+            <span>Product news<small>Occasional — none yet.</small></span>
+          </label>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <script>
+      (function () {
+        var ENDPOINT = "/api/email/unsubscribe";
+        var NAMES = { fact_of_the_day: "Fact of the Day", product_news: "Product news" };
+        var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+        var token = params.get("t") || "";
+        var topic = NAMES.hasOwnProperty(params.get("topic")) ? params.get("topic") : null;
+        var lastRequest = null;
+
+        function show(id) {
+          ["working", "invalid", "failed", "done"].forEach(function (s) {
+            document.getElementById(s).hidden = s !== id;
+          });
+        }
+
+        function post(body) {
+          body.token = token;
+          return fetch(ENDPOINT, {
+            method: "POST",
+            credentials: "omit",
+            cache: "no-store",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }).then(function (res) {
+            if (res.status === 404) return { invalid: true };
+            if (!res.ok) throw new Error("status " + res.status);
+            return res.json();
+          });
+        }
+
+        function render(choices) {
+          Object.keys(NAMES).forEach(function (t) {
+            var box = document.getElementById("choice-" + t);
+            box.checked = !!choices[t];
+            box.disabled = false;
+          });
+        }
+
+        // The first request: unsubscribe from the email's own topic, or, with
+        // no topic, just read the choices.
+        function start() {
+          show("working");
+          var body = topic ? { topic: topic, subscribed: false } : {};
+          lastRequest = start;
+          post(body).then(function (out) {
+            if (out.invalid) return show("invalid");
+            render(out.choices);
+            var undo = document.getElementById("undo");
+            if (topic) {
+              document.getElementById("done-title").textContent = "You're unsubscribed";
+              document.getElementById("done-text").textContent =
+                "You won't get " + NAMES[topic] + " emails any more. Your other choices are below.";
+              undo.hidden = false;
+            } else {
+              document.getElementById("done-title").textContent = "Your email choices";
+              document.getElementById("done-text").textContent = "Choose which emails you get.";
+              undo.hidden = true;
+            }
+            show("done");
+          }, function () {
+            document.getElementById("failed-text").textContent = "We couldn't update your email choices just now.";
+            show("failed");
+          });
+        }
+
+        function setTopic(t, subscribed, onDone) {
+          var status = document.getElementById("status");
+          status.className = "status";
+          status.textContent = "Saving…";
+          document.querySelectorAll(".choice input").forEach(function (b) { b.disabled = true; });
+          document.getElementById("undo").disabled = true;
+          post({ topic: t, subscribed: subscribed }).then(function (out) {
+            document.getElementById("undo").disabled = false;
+            if (out.invalid) return show("invalid");
+            render(out.choices);
+            status.textContent = "Saved.";
+            if (onDone) onDone();
+          }, function () {
+            document.getElementById("undo").disabled = false;
+            document.querySelectorAll(".choice input").forEach(function (b) { b.disabled = false; });
+            document.getElementById("choice-" + t).checked = !subscribed;
+            status.className = "status error";
+            status.textContent = "That didn't save. Try again.";
+          });
+        }
+
+        document.querySelectorAll(".choice input").forEach(function (box) {
+          box.addEventListener("change", function () { setTopic(box.getAttribute("data-topic"), box.checked); });
+        });
+        document.getElementById("undo").addEventListener("click", function () {
+          setTopic(topic, true, function () {
+            document.getElementById("undo").hidden = true;
+            document.getElementById("done-title").textContent = "You're subscribed again";
+            document.getElementById("done-text").textContent = "You'll keep getting " + NAMES[topic] + " emails.";
+          });
+        });
+        document.getElementById("retry").addEventListener("click", function () { (lastRequest || start)(); });
+
+        if (!token) show("invalid"); else start();
+      })();
+    </script>
+  </body>
+</html>

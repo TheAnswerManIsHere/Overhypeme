@@ -22,6 +22,7 @@ import { SESSION_COOKIE } from "./lib/auth";
 import { securityHeaders } from "./lib/securityHeaders";
 import { cspReportRouter } from "./lib/cspReport";
 import { createGlobalLimiter, globalLimiterLogLevel, type GlobalRateLimiterOverrides } from "./lib/rateLimit";
+import { emailUnsubscribeRouter } from "./routes/emailUnsubscribe";
 import { healthzHandler } from "./routes/health";
 import { devPreviewGate } from "./middlewares/devPreviewGate";
 
@@ -249,6 +250,14 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
   // media types, caps the body and has its own per-address limit; see
   // lib/cspReport.ts.
   app.use(cspReportRouter());
+
+  // The unsubscribe token endpoints (launch Phase 12, increment 1): the token
+  // is the whole authority, so they sit ahead of the cookie parser, the CSRF
+  // and origin checks, the auth chain, the verified-actor gate and the
+  // read-only gate — a member held at a sign-in step, suspended, or reading
+  // during a pause can still stop email. Their own parsers, limits and
+  // body-scrubbing are in routes/emailUnsubscribe.ts.
+  app.use("/api", emailUnsubscribeRouter());
 
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));

@@ -1,13 +1,14 @@
 /**
- * @purpose The pricing page's membership credits note (launch Phase 7, increment 5; plan §5, Q8: 1; Codex, PR #1432 round 3): "Credits are not refunded if you delete your account." is in both the desktop and the phone layouts when a plan carries credits, with no credit pack on sale, and absent when no plan carries credits.
+ * @purpose The pricing page's credits note (launch Phase 7, increment 5; plan §5, Q8: 1; one layout since #1447): "Credits are not refunded if you delete your account." sits beneath the purchase controls whenever anything is on sale, and is absent when nothing can be bought.
  * @subsystem membership
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: true, user: null, isLoading: false }) }));
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false, user: null, isLoading: false, role: "anonymous" }) }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+vi.mock("wouter", async (orig) => ({ ...(await orig<typeof import("wouter")>()), useSearch: () => "" }));
 
 import Pricing from "./Pricing";
 
@@ -20,26 +21,23 @@ const plan = (metadata: Record<string, string>) => [{
 }];
 
 function serve(plans: unknown) {
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: plans, plans }) }) as Response));
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ plans }) }) as Response));
 }
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
-describe("Pricing — the membership credits note", () => {
-  it("is in both the desktop and the phone layouts when a plan carries credits and no pack is on sale", async () => {
+describe("Pricing — the credits note", () => {
+  it("is shown once, beneath the purchase controls, when a membership is on sale and no pack is", async () => {
     serve(plan({ overhype_credits_monthly: "40", overhype_credits_annual: "400" }));
     render(<Pricing />);
-    await waitFor(() => expect(screen.getAllByTestId("membership-credits-note")).toHaveLength(2));
-    const notes = screen.getAllByTestId("membership-credits-note");
-    expect(notes.map((n) => n.textContent)).toEqual(Array(2).fill("Credits are not refunded if you delete your account."));
-    expect(notes.some((n) => n.closest(".md\\:hidden")), "one sits in the phone layout").toBe(true);
-    expect(notes.some((n) => n.closest(".hidden.md\\:grid")), "one sits in the desktop layout").toBe(true);
+    await waitFor(() => expect(screen.getAllByTestId("membership-credits-note")).toHaveLength(1));
+    expect(screen.getByTestId("membership-credits-note").textContent).toBe("Credits are not refunded if you delete your account.");
   });
 
-  it("is absent when no plan carries credits", async () => {
-    serve(plan({}));
+  it("is absent when the catalogue offers nothing to buy", async () => {
+    serve([]);
     render(<Pricing />);
-    await waitFor(() => expect(screen.getAllByText(/Monthly/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByTestId("pricing-retry").length).toBeGreaterThan(0));
     expect(screen.queryAllByTestId("membership-credits-note")).toHaveLength(0);
   });
 });

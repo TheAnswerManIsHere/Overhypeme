@@ -25,6 +25,7 @@ import { msUntilNextTopOfHour, scheduleRecurringTask } from "./lib/taskScheduler
 import { factOfTheDayStep, msUntilNextSend } from "./jobs/factOfTheDay";
 import { attachShutdownHandlers } from "./shutdown";
 import { registerEmailHandler } from "./lib/email.js";
+import { prepareListMailAtStart } from "./lib/emailChoices.js";
 import { registerEnrichmentJobHandlers } from "./lib/enrichmentJobs.js";
 import { registerReadingJobHandlers } from "./lib/readingJobs.js";
 import { registerImagePromptHandlers } from "./lib/imagePromptJobs.js";
@@ -701,6 +702,10 @@ void beginTaskMonitoring();
 // The render-approval boundary (lib/renderApprovalAudit.ts): set once, by the
 // first boot of the release that records approvals with their pick.
 void import("./lib/renderApprovalAudit").then((m) => m.markRenderApprovalAuditBoundary());
+// List-mail cutover (launch Phase 12, increment 1): retire list mail an earlier
+// release queued and give every onboarded member their choice rows, BEFORE the
+// daily producer and the email worker start. Never throws.
+await prepareListMailAtStart();
 scheduleDailyFactJob();
 scheduleTransientRenderPurger();
 scheduleMemberPictureSettlement();

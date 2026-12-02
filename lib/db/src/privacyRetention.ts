@@ -125,7 +125,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Your account",
     howLong: "Until you delete it. Deletion takes effect 14 days after you ask, so you can change your mind; an open payment dispute delays it until the dispute is settled",
-    covers: ["users", "account_deletion_requests", "activity_feed", "user_fact_preferences", "image_prompt_attempts", "legal_acceptances", "user_sign_in_identities"],
+    covers: ["users", "account_deletion_requests", "activity_feed", "user_fact_preferences", "image_prompt_attempts", "legal_acceptances", "user_sign_in_identities", "email_list_choices", "email_list_choice_history", "email_address_tokens"],
   },
   {
     information: "An account that never finished signing up",

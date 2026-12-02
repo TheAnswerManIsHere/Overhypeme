@@ -133,6 +133,24 @@ to leave working. A release that knowingly broke that rule (pre-Seed
 latitude) says so on its workstream issue's *Publish order* line, and its way
 back is route 3, not this one.
 
+**One behaviour a revert cannot take back: list-email consent** (launch
+Phase 12, increment 1; plan `PLAN_PHASE12_EMAIL_AND_LIST.md`, *Rollback*).
+From that release on, members can unsubscribe, and a release older than it
+sends Fact of the Day whatever they chose. The migrations are additive, so a
+revert to such a release would boot, and would email people who said no.
+Forward repair that keeps the consent gate is the rule. If a release older
+than increment 1 must ever run on production again, both of its list-mail
+paths are stopped first, because the email worker starts independently of
+the daily sender:
+
+1. **Queued list mail is retired before the old release starts**: every
+   `email` job whose kind is `fact_of_the_day` and that is not finished is
+   finished as skipped (`legacy_list_mail_retired`), so the old worker has
+   none to send.
+2. **The old release's daily send is stopped**: its period mark for the day
+   is written (or the deployment stays paused) until the forward fix is
+   published, so its producer queues nothing new.
+
 Replit's help pages describe redeploying an earlier publish from the history
 list. That control has not been seen on screen (the history row showed no
 redeploy button; its ⋮ menu was not opened), so it is not a route this page

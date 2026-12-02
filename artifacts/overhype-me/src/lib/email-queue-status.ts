@@ -6,6 +6,9 @@
 /** The reasons the server sends for a skipped email row (`skipReasonOf`, api-server lib/queueHealth.ts). */
 const SKIP_REASON_LABEL: Record<string, string> = {
   recipient_suspended: "Skipped — recipient suspended",
+  recipient_unsubscribed: "Skipped — recipient unsubscribed",
+  recipient_address_changed: "Skipped — recipient changed their email address",
+  legacy_list_mail_retired: "Skipped — queued by an older version, retired",
 };
 
 type Row = { status: string; skipReason?: string | null };

@@ -62,6 +62,11 @@ const RECOVERY: readonly RouteKey[] = [
  * 5, plan design E): a suspended or stuck member is the one most likely to need it.
  */
 const SUPPORT: readonly RouteKey[] = ["POST /support/contact"];
+// Launch Phase 12, increment 1: stopping list email by an email's link works
+// from every account state (plan: a member held at a sign-in step, or
+// suspended, can still unsubscribe). These routes are mounted ahead of the
+// gate (app.ts), so the entries record the decision rather than enforce it.
+const UNSUBSCRIBE: readonly RouteKey[] = ["POST /email/unsubscribe", "POST /email/unsubscribe/one-click"];
 
 /**
  * State → the routes that state may still write through. One exported table,
@@ -70,13 +75,13 @@ const SUPPORT: readonly RouteKey[] = ["POST /support/contact"];
  */
 export const GATE_EXCEPTIONS: Readonly<Record<Exclude<Eligibility, "eligible">, readonly RouteKey[]>> = {
   // Increment 6 decides suspension; only logout works there (transition table).
-  suspended: ["POST /auth/logout", ...SUPPORT],
+  suspended: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE],
   // Keeping the account is the one write a pending deletion allows (Increment 5).
-  deletion_pending: [...RECOVERY, ...SUPPORT, "POST /users/me/deletion/cancel"],
-  unverified: [...RECOVERY, ...SUPPORT],
+  deletion_pending: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, "POST /users/me/deletion/cancel"],
+  unverified: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE],
   unonboarded: [
     ...RECOVERY,
-    ...SUPPORT,
+    ...SUPPORT, ...UNSUBSCRIBE,
     "PUT /users/me/onboarding/draft",
     "POST /users/me/onboarding",
     // A verified account that never finished set-up may still leave (plan: open
@@ -90,13 +95,13 @@ export const GATE_EXCEPTIONS: Readonly<Record<Exclude<Eligibility, "eligible">, 
   // delete form sends it through, which returns by POST), not a third
   // capability: it reads nothing of the session and signs in whoever Apple
   // vouches for (PR #1178 round 1).
-  underage: ["POST /auth/logout", ...SUPPORT, "POST /users/me/deletion", "POST /callback/apple"],
+  underage: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE, "POST /users/me/deletion", "POST /callback/apple"],
   // Reads everything; writes only to accept, to leave, to ask for help, or to
   // stop paying: a member need not agree to a new version to cancel a
   // membership the Terms say can be cancelled at any time (David, Q25: 1).
   terms_unaccepted: [
     ...RECOVERY,
-    ...SUPPORT,
+    ...SUPPORT, ...UNSUBSCRIBE,
     "POST /users/me/legal-acceptance",
     "POST /users/me/deletion",
     "POST /stripe/portal",
