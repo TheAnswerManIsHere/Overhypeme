@@ -28,12 +28,19 @@ export interface ComparisonFal {
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
 
+/** Why the live transport would refuse a submission before sending anything, or null. */
+function liveRefusal(): string | null {
+  if (process.env["CI"]) return "paid comparison calls never run in CI";
+  if (!getFalApiKey()) return "FAL_AI_API_KEY (or FAL_KEY) is not set, so no comparison call can be submitted";
+  return null;
+}
+
 const liveFal: ComparisonFal = {
   async submit(endpointId, input) {
-    // The one place a comparison can spend: refused in CI whatever called it.
-    if (process.env["CI"]) throw new Error("paid comparison calls never run in CI");
-    const key = getFalApiKey();
-    if (!key) throw new Error("FAL_AI_API_KEY (or FAL_KEY) is not set, so no comparison call can be submitted");
+    // The one place a comparison can spend: refused here whatever called it.
+    const refused = liveRefusal();
+    if (refused) throw new Error(refused);
+    const key = getFalApiKey()!;
     const res = await ledgeredFetch(`${FAL_QUEUE_BASE}/${endpointId}`, {
       method: "POST",
       headers: falQueueSubmitHeaders(key),
@@ -64,6 +71,17 @@ export function __setComparisonFalForTest(impl: ComparisonFal | null): void {
 
 export function comparisonFal(): ComparisonFal {
   return override ?? liveFal;
+}
+
+/**
+ * Why a submission would be refused before anything is sent (CI, no fal key),
+ * or null: asked before a cell writes its request row, so a refusal leaves no
+ * row for the cost record's receipt repair to read as a possible submission
+ * (launch Phase 11; PR #1436 round 2, finding 4765156101). A test transport
+ * refuses nothing here.
+ */
+export function comparisonSubmitRefusal(): string | null {
+  return override ? null : liveRefusal();
 }
 
 /** fal's queue statuses that mean "not finished yet". */

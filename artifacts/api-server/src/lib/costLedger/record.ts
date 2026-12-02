@@ -190,7 +190,11 @@ export function track(p: Promise<unknown>): void {
   pending.add(settled);
 }
 
-/** Wait for every detached cost write started so far (tests, and a graceful shutdown). */
+/**
+ * Wait for every detached cost write started so far. Tests only: a graceful
+ * shutdown does not drain these yet, so a write still pending at exit is lost
+ * (recorded gap, PR #1436 round 2, finding 4765156097; covered by Q6: 1).
+ */
 export async function flushCostWrites(): Promise<void> {
   while (pending.size) await Promise.all([...pending]);
 }

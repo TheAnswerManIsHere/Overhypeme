@@ -80,7 +80,7 @@ import { logger } from "../logger";
 import { gagRenderInput, normaliseGagContent, primaryGag, type GagContent } from "../gags/resolver";
 import { planRun, type RunPlan, type WorkItem } from "./admission";
 import { loadSetRows, runItems, type RunScope } from "./sets";
-import { awaitResult, comparisonFal } from "./transport";
+import { awaitResult, comparisonFal, comparisonSubmitRefusal } from "./transport";
 import { falContentRefusal, falSubmitErrorMessage } from "../falClient";
 import { withCostContext } from "../costLedger/context";
 
@@ -623,6 +623,14 @@ async function renderCellInFlight(cell: ComparisonCell, p: RenderPayload): Promi
   // been made, committed before it; the id is stored before polling.
   let requestId = cell.falRequestId;
   if (!requestId) {
+    // Refused before dispatch (no fal key): ended before the marker and the
+    // request row, so nothing reads as a possible submission (launch Phase 11).
+    const unsendable = comparisonSubmitRefusal();
+    if (unsendable) {
+      await failCell(cell.id, `not rendered: ${unsendable}`);
+      await release(p.reservationId);
+      return { ok: true, result: "refused before dispatch" };
+    }
     // The submission's clock starts here, with the marker (David, 2026-11-10: render time matters).
     await fencedTransaction(db, (tx) => tx.update(comparisonCellsTable).set({ requestSettings, promptText, submittedAt: new Date(), completedAt: null, updatedAt: new Date() }).where(eq(comparisonCellsTable.id, cell.id)));
     // Image tracing: the exact input and the admin who started the run,
