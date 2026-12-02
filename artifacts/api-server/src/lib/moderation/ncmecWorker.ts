@@ -387,7 +387,9 @@ export function classifyWaitingState(
   if (isIdentityUnresolved(row)) return "identity_unresolved";
 
   // 2. Waiting on portal inspection: exttest may hold a submission whose id was lost.
-  if (row.testSubmissionStartedAt !== null && row.testReportId === null) {
+  //    Only once the attempt has stopped: while its job runs, the id may still arrive.
+  const jobIsLive = job !== null && NON_TERMINAL_JOB_STATUSES.has(job.status);
+  if (row.testSubmissionStartedAt !== null && row.testReportId === null && !jobIsLive) {
     return "test_attempt_uncertain";
   }
 
@@ -406,7 +408,6 @@ export function classifyWaitingState(
   // reported as waiting on a person, and a row waiting on a person can never be counted as
   // active work. That correspondence is a property of this ordering, not a coincidence,
   // and the tests assert it rather than restating the branches.
-  const jobIsLive = job !== null && NON_TERMINAL_JOB_STATUSES.has(job.status);
   return jobIsLive ? "in_flight" : "awaiting_reconciliation";
 }
 

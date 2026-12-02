@@ -212,10 +212,12 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * holds, so a run that lost its claim after `/finish` succeeded still writes
  * the true filing time. It is guarded by the row instead (non-final or
  * failed, same NCMEC id), so a second writer finds nothing to do. Returns
- * whether it wrote.
+ * whether it wrote. `outer` is an operator settlement's own transaction, so
+ * its determination commits with the finalisation or not at all (7b.2).
  */
-export async function finaliseFiled(caseId: number, ncmecReportId: string, basis: "finish" | "confirmed", actorLabel = SYSTEM_ACTOR): Promise<boolean> {
-  return db.transaction(async (tx) => {
+export async function finaliseFiled(caseId: number, ncmecReportId: string, basis: "finish" | "confirmed", actorLabel = SYSTEM_ACTOR, outer?: Tx): Promise<boolean> {
+  const run = (fn: (tx: Tx) => Promise<boolean>) => (outer ? fn(outer) : db.transaction(fn));
+  return run(async (tx) => {
     const [row] = await tx
       .update(ncmecReportsTable)
       .set({

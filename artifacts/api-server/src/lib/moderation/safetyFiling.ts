@@ -23,16 +23,24 @@ export interface CaseAutomation {
   state: NcmecWaitingState | "filed" | "failed" | "not_reportable";
   /** A filing job is queued or running for it. */
   liveJob: "queued" | "running" | null;
+  /** What that job sends to: NCMEC for real, or its test system. */
+  liveJobMode: "production" | "test" | null;
   /** Its last attempt failed and another is due (A13: visible from the first failure). */
   retrying: boolean;
   attempts: number;
   lastError: string | null;
   lastErrorAt: string | null;
-  /** NCMEC report id an automatic attempt opened and nobody has settled: it blocks a filing by hand (F1). */
+  /** NCMEC report id an automatic attempt opened, now stopped, and nobody has settled: it blocks a filing by hand (F1). Null while a job holds the case, whose own attempt may still finish it. */
   heldReportId: string | null;
   manualHandlingSince: string | null;
-  test: { reportId: string | null; submittedAt: string | null; uncertain: boolean };
+  /** `uncertain`: a stopped test send never reported back; `startedAt` names that attempt when settling it (G6). */
+  test: { reportId: string | null; submittedAt: string | null; startedAt: string | null; uncertain: boolean };
 }
+
+/** States a live job does not replace: final ones, and those waiting on a person. */
+const NOT_OVERRIDDEN_BY_A_JOB = new Set<CaseAutomation["state"]>(["filed", "failed", "not_reportable", "manual_handling", "identity_unresolved"]);
+
+type LiveJob = { status: "queued" | "running"; mode: "production" | "test" };
 
 /** A reason of at least a sentence, trimmed; `ask` is what the screen says when it is missing. */
 function minReason(reason: string, ask: string): string {
@@ -42,11 +50,11 @@ function minReason(reason: string, ask: string): string {
 }
 
 /** The live filing job of each case, by case id. */
-async function liveJobs(caseIds: number[]): Promise<Map<number, "queued" | "running">> {
-  const out = new Map<number, "queued" | "running">();
+async function liveJobs(caseIds: number[]): Promise<Map<number, LiveJob>> {
+  const out = new Map<number, LiveJob>();
   if (caseIds.length === 0) return out;
   const rows = await db
-    .select({ key: asyncJobsTable.dedupeKey, status: asyncJobsTable.status })
+    .select({ key: asyncJobsTable.dedupeKey, status: asyncJobsTable.status, mode: sql<string | null>`${asyncJobsTable.payload}->>'mode'` })
     .from(asyncJobsTable)
     .where(and(
       eq(asyncJobsTable.queue, NCMEC_SUBMIT_QUEUE),
@@ -55,7 +63,7 @@ async function liveJobs(caseIds: number[]): Promise<Map<number, "queued" | "runn
     ));
   for (const r of rows) {
     const id = Number(String(r.key).split(":").pop());
-    out.set(id, r.status === "processing" ? "running" : "queued");
+    out.set(id, { status: r.status === "processing" ? "running" : "queued", mode: r.mode === "test" ? "test" : "production" });
   }
   return out;
 }
@@ -70,17 +78,23 @@ export async function caseAutomation(rows: CaseRow[], config?: NcmecEligibilityC
       r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually" || r.manuallyFiledAt ? "filed"
       : r.submissionStatus === "failed" ? "failed"
       : r.submissionStatus === "not_reportable" ? "not_reportable"
-      : classifyWaitingState(r, live ? { status: live === "running" ? "processing" : "pending" } : null, cfg);
+      : classifyWaitingState(r, live ? { status: live.status === "running" ? "processing" : "pending" } : null, cfg);
+    // An attempt's intermediate fields (a persisted report id, a test send's
+    // start) mean "may need settling" only once its job has stopped.
+    const stopped = live == null;
     out.set(r.id, {
-      state,
-      liveJob: live,
+      // A live job on a waiting case is its state, whatever the switches now
+      // say: it is being sent. A person's own waits still show as theirs.
+      state: live && !NOT_OVERRIDDEN_BY_A_JOB.has(state) ? "in_flight" : state,
+      liveJob: live?.status ?? null,
+      liveJobMode: live?.mode ?? null,
       retrying: live != null && r.lastAttemptFailedAt != null,
       attempts: r.attemptCount,
       lastError: r.lastError,
       lastErrorAt: iso(r.lastAttemptFailedAt),
-      heldReportId: r.reportId && r.submissionStatus !== "submitted" ? r.reportId : null,
+      heldReportId: stopped && r.reportId && r.submissionStatus !== "submitted" ? r.reportId : null,
       manualHandlingSince: iso(r.manualHandlingSince),
-      test: { reportId: r.testReportId, submittedAt: iso(r.testSubmittedAt), uncertain: r.testSubmissionStartedAt != null && r.testReportId == null },
+      test: { reportId: r.testReportId, submittedAt: iso(r.testSubmittedAt), startedAt: iso(r.testSubmissionStartedAt), uncertain: stopped && r.testSubmissionStartedAt != null && r.testReportId == null },
     });
   }
   return out;
@@ -342,19 +356,28 @@ export async function resolveHeldReportByPortal(id: number, observedReportId: st
 async function assertHeld(tx: Tx, row: CaseRow, observedReportId: string): Promise<void> {
   if (!row.reportId || row.submissionStatus === "submitted") throw new SafetyCaseError(409, "This case holds no unsettled NCMEC report.");
   if (row.reportId !== observedReportId) throw new SafetyCaseError(409, "The case changed since you looked: it now holds a different report. Reload and look again.");
+  await refuseWhileJobLive(tx, row.id);
+}
+
+/** Refused while a filing job (either mode) holds the case: its attempt may still change what an operator would settle. */
+async function refuseWhileJobLive(tx: Tx, caseId: number): Promise<void> {
   const [live] = await tx.select({ id: asyncJobsTable.id }).from(asyncJobsTable)
-    .where(and(eq(asyncJobsTable.queue, NCMEC_SUBMIT_QUEUE), eq(asyncJobsTable.dedupeKey, submitDedupeKey(row.id)), inArray(asyncJobsTable.status, [...IN_FLIGHT_JOB_STATUSES])))
+    .where(and(eq(asyncJobsTable.queue, NCMEC_SUBMIT_QUEUE), eq(asyncJobsTable.dedupeKey, submitDedupeKey(caseId)), inArray(asyncJobsTable.status, [...IN_FLIGHT_JOB_STATUSES])))
     .limit(1);
   if (live) throw new SafetyCaseError(409, "A filing job holds this case right now. Wait for it to finish.");
 }
 
 async function settleHeld(id: number, reportId: string, outcome: "already_filed" | "cleared", why: string, actor: SafetyActor, how: string): Promise<void> {
   if (outcome === "already_filed") {
-    await db.transaction(async (tx) => assertHeld(tx, await lockCase(tx, id), reportId));
-    if (!(await finaliseFiled(id, reportId, "confirmed", actor.label))) throw new SafetyCaseError(409, "The case changed since you looked. Reload and look again.");
-    await db.insert(ncmecSafetyAuditLogTable).values({
-      reportId: id, actorUserId: actor.userId, actorLabel: actor.label, action: "resolve_automated_id", reason: why,
-      beforeState: { reportId }, afterState: { outcome, how },
+    // One transaction: the held check, the finalisation and the operator's
+    // determination commit together or not at all.
+    await db.transaction(async (tx) => {
+      await assertHeld(tx, await lockCase(tx, id), reportId);
+      if (!(await finaliseFiled(id, reportId, "confirmed", actor.label, tx))) throw new SafetyCaseError(409, "The case changed since you looked. Reload and look again.");
+      await tx.insert(ncmecSafetyAuditLogTable).values({
+        reportId: id, actorUserId: actor.userId, actorLabel: actor.label, action: "resolve_automated_id", reason: why,
+        beforeState: { reportId }, afterState: { outcome, how },
+      });
     });
     return;
   }
@@ -373,13 +396,16 @@ async function settleHeld(id: number, reportId: string, outcome: "already_filed"
  * `resolve-test-attempt`; G6): found in NCMEC's test portal under an id, or
  * not there. Only in that state.
  */
-export async function resolveTestAttempt(id: number, outcome: "found" | "not_found", testReportId: string | undefined, reason: string, actor: SafetyActor): Promise<void> {
+export async function resolveTestAttempt(id: number, outcome: "found" | "not_found", testReportId: string | undefined, observedStartedAt: string, reason: string, actor: SafetyActor): Promise<void> {
   const why = minReason(reason, "Say what NCMEC's test portal shows, in a sentence.");
   const found = outcome === "found" ? testReportId?.trim() : undefined;
   if (outcome === "found" && !(found && REPORT_ID_RE.test(found))) throw new SafetyCaseError(400, "Enter the test report number the portal shows.");
   await db.transaction(async (tx) => {
     const before = await lockCase(tx, id);
     if (!(before.testSubmissionStartedAt && !before.testReportId)) throw new SafetyCaseError(409, "This case has no unsettled test send.");
+    // The attempt the operator saw, and only once it has stopped (G6).
+    if (iso(before.testSubmissionStartedAt) !== observedStartedAt) throw new SafetyCaseError(409, "The case changed since you looked: it now holds a different test send. Reload and look again.");
+    await refuseWhileJobLive(tx, id);
     const set = found ? { testReportId: found, testSubmittedAt: new Date() } : { testSubmissionStartedAt: null };
     await tx.update(ncmecReportsTable).set(set).where(eq(ncmecReportsTable.id, id));
     await audit(tx, id, actor, "resolve_test_attempt", why, { testSubmissionStartedAt: iso(before.testSubmissionStartedAt), testReportId: null }, { outcome, testReportId: found ?? null });

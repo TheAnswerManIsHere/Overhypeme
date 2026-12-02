@@ -41,13 +41,14 @@ export type AutomationState =
 export interface CaseAutomation {
   state: AutomationState;
   liveJob: "queued" | "running" | null;
+  liveJobMode: "production" | "test" | null;
   retrying: boolean;
   attempts: number;
   lastError: string | null;
   lastErrorAt: string | null;
   heldReportId: string | null;
   manualHandlingSince: string | null;
-  test: { reportId: string | null; submittedAt: string | null; uncertain: boolean };
+  test: { reportId: string | null; submittedAt: string | null; startedAt: string | null; uncertain: boolean };
 }
 
 export interface FilingPanel {
@@ -97,6 +98,7 @@ export function caseState(c: SafetyCase): { label: string; className: string; ic
     case "test_attempt_uncertain": return { label: "Waiting on you — a test send did not report back", className: urgent, icon: AlertTriangle };
     case "in_flight":
       if (a.retrying) return { label: `Retrying — last error: ${a.lastError ?? "unknown"} (${waited})`, className: "text-amber-600", icon: Clock };
+      if (a.liveJobMode === "test") return { label: a.liveJob === "running" ? "Being sent to NCMEC's test system" : "Queued for NCMEC's test system", className: "text-amber-600", icon: Send };
       return { label: a.liveJob === "running" ? "Being sent to NCMEC" : "Queued for NCMEC", className: "text-amber-600", icon: Send };
     case "awaiting_reconciliation": return { label: "Queued for NCMEC within minutes", className: "text-amber-600", icon: Send };
     case "test_mode_submitted": return { label: `Needs filing — sent to NCMEC's test system (test ${a.test.reportId ?? "—"}), not filed (${waited})`, className: urgent, icon: AlertTriangle };
@@ -315,7 +317,7 @@ function SettleTestAttempt({ c, onSaved }: { c: SafetyCase; onSaved: () => void 
             {outcome === "found" && <label className="text-xs">Its test report number<input className={inputClass} value={testId} onChange={(e) => setTestId(e.target.value)} /></label>}
           </>
         ),
-        body: { outcome, ...(outcome === "found" ? { testReportId: testId } : {}) },
+        body: { outcome, startedAt: c.automation?.test.startedAt ?? "", ...(outcome === "found" ? { testReportId: testId } : {}) },
         ready: outcome === "not_found" || (outcome === "found" && testId.trim() !== ""),
       }}
     />

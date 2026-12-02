@@ -11,8 +11,8 @@ import { expect, test, type Page } from "@playwright/test";
 const now = new Date().toISOString();
 const report = { incidentAt: now, matchSource: "arachnid", uploaderEmail: "u@test.local", uploaderDisplayName: "U", uploaderAccountId: "u1", ipAddress: "203.0.113.9", userAgent: "T", accountDeleted: false };
 const automation = (over: Record<string, unknown>) => ({
-  state: "in_flight", liveJob: null, retrying: false, attempts: 0, lastError: null, lastErrorAt: null,
-  heldReportId: null, manualHandlingSince: null, test: { reportId: null, submittedAt: null, uncertain: false }, ...over,
+  state: "in_flight", liveJob: null, liveJobMode: null, retrying: false, attempts: 0, lastError: null, lastErrorAt: null,
+  heldReportId: null, manualHandlingSince: null, test: { reportId: null, submittedAt: null, startedAt: null, uncertain: false }, ...over,
 });
 const kase = (id: number, over: Record<string, unknown> = {}, auto: Record<string, unknown> | null = {}) => ({
   id, createdAt: now, filingStatus: "needs_filing", filedAt: null, ncmecReportId: null, filedBy: null, onHold: false, holdReason: null,
@@ -23,8 +23,8 @@ const kase = (id: number, over: Record<string, unknown> = {}, auto: Record<strin
 const PAYLOAD = {
   cases: [
     kase(1, {}, { state: "failed", lastError: "4100 Validation failed", lastErrorAt: now }),
-    kase(2, {}, { state: "in_flight", liveJob: "queued" }),
-    kase(3, {}, { state: "in_flight", liveJob: "queued", retrying: true, lastError: "1000 Server error", lastErrorAt: now }),
+    kase(2, {}, { state: "in_flight", liveJob: "queued", liveJobMode: "production" }),
+    kase(3, {}, { state: "in_flight", liveJob: "queued", liveJobMode: "production", retrying: true, lastError: "1000 Server error", lastErrorAt: now }),
     kase(4, {}, { state: "failed", heldReportId: "777001" }),
     kase(5, {}, { state: "manual_handling", manualHandlingSince: now }),
     kase(6, {}, { state: "submission_disabled" }),

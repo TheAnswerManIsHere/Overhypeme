@@ -133,12 +133,12 @@ router.post("/admin/safety/cases/:id/resolve-report/portal", requireAdmin, (req:
     return resolveHeldReportByPortal(id, text(req.body?.reportId), outcome, text(req.body?.reason), actor);
   }));
 
-// Body: { outcome: "found" | "not_found", testReportId?, reason }.
+// Body: { outcome: "found" | "not_found", testReportId?, startedAt (the attempt the operator saw), reason }.
 router.post("/admin/safety/cases/:id/resolve-test-attempt", requireAdmin, (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => {
     const outcome = text(req.body?.outcome);
     if (outcome !== "found" && outcome !== "not_found") throw new SafetyCaseError(400, "Choose whether the portal shows it.");
-    return resolveTestAttempt(id, outcome, text(req.body?.testReportId) || undefined, text(req.body?.reason), actor);
+    return resolveTestAttempt(id, outcome, text(req.body?.testReportId) || undefined, text(req.body?.startedAt), text(req.body?.reason), actor);
   }));
 
 // Body: { testReportId, reason }. David's acknowledgement of a complete test filing (A8).

@@ -3,10 +3,10 @@
  * @subsystem legal-safety
  */
 import { IN_FLIGHT_JOB_STATUSES } from "@workspace/db";
-import { ncmecReportsTable } from "@workspace/db/schema";
+import { adminConfigTable, ncmecReportsTable } from "@workspace/db/schema";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { sql, type SQL } from "drizzle-orm";
-import { getConfigStringStrict } from "../adminConfig";
+import { db } from "@workspace/db";
+import { inArray, sql, type SQL } from "drizzle-orm";
 import type { NcmecEligibilityConfig } from "./ncmecWorker";
 
 /** The queue that files a case with NCMEC, production and test alike (7b, A13/A14). */
@@ -56,17 +56,25 @@ export function isUnfiledSql(): SQL {
 }
 
 /**
- * The switch and the environment, read from the row each time (no cache, no
+ * The switch and the environment, read from the rows each time (no cache, no
  * default on a failed read): a worker must not act on a superseded value.
+ * Both rows in one statement, so one snapshot: the two are one decision,
+ * written together, and a reader straddling that write must never see the old
+ * environment beside the new switch (off/real → on/test would read on/real).
+ * A missing row reads as off / test.
  */
 export async function readSubmissionConfig(): Promise<NcmecEligibilityConfig> {
   const pinned = TEST_CONTEXT.getStore()?.config;
   if (pinned) return pinned;
-  const [enabled, environment] = await Promise.all([
-    getConfigStringStrict("ncmec_submission_enabled"),
-    getConfigStringStrict("ncmec_ispws_environment"),
-  ]);
-  return { submissionEnabled: enabled === "true", environment: environment === "production" ? "production" : "test" };
+  const rows = await db
+    .select({ key: adminConfigTable.key, value: adminConfigTable.value })
+    .from(adminConfigTable)
+    .where(inArray(adminConfigTable.key, ["ncmec_submission_enabled", "ncmec_ispws_environment"]));
+  const value = (key: string) => rows.find((r) => r.key === key)?.value;
+  return {
+    submissionEnabled: value("ncmec_submission_enabled") === "true",
+    environment: value("ncmec_ispws_environment") === "production" ? "production" : "test",
+  };
 }
 
 /**
