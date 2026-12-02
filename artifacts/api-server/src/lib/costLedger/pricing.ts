@@ -12,27 +12,22 @@
  *  - `estimate`: the member gate's own expectation for an engine, the output
  *    classifier's fixed figure, or the unpriced bound. Never zero for a fal
  *    call that may have been charged.
+ *
+ * The seam (`fetch.ts`) does not import this module: every provider client
+ * imports the seam, and this module imports the fal client and the engine
+ * catalogue, so an import either way would close a cycle. Instead this module
+ * registers itself with the seam when it loads, and the server loads it at
+ * start (`app.ts`).
  */
 import { db } from "@workspace/db";
-import { falPricingCacheTable, type AiCostBasis } from "@workspace/db/schema";
+import { falPricingCacheTable } from "@workspace/db/schema";
 import { OPENAI_PRICES, WEB_SEARCH_ALLOWANCE_USD } from "../aiDouble/recorder";
 import { CACHED_PRICE_FRESH_MS, falCallPrice } from "../falClient";
-// The engine catalogue and the member picture's own figures are loaded on
-// first use: importing them here at load would close an import cycle through
-// the member-picture modules, which import this seam's callers.
-
-/** The member gate's unpriced bound (`UNPRICED_CALL_BOUND_USD`), for when even that module cannot load. */
-const UNPRICED_FAL_CALL_USD = 0.25;
-
-export interface PricedCost {
-  usd: number;
-  basis: AiCostBasis;
-}
-
-/** An OpenAI refusal with a status: OpenAI bills none. */
-export const OPENAI_FAILED_COST: PricedCost = { usd: 0, basis: "estimate" };
-/** An OpenAI submission that may have been charged but reported no usage. */
-export const OPENAI_UNCERTAIN_COST: PricedCost = { usd: 0.05, basis: "estimate" };
+import { codeEngineDefinitions } from "../engineInterpreter";
+import { DEFAULT_NSFW_ENDPOINT } from "../moderation/nsfwClassifier";
+import { CLASSIFIER_CALL_USD } from "../memberPictures/outputCheck";
+import { expectedCallUsd, UNPRICED_CALL_BOUND_USD } from "../memberPictures/spend";
+import { OPENAI_UNCERTAIN_COST, setCostPricer, type PricedCost } from "./fetch";
 
 /** Pricing cache rows, read at most once a minute per process rather than once per submission. */
 const CACHE_READ_MS = 60_000;
@@ -46,23 +41,11 @@ async function pricingCache(): Promise<Map<string, { unitPrice: number; unit: st
 }
 
 /** The engine catalogue's expectation per endpoint, built once: the catalogue is code. */
-let figures: { catalogue: Map<string, number | null>; nsfwEndpoint: string; classifierUsd: number; unpricedUsd: number } | null = null;
+let catalogue: Map<string, number | null> | null = null;
 
-async function falFigures(): Promise<NonNullable<typeof figures>> {
-  if (figures) return figures;
-  const [{ codeEngineDefinitions }, { DEFAULT_NSFW_ENDPOINT }, { CLASSIFIER_CALL_USD }, { expectedCallUsd, UNPRICED_CALL_BOUND_USD }] = await Promise.all([
-    import("../engineInterpreter"),
-    import("../moderation/nsfwClassifier"),
-    import("../memberPictures/outputCheck"),
-    import("../memberPictures/spend"),
-  ]);
-  figures = {
-    catalogue: new Map(codeEngineDefinitions().map((d) => [d.endpointId, expectedCallUsd(d as Parameters<typeof expectedCallUsd>[0])])),
-    nsfwEndpoint: DEFAULT_NSFW_ENDPOINT,
-    classifierUsd: CLASSIFIER_CALL_USD,
-    unpricedUsd: UNPRICED_CALL_BOUND_USD,
-  };
-  return figures;
+function catalogueUsd(endpoint: string): number | null {
+  catalogue ??= new Map(codeEngineDefinitions().map((d) => [d.endpointId, expectedCallUsd(d as Parameters<typeof expectedCallUsd>[0])]));
+  return catalogue.get(endpoint) ?? null;
 }
 
 /** One fal submission's recorded cost. Never throws. */
@@ -76,14 +59,14 @@ export async function falSubmissionCost(endpoint: string, input: unknown): Promi
   } catch {
     // No readable cache: fall through to the estimate.
   }
+  if (endpoint === DEFAULT_NSFW_ENDPOINT) return { usd: CLASSIFIER_CALL_USD, basis: "estimate" };
   try {
-    const f = await falFigures();
-    if (endpoint === f.nsfwEndpoint) return { usd: f.classifierUsd, basis: "estimate" };
-    return { usd: f.catalogue.get(endpoint) ?? f.unpricedUsd, basis: "estimate" };
+    const usd = catalogueUsd(endpoint);
+    if (usd != null) return { usd, basis: "estimate" };
   } catch {
-    // The figures could not be loaded: the member gate's own bound.
-    return { usd: UNPRICED_FAL_CALL_USD, basis: "estimate" };
+    // The catalogue could not be read: the bound below.
   }
+  return { usd: UNPRICED_CALL_BOUND_USD, basis: "estimate" };
 }
 
 type OpenAiPath = "chat" | "responses" | "embeddings";
@@ -116,3 +99,5 @@ export function openAiAnswerCost(path: OpenAiPath, model: string, body: unknown,
 export function __resetPricingCacheForTests(): void {
   cacheRows = null;
 }
+
+setCostPricer({ fal: falSubmissionCost, openAiAnswer: openAiAnswerCost });

@@ -21,10 +21,34 @@
  *    `fal.run/<endpoint>`.
  * Everything else (pricing, history, billing, storage) passes untouched.
  */
-import type { AiCostOutcome, AiCostProvider } from "@workspace/db/schema";
+import type { AiCostBasis, AiCostOutcome, AiCostProvider } from "@workspace/db/schema";
 import { currentCostContext } from "./context";
-import { falSubmissionCost, OPENAI_FAILED_COST, OPENAI_UNCERTAIN_COST, openAiAnswerCost, type PricedCost } from "./pricing";
 import { recordSubmission, track } from "./record";
+
+export interface PricedCost {
+  usd: number;
+  basis: AiCostBasis;
+}
+
+/** An OpenAI refusal with a status: OpenAI bills none. */
+export const OPENAI_FAILED_COST: PricedCost = { usd: 0, basis: "estimate" };
+/** An OpenAI submission that may have been charged but reported no usage. */
+export const OPENAI_UNCERTAIN_COST: PricedCost = { usd: 0.05, basis: "estimate" };
+/** A fal submission when no pricer is registered: the member gate's unpriced bound. */
+const FAL_UNPRICED_COST: PricedCost = { usd: 0.25, basis: "estimate" };
+
+/** How a submission's cost is worked out: `pricing.ts`, registered when it loads (see its header). */
+export interface CostPricer {
+  fal(endpoint: string, input: unknown): Promise<PricedCost>;
+  openAiAnswer(path: "chat" | "responses" | "embeddings", model: string, answer: unknown, usedTools: boolean): PricedCost;
+}
+
+let pricer: CostPricer | null = null;
+
+/** Register the pricer. Until one is, a submission is still recorded, at the estimates above. */
+export function setCostPricer(p: CostPricer): void {
+  pricer = p;
+}
 
 type Fetch = typeof globalThis.fetch;
 
@@ -110,10 +134,10 @@ export function classifyPaidRequest(input: Parameters<Fetch>[0], init?: RequestI
  * reported usage for an answer.
  */
 async function priceOutcome(req: PaidRequest, outcome: AiCostOutcome, answer: unknown, unreadable: boolean): Promise<PricedCost> {
-  if (req.provider === "fal") return falSubmissionCost(req.endpoint, req.body);
+  if (req.provider === "fal") return pricer ? pricer.fal(req.endpoint, req.body) : FAL_UNPRICED_COST;
   if (outcome === "failed") return OPENAI_FAILED_COST;
-  if (outcome === "uncertain" || unreadable) return OPENAI_UNCERTAIN_COST;
-  return openAiAnswerCost(req.openAiPath!, req.endpoint, answer, req.usedTools);
+  if (outcome === "uncertain" || unreadable || !pricer) return OPENAI_UNCERTAIN_COST;
+  return pricer.openAiAnswer(req.openAiPath!, req.endpoint, answer, req.usedTools);
 }
 
 /** fal's queue id from its answer (or the double's `requestId`); OpenAI's are not kept: nothing matches them. */

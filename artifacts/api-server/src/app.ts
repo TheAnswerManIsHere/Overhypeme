@@ -1,5 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import { costContextMiddleware } from "./lib/costLedger/context";
+// Registers the cost record's pricer with its seam (see costLedger/pricing.ts).
+import "./lib/costLedger/pricing";
 import crypto from "crypto";
 import cors from "cors";
 import cookieParser from "cookie-parser";
