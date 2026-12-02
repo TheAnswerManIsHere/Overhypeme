@@ -53,4 +53,30 @@ describe("ShareModal — a fact", () => {
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/share-intents")).toBe(false);
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/facts/42/share")).toBe(true);
   });
+
+  // Codex review, PR #1484 round 2: a guess never outlives the name it came from.
+  describe("a guess follows the name in the box", () => {
+    const shown = () => screen.getByText(/Personalised for/).textContent ?? "";
+    const typeName = (v: string) => fireEvent.change(screen.getByPlaceholderText(/e\.g\. David/), { target: { value: v } });
+
+    it.each([
+      ["replaced by an unknown name", ["Raena", "Zorblax"]],
+      ["extended into an unknown name", ["Rose", "Rosemarie"]],
+      ["pasted, unknown", ["Rosemarie"]],
+    ])("%s: they/them, as the old suggestion answered when unsure", async (_label, steps) => {
+      render(<ShareModal open onClose={() => {}} path="/facts/42" factId={42} />);
+      for (const v of steps) typeName(v);
+      fireEvent.click(await screen.findByRole("button", { name: /next/i }));
+      expect(shown()).toMatch(/they\/them/);
+    });
+
+    it("keeps the sender's own choice when the name changes", async () => {
+      render(<ShareModal open onClose={() => {}} path="/facts/42" factId={42} />);
+      typeName("Raena");
+      fireEvent.click(screen.getByRole("button", { name: /^he\/him$/i }));
+      typeName("Zorblax");
+      fireEvent.click(await screen.findByRole("button", { name: /next/i }));
+      expect(shown()).toMatch(/he\/him/);
+    });
+  });
 });

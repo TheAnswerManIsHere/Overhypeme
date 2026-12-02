@@ -10,6 +10,9 @@ import { PronounEditor } from "@/components/ui/PronounEditor";
 import { isCustomPronouns, parseCustom, displayPronouns, DEFAULT_PRONOUNS } from "@/lib/pronouns";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { ArrowRight } from "lucide-react";
+
+/** What the dialog shows when the name gives no guess. */
+const UNSURE_PRONOUNS = "they/them";
 import { ShareOptions } from "@/components/share/ShareOptions";
 
 function canApply(draftPronouns: string): boolean {
@@ -83,12 +86,16 @@ export function ShareModal({ open, onClose, path = "/", factId, shareText }: Sha
     }
   }, [open, step]);
 
-  /** The name, and a guess at the pronouns from it, made in the browser: the name never leaves the page to be guessed at. */
+  /**
+   * The name, and a guess at the pronouns from it, made in the browser: the
+   * name never leaves the page to be guessed at. A name it cannot guess gets
+   * they/them, as the AI suggestion it replaced answered when unsure, so a
+   * guess never outlives the name it came from. The sender's own choice wins.
+   */
   function handleNameValue(val: string) {
     setRecipientName(val);
     if (userChosenRef.current) return;
-    const guess = inferPronounsFromName(val);
-    if (guess) setRecipientPronouns(guess);
+    setRecipientPronouns(inferPronounsFromName(val) ?? UNSURE_PRONOUNS);
   }
 
   function handlePronounsChange(val: string) {
