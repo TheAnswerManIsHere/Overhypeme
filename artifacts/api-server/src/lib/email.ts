@@ -33,6 +33,7 @@ import { getSiteBaseUrl } from "./siteUrl";
 import { logger } from "./logger";
 import {
   enqueueJob,
+  JOB_PRIORITY,
   registerJobHandler,
   terminalFailure,
   type ClaimedJobRow,
@@ -371,7 +372,13 @@ export async function sendEmail(
     delivery: newDelivery(await resolveOutgoingMessage(base)),
   };
   await enqueueJob(
-    { queue: "email", payload: jobPayload as unknown as Record<string, unknown> },
+    {
+      queue: "email",
+      payload: jobPayload as unknown as Record<string, unknown>,
+      // List email goes out in daily batches nobody is waiting on; it yields to
+      // everything else, so a password reset is never queued behind a batch.
+      priority: emailClassOf(payload.kind).class === "list" ? JOB_PRIORITY.background : JOB_PRIORITY.normal,
+    },
     dbOverride,
   );
 }

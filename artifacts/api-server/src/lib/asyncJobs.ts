@@ -362,7 +362,17 @@ export interface EnqueueOptions {
   nextAttemptAt?: Date;
   /** Optional: stash an external request id (e.g. fal request id) for poll-style handlers. */
   externalId?: string;
+  /** Claim priority: higher is claimed first, then oldest due. Omit for `JOB_PRIORITY.normal`. */
+  priority?: number;
 }
+
+/**
+ * Claim priorities (migration 0194). Within a lane a worker claims the highest
+ * priority first, then the oldest due. `background` is for work nobody is
+ * waiting on, queued in bulk (a day's list email): anything normal queued
+ * after it is still claimed at the next tick.
+ */
+export const JOB_PRIORITY = { normal: 0, background: -10 } as const;
 
 /**
  * True when an insert failed because of the `(queue, dedupe_key)` partial
@@ -419,6 +429,7 @@ export async function enqueueJob(
       maxAttempts: options.maxAttempts ?? USE_CONFIGURED_MAX_ATTEMPTS,
       nextAttemptAt: options.nextAttemptAt ?? new Date(),
       externalId: options.externalId ?? null,
+      priority: options.priority ?? JOB_PRIORITY.normal,
       // Who started this and what funded it, restored around its handler.
       costContext: storableCostContext(),
     })
@@ -844,7 +855,9 @@ async function claimOne(
         .select()
         .from(asyncJobsTable)
         .where(and(claimableFilter(queues), lte(asyncJobsTable.nextAttemptAt, now)))
-        .orderBy(asc(asyncJobsTable.nextAttemptAt), asc(asyncJobsTable.id))
+        // Highest priority first (a background batch never holds up normal
+        // work behind it), then oldest due.
+        .orderBy(desc(asyncJobsTable.priority), asc(asyncJobsTable.nextAttemptAt), asc(asyncJobsTable.id))
         .limit(1)
         .for("update", { skipLocked: true })) as AsyncJobRow[];
       if (!row) return null;

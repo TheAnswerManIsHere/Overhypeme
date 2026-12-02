@@ -17,6 +17,8 @@ import {
   runDailyFactOfTheDay,
   type DailySendDeps,
 } from "../jobs/factOfTheDay.js";
+import { JOB_PRIORITY } from "../lib/asyncJobs.js";
+import { sendEmail } from "../lib/email.js";
 import { ADVISORY_LOCK_KEYS } from "../lib/advisoryLockKeys.js";
 import { lastTaskCompletion, RETRY_AFTER_FAILURE_MS, TASK_INSTANCE_ID, taskLane } from "../lib/recurringTasks.js";
 import { runStepsOnce } from "../lib/taskScheduler.js";
@@ -136,6 +138,18 @@ describe("Fact of the Day, once per send period", () => {
     assert.equal(currentSendMark(new Date("2026-11-20T09:00:00Z")).toISOString(), "2026-11-20T09:00:00.000Z");
     assert.equal(msUntilNextSend(new Date("2026-11-20T08:59:00Z")), 60_000);
     assert.equal(msUntilNextSend(new Date("2026-11-20T09:00:00Z")), 24 * 60 * 60 * 1000);
+  });
+
+  it("queues the batch at background priority, so account mail queued after it is claimed first", async () => {
+    assert.equal((await runDailyFactOfTheDay(deps())).outcome, "sent");
+    await sendEmail({ to: `reset@${DOMAIN}`, kind: "password_reset", subject: "Reset", text: "reset" }, undefined, { insertUnderTestKey: true });
+    const rows = await db.select({ to: sql<string>`${asyncJobsTable.payload}->>'to'`, priority: asyncJobsTable.priority })
+      .from(asyncJobsTable)
+      .where(and(eq(asyncJobsTable.queue, "email"), sql`${asyncJobsTable.payload}->>'to' LIKE ${"%@" + DOMAIN}`));
+    assert.equal(rows.length, 4);
+    for (const r of rows) {
+      assert.equal(r.priority, r.to === `reset@${DOMAIN}` ? JOB_PRIORITY.normal : JOB_PRIORITY.background, r.to);
+    }
   });
 
   it("no caller reaches the raw send around the guard", async () => {

@@ -1,4 +1,4 @@
-import { pgTable, varchar, integer, text, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, smallint, text, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 /**
@@ -28,6 +28,10 @@ export const asyncJobsTable = pgTable(
     // 0 = no per-job override; use async_job_<queue>_max_attempts.
     maxAttempts: integer("max_attempts").notNull().default(0),
     nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    // Claim priority (migration 0194): workers take the highest first, then the
+    // oldest due. 0 is normal; background work that may wait (list email) is
+    // below 0, so what a person is waiting for is never queued behind it.
+    priority: smallint("priority").notNull().default(0),
     lastError: text("last_error"),
     // Lease (Issue #1000, migration 0148). Stamped at claim; renewed while the
     // holder lives; every finish and fenced effect presents lease_token.
