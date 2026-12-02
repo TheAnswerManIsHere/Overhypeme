@@ -119,9 +119,11 @@ export async function pickFact(tx: Tx, sendDay: string): Promise<Fact | null> {
          GROUP BY fact_id
       ) s ON s.fact_id = f.id
      WHERE f.is_active
-     ORDER BY (s.last_sent IS NOT NULL AND s.last_sent > (${sendDay}::date - ${NO_REPEAT_DAYS}::int)) ASC,
-              -- Inside the 30-day window (every fact was sent): least recently sent first.
-              CASE WHEN s.last_sent > (${sendDay}::date - ${NO_REPEAT_DAYS}::int) THEN s.last_sent END ASC,
+     -- One key: a fact last sent before the window (or never) sorts at the
+     -- window's edge, so all of them tie and go best score first; a fact sent
+     -- inside it sorts at its last send, after all of those and least recent
+     -- first, which is the fallback when every fact was sent (Q7: 1).
+     ORDER BY GREATEST(COALESCE(s.last_sent, '-infinity'::date), ${sendDay}::date - ${NO_REPEAT_DAYS}::int) ASC,
               f.score DESC,
               f.id ASC
      LIMIT 1`);
@@ -130,10 +132,10 @@ export async function pickFact(tx: Tx, sendDay: string): Promise<Fact | null> {
 }
 
 /** The fact as one member reads it: their name and pronouns, or the canonical reading for a member with no name. */
-export function factFor(fact: Fact, member: Pick<Recipient, "displayName" | "pronouns">): string {
+export function factFor(fact: Fact, member: Pick<Recipient, "displayName" | "pronouns">, canonical = renderCanonical(fact.text)): string {
   return member.displayName
     ? renderPersonalized(fact.text, member.displayName, member.pronouns ?? null)
-    : renderCanonical(fact.text);
+    : canonical;
 }
 
 /**
@@ -152,6 +154,7 @@ async function queueFactOfTheDay(
   let sent = 0;
   let skipped = 0;
   const site = getSiteBaseUrl();
+  const canonical = renderCanonical(fact.text);
   for (const user of recipients) {
     if (!user.email) { skipped++; continue; }
     // The member's unsubscribe credential for this address, and the links and
@@ -161,7 +164,7 @@ async function queueFactOfTheDay(
     // email would go to an address they have left, so it is not queued.
     if (!token) { skipped++; continue; }
     const unsub = listUnsubscribeParts(site, token, "fact_of_the_day");
-    const { subject, text, html } = buildFactOfTheDayEmail(factFor(fact, user), fact.id, {
+    const { subject, text, html } = buildFactOfTheDayEmail(factFor(fact, user, canonical), fact.id, {
       preferencesUrl: unsub.preferencesUrl,
       unsubscribeUrl: unsub.pageUrl,
     });

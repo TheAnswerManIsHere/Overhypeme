@@ -23,6 +23,7 @@ import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/compon
 import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ShareModal } from "@/components/ShareModal";
+import { factShareText } from "@/components/facts/FactActionCluster";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 
@@ -254,13 +255,15 @@ export default function FactDetail() {
           />
         </Suspense>
       )}
-      <ShareModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        path={`/facts/${factId}`}
-        factId={factId}
-        shareText={fact.text ? `Did you know this? "${fact.text}" — see your version on Overhype.me →` : undefined}
-      />
+      {shareOpen && (
+        <ShareModal
+          open
+          onClose={() => setShareOpen(false)}
+          path={`/facts/${factId}`}
+          factId={factId}
+          shareText={factShareText(fact.text)}
+        />
+      )}
       {showMemeStudio && (
         <Suspense fallback={null}>
           <MemeBuilderWizard
