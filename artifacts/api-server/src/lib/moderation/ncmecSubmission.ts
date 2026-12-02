@@ -38,9 +38,10 @@ import {
   ncmecSafetyAuditLogTable,
   type NcmecReport,
 } from "@workspace/db/schema";
-import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   asyncJobsTick,
+  countClaimableJobs,
   enqueueJob,
   registerJobHandler,
   terminalFailure,
@@ -835,12 +836,9 @@ export interface FilingRunResult extends ReconcileResult {
 
 const DRAIN_QUEUES = [NCMEC_SUBMIT_QUEUE, "email"] as const;
 
-async function countDue(): Promise<number> {
-  const [r] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(asyncJobsTable)
-    .where(and(inArray(asyncJobsTable.queue, [...DRAIN_QUEUES]), eq(asyncJobsTable.status, "pending"), lte(asyncJobsTable.nextAttemptAt, new Date())));
-  return r?.n ?? 0;
+/** Due work the drain's worker can claim: by the queue's own claim rule, recovering email retries included. */
+function countDue(): Promise<number> {
+  return countClaimableJobs(db, DRAIN_QUEUES);
 }
 
 /**

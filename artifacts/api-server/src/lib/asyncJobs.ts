@@ -806,6 +806,25 @@ function claimableFilter(queues: readonly string[]) {
 }
 
 /**
+ * How many rows a worker here could claim now for these queues: the same rule
+ * the claim applies (`claimableFilter`, due by `now`), so a caller deciding
+ * whether work remains never counts by a narrower one (the NCMEC daily run).
+ */
+export async function countClaimableJobs(
+  dbInstance: Pick<typeof defaultDb, "select">,
+  queues: readonly string[],
+  now: Date = new Date(),
+): Promise<number> {
+  const registered = queues.filter((q) => HANDLERS.has(q));
+  if (registered.length === 0) return 0;
+  const [row] = await dbInstance
+    .select({ n: sql<number>`count(*)::int` })
+    .from(asyncJobsTable)
+    .where(and(claimableFilter(registered), lte(asyncJobsTable.nextAttemptAt, now)));
+  return row?.n ?? 0;
+}
+
+/**
  * Claim ONE due row, in its own short transaction, stamping this process as its
  * owner under a fresh lease. One at a time, and only when a slot is free (plan
  * §A: no claimed job ever waits locally while its lease runs). Rows whose

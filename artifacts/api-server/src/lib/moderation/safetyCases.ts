@@ -538,6 +538,9 @@ async function refuseWhileAutomationHolds(tx: Tx, row: CaseRow): Promise<void> {
   }
 }
 
+/** The statuses a case can be taken into manual handling from, and resumed in: not yet filed, or failed. */
+const MANUAL_HANDLING_STATUSES = new Set<string>(["pending", "in_progress", "failed"]);
+
 /**
  * Take a case out of automatic handling so an operator can file it by hand
  * (A4). Refused on a final case, and while automation still holds it; audited.
@@ -548,7 +551,7 @@ export async function takeManualHandling(reportId: number, reason: string, actor
   await db.transaction(async (tx) => {
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
-    if (before.submissionStatus !== "pending" && before.submissionStatus !== "in_progress" && before.submissionStatus !== "failed") {
+    if (!MANUAL_HANDLING_STATUSES.has(before.submissionStatus)) {
       throw new SafetyCaseError(409, "This case is already final.");
     }
     if (before.manualHandlingSince) throw new SafetyCaseError(409, "This case is already in manual handling.");
@@ -568,8 +571,11 @@ export async function resumeAutomatic(reportId: number, reason: string, actor: S
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     if (!before.manualHandlingSince) throw new SafetyCaseError(409, "This case is not in manual handling.");
-    if (before.manuallyFiledAt || before.submissionStatus !== "pending" && before.submissionStatus !== "in_progress") {
-      throw new SafetyCaseError(409, "This case is already final; there is nothing to resume.");
+    // The statuses taking it accepts, so a case can always come back the way
+    // it went in. A failed case returns to failed: sending it again is Retry's
+    // job (A13), never a side effect of undoing manual handling.
+    if (before.manuallyFiledAt || !MANUAL_HANDLING_STATUSES.has(before.submissionStatus)) {
+      throw new SafetyCaseError(409, "This case is already filed or closed; there is nothing to resume.");
     }
     await tx.update(ncmecReportsTable).set({ manualHandlingSince: null }).where(eq(ncmecReportsTable.id, reportId));
     await audit(tx, reportId, actor, "resume_automatic", why, { manualHandlingSince: iso(before.manualHandlingSince) }, { manualHandlingSince: null });

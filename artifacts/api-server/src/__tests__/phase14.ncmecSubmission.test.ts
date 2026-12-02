@@ -36,7 +36,8 @@ import {
   SafetyCaseError,
   takeManualHandling,
 } from "../lib/moderation/safetyCases.js";
-import { getRetryConfig, registerJobHandler } from "../lib/asyncJobs.js";
+import { countClaimableJobs, getRetryConfig, registerJobHandler } from "../lib/asyncJobs.js";
+import { EMAIL_RECOVERY_PROTOCOL, registerEmailHandler } from "../lib/email.js";
 
 const EVIDENCE_PREFIX = "/objects/restricted/quarantine/test-7b/";
 const ACTOR = { userId: "t-p14-7b-actor", label: "ncmec-7b-test-admin@test.local" };
@@ -374,6 +375,21 @@ describe("manual handling (A4)", () => {
     await assert.rejects(recordFiling(id, { ncmecReportId: "555003", ncmecReportIdConfirm: "555003" }, ACTOR), /already filed with NCMEC automatically/);
   });
 
+  it("resumes a failed case it took, back to failed, and nothing is sent again (round 2)", async () => {
+    fakeIspws();
+    const failedAt = new Date();
+    const id = await newCase({ submissionStatus: "failed", failedAt, lastError: "refused", alertNotifiedAt: new Date() });
+    await takeManualHandling(id, "filing it by hand", ACTOR);
+    await resumeAutomatic(id, "changed my mind", ACTOR);
+    const row = await getCase(id);
+    assert.equal(row.manualHandlingSince, null);
+    assert.equal(row.submissionStatus, "failed", "sending it again is Retry's job");
+    assert.ok((await auditOf(id)).some((a) => a.action === "resume_automatic"));
+    await reconcileSubmissions();
+    const jobs = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
+    assert.equal(jobs.length, 0, "a resume never files as a side effect");
+  });
+
   it("resumes automatic handling, audited", async () => {
     const id = await newCase();
     await takeManualHandling(id, "checking with NCMEC", ACTOR);
@@ -574,6 +590,25 @@ describe("one meaning of filed (A12)", () => {
       db.update(ncmecReportsTable).set({ submissionStatus: "submitted" }).where(eq(ncmecReportsTable.id, id)),
       (e: unknown) => /submitted_is_filed/.test(String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message)),
     );
+  });
+});
+
+describe("the daily run's due work (round 2)", () => {
+  it("counts an email retry waiting in recovery as due, by the queue's own claim rule", async () => {
+    registerEmailHandler();
+    const before = await countClaimableJobs(db, ["email"]);
+    const [job] = await db.insert(asyncJobsTable).values({
+      queue: "email", status: "recovering", recoveryProtocol: EMAIL_RECOVERY_PROTOCOL, maxAttempts: 5, nextAttemptAt: new Date(Date.now() - 60_000),
+      payload: { to: "nobody@test.local", subject: "t", text: "t", ref: "ncmec-failure:test-recovering" },
+    }).returning({ id: asyncJobsTable.id });
+    try {
+      assert.equal(await countClaimableJobs(db, ["email"]), before + 1);
+      // Not yet due: not counted.
+      await db.update(asyncJobsTable).set({ nextAttemptAt: new Date(Date.now() + 3_600_000) }).where(eq(asyncJobsTable.id, job!.id));
+      assert.equal(await countClaimableJobs(db, ["email"]), before);
+    } finally {
+      await db.delete(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
+    }
   });
 });
 
