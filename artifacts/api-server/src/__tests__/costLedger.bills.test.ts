@@ -270,6 +270,29 @@ describe("revenue and Stripe's fees", () => {
     assert.equal(categoryOf({ reporting_category: "dispute_reversal", type: "adjustment" }), "dispute");
   });
 
+  it("fails the read, keeping the stored days, when a customer cannot be looked up (PR #1451 round 1)", async () => {
+    const now = at(D(27));
+    const ok = { ...stripe, balanceTransactions: { list: () => (async function* () {
+      yield bt({ reporting_category: "charge", amount: 999, fee: 59, created: ts(D(26)), source: ours });
+    })() } } as unknown as StripeApi;
+    assert.equal(await readSource("stripe", now, () => readRevenue({ now, client: async () => ({ liveMode: true, client: ok }) })), true);
+    // A later read meets a membership charge whose customer Stripe cannot return.
+    const flaky = {
+      ...stripe,
+      customers: { retrieve: async () => { throw Object.assign(new Error("Request timed out"), { type: "StripeConnectionError" }); } },
+      balanceTransactions: { list: () => (async function* () {
+        yield bt({ reporting_category: "charge", amount: 999, fee: 59, created: ts(D(26)), source: ours });
+        yield bt({ reporting_category: "charge", amount: 1999, fee: 88, created: ts(D(26)), source: oursByCustomer });
+      })() },
+    } as unknown as StripeApi;
+    const later = new Date(now.getTime() + 60_000);
+    assert.equal(await readSource("stripe", later, () => readRevenue({ now: later, client: async () => ({ liveMode: true, client: flaky }) })), false);
+    const [day] = await db.select().from(revenueDailyTotalsTable).where(and(eq(revenueDailyTotalsTable.day, D(26)), eq(revenueDailyTotalsTable.livemode, true)));
+    assert.equal(day!.grossMinor, 999, "the earlier, complete read stands; nothing is replaced with a partial one");
+    const [src] = await db.select().from(costSourceReadsTable).where(eq(costSourceReadsTable.source, "stripe"));
+    assert.ok(src!.lastFailureAt! > src!.lastSuccessAt!);
+  });
+
   it("stores each day once per mode, replaces the window on a later read, and leaves a failed read's days as they were", async () => {
     const now = at(D(25));
     const client = (txns: Stripe.BalanceTransaction[], liveMode: boolean) => async () => ({

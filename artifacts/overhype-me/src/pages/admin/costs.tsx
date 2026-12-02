@@ -239,7 +239,8 @@ export default function AdminCosts() {
 
   const usdRevenue = data.revenue.find((r) => r.currency === "usd");
   const otherRevenue = data.revenue.filter((r) => r.currency !== "usd");
-  const accountFees = data.revenue.reduce((a, r) => a + r.accountFeesMinor, 0);
+  // Each currency's own fees, never summed across currencies (PR #1451 round 1, 4766184681).
+  const accountFees = data.revenue.filter((r) => r.accountFeesMinor !== 0);
   const failing = data.sources.filter((s) => s.state === "failing");
   const beforeRecording = data.firstRecordedDay && data.period.from < data.firstRecordedDay;
   const noRecord = !data.firstRecordedDay || data.period.to < data.firstRecordedDay;
@@ -405,10 +406,10 @@ export default function AdminCosts() {
               </p>
             ))
           )}
-          {accountFees !== 0 && (
-            <p className="text-xs text-muted-foreground">
-              The Stripe account was also charged {money(accountFees, usdRevenue?.currency ?? "usd")} in its own fees (Billing, Radar and the like). The
-              account serves other business too, so this is not counted until Overhype.me's share of it is set.
+          {accountFees.length > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="costs-account-fees">
+              The Stripe account was also charged {accountFees.map((r) => money(r.accountFeesMinor, r.currency)).join(" and ")} in its own fees (Billing,
+              Radar and the like). The account serves other business too, so this is not counted until Overhype.me's share of it is set.
             </p>
           )}
         </section>

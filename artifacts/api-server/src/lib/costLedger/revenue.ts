@@ -85,7 +85,10 @@ function appOwnership(stripe: StripeApi) {
   const customers = new Map<string, Promise<boolean>>();
   const customerIsOurs = (id: string) => {
     if (!customers.has(id)) {
-      customers.set(id, stripe.customers.retrieve(id).then((c) => isThisAppsStripeObject(null, c as object), () => false));
+      // A failed lookup is Stripe's failure, never "not ours": it propagates,
+      // so the read fails and the stored days stay as they were (PR #1451
+      // round 1, 4766184676).
+      customers.set(id, stripe.customers.retrieve(id).then((c) => isThisAppsStripeObject(null, c as object)));
     }
     return customers.get(id)!;
   };

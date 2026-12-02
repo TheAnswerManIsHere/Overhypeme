@@ -103,6 +103,15 @@ describe("Costs page", () => {
     expect(screen.getByTestId("costs-days").textContent).toContain("Not shown complete");
   });
 
+  it("shows the account's own fees in each currency, never summed across currencies (PR #1451 round 1)", async () => {
+    stub({ ...REPORT, revenue: [REPORT.revenue[0]!, { currency: "eur", charges: 0, grossMinor: 0, refundsMinor: 0, disputesMinor: 0, netMinor: 0, appFeesMinor: 0, accountFeesMinor: 300 }] });
+    render(<AdminCosts />);
+    const text = (await screen.findByTestId("costs-account-fees")).textContent ?? "";
+    expect(text).toContain("$2.00");
+    expect(text).toContain("€3.00");
+    expect(text).not.toContain("$5.00");
+  });
+
   it("formats sub-cent amounts so they are not shown as nothing", () => {
     expect(usd(0.0042)).toBe("$0.0042");
     expect(usd(-1.5)).toBe("−$1.50");
