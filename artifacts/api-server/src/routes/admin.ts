@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { z } from "zod";
 import * as Sentry from "@sentry/node";
@@ -261,12 +262,14 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     // multi-mechanism admin's email as `last_admin` even though nothing is
     // actually being removed.
     let emailCrossesBootstrap = false;
+    let previousEmail: string | null = null;
     if (updates.email !== undefined) {
       const [current] = await tx
         .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin })
         .from(usersTable)
         .where(eq(usersTable.id, id))
         .limit(1);
+      previousEmail = current?.email ?? null;
       if (current && crossesBootstrapBoundary(current.email, updates.email as string | null)) {
         const nextIsAdmin =
           updates.isAdmin !== undefined ? (updates.isAdmin as boolean) : current.isAdmin;
@@ -295,6 +298,10 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
       .set(updates)
       .where(eq(usersTable.id, id))
       .returning();
+    // The old address's unsubscribe links end with it (launch Phase 12).
+    if (row && updates.email !== undefined) {
+      await retireMemberListTokensOnAddressChange(tx, id, previousEmail, updates.email as string | null);
+    }
 
     return [row];
     });

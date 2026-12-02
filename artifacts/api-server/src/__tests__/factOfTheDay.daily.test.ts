@@ -5,11 +5,11 @@
  * since only those show a rollback. Recipients and the fact are injected; the
  * rows are written under the test key and counted, never delivered.
  */
-import { describe, it, beforeEach, after } from "node:test";
+import { describe, it, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { db, pool } from "@workspace/db";
-import { asyncJobsTable, workerLaneHeartbeatsTable } from "@workspace/db/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { asyncJobsTable, usersTable, workerLaneHeartbeatsTable } from "@workspace/db/schema";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   currentSendMark,
   msUntilNextSend,
@@ -50,8 +50,17 @@ async function clean(): Promise<void> {
 }
 
 describe("Fact of the Day, once per send period", () => {
+  // Each recipient is a real account: a list email carries an unsubscribe
+  // token issued for its member (launch Phase 12).
+  before(async () => {
+    await db.delete(usersTable).where(inArray(usersTable.id, recipients.map((r) => r.id)));
+    await db.insert(usersTable).values(recipients.map((r) => ({ id: r.id, email: r.email })));
+  });
   beforeEach(clean);
-  after(clean);
+  after(async () => {
+    await clean();
+    await db.delete(usersTable).where(inArray(usersTable.id, recipients.map((r) => r.id)));
+  });
 
   it("queues one email per recipient and writes the day's mark in the same commit; a second call queues nothing", async () => {
     assert.equal((await runDailyFactOfTheDay(deps())).outcome, "sent");

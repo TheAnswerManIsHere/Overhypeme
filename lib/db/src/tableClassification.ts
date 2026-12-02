@@ -186,6 +186,9 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // Google and Apple identities connected to an account (0183, Issue #846).
   user_sign_in_identities: { class: "product" },
   support_requests: { class: "product" },
+  email_list_choices: { class: "product" },
+  email_list_choice_history: { class: "product" },
+  email_address_tokens: { class: "product" },
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },
   user_fact_preferences: { class: "product" },

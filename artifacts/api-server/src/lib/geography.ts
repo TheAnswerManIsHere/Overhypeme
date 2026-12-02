@@ -38,14 +38,37 @@ export const BLOCKED_UA_REGIONS: ReadonlySet<string> = new Set(["43", "40", "14"
 export const EXPLANATION_PATH = "/unavailable";
 
 /**
+ * The standalone unsubscribe page and its token endpoints (launch Phase 12):
+ * their one definition, read by lib/emailLinks.ts. Kept here, in a module
+ * that imports nothing, because scripts/check-cloudflare.mjs imports this
+ * file directly. Same paths as overhype-me server/serve.mjs.
+ */
+export const UNSUBSCRIBE_PAGE_PATH = "/unsubscribe";
+export const UNSUBSCRIBE_API_PATH = "/api/email/unsubscribe";
+
+/**
+ * The addresses a refused visitor still reaches: the explanation page, and
+ * the unsubscribe page and its token endpoints (launch Phase 12, increment
+ * 1), so someone who travelled or moved into a blocked place can still stop
+ * our email. The unsubscribe page is standalone, so these are its whole
+ * dependency set. Same paths as lib/emailLinks.ts.
+ */
+export const EXCEPTED_PATHS: readonly string[] = [EXPLANATION_PATH, UNSUBSCRIBE_PAGE_PATH, UNSUBSCRIBE_API_PATH];
+
+/** The unsubscribe page is one address, excepted exactly; the others are prefixes (the endpoints are two routes under one). */
+const EXACT_PATHS: ReadonlySet<string> = new Set([UNSUBSCRIBE_PAGE_PATH]);
+
+/**
  * The Cloudflare redirect rule's expression for the same list: every address
- * but the explanation page, from a blocked country or region.
+ * but the excepted ones, from a blocked country or region.
  */
 export function cloudflareRedirectExpression(): string {
   const set = (values: Iterable<string>) => `{${[...values].map((v) => `"${v}"`).join(" ")}}`;
   return [
     `(ip.src.country in ${set(BLOCKED_COUNTRIES)}`,
     ` or (ip.src.country eq "UA" and ip.src.region_code in ${set(BLOCKED_UA_REGIONS)}))`,
-    ` and not starts_with(http.request.uri.path, "${EXPLANATION_PATH}")`,
+    ...EXCEPTED_PATHS.map((p) => EXACT_PATHS.has(p)
+      ? ` and http.request.uri.path ne "${p}"`
+      : ` and not starts_with(http.request.uri.path, "${p}")`),
   ].join("");
 }
