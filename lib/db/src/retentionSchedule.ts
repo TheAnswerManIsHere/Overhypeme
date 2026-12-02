@@ -278,6 +278,9 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     personal: null,
     rules: [{ kind: "kept", reason: "when each bill and revenue source was last read; one row per source" }],
   },
+  vendor_cost_entries: adminRecord(null, "the costs an admin entered for the ledger: a vendor, an amount and its days, never a member"),
+  vendor_cost_shares: adminRecord(null, "Overhype.me's share of a vendor shared with other work, from a month on"),
+  cost_ledger_changes: adminRecord(null, "the record of changes to entered costs and shares"),
   cost_recording_observations: {
     personal: null,
     rules: [{ kind: "job", job: "ai-cost-record", window: "until the day it evidences is final (120 days)" }],
@@ -358,7 +361,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   stored_file_deletions: systemKept("picture files still to delete, and the record of each one removed (migration 0174); a storage path, no person"),
   fact_gag_fold_archive: systemKept("the reversal record of the gag fold (migration 0147)"),
   reference_research_cache: systemKept("cached research about a fact"),
-  fact_of_the_day_sends: systemKept("which fact Fact of the Day sent on each New York day and how many emails it queued (migration 0193): the picker's 30-day memory; no person"),
+  fact_of_the_day_sends: systemKept("which fact Fact of the Day sent on each New York day and how many emails it queued (migration 0195): the picker's 30-day memory; no person"),
   fal_pricing_cache: systemKept("engine prices"),
   entitlement_grid_revision: systemKept("a version counter"),
   feature_permissions_migration_log: systemKept("a migration's record"),

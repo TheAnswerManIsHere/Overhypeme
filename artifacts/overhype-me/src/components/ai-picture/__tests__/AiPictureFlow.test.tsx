@@ -608,3 +608,85 @@ describe("a fact with nothing drawable yet (Q26: 1, #1350)", () => {
     expect(screen.queryByTestId("ai-picture-not-ready")).toBeNull();
   });
 });
+
+describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.md)", () => {
+  const typicalUrl = (look: string | null) => `/api/member-pictures/typical-time${look ? `?look=${look}` : ""}`;
+  const pacing = (medianMs: number) => ({ pacing: { medianMs, p90Ms: medianMs * 2 } });
+
+  it("opens with How it works, before step 1: what it is, what it costs, and where it goes", async () => {
+    stub();
+    renderFlow();
+    const how = await screen.findByTestId("ai-picture-how");
+    const firstStep = screen.getAllByTestId("ai-picture-step")[0]!;
+    expect(how.compareDocumentPosition(firstStep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(how.textContent).toContain("acting out this fact");
+    expect(how.textContent).toContain("Library → My Overhypes");
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 credit."), S);
+  });
+
+  it("the cost follows the same free-credit answer as the confirm line", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? options({ nextIsFree: true }) : undefined));
+    renderFlow();
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toContain("your free Overhype"), S);
+    expect(screen.getByTestId("ai-picture-cost").textContent).toContain("your free Overhype");
+  });
+
+  it("says how long it usually takes only when the chosen look's engine is measured, and never carries one look's time to another", async () => {
+    let releaseComic!: () => void;
+    const comicGate = new Promise<void>((r) => { releaseComic = r; });
+    stub((url) => (url === typicalUrl(null) ? pacing(45_000) : url === typicalUrl("comic") ? pacing(30_000) : undefined));
+    const stubbed = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url === typicalUrl("comic")) await comicGate;
+      return stubbed(url, init);
+    });
+    renderFlow();
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-time").textContent).toContain("about 45 seconds"), S);
+
+    // A new look: no time until its own answer arrives; the previous look's is not shown meanwhile.
+    fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
+    await waitFor(() => expect(screen.queryByTestId("ai-picture-how-time")).toBeNull(), S);
+    expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 credit.");
+    releaseComic();
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-time").textContent).toContain("about 30 seconds"), S);
+  });
+
+  it("says nothing about time when the engine is unmeasured or the time can't be read", async () => {
+    stub((url) => (url === typicalUrl(null) ? { pacing: null } : url === typicalUrl("comic") ? new Error("offline") : undefined));
+    renderFlow();
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 credit."), S);
+    fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
+    await waitFor(() => expect(calls.some((c) => c.url === typicalUrl("comic"))).toBe(true), S);
+    expect(screen.queryByTestId("ai-picture-how-time")).toBeNull();
+    expect(confirm()).toBeTruthy();
+  });
+
+  it("numbers the visible steps in order, with no gap when the fact offers one interpretation", async () => {
+    stub();
+    renderFlow();
+    await screen.findByTestId("ai-picture-style");
+    const numbers = () => screen.getAllByTestId("ai-picture-step-number").map((n) => n.textContent);
+    await waitFor(() => expect(numbers()).toEqual(["Step 1", "Step 2", "Step 3", "Step 4", "Step 5"]), S);
+    cleanup();
+
+    gags = [gag(0), gag(1)];
+    stub();
+    renderFlow();
+    await screen.findByTestId("ai-picture-style");
+    await waitFor(() => expect(numbers()).toEqual(["Step 1", "Step 2", "Step 3", "Step 4", "Step 5", "Step 6"]), S);
+    const gagStep = screen.getAllByTestId("ai-picture-step").find((h) => h.textContent?.includes("Fact Visual Interpretations"))!;
+    expect(gagStep.querySelector("[data-testid=ai-picture-step-number]")!.textContent).toBe("Step 2");
+  });
+
+  it("is gone once an Overhype is being drawn", async () => {
+    stub((url) => {
+      if (url === "/api/member-pictures") return { pictures: [picture("drawing")], credits: 1 };
+      if (url === "/api/member-pictures/5") return { picture: picture("drawing"), credits: 1 };
+      return undefined;
+    });
+    renderFlow();
+    await screen.findByTestId("ai-picture-drawing-progress", undefined, S);
+    expect(screen.queryByTestId("ai-picture-how")).toBeNull();
+    expect(screen.getByTestId("ai-picture-drawing-guide").textContent).toContain("Library → My Overhypes");
+  });
+});

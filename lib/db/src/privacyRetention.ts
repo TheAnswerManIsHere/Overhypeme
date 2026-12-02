@@ -211,6 +211,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
       "admin_actions", "tier_feature_permission_audit", "fact_taxonomy_runs", "fact_readings", "fact_gags", "fact_gag_examples", "fact_gag_descriptions",
       "prompt_recipe_versions", "prompt_recipe_promotions", "comparison_sets", "comparison_panels",
       "comparison_cells", "comparison_picks", "comparison_runs", "comparison_reservations",
+      "vendor_cost_entries", "vendor_cost_shares", "cost_ledger_changes",
     ],
   },
   {

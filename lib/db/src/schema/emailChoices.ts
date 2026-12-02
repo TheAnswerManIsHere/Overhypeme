@@ -87,7 +87,7 @@ export type EmailListChoice = typeof emailListChoicesTable.$inferSelect;
  * Fact of the Day's send record (launch Phase 12, increment 2): one row per New
  * York send day, written in the transaction that queues the day's emails. The
  * picker reads it to leave out facts sent in the previous 30 days; its primary
- * key makes a second batch for the same day fail whole. Migration 0193.
+ * key makes a second batch for the same day fail whole. Migration 0195.
  */
 export const factOfTheDaySendsTable = pgTable("fact_of_the_day_sends", {
   /** The America/New_York calendar day of the send, as YYYY-MM-DD. */

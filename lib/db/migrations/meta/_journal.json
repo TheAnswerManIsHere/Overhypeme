@@ -1357,7 +1357,21 @@
       "idx": 193,
       "version": "7",
       "when": 1792600000000,
-      "tag": "0193_fact_of_the_day_sends",
+      "tag": "0193_cost_ledger_entered_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1792700000000,
+      "tag": "0194_async_jobs_priority",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1792800000000,
+      "tag": "0195_fact_of_the_day_sends",
       "breakpoints": true
     }
   ]

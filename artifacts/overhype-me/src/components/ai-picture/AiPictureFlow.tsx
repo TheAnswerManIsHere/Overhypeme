@@ -24,11 +24,14 @@ import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
+import { StepHeading } from "./StepHeading";
+import { typicalWords } from "./show/pacing";
 import {
   fetchLookStyles,
   fetchMemberPicture,
   fetchMemberPictures,
   fetchPictureOptions,
+  fetchTypicalTime,
   isInFlight,
   OVERHYPE_VISIBILITY_COPY,
   pictureKeys,
@@ -305,6 +308,24 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const credits = active.data?.credits ?? options.data?.credits ?? 0;
   const canAfford = credits >= 1;
   const cost = options.data?.nextIsFree ? "your free Overhype" : "1 credit";
+  // Who the Overhype will show, in the style sample's caption.
+  const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
+
+  // ── "How it works" (plan PLAN_OVERHYPE_GUIDANCE.md): how long a new one in
+  // the chosen look usually takes, measured on the engine that look is drawn
+  // on. Read per look and never carried across a change of look: until this
+  // look's answer is in, and when it is null or fails, no time is said (Q7: 2).
+  const typical = useQuery({
+    queryKey: pictureKeys.typicalTime(lookStyleId),
+    queryFn: () => fetchTypicalTime(lookStyleId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const typicalMs = typical.isSuccess ? typical.data?.medianMs ?? null : null;
+  // The steps are numbered in the order they show: the interpretations step only shows when there is a choice.
+  const gagChoice = gags && gags.length > 1 ? gags : null;
+  const steps = ["who", ...(gagChoice ? ["gag"] : []), "style", "shape", "sharing", "make"] as const;
+  const step = (key: (typeof steps)[number]) => steps.indexOf(key) + 1;
 
   // Why Make it cannot be pressed yet, in words (#1315: no silent disabled form).
   const blocker = (() => {
@@ -438,8 +459,23 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
       {!picture && (
         <>
+          <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
+            <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
+            <ul className="list-disc space-y-1 pl-5 text-sm">
+              <li>Pick who's in it and a photo of them, and AI draws them acting out this fact.</li>
+              {options.data && (
+                <li data-testid="ai-picture-how-cost">
+                  It costs {cost}{typicalMs !== null && <span data-testid="ai-picture-how-time"> and usually takes {typicalWords(typicalMs)}</span>}.
+                </li>
+              )}
+              <li>You'll watch it being drawn, then it opens on its own page. It's also kept in Library → My Overhypes.</li>
+            </ul>
+          </section>
+
           <section className="space-y-3">
-            <h2 className="text-sm font-medium" id="ai-picture-who-label">Who are we Overhyping?</h2>
+            <StepHeading step={step("who")} id="ai-picture-who-label" line="Choose who we're drawing, then a clear photo of their face.">
+              Who are we Overhyping?
+            </StepHeading>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="ai-picture-who-label" data-testid="ai-picture-who">
               {(["me", "someone"] as const).map((w) => (
                 <button
@@ -551,19 +587,19 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           )}
           {options.isPending && <p className="text-sm text-muted-foreground">Loading this fact's Overhypes…</p>}
 
-          {gags && gags.length > 1 && (
-            <GagOptions gags={gags} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
+          {gagChoice && (
+            <GagOptions step={step("gag")} who={whoWords} gags={gagChoice} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
           )}
 
-          {looks.data && <StylePicker looks={looks.data} value={lookStyleId} onChange={setLookStyleId} />}
+          {looks.data && <StylePicker step={step("style")} who={whoWords} looks={looks.data} value={lookStyleId} onChange={setLookStyleId} />}
 
           <section className="space-y-2">
-            <h2 className="text-sm font-medium">Shape</h2>
+            <StepHeading step={step("shape")} line="The shape your Overhype is drawn in.">Shape</StepHeading>
             <AspectRatioToggle value={shape} onChange={setShape} />
-            <p className="text-xs text-muted-foreground">The shape your Overhype is drawn in.</p>
           </section>
 
           <section className="space-y-2">
+            <StepHeading step={step("sharing")} line="Choose who can see it, and whether it carries the Overhype.me watermark.">Sharing</StepHeading>
             <VisibilityToggle
               isPublic={isPublic}
               onChange={setIsPublic}
@@ -576,6 +612,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
 
           <section className="space-y-2">
+            <StepHeading step={step("make")} line="Check the cost, then tap Make it. Drawing starts straight away.">Make it</StepHeading>
             <p className="text-sm" data-testid="ai-picture-cost">
               {options.data ? (
                 <>Costs {cost}. {canAfford ? `${credits - 1} ${credits - 1 === 1 ? "credit" : "credits"} left after.` : ""}</>

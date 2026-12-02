@@ -1340,6 +1340,46 @@ describe("The drawing screen's show (plan PLAN_DRAWING_SHOW.md)", () => {
     assert.deepEqual((await attempt(attemptId)).memberPacing, expected, "a fallback never rewrites it");
   });
 
+  it("the Overhype page's typical time is the measured time of the engine that look routes to, drawn from a photo; none when unmeasured, unknown or signed out (plan PLAN_OVERHYPE_GUIDANCE.md)", async () => {
+    const { lookStylesTable } = await import("@workspace/db/schema");
+    const LOOK = `test-guidance-look-${RUN}`;
+    await db.insert(lookStylesTable).values({ id: LOOK, label: "Guidance look", promptSuffix: "Rendered as a watercolour.", promptSuffixReference: "Repainted as a watercolour.", isActive: true });
+    try {
+      const userId = await newMember(0);
+      const typical = async (look?: string) => {
+        clearPacingCache();
+        const res = await request(app(userId)).get(`/api/member-pictures/typical-time${look === undefined ? "" : `?look=${encodeURIComponent(look)}`}`);
+        assert.equal(res.status, 200);
+        return res.body.pacing;
+      };
+      // Fifty newest deliveries on each image-to-image engine, at different speeds, so the two figures differ.
+      await samples("gpt-image-2-6-edit", Array.from({ length: 50 }, () => 11_000), { hoursAgo: 0.01 });
+      await samples("nano-banana-2-1-edit", Array.from({ length: 50 }, () => 7_000), { hoursAgo: 0.01 });
+      clearPacingCache();
+      assert.deepEqual(await typical(), await currentEnginePacing("gpt-image-2-6-edit"), "no look: the photoreal photo engine");
+      assert.deepEqual(await typical("none"), await currentEnginePacing("gpt-image-2-6-edit"), "the catalogue's no-style row: the same");
+      clearPacingCache();
+      assert.deepEqual(await typical(LOOK), await currentEnginePacing("nano-banana-2-1-edit"), "a styled look: the styled photo engine");
+      assert.notDeepEqual(await typical(LOOK), await typical(), "each look reads its own engine's measurement");
+      assert.equal(await typical(`no-such-look-${RUN}`), null, "an unknown look: nothing is claimed");
+      await db.update(lookStylesTable).set({ isActive: false }).where(eq(lookStylesTable.id, LOOK));
+      assert.equal(await typical(LOOK), null, "an inactive look: nothing is claimed");
+      assert.equal((await request(buildTestApp({ kind: "unauthenticated" }, memberPicturesRouter)).get("/api/member-pictures/typical-time")).status, 401);
+
+      // The figure quoted before drawing is the one a picture made with the same choices stores: the two cannot drift apart.
+      await db.update(lookStylesTable).set({ isActive: true }).where(eq(lookStylesTable.id, LOOK));
+      const maker = await newMember(2);
+      const { factId } = await liveFact();
+      for (const look of [undefined, LOOK]) {
+        const quoted = await typical(look);
+        const { attemptId } = await requestMemberPicture(await command(maker, factId, { lookStyleId: look ?? null }));
+        assert.deepEqual((await attempt(attemptId)).memberPacing, quoted, `the ${look ?? "no-style"} picture stores the time the page quoted`);
+      }
+    } finally {
+      await db.delete(lookStylesTable).where(eq(lookStylesTable.id, LOOK));
+    }
+  });
+
   it("the state carries the server's time and the figure: a pet for a member's own pet and for a friend's pet", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
