@@ -115,7 +115,7 @@ as JPEG (launch Phase 7, increment 7, plan `PLAN_PHASE7_IMAGE_OFFERING.md`
 §7): its bytes must first decode as the type it claims (422 otherwise); a PNG
 is converted by `sharp`, its transparency coming out black as the browser's
 conversion does; a HEIC by the WebAssembly decoder `heic-convert` in a worker
-thread (`lib/heicToJpeg.ts`), because `sharp`'s prebuilt libvips has no HEVC
+thread (`artifacts/api-server/src/lib/heicToJpeg.ts`), because `sharp`'s prebuilt libvips has no HEVC
 decoder; and the resulting JPEG goes through the same JPEG check, size limit
 and moderation scans as an uploaded one. The browser still converts to JPEG
 first where it can, as an optimisation, and sends a PNG or HEIC it cannot
