@@ -125,6 +125,19 @@ test.describe("Admin · Safety · automated filing", () => {
     await expect.poll(() => posts).toContain("/api/admin/safety/cases/1/not-reportable");
   });
 
+  test("a reason too short to send says how much more it needs, instead of a silently dead button", async ({ page }) => {
+    await open(page);
+    const form = card(page, 1).locator("div.rounded-md.border", { has: page.getByRole("button", { name: "Mark not reportable" }) });
+    const button = form.getByRole("button", { name: "Mark not reportable" });
+    await expect(form.getByText("Write a reason of at least 10 characters to continue.")).toBeVisible();
+    await form.getByLabel("Why (a sentence)").fill("Testing");
+    await expect(button).toBeDisabled();
+    await expect(form.getByText("3 more characters to continue.")).toBeVisible();
+    await form.getByLabel("Why (a sentence)").fill("Testing only");
+    await expect(button).toBeEnabled();
+    await expect(form.getByText(/to continue\./)).toHaveCount(0);
+  });
+
   test("work under way shows a turning spinner; settled states do not", async ({ page }) => {
     await open(page);
     await expect(page.getByTestId("safety-case-2-spinner")).toBeVisible();
