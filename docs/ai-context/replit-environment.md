@@ -447,6 +447,68 @@ it (scoped: start the existing workflows, change nothing) to start them.
 then, not minutes later, and if either is still down, find out why before
 asking him to test.
 
+### It shuts itself down within minutes of idleness, so it misses webhooks
+
+**The dev app stops itself very aggressively** (David, 2026-12-02): unless
+someone is loading its pages every few minutes, it turns off. Anything
+that reaches it asynchronously, such as Stripe's webhooks, an external
+callback, or a provider's retry an hour later, is likely to find it
+off. At the moment of the miss the app records nothing: no `received`
+audit row and no log line, since the request never reached it. Stripe
+records a bodyless **`502`** for the delivery and retries on its own
+schedule.
+
+Measured on #1456: a test-mode refund made at 17:34:39 UTC got `502 ERR`
+with an empty body on all eight deliveries (four events, the first
+attempt and the retry 14 seconds later), and the app wrote no audit row.
+The purchase's deliveries earlier that day, made while David was on the
+page, got `200 OK`. With the app confirmed up (its `/api/healthz` answered
+`200` every minute from 17:58 UTC), Stripe's next automatic retry, about
+an hour after the refund, delivered all four (`pending_webhooks` went from
+`1` to `0`), and another refund made at 18:30 UTC was delivered first time.
+
+So:
+
+- **A bodyless `502` is consistent with the app being off, and is not by
+  itself the diagnosis.** The webhook route's own failures answer `400`
+  with a body (`artifacts/api-server/src/app.ts`), so a bodyless `502`
+  means nothing was listening. The app was asleep, restarting, or had
+  failed to start: start-up deliberately exits before binding its port
+  when the Stripe credentials are confirmed to belong to the wrong account
+  (`artifacts/api-server/src/index.ts`). The next check is the existing
+  one above (both workflows' state and `/api/healthz`, then the log) to
+  find which. Only a delivery that keeps failing while the app is up is a
+  product bug.
+- **A missed delivery is visible, and recoverable, afterwards.** The admin
+  Billing page's **Missed Stripe events** list shows events Stripe holds
+  that the app never processed, with a Replay button that runs the same
+  processing a delivery gets. That is the quick way to rescue a dev test
+  step, with no hour's wait and no publish. A replay proves the app's
+  handling of the event, not its delivery. The mechanism is
+  [`membership-entitlements.md`](membership-entitlements.md), *A missed
+  event is replayed, never marked*.
+- **Stripe's delivery record is in its dashboard only.** The endpoint's
+  *Event deliveries* panel (Workbench → Webhooks) shows each attempt's
+  status and response. It is not in Stripe's public API, so the Stripe
+  connector cannot read it; `pending_webhooks` on an event says only
+  whether a delivery is still outstanding.
+- **A ping from a Claude session is not proven to keep the app awake.**
+  On #1456 a once-a-minute ping ran across the retry, but someone was also
+  using the app at 18:30 UTC, so the run does not separate the two. A ping
+  run with nobody on the app is the clean measurement, not yet made.
+- **Testing webhook-dependent steps on the published deployment** is
+  David's stated view (2026-12-02: "This seems like something we should
+  be testing against the production environment which is much more
+  stable"); the default for UAT steps is not yet changed. It is steadier
+  because it wakes on a request where the dev app does not: Autoscale
+  scales to zero after 15 idle minutes and cold-starts on the next request
+  ([`replit-platform.md`](replit-platform.md), *Deployment types*), and
+  whether a Stripe delivery arriving while it is asleep is answered first
+  time is unmeasured. Reaching it means a publish, which is David's every
+  time (`claude-core.md`, *Connectors*, Replit); its test mode pays into
+  the Production Sandbox, not real money (`membership-entitlements.md`,
+  the per-environment Stripe accounts).
+
 ## The dev preview address is public, so its admin shortcut needs a key
 
 The workspace preview address (`*.replit.dev`) answers the open internet
