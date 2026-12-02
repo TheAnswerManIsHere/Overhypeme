@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
 import { factOfTheDaySendsTable, factsTable } from "@workspace/db/schema";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   buildFactOfTheDayEmail,
   factFor,
@@ -30,17 +30,20 @@ async function inRolledBackTx(fn: (tx: Parameters<Parameters<typeof db.transacti
   await assert.rejects(db.transaction(async (tx) => { await fn(tx); throw new Rollback(); }), Rollback);
 }
 
-/** Three active facts, scored far above anything else, and every other fact made inactive inside the transaction. */
+/**
+ * Three active facts of this test's own. The picker is asked to choose among
+ * them only, so no other fact in the shared test database is read or locked:
+ * a test file runs beside others, and locking every live fact here once held
+ * another file up until the suite timed out.
+ */
 async function threeFacts(tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) {
   const rows = await tx.insert(factsTable).values([
-    { text: `${P} A {NAME} wins.`, isActive: true, score: 1_000_000_003 },
-    { text: `${P} B {NAME} wins.`, isActive: true, score: 1_000_000_002 },
-    { text: `${P} C {NAME} wins.`, isActive: true, score: 1_000_000_001 },
+    { text: `${P} A {NAME} wins.`, isActive: true, score: 3 },
+    { text: `${P} B {NAME} wins.`, isActive: true, score: 2 },
+    { text: `${P} C {NAME} wins.`, isActive: true, score: 1 },
   ]).returning({ id: factsTable.id });
   const [a, b, c] = rows.map((r) => r.id) as [number, number, number];
-  await tx.execute(sql`UPDATE facts SET is_active = false WHERE is_active AND id NOT IN (${a}, ${b}, ${c})`);
-  await tx.execute(sql`DELETE FROM fact_of_the_day_sends`);
-  return { a, b, c };
+  return { a, b, c, among: [a, b, c] };
 }
 
 async function sent(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], factId: number, day: string) {
@@ -52,67 +55,67 @@ describe("the day's fact: no repeat within 30 days", () => {
 
   it("with nothing sent, the best-scored active fact", async () => {
     await inRolledBackTx(async (tx) => {
-      const { a } = await threeFacts(tx);
-      assert.equal((await pickFact(tx, DAY))?.id, a);
+      const f = await threeFacts(tx); const { a } = f;
+      assert.equal((await pickFact(tx, DAY, { among: f.among }))?.id, a);
     });
   });
 
   it("a fact sent yesterday is left out; the next best goes", async () => {
     await inRolledBackTx(async (tx) => {
-      const { a, b } = await threeFacts(tx);
+      const f = await threeFacts(tx); const { a, b } = f;
       await sent(tx, a, "2027-06-29");
-      assert.equal((await pickFact(tx, DAY))?.id, b);
+      assert.equal((await pickFact(tx, DAY, { among: f.among }))?.id, b);
     });
   });
 
   it(`a fact sent ${NO_REPEAT_DAYS - 1} days ago is still left out; one sent ${NO_REPEAT_DAYS} days ago is eligible again`, async () => {
     await inRolledBackTx(async (tx) => {
-      const { a, b } = await threeFacts(tx);
+      const f = await threeFacts(tx); const { a, b } = f;
       await sent(tx, a, "2027-06-01"); // 29 days before
-      assert.equal((await pickFact(tx, DAY))?.id, b);
+      assert.equal((await pickFact(tx, DAY, { among: f.among }))?.id, b);
     });
     await inRolledBackTx(async (tx) => {
-      const { a } = await threeFacts(tx);
+      const f = await threeFacts(tx); const { a } = f;
       await sent(tx, a, "2027-05-31"); // 30 days before
-      assert.equal((await pickFact(tx, DAY))?.id, a);
+      assert.equal((await pickFact(tx, DAY, { among: f.among }))?.id, a);
     });
   });
 
   it("an older send of a fact does not hide a recent one: the latest send decides", async () => {
     await inRolledBackTx(async (tx) => {
-      const { a, b } = await threeFacts(tx);
+      const f = await threeFacts(tx); const { a, b } = f;
       await sent(tx, a, "2027-01-01");
       await sent(tx, a, "2027-06-20");
-      assert.equal((await pickFact(tx, DAY))?.id, b);
+      assert.equal((await pickFact(tx, DAY, { among: f.among }))?.id, b);
     });
   });
 
   it("when every active fact was sent in the window, the least recently sent goes again (Q7: 1)", async () => {
     await inRolledBackTx(async (tx) => {
-      const { a, b, c } = await threeFacts(tx);
+      const f = await threeFacts(tx); const { a, b, c } = f;
       await sent(tx, a, "2027-06-29");
       await sent(tx, b, "2027-06-10");
       await sent(tx, c, "2027-06-20");
-      assert.equal((await pickFact(tx, DAY))?.id, b);
+      assert.equal((await pickFact(tx, DAY, { among: f.among }))?.id, b);
     });
   });
 
   it("an inactive fact is never picked, and no active fact at all is null", async () => {
     await inRolledBackTx(async (tx) => {
-      const { a, b, c } = await threeFacts(tx);
+      const f = await threeFacts(tx); const { a, b, c } = f;
       await tx.execute(sql`UPDATE facts SET is_active = false WHERE id IN (${a}, ${b})`);
-      assert.equal((await pickFact(tx, DAY))?.id, c);
+      assert.equal((await pickFact(tx, DAY, { among: f.among }))?.id, c);
       await tx.execute(sql`UPDATE facts SET is_active = false WHERE id = ${c}`);
-      assert.equal(await pickFact(tx, DAY), null);
+      assert.equal(await pickFact(tx, DAY, { among: f.among }), null);
     });
   });
 
   it("deleting a sent fact keeps the day recorded as sent", async () => {
     await inRolledBackTx(async (tx) => {
-      const { a } = await threeFacts(tx);
+      const f = await threeFacts(tx); const { a } = f;
       await sent(tx, a, DAY);
       await tx.delete(factsTable).where(inArray(factsTable.id, [a]));
-      const rows = await tx.select().from(factOfTheDaySendsTable);
+      const rows = await tx.select().from(factOfTheDaySendsTable).where(eq(factOfTheDaySendsTable.sendDay, DAY));
       assert.equal(rows.length, 1);
       assert.equal(rows[0]!.factId, null);
     });

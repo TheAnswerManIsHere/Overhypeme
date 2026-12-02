@@ -108,7 +108,13 @@ export const NO_REPEAT_DAYS = 30;
  * Read in the batch's transaction, under its lock, so two days' picks never
  * race. Null only when there is no active fact at all.
  */
-export async function pickFact(tx: Tx, sendDay: string): Promise<Fact | null> {
+export async function pickFact(
+  tx: Tx,
+  sendDay: string,
+  /** Tests only: pick among these facts, so a test never has to touch every other fact in a shared database. */
+  opts: { among?: readonly number[] } = {},
+): Promise<Fact | null> {
+  const among = opts.among ? sql`AND f.id = ANY(${`{${opts.among.map(Number).join(",")}}`}::int[])` : sql``;
   const result = await tx.execute(sql`
     SELECT f.id, f.text
       FROM facts f
@@ -118,7 +124,7 @@ export async function pickFact(tx: Tx, sendDay: string): Promise<Fact | null> {
          WHERE fact_id IS NOT NULL
          GROUP BY fact_id
       ) s ON s.fact_id = f.id
-     WHERE f.is_active
+     WHERE f.is_active ${among}
      -- One key: a fact last sent before the window (or never) sorts at the
      -- window's edge, so all of them tie and go best score first; a fact sent
      -- inside it sorts at its last send, after all of those and least recent
