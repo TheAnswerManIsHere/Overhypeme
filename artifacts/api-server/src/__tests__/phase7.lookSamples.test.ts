@@ -8,7 +8,8 @@
  */
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import sharp from "sharp";
 import request from "supertest";
 import { db } from "@workspace/db";
 import {
@@ -17,6 +18,7 @@ import {
   comparisonPanelsTable,
   comparisonSetsTable,
   factsTable,
+  imageProvenanceTable,
   lookStylesTable,
   usersTable,
 } from "@workspace/db/schema";
@@ -26,6 +28,7 @@ import { buildTestApp } from "./helpers/buildTestApp.js";
 import { VALID_ENRICHMENT } from "./helpers/validEnrichment.js";
 import { blindToken } from "../lib/comparison/blindToken.js";
 import { __setLookSampleStorageForTest } from "../lib/lookSamples.js";
+import { finishImage, SYSTEM_ACTOR } from "../lib/provenance/records.js";
 
 const P = `t-ls-${randomUUID().slice(0, 6)}`;
 const LOOK = `${P}-anime`;
@@ -34,11 +37,13 @@ let adminId = "";
 let memberId = "";
 let factId = 0;
 
-const written: Array<{ subPath: string; bytes: Buffer; contentType: string }> = [];
+const written: Array<{ subPath: string; buffer: Buffer; contentType: string; aclPolicy?: unknown }> = [];
+let PNG: Buffer = Buffer.alloc(0);
 before(async () => {
+  PNG = await sharp({ create: { width: 6, height: 4, channels: 3, background: { r: 200, g: 40, b: 40 } } }).png().toBuffer();
   __setLookSampleStorageForTest({
-    async read(objectPath) { return { bytes: Buffer.from(`bytes of ${objectPath}`), contentType: "image/png" }; },
-    async writePublic(subPath, bytes, contentType) { written.push({ subPath, bytes, contentType }); return `/objects/${subPath}`; },
+    async read() { return PNG; },
+    store: { async uploadObjectBuffer(args) { written.push(args); return `/objects/${args.subPath}`; } },
   });
   adminId = `${P}-admin`;
   memberId = `${P}-member`;
@@ -58,6 +63,7 @@ after(async () => {
   __setLookSampleStorageForTest(null);
   await db.delete(comparisonSetsTable).where(eq(comparisonSetsTable.label, P));
   await db.delete(adminActionsTable).where(eq(adminActionsTable.factId, factId));
+  await db.delete(imageProvenanceTable).where(eq(imageProvenanceTable.factId, factId));
   await db.delete(factsTable).where(eq(factsTable.id, factId));
   await db.delete(lookStylesTable).where(inArray(lookStylesTable.id, [LOOK, OTHER_LOOK]));
   await db.delete(usersTable).where(inArray(usersTable.id, [adminId, memberId]));
@@ -92,15 +98,25 @@ const path = (panelId: number) => `/api/admin/comparison/panels/${panelId}/look-
 const previewOf = async (id: string) => (await db.select({ p: lookStylesTable.previewImagePath }).from(lookStylesTable).where(eq(lookStylesTable.id, id)))[0]?.p ?? null;
 
 describe("a look's sample comes from an evaluation picture drawn in that look on the styled engine", () => {
-  it("sets the look's sample to a new public copy of the picture, and records who did it", async () => {
+  it("sets the look's sample to a new public copy of the picture, with its own provenance record, and records who did it", async () => {
     const { panelId, tokens } = await styledPanel(LOOK, [{ engineId: "nano-banana-2-1-edit", rendered: true }, { engineId: "gpt-image-2-6-edit", rendered: true }]);
+    const [cell] = await db.select().from(comparisonCellsTable).where(and(eq(comparisonCellsTable.panelId, panelId), eq(comparisonCellsTable.engineId, "nano-banana-2-1-edit")));
+    const source = await finishImage({ bytes: PNG, kind: "comparison_cell", actor: SYSTEM_ACTOR, stamp: false, comparisonCellId: cell!.id, objectPath: cell!.imageObjectPath, factId });
     const res = await request(admin()).post(path(panelId)).send({ token: tokens["nano-banana-2-1-edit"] });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.lookStyleId, LOOK);
     assert.match(res.body.previewImagePath, new RegExp(`^/objects/look-samples/${LOOK}-[0-9a-f-]{36}\\.png$`));
     assert.equal(await previewOf(LOOK), res.body.previewImagePath);
     assert.equal(written.length, 1);
-    assert.equal(written[0]!.bytes.toString(), `bytes of /objects/comparison/panel-${panelId}/nano-banana-2-1-edit.png`, "the chosen picture's own bytes are copied");
+    assert.deepEqual(written[0]!.aclPolicy, { owner: "system", visibility: "public" }, "the sample is public");
+    const meta = await sharp(written[0]!.buffer).metadata();
+    assert.deepEqual([meta.format, meta.width, meta.height], ["png", 6, 4], "the chosen picture is what is stored");
+    const [record] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, res.body.previewImagePath));
+    assert.ok(record, "the public copy has its own provenance record");
+    assert.equal(record.sha256, createHash("sha256").update(written[0]!.buffer).digest("hex"), "the record is of exactly the stored bytes");
+    assert.equal(record.sourceProvenanceId, source.provenanceId, "it names the evaluation picture it copies");
+    assert.equal(record.actorUserId, adminId);
+    assert.equal(record.engineId, "nano-banana-2-1-edit");
     const [action] = await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.factId, factId), eq(adminActionsTable.action, "look_sample_set")));
     assert.equal(action?.actorId, adminId);
     assert.equal((action?.detail as Record<string, unknown>)["lookStyleId"], LOOK);

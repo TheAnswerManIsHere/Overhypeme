@@ -235,7 +235,10 @@ beside the eval run rather than inside it (plan
   (`IMAGE_ENGINE_IDS.styled`), so a sample always shows what a member choosing
   that look gets. The picture is copied to a new public object
   (`look-samples/<look>-<uuid>`; the evaluation's own pictures stay
-  admin-only and blind) and recorded as the admin action `look_sample_set`.
+  admin-only and blind) through the provenance finishing step
+  (`finishAndStore`: a `comparison_cell` record with its own stamped id,
+  naming the evaluation picture's record as its source and `look_sample` in
+  its snapshot), and recorded as the admin action `look_sample_set`.
   There is no new paid path: the drawing is the evaluation's.
 - **The second judging edition** (the prompt tuner, part 1; plan
   `docs/plans/PLAN_PROMPT_TUNER.md`, *Proposed Design* B and C; migration

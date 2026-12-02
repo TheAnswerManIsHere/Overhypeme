@@ -10,28 +10,29 @@
  * so a sample can never advertise another look or another engine.
  *
  * The picture is copied to a new public object (the evaluation's own images
- * stay admin-only and blind), and the look's `preview_image_path` is pointed
- * at the copy. Replacing a sample writes a new object; the old one is left in
+ * stay admin-only and blind) through the provenance finishing step, and the
+ * look's `preview_image_path` is pointed at the copy. Replacing a sample writes a new object; the old one is left in
  * place, since storage objects are write-once and a cached picker may still
  * show it.
  */
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { db, lookStylesTable, comparisonCellsTable, comparisonPanelsTable } from "@workspace/db";
+import { and, desc, eq } from "drizzle-orm";
+import { db, lookStylesTable, comparisonCellsTable, comparisonPanelsTable, imageProvenanceTable } from "@workspace/db";
 import type { GenerationMode } from "@workspace/api-zod";
 import { blindToken } from "./comparison/blindToken";
 import { IMAGE_ENGINE_IDS } from "./imageEngineRouting";
 import { recordAdminActions } from "./adminActions";
 import { ObjectStorageService } from "./objectStorage";
+import { actorForUser, finishAndStore, type ImageStore } from "./provenance/records";
 
 /** A request the admin can correct; its message is shown to them as is. */
 export class LookSampleRefused extends Error {}
 
 export interface LookSampleStorage {
-  /** The stored picture's bytes and type. */
-  read(objectPath: string): Promise<{ bytes: Buffer; contentType: string }>;
-  /** Store bytes as a new public object; returns its `/objects/…` path. */
-  writePublic(subPath: string, bytes: Buffer, contentType: string): Promise<string>;
+  /** The stored picture's bytes. */
+  read(objectPath: string): Promise<Buffer>;
+  /** Where the finished copy is stored (`ObjectStorageService`, or a test fake). */
+  store: ImageStore;
 }
 
 const live = new ObjectStorageService();
@@ -39,23 +40,16 @@ const liveStorage: LookSampleStorage = {
   async read(objectPath) {
     const response = await live.downloadObject(await live.getObjectEntityFile(objectPath), 0);
     if (!response.ok) throw new Error(`stored picture unreadable (${response.status})`);
-    return {
-      bytes: Buffer.from(await response.arrayBuffer()),
-      contentType: response.headers.get("content-type") ?? "image/jpeg",
-    };
+    return Buffer.from(await response.arrayBuffer());
   },
-  writePublic(subPath, bytes, contentType) {
-    return live.uploadObjectBuffer({ subPath, buffer: bytes, contentType, aclPolicy: { owner: "system", visibility: "public" } });
-  },
+  store: live,
 };
 
 let storage: LookSampleStorage = liveStorage;
-/** Test seam: read and write samples through a fake store. */
+/** Test seam: read and store samples through a fake store. */
 export function __setLookSampleStorageForTest(impl: LookSampleStorage | null): void {
   storage = impl ?? liveStorage;
 }
-
-const EXTENSION: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /**
  * Make the picture behind `token` on evaluation panel `panelId` the sample of
@@ -84,9 +78,27 @@ export async function setLookSample(args: {
     throw new LookSampleRefused("That picture was not drawn on the engine members' styled pictures use (Nano Banana 2.1), so it would not show what they get.");
   }
 
-  const { bytes, contentType } = await storage.read(cell.imageObjectPath);
-  const ext = EXTENSION[contentType] ?? "jpg";
-  const previewImagePath = await storage.writePublic(`look-samples/${lookStyleId}-${randomUUID()}.${ext}`, bytes, contentType);
+  // The public copy passes the one finishing step, like every picture that
+  // leaves Overhype.me (plan: "the provenance mark on every image"): its own
+  // stamped id and committed record, naming the evaluation picture it copies.
+  const [source] = await db.select({ id: imageProvenanceTable.id }).from(imageProvenanceTable)
+    .where(and(eq(imageProvenanceTable.comparisonCellId, cell.id), eq(imageProvenanceTable.objectPath, cell.imageObjectPath)))
+    .orderBy(desc(imageProvenanceTable.createdAt)).limit(1);
+  const finished = await finishAndStore({
+    bytes: await storage.read(cell.imageObjectPath),
+    kind: "comparison_cell",
+    actor: await actorForUser(adminUserId, "admin"),
+    stamp: true,
+    sourceProvenanceId: source?.id ?? null,
+    comparisonCellId: cell.id,
+    factId: panel.factId,
+    engineId: cell.engineId,
+    snapshot: { purpose: "look_sample", lookStyleId, panelId },
+    store: storage.store,
+    subPathFor: (ext) => `look-samples/${lookStyleId}-${randomUUID()}.${ext}`,
+    aclPolicy: { owner: "system", visibility: "public" },
+  });
+  const previewImagePath = finished.objectPath;
 
   await db.transaction(async (tx) => {
     const updated = await tx.update(lookStylesTable)
@@ -98,7 +110,7 @@ export async function setLookSample(args: {
       target: { factId: panel.factId },
       actorId: adminUserId,
       action: "look_sample_set",
-      detail: { lookStyleId, panelId, cellId: cell.id, engineId: cell.engineId, previewImagePath },
+      detail: { lookStyleId, panelId, cellId: cell.id, engineId: cell.engineId, previewImagePath, provenanceId: finished.provenanceId },
     }], tx);
   });
   return { lookStyleId, previewImagePath };
