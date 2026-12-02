@@ -34,6 +34,7 @@ import {
 import { __setWebhookSyncForTest } from "../lib/webhookHandlers.js";
 import type { StripeSyncApi } from "../lib/stripeApi.js";
 import { __setSettlementWriteForTest, settleAtBound } from "../lib/comparison/runs.js";
+import { __resetCostEpisodesForTests } from "../lib/costLedger/record.js";
 import { createApp } from "../app.js";
 
 type Captured = { message: string; tags: Record<string, unknown>; extra: Record<string, unknown> };
@@ -182,10 +183,15 @@ describe("operational alert sources", () => {
   describe("unrecorded_spend", () => {
     after(() => __setSettlementWriteForTest(null));
 
-    it("a settlement write that fails after the paid call is reported and still thrown", async () => {
+    it("a settlement write that fails after the paid call is thrown; only a run of failures rings (David, 2026-12-02)", async () => {
+      __resetCostEpisodesForTests();
       __setSettlementWriteForTest(async () => { throw new Error("could not write"); });
       await assert.rejects(settleAtBound(4242), /could not write/);
-      assert.deepEqual(of("unrecorded_spend").map((r) => r.extra), [{ what: "comparison_settlement", reservationId: 4242 }]);
+      assert.deepEqual(of("unrecorded_spend"), [], "one failure does not ring");
+      await assert.rejects(settleAtBound(4243), /could not write/);
+      await assert.rejects(settleAtBound(4244), /could not write/);
+      assert.equal(of("unrecorded_spend").length, 1, "three in a row ring once");
+      assert.equal(of("unrecorded_spend")[0]!.extra?.writer, "comparison");
     });
 
     it("a report that fails leaves the original error as the one thrown", async () => {

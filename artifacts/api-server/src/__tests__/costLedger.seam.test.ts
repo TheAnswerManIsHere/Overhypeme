@@ -151,6 +151,26 @@ describe("the persistent-failure alert (David, 2026-12-02)", () => {
     assert.equal(noteWriteResult("seam", "fal", false, t0 + 11 * hour), false, "once per episode");
   });
 
+  it("a recovered stream's next run of failures rings again (PR #1436 round 1)", () => {
+    const t0 = Date.UTC(2026, 11, 2);
+    const min = 60_000;
+    const seq = (ok: boolean[], start: number, step: number) => ok.map((o, i) => noteWriteResult("seam", "fal", o, start + i * step)).filter(Boolean).length;
+    assert.equal(seq([false, false, false], t0, min), 1);
+    assert.equal(seq([true], t0 + 4 * min, min), 0, "one success ends the run");
+    assert.equal(seq([false, false, false], t0 + 5 * min, min), 1, "the next run rings, in the same half hour");
+    assert.equal(seq([false, false, false], t0 + 3 * 3_600_000, 3_600_000), 0, "a continuing run rings once");
+    assert.equal(seq([true], t0 + 10 * 3_600_000, min), 0);
+    assert.equal(seq([false, false, false], t0 + 20 * 3_600_000, 3_600_000), 1, "and hours apart");
+  });
+
+  it("does not ring on every lone failure between successes once it has rung", () => {
+    const t0 = Date.UTC(2026, 11, 3);
+    const min = 60_000;
+    const pattern = [false, false, false, false, false, false, true, false, true, false, true, false];
+    const rings = pattern.map((ok, i) => noteWriteResult("seam", "openai", ok, t0 + i * min)).filter(Boolean).length;
+    assert.equal(rings, 1);
+  });
+
   it("is per stream: a healthy provider does not hide a failing one", () => {
     const t0 = Date.UTC(2026, 11, 2);
     for (let i = 0; i < 20; i++) noteWriteResult("seam", "openai", true, t0 + i);

@@ -50,7 +50,7 @@ import {
 } from "@workspace/api-zod";
 import { RESUMES_FROM_CHECKPOINTS, enqueueJob, registerJobHandler, terminalFailure, type HandlerResult } from "../asyncJobs";
 import { JobOwnershipLostError, assertJobOwnership, fencedTransaction } from "../jobFence";
-import { reportOperationalAlert } from "../operationalAlerts";
+import { noteWriteResult } from "../costLedger/record";
 import { defaultScenarioRenderControls, syntheticAnalysisForReference } from "../reviewRenderScenarios";
 import { ReferenceAssetUnavailableError, resolveDefaultReferenceUrl } from "../defaultReferenceResolver";
 import { resolveRenderReviewInput } from "../imagePrompt/resolveRenderReviewInput";
@@ -233,11 +233,12 @@ export async function settleAtBound(reservationId: number): Promise<void> {
     // exactly as before. A run that lost its claim is not reported: the write
     // was refused because another run holds the job, not because the ledger
     // failed, and the job's own outcome is that other run's.
-    if (!(err instanceof JobOwnershipLostError)) {
-      reportOperationalAlert("unrecorded_spend", { what: "comparison_settlement", reservationId });
-    }
+    // It rings only when settlement keeps failing (David, 2026-12-02), by the
+    // cost record's episode rule, as its own stream.
+    if (!(err instanceof JobOwnershipLostError)) noteWriteResult("comparison", "fal", false);
     throw err;
   }
+  noteWriteResult("comparison", "fal", true);
 }
 
 /** A run ends when none of its items is still in flight. */

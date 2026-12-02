@@ -33,7 +33,8 @@ import {
 import { and, eq, gte, like, lt, sql } from "drizzle-orm";
 
 import { blankRequestIdsForAccount, writeSubmission } from "../lib/costLedger/record.js";
-import { dayCoverage, finalizeExpiredDays, recomputeOpenDays, repairRenderReceipts } from "../lib/costLedger/upkeep.js";
+import { dayCoverage, finalizeDay, finalizeExpiredDays, recomputeOpenDays, repairRenderReceipts } from "../lib/costLedger/upkeep.js";
+import { recoverLostReceipt } from "../lib/renderRequestRecovery.js";
 
 const Y2001 = (d: number) => `2001-01-${String(d).padStart(2, "0")}`;
 const created: { users: string[]; requests: number[]; starts: number[] } = { users: [], requests: [], starts: [] };
@@ -98,6 +99,21 @@ describe("daily totals", () => {
     // A recompute afterwards cannot replace a final day's totals.
     await recomputeOpenDays();
     assert.equal((await totalsFor(endpoint))[0]!.submissions, 2);
+  });
+});
+
+describe("a day made final by another run (PR #1436 round 1)", () => {
+  it("is left exactly as it was when a run that selected it earlier reaches it", async () => {
+    const endpoint = `tcl-${randomUUID()}`;
+    await detail(Y2001(6), endpoint, 0.4);
+    assert.equal(await finalizeDay(Y2001(6), new Date("2026-12-02T00:00:00Z")), true);
+    const [dayBefore] = await db.select().from(aiCostDaysTable).where(eq(aiCostDaysTable.day, Y2001(6)));
+    const totalsBefore = await totalsFor(endpoint);
+    // The second, overlapping run: it selected the day before the first finished.
+    assert.equal(await finalizeDay(Y2001(6), new Date("2026-12-03T00:00:00Z")), false);
+    assert.deepEqual(await totalsFor(endpoint), totalsBefore, "totals kept, not rebuilt from the removed detail");
+    const [dayAfter] = await db.select().from(aiCostDaysTable).where(eq(aiCostDaysTable.day, Y2001(6)));
+    assert.deepEqual(dayAfter, dayBefore, "finalized_at and coverage frozen");
   });
 });
 
@@ -196,6 +212,37 @@ describe("an account's purge", () => {
     assert.equal(joinable.rows.length, 0);
     await recomputeOpenDays();
     assert.deepEqual(await totalsFor(req!.endpointId), before);
+  });
+
+  it("a cost written before the receipt was saved publishes the receipt with it, so the purge still finds it (PR #1436 round 1)", async () => {
+    const userId = await makeUser();
+    const vendorId = `tcl-req-${randomUUID()}`;
+    // The render's own receipt write has not happened yet.
+    const id = await makeRequest(userId, { vendorStatus: null });
+    const [req] = await db.select().from(imageGenerationRequestsTable).where(eq(imageGenerationRequestsTable.id, id));
+    await writeSubmission({ provider: "fal", endpoint: req!.endpointId, outcome: "answered", usd: 0.05, basis: "estimate", providerRequestId: vendorId }, { ...ctx, generationRequestId: id });
+    const [after] = await db.select({ v: imageGenerationRequestsTable.vendorRequestId }).from(imageGenerationRequestsTable).where(eq(imageGenerationRequestsTable.id, id));
+    assert.equal(after!.v, vendorId, "the receipt is on the request row with the cost");
+    await db.transaction(async (tx) => {
+      await blankRequestIdsForAccount(tx, userId);
+      await tx.delete(usersTable).where(eq(usersTable.id, userId));
+    });
+    const joinable = await db.execute(sql`
+      SELECT 1 FROM ai_cost_records c JOIN image_generation_requests g ON g.vendor_request_id = c.provider_request_id
+      WHERE g.actor_user_id = ${userId}
+    `);
+    assert.equal(joinable.rows.length, 0);
+  });
+
+  it("a lost receipt the cost write published is found, not drawn again", async () => {
+    const vendorId = `tcl-req-${randomUUID()}`;
+    const id = await makeRequest(null, { vendorStatus: null });
+    const [stale] = await db.select().from(imageGenerationRequestsTable).where(eq(imageGenerationRequestsTable.id, id));
+    await writeSubmission({ provider: "fal", endpoint: stale!.endpointId, outcome: "answered", usd: 0.05, basis: "estimate", providerRequestId: vendorId }, { ...ctx, generationRequestId: id });
+    // The recovering run holds the row as it read it, before the cost write.
+    assert.equal(await recoverLostReceipt(stale!), vendorId);
+    const [row] = await db.select({ s: imageGenerationRequestsTable.vendorStatus }).from(imageGenerationRequestsTable).where(eq(imageGenerationRequestsTable.id, id));
+    assert.notEqual(row!.s, "LOST");
   });
 
   it("a write that arrives after the account is gone stores no request id", async () => {

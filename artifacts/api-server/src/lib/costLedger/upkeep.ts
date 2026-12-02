@@ -105,7 +105,18 @@ export async function recomputeOpenDays(now = new Date()): Promise<number> {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function recomputeDays(tx: Tx, days: string[]): Promise<void> {
+/**
+ * Rebuild the totals of `days` from their detail. Under the upkeep lock, and a
+ * final day is never touched: its detail may already be gone, so rebuilding
+ * it would replace its totals with nothing (PR #1436 round 1, 4764930893).
+ */
+async function recomputeDays(tx: Tx, requested: string[]): Promise<void> {
+  if (requested.length === 0) return;
+  const asked = sql`ARRAY[${sql.join(requested.map((d) => sql`${d}`), sql`, `)}]::date[]`;
+  const final = new Set(((await tx.execute(sql`
+    SELECT day::text AS day FROM ai_cost_days WHERE day = ANY(${asked}) AND finalized_at IS NOT NULL
+  `)).rows as Array<{ day: string }>).map((r) => r.day));
+  const days = requested.filter((d) => !final.has(d));
   if (days.length === 0) return;
   const list = sql`ARRAY[${sql.join(days.map((d) => sql`${d}`), sql`, `)}]::date[]`;
   await tx.execute(sql`DELETE FROM ai_cost_daily_totals WHERE day = ANY(${list})`);
@@ -122,6 +133,25 @@ async function recomputeDays(tx: Tx, days: string[]): Promise<void> {
 }
 
 /**
+ * Make one day final: recompute it, freeze its coverage, remove its detail, in
+ * one transaction under the upkeep lock. False, changing nothing, when the
+ * day is already final: a day is selected before the lock is taken, and
+ * another run may have finished it since (PR #1436 round 1, 4764930893).
+ */
+export async function finalizeDay(day: string, now = new Date()): Promise<boolean> {
+  const coverage = await dayCoverage(day);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.costLedgerUpkeep})`);
+    const [already] = await tx.select({ f: aiCostDaysTable.finalizedAt }).from(aiCostDaysTable).where(eq(aiCostDaysTable.day, day)).limit(1);
+    if (already?.f) return false;
+    await recomputeDays(tx, [day]);
+    await tx.update(aiCostDaysTable).set({ finalizedAt: now, coverage }).where(eq(aiCostDaysTable.day, day));
+    await tx.execute(sql`DELETE FROM ai_cost_records WHERE day = ${day}::date`);
+    return true;
+  });
+}
+
+/**
  * Make final every day older than the detail's retention: recompute it once
  * more, freeze its coverage, then remove its detail, all in one transaction.
  * Returns the days finalized.
@@ -135,16 +165,7 @@ export async function finalizeExpiredDays(now = new Date()): Promise<number> {
     ORDER BY 1
   `)).rows as Array<{ day: string }>;
   let done = 0;
-  for (const { day } of days) {
-    const coverage = await dayCoverage(day);
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.costLedgerUpkeep})`);
-      await recomputeDays(tx, [day]);
-      await tx.update(aiCostDaysTable).set({ finalizedAt: now, coverage }).where(eq(aiCostDaysTable.day, day));
-      await tx.execute(sql`DELETE FROM ai_cost_records WHERE day = ${day}::date`);
-    });
-    done++;
-  }
+  for (const { day } of days) if (await finalizeDay(day, now)) done++;
   // The evidence of finalized days is no longer needed.
   await db.delete(costRecordingObservationsTable).where(lt(costRecordingObservationsTable.slot, new Date(`${cutoff}T00:00:00.000Z`)));
   return done;

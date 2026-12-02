@@ -229,6 +229,16 @@ async function submitAndCollect(req: DrawRequest): Promise<DrawOutcome> {
  * unambiguously. Returns the vendor id it associated, or null (row now LOST).
  */
 export async function recoverLostReceipt(row: ImageGenerationRequest): Promise<string | null> {
+  // The AI cost record publishes fal's id on this row with the cost of the
+  // submission (launch Phase 11), so a receipt the submitting run never saved
+  // may be here now: read it before searching.
+  const [current] = await db.select({ vendorRequestId: imageGenerationRequestsTable.vendorRequestId })
+    .from(imageGenerationRequestsTable).where(eq(imageGenerationRequestsTable.id, row.id)).limit(1);
+  if (current?.vendorRequestId) {
+    logger.info({ generationRequestId: row.id, vendorRequestId: current.vendorRequestId }, "[renderRecovery] the receipt was saved with the request's cost; collecting it");
+    return current.vendorRequestId;
+  }
+
   const ageMs = now() - row.createdAt.getTime();
   if (ageMs < LOST_RECEIPT_HORIZON_MS) {
     logger.info({ generationRequestId: row.id, waitMs: LOST_RECEIPT_HORIZON_MS - ageMs }, "[renderRecovery] receipt lost; waiting until the request could have finished before searching fal's history");
@@ -271,7 +281,8 @@ export async function recoverLostReceipt(row: ImageGenerationRequest): Promise<s
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`fal-request:${candidate}`}))`);
     const [held] = await tx.select({ id: imageGenerationRequestsTable.id }).from(imageGenerationRequestsTable)
       .where(eq(imageGenerationRequestsTable.vendorRequestId, candidate)).limit(1);
-    if (held) return false;
+    // Held by this very row: published with its cost meanwhile. Found.
+    if (held) return held.id === row.id;
     const updated = await tx.update(imageGenerationRequestsTable)
       .set({ vendorRequestId: candidate, vendorStatusAt: new Date() })
       .where(and(eq(imageGenerationRequestsTable.id, row.id), isNull(imageGenerationRequestsTable.vendorRequestId)))
