@@ -330,6 +330,50 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
   expect(previews, "no server-drawn preview").toEqual([]);
 });
 
+// ── Fact of the Day's two buttons (launch Phase 12, increment 2) ────────────
+// "Send this to a friend" lands on the fact's page with ?share=1, and
+// "Make it about someone" on its Overhype page with ?who=someone; each must
+// work signed out and signed in (plan *Fact of the Day*). The email's campaign
+// tags ride along and must survive.
+const TAGS = "utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day";
+
+for (const signedIn of [false, true]) {
+  const who = signedIn ? "a member" : "a signed-out visitor";
+
+  test(`Fact of the Day's "Send this to a friend" opens the share dialog for ${who}, once, and keeps the campaign tags`, async ({ page }) => {
+    if (signedIn) await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    else await seedIdentity(page);
+    await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+    await page.goto(`/facts/${FACT_ID}?share=1&${TAGS}`);
+    await expect(page.getByRole("dialog").getByText("Who are you sharing with?")).toBeVisible();
+    // The flag leaves the address bar (a reload does not reopen it); the tags stay.
+    await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}\\?${TAGS}$`));
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("Who are you sharing with?")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("fact-overhype-me")).toBeVisible();
+    await expect(page.getByText("Who are you sharing with?")).toHaveCount(0);
+  });
+
+  test(`Fact of the Day's "Make it about someone" opens the Overhype page on Someone Else for ${who}`, async ({ page }) => {
+    if (signedIn) await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    else await seedIdentity(page);
+    await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+    await stubOverhypes(page);
+    await page.goto(`/facts/${FACT_ID}/overhype?who=someone&${TAGS}`);
+    await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
+    if (signedIn) {
+      await expect(page.getByTestId("ai-picture-who-someone")).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByText("What name and pronoun should we use?")).toBeVisible();
+    } else {
+      // Signed out, the page asks them to sign up, as "Overhype me" does, and
+      // signing in brings them back here, on Someone Else.
+      await expect(page.getByRole("button", { name: "Sign up or sign in" })).toBeVisible();
+      await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);
+    }
+  });
+}
+
 test("an older Overhype's \"Made with AI\" label sits on the picture's lower-left corner, at an iPad's width and a phone's, landscape or portrait, for its owner (#1472)", async ({ page }) => {
   // A picture made before drawn marks (no `marked`), so the page lays the label over it. The owner's
   // column (Share, What now?, the meme button, the switch, Delete) is taller than a landscape picture

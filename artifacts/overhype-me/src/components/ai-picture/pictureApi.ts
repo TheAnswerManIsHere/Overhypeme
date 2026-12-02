@@ -170,10 +170,11 @@ export const OVERHYPE_VISIBILITY_COPY = {
   privateHelper: "Only you. The link won't open for anyone else.",
 };
 
-/** The Overhype page for a fact (`/facts/:id/overhype`), optionally starting on a gag. */
-export function overhypePagePath(factId: string | number, opts: { gagId?: number } = {}): string {
+/** The Overhype page for a fact (`/facts/:id/overhype`), optionally starting on a gag, or on "Someone else" (`?who=someone`). */
+export function overhypePagePath(factId: string | number, opts: { gagId?: number; who?: "someone" } = {}): string {
   const q = new URLSearchParams();
   if (opts.gagId) q.set("gag", String(opts.gagId));
+  if (opts.who) q.set("who", opts.who);
   const qs = q.toString();
   return `/facts/${factId}/overhype${qs ? `?${qs}` : ""}`;
 }

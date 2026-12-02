@@ -1,16 +1,16 @@
 import { BRAND_ORANGE } from "@workspace/api-zod";
 import { db } from "@workspace/db";
-import { factsTable } from "@workspace/db/schema";
-import { desc, eq, sql } from "drizzle-orm";
-import { stripeStorage } from "../lib/stripeStorage";
+import { emailListChoicesTable, factOfTheDaySendsTable, usersTable } from "@workspace/db/schema";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
-import { sendEmail, buildEmailShell, ctaButton, divider } from "../lib/email";
+import { sendEmail, buildEmailShell, ctaButton, divider, EMAIL_COLORS } from "../lib/email";
 import { getSiteBaseUrl } from "../lib/siteUrl";
-import { renderPersonalized } from "../lib/renderCanonical";
+import { renderCanonical, renderPersonalized } from "../lib/renderCanonical";
+import { escapeHtml } from "../lib/htmlEscape";
 import { ADVISORY_LOCK_KEYS } from "../lib/advisoryLockKeys";
 import { lastTaskCompletion, RETRY_AFTER_FAILURE_MS, writeTaskCompletion } from "../lib/recurringTasks";
 import type { TaskStep } from "../lib/taskScheduler";
-import { backfillListChoices, issueMemberListToken, membersWithChoiceOn } from "../lib/emailChoices";
+import { backfillListChoices, issueMemberListToken } from "../lib/emailChoices";
 import { listUnsubscribeParts } from "../lib/emailLinks";
 
 /** The links a Fact of the Day email's footer carries (launch Phase 12): why it came, preferences, unsubscribe. */
@@ -19,12 +19,39 @@ export interface ListFooterLinks {
   unsubscribeUrl: string;
 }
 
+/** The fact page's two ways in that the email's buttons open (launch Phase 12, increment 2). */
+export function factOfTheDayLinks(siteBaseUrl: string, factId: number): { sendToFriendUrl: string; makeAboutSomeoneUrl: string } {
+  const origin = siteBaseUrl.replace(/\/+$/, "");
+  return {
+    // The fact page, opening its share dialog: who is it for, then send it.
+    sendToFriendUrl: `${origin}/facts/${factId}?share=1`,
+    // The Overhype page, starting on "Someone else".
+    makeAboutSomeoneUrl: `${origin}/facts/${factId}/overhype?who=someone`,
+  };
+}
+
+/** The outlined second button, beside the primary orange one. */
+function secondaryButton(href: string, label: string): string {
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 28px;">
+  <tr>
+    <td align="center">
+      <a href="${href}" target="_blank" style="display:block;width:100%;max-width:440px;border:2px solid ${EMAIL_COLORS.primary};border-radius:12px;padding:14px 28px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;text-align:center;box-sizing:border-box;mso-font-alt:'Arial Narrow';">${label}</a>
+    </td>
+  </tr>
+</table>`;
+}
+
+/**
+ * The Fact of the Day email. `factText` is the fact already rendered with the
+ * member's name and pronouns, as plain text: it is escaped here before it goes
+ * into the HTML (fact text is community-written).
+ */
 export function buildFactOfTheDayEmail(
   factText: string,
   factId: number,
   links: ListFooterLinks,
 ): { subject: string; text: string; html: string } {
-  const factUrl = `${getSiteBaseUrl()}/facts/${factId}`;
+  const { sendToFriendUrl, makeAboutSomeoneUrl } = factOfTheDayLinks(getSiteBaseUrl(), factId);
 
   const subject = "⚡ Your Daily Overhype.me Fact";
 
@@ -33,7 +60,8 @@ export function buildFactOfTheDayEmail(
     "",
     `"${factText}"`,
     "",
-    `Read it here: ${factUrl}`,
+    `Send this to a friend: ${sendToFriendUrl}`,
+    `Make it about someone: ${makeAboutSomeoneUrl}`,
     "",
     "— The Overhype.me Team",
     "",
@@ -48,11 +76,12 @@ export function buildFactOfTheDayEmail(
 <table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 32px;">
   <tr>
     <td style="border-left:4px solid ${BRAND_ORANGE};padding:16px 20px;background:#1f1f22;border-radius:10px;">
-      <p style="margin:0;font-size:17px;color:#dddddd;line-height:1.75;font-style:italic;font-family:'Inter',-apple-system,sans-serif;">"${factText}"</p>
+      <p style="margin:0;font-size:17px;color:#dddddd;line-height:1.75;font-style:italic;font-family:'Inter',-apple-system,sans-serif;">&ldquo;${escapeHtml(factText)}&rdquo;</p>
     </td>
   </tr>
 </table>
-${ctaButton(factUrl, "View the Full Fact")}
+${ctaButton(sendToFriendUrl, "Send this to a friend")}
+${secondaryButton(makeAboutSomeoneUrl, "Make it about someone")}
 ${divider()}
 <p style="margin:0;font-size:12px;color:#888888;line-height:1.7;font-family:'Inter',-apple-system,sans-serif;">Keep&nbsp;submitting. Every legend needs&nbsp;material.</p>`;
 
@@ -68,15 +97,51 @@ type Recipient = { id: string; email: string; displayName: string | null; pronou
 type Fact = { id: number; text: string };
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function pickFact(): Promise<Fact | null> {
-  const rows = await db
-    .select({ id: factsTable.id, text: factsTable.text })
-    .from(factsTable)
-    .where(eq(factsTable.isActive, true))
-    .orderBy(desc(factsTable.score))
-    .limit(100);
-  const shuffled = rows.sort(() => Math.random() - 0.5);
-  return (shuffled[0] as Fact | undefined) ?? null;
+/** How long a sent fact stays out of the picker: no fact repeats within this many New York days. */
+export const NO_REPEAT_DAYS = 30;
+
+/**
+ * The day's fact (plan *Fact of the Day*): every active fact, best score first,
+ * leaving out each fact sent on any of the previous 30 New York days. When
+ * every active fact was sent in that window (likely early, with few facts),
+ * the least recently sent goes again (Q7: 1), so the email still arrives.
+ * Read in the batch's transaction, under its lock, so two days' picks never
+ * race. Null only when there is no active fact at all.
+ */
+export async function pickFact(
+  tx: Tx,
+  sendDay: string,
+  /** Tests only: pick among these facts, so a test never has to touch every other fact in a shared database. */
+  opts: { among?: readonly number[] } = {},
+): Promise<Fact | null> {
+  const among = opts.among ? sql`AND f.id = ANY(${`{${opts.among.map(Number).join(",")}}`}::int[])` : sql``;
+  const result = await tx.execute(sql`
+    SELECT f.id, f.text
+      FROM facts f
+      LEFT JOIN (
+        SELECT fact_id, max(send_day) AS last_sent
+          FROM fact_of_the_day_sends
+         WHERE fact_id IS NOT NULL
+         GROUP BY fact_id
+      ) s ON s.fact_id = f.id
+     WHERE f.is_active ${among}
+     -- One key: a fact last sent before the window (or never) sorts at the
+     -- window's edge, so all of them tie and go best score first; a fact sent
+     -- inside it sorts at its last send, after all of those and least recent
+     -- first, which is the fallback when every fact was sent (Q7: 1).
+     ORDER BY GREATEST(COALESCE(s.last_sent, '-infinity'::date), ${sendDay}::date - ${NO_REPEAT_DAYS}::int) ASC,
+              f.score DESC,
+              f.id ASC
+     LIMIT 1`);
+  const row = result.rows[0] as { id: number; text: string } | undefined;
+  return row ? { id: Number(row.id), text: row.text } : null;
+}
+
+/** The fact as one member reads it: their name and pronouns, or the canonical reading for a member with no name. */
+export function factFor(fact: Fact, member: Pick<Recipient, "displayName" | "pronouns">, canonical = renderCanonical(fact.text)): string {
+  return member.displayName
+    ? renderPersonalized(fact.text, member.displayName, member.pronouns ?? null)
+    : canonical;
 }
 
 /**
@@ -95,11 +160,9 @@ async function queueFactOfTheDay(
   let sent = 0;
   let skipped = 0;
   const site = getSiteBaseUrl();
+  const canonical = renderCanonical(fact.text);
   for (const user of recipients) {
     if (!user.email) { skipped++; continue; }
-    const renderedText = user.displayName
-      ? renderPersonalized(fact.text, user.displayName, user.pronouns ?? null)
-      : fact.text;
     // The member's unsubscribe credential for this address, and the links and
     // headers built from it, frozen with the message (launch Phase 12).
     const token = await issueMemberListToken(tx, user.id, user.email);
@@ -107,7 +170,7 @@ async function queueFactOfTheDay(
     // email would go to an address they have left, so it is not queued.
     if (!token) { skipped++; continue; }
     const unsub = listUnsubscribeParts(site, token, "fact_of_the_day");
-    const { subject, text, html } = buildFactOfTheDayEmail(renderedText, fact.id, {
+    const { subject, text, html } = buildFactOfTheDayEmail(factFor(fact, user, canonical), fact.id, {
       preferencesUrl: unsub.preferencesUrl,
       unsubscribeUrl: unsub.pageUrl,
     });
@@ -122,34 +185,83 @@ async function queueFactOfTheDay(
 }
 
 /**
- * The recipient query: Legendary members (until increment 2) whose Fact of
- * the Day choice is on (launch Phase 12, increment 1). The choice backfill
+ * The recipients (plan *Fact of the Day*): every active, onboarded member
+ * whose Fact of the Day choice is on, whatever their tier. The choice backfill
  * runs first, in the batch's transaction, so a member an older release
  * onboarded is not missed for want of rows. The delivery gate checks the
- * choice again at send.
+ * choice, the address and suspension again at send.
  */
 export async function choiceOnRecipients(tx: Tx): Promise<Recipient[]> {
   await backfillListChoices(tx);
-  const legendary = await stripeStorage.getActiveLegendarySubscribers();
-  const on = await membersWithChoiceOn(tx, "fact_of_the_day", legendary.map((r) => r.id));
-  return legendary.filter((r) => on.has(r.id));
+  const rows = await tx
+    .select({ id: usersTable.id, email: usersTable.email, displayName: usersTable.displayName, pronouns: usersTable.pronouns })
+    .from(usersTable)
+    .innerJoin(emailListChoicesTable, and(
+      eq(emailListChoicesTable.userId, usersTable.id),
+      eq(emailListChoicesTable.topic, "fact_of_the_day"),
+      eq(emailListChoicesTable.subscribed, true),
+    ))
+    .where(and(
+      eq(usersTable.isActive, true),
+      isNotNull(usersTable.onboardingCompletedAt),
+      isNotNull(usersTable.email),
+    ))
+    .orderBy(usersTable.id);
+  return rows as Recipient[];
 }
 
-/** The send hour, UTC. */
-export const FACT_OF_THE_DAY_HOUR_UTC = 9;
+// ── The send time: 08:00 America/New_York, all year (Q6: 1) ─────────────────
+// The send period runs from one New York 08:00 to the next, so it is 23 hours
+// long on the spring-forward day and 25 on the fall-back day, and each New
+// York calendar day has exactly one. 08:00 is never inside a DST change
+// (those happen at 02:00), so the local hour always exists exactly once.
 
-/** The most recent 09:00 UTC at or before `now`: the start of the send period `now` falls in. */
+export const SEND_TIME_ZONE = "America/New_York";
+export const SEND_HOUR_LOCAL = 8;
+
+const NY_PARTS = new Intl.DateTimeFormat("en-US", {
+  timeZone: SEND_TIME_ZONE,
+  hourCycle: "h23",
+  year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+
+/** New York's wall-clock reading of an instant. */
+function nyWall(at: Date): { y: number; m: number; d: number; h: number; mi: number; s: number } {
+  const p = Object.fromEntries(NY_PARTS.formatToParts(at).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, mi: +p.minute, s: +p.second };
+}
+
+/** The instant New York's clock reads y-m-d at `hour`:00 (m is 1-based; an overflowing d rolls the month). */
+function nyInstant(y: number, m: number, d: number, hour: number): Date {
+  const wanted = Date.UTC(y, m - 1, d, hour);
+  let at = wanted;
+  // Two corrections settle it: the offset at the guess, then at the answer.
+  for (let i = 0; i < 2; i++) {
+    const w = nyWall(new Date(at));
+    const readAsUtc = Date.UTC(w.y, w.m - 1, w.d, w.h, w.mi, w.s);
+    at += wanted - readAsUtc;
+  }
+  return new Date(at);
+}
+
+/** The start of the send period `now` falls in: the most recent New York 08:00 at or before `now`. */
 export function currentSendMark(now: Date): Date {
-  const mark = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), FACT_OF_THE_DAY_HOUR_UTC));
-  if (mark.getTime() > now.getTime()) mark.setUTCDate(mark.getUTCDate() - 1);
-  return mark;
+  const w = nyWall(now);
+  const today = nyInstant(w.y, w.m, w.d, SEND_HOUR_LOCAL);
+  return today.getTime() <= now.getTime() ? today : nyInstant(w.y, w.m, w.d - 1, SEND_HOUR_LOCAL);
 }
 
-/** Milliseconds from `now` to the next 09:00 UTC. */
+/** The New York calendar day (YYYY-MM-DD) a send period belongs to. */
+export function sendDayOf(mark: Date): string {
+  const w = nyWall(mark);
+  return `${w.y}-${String(w.m).padStart(2, "0")}-${String(w.d).padStart(2, "0")}`;
+}
+
+/** Milliseconds from `now` to the next New York 08:00. */
 export function msUntilNextSend(now = new Date()): number {
-  const next = currentSendMark(now);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next.getTime() - now.getTime();
+  const w = nyWall(currentSendMark(now));
+  return nyInstant(w.y, w.m, w.d + 1, SEND_HOUR_LOCAL).getTime() - now.getTime();
 }
 
 export type DailySendOutcome =
@@ -159,6 +271,7 @@ export type DailySendOutcome =
 
 export interface DailySendDeps {
   now?: Date;
+  /** Tests only: the day's fact, in place of the picker. */
   fact?: () => Promise<Fact | null>;
   recipients?: () => Promise<Recipient[]>;
   /** Tests only: write queue rows under the test key so they can be counted. */
@@ -168,18 +281,21 @@ export interface DailySendDeps {
 }
 
 /**
- * Fact of the Day, at most once per send period (09:00 UTC to the next), for
- * every instance, every entry point and every retry (Issue #1092).
+ * Fact of the Day, at most once per send period (one New York 08:00 to the
+ * next, so once per New York calendar day), for every instance, every entry
+ * point and every retry (Issue #1092).
  *
  * One transaction holds the whole decision: a transaction-scoped advisory
- * lock (one sender at a time across the fleet), the period's mark read, every
- * email queued, and the mark written. Either all of it commits or none of it
- * does, so a period with any email queued can never read as unsent, and a
- * period that failed part-way has queued nothing and is safe to try again —
- * whether that is the scheduler's retry, the catch-up after a start, or the
- * jobs route. The mark is the task's completion row, written exactly (it
- * throws, and skips the recorder's throttle), so the health check sees the
- * send in the same commit.
+ * lock (one sender at a time across the fleet), the period's mark read, the
+ * fact picked against the send record, every email queued, the day's send
+ * record and the mark written. Either all of it commits or none of it does,
+ * so a period with any email queued can never read as unsent, and a period
+ * that failed part-way has queued nothing and is safe to try again — whether
+ * that is the scheduler's retry, the catch-up after a start, or the jobs
+ * route. The mark is the task's completion row, written exactly (it throws,
+ * and skips the recorder's throttle), so the health check sees the send in the
+ * same commit; the send record's primary key (the New York day) refuses a
+ * second batch for the same day even if the mark were missing.
  *
  * Throws when it did not finish; nothing was queued, and the caller tries
  * again soon. "another-instance-is-sending" is not done either: the caller
@@ -187,14 +303,21 @@ export interface DailySendDeps {
  */
 export async function runDailyFactOfTheDay(deps: DailySendDeps = {}): Promise<DailySendOutcome> {
   const now = deps.now ?? new Date();
-  const mark = currentSendMark(now).getTime();
+  const markAt = currentSendMark(now);
+  const mark = markAt.getTime();
+  const sendDay = sendDayOf(markAt);
   return db.transaction(async (tx) => {
     const got = await tx.execute(sql`SELECT pg_try_advisory_xact_lock(${ADVISORY_LOCK_KEYS.factOfTheDay}) AS ok`);
     if (!(got.rows[0] as { ok?: boolean } | undefined)?.ok) return { outcome: "another-instance-is-sending" } as const;
     const last = await lastTaskCompletion("fact_of_the_day", tx);
     if (last && last.getTime() >= mark) return { outcome: "already-sent" } as const;
+    const [recorded] = await tx
+      .select({ sendDay: factOfTheDaySendsTable.sendDay })
+      .from(factOfTheDaySendsTable)
+      .where(eq(factOfTheDaySendsTable.sendDay, sendDay));
+    if (recorded) return { outcome: "already-sent" } as const;
 
-    const fact = await (deps.fact ?? pickFact)();
+    const fact = deps.fact ? await deps.fact() : await pickFact(tx, sendDay);
     let result = { sent: 0, skipped: 0 };
     if (!fact) {
       logger.warn("No facts found for Fact of the Day");
@@ -208,10 +331,15 @@ export async function runDailyFactOfTheDay(deps: DailySendDeps = {}): Promise<Da
         throw err;
       }
       result = await queueFactOfTheDay(tx, fact, recipients, { insertUnderTestKey: deps.insertUnderTestKey });
+      // The day's record, which the next 30 days' picks read. The fact id is
+      // looked up, not trusted, so a fact deleted since the pick records null.
+      await tx.execute(sql`
+        INSERT INTO fact_of_the_day_sends (send_day, fact_id, queued, skipped)
+        VALUES (${sendDay}::date, (SELECT id FROM facts WHERE id = ${fact.id}), ${result.sent}, ${result.skipped})`);
     }
     await deps.beforeMark?.();
     await writeTaskCompletion("fact_of_the_day", now, tx);
-    logger.info(result, "Fact of the Day queued");
+    logger.info({ ...result, sendDay, factId: fact?.id ?? null }, "Fact of the Day queued");
     return { outcome: "sent", ...result } as const;
   });
 }

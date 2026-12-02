@@ -255,4 +255,10 @@ describe("Pricing — the copy", () => {
     expect(text).toContain("No CAPTCHAs when you comment");
     expect(text).toContain("“Made with AI” always stays");
   });
+
+  it("does not sell Fact of the Day as a Legendary perk: it is free to everyone who opts in (launch Phase 12, increment 2)", async () => {
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$4.99"));
+    expect(document.body.textContent!).not.toMatch(/Fact of the Day/i);
+  });
 });
