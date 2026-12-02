@@ -223,6 +223,26 @@ beside the eval run rather than inside it (plan
   "about" for a token price (`typicalUsdPerImage` on the definition, within
   about 10%), both at the comparison's size of about 1 megapixel. The judging
   page itself shows no price.
+- **A look's sample comes from an evaluation picture** (launch Phase 7,
+  increment 6; plan `PLAN_PHASE7_IMAGE_OFFERING.md` §6). Each look shows one
+  site-wide sample in the member's "Stylize it" picker
+  (`look_styles.preview_image_path`). It is made by running an evaluation with
+  the Nano Banana family over the looks and the man, woman and pet scenarios,
+  then pressing "Use as the <look> sample" under a picture on the judging
+  page (`POST /admin/comparison/panels/:id/look-sample`, `artifacts/api-server/src/lib/lookSamples.ts`).
+  The rule is per panel, never per picture, because judging is blind: only a
+  styled panel every one of whose pictures (lost ones included) was to be
+  drawn on the styled engine for its mode (`IMAGE_ENGINE_IDS.styled`) takes a
+  sample, so a sample always shows what a member choosing that look gets. Any
+  other panel answers every picture with one refusal before its token is read,
+  and the judging payload's `lookSampleable` flag, which shows the button, is
+  per panel too, so nothing tells one picture's engine from another's. The picture is copied to a new public object
+  (`look-samples/<look>-<uuid>`; the evaluation's own pictures stay
+  admin-only and blind) through the provenance finishing step
+  (`finishAndStore`: a `comparison_cell` record with its own stamped id,
+  naming the evaluation picture's record as its source and `look_sample` in
+  its snapshot), and recorded as the admin action `look_sample_set`.
+  There is no new paid path: the drawing is the evaluation's.
 - **The second judging edition** (the prompt tuner, part 1; plan
   `docs/plans/PLAN_PROMPT_TUNER.md`, *Proposed Design* B and C; migration
   0133). The two bullets above describe **edition 1**, which every set made

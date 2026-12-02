@@ -24,7 +24,7 @@ import { pool } from "@workspace/db";
 import type { PoolClient } from "pg";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Without its audit-vocabulary block: a later migration (0190) widened the
+// Without its audit-vocabulary block: a later migration (0191) widened the
 // vocabulary, so rebuilding 0189's narrower CHECK fails on any audit row a
 // later release wrote. That block's own lockstep is migrations.0097.test.ts's.
 const M0189 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0189_ncmec_automated_filing.sql"), "utf8")

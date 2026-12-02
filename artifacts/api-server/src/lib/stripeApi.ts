@@ -32,6 +32,8 @@ export type StripeSyncInstance = InstanceType<typeof import("stripe-replit-sync"
 
 export interface StripeApi {
   accounts: Pick<Stripe["accounts"], "retrieve">;
+  /** `list`: the cost ledger's daily read of takings, refunds, disputes and fees (launch Phase 11, increment 2). */
+  balanceTransactions: Pick<Stripe["balanceTransactions"], "list">;
   billingPortal: { sessions: Pick<Stripe["billingPortal"]["sessions"], "create"> };
   charges: Pick<Stripe["charges"], "list" | "retrieve">;
   checkout: { sessions: Pick<Stripe["checkout"]["sessions"], "create" | "list" | "listLineItems" | "retrieve"> };

@@ -46,6 +46,8 @@ export const ADMIN_ACTION_VALUES = [
   "content_takedown",
   // A missed Stripe event replayed from the admin Billing page (Issue #1244)
   "stripe_event_replayed",
+  // A look's site-wide sample set from an engine-evaluation picture (launch Phase 7, increment 6)
+  "look_sample_set",
 ] as const;
 
 export type AdminAction = (typeof ADMIN_ACTION_VALUES)[number];

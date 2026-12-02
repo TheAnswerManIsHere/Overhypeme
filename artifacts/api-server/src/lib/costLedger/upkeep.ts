@@ -32,13 +32,12 @@ import { WORKER_INSTANCE_ID } from "../workerHeartbeats";
 import type { CostKind } from "./context";
 import { falSubmissionCost } from "./pricing";
 import { ADVISORY_LOCK_KEYS } from "../advisoryLockKeys";
-import { noteWriteResult, utcDay, writeSubmission } from "./record";
+import { DAY_MS, noteWriteResult, utcDay, writeSubmission } from "./record";
 
 /** Detail is kept this long, then removed a whole day at a time once the day is final. */
 export const DETAIL_RETENTION_DAYS = 120;
 const SLOT_MS = 10 * 60_000;
 const SLOTS_PER_DAY = (24 * 60 * 60_000) / SLOT_MS;
-const DAY_MS = 24 * 60 * 60_000;
 /** A request this young may still be recorded by the live write. */
 const REPAIR_MIN_AGE_MS = 60 * 60_000;
 const REPAIR_BATCH = 500;
@@ -130,6 +129,17 @@ async function recomputeDays(tx: Tx, requested: string[]): Promise<void> {
     GROUP BY day, provider, endpoint, kind, initiator, funding
   `);
   await tx.insert(aiCostDaysTable).values(days.map((day) => ({ day }))).onConflictDoNothing();
+  // Member pictures delivered each day, for the cost per picture (increment 2).
+  // Never lowered: a delivered picture's attempt row can go with its account,
+  // and the count is the service's, not the person's.
+  await tx.execute(sql`
+    UPDATE ai_cost_days d SET pictures_delivered = GREATEST(coalesce(d.pictures_delivered, 0), coalesce(c.n, 0))
+    FROM (SELECT day, (SELECT count(*)::int FROM image_prompt_attempts a
+                       WHERE a.member_delivered_at >= day::timestamp AT TIME ZONE 'UTC'
+                         AND a.member_delivered_at < (day + 1)::timestamp AT TIME ZONE 'UTC') AS n
+          FROM unnest(${list}) AS day) c
+    WHERE d.day = c.day
+  `);
 }
 
 /**

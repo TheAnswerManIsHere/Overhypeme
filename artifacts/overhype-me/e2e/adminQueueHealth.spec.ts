@@ -78,6 +78,7 @@ const SIDEBAR: [string, string][] = [
   ["Safety", "/admin/safety"],
   ["Eval", "/admin/eval"],
   ["Billing", "/admin/billing"],
+  ["Costs", "/admin/costs"],
   ["Refunds & Disputes", "/admin/refunds-disputes"],
   ["Trace an image", "/admin/trace"],
   ["Email Queue", "/admin/email-queue"],

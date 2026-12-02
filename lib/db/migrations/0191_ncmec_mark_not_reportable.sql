@@ -8,7 +8,7 @@
 -- Idempotent: the block drops and re-adds the same constraint. Same shape and
 -- reasons as 0185's and 0189's blocks, including the warning naming the
 -- statement to run when this role does not own the table.
--- >>> ncmec-0190 action check block (start)
+-- >>> ncmec-0191 action check block (start)
 DO $$
 DECLARE
   ledger_schema text;
@@ -22,7 +22,7 @@ BEGIN
   CHECK (((action)::text = ANY (ARRAY[('retry'::character varying)::text, ('send_to_test_started'::character varying)::text, ('send_to_test_completed'::character varying)::text, ('backlog_audit'::character varying)::text, ('approve_identity_omission'::character varying)::text, ('mark_manually_filed'::character varying)::text, ('correct_manual_filing'::character varying)::text, ('reopen'::character varying)::text, ('config_write'::character varying)::text, ('place_hold'::character varying)::text, ('release_hold'::character varying)::text, ('evidence_deleted'::character varying)::text, ('evidence_transfer_started'::character varying)::text, ('evidence_transferred'::character varying)::text, ('take_manual_handling'::character varying)::text, ('resume_automatic'::character varying)::text, ('acknowledge_test_filing'::character varying)::text, ('resolve_automated_id'::character varying)::text, ('resolve_test_attempt'::character varying)::text, ('submission_finished'::character varying)::text, ('submission_failed'::character varying)::text, ('mark_not_reportable'::character varying)::text])))$stmt$;
   EXCEPTION WHEN insufficient_privilege THEN
     RAISE WARNING '%', format(
-      '0190: could not rebuild ncmec_safety_audit_log_action_check — this role does not own %I.%I. Run, as the table''s owner: ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"; ALTER TABLE %I.%I ADD CONSTRAINT "ncmec_safety_audit_log_action_check" CHECK ("action" IN (%s));',
+      '0191: could not rebuild ncmec_safety_audit_log_action_check — this role does not own %I.%I. Run, as the table''s owner: ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS "ncmec_safety_audit_log_action_check"; ALTER TABLE %I.%I ADD CONSTRAINT "ncmec_safety_audit_log_action_check" CHECK ("action" IN (%s));',
       ledger_schema, 'ncmec_safety_audit_log',
       ledger_schema, 'ncmec_safety_audit_log',
       ledger_schema, 'ncmec_safety_audit_log',
@@ -31,4 +31,4 @@ BEGIN
     );
   END;
 END $$;
--- <<< ncmec-0190 action check block (end)
+-- <<< ncmec-0191 action check block (end)

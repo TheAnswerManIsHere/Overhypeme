@@ -147,10 +147,16 @@ function falRequestId(answer: unknown): string | null {
   return typeof id === "string" && id ? id : null;
 }
 
-/** Price and record one submission, detached: never throws, never waits. */
-function recordLater(req: PaidRequest, outcome: AiCostOutcome, readAnswer: () => unknown): void {
+/**
+ * Price and record one submission, detached: never throws, never waits. `at`
+ * is the instant the submission was SENT, which is the instant both bills date
+ * a request by: fal's billing events carry the request's timestamp, and
+ * OpenAI's Costs API buckets by UTC day of usage. So a call in flight at
+ * midnight UTC lands on the day it was sent, the day its bill names (launch
+ * Phase 11, increment 2; PR #1436 finding 4765156091).
+ */
+function recordLater(req: PaidRequest, outcome: AiCostOutcome, readAnswer: () => unknown, at: Date): void {
   const ctx = currentCostContext();
-  const at = new Date();
   track((async () => {
     let answer: unknown = null;
     let unreadable = false;
@@ -167,26 +173,28 @@ function recordLater(req: PaidRequest, outcome: AiCostOutcome, readAnswer: () =>
 
 /**
  * Wrap `base` so every paid submission through it is recorded. The record is
- * made after the provider answers (or fails), detached; the caller's response
- * is untouched (the recorder reads a clone).
+ * made after the provider answers (or fails), detached, and dated when the
+ * submission was sent; the caller's response is untouched (the recorder reads
+ * a clone).
  */
 export function ledgerFetch(base: Fetch = globalThis.fetch.bind(globalThis)): Fetch {
   const wrapped = async (input: Parameters<Fetch>[0], init?: RequestInit): Promise<Response> => {
     const paid = classifyPaidRequest(input, init);
     if (!paid) return base(input, init);
+    const sentAt = new Date();
     let res: Response;
     try {
       res = await base(input, init);
     } catch (err) {
-      recordLater(paid, "uncertain", () => null); // sent or not, we cannot tell
+      recordLater(paid, "uncertain", () => null, sentAt); // sent or not, we cannot tell
       throw err;
     }
     if (!res.ok) {
-      recordLater(paid, "failed", () => null);
+      recordLater(paid, "failed", () => null, sentAt);
       return res;
     }
     const copy = res.clone();
-    recordLater(paid, "answered", () => copy.json());
+    recordLater(paid, "answered", () => copy.json(), sentAt);
     return res;
   };
   return wrapped as Fetch;
@@ -207,5 +215,5 @@ export const ledgeredFetch = ((input: Parameters<Fetch>[0], init?: RequestInit) 
  * the record exactly as production does.
  */
 export function recordDoubleSubmission(req: PaidRequest, outcome: "answered" | "failed", response?: unknown): void {
-  recordLater(req, outcome, () => response ?? null);
+  recordLater(req, outcome, () => response ?? null, new Date());
 }

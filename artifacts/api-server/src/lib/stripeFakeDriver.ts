@@ -189,6 +189,7 @@ const account = {
  */
 const appSurface: StripeApi = {
   accounts: { retrieve: () => respond(account) },
+  balanceTransactions: { list: empty<Stripe.BalanceTransaction> },
   billingPortal: { sessions: { create: () => refuse("billingPortal.sessions.create") } },
   charges: {
     list: empty<Stripe.Charge>,
