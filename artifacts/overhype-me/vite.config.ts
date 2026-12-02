@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
@@ -33,9 +33,33 @@ if (!basePath && !isBuild) {
   throw new Error("BASE_PATH environment variable is required but was not provided.");
 }
 
+/** `/unsubscribe` → `/unsubscribe.html` (launch Phase 12), ahead of the app's fallback. */
+function standalonePages(): Plugin {
+  const pages: Record<string, string> = { "/unsubscribe": "/unsubscribe.html" };
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    const url = req.url ?? "";
+    const cut = url.search(/[?#]/);
+    const urlPath = cut === -1 ? url : url.slice(0, cut);
+    const rest = cut === -1 ? "" : url.slice(cut);
+    const base = (basePath ?? "/").replace(/\/$/, "");
+    const local = base && urlPath.startsWith(base) ? urlPath.slice(base.length) || "/" : urlPath;
+    const page = pages[local];
+    if (page) req.url = `${base}${page}${rest}`;
+    next();
+  };
+  return {
+    name: "overhype-standalone-pages",
+    configureServer(server) { server.middlewares.use(rewrite); },
+    configurePreviewServer(server) { server.middlewares.use(rewrite); },
+  };
+}
+
 export default defineConfig({
   base: basePath ?? "/",
   plugins: [
+    // The standalone unsubscribe page, served outside the app at its clean path in
+    // dev and preview, as server/serve.mjs serves it in a build.
+    standalonePages(),
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),

@@ -15,6 +15,7 @@
  * point in those regions is available (plan, *Testing plan*); Crimea may also
  * geolocate as Russia (plan, *Risks*), which the Terms' representation covers.
  */
+import { UNSUBSCRIBE_API_PATH, UNSUBSCRIBE_PAGE_PATH } from "./emailLinks";
 
 /** EU member states and the territories Cloudflare reports as EU under their own codes. */
 const EU = [
@@ -38,14 +39,23 @@ export const BLOCKED_UA_REGIONS: ReadonlySet<string> = new Set(["43", "40", "14"
 export const EXPLANATION_PATH = "/unavailable";
 
 /**
+ * The addresses a refused visitor still reaches: the explanation page, and
+ * the unsubscribe page and its token endpoints (launch Phase 12, increment
+ * 1), so someone who travelled or moved into a blocked place can still stop
+ * our email. The unsubscribe page is standalone, so these are its whole
+ * dependency set. Same paths as lib/emailLinks.ts.
+ */
+export const EXCEPTED_PATHS: readonly string[] = [EXPLANATION_PATH, UNSUBSCRIBE_PAGE_PATH, UNSUBSCRIBE_API_PATH];
+
+/**
  * The Cloudflare redirect rule's expression for the same list: every address
- * but the explanation page, from a blocked country or region.
+ * but the excepted ones, from a blocked country or region.
  */
 export function cloudflareRedirectExpression(): string {
   const set = (values: Iterable<string>) => `{${[...values].map((v) => `"${v}"`).join(" ")}}`;
   return [
     `(ip.src.country in ${set(BLOCKED_COUNTRIES)}`,
     ` or (ip.src.country eq "UA" and ip.src.region_code in ${set(BLOCKED_UA_REGIONS)}))`,
-    ` and not starts_with(http.request.uri.path, "${EXPLANATION_PATH}")`,
+    ...EXCEPTED_PATHS.map((p) => ` and not starts_with(http.request.uri.path, "${p}")`),
   ].join("");
 }

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { SubscriptionPanel } from "@/components/SubscriptionPanel";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
 import { SignInMethods } from "@/components/account/SignInMethods";
+import { EmailChoicesSection } from "@/components/account/EmailChoicesSection";
 import { ShieldAlert, ShieldCheck, ShieldOff, LogOut, Clock, ThumbsUp, FileText, Hash, Star, X, Pencil, Check, Mail, AlertTriangle, CheckCircle, Camera, Loader2, Images, ImageIcon, Eraser, ChevronLeft, ChevronRight, KeyRound, Eye, EyeOff, Bell, Crown } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { Link, useLocation } from "wouter";
@@ -1517,6 +1518,9 @@ export default function Profile() {
             </div>
           );
         })()}
+
+        {/* Email choices (launch Phase 12): Fact of the Day and Product news */}
+        {profile && <EmailChoicesSection />}
 
         {/* Admin Notification Preferences — visible to admins only */}
         {isRealAdmin && (

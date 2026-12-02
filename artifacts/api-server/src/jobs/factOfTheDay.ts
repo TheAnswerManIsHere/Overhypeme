@@ -10,11 +10,19 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { ADVISORY_LOCK_KEYS } from "../lib/advisoryLockKeys";
 import { lastTaskCompletion, RETRY_AFTER_FAILURE_MS, writeTaskCompletion } from "../lib/recurringTasks";
 import type { TaskStep } from "../lib/taskScheduler";
+import { backfillListChoices, issueMemberListToken, membersWithChoiceOn } from "../lib/emailChoices";
+import { listUnsubscribeParts } from "../lib/emailLinks";
+
+/** The links a Fact of the Day email's footer carries (launch Phase 12): why it came, preferences, unsubscribe. */
+export interface ListFooterLinks {
+  preferencesUrl: string;
+  unsubscribeUrl: string;
+}
 
 export function buildFactOfTheDayEmail(
   factText: string,
   factId: number,
-  manageUrl: string,
+  links: ListFooterLinks,
 ): { subject: string; text: string; html: string } {
   const factUrl = `${getSiteBaseUrl()}/facts/${factId}`;
 
@@ -29,7 +37,9 @@ export function buildFactOfTheDayEmail(
     "",
     "— The Overhype.me Team",
     "",
-    `Manage your Legendary subscription: ${manageUrl}`,
+    "You're getting this because you chose to receive Fact of the Day emails.",
+    `Email preferences: ${links.preferencesUrl}`,
+    `Unsubscribe from Fact of the Day: ${links.unsubscribeUrl}`,
   ].join("\n");
 
   const body = `
@@ -46,8 +56,8 @@ ${ctaButton(factUrl, "View the Full Fact")}
 ${divider()}
 <p style="margin:0;font-size:12px;color:#888888;line-height:1.7;font-family:'Inter',-apple-system,sans-serif;">Keep&nbsp;submitting. Every legend needs&nbsp;material.</p>`;
 
-  const footerNote = `You&#39;re receiving this because you&#39;re a Legendary member — good taste.&nbsp;
-<a href="${manageUrl}" style="color:${BRAND_ORANGE};text-decoration:none;">Manage&nbsp;subscription</a>`;
+  const footerNote = `You&#39;re getting this because you chose to receive Fact of the Day emails.<br />
+<a href="${links.preferencesUrl}" style="color:${BRAND_ORANGE};text-decoration:none;">Email&nbsp;preferences</a>&nbsp;&middot;&nbsp;<a href="${links.unsubscribeUrl}" style="color:${BRAND_ORANGE};text-decoration:none;">Unsubscribe</a>`;
 
   const html = buildEmailShell(body, footerNote);
 
@@ -84,17 +94,42 @@ async function queueFactOfTheDay(
   logger.info({ count: recipients.length, factId: fact.id }, "Queueing Fact of the Day");
   let sent = 0;
   let skipped = 0;
-  const manageUrl = `${getSiteBaseUrl()}/profile#membership`;
+  const site = getSiteBaseUrl();
   for (const user of recipients) {
     if (!user.email) { skipped++; continue; }
     const renderedText = user.displayName
       ? renderPersonalized(fact.text, user.displayName, user.pronouns ?? null)
       : fact.text;
-    const { subject, text, html } = buildFactOfTheDayEmail(renderedText, fact.id, manageUrl);
-    await sendEmail({ to: user.email, kind: "fact_of_the_day", subject, text, html }, tx, { insertUnderTestKey: opts.insertUnderTestKey ?? false });
+    // The member's unsubscribe credential for this address, and the links and
+    // headers built from it, frozen with the message (launch Phase 12).
+    const token = await issueMemberListToken(tx, user.id, user.email);
+    const unsub = listUnsubscribeParts(site, token, "fact_of_the_day");
+    const { subject, text, html } = buildFactOfTheDayEmail(renderedText, fact.id, {
+      preferencesUrl: unsub.preferencesUrl,
+      unsubscribeUrl: unsub.pageUrl,
+    });
+    await sendEmail(
+      { to: user.email, kind: "fact_of_the_day", memberId: user.id, headers: unsub.headers, subject, text, html },
+      tx,
+      { insertUnderTestKey: opts.insertUnderTestKey ?? false },
+    );
     sent++;
   }
   return { sent, skipped };
+}
+
+/**
+ * The recipient query: Legendary members (until increment 2) whose Fact of
+ * the Day choice is on (launch Phase 12, increment 1). The choice backfill
+ * runs first, in the batch's transaction, so a member an older release
+ * onboarded is not missed for want of rows. The delivery gate checks the
+ * choice again at send.
+ */
+export async function choiceOnRecipients(tx: Tx): Promise<Recipient[]> {
+  await backfillListChoices(tx);
+  const legendary = await stripeStorage.getActiveLegendarySubscribers();
+  const on = await membersWithChoiceOn(tx, "fact_of_the_day", legendary.map((r) => r.id));
+  return legendary.filter((r) => on.has(r.id));
 }
 
 /** The send hour, UTC. */
@@ -163,10 +198,10 @@ export async function runDailyFactOfTheDay(deps: DailySendDeps = {}): Promise<Da
     } else {
       let recipients: Recipient[];
       try {
-        recipients = await (deps.recipients ?? (() => stripeStorage.getActiveLegendarySubscribers()))();
+        recipients = await (deps.recipients ?? (() => choiceOnRecipients(tx)))();
       } catch (err) {
         // A failed run, not an empty one: nothing is queued, and it is tried again soon.
-        logger.error({ err }, "Failed to fetch legendary subscribers");
+        logger.error({ err }, "Failed to fetch Fact of the Day recipients");
         throw err;
       }
       result = await queueFactOfTheDay(tx, fact, recipients, { insertUnderTestKey: deps.insertUnderTestKey });

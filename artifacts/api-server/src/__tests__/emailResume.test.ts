@@ -76,7 +76,7 @@ const deliveryOf = async (id: number) => ((await getJob(id)).payload as EmailJob
 
 /** A row as this release enqueues it: through `sendEmail`, moved to this file's queue. */
 async function enqueueEmail(to = "resume@example.test"): Promise<number> {
-  await sendEmail({ to, subject: `subject ${randomUUID().slice(0, 6)}`, text: "body" }, db);
+  await sendEmail({ to, kind: "review_result", subject: `subject ${randomUUID().slice(0, 6)}`, text: "body" }, db);
   const [row] = await db.select({ id: asyncJobsTable.id }).from(asyncJobsTable)
     .where(sql`${asyncJobsTable.queue} = 'email' AND ${asyncJobsTable.payload}->>'to' = ${to}`)
     .orderBy(sql`${asyncJobsTable.id} DESC`).limit(1);

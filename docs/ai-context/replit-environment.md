@@ -359,6 +359,32 @@ have been. PR #1245's build report found it.)
 What to check after a publish, and the ways back from a bad one, are
 [`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md).
 
+### One-off: the first publish that carries migration 0190 (list-email choices)
+
+*Delete this subsection once that publish has happened* (plan
+`docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md`, *Cutover*; launch Phase 12,
+increment 1). From this release, list email (Fact of the Day) goes only to
+members whose choice is on, and every one can be unsubscribed. The release
+being replaced ignores those choices, and nothing Replit shows proves its
+instances have exited once the new one serves (no instance list or exit
+record was found in `replit-platform.md`), so the timed switch-over the plan
+allows cannot be evidenced. The plan's other sequence applies, for this
+publish only:
+
+1. **David pauses the production deployment** before publishing: Publishing
+   → the Republish page → *Manage your app* → **Pause**. Pre-seed it costs
+   nothing: no one is using the site.
+2. Publish as usual. The new release, on start, retires the Fact of the Day
+   mail the old one queued and never attempted, and gives every onboarded
+   member their two choice rows, **before** its daily sender and email worker
+   start (`prepareListMailAtStart`, `lib/emailChoices.ts`). Its log line
+   `[email] list-mail cutover` carries both counts.
+3. Read that log line, then confirm the published app answers.
+
+`unable to verify: whether publishing a paused deployment also resumes it;
+the Republish page after the publish settles it — if it still reads Paused,
+resume it there.`
+
 ### One-off: the first publish that carries migration 0142
 
 *Delete this subsection once that publish has happened* (plan

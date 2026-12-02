@@ -34,6 +34,7 @@ import {
 import { heartbeatTtlMinutes, NOT_A_TASK_ROW } from "./workerHeartbeats";
 import { GAG_FOLD_SKIP_REASONS } from "./gags/foldJob";
 import { RECIPIENT_SUSPENDED_SKIP } from "./email";
+import { LIST_SKIP_REASONS } from "./emailChoices";
 
 /** The five raw statuses `async_jobs.status` can hold (`recovering`: Issue #1000). */
 export const RAW_JOB_STATUSES = ["pending", "recovering", "processing", "done", "failed"] as const;
@@ -72,7 +73,7 @@ export type DisplayStatus = (typeof DISPLAY_STATUSES)[number];
  * becomes `other` — a handler is free to put arbitrary text in `result`, and
  * admin surfaces should not echo it back.
  */
-export const KNOWN_SKIP_REASONS = [...GAG_FOLD_SKIP_REASONS, RECIPIENT_SUSPENDED_SKIP.reason] as const;
+export const KNOWN_SKIP_REASONS = [...GAG_FOLD_SKIP_REASONS, RECIPIENT_SUSPENDED_SKIP.reason, ...LIST_SKIP_REASONS] as const;
 export type SanitizedSkipReason = (typeof KNOWN_SKIP_REASONS)[number] | "other";
 
 export function sanitizeSkipReason(raw: unknown): SanitizedSkipReason | null {

@@ -40,6 +40,9 @@ import {
   type JobHandler,
 } from "./asyncJobs";
 import { fencedTransaction } from "./jobFence";
+import { emailClassOf, type EmailKind } from "./emailKinds";
+import { listDeliveryBlock, type ListSkipReason } from "./emailChoices";
+import { tagEmailLinks } from "./emailLinks";
 // NOTE: Do NOT add a static import of ./adminNotify here. adminNotify imports
 // sendEmail from this file, so a static import would create a circular module
 // dependency. With ESM + top-level await anywhere in the bundled graph, esbuild
@@ -86,6 +89,8 @@ export interface OutgoingEmail {
   subject: string;
   text: string;
   html: string;
+  /** Extra headers: a list email's `List-Unsubscribe` pair (RFC 8058), frozen with the message. */
+  headers?: Record<string, string>;
 }
 
 /** What a transport reports back — the subset of Resend's response we read. */
@@ -181,6 +186,16 @@ function isResendAuthError(error: unknown): boolean {
 
 export interface EmailPayload {
   to: string;
+  /** What the email is, and so its class (lib/emailKinds.ts). Required, so no email goes unclassified. */
+  kind: EmailKind;
+  /**
+   * The member a list email was written for. Its delivery is gated on that
+   * member's choice and on `to` still being their address (plan, *The gate is
+   * on the address and the member together*).
+   */
+  memberId?: string;
+  /** Extra headers, frozen with the message. */
+  headers?: Record<string, string>;
   subject: string;
   text: string;
   html?: string;
@@ -206,6 +221,10 @@ export interface EmailJobPayload {
   /** This message's own reply-to; absent or null uses the configured one. */
   replyTo?: string | null;
   kind?: string | null;
+  /** `EmailPayload.memberId`, carried on the job. Absent on a list job an earlier release wrote. */
+  memberId?: string | null;
+  /** `EmailPayload.headers`, carried on the job. */
+  headers?: Record<string, string> | null;
   /** `EmailPayload.ref`, carried on the job. */
   ref?: string | null;
   /** The job's sending record (plan §E). Absent on a job an earlier release enqueued. */
@@ -279,7 +298,7 @@ export function emailIdempotencyKey(jobId: number, nonce: string): string {
 }
 
 /** Resolve the outgoing message from a job's payload and the current sender settings. */
-async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject" | "text" | "html" | "replyTo">): Promise<OutgoingEmail> {
+async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject" | "text" | "html" | "replyTo" | "headers">): Promise<OutgoingEmail> {
   const [from, replyTo] = await Promise.all([getFromAddress(), resolveReplyTo(ep.replyTo)]);
   return {
     to: ep.to,
@@ -288,11 +307,12 @@ async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject"
     subject: ep.subject,
     text: ep.text,
     html: ep.html ?? ep.text,
+    ...(ep.headers && Object.keys(ep.headers).length > 0 ? { headers: ep.headers } : {}),
   };
 }
 
 export async function sendEmail(
-  payload: EmailPayload & { kind?: string },
+  payload: EmailPayload,
   dbOverride?: Pick<typeof defaultDb, "insert">,
   // Whether the outbox row is written under the test key. Defaults to "an
   // override was passed" (the original opt-in); a caller passing a
@@ -328,16 +348,21 @@ export async function sendEmail(
     );
     return;
   }
+  // Campaign tags on every first-party link, before the message is frozen
+  // (plan, *Attribution*): one convention for every kind, HTML and text alike.
+  const site = getSiteBaseUrl();
   const base = {
     to: payload.to,
     subject: payload.subject,
-    text: payload.text,
-    html: payload.html ?? null,
+    text: tagEmailLinks(payload.text, payload.kind, site),
+    html: payload.html == null ? null : tagEmailLinks(payload.html, payload.kind, site),
     ...(payload.replyTo ? { replyTo: payload.replyTo } : {}),
+    ...(payload.headers ? { headers: payload.headers } : {}),
   };
   const jobPayload: EmailJobPayload = {
     ...base,
-    kind: payload.kind ?? null,
+    kind: payload.kind,
+    ...(payload.memberId ? { memberId: payload.memberId } : {}),
     ...(payload.ref ? { ref: payload.ref } : {}),
     // Frozen at enqueue (plan §E): a sender setting changed between attempts
     // cannot make a retry differ from the first send, which Resend would
@@ -517,6 +542,11 @@ export function effectiveEmailKind(ep: Pick<EmailJobPayload, "kind" | "subject">
 /** The queue's skip outcome for mail held back from a suspended account (Queue Health reads `skipped`). */
 export const RECIPIENT_SUSPENDED_SKIP = { skipped: true, reason: "recipient_suspended" } as const;
 
+/** The queue's skip outcome for list mail held back by the recipient's choice or address (launch Phase 12). */
+function listSkip(reason: ListSkipReason) {
+  return { skipped: true, reason } as const;
+}
+
 /** The address a job will actually send to: its frozen message's, else the payload's. */
 function recipientOf(ep: EmailJobPayload): string {
   return ep.delivery?.message?.to ?? ep.to;
@@ -578,6 +608,21 @@ async function runEmailJob(ep: EmailJobPayload, row: ClaimedJobRow): Promise<Han
   };
   if (suppressible && await recipientSuspended(defaultDb, recipient)) return heldBack();
 
+  // Launch Phase 12: a list email goes only while its member's choice for the
+  // topic is on and the frozen address is still theirs. Beside the suspension
+  // rule, at the same two points, and for the same reasons: skipped here, never
+  // retried, and an admin Retry does not get round it.
+  const emailClass = emailClassOf(effectiveEmailKind(ep));
+  const listTopic = emailClass.class === "list" ? emailClass.topic : null;
+  const listHeldBack = (reason: ListSkipReason): HandlerResult => {
+    logger.info({ id: row.id, kind: ep.kind ?? null, reason }, "[email] list email held back — skipped, not sent");
+    return { ok: true, result: listSkip(reason) };
+  };
+  if (listTopic) {
+    const blocked = await listDeliveryBlock(defaultDb, ep.memberId, listTopic, recipient);
+    if (blocked) return listHeldBack(blocked);
+  }
+
   if (prior?.state === "possibly_sent") {
     // A missing or unreadable time is NaN, which counts as outside the window.
     const withinKeyWindow = Date.now() - Date.parse(prior.firstDispatchAt ?? "") < EMAIL_IDEMPOTENCY_WINDOW_MS;
@@ -615,12 +660,19 @@ async function runEmailJob(ep: EmailJobPayload, row: ClaimedJobRow): Promise<Han
   // suspension is read FOR SHARE in this same transaction (Q24: 1): a
   // suspension committed first skips the send; one waiting on this lock lands
   // after the authorisation, and this one attempt goes.
-  const withheld = await fencedTransaction(defaultDb, async (tx) => {
-    if (suppressible && await recipientSuspended(tx, recipient, true)) return true;
+  // A list email's choice and address are read FOR SHARE here too: a change
+  // committed first skips the send; one waiting on the lock lands after it.
+  const withheld = await fencedTransaction(defaultDb, async (tx): Promise<"suspended" | ListSkipReason | null> => {
+    if (suppressible && await recipientSuspended(tx, recipient, true)) return "suspended";
+    if (listTopic) {
+      const blocked = await listDeliveryBlock(tx, ep.memberId, listTopic, recipient, true);
+      if (blocked) return blocked;
+    }
     await deliveryUpdate(tx, row.id, record, true);
-    return false;
+    return null;
   });
-  if (withheld) return heldBack();
+  if (withheld === "suspended") return heldBack();
+  if (withheld) return listHeldBack(withheld);
   if (prior?.state === "possibly_sent") {
     logger.info({ id: row.id, firstDispatchAt: prior.firstDispatchAt }, "[email] resending with the same no-duplicate key after an interrupted or failed attempt");
   }

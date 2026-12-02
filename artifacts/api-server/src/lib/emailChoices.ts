@@ -1,0 +1,279 @@
+/**
+ * @purpose A member's list-email choices and the unsubscribe credential (launch Phase 12, increment 1; plan *Choices and their history*, *Unsubscribing without signing in*, *The check is at delivery*): reading and changing a choice with its history row, the insert-if-absent backfill from the sign-up answer, issuing and resolving the stored random token an email's unsubscribe link carries, and the delivery gate's question — may this list email go to this member at this address now.
+ * @subsystem accounts-auth
+ */
+import { randomBytes } from "node:crypto";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db } from "@workspace/db";
+import {
+  asyncJobsTable,
+  emailAddressTokensTable,
+  emailListChoiceHistoryTable,
+  emailListChoicesTable,
+  usersTable,
+  EMAIL_LIST_TOPICS,
+  type EmailChoiceSource,
+  type EmailListTopic,
+} from "@workspace/db/schema";
+import { logger } from "./logger";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Executor = typeof db | Tx;
+
+export type ListChoices = Record<EmailListTopic, boolean>;
+
+/** The one normal form an address is keyed by. */
+export function normalizeAddress(address: string): string {
+  return address.trim().toLowerCase();
+}
+
+export function isListTopic(value: unknown): value is EmailListTopic {
+  return typeof value === "string" && (EMAIL_LIST_TOPICS as readonly string[]).includes(value);
+}
+
+/**
+ * Give every onboarded member who has none their two choice rows from the
+ * sign-up answer, each with a `signup` history row; rows already present are
+ * kept and get no history. The same statement as migration 0190's backfill,
+ * optionally for one member. Returns how many rows it inserted.
+ */
+export async function backfillListChoices(executor: Executor = db, userId?: string): Promise<number> {
+  const forUser = userId === undefined ? sql`` : sql`AND u.id = ${userId}`;
+  const result = await executor.execute(sql`
+    WITH inserted AS (
+      INSERT INTO email_list_choices (user_id, topic, subscribed, source, changed_at)
+      SELECT u.id, t.topic,
+             COALESCE(u.marketing_consent_method IN ('default_checked', 'ticked'), false),
+             'signup',
+             COALESCE(u.marketing_consent_at, u.onboarding_completed_at)
+        FROM users u
+       CROSS JOIN (VALUES ('fact_of_the_day'), ('product_news')) AS t(topic)
+       WHERE u.onboarding_completed_at IS NOT NULL ${forUser}
+      ON CONFLICT (user_id, topic) DO NOTHING
+      RETURNING user_id, topic, subscribed, changed_at
+    ), history AS (
+      INSERT INTO email_list_choice_history (user_id, topic, subscribed, source, wording_version, created_at)
+      SELECT i.user_id, i.topic, i.subscribed, 'signup', u.marketing_consent_wording_version, i.changed_at
+        FROM inserted i JOIN users u ON u.id = i.user_id
+      RETURNING 1
+    )
+    SELECT count(*)::int AS n FROM history`);
+  return (result.rows[0] as { n?: number } | undefined)?.n ?? 0;
+}
+
+/**
+ * The sign-up answer as the member's two starting choices, written in the
+ * onboarding-completion transaction beside the consent columns (which stay the
+ * record of that one answer). Insert-if-absent, so a backfill that got there
+ * first is left as it is.
+ */
+export async function writeSignupChoices(
+  tx: Tx,
+  userId: string,
+  subscribed: boolean,
+  at: Date,
+  wordingVersion: string,
+): Promise<void> {
+  const inserted = await tx
+    .insert(emailListChoicesTable)
+    .values(EMAIL_LIST_TOPICS.map((topic) => ({ userId, topic, subscribed, source: "signup", changedAt: at })))
+    .onConflictDoNothing()
+    .returning({ topic: emailListChoicesTable.topic });
+  if (inserted.length === 0) return;
+  await tx.insert(emailListChoiceHistoryTable).values(
+    inserted.map(({ topic }) => ({ userId, topic, subscribed, source: "signup", wordingVersion, createdAt: at })),
+  );
+}
+
+/** A member's current choices; a topic with no row is off. */
+export async function readChoices(executor: Executor, userId: string): Promise<ListChoices> {
+  const rows = await executor
+    .select({ topic: emailListChoicesTable.topic, subscribed: emailListChoicesTable.subscribed })
+    .from(emailListChoicesTable)
+    .where(eq(emailListChoicesTable.userId, userId));
+  const choices = Object.fromEntries(EMAIL_LIST_TOPICS.map((t) => [t, false])) as ListChoices;
+  for (const r of rows) if (isListTopic(r.topic)) choices[r.topic] = r.subscribed;
+  return choices;
+}
+
+/**
+ * Set one choice, writing one history row when it actually changes. The
+ * current row is locked FOR UPDATE, which waits on a delivery that holds it
+ * FOR SHARE: a change committed first stops that send; one that waits lands
+ * after it (plan, *The cutoff*).
+ */
+export async function setChoice(
+  tx: Tx,
+  userId: string,
+  topic: EmailListTopic,
+  subscribed: boolean,
+  source: EmailChoiceSource,
+): Promise<{ changed: boolean }> {
+  const [current] = await tx
+    .select({ subscribed: emailListChoicesTable.subscribed })
+    .from(emailListChoicesTable)
+    .where(and(eq(emailListChoicesTable.userId, userId), eq(emailListChoicesTable.topic, topic)))
+    .for("update");
+  // An absent row reads as off, but a change always leaves an explicit row:
+  // otherwise a later sign-up backfill could turn on what the member turned off.
+  if (current && current.subscribed === subscribed) return { changed: false };
+  const now = new Date();
+  await tx
+    .insert(emailListChoicesTable)
+    .values({ userId, topic, subscribed, source, changedAt: now })
+    .onConflictDoUpdate({
+      target: [emailListChoicesTable.userId, emailListChoicesTable.topic],
+      set: { subscribed, source, changedAt: now },
+    });
+  await tx.insert(emailListChoiceHistoryTable).values({ userId, topic, subscribed, source, createdAt: now });
+  return { changed: true };
+}
+
+// ── The unsubscribe credential ───────────────────────────────────────────────
+
+/** 24 random bytes, URL-safe: 32 characters. */
+function newToken(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+/**
+ * The `member_list` token for (member, address), issued once and reused by
+ * every list email to that association. A token held for the same address by
+ * anyone else (an earlier account at it) is replaced, so its old links stop
+ * working; the address's own normal form is the key.
+ */
+export async function issueMemberListToken(executor: Executor, userId: string, address: string): Promise<string> {
+  const addressNormalized = normalizeAddress(address);
+  const token = newToken();
+  const [row] = await executor
+    .insert(emailAddressTokensTable)
+    .values({ token, kind: "member_list", addressNormalized, userId })
+    .onConflictDoUpdate({
+      target: [emailAddressTokensTable.kind, emailAddressTokensTable.addressNormalized],
+      // Kept when it is still this member's; replaced when it was someone else's.
+      set: {
+        token: sql`CASE WHEN ${emailAddressTokensTable.userId} = excluded.user_id THEN ${emailAddressTokensTable.token} ELSE excluded.token END`,
+        userId: sql`excluded.user_id`,
+        createdAt: sql`CASE WHEN ${emailAddressTokensTable.userId} = excluded.user_id THEN ${emailAddressTokensTable.createdAt} ELSE excluded.created_at END`,
+      },
+    })
+    .returning({ token: emailAddressTokensTable.token });
+  return row!.token;
+}
+
+/** Token shape: what `newToken` makes. Anything else is not looked up. */
+const TOKEN_SHAPE = /^[A-Za-z0-9_-]{32}$/;
+
+/**
+ * The member a `member_list` token still speaks for, or null. Its authority
+ * ends with the association it was issued for: the member is gone, or the
+ * address is no longer theirs. An `invite` token never resolves here.
+ */
+export async function resolveMemberListToken(executor: Executor, token: unknown): Promise<{ userId: string } | null> {
+  if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
+  const [row] = await executor
+    .select({ userId: usersTable.id })
+    .from(emailAddressTokensTable)
+    .innerJoin(usersTable, eq(usersTable.id, emailAddressTokensTable.userId))
+    .where(and(
+      eq(emailAddressTokensTable.token, token),
+      eq(emailAddressTokensTable.kind, "member_list"),
+      sql`lower(${usersTable.email}) = ${emailAddressTokensTable.addressNormalized}`,
+    ))
+    .limit(1);
+  return row ?? null;
+}
+
+// ── The delivery gate ────────────────────────────────────────────────────────
+
+/** Why a list email was held back at delivery (Queue Health reads `skipped`). */
+export const LIST_SKIP_REASONS = [
+  "recipient_unsubscribed",
+  "recipient_address_changed",
+  "legacy_list_mail_retired",
+] as const;
+export type ListSkipReason = (typeof LIST_SKIP_REASONS)[number];
+
+/**
+ * Whether a list email written for `memberId` may go to `address` now: the
+ * member's choice for `topic` is on and the address is still theirs. `lock`
+ * reads both rows FOR SHARE, so a change of choice or address cannot commit
+ * between this answer and the end of the transaction that asked it. A job with
+ * no member binding was written by a release before this one, and is retired.
+ */
+export async function listDeliveryBlock(
+  executor: Executor,
+  memberId: string | null | undefined,
+  topic: EmailListTopic,
+  address: string,
+  lock = false,
+): Promise<ListSkipReason | null> {
+  if (!memberId) return "legacy_list_mail_retired";
+  const userQ = executor.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, memberId));
+  const [user] = lock ? await userQ.for("share") : await userQ;
+  if (!user?.email || normalizeAddress(user.email) !== normalizeAddress(address)) return "recipient_address_changed";
+  const choiceQ = executor
+    .select({ subscribed: emailListChoicesTable.subscribed })
+    .from(emailListChoicesTable)
+    .where(and(eq(emailListChoicesTable.userId, memberId), eq(emailListChoicesTable.topic, topic)));
+  const [choice] = lock ? await choiceQ.for("share") : await choiceQ;
+  return choice?.subscribed ? null : "recipient_unsubscribed";
+}
+
+// ── The cutover ──────────────────────────────────────────────────────────────
+
+/**
+ * Finish as skipped every Fact of the Day job an earlier release queued (no
+ * member binding, so no unsubscribe content) that was never attempted. A job
+ * that was attempted is left to the never-twice protocol, and the delivery
+ * gate holds it back anyway. Account mail is untouched. Returns the count.
+ */
+export async function retireLegacyListMail(executor: Executor = db): Promise<number> {
+  const retired = await executor
+    .update(asyncJobsTable)
+    .set({
+      status: "done",
+      result: { skipped: true, reason: "legacy_list_mail_retired" },
+      updatedAt: new Date(),
+    })
+    .where(and(
+      eq(asyncJobsTable.queue, "email"),
+      eq(asyncJobsTable.status, "pending"),
+      eq(asyncJobsTable.attempts, 0),
+      sql`${asyncJobsTable.payload}->>'kind' = 'fact_of_the_day'`,
+      sql`${asyncJobsTable.payload}->>'memberId' IS NULL`,
+      sql`COALESCE(${asyncJobsTable.payload}->'delivery'->>'state', 'unsent') = 'unsent'`,
+    ))
+    .returning({ id: asyncJobsTable.id });
+  return retired.length;
+}
+
+/**
+ * At start, before the daily producer and the email worker: retire the
+ * earlier release's queued list mail, then give every onboarded member their
+ * choice rows. Neither failure stops the start — the delivery gate holds back
+ * unbound list mail, and a member with no rows is off — but each is logged.
+ */
+export async function prepareListMailAtStart(): Promise<void> {
+  try {
+    const retired = await retireLegacyListMail();
+    const backfilled = await backfillListChoices();
+    logger.info({ retired, backfilled }, "[email] list-mail cutover: legacy list mail retired, choice rows backfilled");
+  } catch (err) {
+    logger.error({ err }, "[email] list-mail cutover failed; the delivery gate still holds back unbound list mail");
+  }
+}
+
+/** Which of `userIds` have `topic` on. */
+export async function membersWithChoiceOn(executor: Executor, topic: EmailListTopic, userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await executor
+    .select({ userId: emailListChoicesTable.userId })
+    .from(emailListChoicesTable)
+    .where(and(
+      eq(emailListChoicesTable.topic, topic),
+      eq(emailListChoicesTable.subscribed, true),
+      inArray(emailListChoicesTable.userId, userIds),
+    ));
+  return new Set(rows.map((r) => r.userId));
+}
