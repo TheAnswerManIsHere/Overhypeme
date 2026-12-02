@@ -9,7 +9,7 @@
  * is listed first, in warning colour, so the total is never read as complete
  * when it is not.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { usd } from "./costsFormat";
@@ -21,6 +21,7 @@ export interface VendorLedgerLine {
   id: string;
   name: string;
   billsFor: string;
+  category: CostCategory;
   source: "ai_record" | "stripe" | "entered";
   shared: boolean;
   unused: string | null;
@@ -217,10 +218,18 @@ function VendorRow({ v, open, onToggle, entries, shares, onChanged }: {
 
 type Status = { state: "idle" | "saving" | "failed"; message?: string };
 
-/** Run one write, then reload the page's figures; a refusal is shown in place. */
+/**
+ * Run one write, then reload the page's figures; a refusal is shown in place.
+ * One write at a time: a second submit while one is in flight (a double-click)
+ * is dropped, never sent, since an added cost is a new row each time (PR #1463
+ * round 1, 4774375964). The ref closes the gap before the state re-renders.
+ */
 function useWrite(onChanged: () => Promise<void>) {
   const [status, setStatus] = useState<Status>({ state: "idle" });
+  const pending = useRef(false);
   const run = async (fn: () => Promise<void>): Promise<boolean> => {
+    if (pending.current) return false;
+    pending.current = true;
     setStatus({ state: "saving" });
     try {
       await fn();
@@ -230,13 +239,15 @@ function useWrite(onChanged: () => Promise<void>) {
     } catch (e) {
       setStatus({ state: "failed", message: (e as Error).message });
       return false;
+    } finally {
+      pending.current = false;
     }
   };
-  return { status, run };
+  return { status, run, busy: status.state === "saving" };
 }
 
 function VendorEditor({ v, entries, shares, onChanged }: { v: VendorLedgerLine; entries: EntryView[]; shares: ShareView[]; onChanged: () => Promise<void> }) {
-  const { status, run } = useWrite(onChanged);
+  const { status, run, busy } = useWrite(onChanged);
   if (v.unused) return <p className="text-xs text-muted-foreground">{v.unused}</p>;
   return (
     <div className="flex flex-col gap-3 text-xs pl-2 border-l-2 border-border" data-testid={`vendor-editor-${v.id}`}>
@@ -245,11 +256,11 @@ function VendorEditor({ v, entries, shares, onChanged }: { v: VendorLedgerLine; 
         <p className="text-muted-foreground">No cost entered for {v.name}.</p>
       ) : (
         <ul className="flex flex-col gap-1">
-          {entries.map((e) => <EntryRow key={e.id} e={e} run={run} />)}
+          {entries.map((e) => <EntryRow key={e.id} e={e} run={run} busy={busy} />)}
         </ul>
       )}
-      <AddEntry v={v} run={run} />
-      <ShareForm v={v} shares={shares} run={run} />
+      <AddEntry v={v} run={run} busy={busy} />
+      <ShareForm v={v} shares={shares} run={run} busy={busy} />
       {status.state === "saving" && <p className="flex items-center gap-1 text-muted-foreground" role="status"><Loader2 className="w-3 h-3 animate-spin" /> Saving…</p>}
       {status.state === "failed" && <p className="text-destructive" role="alert">{status.message}</p>}
     </div>
@@ -265,7 +276,9 @@ function describeEntry(e: EntryView): string {
   return `${e.label}: ${amount} ${per}, ${CATEGORY_LABELS[e.category].toLowerCase()}, ${span}`;
 }
 
-function EntryRow({ e, run }: { e: EntryView; run: (fn: () => Promise<void>) => Promise<boolean> }) {
+type Run = (fn: () => Promise<void>) => Promise<boolean>;
+
+function EntryRow({ e, run, busy }: { e: EntryView; run: Run; busy: boolean }) {
   const [mode, setMode] = useState<"view" | "change" | "end">("view");
   const [amount, setAmount] = useState(String(e.amountUsd));
   const [label, setLabel] = useState(e.label);
@@ -277,7 +290,7 @@ function EntryRow({ e, run }: { e: EntryView; run: (fn: () => Promise<void>) => 
         <span className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setMode("change")}>Correct</Button>
           {e.entryType !== "bill" && !e.endDay && <Button variant="outline" size="sm" onClick={() => setMode("end")}>End</Button>}
-          <Button variant="outline" size="sm" onClick={() => {
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => {
             if (window.confirm(`Remove "${e.label}"? It stops counting on every day. Use End instead if the cost was real and has stopped.`)) {
               void run(() => send("DELETE", `/api/admin/costs/entries/${e.id}`));
             }
@@ -291,7 +304,7 @@ function EntryRow({ e, run }: { e: EntryView; run: (fn: () => Promise<void>) => 
         }}>
           <label className="flex flex-col">What it covers<input className={field} value={label} onChange={(x) => setLabel(x.target.value)} maxLength={120} /></label>
           <label className="flex flex-col">Amount, US dollars<input className={field} inputMode="decimal" value={amount} onChange={(x) => setAmount(x.target.value)} /></label>
-          <Button size="sm" type="submit">Save the correction</Button>
+          <Button size="sm" type="submit" disabled={busy}>Save the correction</Button>
           <Button size="sm" variant="outline" type="button" onClick={() => setMode("view")}>Cancel</Button>
           <span className="basis-full text-muted-foreground">A correction changes every day the entry covers. If the price changed, End this one and add the new amount instead.</span>
         </form>
@@ -302,7 +315,7 @@ function EntryRow({ e, run }: { e: EntryView; run: (fn: () => Promise<void>) => 
           void run(() => send("POST", `/api/admin/costs/entries/${e.id}/end`, { endDay })).then((ok) => ok && setMode("view"));
         }}>
           <label className="flex flex-col">Last day it counts<input className={field} type="date" value={endDay} onChange={(x) => setEndDay(x.target.value)} /></label>
-          <Button size="sm" type="submit">End it</Button>
+          <Button size="sm" type="submit" disabled={busy}>End it</Button>
           <Button size="sm" variant="outline" type="button" onClick={() => setMode("view")}>Cancel</Button>
         </form>
       )}
@@ -310,10 +323,12 @@ function EntryRow({ e, run }: { e: EntryView; run: (fn: () => Promise<void>) => 
   );
 }
 
-function AddEntry({ v, run }: { v: VendorLedgerLine; run: (fn: () => Promise<void>) => Promise<boolean> }) {
+function AddEntry({ v, run, busy }: { v: VendorLedgerLine; run: Run; busy: boolean }) {
   const readBill = v.source !== "entered";
   const [entryType, setEntryType] = useState<EntryView["entryType"]>(readBill ? "allocation" : "recurring");
-  const [category, setCategory] = useState<CostCategory>(readBill ? "building" : v.byCategory.building > 0 ? "building" : "running_fixed");
+  // The inventory's own category, never one guessed from the period's totals (PR #1463 round 1, 4774375953); an allocation on a
+  // read bill starts on building, since allocating into the bill's own category would move nothing.
+  const [category, setCategory] = useState<CostCategory>(readBill ? "building" : v.category);
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [period, setPeriod] = useState<"month" | "year">("month");
@@ -360,12 +375,12 @@ function AddEntry({ v, run }: { v: VendorLedgerLine; run: (fn: () => Promise<voi
       <label className="flex flex-col">{entryType === "bill" ? "Last day it covers" : "Until (optional)"}
         <input className={field} type="date" value={endDay} onChange={(x) => setEndDay(x.target.value)} required={entryType === "bill"} />
       </label>
-      <Button size="sm" type="submit">{readBill ? "Save the allocation" : "Add the cost"}</Button>
+      <Button size="sm" type="submit" disabled={busy}>{readBill ? "Save the allocation" : "Add the cost"}</Button>
     </form>
   );
 }
 
-function ShareForm({ v, shares, run }: { v: VendorLedgerLine; shares: ShareView[]; run: (fn: () => Promise<void>) => Promise<boolean> }) {
+function ShareForm({ v, shares, run, busy }: { v: VendorLedgerLine; shares: ShareView[]; run: Run; busy: boolean }) {
   const [percent, setPercent] = useState(v.sharePercent == null ? "" : String(v.sharePercent));
   const [fromMonth, setFromMonth] = useState(thisMonth());
   return (
@@ -383,7 +398,7 @@ function ShareForm({ v, shares, run }: { v: VendorLedgerLine; shares: ShareView[
       </span>
       <label className="flex flex-col">Share, percent<input className={field} inputMode="decimal" value={percent} onChange={(x) => setPercent(x.target.value)} placeholder="50" required /></label>
       <label className="flex flex-col">From the month<input className={field} type="month" value={fromMonth} min={thisMonth()} onChange={(x) => setFromMonth(x.target.value)} required /></label>
-      <Button size="sm" type="submit">Set the share</Button>
+      <Button size="sm" type="submit" disabled={busy}>Set the share</Button>
     </form>
   );
 }

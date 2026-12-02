@@ -170,6 +170,35 @@ describe("the ledger fold", () => {
     assert.equal(apple!.missing?.reason, "no_entry");
   });
 
+  it("counts only days up to today, each still at its month's or bill's rate (PR #1463 round 1, 4774375942)", () => {
+    const r = foldLedger({
+      days: DEC, today: "2001-12-02", vendors: [v("sentry"), v("resend"), v("replit")], shares: [], ai: new Map(), stripe: new Map(),
+      entries: [
+        entry({ vendor: "sentry", entryType: "recurring", amountUsd: 31, startDay: "2001-12-01" }),
+        entry({ vendor: "resend", entryType: "bill", amountUsd: 62, startDay: "2001-12-01", endDay: "2001-12-31" }),
+        entry({ vendor: "replit", entryType: "recurring", amountUsd: 62, startDay: "2001-12-01" }),
+        entry({ vendor: "replit", entryType: "allocation", category: "building", amountUsd: 31, startDay: "2001-12-01" }),
+      ],
+    });
+    near(r.vendors[0]!.totalUsd, 2, "$31 a month is $2 by the 2nd, not $31");
+    near(r.vendors[1]!.totalUsd, 4, "a bill spread over the month, two days of it");
+    near(r.vendors[2]!.byCategory.building, 2);
+    near(r.vendors[2]!.byCategory.running_fixed, 2);
+    near(r.totalUsd, 10, "2 + 4 + Replit's 4");
+    near([...r.perDay.values()].reduce((a, b) => a + b, 0), r.totalUsd, "the days and the total agree");
+    near(r.perDay.get("2001-12-20")!, 0);
+  });
+
+  it("gives a wholly future period no spending and no error", () => {
+    const r = foldLedger({
+      days: DEC, today: "2001-11-15", vendors: VENDORS, shares: [{ vendor: "github", fromDay: "2001-11-01", percent: 50 }], ai: new Map(), stripe: new Map(),
+      entries: [entry({ vendor: "sentry", entryType: "recurring", amountUsd: 31, startDay: "2001-11-01" })],
+    });
+    near(r.totalUsd, 0);
+    assert.ok(r.vendors.every((x) => x.missing == null && x.totalUsd === 0));
+    assert.equal(r.vendors.find((x) => x.id === "github")!.sharePercent, 50);
+  });
+
   it("totals every category across vendors, and per day", () => {
     const ai = new Map(NOV.map((d) => [`openai|${d}`, { usd: 2, billed: false }]));
     const r = fold({ vendors: [v("openai"), v("agent_tools")], ai,

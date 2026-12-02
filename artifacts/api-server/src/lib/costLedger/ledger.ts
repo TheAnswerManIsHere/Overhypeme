@@ -71,6 +71,8 @@ export interface VendorLedgerLine {
   id: string;
   name: string;
   billsFor: string;
+  /** The inventory's own category: where a new entry for it goes unless the admin says otherwise. */
+  category: CostCategory;
   source: Vendor["source"];
   shared: boolean;
   unused: string | null;
@@ -185,7 +187,9 @@ export function foldLedger(input: LedgerInput): LedgerResult {
     const missingDays: string[] = [];
     const noShareDays: string[] = [];
 
-    for (const day of input.days) {
+    // Actual spending only: a day after today has not happened, so it adds nothing, while each
+    // day's amount still divides by its whole month, year or bill (PR #1463 round 1, 4774375942).
+    for (const day of shown) {
       const { own, shareable, basis } = sourceDay(v, day, input, bills, recurring);
       // A share divides what serves other work too; a vendor known to serve other work counts none of it until one is set.
       const share = shareOn(shares, day);
@@ -194,11 +198,9 @@ export function foldLedger(input: LedgerInput): LedgerResult {
       for (const c of COST_CATEGORIES) dayCats[c] = own[c] + shareable[c] * kept;
       for (const a of allocations.filter((e) => covers(e, day))) allocate(dayCats, v.category, a.category, dailyAmount(a, day));
 
-      if (day <= input.today) {
-        basisDays[basis]++;
-        if (basis === "none" && v.source === "entered" && !v.unused) missingDays.push(day);
-        if (share == null && v.shared && sumCategories(shareable) !== 0) noShareDays.push(day);
-      }
+      basisDays[basis]++;
+      if (basis === "none" && v.source === "entered" && !v.unused) missingDays.push(day);
+      if (share == null && v.shared && sumCategories(shareable) !== 0) noShareDays.push(day);
       perDay.set(day, (perDay.get(day) ?? 0) + sumCategories(dayCats));
       for (const c of COST_CATEGORIES) cats[c] += dayCats[c];
     }
@@ -218,6 +220,7 @@ export function foldLedger(input: LedgerInput): LedgerResult {
       id: v.id,
       name: v.name,
       billsFor: v.billsFor,
+      category: v.category,
       source: v.source,
       shared: v.shared,
       unused: v.unused ?? null,

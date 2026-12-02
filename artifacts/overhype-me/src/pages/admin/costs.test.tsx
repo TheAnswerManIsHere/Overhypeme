@@ -19,7 +19,7 @@ import { missingSentence, type VendorLedgerLine } from "./costsVendors";
 
 const cats = (running_variable = 0, running_fixed = 0, building = 0) => ({ running_variable, running_fixed, building });
 const vendorLine = (over: Partial<VendorLedgerLine> & Pick<VendorLedgerLine, "id" | "name">): VendorLedgerLine => ({
-  billsFor: "x", source: "entered", shared: false, unused: null, sharePercent: null, totalUsd: 0, byCategory: cats(),
+  billsFor: "x", category: "running_fixed", source: "entered", shared: false, unused: null, sharePercent: null, totalUsd: 0, byCategory: cats(),
   basisDays: { bill: 0, record: 0, entered: 0, none: 2 }, missing: null, ...over,
 });
 
@@ -53,6 +53,7 @@ const REPORT: CostsReport = {
         missing: { reason: "no_share", days: 1, since: "2026-12-02" } }),
       vendorLine({ id: "resend", name: "Resend", totalUsd: 20, byCategory: cats(0, 20), basisDays: { bill: 0, record: 0, entered: 2, none: 0 } }),
       vendorLine({ id: "sentry", name: "Sentry", missing: { reason: "no_entry", days: 2, since: "2026-12-01" } }),
+      vendorLine({ id: "github", name: "GitHub", category: "building", shared: true }),
       vendorLine({ id: "anthropic", name: "Anthropic", unused: "Its credentials are in the environment, but no server code calls Anthropic." }),
     ],
     byCategory: cats(0.99, 20, 0.2),
@@ -181,6 +182,42 @@ describe("Costs page", () => {
     const post = calls.find((c) => c.init?.method === "POST")!;
     expect(post.url).toBe("/api/admin/costs/entries");
     expect(JSON.parse(String(post.init!.body))).toMatchObject({ vendor: "sentry", entryType: "recurring", label: "Team plan", amountUsd: 26, period: "month" });
+  });
+
+  it("starts a new cost in the inventory's category, never one guessed from the totals (PR #1463 round 1, 4774375953)", async () => {
+    stub(REPORT);
+    render(<AdminCosts />);
+    fireEvent.click(within(await screen.findByTestId("vendor-github")).getByRole("button", { name: "GitHub" }));
+    expect((within(screen.getByTestId("add-entry-github")).getByLabelText("Counts as") as HTMLSelectElement).value).toBe("building");
+    fireEvent.click(within(screen.getByTestId("vendor-resend")).getByRole("button", { name: "Resend" }));
+    expect((within(screen.getByTestId("add-entry-resend")).getByLabelText("Counts as") as HTMLSelectElement).value).toBe("running_fixed");
+    fireEvent.click(within(screen.getByTestId("vendor-fal")).getByRole("button", { name: "fal" }));
+    expect((within(screen.getByTestId("add-entry-fal")).getByLabelText("Counts as") as HTMLSelectElement).value).toBe("building");
+  });
+
+  it("sends one write for a double submit, with the buttons off while it saves (PR #1463 round 1, 4774375964)", async () => {
+    let release!: () => void;
+    const posts: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push(url);
+        await new Promise<void>((r) => { release = r; });
+        return new Response(JSON.stringify({ id: 9 }), { status: 200 });
+      }
+      return new Response(JSON.stringify(REPORT), { status: 200 });
+    }));
+    render(<AdminCosts />);
+    fireEvent.click(within(await screen.findByTestId("vendor-sentry")).getByRole("button", { name: "Sentry" }));
+    const form = screen.getByTestId("add-entry-sentry");
+    fireEvent.change(within(form).getByPlaceholderText("Core plan"), { target: { value: "Team plan" } });
+    fireEvent.change(within(form).getByPlaceholderText("25.00"), { target: { value: "26" } });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect((within(form).getByRole("button", { name: "Add the cost" }) as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.submit(form);
+    release();
+    await waitFor(() => expect((within(screen.getByTestId("add-entry-sentry")).getByRole("button", { name: "Add the cost" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(posts).toEqual(["/api/admin/costs/entries"]);
   });
 
   it("shows a refused write in place, in the server's words", async () => {
