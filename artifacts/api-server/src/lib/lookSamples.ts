@@ -59,24 +59,22 @@ const EXTENSION: Record<string, string> = { "image/jpeg": "jpg", "image/png": "p
 
 /**
  * Make the picture behind `token` on evaluation panel `panelId` the sample of
- * look `lookStyleId`. Refused, with a reason, when the look is not active, the
- * panel was drawn in another look, the picture does not exist (yet), or it was
- * not drawn on the styled engine.
+ * the look that panel was drawn in. Null when there is no such panel; refused,
+ * with a reason, when the look is not offered, the picture does not exist
+ * (yet), or it was not drawn on the styled engine.
  */
 export async function setLookSample(args: {
-  lookStyleId: string;
   panelId: number;
   token: string;
   adminUserId: string;
-}): Promise<{ previewImagePath: string }> {
-  const { lookStyleId, panelId, token, adminUserId } = args;
-  const [look] = await db.select({ id: lookStylesTable.id, isActive: lookStylesTable.isActive })
-    .from(lookStylesTable).where(eq(lookStylesTable.id, lookStyleId));
-  if (!look || !look.isActive || lookStyleId === "none") throw new LookSampleRefused("That look is not offered, so it takes no sample.");
-
+}): Promise<{ lookStyleId: string; previewImagePath: string } | null> {
+  const { panelId, token, adminUserId } = args;
   const [panel] = await db.select().from(comparisonPanelsTable).where(eq(comparisonPanelsTable.id, panelId));
-  if (!panel) throw new LookSampleRefused("That picture's panel no longer exists.");
-  if (panel.lookStyleId !== lookStyleId) throw new LookSampleRefused("That picture was drawn in another look.");
+  if (!panel) return null;
+  const lookStyleId = panel.lookStyleId;
+  const [look] = await db.select({ isActive: lookStylesTable.isActive })
+    .from(lookStylesTable).where(eq(lookStylesTable.id, lookStyleId));
+  if (!look || !look.isActive || lookStyleId === "none") throw new LookSampleRefused("That picture's look is not offered, so it takes no sample.");
 
   const cells = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.panelId, panelId));
   const cell = cells.find((c) => blindToken(panel, c.id) === token);
@@ -103,5 +101,5 @@ export async function setLookSample(args: {
       detail: { lookStyleId, panelId, cellId: cell.id, engineId: cell.engineId, previewImagePath },
     }], tx);
   });
-  return { previewImagePath };
+  return { lookStyleId, previewImagePath };
 }
