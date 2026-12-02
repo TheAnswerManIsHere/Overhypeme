@@ -248,7 +248,7 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
     // A7): one reconciler pass, then the due filing jobs and emails worked off
     // here, bounded. Switched off, it queues nothing and finds little due.
     run: async () => (await import("./moderation/ncmecSubmission")).runDailyFiling(),
-    failure: shapeOnly(["recovered", "enqueued", "finalisedFailed", "alerted", "passes", "stillDue"]),
+    failure: shapeOnly(["recovered", "enqueued", "finalisedFailed", "alerted", "alertsScheduled", "passes", "stillDue"]),
   },
   "child-safety-recovery": {
     // A case preserved with no report row gets one; every unfiled case not

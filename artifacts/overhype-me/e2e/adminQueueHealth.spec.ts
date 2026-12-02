@@ -39,6 +39,7 @@ const REGISTERED_QUEUES = [
   "gag_prefill",
   "image_generation",
   "image_prompt_generation",
+  "ncmec_submit",
   "operations_drill",
   "photo_subject_check",
 ] as const;

@@ -94,13 +94,15 @@ export function safetyScreenUrl(): string {
  * they are enqueued at once. Throws when an enqueue fails.
  */
 export async function sendSafetyEmails(
-  message: { subject: string; text: string },
+  message: { subject: string; text: string; ref?: string },
   opts: { tx?: Tx; recipients?: string[] } = {},
 ): Promise<void> {
   const recipients = opts.recipients ?? await caseAlertRecipients();
-  const payload = (to: string) => ({ to, kind: "admin_ncmec_alert", subject: message.subject, text: message.text, html: `<pre>${escapeHtml(message.text)}</pre>` });
+  const payload = (to: string) => ({ to, kind: "admin_ncmec_alert", subject: message.subject, text: message.text, html: `<pre>${escapeHtml(message.text)}</pre>`, ...(message.ref ? { ref: message.ref } : {}) });
   if (opts.tx) {
-    for (const to of recipients) await sendEmail(payload(to), opts.tx, { insertUnderTestKey: false });
+    // Under a test key too when referenced: a referenced alert is read back
+    // from the queue, so its jobs must exist wherever its sender reads them.
+    for (const to of recipients) await sendEmail(payload(to), opts.tx, { insertUnderTestKey: message.ref != null });
   } else {
     await Promise.all(recipients.map((to) => sendEmail(payload(to))));
   }
@@ -499,14 +501,19 @@ type CaseRow = typeof ncmecReportsTable.$inferSelect;
  * operator filing by hand while any of these stands could file the case twice.
  */
 async function automationHold(tx: Tx, row: CaseRow): Promise<string | null> {
-  if (row.finishStartedAt) return "NCMEC may be finishing this case's report right now.";
+  if (row.finishStartedAt) return "NCMEC may be finishing this case's report right now. Wait for it to finish.";
   const [live] = await tx
     .select({ live: sql<boolean>`${hasLiveSubmitJobSql()}` })
     .from(ncmecReportsTable)
     .where(eq(ncmecReportsTable.id, row.id));
-  if (live?.live) return "This case is queued or being sent to NCMEC.";
-  if (row.reportId && (row.submissionStatus === "pending" || row.submissionStatus === "in_progress")) return `NCMEC holds an unfinished report (${row.reportId}) for this case from an earlier attempt.`;
-  if (row.testSubmissionStartedAt && !row.testReportId) return "A test send of this case did not report back.";
+  if (live?.live) return "This case is queued or being sent to NCMEC. Wait for it to finish.";
+  // Whatever the case's status, failed included: an automatic attempt opened
+  // this report with NCMEC and its outcome was never settled, so NCMEC may
+  // already hold it as filed (July §5.8: a non-null report id not resolved).
+  if (row.reportId && row.submissionStatus !== "submitted") {
+    return `NCMEC holds report ${row.reportId} for this case from an automatic attempt that was never settled; it may already be filed. It has to be resolved with NCMEC before the case is filed by hand.`;
+  }
+  if (row.testSubmissionStartedAt && !row.testReportId) return "A test send of this case did not report back. Wait for it to be resolved.";
   return null;
 }
 
@@ -520,11 +527,11 @@ async function refuseWhileAutomationHolds(tx: Tx, row: CaseRow): Promise<void> {
   if (row.submissionStatus === "submitted") throw new SafetyCaseError(409, `This case was already filed with NCMEC automatically (report ${row.reportId}).`);
   if (row.manuallyFiledAt || row.submissionStatus === "filed_manually" || row.submissionStatus === "failed" || row.manualHandlingSince) {
     const hold = await automationHold(tx, row);
-    if (hold) throw new SafetyCaseError(409, `${hold} Wait for it to finish before recording a filing.`);
+    if (hold) throw new SafetyCaseError(409, hold);
     return;
   }
   const hold = await automationHold(tx, row);
-  if (hold) throw new SafetyCaseError(409, `${hold} Take the case into manual handling once it has finished.`);
+  if (hold) throw new SafetyCaseError(409, hold);
   const state: NcmecWaitingState = classifyWaitingState(row, null, await readSubmissionConfig());
   if (!(NCMEC_WAITING_ON_A_PERSON as readonly NcmecWaitingState[]).includes(state)) {
     throw new SafetyCaseError(409, "This case is due to be filed automatically. Take it into manual handling first if you are filing it by hand.");
@@ -546,7 +553,7 @@ export async function takeManualHandling(reportId: number, reason: string, actor
     }
     if (before.manualHandlingSince) throw new SafetyCaseError(409, "This case is already in manual handling.");
     const hold = await automationHold(tx, before);
-    if (hold) throw new SafetyCaseError(409, `${hold} Try again once it has finished.`);
+    if (hold) throw new SafetyCaseError(409, hold);
     const now = new Date();
     await tx.update(ncmecReportsTable).set({ manualHandlingSince: now }).where(eq(ncmecReportsTable.id, reportId));
     await audit(tx, reportId, actor, "take_manual_handling", why, { manualHandlingSince: null, submissionStatus: before.submissionStatus }, { manualHandlingSince: now.toISOString() });
