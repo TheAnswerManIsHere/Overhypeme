@@ -481,6 +481,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 <MyImagePicker
                   selected={someoneStored}
                   onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
+                  // Opening Upload new drops a stored photo and its check; their uploaded photo stays, shown in that tab (#1428).
+                  onUploadTabOpen={() => setSomeoneStored(null)}
                   forSomeoneElse={{
                     uploadSlot: (
                       <FriendPhotoUpload
@@ -494,7 +496,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 />
               </>
             ) : (
-              <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} />
+              <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground">Checking your photo…</p>}

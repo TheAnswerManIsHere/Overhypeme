@@ -14,6 +14,8 @@ interface Props {
   onAutoSelect?: (next: MyImageSource) => void;
   /** A new upload has started, before it finishes; the photo it will replace is no longer the one being decided on (#1393). */
   onUploadStart?: () => void;
+  /** The Upload new tab was opened (a tap, not the first render): the photo chosen in My photos is no longer the one being decided on (#1428). */
+  onUploadTabOpen?: () => void;
   /** Tabs to hide entirely. Useful when a parent wants to restrict available choices. */
   hideTabs?: Tab[];
   /**
@@ -33,10 +35,15 @@ type Tab = "library" | "upload";
  * sorts it first). The library tab auto-selects whichever image is first
  * (so the profile photo is the implicit default on tab activation).
  */
-export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, hideTabs, forSomeoneElse }: Props) {
+export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart, onUploadTabOpen, hideTabs, forSomeoneElse }: Props) {
   const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : "library"));
   const [reloadKey, setReloadKey] = useState(0);
   const isDesktop = useDesktopModality();
+  const openTab = (next: Tab) => {
+    if (next === tab) return;
+    setTab(next);
+    if (next === "upload") onUploadTabOpen?.();
+  };
 
   const allLibrary = useMyImages({ enabled: tab === "library", reloadKey });
   // The profile photo is filtered before display and before any default pick.
@@ -69,7 +76,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
           <button
             key={t.value}
             type="button"
-            onClick={() => setTab(t.value)}
+            onClick={() => openTab(t.value)}
             className={cn(
               "flex-1 rounded px-3 py-1.5 text-xs font-mono uppercase tracking-widest transition",
               tab === t.value ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -115,7 +122,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
       )}
 
       {tab === "library" && library.rows.length === 0 && !library.isLoading && (
-        <Button variant="secondary" type="button" onClick={() => setTab("upload")}>
+        <Button variant="secondary" type="button" onClick={() => openTab("upload")}>
           {forSomeoneElse ? "Upload a photo of them" : "Upload your first photo"}
         </Button>
       )}
