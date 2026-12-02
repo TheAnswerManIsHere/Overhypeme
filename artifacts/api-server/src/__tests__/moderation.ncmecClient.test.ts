@@ -940,8 +940,8 @@ describe("buildFileDetailsXml", () => {
     <originalFileName>meme.jpg</originalFileName>
     <fileRelevance>Reported</fileRelevance>
     <fileAnnotations>
-        <potentialMeme>1</potentialMeme>
-        <generativeAi>1</generativeAi>
+        <potentialMeme>true</potentialMeme>
+        <generativeAi>true</generativeAi>
     </fileAnnotations>
     <ipCaptureEvent>
         <ipAddress>203.0.113.7</ipAddress>
@@ -954,32 +954,31 @@ describe("buildFileDetailsXml", () => {
     );
   });
 
-  it("writes annotations as 0|1 values, not as empty marker elements", () => {
-    // The report-level <reportAnnotations> ARE empty markers and the two are easy to
-    // conflate; <fileAnnotations> children are 0|1.
+  it("sends annotations only as true, and omits a flag that does not hold", () => {
+    // NCMEC's schema fixes each <fileAnnotations> child to `true`; the 7b.3 test filing was
+    // refused with 4100 for <generativeAi>0</generativeAi>.
     const xml = buildFileDetailsXml({
       reportId: "1",
       fileId: "f",
       contentOrigin: "user_upload",
       potentialMeme: false,
     });
-    assert.match(xml, /<potentialMeme>0<\/potentialMeme>/);
-    assert.match(xml, /<generativeAi>0<\/generativeAi>/);
-    assert.doesNotMatch(xml, /<generativeAi\s*\/>/);
+    assert.doesNotMatch(xml, /potentialMeme|generativeAi|fileAnnotations/);
+    assert.doesNotMatch(xml, />0</);
   });
 
   it("sets <generativeAi> only from persisted provenance", () => {
     const generated = buildFileDetailsXml({ reportId: "1", fileId: "f", contentOrigin: "generated" });
-    assert.match(generated, /<generativeAi>1<\/generativeAi>/);
+    assert.match(generated, /<generativeAi>true<\/generativeAi>/);
     for (const origin of ["user_upload", "stock", "template", "identity"] as const) {
       const xml = buildFileDetailsXml({ reportId: "1", fileId: "f", contentOrigin: origin });
-      assert.match(xml, /<generativeAi>0<\/generativeAi>/, `${origin} must not be reported as AI-generated`);
+      assert.doesNotMatch(xml, /generativeAi/, `${origin} must not be reported as AI-generated`);
     }
   });
 
   it("omits <generativeAi> when provenance is genuinely unknown", () => {
-    // `0` is a positive claim that the file is NOT AI-generated. Where the origin was never
-    // captured, omission is the honest answer.
+    // Omission is the only way the schema allows to say "not AI-generated", and an
+    // unknown origin is never reported as AI-generated.
     const xml = buildFileDetailsXml({ reportId: "1", fileId: "f", contentOrigin: null });
     assert.doesNotMatch(xml, /generativeAi/);
   });

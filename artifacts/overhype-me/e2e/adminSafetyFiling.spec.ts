@@ -125,6 +125,13 @@ test.describe("Admin · Safety · automated filing", () => {
     await expect.poll(() => posts).toContain("/api/admin/safety/cases/1/not-reportable");
   });
 
+  test("work under way shows a turning spinner; settled states do not", async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId("safety-case-2-spinner")).toBeVisible();
+    await expect(page.getByTestId("safety-case-3-spinner")).toBeVisible();
+    for (const id of [1, 4, 5, 6, 7]) await expect(page.getByTestId(`safety-case-${id}-spinner`)).toHaveCount(0);
+  });
+
   test("a failed test send says so, with its reason", async ({ page }) => {
     await open(page);
     await expect(card(page, 6)).toContainText(/Failed \(test report T-9\), .* — 4100 Upload refused/);

@@ -394,7 +394,12 @@ function CaseCard({ c, filing, onSaved }: { c: SafetyCase; filing: FilingPanel |
     <div className="rounded-lg border bg-card" data-testid={`safety-case-${c.id}`}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-left hover:bg-muted/50 rounded-lg">
         <span className="font-mono text-sm">Case {c.id}</span>
-        <span className={`inline-flex items-center gap-1 text-sm font-medium ${state.className}`}><Icon className="w-4 h-4 shrink-0" />{state.label}</span>
+        <span className={`inline-flex items-center gap-1 text-sm font-medium ${state.className}`}>
+          {IN_PROGRESS.has(state.bucket)
+            ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden data-testid={`safety-case-${c.id}-spinner`} />
+            : <Icon className="w-4 h-4 shrink-0" />}
+          {state.label}
+        </span>
         {c.onHold && <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-600"><Lock className="w-4 h-4" />On hold</span>}
         <span className="text-xs text-muted-foreground ml-auto">Found {day(c.createdAt)}</span>
       </button>
@@ -502,6 +507,9 @@ function SwitchPanel({ filing, toSend, onSaved }: { filing: FilingPanel; toSend:
   );
 }
 
+/** Buckets where work is under way: their state line and count show a turning spinner. */
+const IN_PROGRESS = new Set<CaseBucket>(["sending", "test_sending", "retrying"]);
+
 /** How many cases stand where, from the same states the cards show (the plan's "aggregate counts per state"). */
 function StateCounts({ cases }: { cases: SafetyCase[] }) {
   const counts = new Map<CaseBucket, number>();
@@ -514,7 +522,10 @@ function StateCounts({ cases }: { cases: SafetyCase[] }) {
   return (
     <div className="flex flex-wrap gap-2" data-testid="safety-state-counts">
       {shown.map((b) => (
-        <span key={b} className="rounded-md border px-2 py-1 text-xs">{BUCKET_WORDS[b]}: <strong>{counts.get(b)}</strong></span>
+        <span key={b} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs">
+          {IN_PROGRESS.has(b) && <Loader2 className="w-3 h-3 animate-spin" aria-hidden />}
+          {BUCKET_WORDS[b]}: <strong>{counts.get(b)}</strong>
+        </span>
       ))}
     </div>
   );
