@@ -2,6 +2,7 @@
  * @purpose The one onboarding screen's server side (launch Phase 5, plan S5, S8, S22): reads what the form starts from (the account's display name and a provider's first name kept apart), saves a half-finished form as a draft, and completes onboarding in one write — the display name (the shared name rule), date of birth (a submitted date under 18 recorded as a refusal on the account, the date not stored), agreement to the current Terms and Privacy page (recorded in legal_acceptances), pronouns, the marketing-consent record and a fresh Turnstile challenge — for a verified account.
  * @subsystem accounts-auth
  */
+import { writeSignupChoices } from "../lib/emailChoices";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
@@ -270,7 +271,13 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
       .where(and(eq(usersTable.id, userId), isNull(usersTable.onboardingCompletedAt), isNull(usersTable.ageRefusedAt)))
       .returning({ id: usersTable.id });
     // The acceptance is recorded only with the completion it belongs to.
-    if (completed.length > 0) await recordLegalAcceptance(tx, userId, now);
+    if (completed.length > 0) {
+      await recordLegalAcceptance(tx, userId, now);
+      // The sign-up answer as both starting list choices (launch Phase 12,
+      // Q2: 1), with their history, in the same transaction as the record of
+      // that answer, so the two cannot disagree at birth.
+      await writeSignupChoices(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION);
+    }
   });
 
   res.json({ completed: true });

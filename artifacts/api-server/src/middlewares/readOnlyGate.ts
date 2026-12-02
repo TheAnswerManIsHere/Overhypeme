@@ -50,6 +50,13 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /support/contact": { allowed: true, why: "a support request (Q7: 1)" },
   // Q11: 1 — a member may save a name and pronouns, and nothing else (checked on the body below).
   "PATCH /users/me": { allowed: true, why: "a name and pronouns only (Q11); any other field is refused" },
+  // Launch Phase 12: list email keeps going during a pause (background jobs run,
+  // Q3: 1), so a member can still change whether they get it.
+  // Unsubscribing by an email's link, and a mail client's one-click button:
+  // mounted ahead of this gate (app.ts), listed here so the decision is visible.
+  "POST /email/unsubscribe": { allowed: true, why: "stops list email by an email's link; the token is the authority (launch Phase 12)", beforeLookup: true },
+  "POST /email/unsubscribe/one-click": { allowed: true, why: "a mail client's one-click unsubscribe (RFC 8058; launch Phase 12)", beforeLookup: true },
+  "PUT /users/me/email-choices": { allowed: true, why: "list email keeps sending during a pause, so a member can still stop it (launch Phase 12)" },
 
   // Refused: what visitors and members do on purpose.
   "POST /auth/register": { allowed: false, why: "creates an account" },

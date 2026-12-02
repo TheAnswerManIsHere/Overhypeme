@@ -98,7 +98,7 @@ export async function sendSafetyEmails(
   opts: { tx?: Tx; recipients?: string[] } = {},
 ): Promise<void> {
   const recipients = opts.recipients ?? await caseAlertRecipients();
-  const payload = (to: string) => ({ to, kind: "admin_ncmec_alert", subject: message.subject, text: message.text, html: `<pre>${escapeHtml(message.text)}</pre>`, ...(message.ref ? { ref: message.ref } : {}) });
+  const payload = (to: string) => ({ to, kind: "admin_ncmec_alert" as const, subject: message.subject, text: message.text, html: `<pre>${escapeHtml(message.text)}</pre>`, ...(message.ref ? { ref: message.ref } : {}) });
   if (opts.tx) {
     // Under a test key too when referenced: a referenced alert is read back
     // from the queue, so its jobs must exist wherever its sender reads them.

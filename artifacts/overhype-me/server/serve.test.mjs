@@ -27,6 +27,7 @@ beforeAll(async () => {
   writeFileSync(path.join(root, "fonts", "inter.woff2"), "w2");
   writeFileSync(path.join(root, "favicon.svg"), "<svg/>");
   writeFileSync(path.join(root, "unavailable.html"), "<!doctype html><title>unavailable</title>");
+  writeFileSync(path.join(root, "unsubscribe.html"), "<!doctype html><title>unsubscribe</title><script>1</script>");
   writeFileSync(path.join(root, "assets", "big.js"), Buffer.alloc(8 * 1024 * 1024, 97));
   writeFileSync(path.join(path.dirname(root), "outside-secret.txt"), "secret");
   server = createServer(createHandler(root));
@@ -195,6 +196,14 @@ describe("the published web server's Replit-address redirect (launch Phase 14, i
     const res = await hit("/unavailable", { host: "overhype.me" });
     expect(res.status).toBe(200);
     expect(res.body).toContain("<title>unavailable</title>");
+  });
+
+  it("serves the standalone unsubscribe page at /unsubscribe, uncached, with its inline script admitted by hash (launch Phase 12)", async () => {
+    const res = await fetch(`${base}/unsubscribe`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("<title>unsubscribe</title>");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("content-security-policy-report-only")).toMatch(/script-src 'self' 'sha256-/);
   });
 
   it("does not redirect unless told to, as in development", async () => {

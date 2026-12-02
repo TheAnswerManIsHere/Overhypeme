@@ -187,6 +187,28 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
+  // ── Email choices (launch Phase 12) ──────────────────────────────────────
+  email_list_choices: {
+    personal: "a member's current list-email choices (Fact of the Day, Product news)",
+    rules: [
+      { kind: "kept", reason: "while the account exists: whether each list email may be sent (plan PLAN_PHASE12_EMAIL_AND_LIST.md)" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
+  email_list_choice_history: {
+    personal: "every change of a member's list-email choices, with its source and time",
+    rules: [
+      { kind: "kept", reason: "while the account exists: the record that each list email was consented to (plan PLAN_PHASE12_EMAIL_AND_LIST.md)" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
+  email_address_tokens: {
+    personal: "an email address and the random token its unsubscribe links carry",
+    rules: [
+      { kind: "kept", reason: "while the account exists: every list email's unsubscribe link must keep working (plan PLAN_PHASE12_EMAIL_AND_LIST.md)" },
+      { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
   support_requests: {
     personal: "a support request: the sender's email address, their message, and their account",
     rules: [

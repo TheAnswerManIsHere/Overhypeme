@@ -42,21 +42,26 @@ const RECOVERY = [
 ];
 // Launch Phase 16, increment 5 (plan design E): asking for help works from every state.
 const SUPPORT = ["POST /support/contact"];
+// Launch Phase 12, increment 1: stopping list email by an email's link works
+// from every account state (plan: a member held at a sign-in step, or
+// suspended, can still unsubscribe). These routes are mounted ahead of the
+// gate (app.ts), so the entries record the decision rather than enforce it.
+const UNSUBSCRIBE = ["POST /email/unsubscribe", "POST /email/unsubscribe/one-click"];
 const PLAN_EXCEPTIONS = {
-  suspended: ["POST /auth/logout", ...SUPPORT],
-  deletion_pending: [...RECOVERY, ...SUPPORT, "POST /users/me/deletion/cancel"],
-  unverified: [...RECOVERY, ...SUPPORT],
-  unonboarded: [...RECOVERY, ...SUPPORT, "PUT /users/me/onboarding/draft", "POST /users/me/onboarding", "POST /users/me/deletion"],
+  suspended: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE],
+  deletion_pending: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, "POST /users/me/deletion/cancel"],
+  unverified: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE],
+  unonboarded: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, "PUT /users/me/onboarding/draft", "POST /users/me/onboarding", "POST /users/me/deletion"],
   // Launch Phase 14, increment 4 (plan PLAN_PHASE14_COMPLIANCE.md, item 4):
   // under 18, sign out or ask for deletion only; Terms not accepted, read but
   // do not act until accepting.
   // The Apple callback is the deletion request's identity proof for an
   // Apple-only account, not a third capability (PR #1178 round 1).
-  underage: ["POST /auth/logout", ...SUPPORT, "POST /users/me/deletion", "POST /callback/apple"],
+  underage: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE, "POST /users/me/deletion", "POST /callback/apple"],
   // Cancelling a membership is a way out, not an act on the site (Q25: 1).
   terms_unaccepted: [
     ...RECOVERY,
-    ...SUPPORT,
+    ...SUPPORT, ...UNSUBSCRIBE,
     "POST /users/me/legal-acceptance",
     "POST /users/me/deletion",
     "POST /stripe/portal",
