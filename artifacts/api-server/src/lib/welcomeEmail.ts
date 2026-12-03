@@ -5,7 +5,7 @@
 import { eq } from "drizzle-orm";
 import { creditLedgerTable } from "@workspace/db/schema";
 import { BRAND_ORANGE } from "@workspace/api-zod";
-import { buildEmailShell, ctaButton, sendEmail, type EmailPayload } from "./email";
+import { buildEmailShell, ctaButton, sendEmail } from "./email";
 import { escapeHtml } from "./htmlEscape";
 import { getSiteBaseUrl } from "./siteUrl";
 import { openLots } from "./credits/ledger";
@@ -32,7 +32,7 @@ export async function holdsFreePicture(tx: Tx, userId: string): Promise<boolean>
 export function buildWelcomeEmail(
   name: string,
   opts: { freePicture: boolean; siteBaseUrl?: string },
-): Pick<EmailPayload, "subject" | "text" | "html"> {
+): { subject: string; text: string; html: string } {
   const site = (opts.siteBaseUrl ?? getSiteBaseUrl()).replace(/\/+$/, "");
   const findUrl = `${site}/`;
   const preferencesUrl = `${site}/profile#email`;
