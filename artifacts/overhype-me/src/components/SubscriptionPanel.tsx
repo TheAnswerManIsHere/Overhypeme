@@ -243,6 +243,13 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
       .catch(() => {});
   }, [refetchTrigger, fetchSubData]);
 
+  /**
+   * The portal opens in this tab (Issue #1189). A new tab opened after the
+   * network request is outside the tap's user activation, so a strict
+   * browser (Safari, iOS) blocks it as a pop-up. Navigating this tab is never
+   * blocked, and the portal's return address (`/profile?from_portal=1`)
+   * brings the member back here, where the panel re-reads the subscription.
+   */
   async function openPortal() {
     setPortalLoading(true);
     setError(null);
@@ -252,13 +259,16 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
         credentials: "include",
       });
       const data = (await resp.json()) as { url?: string; error?: string };
-      if (data.url) window.open(data.url, "_blank", "noopener,noreferrer");
-      else setError(data.error ?? "Failed to open portal");
+      if (data.url) {
+        // Stays "Opening..." while the page leaves.
+        window.location.href = data.url;
+        return;
+      }
+      setError(data.error ?? "Failed to open portal");
     } catch {
       setError("Network error");
-    } finally {
-      setPortalLoading(false);
     }
+    setPortalLoading(false);
   }
 
   async function handleCancel() {
