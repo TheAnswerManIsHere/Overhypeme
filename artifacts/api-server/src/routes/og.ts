@@ -19,8 +19,11 @@
 import { escapeHtml } from "../lib/htmlEscape";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { memesTable, factsTable, usersTable } from "@workspace/db/schema";
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { memesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
+import { checkPersonalName } from "@workspace/api-zod";
+import { availableGags, exampleImagePath } from "../lib/gags/resolver";
+import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
@@ -98,6 +101,15 @@ ${noRedirect ? "" : `<meta http-equiv="refresh" content="0;url=${esc(redirectTo)
 `;
 }
 
+/** The generic not-found card: the site's title and picture, nothing of the item asked for. */
+function notFoundCard(baseUrl: string, canonicalUrl: string, noRedirect: boolean, title = `Not found · ${SITE_NAME}`): OgShellInput {
+  return {
+    title, description: SITE_TAGLINE,
+    imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
+    canonicalUrl, redirectTo: "/", noRedirect,
+  };
+}
+
 function aspectRatioToDims(ar: string | null | undefined): { width: number; height: number } {
   switch (ar) {
     case "portrait":  return { width: 1080, height: 1920 };
@@ -136,17 +148,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   const canonicalUrl = `${baseUrl}/m/${slug}`;
 
   if (!slug) {
-    res.status(404).send(renderOgShell({
-      title: SITE_NAME,
-      description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
-      imageWidth: 1200,
-      imageHeight: 630,
-      imageAlt: SITE_NAME,
-      canonicalUrl: baseUrl,
-      redirectTo: "/",
-      noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect, SITE_NAME)));
     return;
   }
 
@@ -157,17 +159,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     .limit(1);
 
   if (!meme) {
-    res.status(404).send(renderOgShell({
-      title: `Not found · ${SITE_NAME}`,
-      description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
-      imageWidth: 1200,
-      imageHeight: 630,
-      imageAlt: SITE_NAME,
-      canonicalUrl,
-      redirectTo: "/",
-      noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
 
@@ -180,17 +172,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   const access = itemAccess(memeItem(meme), req);
   if (access === "private" || access === "not_found") {
     setNoStore(res);
-    res.status(404).send(renderOgShell({
-      title: `Not found · ${SITE_NAME}`,
-      description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
-      imageWidth: 1200,
-      imageHeight: 630,
-      imageAlt: SITE_NAME,
-      canonicalUrl,
-      redirectTo: "/",
-      noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
 
@@ -285,11 +267,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   const access = await overhypeForRequest(slug, req);
   if (access.status !== "viewable" || !access.overhype.isPublic) {
     setNoStore(res);
-    res.status(404).send(renderOgShell({
-      title: `Not found · ${SITE_NAME}`, description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
-      canonicalUrl, redirectTo: "/", noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
   const o = access.overhype;
@@ -307,6 +285,79 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     imageAlt: factLine ? `Made with AI: ${factLine}` : `An Overhype made with AI on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/o/${o.slug}`,
+    noRedirect,
+  }));
+});
+
+/** The recipient a fact link names, if any: a name the share route's name rule admits, and its pronouns. */
+function factCardRecipient(req: Request): { name: string; pronouns: string | null } | null {
+  const raw = req.query["displayName"];
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const checked = checkPersonalName(raw);
+  return checked.ok ? { name: checked.value, pronouns: recipientPronouns(req.query["pronouns"]) } : null;
+}
+
+/** The picture a fact card shows: its default gag's approved example at its own shape, else the site card. */
+async function factCardImage(factId: number, baseUrl: string): Promise<{ url: string; width: number; height: number }> {
+  const exampleId = (await availableGags(factId))[0]?.examples.male ?? null;
+  if (exampleId == null) return { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
+  const [attempt] = await db
+    .select({ aspect: sql<string | null>`${imagePromptAttemptsTable.requestSettings}->>'aspectRatio'` })
+    .from(imagePromptAttemptsTable)
+    .where(eq(imagePromptAttemptsTable.id, exampleId))
+    .limit(1);
+  return { url: `${baseUrl}${exampleImagePath(exampleId)}`, ...aspectRatioToDims(attempt?.aspect) };
+}
+
+/**
+ * A fact's preview card (launch Phase 6, increment 2; plan
+ * PLAN_PHASE6_THE_LOOP.md, Proposed Design 2), for the crawler the worker
+ * routes `/facts/:id` to. A link naming a recipient (`?displayName=…&pronouns=…`)
+ * gets the fact rendered for them; its card is no-store, since it carries a
+ * name the sender typed and one card per name would fill the edge cache. A
+ * nameless card is public. The picture is the fact's default gag's approved
+ * example, else the site card. An inactive or missing fact gets the generic
+ * not-found card, no-store.
+ */
+router.get("/og/facts/:factId", async (req: Request, res: Response) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  const noRedirect = req.query["noredirect"] === "1";
+  const baseUrl = getSiteBaseUrl();
+  const notFound = () => {
+    setNoStore(res);
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect)));
+  };
+  const idParam = String(req.params["factId"] ?? "");
+  if (!/^\d{1,9}$/.test(idParam)) return notFound();
+  const factId = Number(idParam);
+  // Independent reads: the picture's comes back empty for an inactive fact.
+  const [[fact], image] = await Promise.all([
+    db.select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
+      .from(factsTable)
+      .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+      .limit(1),
+    factCardImage(factId, baseUrl),
+  ]);
+  if (!fact) return notFound();
+
+  const recipient = factCardRecipient(req);
+  const text = recipient
+    ? renderPersonalized(fact.text ?? fact.canonicalText ?? "", recipient.name, recipient.pronouns)
+    : (fact.canonicalText ?? fact.text ?? "");
+  const factLine = firstLine(text, 110);
+  const path = recipient ? `/facts/${factId}?${recipientQuery(recipient.name, recipient.pronouns)}` : `/facts/${factId}`;
+
+  if (recipient) setNoStore(res);
+  else setPublicCache(res, CACHE.OG_SHELL);
+  res.status(200).send(renderOgShell({
+    title: factLine || SITE_NAME,
+    description: recipient ? `A legend about ${recipient.name} · ${SITE_TAGLINE}` : SITE_TAGLINE,
+    imageUrl: image.url,
+    imageWidth: image.width,
+    imageHeight: image.height,
+    imageAlt: factLine || `A fact on ${SITE_NAME}`,
+    canonicalUrl: `${baseUrl}${path}`,
+    redirectTo: path,
     noRedirect,
   }));
 });

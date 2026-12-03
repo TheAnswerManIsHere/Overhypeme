@@ -21,7 +21,7 @@ export const EDGE_TTL_SECONDS = 300;
 
 /** The diagnostic header saying what the edge did with a response. */
 export const EDGE_STATE_HEADER = "X-Edge-Cache";
-export type EdgeState = "HIT" | "MISS-STORED" | "MISS-UNCACHEABLE";
+export type EdgeState = "HIT" | "MISS-STORED" | "MISS-UNCACHEABLE" | "BYPASS";
 
 /**
  * A fetch init with the standard `cache` option, which this worker's
@@ -70,12 +70,15 @@ function finish(response: Response, state: EdgeState, head: boolean): Response {
  * Serve `request` from the edge cache under `url`, or from the origin at the
  * same address. Only a GET can fill the cache; a HEAD may be answered from a
  * GET's entry. A hit is returned as stored: reading never extends its life.
+ *
+ * `bypass` keeps the cache out of it entirely, read and write: for an answer
+ * that belongs to one link alone, such as a fact card naming its recipient.
  */
-export async function servePublicCached(request: Request, url: string, deps: EdgeDeps): Promise<Response> {
+export async function servePublicCached(request: Request, url: string, deps: EdgeDeps, opts: { bypass?: boolean } = {}): Promise<Response> {
   const head = request.method === "HEAD";
   const path = new URL(url).pathname;
   const key = new Request(url, { method: "GET" });
-  const hit = await deps.cache.match(key);
+  const hit = opts.bypass ? undefined : await deps.cache.match(key);
   if (hit) {
     deps.log?.(`edge-cache HIT ${path}`);
     // A matched response's headers are immutable; copy them once.
@@ -95,10 +98,11 @@ export async function servePublicCached(request: Request, url: string, deps: Edg
   const cleaned = new Response(origin.body, origin);
   cleaned.headers.delete("Set-Cookie");
 
-  const intent = head ? null : storableIntent(cleaned);
+  const intent = head || opts.bypass ? null : storableIntent(cleaned);
   if (!intent) {
-    deps.log?.(`edge-cache MISS-UNCACHEABLE ${path} ${cleaned.status}`);
-    return finish(cleaned, "MISS-UNCACHEABLE", head);
+    const state = opts.bypass ? "BYPASS" : "MISS-UNCACHEABLE";
+    deps.log?.(`edge-cache ${state} ${path} ${cleaned.status}`);
+    return finish(cleaned, state, head);
   }
   cleaned.headers.set("Cache-Control", cappedCacheControl(intent));
   deps.waitUntil(deps.cache.put(key, cleaned.clone()));
