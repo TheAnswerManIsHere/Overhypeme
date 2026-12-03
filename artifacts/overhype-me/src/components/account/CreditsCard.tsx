@@ -5,33 +5,21 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, Loader2 } from "lucide-react";
-import { MEMBER_CREDIT_PAGE, memberCreditLineWords, type MemberCreditStatement } from "@workspace/api-zod";
+import { Coins, Loader2, Plus } from "lucide-react";
+import { MEMBER_CREDIT_PAGE, memberCreditLineWords } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
-
-/** The query key every Credits re-read shares, so Profile's membership confirmation can ask for a fresh one. */
-export const MY_CREDITS_QUERY_KEY = ["my-credits"] as const;
-
-/** How often the card re-reads while it is on screen (scope C4). */
-export const CREDITS_REFRESH_MS = 30_000;
-
-async function fetchStatement(limit: number): Promise<MemberCreditStatement> {
-  const res = await fetch(`/api/me/credits?limit=${limit}`, { credentials: "include" });
-  const body = (await res.json().catch(() => ({}))) as MemberCreditStatement & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-  return body;
-}
+import { CREDITS_REFRESH_MS, creditStatementQuery, creditsWord } from "@/components/account/creditsQuery";
+import { CREDITS_HREF } from "@/lib/creditsLanding";
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : n === 0 ? "±0" : `−${Math.abs(n)}`);
-const credits = (n: number): string => `${n} ${Math.abs(n) === 1 ? "credit" : "credits"}`;
+const credits = (n: number): string => `${n} ${creditsWord(n)}`;
 
 export function CreditsCard() {
   const queryClient = useQueryClient();
   const [limit, setLimit] = useState(MEMBER_CREDIT_PAGE);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  const statement = (n: number) => ({ queryKey: [...MY_CREDITS_QUERY_KEY, n], queryFn: () => fetchStatement(n) });
-  const q = useQuery({ ...statement(limit), refetchInterval: CREDITS_REFRESH_MS, refetchOnMount: "always" });
+  const q = useQuery({ ...creditStatementQuery(limit), refetchInterval: CREDITS_REFRESH_MS, refetchOnMount: "always" });
   const data = q.data;
 
   // The deeper reading is fetched first and shown only once it arrives, whole:
@@ -40,7 +28,7 @@ export function CreditsCard() {
     setLoadingMore(true);
     setMoreFailed(false);
     try {
-      await queryClient.fetchQuery(statement(limit + MEMBER_CREDIT_PAGE));
+      await queryClient.fetchQuery(creditStatementQuery(limit + MEMBER_CREDIT_PAGE));
       setLimit(limit + MEMBER_CREDIT_PAGE);
     } catch {
       setMoreFailed(true);
@@ -53,6 +41,14 @@ export function CreditsCard() {
     <div className="bg-card border-2 border-border p-6 rounded-sm shadow mb-8" data-testid="profile-credits">
       <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
         <Coins className="w-5 h-5 text-primary" /> Credits
+        {/* Every tier, in every state of the read: the way to more never waits on the balance (#1502). */}
+        <Link
+          href={CREDITS_HREF}
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-sm border-2 border-primary bg-primary px-3 text-sm text-primary-foreground transition-colors hover:border-orange-600 hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          data-testid="profile-credits-get-more"
+        >
+          <Plus className="w-4 h-4" /> Get more credits
+        </Link>
       </h2>
       {!data ? (
         q.isError ? (

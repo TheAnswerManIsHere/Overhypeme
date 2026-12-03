@@ -13,6 +13,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PackConfirmation, useCheckoutStart, usePackCheckout } from "@/components/pricing/CreditPacks";
 import { LEGENDARY_GIST, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
+import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
 import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
 
 type Catalogue = { state: "loading" } | { state: "failed" } | { state: "loaded"; plans: StripePlan[] };
@@ -151,6 +152,7 @@ function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyP
 
 export default function Pricing() {
   const { isAuthenticated } = useAuth();
+  useCreditsLanding();
   const { catalogue, retry } = useCatalogue();
   const pack = usePackCheckout();
   const membershipCheckout = useCheckoutStart("/api/stripe/checkout");
@@ -231,7 +233,7 @@ export default function Pricing() {
             action={freeAction}
           />
           <OfferCard
-            id="credits"
+            id={CREDITS_TARGET_ID}
             testId="pricing-offer-pack"
             name="Credit pack"
             gist={packOffer?.credits ? `${packOffer.credits} credits, bought once. They never expire.` : "Credits, bought once. They never expire."}

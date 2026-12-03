@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
 import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
@@ -392,6 +393,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       setUnconfirmed(false);
       const started = body.picture as MemberPictureState;
       queryClient.setQueryData(pictureKeys.one(started.attemptId), { picture: started, credits: body.credits as number });
+      // The spend shows on the header chip and the Credits card now (#1502).
+      void queryClient.invalidateQueries({ queryKey: MY_CREDITS_QUERY_KEY });
       setActiveId(started.attemptId);
     } catch {
       // A lost response keeps the same request: trying again cannot spend twice.

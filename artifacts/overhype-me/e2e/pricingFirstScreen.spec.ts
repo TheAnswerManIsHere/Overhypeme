@@ -10,8 +10,9 @@
  * catalogue and the account reads are typed stubs; the session is real.
  * Whether the page reads clearly is David's UAT.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { seedIdentity } from "./helpers/identity";
+import { expectInViewUncovered } from "./helpers/viewport";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
 const VIEWPORTS = [
@@ -46,24 +47,6 @@ async function stubPricingReads(page: Page): Promise<void> {
   }));
 }
 
-/** Inside the viewport, and the topmost element at its centre is itself or inside it. */
-async function expectOnFirstScreen(page: Page, locator: Locator, what: string): Promise<void> {
-  await expect(locator, what).toBeVisible();
-  const box = await locator.boundingBox();
-  const vp = page.viewportSize()!;
-  expect(box, `${what} is laid out`).not.toBeNull();
-  expect(box!.y, `${what} starts on screen`).toBeGreaterThanOrEqual(0);
-  expect(box!.y + box!.height, `${what} ends above the fold (${vp.height}px)`).toBeLessThanOrEqual(vp.height);
-  const uncovered = await locator.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const points: Array<[number, number]> = [[r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2]];
-    return points.every(([x, y]) => {
-      const top = document.elementFromPoint(x, y);
-      return !!top && (el === top || el.contains(top));
-    });
-  });
-  expect(uncovered, `${what} is not covered by the header or the navigation`).toBe(true);
-}
 
 async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   await page.goto("/pricing");
@@ -72,22 +55,22 @@ async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   // Scrolling is never the way to reach these.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  await expectOnFirstScreen(page, page.getByRole("heading", { level: 1, name: "Keep Overhyping." }), "the headline");
-  await expectOnFirstScreen(page, page.getByTestId("pricing-free-line"), "the free-Overhype line");
+  await expectInViewUncovered(page, page.getByRole("heading", { level: 1, name: "Keep Overhyping." }), "the headline");
+  await expectInViewUncovered(page, page.getByTestId("pricing-free-line"), "the free-Overhype line");
   for (const offer of ["free", "pack", "legendary"]) {
-    await expectOnFirstScreen(page, page.getByTestId(`pricing-offer-${offer}-price`), `the ${offer} price`);
+    await expectInViewUncovered(page, page.getByTestId(`pricing-offer-${offer}-price`), `the ${offer} price`);
   }
-  await expectOnFirstScreen(page, page.getByTestId("pricing-offer-pack-per"), "the pack's cost per Overhype");
-  await expectOnFirstScreen(page, page.getByTestId("pricing-offer-legendary-per"), "Legendary's cost per Overhype");
-  await expectOnFirstScreen(page, page.getByRole("radiogroup", { name: "Billing" }), "the Monthly/Annual switch");
-  await expectOnFirstScreen(page, page.getByTestId("credit-pack-buy"), "the pack's Buy button");
-  await expectOnFirstScreen(page, page.getByTestId("membership-credits-note"), "the credits note");
+  await expectInViewUncovered(page, page.getByTestId("pricing-offer-pack-per"), "the pack's cost per Overhype");
+  await expectInViewUncovered(page, page.getByTestId("pricing-offer-legendary-per"), "Legendary's cost per Overhype");
+  await expectInViewUncovered(page, page.getByRole("radiogroup", { name: "Billing" }), "the Monthly/Annual switch");
+  await expectInViewUncovered(page, page.getByTestId("credit-pack-buy"), "the pack's Buy button");
+  await expectInViewUncovered(page, page.getByTestId("membership-credits-note"), "the credits note");
   if (signedIn) {
-    await expectOnFirstScreen(page, page.getByTestId("pricing-account"), "the account strip");
-    await expectOnFirstScreen(page, page.getByTestId("pricing-manage-membership"), "Manage membership");
+    await expectInViewUncovered(page, page.getByTestId("pricing-account"), "the account strip");
+    await expectInViewUncovered(page, page.getByTestId("pricing-manage-membership"), "Manage membership");
   } else {
-    await expectOnFirstScreen(page, page.getByTestId("pricing-free-signup"), "Sign up");
-    await expectOnFirstScreen(page, page.getByTestId("pricing-join"), "Join");
+    await expectInViewUncovered(page, page.getByTestId("pricing-free-signup"), "Sign up");
+    await expectInViewUncovered(page, page.getByTestId("pricing-join"), "Join");
   }
 }
 
