@@ -127,6 +127,10 @@ export async function factIdByText(request: APIRequestContext, text: string): Pr
  */
 export async function setSlider(slider: Locator, value: number, min: number, max: number): Promise<void> {
   const track = slider.locator("xpath=ancestor::span[contains(@class,'touch-none')][1]");
+  // Centre the track in its scroll area first, so a control added above it
+  // can never leave it under the builder's fixed action bar, where the click
+  // would land on the bar instead.
+  await track.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box = await track.boundingBox();
   if (!box) throw new Error("slider track has no box");
   const frac = (value - min) / (max - min);

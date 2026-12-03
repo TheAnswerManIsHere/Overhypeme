@@ -14,15 +14,18 @@ function renderWithRouter(ui: React.ReactElement) {
   return render(<Router hook={hook}>{ui}</Router>);
 }
 
-// Since stock photos went with Pexels (launch Phase 4, removal 6) a signed-out
-// visitor has nothing to build a meme on until Phase 7, so the card asks for
-// the sign-up and makes no promise of a preview with their name.
+// The loop's one button (launch Phase 6, increment 3; Q4: 1): a signed-out
+// visitor's card is "Make your own" with the sign-up promise beneath, and no
+// name form.
 describe("CTABarAnonOther", () => {
-  it("is a sign-up card with the browse button and tier ladder, and no name form", () => {
-    renderWithRouter(<CTABarAnonOther onSignup={vi.fn()} />);
+  it("is the loop button with the browse button and tier ladder, and no name form", () => {
+    renderWithRouter(<CTABarAnonOther makeHref="/login?from=%2Ffacts%2F42%2Fmeme" />);
 
-    expect(screen.getByText(/make this meme about you/i)).toBeTruthy();
-    expect(screen.getByTestId("anon-signup-make").textContent).toMatch(/sign up free/i);
+    const make = screen.getByTestId("make-your-own");
+    expect(make.textContent).toMatch(/make your own/i);
+    expect(make.textContent).toMatch(/about you or a friend/i);
+    expect(make.getAttribute("href")).toBe("/login?from=%2Ffacts%2F42%2Fmeme");
+    expect(screen.getByText(/free to sign up/i)).toBeTruthy();
     expect(screen.getByTestId("browse-more-facts")).toBeTruthy();
     expect(screen.getByTestId("tier-ladder-signup")).toBeTruthy();
     expect(screen.getByTestId("tier-ladder-legendary")).toBeTruthy();
@@ -31,13 +34,6 @@ describe("CTABarAnonOther", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
     // No own/legendary CTAs
     expect(screen.queryByTestId("turn-up-to-11")).toBeNull();
-  });
-
-  it("sends the visitor to sign up", () => {
-    const onSignup = vi.fn();
-    renderWithRouter(<CTABarAnonOther onSignup={onSignup} />);
-    fireEvent.click(screen.getByTestId("anon-signup-make"));
-    expect(onSignup).toHaveBeenCalledOnce();
   });
 });
 
@@ -59,60 +55,27 @@ describe("CTABarOwn", () => {
     expect(screen.queryByText(/wear this meme/i)).toBeNull();
     expect(screen.queryByTestId("turn-up-to-11")).toBeNull();
     expect(screen.queryByTestId("legendary-upsell")).toBeNull();
-    expect(screen.queryByTestId("make-this-about-me")).toBeNull();
+    expect(screen.queryByTestId("make-your-own")).toBeNull();
   });
 });
 
-describe("CTABarRegisteredOther", () => {
-  it("primary is make-this-about-me; secondary is browse; no face-in-scene upsell (removal 3)", () => {
-    const onMakeAboutMe = vi.fn();
-    renderWithRouter(
-      <CTABarRegisteredOther
-        onMakeAboutMe={onMakeAboutMe}
-        factTemplateReady={true}
-      />,
-    );
-    fireEvent.click(screen.getByTestId("make-this-about-me"));
-    expect(onMakeAboutMe).toHaveBeenCalledOnce();
+describe.each([
+  ["CTABarRegisteredOther", CTABarRegisteredOther],
+  ["CTABarLegendaryOther", CTABarLegendaryOther],
+] as const)("%s", (_name, Bar) => {
+  it("primary is the loop button to its destination; secondary is browse; no upsell (removal 3)", () => {
+    renderWithRouter(<Bar makeHref="/facts/42/meme" />);
+    const make = screen.getByTestId("make-your-own");
+    expect(make.getAttribute("href")).toBe("/facts/42/meme");
+    expect(make.textContent).toMatch(/make your own/i);
     expect(screen.getByTestId("browse-more-facts")).toBeTruthy();
     expect(screen.queryByTestId("legendary-upsell")).toBeNull();
   });
 
-  it("disables make-this-about-me until the fact template is loaded", () => {
-    const onMakeAboutMe = vi.fn();
-    renderWithRouter(
-      <CTABarRegisteredOther
-        onMakeAboutMe={onMakeAboutMe}
-        factTemplateReady={false}
-      />,
-    );
-    const cta = screen.getByTestId("make-this-about-me") as HTMLButtonElement;
+  it("waits, going nowhere, until the fact is loaded", () => {
+    renderWithRouter(<Bar makeHref={null} />);
+    const cta = screen.getByTestId("make-your-own") as HTMLButtonElement;
     expect(cta.disabled).toBe(true);
-    fireEvent.click(cta);
-    expect(onMakeAboutMe).not.toHaveBeenCalled();
-  });
-});
-
-describe("CTABarLegendaryOther", () => {
-  it("renders make-this-about-me + browse, no tier upsell", () => {
-    const onMakeAboutMe = vi.fn();
-    renderWithRouter(
-      <CTABarLegendaryOther onMakeAboutMe={onMakeAboutMe} factTemplateReady={true} />,
-    );
-    fireEvent.click(screen.getByTestId("make-this-about-me"));
-    expect(onMakeAboutMe).toHaveBeenCalledOnce();
-    expect(screen.getByTestId("browse-more-facts")).toBeTruthy();
-    expect(screen.queryByTestId("legendary-upsell")).toBeNull();
-  });
-
-  it("disables make-this-about-me until the fact template is loaded", () => {
-    const onMakeAboutMe = vi.fn();
-    renderWithRouter(
-      <CTABarLegendaryOther onMakeAboutMe={onMakeAboutMe} factTemplateReady={false} />,
-    );
-    const cta = screen.getByTestId("make-this-about-me") as HTMLButtonElement;
-    expect(cta.disabled).toBe(true);
-    fireEvent.click(cta);
-    expect(onMakeAboutMe).not.toHaveBeenCalled();
+    expect(cta.textContent).toMatch(/loading/i);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * @purpose An Overhype's own page, `/o/:slug` (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7): the image beside its share options, built from the meme page's share sheet. Its owner also gets the visibility switch, Delete and "Turn this into a meme"; a visitor sees the image and the share options; someone else's private one says only that it is private.
+ * @purpose An Overhype's own page, `/o/:slug` (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7): the image beside its share options, built from the meme page's share sheet, shown before any name is asked on a first landing (launch Phase 6, Q14). Its owner also gets the visibility switch, Delete and "Turn this into a meme"; a visitor sees the image, "Make your own" (to this fact's Overhype page, through sign-up when signed out) and the share options; someone else's private one says only that it is private.
  * @subsystem studio
  *
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
@@ -20,6 +20,8 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { loginHrefFrom } from "@/lib/safe-return-to";
+import { makeYourOwnHref } from "@/lib/loop-journey";
+import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { useAuth } from "@workspace/replit-auth-web";
 import { writePictureHandoff, clearWizardState } from "@/components/meme-builder/wizard/state/wizardStorage";
 import {
@@ -66,10 +68,10 @@ export default function OverhypePage() {
       </Layout>
     );
   }
-  return <OverhypeView overhype={query.data} />;
+  return <OverhypeView overhype={query.data} signedIn={!!user} />;
 }
 
-function OverhypeView({ overhype: o }: { overhype: OverhypeView }) {
+function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signedIn: boolean }) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -142,7 +144,17 @@ function OverhypeView({ overhype: o }: { overhype: OverhypeView }) {
           </p>
           {o.ownerName && !o.isOwner && <p className="text-sm text-muted-foreground">Overhyped by {o.ownerName}</p>}
 
-          <Button variant="primary" size="lg" className="w-full gap-2" onClick={() => setShareOpen(true)} data-testid="overhype-share">
+          {/* The loop's one button (launch Phase 6, increment 3; Q5): anyone
+              but its owner goes to this fact's Overhype page to make their
+              own, through sign-up with that page as the return-to when signed
+              out (Q3: 3). */}
+          {!o.isOwner && (
+            <PausedWhenReadOnly className="w-full">
+              <MakeYourOwnButton href={makeYourOwnHref("overhype", o.factId, signedIn)} />
+            </PausedWhenReadOnly>
+          )}
+
+          <Button variant={o.isOwner ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={() => setShareOpen(true)} data-testid="overhype-share">
             <Share2 className="h-4 w-4" /> Share
           </Button>
 

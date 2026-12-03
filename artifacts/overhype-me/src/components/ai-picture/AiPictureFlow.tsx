@@ -18,7 +18,7 @@ import { AspectRatioToggle } from "@/components/meme-builder/wizard/step2-image/
 import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { PRONOUN_PRESETS } from "@/lib/pronouns";
+import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
@@ -75,7 +75,6 @@ export interface AiPictureFlowProps {
 
 const POLL_MS = 2500;
 const PHOTO_POLL_MS = 3000;
-const PRONOUN_DEFAULT = "they/them";
 const PET_LINE = "Pet detected! So cute - Now tell us their name so we can Overhype them.";
 /** The confirmation Someone Else asks for, by what the photo shows (Q30, Q33). */
 const CONSENT_WORDS = {
@@ -152,10 +151,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // "Include Overhype.me watermark" (Q41): ticked every time, never remembered.
   const [includeWatermark, setIncludeWatermark] = useState(true);
   const [friendName, setFriendName] = useState("");
-  const [friendPronouns, setFriendPronouns] = useState(PRONOUN_DEFAULT);
+  const [friendPronouns, setFriendPronouns] = useState(FRIEND_PRONOUNS_DEFAULT);
   const [consent, setConsent] = useState(false);
   const [petName, setPetName] = useState("");
-  const [petPronouns, setPetPronouns] = useState(PRONOUN_DEFAULT);
+  const [petPronouns, setPetPronouns] = useState(FRIEND_PRONOUNS_DEFAULT);
   const [gagId, setGagId] = useState<number | null>(initialGagId);
   const [lookStyleId, setLookStyleId] = useState<string | null>(null);
   const [shape, setShape] = useState<AspectRatio>("portrait");

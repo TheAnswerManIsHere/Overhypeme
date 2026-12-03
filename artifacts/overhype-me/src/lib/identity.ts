@@ -27,15 +27,17 @@ export function isSuppressedPath(path: string): boolean {
 }
 
 /**
- * The shared-content page whose first landing shows its content before
- * asking: `/m/:slug`. A meme's image already carries its creator's name, so
- * it is worth seeing as it is. A fact page is not one (identity-flow Phase 4,
- * David 2026-11-04): a fact is a template with nothing to show until it has a
- * name, so `/facts/:id` asks on arrival like every other page.
+ * The shared-content pages whose first landing shows their content before
+ * asking: `/m/:slug` and `/o/:slug`. A meme's image already carries its
+ * creator's name, and an Overhype's picture is drawn as someone already, so
+ * each is worth seeing as it is (an Overhype since launch Phase 6, Q14). A
+ * fact page is not one (identity-flow Phase 4, David 2026-11-04): a fact is a
+ * template with nothing to show until it has a name, so `/facts/:id` asks on
+ * arrival like every other page.
  */
 export function isLandingExceptionPath(path: string): boolean {
   const s = segments(path);
-  return s.length === 2 && s[0] === "m";
+  return s.length === 2 && (s[0] === "m" || s[0] === "o");
 }
 
 export interface IdentityCompleteness {

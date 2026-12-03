@@ -774,6 +774,13 @@ jobs:
         if: matrix.prodmode
         run: E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink pnpm --filter @workspace/overhype-me run e2e:auth
 
+      # The loop journey (launch Phase 6, increment 3): share, "Make your own",
+      # sign up, confirm, onboard, land ready to make one. It needs the real
+      # sign-up, return-to and captured email, so it runs on this stack.
+      - name: Run the loop journey
+        if: matrix.prodmode
+        run: E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink pnpm --filter @workspace/overhype-me run e2e:loop
+
       # The UAT capture set (#631 increment 8, plan D5): the shots a UAT
       # `capture` step is read from, produced through the acceptance launcher's
       # serve mode (a fresh marked database with the legacy fixture, the AI
