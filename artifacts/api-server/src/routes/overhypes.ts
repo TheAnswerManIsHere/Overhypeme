@@ -6,6 +6,7 @@
  * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `overhype`.
  * @subsystem studio
  */
+import { handleFor } from "../lib/creators";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
@@ -47,6 +48,8 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     aspectRatio: o.shape,
     isPublic: o.isPublic,
     ownerName: o.ownerName,
+    // The creator page the name links to (launch Phase 6, increment 5).
+    ownerHandle: await handleFor(o.ownerId),
     createdAt: o.createdAt.toISOString(),
     ...reactionFields(o.reactionCounts, viewerReaction),
     isOwner,

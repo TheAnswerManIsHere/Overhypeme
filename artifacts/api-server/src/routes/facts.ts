@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { handlesFor } from "../lib/creators";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -53,6 +54,8 @@ async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], use
     }
   }
 
+  const hMapByUser = await handlesFor(sIds);
+
   return facts.map((f) => ({
     // The five counts and the viewer's own; the 👎 count, and Wilson which would
     // reveal it, never leave the server except to admins.
@@ -60,6 +63,7 @@ async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], use
     commentCount: f.commentCount, shareCount: f.shareCount, hashtags: hMap.get(f.id) ?? [],
     submittedBy: f.submittedById ? (sMap.get(f.submittedById)?.displayName ?? null) : null,
     submittedByImage: f.submittedById ? (sMap.get(f.submittedById)?.avatarUrl ?? null) : null,
+    submittedByHandle: f.submittedById ? (hMapByUser.get(f.submittedById) ?? null) : null,
     createdAt: f.createdAt.toISOString(),
     updatedAt: f.updatedAt.toISOString(),
   }));
@@ -384,6 +388,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
   }
 
   const viewerReactions = await getViewerReactions(viewerId, "comment", rows.map((c) => c.id));
+  const authorHandles = await handlesFor(authorIds);
 
   const toItem = (c: typeof rows[number], waiting: boolean) => ({
     id: c.id, factId: c.factId, text: c.text,
@@ -391,6 +396,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     // A comment whose author deleted their account stays, credited to a former member.
     authorName: c.authorId ? (aMap.get(c.authorId)?.displayName ?? null) : c.authorDeletedAt ? "Former member" : null,
     authorImage: c.authorId ? (aMap.get(c.authorId)?.avatarUrl ?? null) : null,
+    authorHandle: c.authorId ? (authorHandles.get(c.authorId) ?? null) : null,
     createdAt: c.createdAt.toISOString(),
     ...reactionFields(c.reactionCounts, viewerReactions.get(c.id)),
     ...(waiting ? { pending: true, holdReason: c.holdReason ?? null } : {}),

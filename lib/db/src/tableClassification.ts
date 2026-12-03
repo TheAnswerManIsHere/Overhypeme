@@ -191,6 +191,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   share_intents: { class: "product" },
   // What heated each fact (0200, launch Phase 6): facts.heat is derived from it.
   heat_events: { class: "product" },
+  // Handles let go of (0202, launch Phase 6): redirects, holds, the change limit.
+  handle_history: { class: "product" },
   legal_acceptances: { class: "product" },
   // Google and Apple identities connected to an account (0183, Issue #846).
   user_sign_in_identities: { class: "product" },

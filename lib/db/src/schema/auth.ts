@@ -15,6 +15,12 @@ export const usersTable = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   displayName: varchar("display_name"),
+  // The member's public handle, their creator page's address `/@handle`
+  // (0202, launch Phase 6 increment 5). Stored lowercase, so the unique index
+  // is unique without regard to case; 3-20 of a-z, 0-9, `_` and `.`, not
+  // starting or ending with `_` or `.`. Null until onboarding assigns one: an
+  // account with none has no page. Changes and holds: handle_history.
+  handle: varchar("handle", { length: 20 }),
   profileImageUrl: varchar("profile_image_url"),
   // No automatic picture ever again (0164, plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md,
   // Q16/Q17): set when the member removes their picture or an admin takes their
@@ -87,6 +93,8 @@ export const usersTable = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [
+  uniqueIndex("UQ_users_handle").on(t.handle),
+  check("users_handle_format_check", sql`${t.handle} IS NULL OR ${t.handle} ~ '^[a-z0-9][a-z0-9_.]{1,18}[a-z0-9]$'`),
   check(
     "users_marketing_consent_method_check",
     sql`${t.marketingConsentMethod} IS NULL OR ${t.marketingConsentMethod} IN ('default_checked', 'ticked', 'declined')`,

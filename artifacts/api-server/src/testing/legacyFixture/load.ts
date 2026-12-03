@@ -185,6 +185,9 @@ export async function loadFixtureRows(
     // (up, heart, down); they convert, and every target's stored counts are
     // derived from them, as on a migrated database.
     await client.query(migrationSql("0199_reactions_row"));
+    // 0202 again, whole: every onboarded account gets the handle a migrated
+    // database would hold, derived from its synthetic display name.
+    await client.query(migrationSql("0202_handles"));
     await client.query(
       `SELECT setval('membership_source_state_seq', GREATEST(COALESCE((SELECT max(source_state_as_of) FROM public.membership_entitlements), 0), 1), (SELECT count(*) > 0 FROM public.membership_entitlements))`,
     );

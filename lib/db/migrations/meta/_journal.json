@@ -1415,6 +1415,13 @@
       "when": 1793200000000,
       "tag": "0201_share_link_open_days",
       "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1793200100000,
+      "tag": "0202_handles",
+      "breakpoints": true
     }
   ]
 }

@@ -242,6 +242,12 @@ export const ListFactsResponse = zod.object({
       hashtags: zod.array(zod.string()),
       submittedBy: zod.string().nullish(),
       submittedByImage: zod.string().nullish(),
+      submittedByHandle: zod
+        .string()
+        .nullish()
+        .describe(
+          "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+        ),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -309,6 +315,12 @@ export const GetHeroFactResponse = zod.object({
     hashtags: zod.array(zod.string()),
     submittedBy: zod.string().nullish(),
     submittedByImage: zod.string().nullish(),
+    submittedByHandle: zod
+      .string()
+      .nullish()
+      .describe(
+        "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+      ),
     createdAt: zod.coerce.date(),
   }),
   poolSize: zod
@@ -372,6 +384,12 @@ export const GetFactResponse = zod
     hashtags: zod.array(zod.string()),
     submittedBy: zod.string().nullish(),
     submittedByImage: zod.string().nullish(),
+    submittedByHandle: zod
+      .string()
+      .nullish()
+      .describe(
+        "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+      ),
     createdAt: zod.coerce.date(),
   })
   .and(
@@ -503,6 +521,12 @@ export const ListRelatedFactsResponse = zod.object({
       hashtags: zod.array(zod.string()),
       submittedBy: zod.string().nullish(),
       submittedByImage: zod.string().nullish(),
+      submittedByHandle: zod
+        .string()
+        .nullish()
+        .describe(
+          "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+        ),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -567,6 +591,12 @@ export const ListCommentsResponse = zod.object({
       text: zod.string(),
       authorId: zod.string().nullish(),
       authorName: zod.string().nullish(),
+      authorHandle: zod
+        .string()
+        .nullish()
+        .describe(
+          "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+        ),
       authorImage: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       reactionCounts: zod
@@ -661,6 +691,12 @@ export const AddCommentResponse = zod.object({
   text: zod.string(),
   authorId: zod.string().nullish(),
   authorName: zod.string().nullish(),
+  authorHandle: zod
+    .string()
+    .nullish()
+    .describe(
+      "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+    ),
   authorImage: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   reactionCounts: zod
@@ -846,6 +882,12 @@ export const GetMyProfileResponse = zod.object({
       hashtags: zod.array(zod.string()),
       submittedBy: zod.string().nullish(),
       submittedByImage: zod.string().nullish(),
+      submittedByHandle: zod
+        .string()
+        .nullish()
+        .describe(
+          "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+        ),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -1074,6 +1116,12 @@ export const ListMySubmissionsResponse = zod.object({
               hashtags: zod.array(zod.string()),
               submittedBy: zod.string().nullish(),
               submittedByImage: zod.string().nullish(),
+              submittedByHandle: zod
+                .string()
+                .nullish()
+                .describe(
+                  "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+                ),
               createdAt: zod.coerce.date(),
             }),
             zod.null(),
@@ -1290,6 +1338,12 @@ export const GetMemeBySlugResponse = zod.object({
   factText: zod.string(),
   createdAt: zod.coerce.date(),
   createdByName: zod.string().nullish(),
+  createdByHandle: zod
+    .string()
+    .nullish()
+    .describe(
+      "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+    ),
   reactionCounts: zod
     .object({
       like: zod.int().min(getMemeBySlugResponseReactionCountsLikeMin),

@@ -14,6 +14,7 @@ import { checkAcceptance, recordLegalAcceptance } from "../lib/legalAcceptance";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { REFUSAL_CODE } from "../middlewares/requireEligibleActor";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
+import { assignFirstHandle, claimHandle, judgeHandle } from "../lib/handles";
 
 const router: IRouter = Router();
 
@@ -43,6 +44,8 @@ export function consentMethod(optIn: boolean, defaultChecked: boolean): "default
 
 interface DraftBody {
   displayName?: unknown;
+  /** The handle the member left on the screen (launch Phase 6, increment 5); absent means take the suggestion. */
+  handle?: unknown;
   pronouns?: unknown;
   dobYear?: unknown;
   dobMonth?: unknown;
@@ -53,6 +56,7 @@ interface DraftBody {
 /** The draft as stored: only the fields the form has, each as the visitor typed it. */
 interface OnboardingDraft {
   displayName?: string;
+  handle?: string;
   pronouns?: string;
   dobYear?: string;
   dobMonth?: string;
@@ -72,6 +76,8 @@ function toDraft(body: DraftBody): OnboardingDraft {
   // rule at completion (identity-flow Phase 2).
   const displayName = shortString(body.displayName, 200);
   if (displayName) draft.displayName = displayName;
+  const handle = shortString(body.handle, 40);
+  if (handle) draft.handle = handle;
   const pronouns = shortString(body.pronouns, 80);
   if (pronouns) draft.pronouns = pronouns;
   const y = shortString(body.dobYear, 4);
@@ -234,6 +240,16 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
     res.status(400).json({ error: pronouns.error, field: "pronouns" });
     return;
   }
+  // The handle the member left on the screen, judged before the challenge is
+  // spent; claimed again under its lock inside the completion, where a race
+  // lost since this check is reported the same way.
+  if (draft.handle !== undefined) {
+    const verdict = await judgeHandle(draft.handle, req.user.id);
+    if (!verdict.ok) {
+      res.status(400).json({ error: verdict.message, code: `HANDLE_${verdict.reason.toUpperCase()}`, field: "handle" });
+      return;
+    }
+  }
   if (typeof draft.marketingOptIn !== "boolean") {
     res.status(400).json({ error: "marketingOptIn is required", field: "marketingOptIn" });
     return;
@@ -256,34 +272,49 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
   const now = new Date();
   const method = consentMethod(draft.marketingOptIn, marketingDefaultFor(req));
   const userId = req.user.id;
-  await db.transaction(async (tx) => {
-    const completed = await tx
-      .update(usersTable)
-      .set({
-        dateOfBirth: dob,
-        displayName: displayName.value,
-        pronouns: pronouns.value,
-        marketingConsentAt: now,
-        marketingConsentMethod: method,
-        marketingConsentWordingVersion: MARKETING_WORDING_VERSION,
-        onboardingCompletedAt: now,
-        onboardingDraft: null,
-      })
-      .where(and(eq(usersTable.id, userId), isNull(usersTable.onboardingCompletedAt), isNull(usersTable.ageRefusedAt)))
-      .returning({ id: usersTable.id, email: usersTable.email });
-    // The acceptance is recorded only with the completion it belongs to.
-    if (completed.length > 0) {
-      await recordLegalAcceptance(tx, userId, now);
-      // The sign-up answer as both starting list choices (launch Phase 12,
-      // Q2: 1), with their history, in the same transaction as the record of
-      // that answer, so the two cannot disagree at birth.
-      await writeSignupChoices(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION);
-      // The welcome (launch Phase 12, increment 3): queued here, only when this
-      // transaction completed onboarding, so there is exactly one per account
-      // and none if the completion rolls back.
-      await queueWelcomeEmail(tx, { id: userId, email: completed[0]!.email, displayName: displayName.value });
-    }
-  });
+  class HandleLost extends Error {}
+  try {
+    await db.transaction(async (tx) => {
+      const completed = await tx
+        .update(usersTable)
+        .set({
+          dateOfBirth: dob,
+          displayName: displayName.value,
+          pronouns: pronouns.value,
+          marketingConsentAt: now,
+          marketingConsentMethod: method,
+          marketingConsentWordingVersion: MARKETING_WORDING_VERSION,
+          onboardingCompletedAt: now,
+          onboardingDraft: null,
+        })
+        .where(and(eq(usersTable.id, userId), isNull(usersTable.onboardingCompletedAt), isNull(usersTable.ageRefusedAt)))
+        .returning({ id: usersTable.id, email: usersTable.email });
+      // The acceptance is recorded only with the completion it belongs to.
+      if (completed.length > 0) {
+        // The handle (launch Phase 6, increment 5): the member's own choice, or
+        // the suggestion from their display name when they left none.
+        if (draft.handle !== undefined) {
+          const claimed = await claimHandle(userId, draft.handle, { mode: "first", tx, now });
+          if (!claimed.ok) throw new HandleLost(claimed.message);
+        } else {
+          await assignFirstHandle(userId, displayName.value, tx, now);
+        }
+        await recordLegalAcceptance(tx, userId, now);
+        // The sign-up answer as both starting list choices (launch Phase 12,
+        // Q2: 1), with their history, in the same transaction as the record of
+        // that answer, so the two cannot disagree at birth.
+        await writeSignupChoices(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION);
+        // The welcome (launch Phase 12, increment 3): queued here, only when this
+        // transaction completed onboarding, so there is exactly one per account
+        // and none if the completion rolls back.
+        await queueWelcomeEmail(tx, { id: userId, email: completed[0]!.email, displayName: displayName.value });
+      }
+    });
+  } catch (err) {
+    if (!(err instanceof HandleLost)) throw err;
+    res.status(400).json({ error: err.message, code: "HANDLE_TAKEN", field: "handle" });
+    return;
+  }
 
   res.json({ completed: true });
 });

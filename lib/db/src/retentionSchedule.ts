@@ -169,6 +169,14 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
+  handle_history: {
+    personal: "the handles an account let go of, and which admin reassigned one",
+    rules: [
+      { kind: "job", job: "retention-windows", window: "a member's old handle once its 30-day hold is over" },
+      { kind: "account-deletion", effect: "anonymised" },
+      { kind: "kept", reason: "an admin's reassignment is its audit record (launch Phase 6, increment 5); a purged account's handle is held 30 days with no one named" },
+    ],
+  },
   heat_events: {
     personal: "who first reacted to, shared or made a meme or Overhype of which fact (the credit behind a fact's heat)",
     rules: [

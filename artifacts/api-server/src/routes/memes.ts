@@ -1,4 +1,5 @@
 import { can, requireFeature } from "../lib/featureAccess";
+import { handleFor } from "../lib/creators";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { createHash } from "crypto";
@@ -286,6 +287,8 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     createdAt: meme.createdAt.toISOString(),
     createdById: meme.createdById ?? null,
     createdByName,
+    // The creator page the name links to (launch Phase 6, increment 5).
+    createdByHandle: await handleFor(meme.createdById),
     originalWidth: meme.originalWidth ?? null,
     originalHeight: meme.originalHeight ?? null,
     uploadFileSizeBytes: meme.uploadFileSizeBytes ?? null,
