@@ -19,8 +19,10 @@
 import { escapeHtml } from "../lib/htmlEscape";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { memesTable, factsTable, usersTable } from "@workspace/db/schema";
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { memesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
+import { checkPersonalName } from "@workspace/api-zod";
+import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
@@ -307,6 +309,88 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     imageAlt: factLine ? `Made with AI: ${factLine}` : `An Overhype made with AI on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/o/${o.slug}`,
+    noRedirect,
+  }));
+});
+
+/** The longest pronouns string a fact card reads (the share route's limit). */
+const FACT_CARD_PRONOUNS_MAX = 120;
+
+/** The recipient a fact link names, if any: a name the name rule admits, and pronouns of sane length. */
+function factCardRecipient(req: Request): { name: string; pronouns: string | null } | null {
+  const raw = req.query["displayName"];
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const checked = checkPersonalName(raw);
+  if (!checked.ok) return null;
+  const p = req.query["pronouns"];
+  const pronouns = typeof p === "string" && p.trim() && p.trim().length <= FACT_CARD_PRONOUNS_MAX ? p.trim() : null;
+  return { name: checked.value, pronouns };
+}
+
+/**
+ * A fact's preview card (launch Phase 6, increment 2; plan
+ * PLAN_PHASE6_THE_LOOP.md, Proposed Design 2), for the crawler the worker
+ * routes `/facts/:id` to. A link naming a recipient (`?displayName=…&pronouns=…`)
+ * gets the fact rendered for them; its card is no-store, since it carries a
+ * name the sender typed and one card per name would fill the edge cache. A
+ * nameless card is public. The picture is the fact's default gag's approved
+ * example, else the site card. An inactive or missing fact gets the generic
+ * not-found card, no-store.
+ */
+router.get("/og/facts/:factId", async (req: Request, res: Response) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  const noRedirect = req.query["noredirect"] === "1";
+  const baseUrl = getSiteBaseUrl();
+  const idParam = String(req.params["factId"] ?? "");
+  const factId = /^\d{1,9}$/.test(idParam) ? Number(idParam) : null;
+  const [fact] = factId == null ? [] : await db
+    .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
+    .from(factsTable)
+    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+    .limit(1);
+  if (!fact || factId == null) {
+    setNoStore(res);
+    res.status(404).send(renderOgShell({
+      title: `Not found · ${SITE_NAME}`, description: SITE_TAGLINE,
+      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
+      canonicalUrl: baseUrl, redirectTo: "/", noRedirect,
+    }));
+    return;
+  }
+
+  const recipient = factCardRecipient(req);
+  const text = recipient
+    ? renderPersonalized(fact.text ?? fact.canonicalText ?? "", recipient.name, recipient.pronouns)
+    : (fact.canonicalText ?? fact.text ?? "");
+  const factLine = firstLine(text, 110);
+
+  const exampleId = (await availableGags(factId))[0]?.examples.male ?? null;
+  let image = { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
+  if (exampleId != null) {
+    const [attempt] = await db
+      .select({ aspect: sql<string | null>`${imagePromptAttemptsTable.requestSettings}->>'aspectRatio'` })
+      .from(imagePromptAttemptsTable)
+      .where(eq(imagePromptAttemptsTable.id, exampleId))
+      .limit(1);
+    const dims = aspectRatioToDims(attempt?.aspect);
+    image = { url: `${baseUrl}${exampleImagePath(exampleId)}`, ...dims };
+  }
+
+  const query = recipient
+    ? `?${new URLSearchParams({ displayName: recipient.name, ...(recipient.pronouns ? { pronouns: recipient.pronouns } : {}) })}`
+    : "";
+  const path = `/facts/${factId}${query}`;
+  if (recipient) setNoStore(res);
+  else setPublicCache(res, CACHE.OG_SHELL);
+  res.status(200).send(renderOgShell({
+    title: factLine || SITE_NAME,
+    description: recipient ? `A legend about ${recipient.name} · ${SITE_TAGLINE}` : SITE_TAGLINE,
+    imageUrl: image.url,
+    imageWidth: image.width,
+    imageHeight: image.height,
+    imageAlt: factLine || `A fact on ${SITE_NAME}`,
+    canonicalUrl: `${baseUrl}${path}`,
+    redirectTo: path,
     noRedirect,
   }));
 });

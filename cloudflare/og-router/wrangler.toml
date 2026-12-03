@@ -1,6 +1,6 @@
 # Cloudflare Worker — overhype.me OG router.
 #
-# Routes crawlers on /m/:slug and /o/:slug to the OG shell, and serves meme
+# Routes crawlers on /m/:slug, /o/:slug and /facts/:id to the OG shell, and serves meme
 # images, Overhype images and OG shells cookie-free from a five-minute edge
 # cache when the origin declares them public (src/index.ts, src/edgeCache.ts).
 #
@@ -23,7 +23,8 @@ compatibility_date = "2025-01-15"
 account_id = "975a348dc75f2f3849507caefab3862e"
 
 # Bind the worker to:
-#   /m/*, /o/*         → bot-vs-human OG shell routing (a crawler's shell is
+#   /m/*, /o/*, /facts/*
+#                      → bot-vs-human OG shell routing (a crawler's shell is
 #                        served through the edge cache, src/edgeCache.ts)
 #   /api/memes/*/image, /api/overhypes/*/image, /api/og/*
 #                      → strip the GAESA Set-Cookie Google's front end adds,
@@ -37,6 +38,7 @@ routes = [
   { pattern = "overhype.me/api/memes/*",  zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/api/og/*",     zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/o/*",          zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
+  { pattern = "overhype.me/facts/*",      zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/api/overhypes/*", zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
 ]
 

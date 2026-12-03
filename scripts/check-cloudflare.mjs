@@ -66,7 +66,7 @@ export const EXPECTED_HSTS = { web: 1, api: 2 };
 export const RATE_LIMIT_EXPRESSION =
   '(lower(http.request.uri.path) in {"/api/render-preview" "/api/render-preview/" "/api/render-download" "/api/render-download/"})';
 /** The worker's routes; cloudflare/og-router/wrangler.toml deploys exactly these (a test holds them together). */
-export const WORKER_ROUTES = ["overhype.me/api/memes/*", "overhype.me/api/og/*", "overhype.me/api/overhypes/*", "overhype.me/m/*", "overhype.me/o/*"];
+export const WORKER_ROUTES = ["overhype.me/api/memes/*", "overhype.me/api/og/*", "overhype.me/api/overhypes/*", "overhype.me/facts/*", "overhype.me/m/*", "overhype.me/o/*"];
 export const WORKER_CRON = "23 9 * * *";
 export const MAINTENANCE_URL = "https://overhypeme.replit.app/api/jobs/maintenance";
 /**
