@@ -1,7 +1,7 @@
 import { pgTable, bigserial, bigint, varchar, timestamp, index } from "drizzle-orm/pg-core";
 
 /**
- * One Someone Else permission event (migration 0203; plan
+ * One Someone Else permission event (migration 0204; plan
  * docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, product intent 6; Q47: 1): the
  * member ticked "I know them personally, I have their permission, and they're
  * 18 or older" (or the pet-owner wording) for one Overhype. Written at

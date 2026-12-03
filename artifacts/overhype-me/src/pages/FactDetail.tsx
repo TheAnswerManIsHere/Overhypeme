@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from "react";
+import { CreatorName } from "@/components/creators/CreatorName";
 import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -313,6 +314,12 @@ export default function FactDetail() {
               });
             }}
           />
+          {/* Who submitted it, linked to their creator page (launch Phase 6, increment 5). */}
+          {fact.submittedBy && (
+            <p className="mt-2 text-sm text-muted-foreground" data-testid="fact-submitted-by">
+              Submitted by <CreatorName name={fact.submittedBy} handle={fact.submittedByHandle} className="text-foreground font-semibold" testId="fact-submitter" />
+            </p>
+          )}
         </div>
 
         {/* PRIMARY CTAs (plan PLAN_PHASE7_OVERHYPES.md §5, Q22: 1): "Overhype me",

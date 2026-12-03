@@ -114,7 +114,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   fact_of_the_day_sends: { class: "runtime" },
   email_webhook_events: { class: "runtime" },
   share_link_open_days: { class: "runtime" },
-  // Someone Else permission events (0203; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+  // Someone Else permission events (0204; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
   // intent 6): an audit trail of each tick, kept 3 years (Q47: 1).
   someone_permission_events: { class: "runtime" },
 
@@ -203,6 +203,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   share_intents: { class: "product" },
   // What heated each fact (0200, launch Phase 6): facts.heat is derived from it.
   heat_events: { class: "product" },
+  // Handles let go of (0203, launch Phase 6): redirects, holds, the change limit.
+  handle_history: { class: "product" },
   legal_acceptances: { class: "product" },
   // Google and Apple identities connected to an account (0183, Issue #846).
   user_sign_in_identities: { class: "product" },

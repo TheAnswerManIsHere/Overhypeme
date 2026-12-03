@@ -11,7 +11,7 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { userAiImagesTable } from "@workspace/db/schema";
-import { loadOverhype, overhypeForRequest } from "../lib/overhypes";
+import { loadOverhype, overhypeForRequest, overhypeImageUrl } from "../lib/overhypes";
 import { liveContent } from "../lib/contentVisibility";
 import { getViewerReactions, reactionFields } from "../lib/reactions";
 import { can, principalFromRequest } from "../lib/featureAccess";
@@ -23,7 +23,7 @@ import { setNoIndex } from "../lib/memberPictures/searchExclusion";
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
 
-const imageUrlOf = (slug: string) => `/api/overhypes/${slug}/image`;
+
 
 router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
@@ -43,12 +43,14 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     factText: o.factText,
     // What factText was rendered from, so the page draws it through the shared renderer (#1384).
     factReading: o.factReading,
-    imageUrl: imageUrlOf(o.slug),
+    imageUrl: overhypeImageUrl(o.slug),
     // The picture carries "Made with AI" drawn in, so the page lays no label over it (#1398).
     marked: o.servedPath !== o.storagePath,
     aspectRatio: o.shape,
     isPublic: o.isPublic,
     ownerName: o.ownerName,
+    // The creator page the name links to (launch Phase 6, increment 5).
+    ownerHandle: o.ownerHandle,
     createdAt: o.createdAt.toISOString(),
     // The page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
     noIndex: o.someone,

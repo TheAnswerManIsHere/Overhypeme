@@ -1,10 +1,12 @@
 /**
- * @purpose Which permalinks a crawler is served an OG shell for, and the shell's address: /m/:slug, /o/:slug and /facts/:id (the last carrying the recipient a shared fact link names).
+ * @purpose Which permalinks a crawler is served an OG shell for, and the shell's address: /m/:slug, /o/:slug, /facts/:id (the last carrying the recipient a shared fact link names) and a creator page /@handle.
  * @subsystem worker
  */
 
 const SLUG_RE = /^\/(m|o)\/([A-Za-z0-9_-]+)\/?$/;
 const FACT_RE = /^\/facts\/(\d{1,9})\/?$/;
+/** A creator page (launch Phase 6, increment 5): the handle's own characters only, so nothing else reaches the shell. */
+const CREATOR_RE = /^\/@([A-Za-z0-9_.]{1,20})\/?$/;
 
 /** The query parameters naming a shared fact's recipient: the only ones a fact shell is fetched with. */
 export const RECIPIENT_PARAMS = ["displayName", "pronouns"] as const;
@@ -28,6 +30,9 @@ export function namesRecipient(url: URL): boolean {
 export function ogShellUrl(url: URL): URL | null {
   const slugShell = ogShellPath(url.pathname);
   if (slugShell) return new URL(slugShell, url.origin);
+  // A handle is stored lowercase; the shell is keyed on that one spelling.
+  const creator = url.pathname.match(CREATOR_RE);
+  if (creator) return new URL(`/api/og/creators/${creator[1]!.toLowerCase()}`, url.origin);
   const fact = url.pathname.match(FACT_RE);
   if (!fact) return null;
   const out = new URL(`/api/og/facts/${fact[1]}`, url.origin);

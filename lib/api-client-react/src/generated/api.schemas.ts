@@ -197,6 +197,11 @@ export interface FactSummary {
   submittedBy?: string | null;
   /** @nullable */
   submittedByImage?: string | null;
+  /**
+   * The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+   * @nullable
+   */
+  submittedByHandle?: string | null;
   createdAt: string;
 }
 
@@ -284,6 +289,11 @@ export interface Comment {
   authorId?: string | null;
   /** @nullable */
   authorName?: string | null;
+  /**
+   * The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+   * @nullable
+   */
+  authorHandle?: string | null;
   /** @nullable */
   authorImage?: string | null;
   createdAt: string;
@@ -639,6 +649,11 @@ export interface MemeDetail {
   createdAt: string;
   /** @nullable */
   createdByName?: string | null;
+  /**
+   * The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+   * @nullable
+   */
+  createdByHandle?: string | null;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;

@@ -3,8 +3,8 @@
  * @subsystem accounts-auth
  */
 import { db, usersTable, sessionsTable, emailVerificationTokensTable, passwordResetTokensTable } from "@workspace/db";
-import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, someonePermissionEventsTable, imagePromptAttemptsTable } from "@workspace/db/schema";
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { and, eq, isNotNull, lt, ne } from "drizzle-orm";
 
 export async function exportUserData(userId: string) {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
@@ -25,6 +25,8 @@ export interface RetentionWindowResult {
   oldProcessedEventsDeleted: number;
   oldPermissionEventsDeleted: number;
   oldAttemptConsentsCleared: number;
+  /** handle_history rows past their hold, except admin reassignments (0203). */
+  releasedHandlesDeleted: number;
 }
 
 /**
@@ -97,6 +99,12 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
   const oldConsents = await db.update(imagePromptAttemptsTable).set({ memberConsent: null })
     .where(and(isNotNull(imagePromptAttemptsTable.memberConsent), lt(imagePromptAttemptsTable.createdAt, permissionCutoff)))
     .returning({ id: imagePromptAttemptsTable.id });
+  // A handle a member let go of, once its 30-day hold is over (0203): it no
+  // longer redirects or counts against a change, so the row says nothing. An
+  // admin's reassignment row is its audit record and is kept.
+  const releasedHandles = await db.delete(handleHistoryTable)
+    .where(and(lt(handleHistoryTable.heldUntil, now), ne(handleHistoryTable.kind, "admin")))
+    .returning({ id: handleHistoryTable.id });
 
   return {
     expiredEmailTokensDeleted: expiredEmailTokens.length,
@@ -107,5 +115,6 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     oldProcessedEventsDeleted: oldEvents.length,
     oldPermissionEventsDeleted: oldPermissions.length,
     oldAttemptConsentsCleared: oldConsents.length,
+    releasedHandlesDeleted: releasedHandles.length,
   };
 }

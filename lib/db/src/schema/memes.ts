@@ -20,7 +20,7 @@ export const memesTable = pgTable("memes", {
   imageSource: jsonb("image_source"),
   /**
    * The meme embeds a Someone Else Overhype, so search engines are told not to
-   * index it (migration 0203; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+   * index it (migration 0204; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
    * Decided at creation from the source's stored subject and kept with the meme,
    * so it outlives the source Overhype's deletion (Codex review, PR #1546).
    */
@@ -93,6 +93,8 @@ export const memesTable = pgTable("memes", {
   index("IDX_memes_deleted_at").on(table.deletedAt).where(isNull(table.deletedAt)),
   index("IDX_memes_reaction_total").on(table.reactionTotal),
   index("IDX_memes_status").on(table.status),
+  // A creator page's memes, newest first (0203, launch Phase 6 increment 5).
+  index("IDX_memes_created_by_id_id").on(table.createdById, table.id.desc()),
   index("IDX_memes_artifact_type").on(table.artifactType),
   index("IDX_memes_purge_after").on(table.purgeAfter).where(isNotNull(table.purgeAfter)),
   // The boot backfill's selection (lib/memeBake.ts): empty once every recipe meme is baked.

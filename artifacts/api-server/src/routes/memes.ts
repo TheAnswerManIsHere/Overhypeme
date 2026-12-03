@@ -32,7 +32,7 @@ import { requireAdmin } from "./admin";
 import { getUploadImageMetadata } from "./storage";
 import { CACHE, setPublicCache, setPublicCors, checkConditional, setNoStore } from "../lib/cacheHeaders";
 import { itemAccess, itemByteAccess, memeItem, publiclyListable } from "../lib/memeVisibility";
-import { RESTORED, deletionStamp, liveContent, restorable } from "../lib/contentVisibility";
+import { RESTORED, deletionStamp, liveContent, publicHandleOf, restorable } from "../lib/contentVisibility";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -245,6 +245,8 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   // to dynamic rendering for memes created before this column was added.
   let factText = meme.renderedFactText ?? null;
   let createdByName: string | null = null;
+  // The creator page the name links to (launch Phase 6, increment 5).
+  let createdByHandle: string | null = null;
 
   if (!factText) {
     const [fact] = await db
@@ -256,11 +258,12 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     let creatorPronouns: string | null = null;
     if (meme.createdById) {
       const [user] = await db
-        .select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns })
+        .select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns, handle: publicHandleOf() })
         .from(usersTable)
         .where(and(eq(usersTable.id, meme.createdById), eq(usersTable.isActive, true)))
         .limit(1);
       createdByName = user?.displayName ?? null;
+      createdByHandle = user?.handle ?? null;
       creatorPronouns = user?.pronouns ?? null;
     }
 
@@ -270,11 +273,12 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
       : (fact?.canonicalText ?? fact?.text ?? "");
   } else if (meme.createdById) {
     const [user] = await db
-      .select({ displayName: usersTable.displayName })
+      .select({ displayName: usersTable.displayName, handle: publicHandleOf() })
       .from(usersTable)
       .where(and(eq(usersTable.id, meme.createdById), eq(usersTable.isActive, true)))
       .limit(1);
     createdByName = user?.displayName ?? null;
+    createdByHandle = user?.handle ?? null;
   }
 
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
@@ -292,6 +296,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     createdAt: meme.createdAt.toISOString(),
     createdById: meme.createdById ?? null,
     createdByName,
+    createdByHandle,
     originalWidth: meme.originalWidth ?? null,
     originalHeight: meme.originalHeight ?? null,
     uploadFileSizeBytes: meme.uploadFileSizeBytes ?? null,

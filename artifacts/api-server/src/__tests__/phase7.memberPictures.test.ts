@@ -79,8 +79,8 @@ import express from "express";
 import request from "supertest";
 
 const RUN = randomUUID().slice(0, 8);
-/** Migration 0203's meme backfill, as committed: its last statement. */
-const memeBackfill = readFileSync(new URL("../../../../lib/db/migrations/0203_someone_permission_events.sql", import.meta.url), "utf8")
+/** Migration 0204's meme backfill, as committed: its last statement. */
+const memeBackfill = readFileSync(new URL("../../../../lib/db/migrations/0204_someone_permission_events.sql", import.meta.url), "utf8")
   .split("--> statement-breakpoint").map((x) => x.trim()).filter((x) => x.startsWith("DO $$")).pop()!;
 const GPT = "openai/gpt-image-2.6/sunburst/edit";
 const NB = "google/nano-banana-2.1/edit";
@@ -1366,7 +1366,7 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
       assert.equal(image.headers["x-robots-tag"], expected, "the meme's picture");
       memes.push({ slug: made.permalinkSlug, expected, aiImageId: pic.id });
     }
-    // Migration 0203's backfill, on memes saved before the flag existed: from the source while it exists.
+    // Migration 0204's backfill, on memes saved before the flag existed: from the source while it exists.
     const backfill = () => db.execute(sql.raw(memeBackfill));
     const flags = async () => Object.fromEntries((await db.select({ slug: memesTable.permalinkSlug, x: memesTable.searchExcluded })
       .from(memesTable).where(inArray(memesTable.permalinkSlug, memes.map((m) => m.slug)))).map((r) => [r.slug, r.x]));

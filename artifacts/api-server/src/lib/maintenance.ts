@@ -185,7 +185,7 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
   },
   "retention-windows": {
     run: async () => (await import("./dataLifecycle")).runRetentionWindowJobs(),
-    failure: shapeOnly(["expiredEmailTokensDeleted", "expiredPasswordTokensDeleted", "oldSearchHistoryDeleted", "oldGenerationCostsDeleted", "oldWebhookAuditDeleted", "oldProcessedEventsDeleted", "oldPermissionEventsDeleted", "oldAttemptConsentsCleared"]),
+    failure: shapeOnly(["expiredEmailTokensDeleted", "expiredPasswordTokensDeleted", "oldSearchHistoryDeleted", "oldGenerationCostsDeleted", "oldWebhookAuditDeleted", "oldProcessedEventsDeleted", "releasedHandlesDeleted", "oldPermissionEventsDeleted", "oldAttemptConsentsCleared"]),
   },
   "finished-jobs": {
     // Background jobs' finished rows past each queue's window (they carry

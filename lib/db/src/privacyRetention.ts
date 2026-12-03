@@ -128,6 +128,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["users", "account_deletion_requests", "activity_feed", "user_fact_preferences", "image_prompt_attempts", "legal_acceptances", "user_sign_in_identities", "email_list_choices", "email_list_choice_history", "email_address_tokens"],
   },
   {
+    information: "Your old handles",
+    howLong: "30 days after you change your handle, so links to the old one still reach your page, then deleted. If our staff replace a handle, that record is kept",
+    covers: ["handle_history"],
+  },
+  {
     information: "An email address that bounced, reported our email as spam, or asked for no more invites",
     howLong: "Kept, as the address and the reason only, so we keep honouring it, even after an account that used the address is deleted",
     covers: ["email_suppressions"],

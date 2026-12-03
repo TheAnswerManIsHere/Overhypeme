@@ -1,5 +1,5 @@
 /**
- * The Someone Else tick's wording lock, and migration 0203's strip of consent
+ * The Someone Else tick's wording lock, and migration 0204's strip of consent
  * from provenance snapshots (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md,
  * increment 2, product intent 5 and 6; Q47: 1, Q49: 1).
  */
@@ -32,19 +32,19 @@ describe("the Someone Else tick (intent 5)", () => {
   });
 });
 
-describe("migration 0203: consent out of provenance (intent 6)", () => {
+describe("migration 0204: consent out of provenance (intent 6)", () => {
   const ids: number[] = [];
   after(async () => { if (ids.length) await db.delete(imageProvenanceTable).where(inArray(imageProvenanceTable.id, ids)); });
 
   /** The migration's data step, as committed. */
-  const strip = readFileSync(resolve(here, "../../../../lib/db/migrations/0203_someone_permission_events.sql"), "utf8")
+  const strip = readFileSync(resolve(here, "../../../../lib/db/migrations/0204_someone_permission_events.sql"), "utf8")
     .split("--> statement-breakpoint").map((s) => s.trim()).find((s) => s.startsWith("DO $$"))!;
 
   async function row(snapshot: Record<string, unknown>): Promise<number> {
     const id = Math.floor(Math.random() * 2 ** 50) + 1;
     ids.push(id);
     await db.insert(imageProvenanceTable).values({
-      id, kind: "ai_render", actorKind: "system", objectPath: `/objects/t-0203/${id}.png`,
+      id, kind: "ai_render", actorKind: "system", objectPath: `/objects/t-0204/${id}.png`,
       sha256: "0".repeat(64), mime: "image/png", byteSize: 1, snapshot,
     } as never);
     return id;

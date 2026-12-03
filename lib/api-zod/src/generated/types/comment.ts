@@ -18,6 +18,11 @@ export interface Comment {
   authorId?: string | null;
   /** @nullable */
   authorName?: string | null;
+  /**
+   * The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+   * @nullable
+   */
+  authorHandle?: string | null;
   /** @nullable */
   authorImage?: string | null;
   createdAt: Date;

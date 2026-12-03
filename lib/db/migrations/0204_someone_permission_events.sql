@@ -56,7 +56,7 @@ BEGIN
    WHERE jsonb_typeof("snapshot"->'attempt') = 'object'
      AND ("snapshot"->'attempt') ? 'memberConsent';
   GET DIAGNOSTICS stripped = ROW_COUNT;
-  RAISE NOTICE '0203: consent stripped from % provenance snapshot(s)', stripped;
+  RAISE NOTICE '0204: consent stripped from % provenance snapshot(s)', stripped;
 END $$;
 --> statement-breakpoint
 ALTER TABLE "memes" ADD COLUMN IF NOT EXISTS "search_excluded" boolean NOT NULL DEFAULT false;
@@ -74,7 +74,7 @@ BEGIN
      AND a.member_subject->>'kind' = 'someone'
      AND m."search_excluded" = false;
   GET DIAGNOSTICS marked = ROW_COUNT;
-  RAISE NOTICE '0203: % meme(s) embedding a Someone Else Overhype marked search-excluded from their source', marked;
+  RAISE NOTICE '0204: % meme(s) embedding a Someone Else Overhype marked search-excluded from their source', marked;
   WITH RECURSIVE chain AS (
     SELECT p.meme_slug AS slug, p.source_provenance_id AS next_id, 0 AS depth
       FROM "image_provenance" p
@@ -95,5 +95,5 @@ BEGIN
      AND m."image_source"->>'type' = 'ai_picture'
      AND m."search_excluded" = false;
   GET DIAGNOSTICS marked = ROW_COUNT;
-  RAISE NOTICE '0203: % more meme(s) marked from the picture-tracing record (source already gone)', marked;
+  RAISE NOTICE '0204: % more meme(s) marked from the picture-tracing record (source already gone)', marked;
 END $$;
