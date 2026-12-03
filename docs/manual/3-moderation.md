@@ -54,9 +54,9 @@ increment 2):
 3. **Gags and renders.** One screen for writing the gags and testing how they
    draw. At the top, the **gag ideas** — shown as they are being written, so
    the moderator sees at once that ideas are coming — each offering to be used
-   as a gag. Below, one card per [visual gag](../ai-context/glossary.md#visual-gag) (up to three): its scene and
+   as a gag. Below, one card per [visual gag](../ai-context/glossary.md#visual-gag): its scene and
    speech bubbles, its one-line description, and **one render window** with a
-   choice of subject — male, female or pet, male by default. Switching the
+   choice of subject — male, female or pet, opening on male. Switching the
    choice never draws. **"Save" stores the gag and draws nothing; "Save and
    draw" saves it and asks for one render of the chosen subject.** The first
    "Save and draw" also checks that the gag ideas are written and a scene is
