@@ -40,3 +40,4 @@ export * from "./legalAcceptances";
 export * from "./storedFileDeletions";
 export * from "./emailChoices";
 export * from "./reports";
+export * from "./stripeCheck";

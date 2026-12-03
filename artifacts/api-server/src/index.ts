@@ -36,6 +36,7 @@ import { registerVisualConceptJobHandlers } from "./lib/visualConceptJobs.js";
 import { registerGagPrefillJobHandler } from "./lib/gags/prefill.js";
 import { registerOperationsDrillHandler } from "./lib/operationsDrill.js";
 import { registerPhotoSubjectCheckHandler } from "./lib/memberPictures/photoCheckJob.js";
+import { registerStripeCheckHandler } from "./lib/stripeCheck/run.js";
 import { registerNcmecSubmitHandler, scheduleNcmecReconciler } from "./lib/moderation/ncmecSubmission";
 import { runAsyncJobsWorker } from "./lib/asyncJobs.js";
 import { ALL_ENGINES } from "./lib/engines";
@@ -491,6 +492,28 @@ function scheduleSessionAndRetentionWindowJobs() {
   });
 }
 
+// Daily: the automatic check against Stripe (launch Phase 10, increment 4;
+// lib/stripeCheck/run.ts). The step queues one run as a job on the bulk lane,
+// unless a run happened inside the cadence: every server arms this timer, and
+// the job's dedupe key keeps two runs from ever overlapping. The job records
+// the task's completion itself, and only for a complete read of Stripe.
+function scheduleStripeCheck() {
+  scheduleRecurringTask({
+    cadenceMs: 24 * HOURLY_MS,
+    steps: [
+      {
+        id: "stripe_check",
+        recordsItself: true,
+        run: async () => {
+          const { scheduledStripeCheck } = await import("./lib/stripeCheck/run");
+          await scheduledStripeCheck();
+        },
+        failureMessage: "[stripe-check] the daily run could not be queued",
+      },
+    ],
+  });
+}
+
 // Once per boot, a couple of minutes in: bake every recipe meme saved before
 // memes were baked at save (launch Phase 5, plan S16; lib/memeBake.ts). A
 // no-op once every meme is a file, and safe on several instances at once: a
@@ -749,6 +772,7 @@ scheduleGagDescriptionSweep();
 scheduleAccountDeletionWorker();
 scheduleSessionAndRetentionWindowJobs();
 scheduleMediaBackup();
+scheduleStripeCheck();
 scheduleMemeBakeBackfill();
 // Engines live in the code catalogue (decisions.md 2026-11-14); the pricing
 // cache warms from it directly.
@@ -768,6 +792,7 @@ registerVisualConceptJobHandlers();
 registerGagPrefillJobHandler();
 registerOperationsDrillHandler();
 registerPhotoSubjectCheckHandler();
+registerStripeCheckHandler();
 // Automated NCMEC filing (launch Phase 14, increment 7b.1): the worker, and
 // the reconciler on the shared task scheduler, outside every lane. Neither
 // files anything while `ncmec_submission_enabled` is off, and real filing

@@ -12,7 +12,7 @@
  *  - a paused AI or an unconfirmed read-only state is never shown as healthy.
  */
 import { describe, it, expect } from "vitest";
-import { needsRows, numberTiles, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData } from "./dashboardModel";
+import { needsRows, numberTiles, paymentsLine, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData, type PaymentCheckData } from "./dashboardModel";
 
 const ok = <T,>(data: T) => ({ status: "ok" as const, data });
 const NOW = new Date("2026-12-03T12:00:00Z");
@@ -144,5 +144,43 @@ describe("stripTiles", () => {
       stripe: ok({ mode: "test" as const, paymentsHealthy: true }),
     });
     for (const t of tiles) expect(t.tone, t.key).not.toBe("good");
+  });
+});
+
+describe("payment problems from the check against Stripe (launch Phase 10, increment 4)", () => {
+  const check = (over: Partial<PaymentCheckData> = {}): PaymentCheckData => ({
+    mode: "live", open: 0, oldestOpenAt: null, lastRun: { at: hoursAgo(2), complete: true }, overdue: false,
+    repairedThisWeek: { total: 0, byKind: {} }, ...over,
+  });
+
+  it("waiting mismatches are a Needs-you row after disputes, linking to Billing", () => {
+    const { rows } = needsRows(needs({
+      paymentProblems: ok(check({ open: 2, oldestOpenAt: hoursAgo(30) })),
+      disputes: ok({ source: "stripe" as const, count: 1, nextDueBy: null }),
+      triage: ok({ count: 1, oldest: hoursAgo(1) }),
+    }), NOW);
+    expect(rows.map((r) => r.key)).toEqual(["disputes", "payment-problems", "triage"]);
+    const row = rows.find((r) => r.key === "payment-problems")!;
+    expect(row.title).toBe("2 payment mismatches need you");
+    expect(row.href).toBe("/admin/billing");
+  });
+
+  it("a check that could not finish is a row; nothing waiting and a complete run is none", () => {
+    expect(needsRows(needs({ paymentProblems: ok(check({ lastRun: { at: hoursAgo(1), complete: false } })) }), NOW).rows[0]?.title).toBe("The check against Stripe could not finish");
+    expect(needsRows(needs({ paymentProblems: ok(check({ overdue: true })) }), NOW).rows[0]?.title).toBe("The check against Stripe could not finish");
+    expect(needsRows(needs({ paymentProblems: ok(check()) }), NOW).rows).toEqual([]);
+  });
+
+  it("an unreadable check is named as not checked, never as nothing needs you", () => {
+    const r = needsRows(needs({ paymentProblems: { status: "unavailable" } }), NOW);
+    expect(r.allAnswered).toBe(false);
+    expect(r.unavailable).toContain("payment problems");
+  });
+
+  it("the payments line shows the check working", () => {
+    expect(paymentsLine(needs({ paymentProblems: ok(check()) }))).toBe("Payments (live mode): nothing needed fixing this week, nothing waiting.");
+    expect(paymentsLine(needs({ paymentProblems: ok(check({ open: 1, repairedThisWeek: { total: 3, byKind: { access_kept: 3 } } })) })))
+      .toBe("Payments (live mode): 3 fixed automatically this week, 1 waiting.");
+    expect(paymentsLine(needs())).toBeNull();
   });
 });

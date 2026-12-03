@@ -53,6 +53,8 @@ interface AlertVerdict {
   tasks: Part<TaskRow[]>;
   jobs: Part<{ unclaimedQueues: string[]; held: Array<{ id: number; queue: string; heldForMs: number }> }>;
   payments: Part<{ expected: number; unprocessed: number; oldestUnprocessedAt: string | null }>;
+  /** The automatic check against Stripe (launch Phase 10, increment 4); absent from a server before it. */
+  reconciliation?: Part<{ open: number; oldestOpenAt: string | null }>;
 }
 
 interface OperationsPayload {
@@ -215,7 +217,7 @@ function PartState({ healthy, testId }: { healthy: boolean | null; testId: strin
 }
 
 function AlertParts({ verdict }: { verdict: AlertVerdict }) {
-  const { tasks, jobs, payments } = verdict;
+  const { tasks, jobs, payments, reconciliation } = verdict;
   return (
     <div className="space-y-4 text-sm">
       <p data-testid="operations-alert-verdict" className={verdict.healthy ? "text-green-600" : "font-medium text-destructive"}>
@@ -285,6 +287,23 @@ function AlertParts({ verdict }: { verdict: AlertVerdict }) {
           </p>
         )}
       </div>
+
+      {reconciliation && (
+        <div>
+          <h3 className="mb-1 flex items-center gap-2 font-semibold">
+            <PartState healthy={reconciliation.status === "ok" ? reconciliation.healthy : null} testId="operations-reconciliation" /> Payment check against Stripe
+          </h3>
+          {reconciliation.status !== "ok" ? (
+            <p className="text-destructive" data-testid="operations-reconciliation-unjudgeable">{UNJUDGEABLE}</p>
+          ) : (
+            <p className={reconciliation.healthy ? "text-muted-foreground" : "text-destructive"} data-testid="operations-reconciliation">
+              {reconciliation.detail.open === 0
+                ? "Nothing the automatic check found is waiting."
+                : `${reconciliation.detail.open} payment ${reconciliation.detail.open === 1 ? "mismatch is" : "mismatches are"} waiting, the oldest found ${formatTime(reconciliation.detail.oldestOpenAt)}. They are listed on Billing.`}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

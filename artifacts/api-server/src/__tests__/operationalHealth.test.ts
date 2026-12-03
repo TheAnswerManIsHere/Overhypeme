@@ -42,6 +42,7 @@ const quiet: OperationalHealthDeps = {
   tasks: async () => [],
   jobs: async () => ({ unclaimedQueues: [], held: [] }),
   payments: async () => ({ status: "ok", expected: 0, unprocessed: 0, oldestUnprocessedAt: null, missing: [] }),
+  reconciliation: async () => ({ open: 0, oldestOpenAt: null }),
 };
 
 describe("/api/health/alerts", () => {
@@ -65,6 +66,8 @@ describe("/api/health/alerts", () => {
     ["tasks that cannot be read", { tasks: async () => { throw new Error("db down"); } }],
     ["jobs that cannot be read", { jobs: async () => { throw new Error("db down"); } }],
     ["a payments check that throws", { payments: async () => { throw new Error("boom"); } }],
+    ["an open item from the check against Stripe", { reconciliation: async () => ({ open: 1, oldestOpenAt: new Date() }) }],
+    ["a check against Stripe that cannot be read", { reconciliation: async () => { throw new Error("boom"); } }],
   ];
   for (const [what, part] of failing) {
     it(`answers 503 on ${what}`, async () => {

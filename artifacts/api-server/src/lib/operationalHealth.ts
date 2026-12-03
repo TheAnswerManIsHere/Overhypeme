@@ -112,6 +112,24 @@ export interface MissingStripeEvent {
   id: string;
   type: string;
   created: Date;
+  /**
+   * The Stripe objects the event is about: its object's id and the payment,
+   * invoice, subscription and checkout it names. The check against Stripe reads
+   * these to say whether a finding is explained by a missed event.
+   */
+  objectIds: string[];
+}
+
+/** The ids an event's object names, for matching a missed event to a finding. */
+function objectIdsOf(event: Stripe.Event): string[] {
+  const o = (event.data?.object ?? {}) as unknown as Record<string, unknown>;
+  const ids = new Set<string>();
+  for (const key of ["id", "payment_intent", "invoice", "subscription", "checkout_session", "charge"]) {
+    const v = o[key];
+    if (typeof v === "string") ids.add(v);
+    else if (v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string") ids.add((v as { id: string }).id);
+  }
+  return [...ids];
 }
 
 export type StripeComparison =
@@ -208,7 +226,7 @@ export async function compareStripeEvents(deps: Partial<StripeComparisonDeps> = 
     oldestUnprocessedAt: oldest === null ? null : new Date(oldest * 1000),
     // The very set the count is taken from, so the admin list and the alert
     // cannot disagree about which events are unprocessed (Issue #1244).
-    missing: missing.map((e) => ({ id: e.id, type: e.type, created: new Date(e.created * 1000) })),
+    missing: missing.map((e) => ({ id: e.id, type: e.type, created: new Date(e.created * 1000), objectIds: objectIdsOf(e) })),
   };
 }
 
@@ -223,6 +241,18 @@ export interface OperationalHealth {
   tasks: Part<TaskHealth[]>;
   jobs: Part<StuckJobs>;
   payments: Part<Extract<StripeComparison, { status: "ok" }>> | { status: "unjudgeable"; reason: string };
+  /**
+   * The automatic check against Stripe (launch Phase 10, increment 4):
+   * unhealthy while any item it found is still open, healthy again once a run
+   * leaves nothing open. A check that stops completing is the `tasks` part's
+   * (the `stripe_check` task reads overdue).
+   */
+  reconciliation: Part<PaymentCheckHealth>;
+}
+
+export interface PaymentCheckHealth {
+  open: number;
+  oldestOpenAt: Date | null;
 }
 
 export interface OperationalHealthDeps {
@@ -230,6 +260,7 @@ export interface OperationalHealthDeps {
   tasks: () => Promise<TaskHealth[]>;
   jobs: () => Promise<StuckJobs>;
   payments: () => Promise<StripeComparison>;
+  reconciliation: () => Promise<PaymentCheckHealth>;
 }
 
 /**
@@ -251,6 +282,11 @@ const realDeps: OperationalHealthDeps = {
   tasks: () => taskHealth(),
   jobs: () => stuckJobs(),
   payments: paymentsCachedRead,
+  reconciliation: async () => {
+    const { readStripeCheckState } = await import("./stripeCheck/state");
+    const state = await readStripeCheckState();
+    return { open: state.open.length, oldestOpenAt: state.open[0]?.firstSeenAt ?? null };
+  },
 };
 let deps = realDeps;
 export function __setOperationalHealthDepsForTest(next: Partial<OperationalHealthDeps> | null): void {
@@ -280,7 +316,7 @@ async function judge<T>(what: string, read: () => Promise<T>, healthy: (t: T) =>
 }
 
 export async function evaluateOperationalHealth(): Promise<OperationalHealth> {
-  const [lanes, tasks, jobs, payments] = await Promise.all([
+  const [lanes, tasks, jobs, payments, reconciliation] = await Promise.all([
     judge("lanes", deps.lanes, (l) => l.every((x) => !x.stalled)),
     judge("tasks", deps.tasks, (t) => t.every((x) => !x.overdue)),
     judge("jobs", deps.jobs, (j) => j.unclaimedQueues.length === 0 && j.held.length === 0),
@@ -292,8 +328,9 @@ export async function evaluateOperationalHealth(): Promise<OperationalHealth> {
         return { status: "unjudgeable", reason: "read_failed" };
       },
     ),
+    judge("reconciliation", deps.reconciliation, (r) => r.open === 0),
   ]);
-  const parts = [lanes, tasks, jobs, payments];
+  const parts = [lanes, tasks, jobs, payments, reconciliation];
   return {
     checkedAt: new Date(),
     healthy: parts.every((p) => p.status === "ok" && p.healthy),
@@ -301,6 +338,7 @@ export async function evaluateOperationalHealth(): Promise<OperationalHealth> {
     tasks,
     jobs,
     payments,
+    reconciliation,
   };
 }
 
@@ -338,5 +376,6 @@ export function publicSummary(h: OperationalHealth) {
       held: count(h.jobs, (d) => d.held.length),
     },
     payments: { state: state(h.payments), unprocessed: count(h.payments, (d) => d.unprocessed) },
+    reconciliation: { state: state(h.reconciliation), open: count(h.reconciliation, (d) => d.open) },
   };
 }

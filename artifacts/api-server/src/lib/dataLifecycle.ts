@@ -17,6 +17,7 @@ export async function exportUserData(userId: string) {
 }
 
 export interface RetentionWindowResult {
+  oldStripeCheckItemsDeleted: number;
   expiredEmailTokensDeleted: number;
   expiredPasswordTokensDeleted: number;
   oldSearchHistoryDeleted: number;
@@ -81,7 +82,12 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
   const oldAudit = await db.delete(stripeWebhookAuditTable).where(lt(stripeWebhookAuditTable.createdAt, auditCutoff)).returning({ id: stripeWebhookAuditTable.id });
   const oldEvents = await db.delete(stripeProcessedEventsTable).where(lt(stripeProcessedEventsTable.processedAt, auditCutoff)).returning({ id: stripeProcessedEventsTable.eventId });
 
+  // Resolved payment-check items, 90 days after resolution (launch Phase 10, increment 4).
+  const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/run");
+  const oldStripeCheckItems = await purgeResolvedStripeCheckItems(now);
+
   return {
+    oldStripeCheckItemsDeleted: oldStripeCheckItems,
     expiredEmailTokensDeleted: expiredEmailTokens.length,
     expiredPasswordTokensDeleted: expiredPasswordTokens.length,
     oldSearchHistoryDeleted: oldSearchHistory.length,

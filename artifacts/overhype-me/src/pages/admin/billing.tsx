@@ -5,6 +5,7 @@ import { deriveSyncSummary } from "./syncStatusSummary";
 import { parseToggleErrorBody, type VerificationSnapshot } from "./stripeVerification";
 import { StripeVerificationStatus } from "./StripeVerificationStatus";
 import { MissedStripeEventsPanel } from "./MissedStripeEventsPanel";
+import { StripeCheckPanel } from "./StripeCheckPanel";
 import { Button } from "@/components/ui/Button";
 import {
   CreditCard, Zap, Star, CheckCircle, XCircle, AlertTriangle,
@@ -612,6 +613,9 @@ export default function AdminBilling() {
         </div>
 
         {/* Stripe Connection */}
+        {/* The automatic check against Stripe — its newest run and what is waiting (launch Phase 10, increment 4) */}
+        <StripeCheckPanel />
+
         {/* Missed Stripe events — what the payment alert counts, each replayable (Issue #1244) */}
         <MissedStripeEventsPanel />
 

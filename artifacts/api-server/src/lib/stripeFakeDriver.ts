@@ -290,7 +290,7 @@ const appSurface: StripeApi = {
   checkout: {
     sessions: {
       create: () => refuse("checkout.sessions.create"),
-      list: listFrom((a, p) => a.listSessions(p as { customer?: string; payment_intent?: string; subscription?: string })),
+      list: listFrom((a, p) => a.listSessions(p as Parameters<FakeStripeAccount["listSessions"]>[0])),
       listLineItems: (id: string, params?: unknown) => listFrom((a) => a.sessionLines.get(id) ?? [])(params),
       retrieve: fromAccount("checkout.session", (a) => a.sessions),
     },
@@ -314,7 +314,7 @@ const appSurface: StripeApi = {
   },
   invoices: {
     createPreview: () => refuse("invoices.createPreview"),
-    list: listFrom((a, p) => a.listInvoices(p as { subscription?: string; customer?: string })),
+    list: listFrom((a, p) => a.listInvoices(p as Parameters<FakeStripeAccount["listInvoices"]>[0])),
     listLineItems: (id: string, params?: unknown) =>
       listFrom((a) => (a.invoices.get(id)?.lines.data ?? []) as Stripe.InvoiceLineItem[])(params),
     retrieve: fromAccount("invoice", (a) => a.invoices),
