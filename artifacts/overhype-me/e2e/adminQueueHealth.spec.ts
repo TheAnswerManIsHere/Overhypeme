@@ -75,6 +75,7 @@ const SIDEBAR: [string, string][] = [
   ["Facts", "/admin/facts"],
   ["Users", "/admin/users"],
   ["Moderation", "/admin/moderation"],
+  ["Reports", "/admin/reports"],
   ["Safety", "/admin/safety"],
   ["Eval", "/admin/eval"],
   ["Billing", "/admin/billing"],
