@@ -3,6 +3,7 @@
  * @subsystem accounts-auth
  */
 import { writeSignupChoices } from "../lib/emailChoices";
+import { queueWelcomeEmail } from "../lib/welcomeEmail";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
@@ -269,7 +270,7 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
         onboardingDraft: null,
       })
       .where(and(eq(usersTable.id, userId), isNull(usersTable.onboardingCompletedAt), isNull(usersTable.ageRefusedAt)))
-      .returning({ id: usersTable.id });
+      .returning({ id: usersTable.id, email: usersTable.email });
     // The acceptance is recorded only with the completion it belongs to.
     if (completed.length > 0) {
       await recordLegalAcceptance(tx, userId, now);
@@ -277,6 +278,10 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
       // Q2: 1), with their history, in the same transaction as the record of
       // that answer, so the two cannot disagree at birth.
       await writeSignupChoices(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION);
+      // The welcome (launch Phase 12, increment 3): queued here, only when this
+      // transaction completed onboarding, so there is exactly one per account
+      // and none if the completion rolls back.
+      await queueWelcomeEmail(tx, { id: userId, email: completed[0]!.email, displayName: displayName.value });
     }
   });
 

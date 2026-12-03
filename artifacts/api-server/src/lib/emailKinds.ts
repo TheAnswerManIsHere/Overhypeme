@@ -26,6 +26,8 @@ export const EMAIL_KINDS = {
   account_deletion_cancelled: ACCOUNT,
   support_request: ACCOUNT,
   support_ack: ACCOUNT,
+  /** Sent once when onboarding completes, whatever the marketing answer (Q4: 1). */
+  welcome: ACCOUNT,
   admin_fact_notify: ACCOUNT,
   admin_dispute_notify: ACCOUNT,
   admin_abandoned_email_alert: ACCOUNT,
