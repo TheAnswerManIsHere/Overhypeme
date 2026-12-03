@@ -29,7 +29,11 @@ function readSessionPick(): FactSummary | null {
     const raw = sessionStorage.getItem(SESSION_KEY_PICK);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && "id" in parsed) return parsed as FactSummary;
+    // A pick stored before the reaction row (launch Phase 6, increment 4)
+    // has no reaction counts; it is treated as no pick, so a fresh hero is
+    // fetched rather than handing the card a shape it cannot draw.
+    if (parsed && typeof parsed === "object" && "id" in parsed
+      && parsed.reactionCounts && typeof parsed.reactionCounts === "object") return parsed as FactSummary;
     return null;
   } catch {
     return null;

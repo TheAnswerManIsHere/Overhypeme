@@ -44,8 +44,9 @@ export interface MemeListItem {
   originalWidth: number | null;
   originalHeight: number | null;
   uploadFileSizeBytes: number | null;
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionCounts: { like: number; fire: number; laugh: number; love: number; mindblown: number };
+  reactionTotal: number;
+  viewerReaction: string | null;
 }
 
 /** GET /api/memes/:slug, field for field as `routes/memes.ts` serializes it. */
@@ -62,9 +63,9 @@ const CREATED = "2026-10-01T12:00:00.000Z";
 
 export function factSummary(overrides: Partial<FactSummary> & Pick<FactSummary, "id" | "text">): FactSummary {
   return {
-    upvotes: 12,
-    downvotes: 1,
-    score: 11,
+    reactionCounts: { like: 12, fire: 0, laugh: 0, love: 0, mindblown: 0 },
+    reactionTotal: 12,
+    viewerReaction: null,
     commentCount: 0,
     shareCount: 0,
     hashtags: ["legend"],
@@ -96,8 +97,9 @@ export function memeItem(overrides: Partial<MemeListItem> & Pick<MemeListItem, "
     originalWidth: 1200,
     originalHeight: 630,
     uploadFileSizeBytes: null,
-    heartCount: 0,
-    viewerHasHearted: false,
+    reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
+    reactionTotal: 0,
+    viewerReaction: null,
     ...overrides,
   };
 }

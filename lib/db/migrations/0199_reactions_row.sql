@@ -68,7 +68,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS "UQ_reactions_user_target" ON "reactions" ("us
 -- row production already has.
 ALTER TABLE "reactions" DROP CONSTRAINT IF EXISTS "reactions_target_type_check";
 --> statement-breakpoint
-ALTER TABLE "reactions" ADD CONSTRAINT "reactions_target_type_check" CHECK ("target_type" IN ('fact','meme','overhype','comment'));
+-- Written in the form Postgres deparses after a dump and restore (as 0121's
+-- audience checks are), so production's adopted structure matches it.
+ALTER TABLE "reactions" ADD CONSTRAINT "reactions_target_type_check" CHECK (("target_type")::text = ANY (ARRAY[('fact'::character varying)::text, ('meme'::character varying)::text, ('overhype'::character varying)::text, ('comment'::character varying)::text]));
 --> statement-breakpoint
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'memes' AND column_name = 'heart_count')

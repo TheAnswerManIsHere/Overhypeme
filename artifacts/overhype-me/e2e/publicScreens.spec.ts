@@ -135,8 +135,8 @@ test.describe("Public described screens", () => {
     await page.goto("/facts/531");
     await expect(page.getByRole("heading", { level: 1, name: /does not sleep/i })).toBeVisible();
     await expect(page.getByRole("link", { name: "#night" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "12", exact: true }).first()).toBeVisible(); // upvotes
-    await expect(page.getByRole("button", { name: "Downvote" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Like, 12", exact: true }).first()).toBeVisible(); // the reaction row's 👍 count
+    await expect(page.getByRole("button", { name: "Not for me" }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /make a meme of this/i }).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
     await expect(page.getByText("1 total")).toBeVisible();
