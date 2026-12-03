@@ -134,12 +134,17 @@ function Pipeline({ data }: { data: DashboardData }) {
   );
 }
 
-function Numbers() {
-  const { data, error } = useJson<NumbersData>("/api/admin/dashboard/numbers");
+export function Numbers() {
+  const { data, error, loadedAt } = useJson<NumbersData>("/api/admin/dashboard/numbers");
   return (
     <Card title="The numbers" note={data ? `last 7 days (UTC, ${data.windows.current.from} to ${data.windows.current.to}), with the 7 before` : "last 7 days, with the 7 before"} testId="dashboard-numbers">
       {!data && !error && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
       {!data && error && <Unavailable what="the numbers" />}
+      {data && error && loadedAt && (
+        <p className="text-xs text-amber-500 mb-3" data-testid="numbers-stale">
+          Refreshing the numbers failed; these are from {ago(loadedAt.toISOString())}.
+        </p>
+      )}
       {data && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {numberTiles(data).map((t) => (

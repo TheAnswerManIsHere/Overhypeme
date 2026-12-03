@@ -72,7 +72,7 @@ function numbers(over: Partial<NumbersData> = {}): NumbersData {
     newMembers: pair, factsSubmitted: pair, memesMade: pair, shares: pair,
     linkOpens: ok({ current: 4, previous: 2 }),
     overhypes: pair,
-    payingMembers: ok({ now: 6, mode: "live" as const, joined: 2, cancelled: 0 }),
+    payingMembers: ok({ now: 6, joined: 2, cancelled: 0 }),
     money: ok({
       current: { revenue: [{ currency: "usd", netMinor: 4100 }], aiUsd: 18, incomplete: false, testMode: false },
       previous: { revenue: [], aiUsd: 0, incomplete: false, testMode: false },

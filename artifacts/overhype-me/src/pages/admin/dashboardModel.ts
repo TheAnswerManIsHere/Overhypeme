@@ -47,7 +47,8 @@ export interface NumbersData {
   shares: Section<Pair>;
   linkOpens: Section<{ current: number | null; previous: number | null }>;
   overhypes: Section<Pair>;
-  payingMembers: Section<{ now: number; mode: "live" | "test"; joined: number; cancelled: number }>;
+  /** Live-mode members the membership policy accepts now (the plan's "non-test" population). */
+  payingMembers: Section<{ now: number; joined: number; cancelled: number }>;
   money: Section<{ current: MoneyWindow; previous: MoneyWindow }>;
 }
 
@@ -222,7 +223,7 @@ export function numberTiles(d: NumbersData): NumberTile[] {
       : { key: "linkOpens", label: "Friend links opened", value: String(d.linkOpens.data.current), sub: d.linkOpens.data.previous === null ? "opens, not people · week before not collected" : `opens, not people · was ${d.linkOpens.data.previous}` };
   const paying: NumberTile = d.payingMembers.status !== "ok"
     ? { key: "paying", label: "Paying members", value: "—", sub: "couldn't load" }
-    : { key: "paying", label: d.payingMembers.data.mode === "test" ? "Paying members (test mode)" : "Paying members", value: String(d.payingMembers.data.now), sub: `+${d.payingMembers.data.joined} · ${d.payingMembers.data.cancelled} cancelled` };
+    : { key: "paying", label: "Paying members", value: String(d.payingMembers.data.now), sub: `+${d.payingMembers.data.joined} · ${d.payingMembers.data.cancelled} cancelled · live payments only` };
   const moneyTile: NumberTile = d.money.status !== "ok"
     ? { key: "money", label: "Money in − AI cost", value: "—", sub: "couldn't load" }
     : (() => {

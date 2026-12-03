@@ -23,10 +23,13 @@ import { brandOrangeRgb } from "./helpers/brandTokens";
 const DESKTOP = { width: 1280, height: 900 };
 
 /** The sidebar's entries, in order (`components/admin/AdminLayout.tsx`, NAV_ITEMS). */
+/** The menu in its groups' order (Review, People, Money, System, Reference; launch Phase 13, increment 1). */
 const SIDEBAR = [
-  "Dashboard", "Facts", "Users", "Moderation", "Safety", "Eval", "Billing", "Costs", "Refunds & Disputes",
-  "Trace an image", "Email Queue", "Operations", "Queue Health", "Features", "AI Settings", "Configuration", "Help",
+  "Dashboard", "Moderation", "Safety", "Facts", "Users", "Billing", "Costs", "Refunds & Disputes",
+  "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Configuration", "Help",
 ];
+/** Each entry's text: its label, then the count it carries when it has one. */
+const SIDEBAR_TEXT = SIDEBAR.map((label) => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\d*$`));
 
 /** 2,750 characters dense with {NAME}: fits the box (3,000), but past the 3,500-character pooled budget once names are filled in. */
 const OVER_BUDGET_CONCEPT = "{NAME} leaps the canyon. ".repeat(110);
@@ -95,10 +98,11 @@ test.describe("Admin described screens", () => {
       title: "Dashboard",
       nav: "Dashboard",
       content: async (page) => {
-        for (const tile of [/^total facts$/i, /^total users$/i, /^admin access$/i, /^platform status$/i]) {
-          await expect(page.getByText(tile)).toBeVisible();
+        // The operations home (launch Phase 13, increment 1): the strip, then its sections.
+        await expect(page.getByTestId("dashboard-strip")).toBeVisible();
+        for (const section of [/^Needs you/, /^Moderation pipeline/, /^Spending today/]) {
+          await expect(page.getByRole("heading", { name: section })).toBeVisible();
         }
-        await expect(page.getByText("Quick Actions", { exact: true })).toBeVisible();
       },
     },
     {
@@ -168,7 +172,7 @@ test.describe("Admin described screens", () => {
       const sidebar = page.locator("aside").filter({ visible: true });
       await expect(sidebar.getByText("Admin", { exact: true })).toBeVisible();
       const entries = sidebar.getByRole("link");
-      await expect(entries).toHaveText(SIDEBAR);
+      await expect(entries).toHaveText(SIDEBAR_TEXT);
       // The current page's entry is the one highlighted in the brand orange.
       await expect(sidebar.getByRole("link", { name: nav, exact: true }).locator("> div")).toHaveCSS("background-color", orange);
       await expect(sidebar.getByRole("link", { name: "Help", exact: true }).locator("> div")).not.toHaveCSS("background-color", orange);

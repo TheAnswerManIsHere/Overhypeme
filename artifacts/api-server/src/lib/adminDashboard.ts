@@ -16,6 +16,7 @@ import {
   entitlementSourceDisputesTable,
   factReadingsTable,
   factsTable,
+  imagePromptAttemptsTable,
   memesTable,
   membershipEntitlementsTable,
   membershipHistoryTable,
@@ -36,7 +37,10 @@ import { utcDay } from "./costLedger/record";
 import { safetySummary } from "./moderation/safetyCases";
 import { isUnfiledSql } from "./moderation/ncmecJobs";
 import { isLiveMode, getVerifiedStripeClient } from "./stripeClient";
-import { checkGoLive } from "./gags/goLive";
+import { qualifySource } from "./membershipState";
+import type { EntitlementSourceType } from "@workspace/db/schema";
+import { buildFactGagsView } from "./gags/gagView";
+import { GAG_EXAMPLE_KINDS, type FactGagsView } from "@workspace/api-zod";
 import { fillState } from "./gags/prefill";
 import { loadGagsForFacts } from "./gags/resolver";
 import { reviewRenderStates } from "./reviewRenderScenarios";
@@ -158,7 +162,8 @@ async function safetyRow(): Promise<CountRow> {
  * each one's current status and evidence deadline.
  */
 const DISPUTE_CACHE_MS = 10 * 60_000;
-let disputeCache: { at: number; row: DisputeRow } | null = null;
+/** Keyed by the Stripe mode it was read in, so a switch of mode never answers from the other mode's reading. */
+let disputeCache: { at: number; live: boolean; row: DisputeRow } | null = null;
 export function __resetDisputeCacheForTest(): void { disputeCache = null; }
 
 const NEEDS_RESPONSE = new Set(["needs_response", "warning_needs_response"]);
@@ -166,9 +171,12 @@ const DISPUTE_READ_CAP = 25;
 
 async function disputeCandidates(live: boolean): Promise<{ disputeIds: string[]; packIntents: string[] }> {
   const [memberships, packs] = await Promise.all([
+    // A membership dispute is in the mode of the source it holds: one kept from
+    // test mode must neither count nor be read with the other mode's key.
     db.select({ id: entitlementSourceDisputesTable.stripeDisputeId, status: entitlementSourceDisputesTable.status })
       .from(entitlementSourceDisputesTable)
-      .where(eq(entitlementSourceDisputesTable.isTerminal, false)),
+      .innerJoin(membershipEntitlementsTable, eq(membershipEntitlementsTable.id, entitlementSourceDisputesTable.sourceId))
+      .where(and(eq(entitlementSourceDisputesTable.isTerminal, false), eq(membershipEntitlementsTable.livemode, live))),
     db.select({ ref: creditPurchasesTable.providerRef })
       .from(creditPurchasesTable)
       .where(and(eq(creditPurchasesTable.disputeOpen, true), eq(creditPurchasesTable.livemode, live))),
@@ -180,17 +188,20 @@ async function disputeCandidates(live: boolean): Promise<{ disputeIds: string[];
 }
 
 async function disputesRow(): Promise<DisputeRow> {
-  if (disputeCache && Date.now() - disputeCache.at < DISPUTE_CACHE_MS) return disputeCache.row;
   const live = await isLiveMode();
+  if (disputeCache && disputeCache.live === live && Date.now() - disputeCache.at < DISPUTE_CACHE_MS) return disputeCache.row;
   const candidates = await disputeCandidates(live);
   const fallback: DisputeRow = { source: "records", count: candidates.disputeIds.length + candidates.packIntents.length, nextDueBy: null };
   if (fallback.count === 0) {
     const row: DisputeRow = { source: "stripe", count: 0, nextDueBy: null };
-    disputeCache = { at: Date.now(), row };
+    disputeCache = { at: Date.now(), live, row };
     return row;
   }
   try {
-    const { client } = await getVerifiedStripeClient();
+    const { client, liveMode } = await getVerifiedStripeClient();
+    // The client and the candidates must be in the same mode; a switch between
+    // the two reads is answered from our records rather than mixed.
+    if (liveMode !== live) throw new Error("the Stripe mode changed while the disputes were read");
     const seen = new Map<string, { status: string; dueBy: number | null }>();
     const [retrieved, listed] = await Promise.all([
       Promise.all(candidates.disputeIds.slice(0, DISPUTE_READ_CAP).map((id) => client.disputes.retrieve(id))),
@@ -202,7 +213,7 @@ async function disputesRow(): Promise<DisputeRow> {
     const open = [...seen.values()].filter((d) => NEEDS_RESPONSE.has(d.status));
     const dues = open.map((d) => d.dueBy).filter((n): n is number => n != null).sort((a, b) => a - b);
     const row: DisputeRow = { source: "stripe", count: open.length, nextDueBy: dues.length ? new Date(dues[0]! * 1000).toISOString() : null };
-    disputeCache = { at: Date.now(), row };
+    disputeCache = { at: Date.now(), live, row };
     return row;
   } catch (err) {
     logger.warn({ err }, "[dashboard] Stripe disputes could not be read; showing our records");
@@ -237,25 +248,61 @@ async function pendingAt(stages: PipelineStage[]): Promise<{ rows: ReviewRow[]; 
 }
 
 /**
- * At Test Renders: a fact whose every offered gag has its approved male
- * example is ready to publish (the go-live rule production approval applies,
- * `checkGoLive` on the draft set); one with finished renders that is not yet
- * ready has renders waiting on the admin's approval. Facts whose renders are
- * still drawing, or that have none, are in neither: they show in the pipeline.
+ * The renders on one fact a moderator could approve now: per picture, the
+ * newest render, finished, drawn from the gag's current content, and not
+ * already the pick for that kind. Returns their attempt ids.
+ */
+export function rendersAwaitingApproval(view: Pick<FactGagsView, "gags">): number[] {
+  const out: number[] = [];
+  for (const gag of view.gags) {
+    if (gag.draftRemoved) continue;
+    for (const kind of GAG_EXAMPLE_KINDS) {
+      const roles = gag.roles[kind];
+      const w = roles.working;
+      const pick = roles.approvedNext ?? roles.live;
+      if (w && w.status === "done" && !w.stale && w.latestAttemptId != null && w.latestAttemptId !== pick?.attemptId) out.push(w.latestAttemptId);
+    }
+  }
+  return out;
+}
+
+/**
+ * At Test Renders, read from the Gags panel's own view of each fact
+ * (`buildFactGagsView`), so the dashboard and the screen that clears the row
+ * cannot disagree:
+ *   - **ready to publish**: the draft set meets the go-live rule production
+ *     approval applies (`draftReady`);
+ *   - **renders awaiting approval**: at least one picture whose newest render
+ *     finished, was drawn from the gag's current content (not `stale`), and is
+ *     not the pick for that kind — the plan's "finished render attempts that are
+ *     the latest for their gag's current content and kind, with no approval".
+ *     A fact whose renders all failed, are still drawing, or are already picked
+ *     is not in it. Its age is the oldest such render's.
  */
 async function renderRows(): Promise<{ awaiting: CountRow & { capped: boolean }; ready: CountRow & { capped: boolean } }> {
   const { rows, capped } = await pendingAt(["test_renders"]);
   const withFact = rows.filter((r): r is ReviewRow & { stagingFactId: number } => r.stagingFactId != null);
-  const [states, gags] = await Promise.all([reviewRenderStates(withFact.map((r) => r.id)), loadGagsForFacts(withFact.map((r) => r.stagingFactId))]);
-  const checks = await Promise.all(withFact.map((r) => checkGoLive(r.stagingFactId, "draft", undefined, gags.get(r.stagingFactId) ?? [])));
-  const awaiting: ReviewRow[] = [];
+  const views = await Promise.all(withFact.map((r) => buildFactGagsView(r.stagingFactId)));
   const ready: ReviewRow[] = [];
+  const awaitingAttempts: number[] = [];
+  const awaitingFacts = new Map<number, number[]>();
   withFact.forEach((r, i) => {
-    if (checks[i]!.ok) ready.push(r);
-    else if (states.get(r.id) === "ready" || states.get(r.id) === "needs_attention") awaiting.push(r);
+    const view = views[i];
+    if (!view) return;
+    if (view.draftReady.ok) ready.push(r);
+    const eligible = rendersAwaitingApproval(view);
+    if (eligible.length) { awaitingFacts.set(r.id, eligible); awaitingAttempts.push(...eligible); }
   });
-  const asRow = (list: ReviewRow[]) => ({ count: list.length, oldest: list.length ? iso(list[0]!.createdAt) : null, capped });
-  return { awaiting: asRow(awaiting), ready: asRow(ready) };
+  const drawnAt = new Map<number, Date>();
+  if (awaitingAttempts.length) {
+    const rowsAt = await db.select({ id: imagePromptAttemptsTable.id, at: imagePromptAttemptsTable.createdAt }).from(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.id, awaitingAttempts));
+    for (const a of rowsAt) drawnAt.set(a.id, a.at);
+  }
+  const oldestRender = [...awaitingFacts.values()].flat().map((id) => drawnAt.get(id)).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0];
+  return {
+    awaiting: { count: awaitingFacts.size, oldest: oldestRender ? iso(oldestRender) : null, capped },
+    ready: { count: ready.length, oldest: ready.length ? iso(ready[0]!.createdAt) : null, capped },
+  };
 }
 
 /**
@@ -405,7 +452,7 @@ export interface Numbers {
   /** Null for a window not fully collected yet: shown as "not yet collected", never zero. */
   linkOpens: Section<{ current: number | null; previous: number | null }>;
   overhypes: Section<Pair>;
-  payingMembers: Section<{ now: number; mode: "live" | "test"; joined: number; cancelled: number }>;
+  payingMembers: Section<{ now: number; joined: number; cancelled: number }>;
   money: Section<{
     current: MoneyWindow;
     previous: MoneyWindow;
@@ -432,7 +479,50 @@ export function moneyOf(r: Pick<CostsReport, "revenue" | "unknownDays" | "stripe
   };
 }
 
-const PAYING_STATUSES = ["active", "trialing", "past_due"] as const;
+/**
+ * Paying members: the plan's "non-test" population — live-mode Stripe-backed
+ * membership sources (subscriptions and lifetime payments) that the membership
+ * policy itself accepts right now (`qualifySource`: the product allowlist, an
+ * open dispute's hold, a lost chargeback, the lifecycle and its grace), counted
+ * once per person. A complimentary admin grant pays nothing and is not counted.
+ * New and cancelled memberships in the window are the live-mode ones: a history
+ * row is joined to its subscription's source for its mode.
+ */
+async function readPayingMembers(win: Window, now = new Date()): Promise<{ now: number; joined: number; cancelled: number }> {
+  const liveSubscription = sql`EXISTS (
+    SELECT 1 FROM ${membershipEntitlementsTable} s
+    WHERE s.provider_ref = ${membershipHistoryTable.stripeSubscriptionId} AND s.livemode IS TRUE)`;
+  const inWindow = and(gte(membershipHistoryTable.createdAt, startOf(win.from)), lt(membershipHistoryTable.createdAt, endOf(win.to)));
+  const [sources, [joined], [cancelled]] = await Promise.all([
+    db.select({
+      id: membershipEntitlementsTable.id,
+      userId: membershipEntitlementsTable.userId,
+      sourceType: membershipEntitlementsTable.sourceType,
+      providerRef: membershipEntitlementsTable.providerRef,
+      isMembershipProduct: membershipEntitlementsTable.isMembershipProduct,
+      lifecycleStatus: membershipEntitlementsTable.lifecycleStatus,
+      graceExpiresAt: membershipEntitlementsTable.graceExpiresAt,
+      disputeLossRevokedAt: membershipEntitlementsTable.disputeLossRevokedAt,
+      hasOpenDispute: sql<boolean>`EXISTS (
+        SELECT 1 FROM ${entitlementSourceDisputesTable} d
+        WHERE d.source_id = ${membershipEntitlementsTable.id} AND NOT d.is_terminal
+      )`,
+    })
+      .from(membershipEntitlementsTable)
+      .where(and(
+        inArray(membershipEntitlementsTable.sourceType, ["stripe_subscription", "stripe_lifetime_payment"]),
+        eq(membershipEntitlementsTable.livemode, true),
+      )),
+    db.select({ n: count() }).from(membershipHistoryTable).where(and(eq(membershipHistoryTable.event, "subscription_activated"), inWindow, liveSubscription)),
+    db.select({ n: count() }).from(membershipHistoryTable).where(and(eq(membershipHistoryTable.event, "subscription_cancelled"), inWindow, liveSubscription)),
+  ]);
+  const paying = new Set(
+    sources
+      .filter((s) => qualifySource({ ...s, sourceType: s.sourceType as EntitlementSourceType, hasOpenDispute: s.hasOpenDispute === true }, now).qualifies)
+      .map((s) => s.userId),
+  );
+  return { now: paying.size, joined: Number(joined?.n ?? 0), cancelled: Number(cancelled?.n ?? 0) };
+}
 
 export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
   const w = weekWindows(now);
@@ -457,23 +547,7 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
       const [cur, prev] = await reportsP;
       return { current: cur.unit.picturesDelivered, previous: prev.unit.picturesDelivered };
     }),
-    section("payingMembers", async () => {
-      const live = await isLiveMode();
-      const [[nowRow], [joined], [cancelled]] = await Promise.all([
-        db.select({ n: sql<number>`count(DISTINCT ${membershipEntitlementsTable.userId})::int` })
-          .from(membershipEntitlementsTable)
-          .where(and(
-            eq(membershipEntitlementsTable.sourceType, "stripe_subscription"),
-            inArray(membershipEntitlementsTable.lifecycleStatus, [...PAYING_STATUSES]),
-            eq(membershipEntitlementsTable.livemode, live),
-          )),
-        db.select({ n: count() }).from(membershipHistoryTable)
-          .where(and(eq(membershipHistoryTable.event, "subscription_activated"), gte(membershipHistoryTable.createdAt, startOf(w.current.from)), lt(membershipHistoryTable.createdAt, endOf(w.current.to)))),
-        db.select({ n: count() }).from(membershipHistoryTable)
-          .where(and(eq(membershipHistoryTable.event, "subscription_cancelled"), gte(membershipHistoryTable.createdAt, startOf(w.current.from)), lt(membershipHistoryTable.createdAt, endOf(w.current.to)))),
-      ]);
-      return { now: Number(nowRow?.n ?? 0), mode: live ? ("live" as const) : ("test" as const), joined: Number(joined?.n ?? 0), cancelled: Number(cancelled?.n ?? 0) };
-    }),
+    section("payingMembers", () => readPayingMembers(w.current)),
     section("money", async () => {
       const [cur, prev] = await reportsP;
       return { current: moneyOf(cur), previous: moneyOf(prev) };
