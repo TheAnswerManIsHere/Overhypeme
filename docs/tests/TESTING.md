@@ -739,8 +739,11 @@ outright (`docs/ai-context/decisions.md`).
 - **`E2E Smoke`** — the Playwright suites against the real dev stack
   (api-server + Vite): route-load smoke (the regression net for the
   crash/reload-loop bug class), admin surfaces, described screens, test
-  accounts, Billing sync, the production-mode account journey and the UAT
-  capture set. They run as four parallel shards (`E2E Smoke (<shard>)`, the
+  accounts, Billing sync, the production-mode account journey, the UAT
+  capture set, and the journeys under the published site's enforced web CSP
+  (the `enforced-csp` shard: the production build served by `serve.mjs`
+  through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
+  increment 3f). They run as five parallel shards (`E2E Smoke (<shard>)`, the
   `e2e-shard` job), each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
