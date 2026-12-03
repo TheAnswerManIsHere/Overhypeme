@@ -9,6 +9,8 @@ import { UserCredits } from "./UserCredits";
 afterEach(() => vi.unstubAllGlobals());
 
 const ENTRIES = [
+  { id: 3, kind: "deficit_repay", credits: -1, note: null, actorLabel: null, createdAt: "2026-11-26T10:00:00.000Z" },
+  { id: 4, kind: "pack_grant", credits: 10, note: null, actorLabel: null, createdAt: "2026-11-26T09:00:00.000Z" },
   { id: 2, kind: "admin_grant", credits: 3, note: "Support goodwill", actorLabel: "Admin Tester", createdAt: "2026-11-25T10:00:00.000Z" },
   { id: 1, kind: "free_grant", credits: 1, note: null, actorLabel: null, createdAt: "2026-11-24T10:00:00.000Z" },
 ];
@@ -33,10 +35,19 @@ describe("UserCredits", () => {
     stub([]);
     render(<UserCredits userId="u1" />);
     expect((await screen.findByTestId("admin-user-credits-balance")).textContent).toBe("4");
-    expect(screen.getByText("Added by an admin")).toBeTruthy();
+    expect(screen.getByText("Added by Overhype support")).toBeTruthy();
     expect(screen.getByText("by Admin Tester")).toBeTruthy();
     expect(screen.getByText(/Support goodwill/)).toBeTruthy();
-    expect(screen.getByText("Free credit (account verified)")).toBeTruthy();
+    expect(screen.getByText("Free credit for verifying your account")).toBeTruthy();
+  });
+
+  it("names every kind of change in words, never as a ledger code (Issue #1461)", async () => {
+    stub([]);
+    render(<UserCredits userId="u1" />);
+    await screen.findByTestId("admin-user-credits-balance");
+    expect(screen.getByText("Credit pack")).toBeTruthy();
+    expect(screen.getByText("Moved to cover a balance below zero")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/pack_grant|deficit_repay|admin_grant|free_grant/);
   });
 
   it("needs a whole number and a note; a failed save is retried with the same adjustment id", async () => {

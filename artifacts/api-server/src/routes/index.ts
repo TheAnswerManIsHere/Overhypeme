@@ -39,6 +39,7 @@ import shareIntentsRouter from "./shareIntents";
 import supportRouter from "./support";
 import lookStylesRouter from "./lookStyles";
 import memberPicturesRouter from "./memberPictures";
+import memberCreditsRouter from "./memberCredits";
 
 const router: IRouter = Router();
 
@@ -65,6 +66,7 @@ router.use(aiRouter);
 router.use(memesRouter);
 router.use(overhypesRouter);
 router.use(memberPicturesRouter);
+router.use(memberCreditsRouter);
 router.use(ogRouter);
 router.use(renderRouter);
 router.use(storageRouter);

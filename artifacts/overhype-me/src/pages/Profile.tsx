@@ -13,6 +13,7 @@ import { ShieldAlert, ShieldCheck, ShieldOff, LogOut, Clock, ThumbsUp, FileText,
 import { ImageCard } from "@/components/ui/ImageCard";
 import { Link, useLocation } from "wouter";
 import { useInfiniteQuery, useQueryClient, useQuery } from "@tanstack/react-query";
+import { CreditsCard, MY_CREDITS_QUERY_KEY } from "@/components/account/CreditsCard";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { AccessGate } from "@/components/AccessGate";
@@ -347,6 +348,8 @@ export default function Profile() {
       trackUpgradeOnce(checkoutSessionId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }),
+        // Membership credits arrive with the invoice, maybe later than this; the card also re-reads on its own (scope C4).
+        queryClient.invalidateQueries({ queryKey: MY_CREDITS_QUERY_KEY }),
         refreshUser(),
       ]);
     }
@@ -1372,6 +1375,8 @@ export default function Profile() {
             </div>
           </div>
         )}
+
+        <CreditsCard />
 
         {/* Sign-in Method & Password */}
         {(() => {

@@ -619,6 +619,23 @@ other, save that a paid membership invoice will grant credits (increment 5).
   request id; the row records the admin's label. A debit never takes the
   balance below zero. A balance goes negative only when a refund or dispute
   reverses credits already spent (David, Q4: 1; increments 4 and 5).
+- **The member's statement** (Issue #1461, `PLAN_MEMBER_CREDIT_HISTORY.md`):
+  `GET /me/credits?limit=N` feeds the Profile page's Credits card from
+  `lib/credits/statement.ts`, derived from the ledger and never stored. A
+  picture's spend and return are one line at the request; the four
+  `deficit_*` kinds are not lines (each repayment is a zero-sum pair, so the
+  running sum still ends at the balance); "balance after" is the running sum
+  of the lines as shown (David, Q6: 1), so an earlier line's balance can shift
+  when a failed picture's credit comes back. Balance and lines come from one
+  SQL statement, and the card replaces rather than appends ("Show more" asks
+  for N+10, with no ceiling), so what it shows always reconciles. Only
+  member-safe fields leave the server: never a ref (a pack's is a payment
+  id), note, actor or lot. The card re-reads every 30 seconds while on screen,
+  because a membership's credits arrive with the `invoice.paid` webhook, after
+  the checkout confirmation. The words for every kind are one list,
+  `CREDIT_KIND_WORDS` in `@workspace/api-zod`, read by the admin Users page
+  too; `statement.ts` asserts at compile time that its kinds equal
+  `CREDIT_LEDGER_KINDS`.
 
 ## The admin surfaces are entitlements, not fake payments or a tier field
 
