@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { sendEmail, buildShareInviteEmail } from "../lib/email";
+import { issueInviteToken } from "../lib/emailChoices";
+import { inviteBlockUrl } from "../lib/emailLinks";
 import { getSessionId, getSession } from "../lib/auth";
 import { verifyCaptcha } from "../lib/captcha";
 import { logger } from "../lib/logger";
@@ -247,9 +249,12 @@ router.post("/share/invite", async (req: Request, res: Response) => {
     // best effort only
   }
 
-  const payload = buildShareInviteEmail(checkedName, inviteUrl, senderName, target.kind);
-
   try {
+    // Launch Phase 12, increment 4: every invite carries the recipient's
+    // "Don't send me these" link. A blocked address is skipped at delivery,
+    // never here, so the sender's answer is the same either way.
+    const blockUrl = inviteBlockUrl(getSiteBaseUrl(), await issueInviteToken(db, recipientNormalized));
+    const payload = buildShareInviteEmail(checkedName, inviteUrl, senderName, target.kind, blockUrl);
     await sendEmail({
       to: recipientNormalized,
       kind: "share_invite",

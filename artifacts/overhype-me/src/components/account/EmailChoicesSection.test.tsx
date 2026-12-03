@@ -51,6 +51,36 @@ describe("EmailChoicesSection", () => {
     await waitFor(() => expect(screen.getByTestId("email-choice-product_news").getAttribute("aria-checked")).toBe("false"));
   });
 
+  it("while a spam report stands, says so, keeps an off switch off, and still lets an on one be turned off (launch Phase 12, increment 4)", async () => {
+    const blocked = { reason: "complaint", message: "Blocked after a spam report from this address. Contact support to turn these back on." };
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "PUT"
+      ? json(200, { choices: { fact_of_the_day: false, product_news: false }, blocked })
+      : json(200, { choices: { fact_of_the_day: true, product_news: false }, blocked }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderSection();
+    expect((await screen.findByTestId("email-choices-blocked")).textContent).toContain("spam report");
+    expect(screen.getByTestId("email-choice-product_news").hasAttribute("disabled")).toBe(true);
+    const fotd = screen.getByTestId("email-choice-fact_of_the_day");
+    expect(fotd.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(fotd);
+    await screen.findByTestId("email-choices-saved");
+    expect(screen.getByTestId("email-choice-fact_of_the_day").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("a refused switch-on shows why and offers no retry", async () => {
+    const blocked = { reason: "hard_bounce", message: "Emails to this address bounced, so we've stopped them. Change your email address to turn these back on." };
+    let refused = false;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") { refused = true; return json(409, { error: blocked.message, blocked }); }
+      return json(200, { choices: { fact_of_the_day: false, product_news: false }, blocked: refused ? blocked : null });
+    }));
+    renderSection();
+    fireEvent.click(await screen.findByTestId("email-choice-product_news"));
+    expect((await screen.findByTestId("email-choices-blocked")).textContent).toContain("bounced");
+    expect(screen.queryByTestId("email-choices-save-failed")).toBeNull();
+    expect(screen.getByTestId("email-choice-product_news").getAttribute("aria-checked")).toBe("false");
+  });
+
   it("offers a retry when the choices did not load", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json(500, {})));
     renderSection();

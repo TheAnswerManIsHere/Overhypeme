@@ -10,10 +10,12 @@ import {
   emailAddressTokensTable,
   emailListChoiceHistoryTable,
   emailListChoicesTable,
+  emailSuppressionsTable,
   usersTable,
   EMAIL_LIST_TOPICS,
   type EmailChoiceSource,
   type EmailListTopic,
+  type EmailSuppressionReason,
 } from "@workspace/db/schema";
 import { logger } from "./logger";
 
@@ -130,6 +132,14 @@ export async function setChoice(
   subscribed: boolean,
   source: EmailChoiceSource,
 ): Promise<{ changed: boolean }> {
+  if (subscribed) {
+    // Launch Phase 12, increment 4: no "on" that would not deliver. Checked
+    // under the address's suppression lock, so a report landing now either
+    // commits first (and refuses this) or waits for this to commit (and turns
+    // it off again).
+    const blocked = await memberListBlock(tx, userId, true);
+    if (blocked) throw new ChoiceBlockedError(blocked);
+  }
   const [current] = await tx
     .select({ subscribed: emailListChoicesTable.subscribed })
     .from(emailListChoicesTable)
@@ -231,6 +241,38 @@ const TOKEN_SHAPE = /^[A-Za-z0-9_-]{32}$/;
  * with it: a request already authorised finishes before the change, or the
  * change commits first and the token answers null.
  */
+/**
+ * The `invite` token for a bare address (launch Phase 12, increment 4): one
+ * per address, issued once and never replaced, carried by every share invite
+ * to it. It authorises only blocking or unblocking invites to that address,
+ * never a member's list choices, even if the address later signs up.
+ */
+export async function issueInviteToken(executor: Executor, address: string): Promise<string> {
+  const addressNormalized = normalizeAddress(address);
+  const [row] = await executor
+    .insert(emailAddressTokensTable)
+    .values({ token: newToken(), kind: "invite", addressNormalized, userId: null })
+    .onConflictDoNothing({ target: [emailAddressTokensTable.kind, emailAddressTokensTable.addressNormalized] })
+    .returning({ token: emailAddressTokensTable.token });
+  if (row) return row.token;
+  const [kept] = await executor
+    .select({ token: emailAddressTokensTable.token })
+    .from(emailAddressTokensTable)
+    .where(and(eq(emailAddressTokensTable.kind, "invite"), eq(emailAddressTokensTable.addressNormalized, addressNormalized)));
+  return kept!.token;
+}
+
+/** The address an `invite` token was issued for, or null. A `member_list` token never resolves here. */
+export async function resolveInviteToken(executor: Executor, token: unknown): Promise<string | null> {
+  if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
+  const [issued] = await executor
+    .select({ addressNormalized: emailAddressTokensTable.addressNormalized })
+    .from(emailAddressTokensTable)
+    .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.kind, "invite")))
+    .limit(1);
+  return issued?.addressNormalized ?? null;
+}
+
 export async function resolveMemberListToken(executor: Executor, token: unknown, lock = false): Promise<{ userId: string; email: string } | null> {
   if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
   const [issued] = await executor
@@ -356,4 +398,90 @@ export async function prepareListMailAtStart(): Promise<void> {
   } catch (err) {
     logger.error({ err }, "[email] list-mail cutover failed; the delivery gate still holds back unbound list mail");
   }
+}
+
+// ── Suppressions (launch Phase 12, increment 4) ──────────────────────────────
+
+/** The reasons that withhold list email; every reason withholds invites. Account mail is never withheld. */
+export const LIST_BLOCKING_REASONS: readonly EmailSuppressionReason[] = ["complaint", "hard_bounce"];
+
+/** The skip outcome for list or invite mail to a suppressed address. */
+export const SUPPRESSED_SKIP_REASON = "recipient_suppressed" as const;
+
+/** A list choice cannot be turned on while a complaint or hard bounce stands for the member's address. */
+export class ChoiceBlockedError extends Error {
+  constructor(readonly reason: EmailSuppressionReason) {
+    super(`list email is blocked for this address (${reason})`);
+    this.name = "ChoiceBlockedError";
+  }
+}
+
+/**
+ * Serialises everything that writes or relies on an address's suppressions:
+ * a writer takes it exclusively, a reader that must stay true until its
+ * transaction commits (the send's authorisation, turning a choice on) takes it
+ * shared. A row lock cannot do this, since the row a writer adds does not exist
+ * yet for a reader to lock.
+ */
+async function lockAddress(tx: Executor, address: string, mode: "shared" | "exclusive"): Promise<void> {
+  const key = `email_suppression:${normalizeAddress(address)}`;
+  if (mode === "shared") await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext(${key}))`);
+  else await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
+}
+
+/** The reasons an address is suppressed for, oldest first. `lock` holds them until the caller's transaction commits. */
+export async function suppressionsFor(executor: Executor, address: string, lock = false): Promise<EmailSuppressionReason[]> {
+  if (lock) await lockAddress(executor, address, "shared");
+  const rows = await executor
+    .select({ reason: emailSuppressionsTable.reason })
+    .from(emailSuppressionsTable)
+    .where(eq(emailSuppressionsTable.addressNormalized, normalizeAddress(address)))
+    .orderBy(asc(emailSuppressionsTable.id));
+  return rows.map((r) => r.reason as EmailSuppressionReason);
+}
+
+/** Whether mail of `emailClass` to `address` is withheld by a suppression: list mail by a complaint or hard bounce, an invite by any. */
+export async function suppressionBlock(
+  executor: Executor,
+  emailClass: "list" | "invite",
+  address: string,
+  lock = false,
+): Promise<typeof SUPPRESSED_SKIP_REASON | null> {
+  const reasons = await suppressionsFor(executor, address, lock);
+  const blocking = emailClass === "invite" ? reasons : reasons.filter((r) => LIST_BLOCKING_REASONS.includes(r));
+  return blocking.length > 0 ? SUPPRESSED_SKIP_REASON : null;
+}
+
+/** The complaint or hard bounce, if any, that keeps a member's list email off: read for their current address. */
+export async function memberListBlock(executor: Executor, userId: string, lock = false): Promise<EmailSuppressionReason | null> {
+  const [user] = await executor.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, userId));
+  if (!user?.email) return null;
+  const reasons = await suppressionsFor(executor, user.email, lock);
+  // A complaint is named over a bounce: it is the one support has to lift.
+  return LIST_BLOCKING_REASONS.find((r) => reasons.includes(r)) ?? null;
+}
+
+/**
+ * Suppress an address for a reason (insert-if-absent), inside the caller's
+ * transaction, under the address's exclusive lock. Returns whether a row was
+ * added.
+ */
+export async function suppressAddress(tx: Tx, address: string, reason: EmailSuppressionReason): Promise<boolean> {
+  await lockAddress(tx, address, "exclusive");
+  const added = await tx
+    .insert(emailSuppressionsTable)
+    .values({ addressNormalized: normalizeAddress(address), reason })
+    .onConflictDoNothing()
+    .returning({ id: emailSuppressionsTable.id });
+  return added.length > 0;
+}
+
+/** Lift a suppression (an invite unblock; support lifting a complaint). Returns whether one was removed. */
+export async function liftSuppression(tx: Tx, address: string, reason: EmailSuppressionReason): Promise<boolean> {
+  await lockAddress(tx, address, "exclusive");
+  const removed = await tx
+    .delete(emailSuppressionsTable)
+    .where(and(eq(emailSuppressionsTable.addressNormalized, normalizeAddress(address)), eq(emailSuppressionsTable.reason, reason)))
+    .returning({ id: emailSuppressionsTable.id });
+  return removed.length > 0;
 }

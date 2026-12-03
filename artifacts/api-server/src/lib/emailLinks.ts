@@ -4,8 +4,13 @@
  */
 // Where the standalone unsubscribe page is served (outside the SPA, like
 // /unavailable), and the token endpoints' prefix (routes/emailUnsubscribe.ts).
-import { UNSUBSCRIBE_API_PATH, UNSUBSCRIBE_PAGE_PATH } from "./geography";
-export { UNSUBSCRIBE_API_PATH, UNSUBSCRIBE_PAGE_PATH };
+import { INVITE_BLOCK_PAGE_PATH, UNSUBSCRIBE_API_PATH, UNSUBSCRIBE_PAGE_PATH } from "./geography";
+export { INVITE_BLOCK_PAGE_PATH, UNSUBSCRIBE_API_PATH, UNSUBSCRIBE_PAGE_PATH };
+
+/** The share invite's "Don't send me these" link (launch Phase 12, increment 4): the standalone page, the token in the fragment so it is never sent in a request line or a Referer. */
+export function inviteBlockUrl(siteBaseUrl: string, token: string): string {
+  return `${new URL(siteBaseUrl).origin}${INVITE_BLOCK_PAGE_PATH}#t=${encodeURIComponent(token)}`;
+}
 
 /** The values the web app's analytics allowlist carries into GA4 and PostHog (overhype-me src/lib/analytics.ts). */
 export const EMAIL_UTM = { source: "email", medium: "email" } as const;

@@ -128,6 +128,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["users", "account_deletion_requests", "activity_feed", "user_fact_preferences", "image_prompt_attempts", "legal_acceptances", "user_sign_in_identities", "email_list_choices", "email_list_choice_history", "email_address_tokens"],
   },
   {
+    information: "An email address that bounced, reported our email as spam, or asked for no more invites",
+    howLong: "Kept, as the address and the reason only, so we keep honouring it, even after an account that used the address is deleted",
+    covers: ["email_suppressions"],
+  },
+  {
     information: "An account that never finished signing up",
     howLong: "Once it is 30 days old it is scheduled for deletion and we email you; it is deleted 14 days later unless you choose to keep it. An account you choose to keep is then kept like any other",
     covers: ["users"],

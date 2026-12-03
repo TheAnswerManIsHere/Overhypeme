@@ -45,6 +45,8 @@ export const EXPLANATION_PATH = "/unavailable";
  */
 export const UNSUBSCRIBE_PAGE_PATH = "/unsubscribe";
 export const UNSUBSCRIBE_API_PATH = "/api/email/unsubscribe";
+/** The standalone page an invite's "Don't send me these" link opens (launch Phase 12, increment 4); its endpoint is under UNSUBSCRIBE_API_PATH. */
+export const INVITE_BLOCK_PAGE_PATH = "/stop-invites";
 
 /**
  * The addresses a refused visitor still reaches: the explanation page, and
@@ -53,10 +55,10 @@ export const UNSUBSCRIBE_API_PATH = "/api/email/unsubscribe";
  * our email. The unsubscribe page is standalone, so these are its whole
  * dependency set. Same paths as lib/emailLinks.ts.
  */
-export const EXCEPTED_PATHS: readonly string[] = [EXPLANATION_PATH, UNSUBSCRIBE_PAGE_PATH, UNSUBSCRIBE_API_PATH];
+export const EXCEPTED_PATHS: readonly string[] = [EXPLANATION_PATH, UNSUBSCRIBE_PAGE_PATH, INVITE_BLOCK_PAGE_PATH, UNSUBSCRIBE_API_PATH];
 
 /** The unsubscribe page is one address, excepted exactly; the others are prefixes (the endpoints are two routes under one). */
-const EXACT_PATHS: ReadonlySet<string> = new Set([UNSUBSCRIBE_PAGE_PATH]);
+const EXACT_PATHS: ReadonlySet<string> = new Set([UNSUBSCRIBE_PAGE_PATH, INVITE_BLOCK_PAGE_PATH]);
 
 /**
  * The Cloudflare redirect rule's expression for the same list: every address

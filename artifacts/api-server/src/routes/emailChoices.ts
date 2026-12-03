@@ -4,10 +4,25 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { backfillListChoices, isListTopic, readChoices, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
+import { backfillListChoices, ChoiceBlockedError, isListTopic, memberListBlock, readChoices, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
+import type { EmailSuppressionReason } from "@workspace/db/schema";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
+
+/**
+ * What the Profile switches say while a complaint or hard bounce stands for the
+ * member's address (launch Phase 12, increment 4): the switches cannot be
+ * turned on, and why.
+ */
+export const BLOCKED_WORDS: Record<"complaint" | "hard_bounce", string> = {
+  complaint: "Blocked after a spam report from this address. Contact support to turn these back on.",
+  hard_bounce: "Emails to this address bounced, so we've stopped them. Change your email address to turn these back on.",
+};
+
+function blockedAnswer(reason: EmailSuppressionReason | null): { reason: "complaint" | "hard_bounce"; message: string } | null {
+  return reason === "complaint" || reason === "hard_bounce" ? { reason, message: BLOCKED_WORDS[reason] } : null;
+}
 
 router.get("/users/me/email-choices", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
@@ -15,7 +30,8 @@ router.get("/users/me/email-choices", async (req: Request, res: Response) => {
   try {
     // A member an older release onboarded gets their rows before the read
     // (plan, *Cutover*), so the switches show their sign-up answer.
-    res.json({ choices: await readChoicesBackfilled(db, req.user.id) });
+    const choices = await readChoicesBackfilled(db, req.user.id);
+    res.json({ choices, blocked: blockedAnswer(await memberListBlock(db, req.user.id)) });
   } catch (err) {
     logger.error({ err }, "[email-choices] read failed");
     res.status(500).json({ error: "Could not load your email choices. Try again." });
@@ -33,8 +49,13 @@ router.put("/users/me/email-choices", async (req: Request, res: Response) => {
   try {
     await backfillListChoices(db, userId);
     await db.transaction((tx) => setChoice(tx, userId, topic, subscribed, "profile"));
-    res.json({ choices: await readChoices(db, userId) });
+    res.json({ choices: await readChoices(db, userId), blocked: blockedAnswer(await memberListBlock(db, userId)) });
   } catch (err) {
+    if (err instanceof ChoiceBlockedError) {
+      const blocked = blockedAnswer(err.reason)!;
+      res.status(409).json({ error: blocked.message, blocked });
+      return;
+    }
     logger.error({ err }, "[email-choices] change failed");
     res.status(500).json({ error: "Could not save your email choice. Try again." });
   }

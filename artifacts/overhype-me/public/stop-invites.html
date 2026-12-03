@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Stop invites — Overhype.me</title>
+    <!--
+      The invite block page (launch Phase 12, increment 4; plan
+      docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md, *Bounces, complaints and
+      blocks*). Opened from a share invite's "Don't send me these" link.
+      Standalone and self-contained, like /unsubscribe: its only other request
+      is the token POST, so it works from a place the site is closed to (the
+      Cloudflare rule excepts /stop-invites and /api/email/unsubscribe). It
+      starts no analytics. The token rides in the fragment, never sent to a
+      server; fetching the page changes nothing, so a mail scanner that
+      follows the link blocks nothing. Arriving blocks invites (the script's
+      POST); "Oops" unblocks them.
+    -->
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+             background: #0b0b0f; color: #f2f2f2; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { width: 100%; max-width: 30rem; padding: 2.5rem 1rem 3rem; box-sizing: border-box; }
+      .brand { font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #ff6a00; font-size: 0.85rem; margin: 0 0 1.5rem; }
+      h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 0.75rem; }
+      h1:focus { outline: none; }
+      p { margin: 0 0 1rem; color: #cfcfd6; }
+      p strong { color: #f2f2f2; overflow-wrap: anywhere; }
+      a { color: #ff8a3d; }
+      button { font: inherit; cursor: pointer; border-radius: 0.6rem; padding: 0.6rem 1.1rem; border: 1px solid #3a3a42; background: #1b1b22; color: #f2f2f2; }
+      button.primary { background: #ff6a00; border-color: #ff6a00; color: #fff; font-weight: 600; }
+      button:disabled { opacity: 0.6; cursor: default; }
+      button:focus-visible { outline: 2px solid #ff8a3d; outline-offset: 2px; }
+      .result { padding: 1.25rem; border: 1px solid #2a2a30; border-radius: 0.8rem; background: #131318; margin: 0 0 1.25rem; }
+      .note { min-height: 1.5rem; color: #9a9aa6; font-size: 0.9rem; margin: 1rem 0 0; }
+      .note.error { color: #ff8080; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="brand">Overhype.me</p>
+
+      <section id="working">
+        <h1>One moment…</h1>
+        <p>Updating your invite settings.</p>
+      </section>
+
+      <section id="invalid" hidden>
+        <h1>This link is not valid</h1>
+        <p>It may be from an old email. Write to <a href="mailto:support@overhype.me"><!--email_off-->support@overhype.me<!--/email_off--></a> and we'll stop invites to your address.</p>
+      </section>
+
+      <section id="failed" hidden>
+        <h1>That didn't work</h1>
+        <p>We couldn't update your invite settings just now.</p>
+        <button type="button" class="primary" id="retry">Try again</button>
+      </section>
+
+      <section id="done" hidden>
+        <div class="result" role="status">
+          <h1 id="done-title" tabindex="-1"></h1>
+          <p id="done-text"></p>
+          <button type="button" id="toggle"></button>
+        </div>
+        <p>This is only about invites people send from Overhype.me. It doesn't change anything else.</p>
+        <p class="note" id="note" aria-live="polite"></p>
+      </section>
+    </main>
+    <script>
+      (function () {
+        var ENDPOINT = "/api/email/unsubscribe/invites";
+        var token = new URLSearchParams(location.hash.replace(/^#/, "")).get("t") || "";
+        var state = { address: "", blocked: false };
+
+        function $(id) { return document.getElementById(id); }
+        function show(id) { ["working", "invalid", "failed", "done"].forEach(function (s) { $(s).hidden = s !== id; }); }
+
+        function post(body) {
+          return fetch(ENDPOINT, {
+            method: "POST",
+            credentials: "omit",
+            cache: "no-store",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(Object.assign({ token: token }, body)),
+          }).then(function (res) {
+            if (res.status === 404) return { invalid: true };
+            if (!res.ok) throw new Error("status " + res.status);
+            return res.json();
+          });
+        }
+
+        // The paragraph with the address in bold, built from text nodes only.
+        function sentence(before, after) {
+          var p = $("done-text");
+          p.textContent = "";
+          p.appendChild(document.createTextNode(before));
+          var b = document.createElement("strong");
+          b.textContent = state.address;
+          p.appendChild(b);
+          p.appendChild(document.createTextNode(after));
+        }
+
+        function render() {
+          if (state.blocked) {
+            $("done-title").textContent = "We won't send you any more invites";
+            sentence("Nobody can send an Overhype.me invite to ", " any more. That's done — there's nothing else you need to do.");
+            $("toggle").textContent = "Oops, I still want invites";
+          } else {
+            $("done-title").textContent = "Invites are back on";
+            sentence("People can send Overhype.me invites to ", " again.");
+            $("toggle").textContent = "Stop invites to this address";
+          }
+        }
+
+        function apply(out) {
+          if (out.invalid) { show("invalid"); return false; }
+          state.address = out.address;
+          state.blocked = !!out.blocked;
+          show("done");
+          render();
+          return true;
+        }
+
+        function start() {
+          show("working");
+          post({ blocked: true }).then(apply, function () { show("failed"); });
+        }
+
+        $("toggle").addEventListener("click", function () {
+          var btn = $("toggle");
+          btn.disabled = true;
+          $("note").className = "note";
+          $("note").textContent = "Saving…";
+          post({ blocked: !state.blocked }).then(function (out) {
+            btn.disabled = false;
+            $("note").textContent = "";
+            if (apply(out)) $("done-title").focus();
+          }, function () {
+            btn.disabled = false;
+            $("note").className = "note error";
+            $("note").textContent = "We couldn't confirm that change. Try again.";
+          });
+        });
+        $("retry").addEventListener("click", start);
+
+        if (!token) show("invalid"); else start();
+      })();
+    </script>
+  </body>
+</html>

@@ -89,7 +89,7 @@ const sections: Section[] = [
     "07",
     "David sent you an Overhype.me fact",
     "noreply@overhype.me → recipient",
-    buildShareInviteEmail("Alex", sampleShareUrl, "David"),
+    buildShareInviteEmail("Alex", sampleShareUrl, "David", "page", "https://overhype.me/stop-invites#t=SAMPLE_TOKEN"),
   ),
   section(
     "08",

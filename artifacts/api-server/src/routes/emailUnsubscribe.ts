@@ -7,7 +7,7 @@ import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { db } from "@workspace/db";
 import { BoundedMemoryStore, MAX_TRACKED_KEYS } from "../lib/globalRateLimitStore";
 import { ipFromRequest } from "../lib/transientRenderLog";
-import { isListTopic, readChoices, resolveMemberListToken, setChoice, setChoices, type ListChoices } from "../lib/emailChoices";
+import { ChoiceBlockedError, isListTopic, liftSuppression, readChoices, resolveInviteToken, resolveMemberListToken, setChoice, setChoices, suppressAddress, suppressionsFor, type ListChoices } from "../lib/emailChoices";
 import { logger } from "../lib/logger";
 
 /** Requests a minute, per address. Generous for a person; a ceiling for a guesser. */
@@ -104,6 +104,9 @@ export function emailUnsubscribeRouter(): Router {
       if (!answer) { res.status(404).json(INVALID); return; }
       res.json(answer);
     } catch (err) {
+      // Turning a list email back on while a complaint or bounce stands for
+      // the address (launch Phase 12, increment 4): refused, nothing changed.
+      if (err instanceof ChoiceBlockedError) { res.status(409).json({ error: "blocked", reason: err.reason }); return; }
       logger.error({ err }, "[unsubscribe] request failed");
       res.status(500).json({ error: "try_again" });
     }
@@ -130,6 +133,38 @@ export function emailUnsubscribeRouter(): Router {
     } catch (err) {
       logger.error({ err }, "[unsubscribe] one-click request failed");
       res.status(500).end();
+    }
+  });
+
+  /**
+   * The /stop-invites page's one endpoint (launch Phase 12, increment 4): an
+   * invite's token, issued for a bare address, reads whether invites to it are
+   * blocked (`{ token }`) or sets it (`{ token, blocked }`). It answers the
+   * address and the state; it never reads or changes any member's list
+   * choices, even when the address belongs to a member.
+   */
+  router.post("/email/unsubscribe/invites", perAddress, json, perToken, async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { token?: unknown; blocked?: unknown };
+    req.body = undefined;
+    res.set("cache-control", "no-store");
+    if (body.blocked !== undefined && typeof body.blocked !== "boolean") {
+      res.status(400).json({ error: "invalid_request" });
+      return;
+    }
+    try {
+      const answer = await db.transaction(async (tx) => {
+        const address = await resolveInviteToken(tx, body.token);
+        if (!address) return null;
+        if (body.blocked === true) await suppressAddress(tx, address, "invite_block");
+        else if (body.blocked === false) await liftSuppression(tx, address, "invite_block");
+        const reasons = await suppressionsFor(tx, address);
+        return { address, blocked: reasons.includes("invite_block") };
+      });
+      if (!answer) { res.status(404).json(INVALID); return; }
+      res.json(answer);
+    } catch (err) {
+      logger.error({ err }, "[unsubscribe] invite block request failed");
+      res.status(500).json({ error: "try_again" });
     }
   });
 
