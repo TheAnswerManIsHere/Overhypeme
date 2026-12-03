@@ -20,7 +20,8 @@ import { createSession, type SessionData } from "../lib/auth.js";
 import { requiredLegalVersions } from "../lib/legalAcceptance.js";
 import { SUSPENSION_PERMITTED_KINDS, type EmailJobPayload } from "../lib/email.js";
 import { emailClassOf } from "../lib/emailKinds.js";
-import { __setWelcomeTestSeams, buildWelcomeEmail, holdsFreePicture } from "../lib/welcomeEmail.js";
+import { __setWelcomeTestSeams, buildWelcomeEmail } from "../lib/welcomeEmail.js";
+import { nextPictureIsFree } from "../lib/credits/ledger.js";
 
 const USER_PREFIX = "t-p12wel-";
 const COMPLETE = (opts: { marketingOptIn?: boolean; displayName?: string } = {}) => {
@@ -124,7 +125,7 @@ describe("the welcome email, queued at onboarding completion", () => {
 describe("the welcome's words", () => {
   it("says the first picture is free exactly when the member's next picture is free", async () => {
     const m = await newMember();
-    const free = await db.transaction((tx) => holdsFreePicture(tx, m.id));
+    const free = await nextPictureIsFree(m.id);
     const grants = await db.select().from(creditLedgerTable).where(and(eq(creditLedgerTable.userId, m.id), eq(creditLedgerTable.kind, "free_grant")));
     assert.equal(free, grants.length > 0, "the answer follows the ledger");
     assert.equal(free, true, "a newly verified member holds the free credit (granted by trigger, migration 0173)");

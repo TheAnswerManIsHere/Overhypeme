@@ -2,31 +2,14 @@
  * @purpose The welcome email (launch Phase 12, increment 3; plan docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md, *Welcome email*, wording agreed as drafted, Q5): sent once to every new member as account mail when onboarding completes, queued in the completion transaction only when that transaction completed onboarding, so there is exactly one per account and none if completion rolls back.
  * @subsystem accounts-auth
  */
-import { eq } from "drizzle-orm";
-import { creditLedgerTable } from "@workspace/db/schema";
 import { BRAND_ORANGE } from "@workspace/api-zod";
 import { buildEmailShell, ctaButton, sendEmail } from "./email";
 import { escapeHtml } from "./htmlEscape";
 import { getSiteBaseUrl } from "./siteUrl";
-import { openLots } from "./credits/ledger";
+import { nextPictureIsFree } from "./credits/ledger";
 import type { db } from "@workspace/db";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/**
- * Whether the member's next picture is free: the oldest lot they hold open is
- * the free credit (granted by a trigger when the account is first verified,
- * migration 0173, so before onboarding), the same question the picture flow
- * asks (routes/memberPictures.ts, `nextPictureIsFree`). The welcome says
- * "your first one is free" only then, so the sentence is true of the person
- * reading it (the plan: "included only once Phase 7's free picture is live").
- */
-export async function holdsFreePicture(tx: Tx, userId: string): Promise<boolean> {
-  const [oldest] = await openLots(userId, tx);
-  if (!oldest) return false;
-  const [lot] = await tx.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, oldest.lotId)).limit(1);
-  return lot?.kind === "free_grant";
-}
 
 /** The welcome email, in the member's name (Q5's draft). The name is escaped in the HTML and kept to one line in the subject. */
 export function buildWelcomeEmail(
@@ -86,7 +69,7 @@ Choose which emails you get: <a href="${preferencesUrl}" style="color:${BRAND_OR
  */
 export async function queueWelcomeEmail(tx: Tx, member: { id: string; email: string | null; displayName: string }): Promise<boolean> {
   if (!member.email) return false;
-  const message = buildWelcomeEmail(member.displayName, { freePicture: await holdsFreePicture(tx, member.id) });
+  const message = buildWelcomeEmail(member.displayName, { freePicture: await nextPictureIsFree(member.id, tx) });
   await sendEmail({ to: member.email, kind: "welcome", ...message }, tx, { insertUnderTestKey: testSeams.insertUnderTestKey });
   await testSeams.afterQueued?.();
   return true;
