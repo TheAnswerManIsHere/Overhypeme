@@ -17,6 +17,7 @@ export async function exportUserData(userId: string) {
 }
 
 export interface RetentionWindowResult {
+  oldStripeCheckItemsDeleted: number;
   expiredEmailTokensDeleted: number;
   expiredPasswordTokensDeleted: number;
   oldSearchHistoryDeleted: number;
@@ -106,7 +107,12 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     .where(and(lt(handleHistoryTable.heldUntil, now), ne(handleHistoryTable.kind, "admin")))
     .returning({ id: handleHistoryTable.id });
 
+  // Resolved payment-check items, 90 days after resolution (launch Phase 10, increment 4).
+  const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/state");
+  const oldStripeCheckItems = await purgeResolvedStripeCheckItems(now);
+
   return {
+    oldStripeCheckItemsDeleted: oldStripeCheckItems,
     expiredEmailTokensDeleted: expiredEmailTokens.length,
     expiredPasswordTokensDeleted: expiredPasswordTokens.length,
     oldSearchHistoryDeleted: oldSearchHistory.length,

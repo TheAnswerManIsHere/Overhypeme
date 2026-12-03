@@ -108,8 +108,8 @@ function isFullPeriodSubscriptionLine(line: Line): boolean {
 
 const priceIdOf = (line: Line): string | null => line.pricing?.price_details?.price ?? null;
 
-/** The PaymentIntent that paid the invoice, or null when none did; a failed read throws. */
-async function paymentIntentForInvoice(stripe: StripeApi, invoiceId: string): Promise<string | null> {
+/** The PaymentIntent that paid the invoice, or null when none did; a failed or incomplete read throws. */
+export async function paymentIntentForInvoice(stripe: StripeApi, invoiceId: string): Promise<string | null> {
   const payments = await listAllPages<Stripe.InvoicePayment>((p) => stripe.invoicePayments.list({ invoice: invoiceId, ...p }));
   if (!payments.complete) throw new Error(`payments of ${invoiceId} could not be fully listed (${payments.reason})`);
   for (const payment of payments.items) {

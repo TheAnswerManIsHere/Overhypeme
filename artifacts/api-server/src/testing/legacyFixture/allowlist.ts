@@ -623,6 +623,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.stripeProcessedEventsTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeWebhookAuditTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeCheckoutRequestLedgerTable, "payment-obligation", "Stripe checkout session ids"),
+  exclude(s.stripeCheckItemsTable, "payment-obligation", "the check against Stripe's worklist: Stripe object ids per member"),
+  exclude(s.stripeCheckCoverageTable, "payment-obligation", "the check against Stripe's coverage and newest run, per Stripe account"),
   exclude(s.entitlementSourceDisputesTable, "payment-obligation", "Stripe dispute ids; the Stripe fake (#566) owns this evidence"),
   exclude(s.creditLedgerTable, "payment-obligation", "credits are payment records (launch Phase 7, migration 0172), and the fixture predates them; a fresh account's free credit comes from the trigger"),
   exclude(s.creditPurchasesTable, "payment-obligation", "a credit pack's Stripe purchase (launch Phase 7, migration 0184): a payment record, and the fixture predates it"),

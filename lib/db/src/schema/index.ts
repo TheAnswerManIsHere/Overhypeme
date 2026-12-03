@@ -42,3 +42,4 @@ export * from "./someonePermissionEvents";
 export * from "./emailChoices";
 export * from "./handleHistory";
 export * from "./reports";
+export * from "./stripeCheck";
