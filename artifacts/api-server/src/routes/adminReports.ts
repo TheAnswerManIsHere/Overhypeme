@@ -12,7 +12,7 @@ import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, pre
 import { requireAdmin } from "./admin";
 import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { childSafetyRefusesPath } from "../lib/reports/preservation";
+import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
 import { referenceFor } from "../lib/reports/mail";
 import { originalPaths } from "../lib/reports/targets";
 import {
@@ -50,8 +50,12 @@ async function act(res: Response, fn: () => Promise<unknown>): Promise<void> {
 
 const Note = z.object({ note: z.string().trim().max(2000).optional() });
 
-/** What the queue shows of a report: never a minor report's material. */
-function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number }) {
+/**
+ * What the queue shows of a report: never a minor report's material, and no
+ * preview of an item child safety holds, whatever the report's category
+ * (Codex, PR #1517 round 2): its one view is the audited "view to assess".
+ */
+function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number }, childSafetyHolds: boolean) {
   const minor = r.category === "minor";
   const snap = r.targetSnapshot;
   return {
@@ -61,7 +65,7 @@ function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; c
     targetKey: r.targetKey,
     existed: snap.existed !== false,
     // The queue previews text and links; a minor report shows neither.
-    preview: minor ? null : { text: str(snap.text), slug: str(snap.slug), factId: snap.factId ?? null },
+    preview: minor || childSafetyHolds ? null : { text: str(snap.text), slug: str(snap.slug), factId: snap.factId ?? null },
     category: r.category,
     intimate: r.intimate,
     intake: r.intake,
@@ -117,7 +121,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
   const targets = sql.join(rows.map((r) => sql`(${r.targetKind}, ${r.targetKey})`), sql`, `);
   const hashes = [...new Set(rows.map((r) => r.reporterAddressHash).filter((h): h is string => !!h))];
   const owners = [...new Set(rows.map((r) => str(r.targetSnapshot.ownerId)).filter((o): o is string => !!o))];
-  const [restrictions, claims, addressCounts, itemCounts, ownerCounts] = await Promise.all([
+  const [restrictions, claims, addressCounts, itemCounts, ownerCounts, held] = await Promise.all([
     db.select({ id: contentRestrictionsTable.id, cause: contentRestrictionsTable.cause, reportId: contentRestrictionsTable.reportId, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey })
       .from(contentRestrictionsTable).where(and(isNull(contentRestrictionsTable.liftedAt), sql`(${contentRestrictionsTable.targetKind}, ${contentRestrictionsTable.targetKey}) IN (${targets})`)),
     db.select().from(preservationClaimsTable).where(inArray(preservationClaimsTable.reportId, ids)),
@@ -130,7 +134,11 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
     owners.length === 0 ? [] : db.execute<{ o: string; n: number }>(sql`
       SELECT target_snapshot->>'ownerId' AS o, count(*)::int AS n FROM content_reports
       WHERE target_snapshot->>'ownerId' IN (${sql.join(owners.map((o) => sql`${o}`), sql`, `)}) GROUP BY 1`).then((r) => r.rows),
+    db.execute<{ k: string }>(sql`
+      SELECT t.kind || ':' || t.key AS k FROM (VALUES ${targets}) AS t(kind, key)
+      WHERE ${childSafetyHoldsTargetSql(sql`t.kind`, sql`t.key`)}`).then((r) => r.rows),
   ]);
+  const heldItems = new Set(held.map((h) => h.k));
   const byAddress = new Map(addressCounts.map((a) => [a.h, a.n]));
   const byItem = new Map(itemCounts.map((a) => [a.k, a.n]));
   const byOwner = new Map(ownerCounts.map((a) => [a.o, a.n]));
@@ -150,7 +158,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
         addressDismissed: r.reporterAddressHash ? (byAddress.get(r.reporterAddressHash) ?? 0) : 0,
         itemReports: byItem.get(item) ?? 0,
         ownerReports: ownerId ? (byOwner.get(ownerId) ?? 0) : 0,
-      });
+      }, heldItems.has(item));
     }),
   });
 });

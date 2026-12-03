@@ -493,3 +493,72 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
   });
 });
 
+
+describe("round 2 corrections (Codex, PR #1517)", () => {
+  it("a decision on a report naming a fact that does not exist, or a key that is no fact id, still lands", async () => {
+    for (const key of ["2000000000", "not-a-number"]) {
+      await submitReport(legal({ kind: "fact", key, category: "copyright", form: {} }), asReq(null));
+      const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "fact"), eq(contentReportsTable.targetKey, key)));
+      await dismissReport(r!.id, admin, null);
+      const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
+      assert.equal(after!.resolution, "dismissed", key);
+    }
+    await submitReport(legal({ kind: "comment", key: "abc", category: "about_me", intimate: true, form: {} }), asReq(null));
+    const [c] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "comment"), eq(contentReportsTable.targetKey, "abc")));
+    await dismissReport(c!.id, admin, null);
+  });
+
+  it("the queue previews no text of an item child safety holds, whatever the report's category", async () => {
+    const author = await user();
+    const reporter = await user();
+    const commentId = await visibleComment(author);
+    await resetLimits();
+    const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
+    await request(app).post("/api/reports").send({ kind: "comment", key: String(commentId), category: "harassment" });
+    const adminReportsRouter = (await import("../routes/adminReports.js")).default;
+    const adminApp = buildTestApp({ kind: "authenticated", userId: admin }, express.Router().use(adminReportsRouter));
+    const row = async () => ((await request(adminApp).get("/api/admin/reports")).body.reports as Array<{ targetKind: string; targetKey: string; category: string; preview: unknown }>)
+      .find((x) => x.targetKind === "comment" && x.targetKey === String(commentId) && x.category === "harassment")!;
+    assert.notEqual((await row()).preview, null, "an ordinary report previews its text");
+    await submitReport(legal({ kind: "comment", key: String(commentId), category: "minor" }), asReq(null));
+    assert.equal((await row()).preview, null, "held by child safety: no preview");
+  });
+
+  it("a handling copy that loses the race to a release is deleted, not left unrecorded", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await db.delete(handlingCopiesTable).where(eq(handlingCopiesTable.reportId, r!.id));
+    await db.update(preservationClaimsTable).set({ satisfiedAt: null }).where(eq(preservationClaimsTable.reportId, r!.id));
+    const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
+    const uploaded: string[] = [];
+    // A dismissal releases the claim while the files are being copied.
+    const racing = Object.create(storage, {
+      uploadRestrictedObjectBuffer: { value: async (a: Parameters<ObjectStorageService["uploadRestrictedObjectBuffer"]>[0]) => {
+        const p = await storage.uploadRestrictedObjectBuffer(a);
+        uploaded.push(p);
+        await db.update(preservationClaimsTable).set({ releasedAt: new Date() }).where(eq(preservationClaimsTable.id, claim!.id));
+        return p;
+      } },
+    }) as ObjectStorageService;
+    assert.equal(await makeHandlingCopy(claim!.id, racing), "not_needed");
+    assert.ok(uploaded.length > 0);
+    const { readStored } = await import("../lib/reports/handlingCopies.js");
+    for (const p of uploaded) assert.equal(await readStored(storage, p), null, `${p} deleted`);
+  });
+
+  it("a restricted profile photo is not reused as an identity source, for a preview or a saved meme", async () => {
+    const id = await user();
+    const key = await photos.seed(id);
+    await db.update(usersTable).set({ profileImageUrl: `/api/storage${key}` }).where(eq(usersTable.id, id));
+    await db.transaction((tx) => placeRestriction(tx, { kind: "photo", key, cause: "report", reportId: null, placedBy: admin }));
+    const renderRouter = (await import("../routes/render.js")).default;
+    const app = buildTestApp({ kind: "authenticated", userId: id }, express.Router().use(renderRouter, memesRouter));
+    for (const route of ["/api/render-preview", "/api/memes"]) {
+      const res = await request(app).post(route).send({ factId, imageSource: { type: "identity" }, name: "Alex", pronouns: "they/them" });
+      assert.equal(res.status, 403, `${route} ${JSON.stringify(res.body)}`);
+      assert.equal(res.body.error, "profile_photo_hidden", route);
+    }
+  });
+});

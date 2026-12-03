@@ -14,6 +14,7 @@ import {
   adminActionsTable,
   contentReportsTable,
   contentRestrictionsTable,
+  factsTable,
   handlingCopiesTable,
   memesTable,
   quarantinedMemesTable,
@@ -31,6 +32,7 @@ import { childSafetyGoverns, isRestricted, liftRestrictions, placeRestriction, t
 import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStored } from "./handlingCopies";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
+import { positiveInt } from "./targets";
 
 export class ReportActionError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -53,9 +55,22 @@ async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) =
   });
 }
 
+/**
+ * The audit entry's fact: the target's id only when it names a fact that
+ * still exists. A report's key is history, not a live foreign key (Codex,
+ * PR #1517 round 2): a deleted fact, or a key that was never a fact id, must
+ * not roll the decision back.
+ */
+async function auditFactId(tx: Tx, kind: ContentReport["targetKind"], key: string): Promise<number | null> {
+  const id = kind === "fact" ? positiveInt(key) : null;
+  if (id === null) return null;
+  const [f] = await tx.select({ id: factsTable.id }).from(factsTable).where(eq(factsTable.id, id)).limit(1);
+  return f?.id ?? null;
+}
+
 async function record(tx: Tx, adminId: string, action: AdminAction, report: ContentReport, detail: Record<string, unknown> = {}): Promise<void> {
   await tx.insert(adminActionsTable).values({
-    factId: report.targetKind === "fact" ? Number(report.targetKey) : null,
+    factId: await auditFactId(tx, report.targetKind, report.targetKey),
     actorId: adminId,
     action,
     detail: { reportId: report.id, kind: report.targetKind, key: report.targetKey, category: report.category, ...detail },
@@ -65,7 +80,9 @@ async function record(tx: Tx, adminId: string, action: AdminAction, report: Cont
 /** Place a restriction in `tx`; a comment's through its lifecycle, which moves the fact's count. */
 async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
   if (input.kind === "comment") {
-    const r = await setCommentRestriction(Number(input.key), { place: { cause: input.cause, reportId: input.reportId ?? null, placedBy: input.placedBy ?? null } }, tx);
+    const id = positiveInt(String(input.key));
+    if (id === null) return;
+    const r = await setCommentRestriction(id, { place: { cause: input.cause, reportId: input.reportId ?? null, placedBy: input.placedBy ?? null } }, tx);
     if (!r.ok && r.reason !== "not_found") throw new ReportActionError(409, "The comment could not be hidden.");
     return;
   }
@@ -76,7 +93,8 @@ async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
 async function liftForReport(tx: Tx, report: ContentReport, adminId: string, reason: string): Promise<void> {
   const by = { liftedBy: adminId, reason };
   if (report.targetKind === "comment") {
-    await setCommentRestriction(Number(report.targetKey), { lift: { reportId: report.id }, by }, tx);
+    const id = positiveInt(report.targetKey);
+    if (id !== null) await setCommentRestriction(id, { lift: { reportId: report.id }, by }, tx);
   } else {
     await liftRestrictions(tx, { reportId: report.id }, by);
   }
@@ -147,10 +165,11 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
     if (!x || x.liftedAt) throw new ReportActionError(404, "No such restriction in force.");
     if (x.cause === "child_safety") throw new ReportActionError(409, "Child safety governs this item; it is released only through the Safety screen.");
     const by = { liftedBy: adminId, reason };
-    if (x.targetKind === "comment") await setCommentRestriction(Number(x.targetKey), { lift: { id: restrictionId }, by }, tx);
+    const commentId = x.targetKind === "comment" ? positiveInt(x.targetKey) : null;
+    if (commentId !== null) await setCommentRestriction(commentId, { lift: { id: restrictionId }, by }, tx);
     else await liftRestrictions(tx, { id: restrictionId }, by);
     await tx.insert(adminActionsTable).values({
-      factId: x.targetKind === "fact" ? Number(x.targetKey) : null, actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
+      factId: await auditFactId(tx, x.targetKind, x.targetKey), actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
     });
   });

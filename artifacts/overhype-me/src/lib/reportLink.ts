@@ -25,6 +25,9 @@ export function parseReportLink(raw: string): ReportTarget | null {
     return comment ? { kind: "comment", key: comment[1]! } : { kind: "fact", key: m[1]! };
   }
   m = /^\/api\/storage(\/objects\/.+)$/.exec(path);
-  if (m) return { kind: "photo", key: decodeURIComponent(m[1]!) };
+  if (m) {
+    // A malformed escape is not a link we can read (Codex, PR #1517 round 2).
+    try { return { kind: "photo", key: decodeURIComponent(m[1]!) }; } catch { return null; }
+  }
   return null;
 }

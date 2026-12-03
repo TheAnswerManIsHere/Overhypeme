@@ -108,6 +108,26 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
       .where(eq(preservationClaimsTable.id, claimId));
     return gone ? "not_needed" : "pending";
   }
+  // Files this call uploaded, deleted again if they are not published: a copy
+  // nothing records is never expired (Codex, PR #1517 round 2).
+  const discard = async () => {
+    for (const c of copies) {
+      if (c.objectPath) await storage.deleteObject(c.objectPath, { force: true }).catch((err) => logger.warn({ err, claimId }, "[reports] an unpublished handling copy could not be deleted"));
+    }
+  };
+  let outcome: CopyOutcome;
+  try {
+    outcome = await publishCopies(claim, copies);
+  } catch (err) {
+    await discard();
+    throw err;
+  }
+  if (outcome !== "made") await discard();
+  return outcome;
+}
+
+async function publishCopies(claim: PreservationClaim, copies: Array<{ objectPath?: string; contentType?: string; textContent?: string }>): Promise<CopyOutcome> {
+  const claimId = claim.id;
   return db.transaction(async (tx) => {
     // The report first, under the lock a decision takes, so a copy published
     // during or after closure gets the closure's deadline (Q13).

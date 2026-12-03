@@ -15,5 +15,8 @@ describe("parseReportLink (launch Phase 9, increment 2)", () => {
     expect(parseReportLink("https://overhype.me/library")).toBeNull();
     expect(parseReportLink("not a link at all ::::")).toBeNull();
     expect(parseReportLink("https://overhype.me/m/../../admin")).toBeNull();
+    // A malformed escape reads as no link, never a crash (Codex, PR #1517 round 2).
+    expect(parseReportLink("https://overhype.me/api/storage/objects/uploads/%E0%A4%A")).toBeNull();
+    expect(parseReportLink("https://overhype.me/api/storage/objects/uploads/%ZZ")).toBeNull();
   });
 });

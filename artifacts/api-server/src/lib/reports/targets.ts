@@ -43,7 +43,7 @@ export interface ResolvedTarget {
 }
 
 /** A fact's or comment's id as submitted, or null. */
-function positiveInt(key: string): number | null {
+export function positiveInt(key: string): number | null {
   const id = Number(key);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }

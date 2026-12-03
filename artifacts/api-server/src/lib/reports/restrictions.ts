@@ -167,3 +167,6 @@ export function factPublicRaw(alias: string): SQL {
   const a = sql.raw(alias);
   return sql`(${a}.is_active AND ${notRestrictedSql("fact", sql`${a}.id`)})`;
 }
+
+/** The refusal when a member's profile photo is hidden while a report is reviewed. */
+export const PROFILE_PHOTO_HIDDEN = { error: "profile_photo_hidden", message: "Your profile photo is hidden while we review a report about it." } as const;

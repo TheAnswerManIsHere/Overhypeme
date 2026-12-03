@@ -13,7 +13,7 @@
  * persisted row. Callers translate errors into HTTP status codes.
  */
 
-import { factPublic } from "./reports/restrictions";
+import { PROFILE_PHOTO_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
 import { unconfirmedRefusalFor } from "./photoConfirmation";
 import { createHash } from "crypto";
 import { generatePermalinkSlug } from "./permalinkSlug";
@@ -219,6 +219,9 @@ export async function createMemeRecord(
       throw new CreateMemeError(400, { error: "Add a profile photo to create an identity meme." });
     }
     const uploadKey = profileUrl.slice(PROFILE_PREFIX.length);
+    // A restricted photo is not reusable, as the profile photo too (Q8: 1;
+    // Codex, PR #1517 round 2).
+    if (await isRestricted("photo", uploadKey)) throw new CreateMemeError(403, PROFILE_PHOTO_HIDDEN);
     imageSource = { type: "upload", uploadKey };
   }
 
