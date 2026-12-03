@@ -28,6 +28,7 @@ import shareCopyRouter, { __resetShareCopyRateLimitForTests } from "../routes/sh
 import shareIntentsRouter from "../routes/shareIntents.js";
 import shareRouter, { __resetShareInviteGuardsForTests } from "../routes/share.js";
 import storageRouter from "../routes/storage.js";
+import handlesRouter from "../routes/handles.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { deletionStamp } from "../lib/contentVisibility.js";
 import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
@@ -68,7 +69,7 @@ function app(viewer: Viewer | "leaver") {
   if (!a) {
     const userId = viewer === "leaver" ? leaver : ids[viewer];
     const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, reactionsRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter));
+    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, reactionsRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter, handlesRouter));
     apps.set(viewer, a);
   }
   return a;
@@ -330,19 +331,58 @@ describe("the privacy rule holds on every Overhype surface", () => {
 });
 
 /**
+ * The creator page (increment 5): one row of this suite. Every viewer, the
+ * owner and an admin included, sees the same list: exactly the public, live
+ * items, which is the rule's "listable to the public" and nothing else. A
+ * leaving account has no page at all.
+ */
+describe("the creator page lists only what the rule calls listable", () => {
+  it("memes and Overhypes in every audience and state; a leaving account's page is not found", async () => {
+    const handleOf = (id: string) => `p6${id.slice(-12).replace(/-/g, "")}`.toLowerCase();
+    await db.update(usersTable).set({ handle: handleOf(ids.owner!) }).where(eq(usersTable.id, ids.owner!));
+    await db.update(usersTable).set({ handle: handleOf(leaver) }).where(eq(usersTable.id, leaver));
+    const made: Array<{ kind: "meme" | "overhype"; id: number; listed: boolean }> = [];
+    for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }]) {
+      const owner = c.state === "leaving" ? leaver : ids.owner!;
+      const listed = c.isPublic && c.state === "live";
+      made.push({ kind: "meme", id: (await meme(owner, c.isPublic, c.state)).id, listed });
+      if (c.state !== "quarantined") made.push({ kind: "overhype", id: (await overhype(owner, c.isPublic, c.state)).id, listed });
+    }
+    const want = (kind: "meme" | "overhype") => made.filter((m) => m.kind === kind && m.listed).map((m) => m.id).sort();
+    for (const v of VIEWERS) {
+      const memes = await request(app(v)).get(`/api/creators/${handleOf(ids.owner!)}/memes`);
+      assert.equal(memes.status, 200, v);
+      assert.ok(noStore(memes), `${v}: the creator page's data is never cached`);
+      const seenMemes = (memes.body.items as Array<{ id: number }>).map((i) => i.id).filter((id) => made.some((m) => m.id === id && m.kind === "meme"));
+      assert.deepEqual(seenMemes.sort(), want("meme"), `${v}: memes`);
+      const ohs = await request(app(v)).get(`/api/creators/${handleOf(ids.owner!)}/overhypes`);
+      const seenOhs = (ohs.body.items as Array<{ id: number }>).map((i) => i.id).filter((id) => made.some((m) => m.id === id && m.kind === "overhype"));
+      assert.deepEqual(seenOhs.sort(), want("overhype"), `${v}: Overhypes`);
+      const header = await request(app(v)).get(`/api/creators/${handleOf(ids.owner!)}`);
+      // The counts are the lists' lengths (earlier suites left the owner other public, live items).
+      assert.equal(header.body.creator.counts.memes, memes.body.items.length, `${v}: meme count`);
+      assert.equal(header.body.creator.counts.overhypes, ohs.body.items.length, `${v}: Overhype count`);
+      for (const path of [`/api/creators/${handleOf(leaver)}`, `/api/creators/${handleOf(leaver)}/memes`, `/api/og/creators/${handleOf(leaver)}`]) {
+        assert.equal((await request(app(v)).get(path)).status, 404, `${v}: ${path}`);
+      }
+    }
+  });
+});
+
+/**
  * The class detector (plan §1): every route file that reads memes or
  * Overhypes is either a surface above or owner-only, with its reason. It
  * catches a route file nobody added here; it cannot catch a new route inside
  * a file already listed, which is why each surface above is a route, not a file.
  */
 describe("every route file that reads memes or Overhypes is accounted for", () => {
-  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts"];
+  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts", "handles.ts"];
   const OWNER_ONLY: Record<string, string> = {
     "memberPictures.ts": "an Overhype's making and its result, scoped to req.user.id",
   };
   it("no unlisted route file names a meme or Overhype table, or the rule", () => {
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "routes");
-    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/overhypes|contentRowOfObject/;
+    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/overhypes|listCreatorItems|loadCreatorHeader|contentRowOfObject/;
     const found = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && pattern.test(fs.readFileSync(path.join(dir, f), "utf8")));
     for (const f of found) {
       assert.ok(SURFACES.includes(f) || f in OWNER_ONLY, `routes/${f} reads memes or Overhypes: add its surfaces to this suite, or name it owner-only with the reason`);

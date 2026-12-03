@@ -181,6 +181,29 @@ describe("POST /api/users/me/onboarding", () => {
     }
   });
 
+  it("assigns a handle from the display name, or the one the member chose (launch Phase 6, increment 5)", async () => {
+    const id = await user();
+    const res = await request(createApp()).post("/api/users/me/onboarding").set("authorization", `Bearer ${await bearer(id)}`).send(COMPLETE);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.match((await row(id)).handle ?? "", /^raenafranklin\d*$/);
+
+    const chosen = `rf${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+    const mine = await user();
+    const ok = await request(createApp()).post("/api/users/me/onboarding").set("authorization", `Bearer ${await bearer(mine)}`).send({ ...COMPLETE, handle: `@${chosen.toUpperCase()}` });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal((await row(mine)).handle, chosen);
+
+    // A chosen handle someone has is refused, and nothing is written.
+    const late = await user();
+    const taken = await request(createApp()).post("/api/users/me/onboarding").set("authorization", `Bearer ${await bearer(late)}`).send({ ...COMPLETE, handle: chosen });
+    assert.equal(taken.status, 400);
+    assert.equal(taken.body.field, "handle");
+    assert.equal(taken.body.code, "HANDLE_TAKEN");
+    const r = await row(late);
+    assert.equal(r.onboardingCompletedAt, null);
+    assert.equal(r.handle, null);
+  });
+
   it("keeps a custom pronoun set exactly as chosen", async () => {
     const id = await user();
     const custom = "fae|faer|faer|faers|faerself|s";
