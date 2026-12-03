@@ -12,6 +12,9 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
 
+/** The tick the server serves (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5): the page shows it as served and sends its version back. */
+const TICK = { version: "2026-12-03", person: "I know them personally, I have their permission, and they're 18 or older.", pet: "I have permission from their owner to use this photo." };
+
 const uploadUserImage = vi.fn(async () => ({ objectPath: "/objects/uploads/friend.jpg", width: 800, height: 800, isLowRes: false, fileSizeBytes: 1 }));
 vi.mock("@/lib/image-upload", async (orig) => ({ ...(await orig<object>()), uploadUserImage: (...a: unknown[]) => (uploadUserImage as (...b: unknown[]) => unknown)(...a) }));
 if (!URL.createObjectURL) URL.createObjectURL = () => "blob:friend";
@@ -44,7 +47,7 @@ const gag = (i: number, opts: { description?: string | null; named?: boolean } =
 let gags = [gag(0, { description: "{NAME} lifts {POSS} own car." })];
 const options = (extra: Record<string, unknown> = {}) => ({
   gags, choice: gags.length > 1, credits: 2, nextIsFree: false,
-  someoneElse: { available: true, reason: null, message: null }, ...extra,
+  someoneElse: { available: true, reason: null, message: null, tick: TICK }, ...extra,
 });
 const picture = (status: string, extra: Record<string, unknown> = {}) => ({ attemptId: 5, factId: 3, status, reason: null, creditReturned: false, aiImageId: null, imageUrl: null, aspectRatio: "landscape", caption: null, drawnAs: null, slug: null, createdAt: "2026-11-27T00:00:00Z", ...extra });
 
@@ -315,13 +318,13 @@ describe("the Overhype page", () => {
     uploadFriendPhoto();
     await waitFor(() => expect(uploadUserImage).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ kind: "meme", purpose: "friend" })), S);
     const box = await screen.findByTestId("ai-picture-consent-box", {}, S);
-    expect(screen.getByTestId("ai-picture-consent").textContent).toContain("I have their permission, and they're 18 or older.");
+    expect(screen.getByTestId("ai-picture-consent").textContent).toBe(TICK.person);
     expect(confirm().hasAttribute("disabled")).toBe(true);
     fireEvent.click(box);
     await ready();
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person" } });
+    expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person", consentVersion: TICK.version } });
   });
 
   it("a friend's pet asks the owner's permission, and switching back to Me clears the photo and the confirmation", async () => {
@@ -360,7 +363,7 @@ describe("the Overhype page", () => {
     await ready();
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person" } });
+    expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person", consentVersion: TICK.version } });
   });
 
   it("the watermark box is ticked and locked without the entitlement; with it, unticking sends watermark: false", async () => {

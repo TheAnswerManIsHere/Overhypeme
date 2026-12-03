@@ -19,7 +19,7 @@ import {
 } from "@workspace/db/schema";
 import { eq, inArray, like } from "drizzle-orm";
 
-import { readStampedId, sniffImage, stampImage, xmpPacket } from "../lib/provenance/imageFile.js";
+import { IPTC_AI_GENERATED, readStampedId, sniffImage, stampImage, xmpPacket } from "../lib/provenance/imageFile.js";
 import {
   actorForUser,
   finishImage,
@@ -85,6 +85,15 @@ describe("the stamp", () => {
       assert.ok((await sharp(stamped).metadata()).xmp, "standard readers see the XMP");
     });
   }
+
+  it("labels a file AI-generated in the standard IPTC field only when asked, beside the id", async () => {
+    const raw = await picture("jpeg");
+    const labelled = stampImage(raw, { id: 4503599627370002, aiGenerated: true })!;
+    const xmp = String((await sharp(labelled).metadata()).xmp ?? "");
+    assert.ok(xmp.includes(`Iptc4xmpExt:DigitalSourceType="${IPTC_AI_GENERATED}"`));
+    assert.equal(readStampedId(labelled), 4503599627370002);
+    assert.ok(!xmpPacket({ id: 7 }).includes("DigitalSourceType"), "absent unless asked");
+  });
 
   it("carries only the id and the engine name — never settings or a prompt", () => {
     const xmp = xmpPacket({ id: 7, engine: "Seedream" });

@@ -29,6 +29,9 @@ export async function storeMarkedCopy(input: {
     actor: input.actor,
     stamp: true,
     stampEngine: null,
+    // The standard AI-generated label beside the provenance id (plan
+    // PLAN_FRIEND_PHOTO_PROTECTIONS.md, the metadata line).
+    stampAiGenerated: true,
     watermarkScheme: WATERMARK_SCHEME,
     sourceProvenanceId: input.sourceProvenanceId,
     attemptId: input.attemptId,

@@ -50,7 +50,8 @@ const overhypePage = (owner: boolean) => ({
 });
 
 /** The server's answer when Someone Else is offered (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1). */
-const SOMEONE_ELSE_OFFERED = { available: true, reason: null, message: null };
+const TICK = { version: "2026-12-03", person: "I know them personally, I have their permission, and they're 18 or older.", pet: "I have permission from their owner to use this photo." };
+const SOMEONE_ELSE_OFFERED = { available: true, reason: null, message: null, tick: TICK };
 
 /** Stubs every route the Overhype page, its own page and the builder read; the Overhype draws until `finish()`. */
 async function stubOverhypes(page: Page, opts: { finished?: boolean; someoneElse?: unknown } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
@@ -277,7 +278,7 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await page.getByRole("button", { name: "Upload new" }).click();
   await page.getByTestId("ai-picture-friend-input").setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: PIXEL });
   await confirmPhoto(page);
-  await expect(page.getByTestId("ai-picture-consent")).toContainText("I have their permission, and they're 18 or older.");
+  await expect(page.getByTestId("ai-picture-consent")).toHaveText(TICK.person);
   expect(uploads.some((u) => u.includes("purpose=friend"))).toBe(true);
   await expect(page.getByTestId("ai-picture-confirm")).toBeDisabled();
   await page.getByTestId("ai-picture-consent-box").check();
@@ -287,7 +288,7 @@ test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a 
   await page.getByTestId("ai-picture-continue").click();
 
   await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
-  expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person" } });
+  expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person", consentVersion: TICK.version } });
   await expect(page.getByTestId("made-with-ai")).toBeVisible();
   await page.getByTestId("overhype-turn-into-meme").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
@@ -322,7 +323,7 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
   finish();
   await page.getByTestId("ai-picture-continue").click();
   await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
-  expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person" } });
+  expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person", consentVersion: TICK.version } });
   expect(commands[0]!["watermark"]).toBeUndefined();
 
   await page.getByTestId("overhype-turn-into-meme").click();

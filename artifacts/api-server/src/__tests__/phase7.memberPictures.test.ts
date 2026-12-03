@@ -71,6 +71,7 @@ import memesRouter from "../routes/memes.js";
 import overhypesRouter from "../routes/overhypes.js";
 import ogRouter from "../routes/og.js";
 import { NO_INDEX } from "../lib/memberPictures/searchExclusion.js";
+import { IPTC_AI_GENERATED, readStampedId } from "../lib/provenance/imageFile.js";
 import usersRouter from "../routes/users.js";
 import storageRouter from "../routes/storage.js";
 import express from "express";
@@ -1525,6 +1526,9 @@ describe("The Overhype's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
     assert.ok((await bytesAt(row.storagePath)).equals(png), "the original is exactly the engine's bytes: no stamp spliced in");
     const marked = await bytesAt(row.markedPath!);
     assert.equal((await sharp(marked).metadata()).format, "jpeg");
+    const markedXmp = String((await sharp(marked).metadata()).xmp ?? "");
+    assert.ok(markedXmp.includes(`Iptc4xmpExt:DigitalSourceType="${IPTC_AI_GENERATED}"`), "the standard AI-generated label (friend-photo protections, metadata line)");
+    assert.equal(readStampedId(marked), (await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.markedPath!)))[0]!.id, "beside the provenance id");
     assert.equal(await ownedAiImageServedPath(userId, row.storagePath), row.markedPath, "the owner's AI-picture route serves the marked copy");
     assert.equal((await loadOverhype(row.permalinkSlug!))!.servedPath, row.markedPath, "the Overhype's image route serves it too");
     const [original] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, row.storagePath));
