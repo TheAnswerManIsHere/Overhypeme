@@ -28,7 +28,7 @@
 import { fal } from "../falClient";
 import { getConfigInt, getConfigString } from "../adminConfig";
 import { logger } from "../logger";
-import { isAiPaused } from "../costLedger/pause";
+import { currentPauseRefusal, isAiPaused } from "../costLedger/pause";
 
 export const DEFAULT_NSFW_ENDPOINT = "fal-ai/imageutils/nsfw";
 export const DEFAULT_NSFW_THRESHOLD = 0.85;
@@ -56,10 +56,14 @@ export const NO_REQUEST_HISTORY_HEADERS = { "X-Fal-Store-IO": "0" } as const;
  */
 export async function uploadForClassifier(
   blob: Blob,
-  upload: (file: Blob, opts: { lifecycle: typeof CLASSIFIER_UPLOAD_LIFECYCLE }) => Promise<string> = (file, opts) => fal.storage.upload(file, opts),
+  upload: (file: Blob, opts: { lifecycle: typeof CLASSIFIER_UPLOAD_LIFECYCLE }) => Promise<string> = classifierUploadForTest ?? ((file, opts) => fal.storage.upload(file, opts)),
 ): Promise<string> {
   return upload(blob, { lifecycle: CLASSIFIER_UPLOAD_LIFECYCLE });
 }
+
+let classifierUploadForTest: ((file: Blob, opts: { lifecycle: typeof CLASSIFIER_UPLOAD_LIFECYCLE }) => Promise<string>) | null = null;
+/** Test hook: stand in for the copy to fal storage the upload route makes before classifying. */
+export function __setClassifierUploadForTest(fn: typeof classifierUploadForTest): void { classifierUploadForTest = fn; }
 
 export interface NsfwClassifierResult {
   score: number;
@@ -169,7 +173,12 @@ export async function classifyAndDecide(
   try {
     result = await classifyNsfwByUrl(imageUrl, opts.overrides ?? {});
   } catch (err) {
-    if (isAiPaused(err)) return { outcome: "paused" };
+    // Asked again before an error is declared (PR #1486 round 2): the
+    // classifier's timeout races the whole submission, the seam's pause read
+    // included, so a slow read can lose to the timer. An error is what
+    // fail-open lets through; a pause — or a state this server cannot
+    // confirm — never is. Not bounded by a deadline: a slow read only delays.
+    if (isAiPaused(err) || (await currentPauseRefusal()) != null) return { outcome: "paused" };
     const message = err instanceof Error ? err.message : String(err);
     return { outcome: "error", message };
   }

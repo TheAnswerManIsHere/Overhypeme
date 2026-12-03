@@ -43,6 +43,7 @@ import {
   type AiPauseState,
 } from "../lib/costLedger/pause.js";
 import { aiPauseResponseMiddleware } from "../lib/costLedger/pauseResponses.js";
+import { classifyAndDecide, DEFAULT_NSFW_ENDPOINT } from "../lib/moderation/nsfwClassifier.js";
 import { ledgerFetch } from "../lib/costLedger/fetch.js";
 import { flushCostWrites } from "../lib/costLedger/record.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
@@ -277,6 +278,36 @@ describe("the job queue", () => {
     const [row] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, jobId));
     assert.equal(row!.status, "failed");
     assert.deepEqual(alerts, []);
+  });
+});
+
+// PR #1486 round 2: the classifier's timeout races the whole submission, the
+// seam's pause read included. A pause, or a state this server cannot confirm,
+// is never declared an "error", which fail-open would let through.
+describe("the safety check's timeout", () => {
+  /** The seam's own refusal, then a classification: what fal's client does through the seam. */
+  const seamFal = { async subscribe() { await assertAiNotPaused(); return { nsfw_score: 0 }; } };
+  const slow = (state: AiPauseState, ms: number) => async () => { await new Promise((r) => setTimeout(r, ms)); return { state }; };
+
+  it("a stop already known, with a pause read slower than the classifier's timeout, answers paused", async () => {
+    __setPauseReaderForTest(async () => ({ state: STOPPED }));
+    await currentPauseRefusal();
+    __agePauseCacheForTest(31_000); // the copy is due for a re-read
+    __setPauseReaderForTest(slow(STOPPED, 200));
+    const decision = await classifyAndDecide("u", { nsfwModeEnabled: false, overrides: { falImpl: seamFal, endpoint: DEFAULT_NSFW_ENDPOINT, timeoutMs: 20 } });
+    assert.deepEqual(decision, { outcome: "paused" });
+  });
+
+  it("a state this server cannot confirm answers paused, never error", async () => {
+    __setPauseReaderForTest(async () => { throw new Error("store unreachable"); });
+    const decision = await classifyAndDecide("u", { nsfwModeEnabled: false, overrides: { falImpl: { async subscribe() { throw new Error("fal-down"); } }, endpoint: DEFAULT_NSFW_ENDPOINT } });
+    assert.deepEqual(decision, { outcome: "paused" });
+  });
+
+  it("running: an ordinary classifier failure is still an error, for the configured fail-open", async () => {
+    __setPauseReaderForTest(async () => ({ state: RUNNING }));
+    const decision = await classifyAndDecide("u", { nsfwModeEnabled: false, overrides: { falImpl: { async subscribe() { throw new Error("fal-down"); } }, endpoint: DEFAULT_NSFW_ENDPOINT } });
+    assert.equal(decision.outcome, "error");
   });
 });
 

@@ -29,7 +29,7 @@ import sharp from "sharp";
 import type { Request, Response } from "express";
 
 import { db, usersTable } from "@workspace/db";
-import { asyncJobsTable, uploadImageMetadataTable } from "@workspace/db/schema";
+import { adminConfigTable, asyncJobsTable, uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 
 import { __setTier3ForTest } from "../lib/sourceImageAnalysis/index.js";
@@ -42,6 +42,8 @@ import {
   PHOTO_CHECK_RECOVERY_PROTOCOL, backfillSubjectChecks, photoSubjectCheckHandler, registerPhotoSubjectCheckHandler, runPhotoSubjectCheck,
 } from "../lib/memberPictures/photoCheckJob.js";
 import { asyncJobsTick, recoverStuckProcessing } from "../lib/asyncJobs.js";
+import { __setClassifierUploadForTest } from "../lib/moderation/nsfwClassifier.js";
+import { bustConfigCache } from "../lib/adminConfig.js";
 import { __resetPauseCacheForTest, __setPauseReaderForTest, type AiPauseState } from "../lib/costLedger/pause.js";
 import { listUploadsPage } from "../lib/myContent.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
@@ -415,6 +417,37 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
       await tick();
       assert.equal(visionCalls, 1, "one check, after the resume");
       assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "checked", subject: "person" });
+    });
+
+    // PR #1486 round 2: a step the pause does not itself refuse — the copy to
+    // the classifier's storage — failing while paused must not reach fail-open.
+    it("an upload whose copy to the classifier fails while paused is refused, even with fail-open on; running, fail-open still applies", async () => {
+      const savedKey = process.env["FAL_KEY"];
+      process.env["FAL_KEY"] = "test-dummy-key";
+      __setClassifierUploadForTest(async () => { throw new Error("fal storage unreachable"); });
+      const failOpen = (value: string) => db.insert(adminConfigTable)
+        .values({ key: "nsfw_classifier_fail_open", value, dataType: "string", label: "NSFW classifier fail-open" })
+        .onConflictDoUpdate({ target: adminConfigTable.key, set: { value } });
+      await failOpen("true");
+      bustConfigCache();
+      try {
+        const userId = await member();
+        pause(STOPPED);
+        const paused = context(userId);
+        const refused = await processAndStoreUserUpload(paused.req, paused.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
+        assert.ok(!refused, "nothing is stored");
+        assert.equal(paused.status(), 503, "refused as paused, not let through by fail-open");
+
+        pause(RUNNING);
+        const running = context(userId);
+        const passed = await processAndStoreUserUpload(running.req, running.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
+        assert.ok(passed, `not paused: the configured fail-open behaviour is unchanged (status ${running.status()})`);
+      } finally {
+        __setClassifierUploadForTest(null);
+        await failOpen("false");
+        bustConfigCache();
+        if (savedKey === undefined) delete process.env["FAL_KEY"]; else process.env["FAL_KEY"] = savedKey;
+      }
     });
 
     it("the backfill stops at the pause: the photo it reached reads as failed for the next run, and nothing is called", async () => {
