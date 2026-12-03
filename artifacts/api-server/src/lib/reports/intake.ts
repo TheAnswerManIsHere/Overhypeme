@@ -146,7 +146,11 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
 
     // The immediate restriction (Q5: 1), at most one active urgent one per
     // item per reporter address (plan, *Security*): a repeat from the same
-    // address is recorded and restricts nothing more.
+    // address is recorded and restricts nothing more. Only another URGENT
+    // report's hold counts: an urgent report never leans on a non-urgent one
+    // (an accepted copyright notice, say), whose hold a restoration or a
+    // dismissal lifts without deciding the urgent report (Codex, PR #1556
+    // round 1).
     let restrict = false;
     if (urgent) {
       await lockReportTarget(tx, input.kind, target.key);
@@ -154,6 +158,7 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
         SELECT count(*)::int AS n FROM content_restrictions x JOIN content_reports r ON r.id = x.report_id
         WHERE x.target_kind = ${input.kind} AND x.target_key = ${target.key} AND x.lifted_at IS NULL
           AND r.reporter_address_hash = ${input.addressHash} AND r.id <> ${report.id}
+          AND (r.category = 'minor' OR (r.category = 'about_me' AND r.intimate))
       `) : null;
       restrict = !(repeat && (repeat.rows[0]?.n ?? 0) > 0);
       if (restrict && input.kind !== "comment") await placeRestriction(tx, { kind: input.kind, key: target.key, cause: "report", reportId: report.id });

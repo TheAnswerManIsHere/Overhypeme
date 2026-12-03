@@ -96,11 +96,23 @@ async function liveUser(tx: Executor, id: unknown): Promise<string | null> {
 }
 
 /**
- * Accepting a notice, inside the uphold's decision (lib/reports/actions.ts):
- * the strike against the poster (once per notice) and a fresh counter-notice
- * token. The removal itself is the uphold's restriction.
+ * The enqueue the removal mail goes through, inside the accepting
+ * transaction. A seam only so a test can make the queue refuse.
  */
-export async function acceptNoticeIn(tx: Tx, report: ContentReport): Promise<{ token: string; struck: boolean }> {
+export const removalMailer = {
+  enqueue: (tx: Tx, payload: Parameters<typeof sendEmail>[0]) => sendEmail(payload, tx, { insertUnderTestKey: false }),
+};
+
+/**
+ * Accepting a notice, inside the uphold's decision (lib/reports/actions.ts):
+ * the strike against the poster (once per notice), a fresh counter-notice
+ * token, and the poster's removal mail carrying it, queued in the same
+ * transaction. The mail is the only place the token exists, so the decision
+ * and its mail commit together or not at all (Codex, PR #1556 round 1; the
+ * rule verification links already keep, routes/localAuth.ts). The removal
+ * itself is the uphold's restriction.
+ */
+export async function acceptNoticeIn(tx: Tx, report: ContentReport): Promise<{ struck: boolean }> {
   const notice = await lockedNotice(tx, report);
   const token = randomBytes(32).toString("base64url");
   await tx.update(copyrightNoticesTable).set({ counterTokenHash: hashCounterToken(token) }).where(eq(copyrightNoticesTable.id, notice.id));
@@ -108,7 +120,18 @@ export async function acceptNoticeIn(tx: Tx, report: ContentReport): Promise<{ t
   const struck = owner
     ? (await tx.insert(copyrightStrikesTable).values({ noticeId: notice.id, userId: owner }).onConflictDoNothing().returning({ id: copyrightStrikesTable.id })).length > 0
     : false;
-  return { token, struck };
+  const [u] = owner ? await tx.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, owner)).limit(1) : [];
+  if (u?.email) {
+    const work = typeof report.form.work === "string" ? report.form.work : null;
+    try {
+      await removalMailer.enqueue(tx, { to: u.email, kind: "report_owner_notice", ...removalMail(report.targetKind, referenceFor(report.id), work, counterUrl(token), struck) });
+    } catch (err) {
+      logger.error({ err, reportId: report.id }, "[copyright] removal mail could not be queued; the acceptance is rolled back");
+      throw new ReportActionError(503, "The poster's email could not be queued, so nothing was changed. Try again.");
+    }
+    await tx.update(contentReportsTable).set({ ownerNotifiedAt: new Date() }).where(eq(contentReportsTable.id, report.id));
+  }
+  return { struck };
 }
 
 async function send(to: string | null | undefined, kind: "report_owner_notice" | "report_outcome", mail: Mail, context: Record<string, unknown>): Promise<boolean> {
@@ -127,12 +150,6 @@ async function counterRecipient(c: CopyrightCounterNotice, report: ContentReport
   return c.email ?? (await ownerEmailOf(report));
 }
 
-/** The poster's removal mail, with the strike and the counter-notice link; recorded on the report. Never throws. */
-export async function mailRemoval(report: ContentReport, token: string, struck: boolean): Promise<void> {
-  const work = typeof report.form.work === "string" ? report.form.work : null;
-  const sent = await send(await ownerEmailOf(report), "report_owner_notice", removalMail(report.targetKind, referenceFor(report.id), work, counterUrl(token), struck), { reportId: report.id });
-  if (sent) await db.update(contentReportsTable).set({ ownerNotifiedAt: new Date() }).where(eq(contentReportsTable.id, report.id));
-}
 
 // ─── Counter-notices ────────────────────────────────────────────────────────
 
@@ -418,18 +435,33 @@ export async function strikeStanding(userIds: string[]): Promise<Map<string, Str
 }
 
 /** The notices on the admin Copyright list, newest first, with their counter-notices and strike. */
-export async function listNotices(limit = 200) {
+export const NOTICE_PAGE = 50;
+
+/** Where a page of the Copyright list starts: below this (receipt, id), newest first. */
+export interface NoticeCursor { receivedAt: Date; id: number }
+
+/**
+ * One page of notices, newest first, and the cursor for the next: every
+ * notice stays reachable however many arrive after it (Codex, PR #1556
+ * round 1), so an old one's counter-notice controls are never out of reach.
+ */
+export async function listNotices(before: NoticeCursor | null = null, limit = NOTICE_PAGE) {
   const rows = await db.select({ notice: copyrightNoticesTable, report: contentReportsTable })
     .from(copyrightNoticesTable)
     .innerJoin(contentReportsTable, eq(contentReportsTable.id, copyrightNoticesTable.reportId))
-    .orderBy(sql`${copyrightNoticesTable.receivedAt} DESC`)
-    .limit(limit);
+    .where(before ? sql`(${copyrightNoticesTable.receivedAt}, ${copyrightNoticesTable.id}) < (${before.receivedAt.toISOString()}::timestamptz, ${before.id})` : undefined)
+    .orderBy(sql`${copyrightNoticesTable.receivedAt} DESC`, sql`${copyrightNoticesTable.id} DESC`)
+    .limit(limit + 1);
+  const more = rows.length > limit;
+  if (more) rows.pop();
+  const last = rows[rows.length - 1];
+  const next: NoticeCursor | null = more && last ? { receivedAt: last.notice.receivedAt, id: last.notice.id } : null;
   const ids = rows.map((r) => r.notice.id);
   const [counters, strikes] = ids.length === 0 ? [[], []] : await Promise.all([
     db.select().from(copyrightCounterNoticesTable).where(inArray(copyrightCounterNoticesTable.noticeId, ids)).orderBy(copyrightCounterNoticesTable.receivedAt),
     db.select().from(copyrightStrikesTable).where(inArray(copyrightStrikesTable.noticeId, ids)),
   ]);
-  return { rows, counters, strikes };
+  return { rows, counters, strikes, next };
 }
 
 /** Counter-notices waiting on David: received and undecided, or accepted with the complainant not yet sent it. */

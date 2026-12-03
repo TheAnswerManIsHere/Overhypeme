@@ -25,6 +25,7 @@ import {
   acceptCounterNotice,
   counterNoticeContext,
   listNotices,
+  type NoticeCursor,
   recordCounterPosted,
   rejectCounterNotice,
   reportCourtAction,
@@ -112,10 +113,19 @@ function noticeStatus(r: ContentReport): "awaiting" | "accepted" | "rejected" {
   return r.resolution === "upheld" ? "accepted" : "rejected";
 }
 
-router.get("/admin/copyright", requireAdmin, async (_req, res) => {
+/** `?before=<receivedAt ISO>_<id>`: the page below that notice. */
+function cursorParam(raw: unknown): NoticeCursor | null {
+  if (typeof raw !== "string") return null;
+  const m = /^(.{10,40})_(\d{1,16})$/.exec(raw);
+  const at = m ? new Date(m[1]!) : null;
+  return m && at && !Number.isNaN(at.getTime()) ? { receivedAt: at, id: Number(m[2]) } : null;
+}
+
+router.get("/admin/copyright", requireAdmin, async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
-  const { rows, counters, strikes } = await listNotices();
-  if (rows.length === 0) { res.json({ notices: [] }); return; }
+  const { rows, counters, strikes, next } = await listNotices(cursorParam(req.query["before"]));
+  const nextBefore = next ? `${next.receivedAt.toISOString()}_${next.id}` : null;
+  if (rows.length === 0) { res.json({ notices: [], nextBefore }); return; }
   const owners = rows.map((r) => str(r.report.targetSnapshot.ownerId)).filter((o): o is string => !!o);
   const targets = sql.join(rows.map((r) => sql`(${r.report.targetKind}, ${r.report.targetKey})`), sql`, `);
   const [standing, held] = await Promise.all([
@@ -170,6 +180,7 @@ router.get("/admin/copyright", requireAdmin, async (_req, res) => {
         })),
       };
     }),
+    nextBefore,
   });
 });
 

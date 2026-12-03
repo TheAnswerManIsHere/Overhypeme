@@ -198,20 +198,36 @@ function itemLink(n: Notice): string | null {
 
 export function CopyrightNotices() {
   const [notices, setNotices] = useState<Notice[] | null>(null);
+  const [nextBefore, setNextBefore] = useState<string | null>(null);
+  const [pages, setPages] = useState(1);
   const [failed, setFailed] = useState(false);
-  const load = useCallback(() => {
+  /** The first `n` pages, newest first: after an action, every page already open is read again. */
+  const load = useCallback(async (n: number) => {
     setFailed(false);
-    fetch("/api/admin/copyright", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { notices: Notice[] }) => setNotices(d.notices))
-      .catch(() => setFailed(true));
+    try {
+      const all: Notice[] = [];
+      let before: string | null = null;
+      for (let i = 0; i < n; i++) {
+        const r = await fetch(`/api/admin/copyright${before ? `?before=${encodeURIComponent(before)}` : ""}`, { credentials: "include" });
+        if (!r.ok) throw new Error(String(r.status));
+        const d = (await r.json()) as { notices: Notice[]; nextBefore: string | null };
+        all.push(...d.notices);
+        before = d.nextBefore;
+        if (!before) break;
+      }
+      setNotices(all);
+      setNextBefore(before);
+    } catch {
+      setFailed(true);
+    }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  const reload = useCallback(() => { void load(pages); }, [load, pages]);
+  useEffect(() => { void load(1); }, [load]);
 
   return (
     <div className="space-y-4" data-testid="copyright-notices">
-      <EnterNotice onDone={load} />
-      {failed && <div className="text-sm text-destructive" role="alert">The notices could not be loaded. <Button size="sm" variant="outline" onClick={load}>Try again</Button></div>}
+      <EnterNotice onDone={reload} />
+      {failed && <div className="text-sm text-destructive" role="alert">The notices could not be loaded. <Button size="sm" variant="outline" onClick={reload}>Try again</Button></div>}
       {!failed && notices === null && <p className="text-sm text-muted-foreground" aria-busy="true">Loading notices…</p>}
       {notices?.length === 0 && <p className="text-sm text-muted-foreground">No copyright notices yet.</p>}
       {notices?.map((n) => {
@@ -235,11 +251,17 @@ export function CopyrightNotices() {
             </dl>
             {n.strike && <p className="text-xs">{n.strike.voidedAt ? `Strike removed ${day(n.strike.voidedAt)}` : `Strike recorded ${day(n.strike.struckAt)}`}</p>}
             {n.owner && <ThirdStrike ownerId={n.owner.id} standing={n.owner} />}
-            {n.counterNotices.map((c) => <CounterCard key={c.id} c={c} onDone={load} />)}
-            {n.status === "accepted" && !n.counterNotices.some((c) => c.restoredAt) && <EnterCounter noticeId={n.id} onDone={load} />}
+            {n.counterNotices.map((c) => <CounterCard key={c.id} c={c} onDone={reload} />)}
+            {n.status === "accepted" && !n.counterNotices.some((c) => c.restoredAt) && <EnterCounter noticeId={n.id} onDone={reload} />}
           </div>
         );
       })}
+      {nextBefore && (
+        <Button size="sm" variant="outline" data-testid="older-notices"
+          onClick={() => { const n = pages + 1; setPages(n); void load(n); }}>
+          Show older notices
+        </Button>
+      )}
     </div>
   );
 }

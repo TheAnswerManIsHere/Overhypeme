@@ -28,7 +28,7 @@ import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { isRestricted, placeRestriction } from "../lib/reports/restrictions.js";
 import { dismissReport, upholdReport } from "../lib/reports/actions.js";
 import {
-  acceptCounterNotice, hashCounterToken, rejectCounterNotice, reportCourtAction, restoreCounterNotice,
+  acceptCounterNotice, hashCounterToken, listNotices, removalMailer, rejectCounterNotice, reportCourtAction, restoreCounterNotice,
   runCopyrightRestorations, strikeStanding, submitCounterNotice, type CounterSubmission,
 } from "../lib/reports/copyright.js";
 import { addBusinessDays, isBusinessDay, isFederalHoliday, restorationWindow } from "../lib/reports/businessDays.js";
@@ -408,5 +408,98 @@ describe("mail and the recurring task", () => {
     const t = RECURRING_TASKS.find((x) => x.id === "copyright_restoration");
     assert.ok(t);
     assert.ok(t!.cadenceMs() <= 15 * 60_000);
+  });
+});
+
+describe("round 1 corrections (Codex, PR #1556)", () => {
+  it("an urgent report from the complainant's own address holds the item itself, so restoration cannot expose it", async () => {
+    for (const urgent of [{ category: "about_me" as const, intimate: true }, { category: "minor" as const, intimate: false }]) {
+      const owner = await user();
+      const m = await meme(owner);
+      const addressHash = `addr-${randomUUID()}`;
+      const f = await fileNotice(m.slug, { addressHash });
+      await upholdReport(f.reportId, admin, null);
+      // The same person, from the same address, now reports it as urgent.
+      await submitReport(notice({ key: m.slug, category: urgent.category, intimate: urgent.intimate, addressHash, form: {} }), asReq(null));
+      const own = await db.select().from(contentRestrictionsTable).where(and(
+        eq(contentRestrictionsTable.targetKind, "meme"), eq(contentRestrictionsTable.targetKey, String(m.id)), isNull(contentRestrictionsTable.liftedAt),
+      ));
+      assert.equal(own.length, 2, `${urgent.category}: the urgent report placed its own hold beside the copyright one`);
+      const id = await submitCounterNotice(f.noticeId, counter());
+      await acceptCounterNotice(id, admin, null);
+      assert.equal(await restoreCounterNotice(id, new Date(Date.now() + 60 * DAY)), true);
+      assert.equal(await isRestricted("meme", m.id), true, `${urgent.category}: still hidden while the urgent report is open`);
+      assert.ok((await strikeOf(f.noticeId))!.voidedAt, "the strike is still voided");
+    }
+  });
+
+  it("a comment reported as involving a minor stays hidden, and uncounted, after its copyright restoration", async () => {
+    const owner = await user();
+    const c = await postComment({ factId, authorId: owner, text: `lyrics ${RUN} ${randomUUID()}`, isAdmin: true });
+    const countOf = async () => (await db.select({ n: factsTable.commentCount }).from(factsTable).where(eq(factsTable.id, factId)))[0]!.n;
+    const addressHash = `addr-${randomUUID()}`;
+    const r = await submitReport(notice({ kind: "comment", key: String(c.id), addressHash }), asReq(null));
+    const reportId = parseInt((r as { reference: string }).reference.slice(2), 36);
+    await upholdReport(reportId, admin, null);
+    await submitReport(notice({ kind: "comment", key: String(c.id), category: "minor", addressHash, form: {} }), asReq(null));
+    const hiddenCount = await countOf();
+    const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.reportId, reportId));
+    const id = await submitCounterNotice(n!.id, counter());
+    await acceptCounterNotice(id, admin, null);
+    await restoreCounterNotice(id, new Date(Date.now() + 60 * DAY));
+    assert.equal(await isRestricted("comment", c.id), true);
+    assert.equal(await countOf(), hiddenCount, "the fact's count does not move");
+  });
+
+  it("accepting a notice and queueing the poster's mail commit together: a refused queue changes nothing", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    const f = await fileNotice(m.slug);
+    const real = removalMailer.enqueue;
+    let queued = 0;
+    removalMailer.enqueue = async () => { throw new Error("queue down"); };
+    try {
+      await assert.rejects(upholdReport(f.reportId, admin, null), /could not be queued/);
+    } finally {
+      removalMailer.enqueue = real;
+    }
+    assert.equal(await isRestricted("meme", m.id), false, "no removal");
+    assert.equal(await strikeOf(f.noticeId), undefined, "no strike");
+    const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.id, f.noticeId));
+    assert.equal(n!.counterTokenHash, null, "no token");
+    const [r] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, f.reportId));
+    assert.equal(r!.status, "open", "the notice still waits");
+
+    removalMailer.enqueue = async (tx, payload) => { queued++; assert.match(payload.text, /counter-notice#t=/); return real(tx, payload); };
+    try {
+      await upholdReport(f.reportId, admin, null);
+    } finally {
+      removalMailer.enqueue = real;
+    }
+    assert.equal(queued, 1);
+    assert.equal(await isRestricted("meme", m.id), true);
+    const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, f.reportId));
+    assert.ok(after!.ownerNotifiedAt, "recorded as told, in the same commit");
+  });
+
+  it("every notice stays reachable, page by page, however many arrive after it", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    const base = Date.now() + 365 * DAY; // newer than any other test's notices
+    const made: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      const f = await fileNotice(m.slug, { notice: { receivedAt: new Date(base + (i % 3) * 1000), channel: "post", enteredBy: admin } });
+      made.push(f.noticeId);
+    }
+    const seen: number[] = [];
+    let before: { receivedAt: Date; id: number } | null = null;
+    for (let page = 0; page < 10; page++) {
+      const out = await listNotices(before, 3);
+      seen.push(...out.rows.map((r) => r.notice.id));
+      before = out.next;
+      if (!before || made.every((id) => seen.includes(id))) break;
+    }
+    for (const id of made) assert.ok(seen.includes(id), `notice ${id} reached`);
+    assert.equal(new Set(seen).size, seen.length, "no notice twice");
   });
 });

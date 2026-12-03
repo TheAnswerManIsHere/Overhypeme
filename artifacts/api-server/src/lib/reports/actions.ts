@@ -35,7 +35,7 @@ import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
 import { ReportActionError, auditFactId, record, type Tx } from "./common";
-import { acceptNoticeIn, mailRemoval } from "./copyright";
+import { acceptNoticeIn } from "./copyright";
 
 export { ReportActionError };
 
@@ -155,8 +155,8 @@ export async function upholdReport(reportId: number, adminId: string, note: stri
     await record(tx, adminId, "report_upheld", report, { note, copies: report.knownCopies.length, ...(accepted ? { strike: accepted.struck } : {}) });
     return accepted;
   });
-  if (copyright) await mailRemoval(report, copyright.token, copyright.struck);
-  else if (report.targetSnapshot.existed !== false) await notifyOwner(report, "removed");
+  // A copyright acceptance queued the poster's mail inside the decision.
+  if (!copyright && report.targetSnapshot.existed !== false) await notifyOwner(report, "removed");
   await notifyReporter(report, true);
 }
 
