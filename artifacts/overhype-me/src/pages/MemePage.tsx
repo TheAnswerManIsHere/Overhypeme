@@ -20,7 +20,9 @@ import { makeYourOwnHref } from "@/lib/loop-journey";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
-import { itemActions, makeYourOwnKind, memeKind, downloadPicture, type ItemViewer } from "@/components/itemPage/itemActions";
+import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
+import { downloadPicture } from "@/lib/download";
+import { formatShortDate } from "@/lib/formatDate";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { useAskBefore } from "@/hooks/use-identity-gate";
@@ -28,7 +30,6 @@ import { useAskBefore } from "@/hooks/use-identity-gate";
 /** The meme's stored recipe: its own photo (`upload`, `identity`) or one of its maker's Overhypes (`ai_picture`). */
 interface StoredImageSource {
   type?: "upload" | "identity" | "ai_picture";
-  aiImageId?: number;
 }
 
 interface MemeData {
@@ -226,7 +227,7 @@ export default function MemePage() {
     setLocation("/library?tab=deleted");
   };
 
-  const made = new Date(meme.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const made = formatShortDate(meme.createdAt);
 
   return (
     <Layout>

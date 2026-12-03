@@ -21,7 +21,9 @@ import { loginHrefFrom } from "@/lib/safe-return-to";
 import { makeYourOwnHref } from "@/lib/loop-journey";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
-import { itemActions, makeYourOwnKind, downloadPicture, type ItemViewer } from "@/components/itemPage/itemActions";
+import { itemActions, makeYourOwnKind, type ItemViewer } from "@/components/itemPage/itemActions";
+import { downloadPicture } from "@/lib/download";
+import { formatShortDate } from "@/lib/formatDate";
 import { useAuth } from "@workspace/replit-auth-web";
 import { writePictureHandoff, clearWizardState } from "@/components/meme-builder/wizard/state/wizardStorage";
 import {
@@ -127,7 +129,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
   // The one decision both item pages render (plan PLAN_ITEM_PAGES.md).
   const viewer: ItemViewer = o.isOwner ? "maker" : signedIn ? "signed-in" : "signed-out";
   const actions = itemActions({ kind: "overhype", viewer, isPublic: o.isPublic });
-  const made = new Date(o.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const made = formatShortDate(o.createdAt);
 
   return (
     <Layout>
