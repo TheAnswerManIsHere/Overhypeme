@@ -67,6 +67,7 @@ const SignInConnect = lazy(() => import("@/pages/SignInConnect"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const Support = lazy(() => import("@/pages/Support"));
 const Report = lazy(() => import("@/pages/Report"));
+const CounterNotice = lazy(() => import("@/pages/CounterNotice"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const TopFacts = lazy(() => import("@/pages/TopFacts"));
@@ -332,6 +333,7 @@ function Router() {
         <Route path="/forgot-password" component={ForgotPassword} />
         <Route path="/support" component={Support} />
         <Route path="/report" component={Report} />
+        <Route path="/copyright/counter-notice" component={CounterNotice} />
         <Route path="/reset-password" component={ResetPassword} />
         <Route path="/verify-email" component={VerifyEmail} />
         {LEGAL_SLUGS.map((slug) => (

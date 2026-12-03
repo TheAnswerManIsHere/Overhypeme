@@ -1,5 +1,5 @@
 /**
- * @purpose Admin → Reports (launch Phase 9, increment 2): every open report, urgent first with its deadline in clock hours, its target's preview (never for a report about a minor), its history, what is keeping it hidden and whether its material is preserved; and what David can do: uphold, dismiss, lift one restriction, and for a minor report the one audited view and the hand-off to child safety. Nothing here destroys content.
+ * @purpose Admin → Reports (launch Phase 9, increments 2 and 3; a copyright report is a notice David accepts or rejects, the owner's copyright strikes show with "third strike" at three in twelve months, and the Copyright tab holds notices, counter-notices and restorations): every open report, urgent first with its deadline in clock hours, its target's preview (never for a report about a minor), its history, what is keeping it hidden and whether its material is preserved; and what David can do: uphold, dismiss, lift one restriction, and for a minor report the one audited view and the hand-off to child safety. Nothing here destroys content.
  * @subsystem community
  */
 import { useCallback, useEffect, useState } from "react";
@@ -7,7 +7,8 @@ import { Link } from "wouter";
 import { AlertTriangle, Clock, Eye, ShieldCheck } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { ConfirmedAction, ThirdStrike, post, type StrikeStanding } from "@/components/admin/reportControls";
+import { CopyrightNotices } from "@/components/admin/CopyrightNotices";
 
 type Kind = "meme" | "overhype" | "photo" | "fact" | "comment";
 type Category = "spam" | "harassment" | "sexual_violent" | "minor" | "about_me" | "copyright" | "other";
@@ -39,6 +40,8 @@ interface Report {
   addressDismissed: number;
   itemReports: number;
   ownerReports: number;
+  ownerId: string | null;
+  ownerStrikes: StrikeStanding | null;
 }
 
 const CATEGORY: Record<Category, string> = {
@@ -99,33 +102,6 @@ function action(path: string, onDone: () => void, setError: (e: string | null) =
     if (ok) onDone();
     else setError(String(data.error ?? fail));
   };
-}
-
-async function post(path: string, body: unknown = {}): Promise<{ ok: boolean; data: Record<string, unknown> }> {
-  const res = await fetch(path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { ok: res.ok, data };
-}
-
-/** An action that asks for a note and a second press before it runs. */
-function ConfirmedAction(props: { label: string; confirmText: string; variant?: "danger" | "outline" | "primary"; onRun: (note: string) => Promise<void>; testId: string }) {
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  if (!open) return <Button size="sm" variant={props.variant ?? "outline"} onClick={() => setOpen(true)} data-testid={`${props.testId}-open`}>{props.label}</Button>;
-  return (
-    <div className="w-full rounded-sm border border-border p-2 space-y-2">
-      <p className="text-xs text-foreground">{props.confirmText}</p>
-      <Input aria-label="Note (recorded)" placeholder="Note (recorded, optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <div className="flex gap-2">
-        <Button size="sm" variant={props.variant ?? "primary"} disabled={busy} data-testid={`${props.testId}-confirm`}
-          onClick={async () => { setBusy(true); try { await props.onRun(note.trim()); } finally { setBusy(false); setOpen(false); } }}>
-          {busy ? "Working…" : props.label}
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
-      </div>
-    </div>
-  );
 }
 
 function MinorActions({ r, onDone, setError }: { r: Report; onDone: () => void; setError: (e: string | null) => void }) {
@@ -204,6 +180,8 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
         {` · ${r.itemReports} report${r.itemReports === 1 ? "" : "s"} on this item · ${r.ownerReports} on this account's items`}
       </p>
 
+      {r.ownerId && <ThirdStrike ownerId={r.ownerId} standing={r.ownerStrikes} />}
+
       {r.knownCopies.length > 0 && (
         <p className="text-xs">Known copies ({r.knownCopies.length}), hidden with it when you uphold: {r.knownCopies.map((c) => `${KIND[c.kind]} ${c.why === "exact" ? "(same picture)" : "(built on it)"}`).join(", ")}</p>
       )}
@@ -233,6 +211,16 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
         <p className="text-xs text-muted-foreground">Closed {r.closedAt ? age(r.closedAt) : ""}: {r.resolution}{r.resolutionNote ? ` — ${r.resolutionNote}` : ""}</p>
       ) : r.category === "minor" ? (
         <MinorActions r={r} onDone={onDone} setError={setError} />
+      ) : r.category === "copyright" ? (
+        <div className="flex flex-wrap gap-2">
+          {/* A copyright notice (launch Phase 9, increment 3): accepting removes the item, records a strike and mails the poster the counter-notice link. */}
+          <ConfirmedAction label="Accept notice: remove and strike" variant="danger" testId="uphold"
+            confirmText="Accept only a notice with every element the Copyright Policy lists: signature, the work, the material, name, address, telephone and email, and both statements. The item is hidden (nothing is deleted), the poster gets a strike and an email with the counter-notice link, and the complainant is told."
+            onRun={action(`/api/admin/reports/${r.id}/uphold`, onDone, setError, "That failed.")} />
+          <ConfirmedAction label="Reject notice" testId="dismiss"
+            confirmText="The item stays up and nobody gets a strike. The complainant is told it was not removed; say why in the note."
+            onRun={action(`/api/admin/reports/${r.id}/dismiss`, onDone, setError, "That failed.")} />
+        </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           <ConfirmedAction label="Uphold: keep it hidden" variant="danger" testId="uphold"
@@ -249,12 +237,13 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
 }
 
 export default function AdminReports() {
-  const [tab, setTab] = useState<"open" | "closed">("open");
+  const [tab, setTab] = useState<"open" | "closed" | "copyright">("open");
   const [reports, setReports] = useState<Report[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
+    if (tab === "copyright") return;
     fetch(`/api/admin/reports?status=${tab}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { reports: Report[] }) => setReports(d.reports))
@@ -267,20 +256,21 @@ export default function AdminReports() {
     <AdminLayout title="Reports">
       <div className="space-y-4">
         <div className="flex gap-2" role="tablist">
-          {(["open", "closed"] as const).map((t) => (
+          {(["open", "closed", "copyright"] as const).map((t) => (
             <Button key={t} size="sm" variant={tab === t ? "primary" : "outline"} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-              {t === "open" ? "Waiting" : "Closed"}
+              {t === "open" ? "Waiting" : t === "closed" ? "Closed" : "Copyright"}
             </Button>
           ))}
         </div>
-        {failed && (
+        {tab === "copyright" && <CopyrightNotices />}
+        {tab !== "copyright" && failed && (
           <div className="text-sm text-destructive" role="alert">
             The reports could not be loaded. <Button size="sm" variant="outline" onClick={load}>Try again</Button>
           </div>
         )}
-        {!failed && reports === null && <p className="text-sm text-muted-foreground" aria-busy="true">Loading reports…</p>}
-        {reports?.length === 0 && <p className="text-sm text-muted-foreground">{tab === "open" ? "No reports are waiting." : "No closed reports yet."}</p>}
-        {reports?.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}
+        {tab !== "copyright" && !failed && reports === null && <p className="text-sm text-muted-foreground" aria-busy="true">Loading reports…</p>}
+        {tab !== "copyright" && reports?.length === 0 && <p className="text-sm text-muted-foreground">{tab === "open" ? "No reports are waiting." : "No closed reports yet."}</p>}
+        {tab !== "copyright" && reports?.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}
       </div>
     </AdminLayout>
   );

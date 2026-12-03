@@ -73,6 +73,7 @@ function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; c
     details: minor ? null : r.details,
     form: minor ? null : r.form,
     reporter: r.intake === "legal" ? { name: r.reporterName, email: r.reporterEmail } : { memberId: r.reporterUserId },
+    ownerId: str(snap.ownerId),
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     deadlineAt: r.deadlineAt?.toISOString() ?? null,

@@ -1,5 +1,5 @@
 /**
- * @purpose Report something (launch Phase 9, increment 2): one page for every report, reachable from the footer by anyone. A signed-in member can report spam, harassment or hate, sexual or violent content, or something else; anyone, signed in or not, can report something involving a minor, a picture of themselves (or about them) without permission, or copyright, each with the statements the law and our published policy require. The item is named by its link; `?link=` prefills it.
+ * @purpose Report something (launch Phase 9, increments 2 and 3; a copyright notice asks for the postal address and telephone the published policy lists): one page for every report, reachable from the footer by anyone. A signed-in member can report spam, harassment or hate, sexual or violent content, or something else; anyone, signed in or not, can report something involving a minor, a picture of themselves (or about them) without permission, or copyright, each with the statements the law and our published policy require. The item is named by its link; `?link=` prefills it.
  * @subsystem community
  */
 import { useRef, useState, type FormEvent } from "react";
@@ -42,6 +42,8 @@ export default function Report() {
   const [email, setEmail] = useState("");
   const [onBehalfOf, setOnBehalfOf] = useState("");
   const [work, setWork] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
   const [signature, setSignature] = useState("");
   const [goodFaith, setGoodFaith] = useState(false);
   const [accurate, setAccurate] = useState(false);
@@ -71,7 +73,7 @@ export default function Report() {
             kind: target.kind, key: target.key, category, details: details || undefined, captchaToken,
             name: name || undefined, email: email || undefined, goodFaith,
             ...(category === "about_me" ? { intimate, onBehalfOf: onBehalfOf || undefined, signature } : {}),
-            ...(category === "copyright" ? { work, signature, accurate } : {}),
+            ...(category === "copyright" ? { work, signature, accurate, address, phone } : {}),
           }
         : { kind: target.kind, key: target.key, category, details: details || undefined };
       const res = await fetch(legal ? "/api/reports/legal" : "/api/reports", {
@@ -159,6 +161,18 @@ export default function Report() {
                 <span className="text-sm font-medium">If you're reporting for someone else, who (optional)</span>
                 <Input value={onBehalfOf} onChange={(e) => setOnBehalfOf(e.target.value)} />
               </label>
+            )}
+            {category === "copyright" && (
+              <>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium">Your postal address</span>
+                  <Textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} maxLength={500} autoComplete="street-address" />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium">Your telephone number</span>
+                  <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} autoComplete="tel" />
+                </label>
+              </>
             )}
             {category === "copyright" && (
               <label className="block space-y-1">
