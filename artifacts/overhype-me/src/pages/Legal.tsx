@@ -1,5 +1,5 @@
 /**
- * @purpose Renders one legal document (Terms, Privacy, Copyright, Guidelines) from its generated module (source: docs/legal/), with its version, the operator, and the "awaiting counsel's review" line every page carries until a firm signs it off (launch Phase 14, increment 1).
+ * @purpose Renders one legal document (Terms, Privacy, Copyright, Guidelines) from its generated module (source: docs/legal/), with its version and the operator (launch Phase 14, increment 1). No "awaiting counsel's review" line: no law firm reviews the texts before launch, and these are the launch versions (decisions.md, 2026-12-03).
  * @subsystem public-site
  */
 import { useEffect } from "react";
@@ -11,9 +11,6 @@ import * as guidelines from "@/generated/legal/guidelines";
 
 const DOCS = { terms, privacy, copyright, guidelines } as const;
 export type LegalPageSlug = keyof typeof DOCS;
-
-/** True until counsel signs the texts off; then this line goes and every version changes. */
-const AWAITING_COUNSEL = true;
 
 export default function LegalPage({ slug }: { slug: LegalPageSlug }) {
   const doc = DOCS[slug];
@@ -28,16 +25,6 @@ export default function LegalPage({ slug }: { slug: LegalPageSlug }) {
         <p className="mt-3 font-mono text-xs text-muted-foreground" data-testid="legal-version">
           Version {doc.version}
         </p>
-        {AWAITING_COUNSEL && (
-          <p
-            role="note"
-            className="mt-6 border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
-            data-testid="legal-counsel-note"
-          >
-            This document is awaiting review by our lawyers and may change. If it does, we will post the new
-            version here and ask you to accept significant changes.
-          </p>
-        )}
         <div
           className={[
             "mt-8 text-[15px] leading-relaxed text-foreground/90",
