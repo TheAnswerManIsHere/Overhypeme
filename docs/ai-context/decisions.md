@@ -30,6 +30,20 @@
 - **Reference:** Issue #1488; `docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md`.
 - **Revisit if:** counsel advises that hiding is not removal under the TAKE IT DOWN Act, or report-originated child-safety cases become more than rare.
 
+### 2026-12-02 · Launch Phase 12: email and the list (Issue #1439; Q1–Q7)
+- **Decision:** David approved `docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md` (sha256 `c94da37ace774b32346eba654625d504d6bf9c5a9be2642bf6ccf01319e4c9fe`) on 2026-12-02. His answers:
+  - **Q1: 1.** Fact of the Day goes daily at 8am US Eastern, free, to every member who has it switched on, whatever their tier.
+  - **Q2: 1.** Two list choices, Fact of the Day and Product news, both set from the sign-up marketing answer; stopping one leaves the other as it was.
+  - **Q3: 1.** Resend audience sync moves to after launch. Our database is the list; Fact of the Day goes through our own queue, because Resend's broadcasts cannot render a fact in each member's name and pronouns.
+  - **Q4: 1.** A welcome goes to every new member when onboarding completes, as an account message, whatever their marketing answer.
+  - **Q5.** The welcome's wording, approved as drafted.
+  - **Q6: 1.** "8am Eastern" is 08:00 `America/New_York` all year, not a fixed UTC hour.
+  - **Q7: 1.** When every active fact was sent in the last 30 days, the least recently sent goes again (Astra preferred skipping the day; David took 1).
+- **On my recommendation, within those answers:** account mail is never withheld by a list choice or a bounce; no open-tracking pixel; the unsubscribe credential is a stored random token per address, so no new signing secret; list mail is queued behind account mail; a bounce or spam report is kept after the account is deleted, as the bare address and reason.
+- **Why:** consented, unsubscribable and attributable email before the seed; the launch inventory's G5, G11 and G+.
+- **Reference:** Issue #1439; `docs/ai-context/email.md`; PR #1453, PR #1468, PR #1470, PR #1496, PR #1506.
+- **Revisit if:** Product news gets a sender (it then needs its own cadence decision), or volume outgrows one queue (Issue #1469).
+
 ### 2026-12-02 · The unsubscribe page shows the address it acts for, offers one-click "Unsubscribe from all", and its Oops restores what the server had (Issue #1471, Q10: recommended, Q11: 1)
 - **Decision:** David, 2026-12-02, after failing UAT step T3 of PR #1453 (Launch Phase 12, increment 1: email choices and unsubscribe) on friendliness. The standalone `/unsubscribe` page:
   - shows the member's current email address in every confirmed state;

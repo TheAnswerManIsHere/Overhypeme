@@ -693,11 +693,22 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
 
 - **Outcome:** every email is consented, unsubscribable and attributable;
   Fact of the Day reaches everyone who opted in.
-- **Scope:** consent and preference model in our DB; Resend audiences kept
-  in sync; unsubscribe on every list email; welcome email after
-  verification; Fact of the Day free for opted-in users with share and
-  make-it-mine links (G5); share-by-email invite fixed (with Phase 6);
+- **Scope:** consent and preference model in our DB; unsubscribe on every
+  list email; welcome email after onboarding; Fact of the Day free for
+  opted-in users with share and make-it-mine links (G5); share-by-email
+  invite fixed (with Phase 6) and blockable by its recipient;
   bounce/complaint handling; list and consent counts for the dashboard.
+  **Resend audience sync moved to after launch** (Q3: 1, plan
+  `PLAN_PHASE12_EMAIL_AND_LIST.md`): our database is the list, and Fact of
+  the Day goes through our own queue because Resend's broadcasts cannot
+  render a fact in each member's name.
+- **Delivered:** increments 1–5 (PR #1453, PR #1468, PR #1470, PR #1496,
+  PR #1506, and increment 5's). How it works: `docs/ai-context/email.md`.
+- **Publish-day step:** create the production Resend webhook (the live site's
+  `/api/email/resend-webhook`, events `email.bounced` and `email.complained`),
+  put its signing secret in the deployment as `RESEND_WEBHOOK_SECRET_PROD`,
+  and prove it with Resend's `bounced@resend.dev` and `complained@resend.dev`
+  (`email.md`, *Bounces, complaints and blocks*).
 - **Depends on:** Phase 5 (consent capture).
 - **David's batch:** send cadence and the welcome copy.
 - **Exit evidence:** scripted proof of consent → send → unsubscribe; a real
@@ -1033,7 +1044,7 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 - **Phase 9:** trust-gate N; report categories; takedown SLA.
 - **Phase 10:** price; allowance; messaging.
 - **Phase 11:** ~~ceilings~~ (reframed as a ledger, 2026-11-30); what the stop refuses (every new paid AI call, Q1: 1); the tripwire's level ($25 of unpaid spending a day).
-- **Phase 12:** cadence; welcome copy.
+- **Phase 12:** ~~cadence; welcome copy~~ (settled 2026-12-02: daily at 08:00 New York, Q1: 1, Q6: 1; the welcome as drafted, Q5).
 - **Phase 13:** dashboard contents (from a mock-up).
 - **Phase 14:** NCMEC path; retention; counsel's returns (S9 settled: block only GDPR territories and OFAC countries).
 - **Phase 15:** ~~`ADMIN_API_KEY` fate~~ (deleted, 2026-11-21); Mythos lane shape (session vs dispatch); turning every vendor-held key on the rotation checklist.
