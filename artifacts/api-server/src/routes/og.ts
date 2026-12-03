@@ -30,6 +30,8 @@ import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
 import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
+import { accountBehindHandle } from "../lib/handles";
+import { loadCreatorHeader } from "../lib/creators";
 
 const router: IRouter = Router();
 
@@ -356,6 +358,41 @@ router.get("/og/facts/:factId", async (req: Request, res: Response) => {
     imageWidth: image.width,
     imageHeight: image.height,
     imageAlt: factLine || `A fact on ${SITE_NAME}`,
+    canonicalUrl: `${baseUrl}${path}`,
+    redirectTo: path,
+    noRedirect,
+  }));
+});
+
+// The creator card (launch Phase 6, increment 5): a member's name and handle,
+// with what is public on their page. Never cached, like the page's data, so a
+// suspended or departing account's card goes with its page. An old handle in
+// its hold gets the card of the account's current handle.
+router.get("/og/creators/:handle", async (req: Request, res: Response) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  setNoStore(res);
+  const noRedirect = req.query["noredirect"] === "1";
+  const baseUrl = getSiteBaseUrl();
+  const userId = await accountBehindHandle(String(req.params["handle"] ?? ""));
+  const creator = userId ? await loadCreatorHeader(userId) : null;
+  if (!creator) {
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect)));
+    return;
+  }
+  const path = `/@${creator.handle}`;
+  const name = creator.displayName?.trim() || `@${creator.handle}`;
+  const parts = [
+    creator.counts.memes ? `${creator.counts.memes} meme${creator.counts.memes === 1 ? "" : "s"}` : null,
+    creator.counts.overhypes ? `${creator.counts.overhypes} Overhype${creator.counts.overhypes === 1 ? "" : "s"}` : null,
+    creator.counts.facts ? `${creator.counts.facts} fact${creator.counts.facts === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+  res.status(200).send(renderOgShell({
+    title: `${name} (@${creator.handle}) · ${SITE_NAME}`,
+    description: parts.length ? `${parts.join(" · ")} · ${SITE_TAGLINE}` : SITE_TAGLINE,
+    imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
+    imageWidth: 1200,
+    imageHeight: 630,
+    imageAlt: `${name} on ${SITE_NAME}`,
     canonicalUrl: `${baseUrl}${path}`,
     redirectTo: path,
     noRedirect,

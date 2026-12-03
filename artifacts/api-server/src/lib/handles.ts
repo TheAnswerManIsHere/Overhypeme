@@ -260,3 +260,10 @@ export async function resolveHandle(raw: string, now = new Date()): Promise<Hand
   const [owner] = await db.select({ handle: usersTable.handle }).from(usersTable).where(and(eq(usersTable.id, ownerId), pageShown())).limit(1);
   return owner?.handle ? { kind: "redirect", handle: owner.handle } : { kind: "none" };
 }
+
+/** The account a handle names, following an old handle's redirect once; null otherwise. */
+export async function accountBehindHandle(raw: string, now = new Date()): Promise<string | null> {
+  let r = await resolveHandle(raw, now);
+  if (r.kind === "redirect") r = await resolveHandle(r.handle, now);
+  return r.kind === "account" ? r.userId : null;
+}
