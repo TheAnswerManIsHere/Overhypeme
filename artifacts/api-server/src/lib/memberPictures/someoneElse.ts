@@ -111,10 +111,13 @@ export async function someoneElseSwitchState(): Promise<SomeoneElseSwitchState> 
   };
 }
 
-/** Saves the switch. Every admission reads it fresh, so the change applies to the next request on every server. */
-export async function setSomeoneElse(on: boolean, adminId: string | null): Promise<void> {
+/**
+ * Saves the switch and answers with when the store saved it. Every admission
+ * reads it fresh, so the change applies to the next request on every server.
+ */
+export async function setSomeoneElse(on: boolean, adminId: string | null): Promise<{ savedAt: string }> {
   const value = on ? "on" : "off";
-  await db.insert(adminConfigTable).values({
+  const [row] = await db.insert(adminConfigTable).values({
     key: SOMEONE_ELSE_CONFIG_KEY,
     value,
     dataType: "boolean",
@@ -125,5 +128,6 @@ export async function setSomeoneElse(on: boolean, adminId: string | null): Promi
   }).onConflictDoUpdate({
     target: adminConfigTable.key,
     set: { value, updatedAt: sql`now()`, updatedById: adminId },
-  });
+  }).returning({ updatedAt: adminConfigTable.updatedAt });
+  return { savedAt: row!.updatedAt.toISOString() };
 }

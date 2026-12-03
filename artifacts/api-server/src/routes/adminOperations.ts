@@ -220,15 +220,19 @@ router.put("/admin/operations/someone-else", requireAdmin, async (req: Request, 
   if (!(await withinLimit(req, "admin.operations.someone-else", 20))) { res.status(429).json({ error: "Too many requests" }); return; }
   const on = (req.body as { on?: unknown } | undefined)?.on;
   if (typeof on !== "boolean") { res.status(400).json({ error: "on must be true or false" }); return; }
+  let saved: { savedAt: string };
   try {
-    await setSomeoneElse(on, req.user?.id ?? null);
+    saved = await setSomeoneElse(on, req.user?.id ?? null);
   } catch (err) {
     logger.error({ err, on }, "[operations] the Someone Else switch could not be saved");
     res.status(503).json({ error: "The switch could not be saved. Nothing changed; try again." });
     return;
   }
   logger.warn({ on, adminId: req.user?.id ?? null }, `[operations] Someone Else turned ${on ? "on" : "off"}`);
-  res.json({ someoneElse: { status: "ok", state: await someoneElseSwitchState() } });
+  // Answered from the write itself, never a second read: a committed save is
+  // never reported as unsaved because a later read failed (PR #1530, round 1).
+  const state: SomeoneElseSwitchState = { on, savedAt: saved.savedAt, savedBy: req.user?.displayName ?? req.user?.email ?? null };
+  res.json({ someoneElse: { status: "ok", state } });
 });
 
 /**
