@@ -47,8 +47,8 @@ export async function holdBoundaryShared(tx: Executor): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${BOUNDARY_LOCK})`);
 }
 
-/** Held while a claim is placed: waits for every destroyer in flight. */
-async function holdBoundaryExclusive(tx: Executor): Promise<void> {
+/** Held while a claim is placed, or while legal intake reads what it will claim: waits for every destroyer in flight. */
+export async function holdBoundaryExclusive(tx: Executor): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(${BOUNDARY_LOCK})`);
 }
 
@@ -132,24 +132,32 @@ export async function releaseClaims(tx: Executor, reportId: number, by: string |
  * child safety governs (plan, *Involves a minor*).
  */
 export async function childSafetyRefusesPath(objectPath: string, executor: Executor = db): Promise<boolean> {
+  // Governance is derived from the target's own state (an unreleased hold, an
+  // unlifted child-safety restriction), never from a marker copied onto a
+  // handling copy, so a copy made after the decision is refused too.
   const r = await executor.execute<{ n: number }>(sql`
+    WITH targets AS (
+      SELECT pc.target_kind, pc.target_key FROM preservation_claims pc WHERE pc.material->'objectPaths' ? ${objectPath}
+      UNION
+      SELECT h.target_kind, h.target_key FROM handling_copies h WHERE h.object_path = ${objectPath}
+    )
     SELECT (
-      EXISTS (
-        SELECT 1 FROM preservation_claims pc
-        WHERE pc.material->'objectPaths' ? ${objectPath}
-          AND (
-            (pc.kind = 'hold' AND pc.released_at IS NULL)
-            OR EXISTS (
-              SELECT 1 FROM content_restrictions x
-              WHERE x.target_kind = pc.target_kind AND x.target_key = pc.target_key
-                AND x.cause = 'child_safety' AND x.lifted_at IS NULL
-            )
-          )
-      )
+      EXISTS (SELECT 1 FROM handling_copies h WHERE h.object_path = ${objectPath} AND h.child_safety_quarantine_id IS NOT NULL)
       OR EXISTS (
-        SELECT 1 FROM handling_copies h WHERE h.object_path = ${objectPath} AND h.child_safety_quarantine_id IS NOT NULL
+        SELECT 1 FROM targets t WHERE ${childSafetyHoldsTargetSql(sql`t.target_kind`, sql`t.target_key`)}
       )
     )::int AS n
   `);
   return (r.rows[0]?.n ?? 0) > 0;
+}
+
+/**
+ * Whether a report about a minor holds the item, or child safety governs it:
+ * an unreleased hold claim, or an unlifted child-safety restriction.
+ */
+export function childSafetyHoldsTargetSql(kind: SQL, key: SQL): SQL {
+  return sql`(
+    EXISTS (SELECT 1 FROM preservation_claims hc WHERE hc.target_kind = ${kind} AND hc.target_key = ${key} AND hc.kind = 'hold' AND hc.released_at IS NULL)
+    OR EXISTS (SELECT 1 FROM content_restrictions x WHERE x.target_kind = ${kind} AND x.target_key = ${key} AND x.cause = 'child_safety' AND x.lifted_at IS NULL)
+  )`;
 }

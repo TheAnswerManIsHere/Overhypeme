@@ -14,6 +14,7 @@ import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyRefusesPath } from "../lib/reports/preservation";
 import { referenceFor } from "../lib/reports/mail";
+import { originalPaths } from "../lib/reports/targets";
 import {
   ReportActionError,
   assessMinorReport,
@@ -167,7 +168,10 @@ router.get("/admin/reports/:id/image", requireAdmin, async (req, res) => {
   const copies = await db.select({ p: handlingCopiesTable.objectPath }).from(handlingCopiesTable)
     .where(and(eq(handlingCopiesTable.reportId, id), isNull(handlingCopiesTable.destroyedAt)));
   const [claim] = await db.select({ material: preservationClaimsTable.material }).from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, id)).limit(1);
-  const candidates = [...copies.map((c) => c.p).filter((p): p is string => !!p), ...(claim?.material.objectPaths ?? [])];
+  // A member's ordinary report has no claim and no copy: its preview is the
+  // original's files, read through this admin path (Codex, PR #1517 round 1).
+  const originals = claim ? [] : await originalPaths(r.targetKind, r.targetKey);
+  const candidates = [...copies.map((c) => c.p).filter((p): p is string => !!p), ...(claim?.material.objectPaths ?? []), ...originals];
   res.setHeader("Cache-Control", "private, no-store");
   for (const path of candidates) {
     if (await childSafetyRefusesPath(path)) { res.status(404).json({ error: "image_not_found" }); return; }

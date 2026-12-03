@@ -31,7 +31,7 @@ import { logger } from "../logger";
 export const TRUST_THRESHOLD = 3;
 
 export type HoldReason = NonNullable<Comment["holdReason"]>;
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** How many of `authorId`'s comments a person approved, counted no further than the threshold. */
 export async function humanApprovedCount(authorId: string): Promise<number> {
@@ -128,8 +128,11 @@ async function changeComment(
   change: (tx: Tx, cur: Comment) => Promise<boolean | "not_author" | "deleted">,
   /** The change writes restriction rows, so whether it is restricted is read again after it. */
   restrictionChange = false,
+  /** An outer transaction to run in (a report decision commits its restriction with its outcome). */
+  outer?: Tx,
 ): Promise<{ ok: true; cur: Comment } | { ok: false; reason: "not_found" | "not_author" }> {
-  return db.transaction(async (tx) => {
+  const inTx = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => (outer ? fn(outer) : db.transaction(fn));
+  return inTx(async (tx) => {
     const [cur] = await tx.select().from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
     if (!cur) return { ok: false, reason: "not_found" } as const;
     const restrictedBefore = await isRestricted("comment", commentId, tx);
@@ -152,12 +155,13 @@ export async function setCommentRestriction(
   op:
     | { place: Omit<RestrictionInput, "kind" | "key"> }
     | { lift: { reportId: number } | { id: number }; by: { liftedBy: string | null; reason: string } },
+  outer?: Tx,
 ): Promise<LifecycleResult> {
   const r = await changeComment(commentId, async (tx, cur) => {
     if ("place" in op) await placeRestriction(tx, { ...op.place, kind: "comment", key: commentId });
     else await liftRestrictions(tx, op.lift, op.by);
     return cur.status === "approved" && !cur.flagged;
-  }, true);
+  }, true, outer);
   return r.ok ? { ok: true } : r;
 }
 

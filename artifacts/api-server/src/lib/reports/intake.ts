@@ -22,7 +22,7 @@ import {
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { setCommentRestriction } from "../comments/lifecycle";
-import { placeClaim } from "./preservation";
+import { holdBoundaryExclusive, placeClaim } from "./preservation";
 import { placeRestriction } from "./restrictions";
 import { findKnownCopies, resolveTarget } from "./targets";
 import { makeHandlingCopy } from "./handlingCopies";
@@ -76,6 +76,10 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
   if (legal !== isLegalCategory(input.category)) throw new Error("intake and category disagree");
 
   const after = await db.transaction(async (tx) => {
+    // A legal report reads what it will claim under the preservation
+    // boundary, so a purge or account deletion in flight finishes first and
+    // the claim names only material that is there (Codex, PR #1517 round 1).
+    if (legal) await holdBoundaryExclusive(tx);
     const target = await resolveTarget(input.kind, input.key, tx);
     // A member reports only what they can see; anything else is answered as
     // received and recorded nowhere, so a guess learns nothing.

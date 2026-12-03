@@ -16,6 +16,8 @@ import {
   contentRestrictionsTable,
   handlingCopiesTable,
   memesTable,
+  quarantinedMemesTable,
+  usersTable,
   type ContentReport,
   type ReportTargetKind,
 } from "@workspace/db/schema";
@@ -27,29 +29,32 @@ import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { childSafetyGoverns, isRestricted, liftRestrictions, placeRestriction, type RestrictionInput } from "./restrictions";
 import { releaseClaims } from "./preservation";
-import { readStored } from "./handlingCopies";
+import { copyExpiryFor, readStored } from "./handlingCopies";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 
 export class ReportActionError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-const DAY = 86_400_000;
-/** Q13: handling copies go 30 days after an intimate-image or picture-of-me matter closes, 12 months after a copyright one. */
-export function copyExpiryFor(category: ContentReport["category"], closedAt: Date): Date | null {
-  if (category === "about_me") return new Date(closedAt.getTime() + 30 * DAY);
-  if (category === "copyright") return new Date(closedAt.getTime() + 365 * DAY);
-  return null;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Run one decision on one report: under the report row's lock, open, with its
+ * restrictions, claims, closure and audit entry committed together or not at
+ * all (Codex, PR #1517 round 1). A second decision on the same report waits,
+ * then finds it closed and changes nothing.
+ */
+async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) => Promise<T>): Promise<{ report: ContentReport; out: T }> {
+  return db.transaction(async (tx) => {
+    const [report] = await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).for("update");
+    if (!report) throw new ReportActionError(404, "No such report.");
+    if (report.status === "closed") throw new ReportActionError(409, "This report is already closed.");
+    return { report, out: await fn(tx, report) };
+  });
 }
 
-async function load(reportId: number): Promise<ContentReport> {
-  const [r] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).limit(1);
-  if (!r) throw new ReportActionError(404, "No such report.");
-  return r;
-}
-
-async function record(adminId: string, action: AdminAction, report: ContentReport, detail: Record<string, unknown> = {}): Promise<void> {
-  await db.insert(adminActionsTable).values({
+async function record(tx: Tx, adminId: string, action: AdminAction, report: ContentReport, detail: Record<string, unknown> = {}): Promise<void> {
+  await tx.insert(adminActionsTable).values({
     factId: report.targetKind === "fact" ? Number(report.targetKey) : null,
     actorId: adminId,
     action,
@@ -57,28 +62,27 @@ async function record(adminId: string, action: AdminAction, report: ContentRepor
   });
 }
 
-/** Place a restriction; a comment's through its lifecycle, which moves the fact's count. */
-export async function restrict(input: RestrictionInput): Promise<void> {
+/** Place a restriction in `tx`; a comment's through its lifecycle, which moves the fact's count. */
+async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
   if (input.kind === "comment") {
-    const r = await setCommentRestriction(Number(input.key), { place: { cause: input.cause, reportId: input.reportId ?? null, placedBy: input.placedBy ?? null } });
+    const r = await setCommentRestriction(Number(input.key), { place: { cause: input.cause, reportId: input.reportId ?? null, placedBy: input.placedBy ?? null } }, tx);
     if (!r.ok && r.reason !== "not_found") throw new ReportActionError(409, "The comment could not be hidden.");
     return;
   }
-  await placeRestriction(db, input);
+  await placeRestriction(tx, input);
 }
 
-/** Lift the restrictions one report placed (never a child-safety one). */
-async function liftForReport(report: ContentReport, adminId: string, reason: string): Promise<void> {
+/** Lift, in `tx`, the restrictions one report placed (never a child-safety one), its confirmed copies' included. */
+async function liftForReport(tx: Tx, report: ContentReport, adminId: string, reason: string): Promise<void> {
   const by = { liftedBy: adminId, reason };
   if (report.targetKind === "comment") {
-    await setCommentRestriction(Number(report.targetKey), { lift: { reportId: report.id }, by });
+    await setCommentRestriction(Number(report.targetKey), { lift: { reportId: report.id }, by }, tx);
   } else {
-    await liftRestrictions(db, { reportId: report.id }, by);
+    await liftRestrictions(tx, { reportId: report.id }, by);
   }
-  // Its confirmed copies' restrictions, which name the report too.
   for (const c of report.knownCopies) {
     if (c.kind === "comment") continue;
-    await db.update(contentRestrictionsTable).set({ liftedAt: new Date(), liftedBy: adminId, liftReason: reason }).where(and(
+    await tx.update(contentRestrictionsTable).set({ liftedAt: new Date(), liftedBy: adminId, liftReason: reason }).where(and(
       eq(contentRestrictionsTable.targetKind, c.kind), eq(contentRestrictionsTable.targetKey, c.key),
       eq(contentRestrictionsTable.reportId, report.id), isNull(contentRestrictionsTable.liftedAt),
       ne(contentRestrictionsTable.cause, "child_safety"),
@@ -86,23 +90,21 @@ async function liftForReport(report: ContentReport, adminId: string, reason: str
   }
 }
 
-async function close(report: ContentReport, adminId: string, resolution: ContentReport["resolution"], note: string | null, extra: Partial<ContentReport> = {}): Promise<Date> {
+/** Close in `tx`; the report's existing handling copies take the Q13 deadline (a later one takes it at publish). */
+async function close(tx: Tx, report: ContentReport, adminId: string, resolution: ContentReport["resolution"], note: string | null, extra: Partial<ContentReport> = {}): Promise<void> {
   const now = new Date();
-  const updated = await db.update(contentReportsTable)
+  await tx.update(contentReportsTable)
     .set({ status: "closed", closedAt: now, closedBy: adminId, resolution, resolutionNote: note, ...extra })
-    .where(and(eq(contentReportsTable.id, report.id), ne(contentReportsTable.status, "closed")))
-    .returning({ id: contentReportsTable.id });
-  if (updated.length === 0) throw new ReportActionError(409, "This report is already closed.");
+    .where(eq(contentReportsTable.id, report.id));
   const expiry = copyExpiryFor(report.category, now);
   if (expiry) {
-    await db.update(handlingCopiesTable).set({ expiresAt: expiry })
+    await tx.update(handlingCopiesTable).set({ expiresAt: expiry })
       .where(and(eq(handlingCopiesTable.reportId, report.id), isNull(handlingCopiesTable.childSafetyQuarantineId)));
   }
-  return now;
 }
 
-function requireOpen(report: ContentReport): void {
-  if (report.status === "closed") throw new ReportActionError(409, "This report is already closed.");
+function notMinor(report: ContentReport): void {
+  if (report.category === "minor") throw new ReportActionError(409, "A report about a minor is decided by \"Confirm\" or \"Not a child-safety matter\".");
 }
 
 /**
@@ -110,46 +112,47 @@ function requireOpen(report: ContentReport): void {
  * known copies are hidden with it. Not for an involves-a-minor report.
  */
 export async function upholdReport(reportId: number, adminId: string, note: string | null): Promise<void> {
-  const report = await load(reportId);
-  requireOpen(report);
-  if (report.category === "minor") throw new ReportActionError(409, "A report about a minor is decided by \"Confirm\" or \"Not a child-safety matter\".");
-  const existed = report.targetSnapshot.existed !== false;
-  if (existed) await restrict({ kind: report.targetKind, key: report.targetKey, cause: "report", reportId, placedBy: adminId });
-  if (report.category === "about_me" && report.intimate) {
-    for (const c of report.knownCopies) {
-      await restrict({ kind: c.kind, key: c.key, cause: "known_copy", reportId, placedBy: adminId });
+  const { report } = await decide(reportId, async (tx, report) => {
+    notMinor(report);
+    if (report.targetSnapshot.existed !== false) {
+      await restrictIn(tx, { kind: report.targetKind, key: report.targetKey, cause: "report", reportId, placedBy: adminId });
     }
-  }
-  await close(report, adminId, "upheld", note);
-  await record(adminId, "report_upheld", report, { note, copies: report.knownCopies.length });
-  if (existed) await notifyOwner(report, "removed");
+    if (report.category === "about_me" && report.intimate) {
+      for (const c of report.knownCopies) await restrictIn(tx, { kind: c.kind, key: c.key, cause: "known_copy", reportId, placedBy: adminId });
+    }
+    await close(tx, report, adminId, "upheld", note);
+    await record(tx, adminId, "report_upheld", report, { note, copies: report.knownCopies.length });
+  });
+  if (report.targetSnapshot.existed !== false) await notifyOwner(report, "removed");
   await notifyReporter(report, true);
 }
 
 /** Dismiss: this report's restrictions lift; anything else keeping the item hidden stays. */
 export async function dismissReport(reportId: number, adminId: string, note: string | null): Promise<void> {
-  const report = await load(reportId);
-  requireOpen(report);
-  if (report.category === "minor") throw new ReportActionError(409, "A report about a minor is decided by \"Confirm\" or \"Not a child-safety matter\".");
-  await liftForReport(report, adminId, note ?? "report dismissed");
-  await releaseClaims(db, report.id, adminId);
-  await close(report, adminId, "dismissed", note);
-  await record(adminId, "report_dismissed", report, { note });
+  const { report } = await decide(reportId, async (tx, report) => {
+    notMinor(report);
+    await liftForReport(tx, report, adminId, note ?? "report dismissed");
+    await releaseClaims(tx, report.id, adminId);
+    await close(tx, report, adminId, "dismissed", note);
+    await record(tx, adminId, "report_dismissed", report, { note });
+  });
   if (report.ownerNotifiedAt && !(await isRestricted(report.targetKind, report.targetKey))) await notifyOwner(report, "restored");
   await notifyReporter(report, false);
 }
 
 /** Lift one restriction. A child-safety restriction is never lifted here. */
 export async function liftOneRestriction(restrictionId: number, adminId: string, reason: string): Promise<void> {
-  const [x] = await db.select().from(contentRestrictionsTable).where(eq(contentRestrictionsTable.id, restrictionId)).limit(1);
-  if (!x || x.liftedAt) throw new ReportActionError(404, "No such restriction in force.");
-  if (x.cause === "child_safety") throw new ReportActionError(409, "Child safety governs this item; it is released only through the Safety screen.");
-  const by = { liftedBy: adminId, reason };
-  if (x.targetKind === "comment") await setCommentRestriction(Number(x.targetKey), { lift: { id: restrictionId }, by });
-  else await liftRestrictions(db, { id: restrictionId }, by);
-  await db.insert(adminActionsTable).values({
-    factId: x.targetKind === "fact" ? Number(x.targetKey) : null, actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
-    detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
+  await db.transaction(async (tx) => {
+    const [x] = await tx.select().from(contentRestrictionsTable).where(eq(contentRestrictionsTable.id, restrictionId)).for("update");
+    if (!x || x.liftedAt) throw new ReportActionError(404, "No such restriction in force.");
+    if (x.cause === "child_safety") throw new ReportActionError(409, "Child safety governs this item; it is released only through the Safety screen.");
+    const by = { liftedBy: adminId, reason };
+    if (x.targetKind === "comment") await setCommentRestriction(Number(x.targetKey), { lift: { id: restrictionId }, by }, tx);
+    else await liftRestrictions(tx, { id: restrictionId }, by);
+    await tx.insert(adminActionsTable).values({
+      factId: x.targetKind === "fact" ? Number(x.targetKey) : null, actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
+      detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
+    });
   });
 }
 
@@ -180,15 +183,19 @@ async function materialOf(report: ContentReport): Promise<{ text?: string; paths
  * has accepted the item.
  */
 export async function assessMinorReport(reportId: number, adminId: string): Promise<AssessedMaterial> {
-  const report = await load(reportId);
+  const [report] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).limit(1);
+  if (!report) throw new ReportActionError(404, "No such report.");
   if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor has a view to assess.");
-  requireOpen(report);
+  if (report.status === "closed") throw new ReportActionError(409, "This report is already closed.");
   if (await childSafetyGoverns(report.targetKind, report.targetKey)) throw new ReportActionError(409, "Child safety governs this item.");
-  const won = await db.update(contentReportsTable).set({ assessedAt: new Date(), assessedBy: adminId })
-    .where(and(eq(contentReportsTable.id, reportId), isNull(contentReportsTable.assessedAt)))
-    .returning({ id: contentReportsTable.id });
-  if (won.length === 0) throw new ReportActionError(409, "This report has already been viewed once.");
-  await record(adminId, "report_assess_view", report);
+  // The view and its audit entry commit together, once.
+  await db.transaction(async (tx) => {
+    const won = await tx.update(contentReportsTable).set({ assessedAt: new Date(), assessedBy: adminId })
+      .where(and(eq(contentReportsTable.id, reportId), isNull(contentReportsTable.assessedAt), ne(contentReportsTable.status, "closed")))
+      .returning({ id: contentReportsTable.id });
+    if (won.length === 0) throw new ReportActionError(409, "This report has already been viewed once.");
+    await record(tx, adminId, "report_assess_view", report);
+  });
   const m = await materialOf(report);
   if (m.text != null) return { kind: "text", text: m.text };
   const stored = await firstReadable(m.paths);
@@ -196,12 +203,25 @@ export async function assessMinorReport(reportId: number, adminId: string): Prom
   return { kind: "image", contentType: stored.contentType, dataUrl: `data:${stored.contentType};base64,${stored.bytes.toString("base64")}` };
 }
 
-/** An earlier accepted hand-off for the same item, which a repeated confirm links to. */
+/**
+ * The child-safety case already made for this item, which a repeated confirm
+ * links to: read from the case records themselves, so a hand-off whose report
+ * update did not commit is still found and never made twice.
+ */
 async function existingCase(kind: ReportTargetKind, key: string): Promise<number | null> {
-  const [r] = await db.select({ q: contentReportsTable.quarantineId }).from(contentReportsTable).where(and(
-    eq(contentReportsTable.targetKind, kind), eq(contentReportsTable.targetKey, key), isNotNull(contentReportsTable.quarantineId),
-  )).limit(1);
-  return r?.q ?? null;
+  const [q] = await db.select({ id: quarantinedMemesTable.id }).from(quarantinedMemesTable).where(and(
+    eq(quarantinedMemesTable.source, "human_report"),
+    sql`${quarantinedMemesTable.requestMetadata}->>'targetKind' = ${kind}`,
+    sql`${quarantinedMemesTable.requestMetadata}->>'targetKey' = ${key}`,
+  )).orderBy(quarantinedMemesTable.id).limit(1);
+  return q?.id ?? null;
+}
+
+/** The owner as a live account, or null: a preserved id may name an account since deleted. */
+async function liveOwner(ownerId: string | null): Promise<string | null> {
+  if (!ownerId) return null;
+  const [u] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, ownerId)).limit(1);
+  return u?.id ?? null;
 }
 
 /**
@@ -210,65 +230,73 @@ async function existingCase(kind: ReportTargetKind, key: string): Promise<number
  * by hand; a fact's or comment's text is hidden and the report records that
  * David files by hand. A failed hand-off leaves the report restricted,
  * claimed and "awaiting hand-off", and the upkeep job re-alerts.
+ *
+ * The case is made outside the decision's transaction (storage cannot roll
+ * back), under the report's lock, and found again by `existingCase` on a
+ * retry, so it is made once whatever fails after it.
  */
 export async function confirmChildSafety(reportId: number, adminId: string, note: string | null): Promise<{ quarantineId: number | null; linked: boolean }> {
-  const report = await load(reportId);
-  if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor is handed to child safety.");
-  requireOpen(report);
-  const textual = report.targetKind === "fact" || report.targetKind === "comment";
-
-  let quarantineId: number | null = null;
-  let linked = false;
-  if (!textual) {
-    quarantineId = await existingCase(report.targetKind, report.targetKey);
-    linked = quarantineId !== null;
-    if (!linked) {
-      try {
-        const m = await materialOf(report);
-        const stored = await firstReadable(m.paths);
-        if (!stored) throw new Error("the reported picture's files could not be read");
-        const memeId = report.targetKind === "meme" ? Number(report.targetKey) : null;
-        const [meme] = memeId ? await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, memeId)).limit(1) : [];
-        const q = await quarantineImage({
-          source: "human_report",
-          bytes: stored.bytes,
-          mimeType: stored.contentType,
-          userId: m.ownerId,
-          memeId: meme?.id ?? null,
-          evidence: { source: "human_report", classification: "human_confirmed" },
-          reportToNcmec: true,
-          ncmecMetadata: { contentReportId: report.id, targetKind: report.targetKind, targetKey: report.targetKey },
-          manualHandling: { actor: { userId: adminId, label: `admin:${adminId}` }, reason: `Confirmed from report ${referenceFor(report.id)}; filed by hand (Q12: 1).` },
-        });
-        quarantineId = q.quarantineId;
-      } catch (err) {
-        logger.error({ err, reportId }, "[reports] child-safety hand-off failed; the report waits");
-        await db.update(contentReportsTable).set({ status: "awaiting_handoff" }).where(eq(contentReportsTable.id, reportId));
-        reportOperationalAlert("report_attention", { reportId, step: "child_safety_handoff" });
-        throw new ReportActionError(502, "The hand-off to child safety did not complete. The item stays hidden; try again.");
+  const textual = (r: ContentReport) => r.targetKind === "fact" || r.targetKind === "comment";
+  let failed = false;
+  try {
+    const { report, out } = await decide(reportId, async (tx, report) => {
+      if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor is handed to child safety.");
+      let quarantineId: number | null = null;
+      let linked = false;
+      if (!textual(report)) {
+        quarantineId = await existingCase(report.targetKind, report.targetKey);
+        linked = quarantineId !== null;
+        if (!linked) {
+          const m = await materialOf(report);
+          const stored = await firstReadable(m.paths);
+          if (!stored) { failed = true; throw new Error("the reported picture's files could not be read"); }
+          const owner = await liveOwner(m.ownerId);
+          const memeId = report.targetKind === "meme" ? Number(report.targetKey) : null;
+          const [meme] = memeId ? await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, memeId)).limit(1) : [];
+          const q = await quarantineImage({
+            source: "human_report",
+            bytes: stored.bytes,
+            mimeType: stored.contentType,
+            userId: owner,
+            memeId: meme?.id ?? null,
+            evidence: { source: "human_report", classification: "human_confirmed" },
+            reportToNcmec: true,
+            // The former owner is kept here when their account is gone; the
+            // case's live account link is then empty.
+            ncmecMetadata: { contentReportId: report.id, targetKind: report.targetKind, targetKey: report.targetKey, formerOwnerId: owner ? null : m.ownerId },
+            manualHandling: { actor: { userId: adminId, label: `admin:${adminId}` }, reason: `Confirmed from report ${referenceFor(report.id)}; filed by hand (Q12: 1).` },
+          }).catch((err) => { failed = true; throw err; });
+          quarantineId = q.quarantineId;
+        }
       }
-    }
+      await restrictIn(tx, { kind: report.targetKind, key: report.targetKey, cause: "child_safety", reportId, placedBy: adminId });
+      if (quarantineId !== null) {
+        await tx.update(handlingCopiesTable).set({ childSafetyQuarantineId: quarantineId, expiresAt: null })
+          .where(and(eq(handlingCopiesTable.targetKind, report.targetKind), eq(handlingCopiesTable.targetKey, report.targetKey)));
+      }
+      await close(tx, report, adminId, "child_safety", note ?? (textual(report) ? "Text removed; David files by hand." : null), { quarantineId });
+      await record(tx, adminId, "report_child_safety", report, { quarantineId, linked, textual: textual(report) });
+      return { quarantineId, linked };
+    });
+    await notifyReporter(report, true);
+    return out;
+  } catch (err) {
+    if (err instanceof ReportActionError || !failed) throw err;
+    logger.error({ err, reportId }, "[reports] child-safety hand-off failed; the report waits");
+    await db.update(contentReportsTable).set({ status: "awaiting_handoff" }).where(and(eq(contentReportsTable.id, reportId), ne(contentReportsTable.status, "closed")));
+    reportOperationalAlert("report_attention", { reportId, step: "child_safety_handoff" });
+    throw new ReportActionError(502, "The hand-off to child safety did not complete. The item stays hidden; try again.");
   }
-
-  await restrict({ kind: report.targetKind, key: report.targetKey, cause: "child_safety", reportId, placedBy: adminId });
-  if (quarantineId !== null) {
-    await db.update(handlingCopiesTable).set({ childSafetyQuarantineId: quarantineId, expiresAt: null })
-      .where(and(eq(handlingCopiesTable.targetKind, report.targetKind), eq(handlingCopiesTable.targetKey, report.targetKey)));
-  }
-  await close(report, adminId, "child_safety", note ?? (textual ? "Text removed; David files by hand." : null), { quarantineId });
-  await record(adminId, "report_child_safety", report, { quarantineId, linked, textual });
-  await notifyReporter(report, true);
-  return { quarantineId, linked };
 }
 
 /** "Not a child-safety matter": the hold is released and the report's restriction lifts. */
 export async function notChildSafety(reportId: number, adminId: string, note: string | null): Promise<void> {
-  const report = await load(reportId);
-  if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor is decided this way.");
-  requireOpen(report);
-  await liftForReport(report, adminId, note ?? "not a child-safety matter");
-  await releaseClaims(db, report.id, adminId);
-  await close(report, adminId, "not_child_safety", note);
-  await record(adminId, "report_not_child_safety", report, { note });
+  const { report } = await decide(reportId, async (tx, report) => {
+    if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor is decided this way.");
+    await liftForReport(tx, report, adminId, note ?? "not a child-safety matter");
+    await releaseClaims(tx, report.id, adminId);
+    await close(tx, report, adminId, "not_child_safety", note);
+    await record(tx, adminId, "report_not_child_safety", report, { note });
+  });
   await notifyReporter(report, false);
 }

@@ -11,8 +11,9 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { handlingCopiesTable, memesTable, preservationClaimsTable, type PreservationClaim } from "@workspace/db/schema";
-import { ObjectStorageService } from "../objectStorage";
+import { contentReportsTable, handlingCopiesTable, memesTable, preservationClaimsTable, type ContentReport, type PreservationClaim } from "@workspace/db/schema";
+import { ObjectNotFoundError, ObjectStorageService } from "../objectStorage";
+import { childSafetyHoldsTargetSql } from "./preservation";
 import { renderStoredMeme } from "../memeBake";
 import { logger } from "../logger";
 
@@ -27,14 +28,32 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 
 /** A stored file's bytes and type, or null when it cannot be read. */
 export async function readStored(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+  const r = await readStoredOrMissing(storage, path);
+  return r === "missing" ? null : r;
+}
+
+/**
+ * A stored file's bytes and type; `"missing"` when storage says it does not
+ * exist (destroyed), or null for any other failure (which may pass).
+ */
+async function readStoredOrMissing(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   try {
     const file = await storage.getObjectEntityFile(path);
     const res = await storage.downloadObject(file, 0);
+    if (res.status === 404) return "missing";
     if (!res.ok) return null;
     return { bytes: Buffer.from(await res.arrayBuffer()), contentType: (res.headers.get("content-type") ?? "image/png").split(";")[0]!.trim() };
-  } catch {
-    return null;
+  } catch (err) {
+    return err instanceof ObjectNotFoundError ? "missing" : null;
   }
+}
+
+const DAY = 86_400_000;
+/** Q13: handling copies go 30 days after an intimate-image or picture-of-me matter closes, 12 months after a copyright one. */
+export function copyExpiryFor(category: ContentReport["category"], closedAt: Date): Date | null {
+  if (category === "about_me") return new Date(closedAt.getTime() + 30 * DAY);
+  if (category === "copyright") return new Date(closedAt.getTime() + 365 * DAY);
+  return null;
 }
 
 /**
@@ -50,12 +69,14 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
   if (claim.satisfiedAt) return "already";
 
   const copies: Array<{ objectPath?: string; contentType?: string; textContent?: string }> = [];
+  let missing = 0;
   try {
     if (claim.material.text != null) {
       copies.push({ textContent: claim.material.text });
     } else {
       for (const path of claim.material.objectPaths ?? []) {
-        const stored = await readStored(storage, path);
+        const stored = await readStoredOrMissing(storage, path);
+        if (stored === "missing") { missing++; continue; }
         if (!stored) continue;
         const objectPath = await storage.uploadRestrictedObjectBuffer({
           subPath: handlingSubPath(EXT[stored.contentType] ?? "bin"), buffer: stored.bytes, contentType: stored.contentType,
@@ -77,21 +98,40 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
   }
 
   if (copies.length === 0) {
-    await db.update(preservationClaimsTable).set({ lastError: "nothing could be copied yet" }).where(eq(preservationClaimsTable.id, claimId));
-    return "pending";
+    const paths = claim.material.objectPaths ?? [];
+    // Every file the claim names is verifiably gone (destroyed before the
+    // claim could protect it): recorded as unavailable, not retried forever.
+    // A meme with a recipe is not gone while its row is there.
+    const gone = paths.length > 0 && missing === paths.length && !(claim.targetKind === "meme" && (await memeHasRecipe(claim.targetKey)));
+    await db.update(preservationClaimsTable)
+      .set(gone ? { unavailableAt: new Date(), lastError: "its files were already gone" } : { lastError: "nothing could be copied yet" })
+      .where(eq(preservationClaimsTable.id, claimId));
+    return gone ? "not_needed" : "pending";
   }
   return db.transaction(async (tx) => {
-    const [still] = await tx.select({ satisfiedAt: preservationClaimsTable.satisfiedAt }).from(preservationClaimsTable)
-      .where(eq(preservationClaimsTable.id, claimId)).for("update");
+    // The report first, under the lock a decision takes, so a copy published
+    // during or after closure gets the closure's deadline (Q13).
+    const [report] = claim.reportId === null ? [] : await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, claim.reportId)).for("update");
+    const [still] = await tx.select({ satisfiedAt: preservationClaimsTable.satisfiedAt, releasedAt: preservationClaimsTable.releasedAt })
+      .from(preservationClaimsTable).where(eq(preservationClaimsTable.id, claimId)).for("update");
     if (!still || still.satisfiedAt) return "already" as const;
+    // Released while the files were being copied (a dismissal): nothing to keep.
+    if (still.releasedAt) return "not_needed" as const;
+    const expiresAt = report?.closedAt ? copyExpiryFor(report.category, report.closedAt) : null;
     await tx.insert(handlingCopiesTable).values(copies.map((c) => ({
       claimId, reportId: claim.reportId, targetKind: claim.targetKind, targetKey: claim.targetKey,
       objectPath: c.objectPath ?? null, contentType: c.contentType ?? null, textContent: c.textContent ?? null,
       ownerSnapshot: { ownerId: claim.material.ownerId ?? null },
+      expiresAt,
     })));
     await tx.update(preservationClaimsTable).set({ satisfiedAt: new Date(), lastError: null }).where(eq(preservationClaimsTable.id, claimId));
     return "made" as const;
   });
+}
+
+async function memeHasRecipe(key: string): Promise<boolean> {
+  const [m] = await db.select({ s: memesTable.imageSource }).from(memesTable).where(eq(memesTable.id, Number(key))).limit(1);
+  return !!m?.s;
 }
 
 /** Every copy claim still waiting for its copy: the reports job retries them. */
@@ -115,6 +155,7 @@ export async function expireHandlingCopies(now = new Date(), storage = new Objec
     SELECT h.id, h.object_path FROM handling_copies h
     WHERE h.destroyed_at IS NULL AND h.expires_at IS NOT NULL AND h.expires_at <= ${now}
       AND h.child_safety_quarantine_id IS NULL
+      AND NOT ${childSafetyHoldsTargetSql(sql`h.target_kind`, sql`h.target_key`)}
       AND NOT EXISTS (
         SELECT 1 FROM content_reports r
         WHERE r.target_kind = h.target_kind AND r.target_key = h.target_key AND r.status <> 'closed'

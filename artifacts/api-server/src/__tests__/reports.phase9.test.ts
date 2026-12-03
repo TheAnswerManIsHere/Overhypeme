@@ -300,12 +300,20 @@ describe("preservation", () => {
     await destroyFiles(storage, [m.filePath]);
     assert.equal(await storage.getObjectEntityFile(m.filePath).then(() => true, () => false), false, "the original may go once copied");
 
-    // A claim whose material cannot be read stays in force.
-    const gone = await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: "999999999", kind: "copy", material: { objectPaths: ["/objects/memes/nothing-here.jpg"] } }).returning();
-    assert.equal(await makeHandlingCopy(gone[0]!.id, storage), "pending");
-    const [still] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, gone[0]!.id));
+    // A claim whose material cannot be read right now (storage failing) stays in force.
+    const failing = await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: "999999999", kind: "copy", material: { objectPaths: [m.filePath] } }).returning();
+    const broken = { getObjectEntityFile: async () => { throw new Error("storage timed out"); } } as unknown as ObjectStorageService;
+    assert.equal(await makeHandlingCopy(failing[0]!.id, broken), "pending");
+    const [still] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, failing[0]!.id));
     assert.equal(still!.satisfiedAt, null);
+    assert.equal(still!.unavailableAt, null);
     assert.ok(still!.lastError);
+
+    // One whose files are verifiably gone is recorded as unavailable, not retried forever.
+    const gone = await db.insert(preservationClaimsTable).values({ targetKind: "photo", targetKey: "/objects/uploads/never-was.jpg", kind: "copy", material: { objectPaths: ["/objects/uploads/never-was.jpg"] } }).returning();
+    assert.equal(await makeHandlingCopy(gone[0]!.id, storage), "not_needed");
+    const [recorded] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, gone[0]!.id));
+    assert.ok(recorded!.unavailableAt);
   });
 
   it("material that never existed is recorded as unavailable, not as a claim that blocks", async () => {
@@ -383,6 +391,100 @@ describe("the child-safety hand-off", () => {
     const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
     assert.equal(after!.status, "awaiting_handoff");
     assert.equal(await isRestricted("meme", m.id), true);
+  });
+});
+
+describe("round 1 corrections (Codex, PR #1517)", () => {
+  it("two decisions on one report: one wins whole, the other changes nothing", async () => {
+    const owner = await user();
+    const reporter = await user();
+    const m = await meme(owner);
+    await resetLimits();
+    const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
+    await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "harassment" });
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const results = await Promise.allSettled([upholdReport(r!.id, admin, "a"), dismissReport(r!.id, admin, "b")]);
+    assert.equal(results.filter((x) => x.status === "fulfilled").length, 1, "exactly one decision lands");
+    const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
+    assert.equal(await isRestricted("meme", m.id), after!.resolution === "upheld", "the item's state matches the recorded outcome");
+    const audits = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM admin_actions WHERE detail->>'reportId' = ${String(r!.id)}`);
+    assert.equal(audits.rows[0]!.n, 1, "one audit entry, for the decision that landed");
+  });
+
+  it("a handling copy made after child safety accepted the item is refused and never expires", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await confirmChildSafety(r!.id, admin, null);
+    // A later report's copy, published after the decision, with no marker.
+    const [claim] = await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: String(m.id), kind: "copy", material: {} }).returning();
+    const latePath = `/objects/restricted/handling/${RUN}-late.jpg`;
+    await db.insert(handlingCopiesTable).values({ claimId: claim!.id, targetKind: "meme", targetKey: String(m.id), objectPath: latePath, expiresAt: new Date(Date.now() - 1000) });
+    assert.equal(await childSafetyRefusesPath(latePath), true);
+    const { expireHandlingCopies } = await import("../lib/reports/handlingCopies.js");
+    await expireHandlingCopies(new Date());
+    const [copy] = await db.select().from(handlingCopiesTable).where(eq(handlingCopiesTable.objectPath, latePath));
+    assert.equal(copy!.destroyedAt, null, "child safety governs it: never expired");
+  });
+
+  it("a copy that lands after the report closed takes the closure's Q13 deadline", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    const broken = { getObjectEntityFile: async () => { throw new Error("storage timed out"); } } as unknown as ObjectStorageService;
+    const { makeHandlingCopy: make } = await import("../lib/reports/handlingCopies.js");
+    // Intake's copy fails (storage down), so the claim waits.
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: false, form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await db.update(preservationClaimsTable).set({ satisfiedAt: null }).where(eq(preservationClaimsTable.reportId, r!.id));
+    await db.delete(handlingCopiesTable).where(eq(handlingCopiesTable.reportId, r!.id));
+    const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
+    assert.equal(await make(claim!.id, broken), "pending");
+    await upholdReport(r!.id, admin, null);
+    assert.equal(await make(claim!.id, storage), "made");
+    const [closed] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
+    const [copy] = await db.select().from(handlingCopiesTable).where(eq(handlingCopiesTable.reportId, r!.id));
+    assert.equal(copy!.expiresAt?.getTime(), closed!.closedAt!.getTime() + 30 * 86_400_000);
+  });
+
+  it("the hand-off works after the uploader's account is gone, keeping who they were in the case", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await db.update(memesTable).set({ createdById: null }).where(eq(memesTable.id, m.id));
+    await db.delete(usersTable).where(eq(usersTable.id, owner));
+    const { quarantineId } = await confirmChildSafety(r!.id, admin, null);
+    const [q] = await db.select().from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, quarantineId!));
+    assert.equal(q!.userId, null);
+    assert.equal((q!.requestMetadata as Record<string, unknown>).formerOwnerId, owner);
+  });
+
+  it("the legal intake's network limit groups IPv4 by /24 (mapped included) and IPv6 by /56", async () => {
+    const { networkOf } = await import("../routes/reports.js");
+    assert.equal(networkOf("192.0.2.1"), networkOf("192.0.2.200"));
+    assert.equal(networkOf("::ffff:192.0.2.9"), networkOf("192.0.2.1"));
+    assert.notEqual(networkOf("192.0.3.1"), networkOf("192.0.2.1"));
+    assert.equal(networkOf("2001:db8::1"), networkOf("2001:db8::ffff"));
+  });
+
+  it("an ordinary report's picture previews from the original; a minor report's never does", async () => {
+    const owner = await user();
+    const reporter = await user();
+    const m = await meme(owner);
+    await resetLimits();
+    const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
+    await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "sexual_violent" });
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const rows = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const adminReportsRouter = (await import("../routes/adminReports.js")).default;
+    const adminApp = buildTestApp({ kind: "authenticated", userId: admin }, express.Router().use(adminReportsRouter));
+    const ordinary = rows.find((x) => x.category === "sexual_violent")!;
+    const minor = rows.find((x) => x.category === "minor")!;
+    assert.equal((await request(adminApp).get(`/api/admin/reports/${ordinary.id}/image`)).status, 404, "held: the minor report's hold covers the same files");
+    await notChildSafety(minor.id, admin, "an adult");
+    assert.equal((await request(adminApp).get(`/api/admin/reports/${ordinary.id}/image`)).status, 200, "previewed from the original");
+    assert.equal((await request(adminApp).get(`/api/admin/reports/${minor.id}/image`)).status, 404);
   });
 });
 

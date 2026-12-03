@@ -205,3 +205,19 @@ export async function findKnownCopies(target: ResolvedTarget, executor: Executor
   }
   return [...out.values()];
 }
+
+/** The stored files of an item by its canonical key (a report's `target_key`), whatever its state; empty when it has none. */
+export async function originalPaths(kind: ReportTargetKind, key: string, executor: Executor = db): Promise<string[]> {
+  if (kind === "photo") return [key];
+  const id = positiveInt(key);
+  if (id === null) return [];
+  if (kind === "meme") {
+    const [m] = await executor.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(eq(memesTable.id, id)).limit(1);
+    return m ? memeObjectPaths(m.slug) : [];
+  }
+  if (kind === "overhype") {
+    const [o] = await executor.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)).limit(1);
+    return o ? aiImageObjectPaths(o) : [];
+  }
+  return [];
+}
