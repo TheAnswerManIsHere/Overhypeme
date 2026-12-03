@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
-import { parseReportLink, type ReportTarget } from "@/lib/reportLink";
+import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/reportLink";
 import { loginHrefHere } from "@/lib/safe-return-to";
 
 type Category = "spam" | "harassment" | "sexual_violent" | "other" | "minor" | "about_me" | "copyright";
@@ -60,6 +60,9 @@ export default function Report() {
     setError(null);
     if (!target) { setError("Paste the link to the meme, Overhype, fact or photo."); return; }
     if (!category) { setError("Choose what is wrong with it."); return; }
+    // Text kept from another category can be longer than this one takes (Codex, PR #1517 round 8).
+    const limit = reportDetailsLimit(category);
+    if (details.trim().length > limit) { setError(`Shorten what you wrote to ${limit.toLocaleString("en-US")} characters or fewer.`); return; }
     if (legal && !captchaToken) { setError("Complete the challenge first."); return; }
     setBusy(true);
     try {
@@ -138,7 +141,7 @@ export default function Report() {
 
         <label className="block space-y-1">
           <span className="text-sm font-medium">Anything we should know {category === "copyright" ? "(where the original is)" : "(optional)"}</span>
-          <Textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={category === "copyright" ? 4000 : 2000} rows={4} />
+          <Textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={reportDetailsLimit(category)} rows={4} />
         </label>
 
         {legal && (

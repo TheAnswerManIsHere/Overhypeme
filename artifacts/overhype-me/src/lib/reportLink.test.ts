@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReportLink } from "./reportLink";
+import { parseReportLink, reportDetailsLimit } from "./reportLink";
 
 describe("parseReportLink (launch Phase 9, increment 2)", () => {
   it("names a meme, an Overhype, a fact, a comment and a stored photo", () => {
@@ -18,5 +18,14 @@ describe("parseReportLink (launch Phase 9, increment 2)", () => {
     // A malformed escape reads as no link, never a crash (Codex, PR #1517 round 2).
     expect(parseReportLink("https://overhype.me/api/storage/objects/uploads/%E0%A4%A")).toBeNull();
     expect(parseReportLink("https://overhype.me/api/storage/objects/uploads/%ZZ")).toBeNull();
+  });
+});
+
+describe("reportDetailsLimit", () => {
+  it("matches the server's limit for each category (Codex, PR #1517 round 8)", () => {
+    expect(reportDetailsLimit("copyright")).toBe(4000);
+    expect(reportDetailsLimit("about_me")).toBe(2000);
+    expect(reportDetailsLimit("minor")).toBe(2000);
+    for (const c of ["spam", "harassment", "sexual_violent", "other", null]) expect(reportDetailsLimit(c)).toBe(1000);
   });
 });

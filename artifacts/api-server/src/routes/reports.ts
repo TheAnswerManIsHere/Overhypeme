@@ -91,7 +91,14 @@ function rateLimited(res: Response): void {
 router.post("/reports", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Sign in to report this." }); return; }
   const parsed = MemberReport.safeParse(req.body ?? {});
-  if (!parsed.success) { res.status(400).json({ error: "Choose what is wrong with it." }); return; }
+  if (!parsed.success) {
+    // An over-long description says so, not that the category is missing (Codex, PR #1517 round 8).
+    const tooLong = parsed.error.issues.some((i) => i.path[0] === "details" && i.code === "too_big");
+    res.status(400).json(tooLong
+      ? { error: "Shorten what you wrote to 1,000 characters or fewer.", field: "details" }
+      : { error: "Choose what is wrong with it." });
+    return;
+  }
 
   const limit = await checkSharedRateLimit({ endpoint: "reports.member", userId: req.user.id }, REPORT_LIMITS.member);
   if (!limit.allowed) { rateLimited(res); return; }

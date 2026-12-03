@@ -716,3 +716,18 @@ describe("round 7 corrections (Codex, PR #1517)", () => {
     assert.equal(r!.form.work, "w");
   });
 });
+
+describe("round 8 corrections (Codex, PR #1517)", () => {
+  it("a member's over-long details are refused with a length message; at the limit they are taken", async () => {
+    const owner = await user();
+    const reporter = await user();
+    const m = await meme(owner);
+    await resetLimits();
+    const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
+    const long = await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "spam", details: "x".repeat(1001) });
+    assert.equal(long.status, 400);
+    assert.match(long.body.error, /1,000 characters/);
+    const ok = await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "spam", details: "x".repeat(1000) });
+    assert.equal(ok.status, 201);
+  });
+});

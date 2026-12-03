@@ -1,5 +1,5 @@
 /**
- * @purpose What a pasted link reports (launch Phase 9, increment 2): a meme (`/m/:slug`), an Overhype (`/o/:slug`), a fact (`/facts/:id`), a comment (`/facts/:id#comment-:id`) or a stored photo (`/api/storage/objects/…`), on this site; anything else is no target.
+ * @purpose What a pasted link reports, and how long a report's details may be, (launch Phase 9, increment 2): a meme (`/m/:slug`), an Overhype (`/o/:slug`), a fact (`/facts/:id`), a comment (`/facts/:id#comment-:id`) or a stored photo (`/api/storage/objects/…`), on this site; anything else is no target.
  * @subsystem community
  */
 export type ReportKind = "meme" | "overhype" | "photo" | "fact" | "comment";
@@ -30,4 +30,14 @@ export function parseReportLink(raw: string): ReportTarget | null {
     try { return { kind: "photo", key: decodeURIComponent(m[1]!) }; } catch { return null; }
   }
   return null;
+}
+
+/**
+ * How long a report's details may be, as the server takes them (routes/reports.ts):
+ * 4,000 for copyright, 2,000 for the other legal categories, 1,000 for a member's report.
+ */
+export function reportDetailsLimit(category: string | null): number {
+  if (category === "copyright") return 4000;
+  if (category === "minor" || category === "about_me") return 2000;
+  return 1000;
 }
