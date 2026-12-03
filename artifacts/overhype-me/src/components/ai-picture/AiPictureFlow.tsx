@@ -56,7 +56,7 @@ export interface AiPictureFlowProps {
   verified: boolean;
   /** A gag to start on (the fact page's examples lead here with one). */
   initialGagId: number | null;
-  /** Who to start on: "someone" when arriving from Fact of the Day's "Make it about someone" (launch Phase 12). */
+  /** Who to start on: "someone" when arriving from Fact of the Day's "Overhype It" (launch Phase 12). */
   initialWho?: "me" | "someone";
   /** The server's answer for `meme_private_visibility`. */
   canSetPrivate: boolean;
@@ -144,7 +144,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const queryClient = useQueryClient();
 
   // Who we're Overhyping (plan PLAN_OVERHYPE_WHO.md): Me by default.
-  const [who, setWho] = useState<"me" | "someone">(initialWho);
+  const [whoChosen, setWho] = useState<"me" | "someone">(initialWho);
   const [photo, setPhoto] = useState<MyImageSource | null>(null);
   const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(null);
   // Someone Else from one of the member's stored photos (plan PLAN_OVERHYPE_WHO_2.md, Q37): it stays theirs.
@@ -175,6 +175,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // ── The photo's stored check: read when it is chosen and while it is still
   // checking (docs/ai-context/async-ui-status.md). Reading never starts a
   // check; only Check again asks for one (plan §1).
+  // ── The choices: one automatic retry, then a Try again that keeps every selection.
+  const options = useQuery({ queryKey: pictureKeys.options(factId), queryFn: () => fetchPictureOptions(factId), retry: 1 });
+  // Someone Else only while the server offers it (plan
+  // PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1): not until the options say
+  // so, and never once they say otherwise, so a link asking for it lands on Me.
+  const someoneElse = options.data?.someoneElse;
+  const someoneOffered = someoneElse?.available === true;
+  const who: "me" | "someone" = whoChosen === "someone" && someoneOffered ? "someone" : "me";
   const uploadKey = (who === "me" ? photo?.objectPath : (someoneStored?.objectPath ?? friendPhoto?.objectPath)) ?? null;
   const chooseWho = (next: "me" | "someone") => {
     if (next === who) return;
@@ -214,8 +222,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // The check reached this photo and could not open it: a retry will not help, another photo may (#1204).
   const cannotOpen = check?.state === "failed" && check.lasting === true;
 
-  // ── The choices: one automatic retry, then a Try again that keeps every selection.
-  const options = useQuery({ queryKey: pictureKeys.options(factId), queryFn: () => fetchPictureOptions(factId), retry: 1 });
   const looks = useQuery({ queryKey: pictureKeys.looks, queryFn: fetchLookStyles, retry: 1, staleTime: Infinity });
   const gags = options.data?.gags;
   useEffect(() => {
@@ -482,7 +488,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               Who are we Overhyping?
             </StepHeading>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="ai-picture-who-label" data-testid="ai-picture-who">
-              {(["me", "someone"] as const).map((w) => (
+              {(["me", "someone"] as const).filter((w) => w === "me" || someoneOffered).map((w) => (
                 <button
                   key={w}
                   type="button"
@@ -496,6 +502,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </button>
               ))}
             </div>
+            {someoneElse?.reason === "location" && someoneElse.message && (
+              <p className="text-sm text-muted-foreground" data-testid="ai-picture-someone-unavailable">{someoneElse.message}</p>
+            )}
             {someone ? (
               <>
                 <div className="space-y-2" data-testid="ai-picture-someone">

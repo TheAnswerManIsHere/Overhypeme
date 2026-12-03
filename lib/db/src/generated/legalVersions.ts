@@ -3,7 +3,7 @@
 
 /** Each legal document's current version: the one the page shows, and a new acceptance records (launch Phase 14, increment 4; plan S-a). */
 export const CURRENT_LEGAL_VERSIONS = {
-  "terms": "2026-11-30.2",
+  "terms": "2026-12-03",
   "privacy": "2026-12-03.1",
   "copyright": "2026-11-18",
   "guidelines": "2026-11-28"
@@ -15,7 +15,8 @@ export const ACCEPTED_LEGAL_VERSIONS: Readonly<Record<keyof typeof CURRENT_LEGAL
     "2026-11-18",
     "2026-11-28",
     "2026-11-30",
-    "2026-11-30.2"
+    "2026-11-30.2",
+    "2026-12-03"
   ],
   "privacy": [
     "2026-11-20.3",

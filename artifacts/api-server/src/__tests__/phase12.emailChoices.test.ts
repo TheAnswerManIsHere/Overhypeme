@@ -689,7 +689,7 @@ describe("Fact of the Day recipients (increment 2: everyone whose choice is on)"
       assert.ok(message.html.includes(`#t=${tokenRow!.token}&amp;topic=fact_of_the_day`) || message.html.includes(`#t=${tokenRow!.token}&topic=fact_of_the_day`), "the footer's unsubscribe link");
       assert.ok(message.text.includes("/profile?utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day#email"), "the preferences link, tagged");
       assert.ok(message.text.includes(`/facts/42?share=1&utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day`), "Send this to a friend, tagged");
-      assert.ok(message.text.includes(`/facts/42/overhype?who=someone&utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day`), "Make it about someone, tagged");
+      assert.ok(message.text.includes(`/facts/42/overhype?who=someone&utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day`), "Overhype It, tagged");
       assert.ok(message.html.includes(`/facts/42?share=1&amp;utm_source=email`) || message.html.includes(`/facts/42?share=1&utm_source=email`), "the HTML button, tagged");
       assert.ok(!message.html.includes("Legendary member"), "no longer tells them it comes with membership");
       await db.delete(asyncJobsTable).where(eq(asyncJobsTable.id, row!.id));

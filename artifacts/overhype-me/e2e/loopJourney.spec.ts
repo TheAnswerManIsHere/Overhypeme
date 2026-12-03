@@ -70,7 +70,7 @@ async function stubLoopReads(page: Page, memeOwner: string): Promise<void> {
   await page.route(/\/api\/look-styles$/, (r) => json(r, []));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
     gags: [{ gagId: 9, slot: 1, description: "{NAME} lectures the shark.", examples: { male: null, female: null, pet: null } }],
-    choice: false, credits: 1, nextIsFree: true,
+    choice: false, credits: 1, nextIsFree: true, someoneElse: { available: true, reason: null, message: null },
   }));
   await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
 }

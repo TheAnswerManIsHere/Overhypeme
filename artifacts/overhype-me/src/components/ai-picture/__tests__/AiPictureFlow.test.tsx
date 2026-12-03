@@ -42,7 +42,10 @@ const gag = (i: number, opts: { description?: string | null; named?: boolean } =
   examples: { male: `/ex/${i}/m`, female: `/ex/${i}/f`, pet: `/ex/${i}/p` },
 });
 let gags = [gag(0, { description: "{NAME} lifts {POSS} own car." })];
-const options = (extra: Record<string, unknown> = {}) => ({ gags, choice: gags.length > 1, credits: 2, nextIsFree: false, ...extra });
+const options = (extra: Record<string, unknown> = {}) => ({
+  gags, choice: gags.length > 1, credits: 2, nextIsFree: false,
+  someoneElse: { available: true, reason: null, message: null }, ...extra,
+});
 const picture = (status: string, extra: Record<string, unknown> = {}) => ({ attemptId: 5, factId: 3, status, reason: null, creditReturned: false, aiImageId: null, imageUrl: null, aspectRatio: "landscape", caption: null, drawnAs: null, slug: null, createdAt: "2026-11-27T00:00:00Z", ...extra });
 
 /** Each photo's stored check, by path. */
@@ -602,6 +605,48 @@ describe("the Overhype page", () => {
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
     renderFlow({ verified: false });
     expect(screen.getByText(/Verify your email to make Overhypes/)).toBeTruthy();
+  });
+});
+
+describe("Someone Else only while the server offers it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", () => {
+  const unavailable = (reason: "off" | "location") => options({
+    someoneElse: { available: false, reason, message: reason === "location" ? "Overhyping someone else is available in the United States only for now" : null },
+  });
+
+  it("switched off: Someone Else is not offered, nothing explains it, and Me works as before", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? unavailable("off") : undefined));
+    renderFlow();
+    await ready();
+    expect(screen.getByTestId("ai-picture-who-me").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("ai-picture-who-someone")).toBeNull();
+    expect(screen.queryByTestId("ai-picture-someone-unavailable")).toBeNull();
+  });
+
+  it("outside the United States: not offered, and the reason is shown", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? unavailable("location") : undefined));
+    renderFlow();
+    await ready();
+    expect(screen.queryByTestId("ai-picture-who-someone")).toBeNull();
+    expect(screen.getByTestId("ai-picture-someone-unavailable").textContent).toBe("Overhyping someone else is available in the United States only for now");
+  });
+
+  it("a link asking for Someone Else (Fact of the Day) lands on Me while it is unavailable, and on Someone Else while it is offered", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? unavailable("off") : undefined));
+    renderFlow({ initialWho: "someone" });
+    await ready();
+    expect(screen.getByTestId("ai-picture-who-me").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("ai-picture-someone")).toBeNull();
+    cleanup();
+    stub();
+    renderFlow({ initialWho: "someone" });
+    await waitFor(() => expect(screen.getByTestId("ai-picture-who-someone").getAttribute("aria-checked")).toBe("true"), S);
+  });
+
+  it("an older server's options, without the decision, offer only Me", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? { gags, choice: false, credits: 2, nextIsFree: false } : undefined));
+    renderFlow({ initialWho: "someone" });
+    await ready();
+    expect(screen.queryByTestId("ai-picture-who-someone")).toBeNull();
   });
 });
 

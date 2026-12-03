@@ -65,6 +65,62 @@ interface OperationsPayload {
     | { status: "unavailable"; reason: "not_configured" | "refused" | "unreachable" };
   /** Read-only mode as the server that answered is enforcing it. */
   readOnly?: ReadOnlyState;
+  /** The Someone Else switch and its last change (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1). */
+  someoneElse?: SomeoneElseReading;
+}
+
+type SomeoneElseReading = { status: "ok"; state: { on: boolean; savedAt: string | null; savedBy: string | null } } | { status: "unavailable" };
+
+/**
+ * The Someone Else switch (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1):
+ * whether members can make an Overhype from a friend's photo. Off by default;
+ * when on, the United States only. The next request on every server follows a
+ * change; a picture already started finishes.
+ */
+function SomeoneElsePanel({ reading, onChanged }: { reading: SomeoneElseReading | undefined; onChanged: (r: SomeoneElseReading) => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!reading || reading.status === "unavailable") {
+    return <p className="text-sm text-destructive" data-testid="someone-else-unavailable">The Someone Else switch could not be read. Members are refused while it cannot be read.</p>;
+  }
+  const { on, savedAt, savedBy } = reading.state;
+  const save = async (next: boolean): Promise<void> => {
+    if (next && !window.confirm("Turn Someone Else on? Members in the United States will be able to make an Overhype from a friend's photo.")) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/operations/someone-else", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ on: next }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onChanged(((await res.json()) as { someoneElse: SomeoneElseReading }).someoneElse);
+    } catch (err) {
+      setError(`The switch could not be saved (${err instanceof Error ? err.message : String(err)}). Nothing changed.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="space-y-2 text-sm" data-testid="someone-else-panel">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={on ? "font-semibold text-green-700" : "font-semibold text-muted-foreground"} data-testid="someone-else-state">
+          {on ? "On: members in the United States can make an Overhype from a friend's photo" : "Off: nobody is offered Someone Else"}
+        </span>
+        <Button size="sm" variant={on ? "danger" : "primary"} disabled={saving} onClick={() => void save(!on)} data-testid="someone-else-toggle">
+          {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+          {on ? "Turn Someone Else off" : "Turn Someone Else on"}
+        </Button>
+      </div>
+      {error && <p className="text-destructive">{error}</p>}
+      <p className="text-xs text-muted-foreground" data-testid="someone-else-last-change">
+        {savedAt ? `Last changed ${formatTime(savedAt)}${savedBy ? ` by ${savedBy}` : ""}.` : "Never changed: off by default."}
+        {" "}Every new request follows the switch at once; an Overhype already started finishes. Me is never affected.
+      </p>
+    </div>
+  );
 }
 
 interface ReadOnlyState {
@@ -367,6 +423,11 @@ export default function AdminOperations() {
             <section>
               <h2 className="mb-2 text-lg font-semibold">Read-only mode</h2>
               <ReadOnlyPanel state={data.readOnly} onChanged={(readOnly) => setData((d) => (d ? { ...d, readOnly } : d))} />
+            </section>
+
+            <section>
+              <h2 className="mb-2 text-lg font-semibold">Someone Else</h2>
+              <SomeoneElsePanel reading={data.someoneElse} onChanged={(someoneElse) => setData((d) => (d ? { ...d, someoneElse } : d))} />
             </section>
 
             <section>

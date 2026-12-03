@@ -22,6 +22,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { creditLedgerTable, db, imagePromptAttemptsTable, imageGenerationRequestsTable, userAiImagesTable } from "@workspace/db";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { creditBalance, nextPictureIsFree } from "../lib/credits/ledger";
+import { readCreditMode } from "../lib/credits/mode";
 import { returnedPictures } from "../lib/credits/pictures";
 import { MEMBER_PICTURE_IN_PROGRESS } from "../lib/imagePromptAttempts";
 import { checkMemberPhoto, MemberPictureError, requestMemberPicture, type MemberPictureShape } from "../lib/memberPictures/command";
@@ -35,6 +36,7 @@ import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage"
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
+import { countryOf, someoneElseAvailability } from "../lib/memberPictures/someoneElse";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -221,7 +223,10 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const factId = idParam.safeParse(req.params["factId"]);
   if (!factId.success) { res.status(400).json({ error: "Invalid fact" }); return; }
-  const [gags, credits, nextIsFree] = await Promise.all([availableGags(factId.data), creditBalance(req.user.id), nextPictureIsFree(req.user.id)]);
+  const live = await readCreditMode(db); // one read for both credit readers
+  const [gags, credits, nextIsFree, someoneElse] = await Promise.all([
+    availableGags(factId.data), creditBalance(req.user.id, db, live), nextPictureIsFree(req.user.id, db, live), someoneElseAvailability(req),
+  ]);
   res.json({
     gags: gags.map((g) => ({
       gagId: g.gagId,
@@ -240,6 +245,10 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
     credits,
     // The next picture draws the oldest lot: "your free picture" when that is the free credit.
     nextIsFree,
+    // Whether the page offers Someone Else, decided here and never by the page
+    // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1): the switch and the
+    // request's country. The reason is shown only when it is the country.
+    someoneElse,
   });
 });
 
@@ -306,6 +315,7 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
       mayBePrivate: body.data.isPublic === false ? await can(principalFromRequest(req), "meme_private_visibility") : false,
       ...(body.data.watermark !== undefined ? { watermark: body.data.watermark } : {}),
       mayRemoveWatermark: body.data.watermark === false ? await can(principalFromRequest(req), "remove_watermark") : false,
+      country: countryOf(req),
     });
     const [state] = await statesFor(req.user.id, [handle.attemptId]);
     res.status(handle.created ? 202 : 200).json({ picture: state, credits: await creditBalance(req.user.id) });

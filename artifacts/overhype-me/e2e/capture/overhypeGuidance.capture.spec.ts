@@ -53,7 +53,7 @@ async function stubOverhypePage(page: Page, opts: { drawingNow?: boolean } = {})
   await page.route(/\/api\/member-pictures\/typical-time/, (r) => json(r, { pacing: { medianMs: 45_000, p90Ms: 80_000 } }));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
     gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one hand.", examples: { male: null, female: null, pet: null } }],
-    choice: false, credits: 3, nextIsFree: false,
+    choice: false, credits: 3, nextIsFree: false, someoneElse: { available: true, reason: null, message: null },
   }));
   await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: opts.drawingNow ? [drawing] : [], credits: 3 }));
   await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: drawing, credits: 3 }));

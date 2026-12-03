@@ -289,7 +289,7 @@ describe("refunds and disputes take back in proportion, reconciled not replayed"
     stripe.refund(pi, 499);
     await reconcile(stripe, pi);
     assert.equal(await creditBalance(userId), -20);
-    assert.equal(await hasDeficit(userId, db), true);
+    assert.equal(await hasDeficit(userId, db, false), true);
   });
 
   it("spend A, dispute A, buy B, win A: the member is back to B's full grant and each purchase's unspent count is right", async () => {
@@ -312,7 +312,7 @@ describe("refunds and disputes take back in proportion, reconciled not replayed"
     assert.equal(await creditBalance(userId), 30);
     assert.equal(await unspentOfLot(lotB, db), 30, "B is whole again");
     assert.equal(await unspentOfLot(lotA, db), 0, "A's credits were all spent");
-    assert.equal(await hasDeficit(userId, db), false);
+    assert.equal(await hasDeficit(userId, db, false), false);
   });
 
   it("a deficit is paid at once from another lot that still holds credits, so no credit is both spendable and owed", async () => {
@@ -350,7 +350,7 @@ describe("deficits settle on every path that adds or frees credits (Codex, PR #1
     assert.equal(await creditBalance(userId), -30);
     await applyAdminAdjustment({ userId, credits: 40, note: "goodwill", requestId: `adm-${randomUUID()}`, admin });
     assert.equal(await creditBalance(userId), 10);
-    assert.equal(await hasDeficit(userId, db), false, "the grant repaid the deficit");
+    assert.equal(await hasDeficit(userId, db, false), false, "the grant repaid the deficit");
     await assert.rejects(
       applyAdminAdjustment({ userId, credits: -40, note: "oops", requestId: `adm-${randomUUID()}`, admin }),
       (e: unknown) => e instanceof CreditAdjustmentError && e.code === "insufficient_balance",
@@ -405,7 +405,7 @@ describe("deficits settle on every path that adds or frees credits (Codex, PR #1
     assert.equal(await unspentOfLot(lotB, db), 0, "B repaid A's deficit");
     // The picture failed: its credit goes back to A, as the render worker writes it.
     await db.insert(creditLedgerTable).values({ userId, kind: "picture_return", credits: 10, ref, lotId: lotA });
-    await db.transaction((tx) => settleDeficits(userId, tx));
+    await db.transaction((tx) => settleDeficits(userId, tx, false));
     assert.deepEqual([await unspentOfLot(lotA, db), await unspentOfLot(lotB, db)], [0, 10], "A no longer needs B's repayment");
     assert.equal(await creditBalance(userId), 10);
   });

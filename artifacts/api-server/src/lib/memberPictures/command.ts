@@ -23,6 +23,7 @@ import { userOwnsUpload } from "../uploadOwnership";
 import { clampPronouns, PROMPT_IDENTITY_SNAPSHOT_VERSION, reducePromptName, type PromptIdentitySnapshot } from "../imagePrompt/promptIdentity";
 import { creditBalance } from "../credits/ledger";
 import { NoCreditError } from "../credits/pictures";
+import { CreditModeUnreadableError } from "../credits/mode";
 import { getConfigInt } from "../adminConfig";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
 import { recordCost } from "../budgetGate";
@@ -32,6 +33,7 @@ import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
 import { logger } from "../logger";
 import { withCostKind } from "../costLedger/context";
 import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
+import { SOMEONE_ELSE_REFUSALS, someoneElseRefusal } from "./someoneElse";
 
 /**
  * Paid AI work is paused (launch Phase 11, increment 4): refused before any
@@ -63,7 +65,8 @@ type MemberPictureErrorCode =
   | "no_credit"
   | "too_many_in_progress"
   | "temporarily_unavailable"
-  | "ai_paused";
+  | "ai_paused"
+  | (typeof SOMEONE_ELSE_REFUSALS)[keyof typeof SOMEONE_ELSE_REFUSALS]["error"];
 
 /** A request refused with a reason a person can act on. `status` is the HTTP status a route sends. */
 export class MemberPictureError extends Error {
@@ -126,6 +129,12 @@ export interface MemberPictureCommand {
   watermark?: boolean;
   /** Whether this member may leave "overhype.me" off (`remove_watermark`), as the route resolved it. */
   mayRemoveWatermark?: boolean;
+  /**
+   * The request's country as the edge reported it (`someoneElse.ts`); null or
+   * absent when none was supplied. Read only for Someone Else, and never part
+   * of what the request asks for: a resend from elsewhere is the same picture.
+   */
+  country?: string | null;
 }
 
 export interface MemberPictureHandle {
@@ -142,7 +151,7 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
-  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, ...asked } = cmd;
+  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, country: _c, ...asked } = cmd;
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
   // Appended only when sent, so a command from a client that predates them
   // keeps the fingerprint it had. Each is tagged, so one cannot stand in for another.
@@ -173,6 +182,10 @@ const friendPhotoRefusal = (reason: FriendPhotoUnavailableError["reason"]) => re
   : new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
 
 const noCredit = (balance: number) => new MemberPictureError("no_credit", new NoCreditError(balance).message, 402);
+/** Which credits count could not be read (the stored Stripe mode): refused, never guessed, and nothing spent. Anything else is returned as it is, to be thrown. */
+function unreadableModeRefusal(err: unknown): unknown {
+  return err instanceof CreditModeUnreadableError ? new MemberPictureError("temporarily_unavailable", err.message, 503) : err;
+}
 
 /** Who is drawn, in full (plan PLAN_OVERHYPE_WHO.md, C2): the server's snapshot, frozen on the attempt. */
 export interface MemberSubjectSnapshot { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null }
@@ -195,6 +208,14 @@ function identityFor(subject: MemberSubjectSnapshot): PromptIdentitySnapshot {
 export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<MemberPictureHandle> {
   const again = await existingHandle(cmd);
   if (again) return again;
+  // Someone Else is admitted only while an administrator has it on, and only
+  // from the United States (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 1
+  // and 2): refused before any photo is read, copied or checked and before
+  // any credit. A replay of a request already admitted answered above.
+  if (cmd.subject.kind === "someone") {
+    const refusal = await someoneElseRefusal(cmd.country ?? null);
+    if (refusal) throw new MemberPictureError(SOMEONE_ELSE_REFUSALS[refusal].error, SOMEONE_ELSE_REFUSALS[refusal].message, 403);
+  }
   // While paid AI work is paused no new picture is admitted, so no credit is
   // spent on one. A picture admitted just before a pause ends at its draw and
   // returns its credit (imagePromptJobs.ts).
@@ -251,7 +272,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   // Cheap refusals before any paid call: no credit, nothing to pay with. The
   // credit may be gone because this same command's first copy just spent it,
   // so its identity is read again before refusing.
-  const balance = await creditBalance(cmd.userId);
+  const balance = await creditBalance(cmd.userId).catch((err: unknown) => { throw unreadableModeRefusal(err); });
   if (balance < 1) {
     const first = await existingHandle(cmd);
     if (first) return first;
@@ -350,7 +371,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       }
       if (err instanceof NoCreditError) throw noCredit(err.balance);
       if (err instanceof TooManyPicturesInProgressError) throw new MemberPictureError("too_many_in_progress", err.message, 429);
-      throw err;
+      throw unreadableModeRefusal(err);
     }
   } finally {
     if (!referenceRecorded && trackedCopy) {

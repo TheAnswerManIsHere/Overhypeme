@@ -114,7 +114,7 @@ can lift a complaint (`liftSuppression`).
   fact was sent in that window, the least recently sent goes again (Q7: 1).
 - **The email:** the fact in the member's name and pronouns, HTML-escaped;
   "Send this to a friend" (`/facts/:id?share=1`, which opens the share dialog
-  once) and "Make it about someone" (`/facts/:id/overhype?who=someone`); the
+  once) and "Overhype It" (`/facts/:id/overhype?who=someone`); the
   footer, preferences link and unsubscribe link.
 - **Volume:** at about 2 sends a second per server, 5,000 recipients take about
   42 minutes; a burst over Resend's per-second limit is retried by the queue

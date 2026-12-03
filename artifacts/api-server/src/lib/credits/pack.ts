@@ -21,6 +21,7 @@ import { listAllPages, verifyOneTimeMembershipPurchase } from "../entitlementVer
 import { makeVerificationDeps } from "../membershipRefresh";
 import { lockAccountForSpend } from "./pictures";
 import { reconcileTakeback, settleDeficits, takebackFor } from "./reversals";
+import { readCreditMode } from "./mode";
 
 /** The product metadata key that makes a product a credit pack; its value must be exactly "true". */
 export const CREDIT_PACK_METADATA_KEY = "overhype_credit_pack";
@@ -248,9 +249,12 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
   const [purchase] = await tx.select().from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, prepared.paymentIntentId)).limit(1);
   if (!purchase) return { applied: granted, userId: prepared.grant?.userId ?? null, granted, reconciled: 0 };
   if (!prepared.grant) await lockAccountForSpend(purchase.userId, tx);
+  // Settlement runs among the lots the active mode shows (./mode.ts); an
+  // unreadable mode rolls the whole apply back, and Stripe redelivers.
+  const live = await readCreditMode(tx);
   const target = takebackFor(purchase, prepared.money.refundedCents + prepared.money.disputedCents);
-  const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target }, tx);
-  if (granted && reconciled === 0) await settleDeficits(purchase.userId, tx);
+  const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target }, tx, live);
+  if (granted && reconciled === 0) await settleDeficits(purchase.userId, tx, live);
   await tx.update(creditPurchasesTable).set({
     refundedCents: prepared.money.refundedCents, disputedCents: prepared.money.disputedCents,
     disputeOpen: prepared.money.disputeOpen, reconciledAt: new Date(),

@@ -44,6 +44,7 @@ import {
 } from "../lib/myContent";
 import { effectiveTierExpr } from "../lib/membershipState";
 import { countMySubmissions, listMySubmissions } from "../lib/mySubmissions";
+import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 
 const router: IRouter = Router();
 
@@ -664,6 +665,10 @@ router.post("/users/me/uploads/subject-check", async (req: Request, res: Respons
   if (!own && friend !== "open") {
     res.status(404).json({ error: "Photo not found" }); return;
   }
+  // A friend's photo is checked again only while Someone Else is available to
+  // this request (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1). The
+  // member's own photo is the same photo whoever it is drawn as, and stays open.
+  if (!own && await refuseSomeoneElse(req, res)) return;
   // The check sends the photo to an outside service (launch Phase 14, increment 5).
   const unconfirmed = await unconfirmedRefusalFor(req.user.id, objectPath);
   if (unconfirmed) { sendRefusal(res, unconfirmed); return; }

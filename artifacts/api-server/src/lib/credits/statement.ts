@@ -7,6 +7,11 @@
  *     `picture:<attempt id>`) are one line, dated at the request (David, Q3: 1);
  *   - the four deficit kinds are not lines (David, Q2: 1). Each repayment is written as a pair that nets to
  *     zero, so the running sum of the lines still ends at the ledger's sum;
+ *   - only the rows the active Stripe mode shows are read (`./mode.ts`, launch Phase 10 increment 2). That can
+ *     hide one half of a repayment pair — a free credit that covered a test-mode debt, seen in live — and then
+ *     the visible half does move the balance shown: it is a line of its own, in its own words
+ *     (`CREDIT_COVER_LINE_KINDS`), so every real change to the balance shown is explained and the lines still
+ *     end at the balance. A pair with both halves visible nets to zero and stays hidden;
  *   - "balance after" is the running sum of the lines as shown, in order, over the whole history (David, Q6: 1);
  *   - the newest `limit` lines are cut only after all of that; there is no ceiling on `limit` (scope C5);
  *   - an Overhype's line carries its page's slug only when its owner could open that page (#1491, Q8: 1):
@@ -19,6 +24,7 @@ import { factPublicRaw } from "../reports/restrictions";
 import { db, type CreditLedgerKind } from "@workspace/db";
 import {
   CREDIT_BOOKKEEPING_KINDS,
+  CREDIT_COVER_LINE_KINDS,
   CREDIT_PICTURE_KINDS,
   type CreditKind,
   type MemberCreditLine,
@@ -29,6 +35,7 @@ import {
 import type { Executor } from "../visualConceptOwner";
 import { overhypeOpenableByOwner } from "../memeVisibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
+import { resolveCreditMode, visibleInMode } from "./mode";
 
 // The words list in api-zod and the ledger's kinds are one list: a kind added
 // to either without the other does not compile.
@@ -47,23 +54,34 @@ interface RawLine {
   slug: string | null;
 }
 
-export async function memberCreditStatement(userId: string, limit: number, executor: Executor = db): Promise<MemberCreditStatement> {
+export async function memberCreditStatement(userId: string, limit: number, executor: Executor = db, live?: boolean): Promise<MemberCreditStatement> {
+  const mode = await resolveCreditMode(live, executor);
   const list = (kinds: readonly string[]) => sql.join(kinds.map((k) => sql`${k}`), sql`, `);
-  const bookkeeping = list(CREDIT_BOOKKEEPING_KINDS);
   const picture = list(CREDIT_PICTURE_KINDS);
   const [, pictureReturn] = CREDIT_PICTURE_KINDS;
+  // A repayment pair is (repay, settle) or (repay_return, settle_return) under one ref; each pair is labelled
+  // by its cover line, so a pair whose halves are both visible sums to zero and is dropped below.
+  const [repay, settle, repayReturn, settleReturn] = CREDIT_BOOKKEEPING_KINDS;
+  const [coverRepay, coverReturn] = CREDIT_COVER_LINE_KINDS;
+  const visible = visibleInMode(mode, "c");
   const result = await executor.execute(sql`
     WITH grouped AS (
       SELECT
-        CASE WHEN c.kind IN (${picture}) THEN 'picture' ELSE c.kind END AS kind,
+        CASE
+          WHEN c.kind IN (${picture}) THEN 'picture'
+          WHEN c.kind IN (${repay}, ${settle}) THEN ${coverRepay}
+          WHEN c.kind IN (${repayReturn}, ${settleReturn}) THEN ${coverReturn}
+          ELSE c.kind
+        END AS kind,
         c.ref,
         min(c.id) AS id,
         sum(c.credits)::int AS credits,
         min(c.created_at) AS created_at,
         bool_or(c.kind = ${pictureReturn}) AS returned
       FROM credit_ledger c
-      WHERE c.user_id = ${userId} AND c.kind NOT IN (${bookkeeping})
+      WHERE c.user_id = ${userId} AND ${visible}
       GROUP BY 1, c.ref
+      HAVING NOT (bool_and(c.kind IN (${repay}, ${settle}, ${repayReturn}, ${settleReturn})) AND sum(c.credits) = 0)
     ),
     ordered AS (
       SELECT g.*, (sum(g.credits) OVER (ORDER BY g.id ROWS UNBOUNDED PRECEDING))::int AS balance_after
@@ -73,7 +91,7 @@ export async function memberCreditStatement(userId: string, limit: number, execu
       SELECT * FROM ordered ORDER BY id DESC LIMIT ${limit + 1}
     )
     SELECT
-      (SELECT COALESCE(sum(credits), 0)::int FROM credit_ledger WHERE user_id = ${userId}) AS balance,
+      (SELECT COALESCE(sum(c.credits), 0)::int FROM credit_ledger c WHERE c.user_id = ${userId} AND ${visible}) AS balance,
       COALESCE((
         SELECT json_agg(json_build_object(
           'id', n.id, 'kind', n.kind, 'credits', n.credits, 'balance_after', n.balance_after,
