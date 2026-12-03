@@ -29,7 +29,7 @@ import type { AdminAction } from "@workspace/api-zod";
 import { logger } from "./logger";
 import { isStripeResourceMissing, type StripeApi, type StripeSyncApi } from "./stripeApi.js";
 import { getVerifiedStripeClient, getStripeSync, liveModeOfPublishedStripeSync } from "./stripeClient";
-import { eventAlreadyProcessed, processAuthenticEvent } from "./webhookHandlers";
+import { eventAlreadyProcessed, processAuthenticEvent, type ProcessOutcome } from "./webhookHandlers";
 import { forgetPaymentsVerdict } from "./operationalHealth";
 
 export const STRIPE_EVENT_ID = /^evt_[A-Za-z0-9]{1,250}$/;
@@ -43,7 +43,8 @@ export type ReplayRefusal =
   | "unsupported_type";
 
 export type ReplayResult =
-  | { outcome: "processed" | "already_processed"; eventId: string; eventType: string; liveMode: boolean }
+  // `ignored_unhandled`: claimed and recorded, but its type has no domain handler (launch Phase 10, section D).
+  | { outcome: ProcessOutcome; eventId: string; eventType: string; liveMode: boolean }
   | { outcome: "refused"; reason: ReplayRefusal; eventId: string; eventType?: string; liveMode?: boolean }
   | { outcome: "failed"; reason: string; eventId: string; eventType?: string; liveMode?: boolean };
 
@@ -95,7 +96,8 @@ export async function replayStripeEvent(eventId: string, actorId: string, overri
     // the webhook audit log. Not worth failing a replay that has happened.
     logger.error({ err, eventId, outcome: result.outcome }, "Stripe replay: the outcome could not be recorded");
   }
-  if (result.outcome === "processed" || result.outcome === "already_processed") forgetPaymentsVerdict();
+  // Every claiming outcome: an ignored event is claimed too, so it is no longer missed.
+  if (result.outcome !== "refused" && result.outcome !== "failed") forgetPaymentsVerdict();
   return result;
 }
 

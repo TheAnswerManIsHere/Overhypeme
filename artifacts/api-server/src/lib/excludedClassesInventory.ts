@@ -20,16 +20,10 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 
 import { STRIPE_APP_TAG } from "./stripeAppTag";
+import { BILLABLE_SUBSCRIPTION_STATUSES } from "./billableSubscriptions";
 
 /** Subscription statuses that still carry an obligation to the customer. */
-export const OBLIGATING_SUBSCRIPTION_STATUSES = [
-  "active",
-  "trialing",
-  "past_due",
-  "unpaid",
-  "incomplete",
-  "paused",
-] as const;
+export const OBLIGATING_SUBSCRIPTION_STATUSES = BILLABLE_SUBSCRIPTION_STATUSES;
 
 export interface LiveStripeSnapshot {
   /** The account the key resolved to, verified against the expected id. */

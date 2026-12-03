@@ -47,6 +47,7 @@ import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
 import { aiImageObjectPaths } from "./objectAccess";
 import { blankRequestIdsForAccount } from "./costLedger/record";
+import { BILLABLE_SUBSCRIPTION_STATUSES } from "./billableSubscriptions";
 
 
 /** The cooling-off before a self-service deletion is purged (David, pick 1). */
@@ -61,8 +62,6 @@ export const CLEARED_PHOTO_DESCRIPTION = { cleared: "account deleted" } as const
 /** At most this many never-onboarded accounts are scheduled per worker run; the next run takes the rest. */
 const NEVER_ONBOARDED_BATCH = 100;
 
-/** Subscription states that still bill or can resume billing: each is cancelled at acceptance (the gap `past_due` left open). */
-const CANCELLABLE_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"];
 
 const adr = accountDeletionRequestsTable;
 
@@ -333,7 +332,7 @@ async function cancelSubscriptions(userId: string): Promise<void> {
     .where(and(
       eq(membershipEntitlementsTable.userId, userId),
       eq(membershipEntitlementsTable.sourceType, "stripe_subscription"),
-      inArray(membershipEntitlementsTable.lifecycleStatus, CANCELLABLE_SUBSCRIPTION_STATUSES),
+      inArray(membershipEntitlementsTable.lifecycleStatus, [...BILLABLE_SUBSCRIPTION_STATUSES]),
     ));
   if (subs.length === 0) return;
   // From the first cancel until every source has caught up, the engine owes a
@@ -404,7 +403,7 @@ async function settleBilling(userId: string): Promise<void> {
     .where(and(
       eq(membershipEntitlementsTable.userId, userId),
       eq(membershipEntitlementsTable.sourceType, "stripe_subscription"),
-      inArray(membershipEntitlementsTable.lifecycleStatus, CANCELLABLE_SUBSCRIPTION_STATUSES),
+      inArray(membershipEntitlementsTable.lifecycleStatus, [...BILLABLE_SUBSCRIPTION_STATUSES]),
     ));
   // `marker.version` was read before any observation: a cancel returning
   // meanwhile bumps it, and the clear below then does not land.

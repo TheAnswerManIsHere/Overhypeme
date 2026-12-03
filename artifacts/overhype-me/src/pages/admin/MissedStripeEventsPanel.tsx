@@ -21,7 +21,8 @@ type ListResponse =
   | { status: "ok"; unprocessed: number; events: MissedStripeEvent[] }
   | { status: "unjudgeable"; reason: string };
 
-type ReplayResponse = { outcome: "processed" | "already_processed" | "refused" | "failed"; reason?: string };
+const OUTCOMES = ["processed", "ignored_unhandled", "already_processed", "refused", "failed"] as const;
+type ReplayResponse = { outcome: (typeof OUTCOMES)[number]; reason?: string; eventType?: string };
 
 const UNJUDGEABLE: Record<string, string> = {
   stripe_unavailable: "Stripe could not be reached, so the missed events cannot be listed right now.",
@@ -46,7 +47,7 @@ function age(iso: string): string {
   return `${Math.round(hours / 24)} days ago`;
 }
 
-const VERDICTS = new Set(["processed", "already_processed", "refused", "failed"]);
+const VERDICTS = new Set<string>(OUTCOMES);
 
 /**
  * The line for a replay whose verdict never reached the panel: the request
@@ -65,6 +66,8 @@ function notKnownText(detail: string): { text: string; ok: boolean } {
 /** A definite outcome only when the server gave one (PR #1268 review, finding 4688431385). */
 function resultText(r: ReplayResponse): { text: string; ok: boolean } {
   if (r.outcome === "processed") return { text: "Replayed: processed as its delivery would have been.", ok: true };
+  // Recorded, so it is no longer missed; the site has nothing to do for this type (launch Phase 10, section D).
+  if (r.outcome === "ignored_unhandled") return { text: `Recorded as ignored: the site does nothing with ${r.eventType ? `${r.eventType} events` : "this kind of event"}.`, ok: true };
   if (r.outcome === "already_processed") return { text: "Already processed — nothing was changed.", ok: true };
   if (r.outcome === "refused") return { text: REFUSAL[r.reason ?? ""] ?? `Refused: ${r.reason}`, ok: false };
   return { text: `Processing failed; the event can be replayed again. ${r.reason ?? ""}`.trim(), ok: false };
