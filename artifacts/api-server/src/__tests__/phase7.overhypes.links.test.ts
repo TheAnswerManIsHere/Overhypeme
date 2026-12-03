@@ -134,7 +134,7 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
     __resetShareCopyRateLimitForTests();
     const share = await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/o/${o.slug}/email`);
     assert.equal(share.status, 200, JSON.stringify(share.body));
-    assert.match(share.body.url, new RegExp(`/o/${o.slug}$`));
+    assert.match(share.body.url, new RegExp(`/o/${o.slug}\\?s=1$`));
     assert.match(share.body.subject, /An Overhype of Rex/);
   });
 

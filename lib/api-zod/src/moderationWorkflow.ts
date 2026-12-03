@@ -33,6 +33,10 @@ export const REVIEW_WORKFLOW_STAGE_VALUES = [
 
 export type ReviewWorkflowStage = (typeof REVIEW_WORKFLOW_STAGE_VALUES)[number];
 
+/** The stages a review still waiting on a moderator can sit at (every stage but the two ends). */
+export const PENDING_REVIEW_STAGES = ["triage", "reading", "gags", "test_renders"] as const satisfies readonly ReviewWorkflowStage[];
+export type PendingReviewStage = (typeof PENDING_REVIEW_STAGES)[number];
+
 /** Terminal stages — no further automated or moderator transitions occur. */
 const TERMINAL_STAGES: ReadonlySet<ReviewWorkflowStage> = new Set(["approved", "rejected"]);
 

@@ -7,6 +7,7 @@
  * a later failure keeps the last data marked stale, and incidents Sentry
  * cannot supply read "unavailable", never "none".
  */
+import { SentryDiagnostics } from "@/components/admin/SentryDiagnostics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
@@ -513,6 +514,8 @@ export default function AdminOperations() {
             <p className="mt-2 text-sm text-destructive">The crash drill could not be sent. Try again in a minute.</p>
           )}
         </section>
+
+        <SentryDiagnostics />
       </div>
     </AdminLayout>
   );

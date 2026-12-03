@@ -7,6 +7,7 @@
  * user activation, and an `await` uses that window up, so the copy and links
  * arrive as props, already loaded.
  */
+import { withShareMarker } from "@/lib/shareMarker";
 import { useRef, useState } from "react";
 import { Check, Copy, Mail, Send, Share2 } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -55,7 +56,10 @@ function platformUrls(url: string, text: string, twitterIntentUrl?: string): Rec
   };
 }
 
-export function ShareOptions({ item, url, title, text, twitterIntentUrl, recipientName, onShared }: ShareOptionsProps) {
+export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl, recipientName, onShared }: ShareOptionsProps) {
+  // Every link handed out carries the share marker, so its opening is counted
+  // (launch Phase 13, increment 1). Idempotent for a link the server marked.
+  const url = withShareMarker(rawUrl);
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const webShareSupported = useWebShareSupport();
