@@ -195,12 +195,12 @@ export const REVIEW_WORKFLOW_STAGE_DISPLAY: Record<ReviewWorkflowStage, ReviewWo
   },
   gags: {
     label: "Gags",
-    hint: "Write, edit or use an idea for each of the fact's gags (up to three) and approve them — no renders spend yet.",
+    hint: "On Gags and renders: write, edit or use an idea for each of the fact's gags (up to three). The first \"Save and draw\" starts testing renders; nothing is drawn before it.",
     group: "gags",
   },
   test_renders: {
     label: "Test Renders",
-    hint: "Approve each visual gag's male, female and pet renders, then approve for production.",
+    hint: "On Gags and renders: draw and approve each visual gag's male render (female and pet are optional), then approve for production on Approved Renders.",
     group: "test_renders",
   },
   rejected: {

@@ -43,6 +43,7 @@ import { BubbleEditor } from "@/components/admin/BubbleEditor";
 import { castIsCurrent, draftingWords, gagApi, prepareGag, readCast, tokenizeGag, type GagResult } from "./gagApi";
 import type { GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
+import { GagVersions } from "./GagVersions";
 
 const POLL_MS = 2000;
 
@@ -100,6 +101,24 @@ export interface GagsPanelProps {
    * the panel reloads meanwhile and once more when they finish.
    */
   awaitingIdeas?: boolean;
+  /**
+   * The moderation workbench, "Gags and renders" (launch Phase 13, increment
+   * 2): each gag's editor with one render window and a subject choice (male,
+   * female or pet, male by default) and "Save and draw", its drawn versions,
+   * and its render history. Every render is still an explicit request.
+   */
+  workbench?: WorkbenchOptions;
+}
+
+export interface WorkbenchOptions {
+  /**
+   * Runs before every draw. On the Gags step it takes the review to Test
+   * Renders through the unchanged gate; returns that gate's refusal in words,
+   * or null to go ahead.
+   */
+  beforeDraw: () => Promise<string | null>;
+  /** Why no draw can start now (ideas still being written, a fill running), or null. */
+  drawBlockedReason: string | null;
 }
 
 function sameContent(a: unknown, b: unknown): boolean {
@@ -116,7 +135,7 @@ export function GagsPanel(props: GagsPanelProps) {
 
 const NO_CHARACTERS: readonly FactCharacter[] = [];
 
-function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadKey = 0, onView, onUnsavedChange, disabled = false, startWithGag1 = false, awaitingIdeas = false }: GagsPanelProps) {
+function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadKey = 0, onView, onUnsavedChange, disabled = false, startWithGag1 = false, awaitingIdeas = false, workbench }: GagsPanelProps) {
   const [view, setView] = useState<FactGagsView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // A new gag's draft kept from before a reload opens the new-gag card again.
@@ -255,8 +274,14 @@ function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadK
           factLive={view.isActive}
           onView={accept}
           reportUnsaved={reportUnsaved}
+          workbench={workbench}
+          onReload={() => void load()}
         />
       ))}
+
+      {workbench && (
+        <RemovedGagsHistory factId={factId} reviewId={reviewId} readOnly={readOnly} factLive={view.isActive} />
+      )}
 
       {!rendersEnabled && (adding || showGag1) && (
         <NewGagCard
@@ -539,6 +564,8 @@ function GagCard({
   factLive,
   onView,
   reportUnsaved,
+  workbench,
+  onReload,
 }: {
   factId: number;
   reviewId: number | null;
@@ -548,6 +575,8 @@ function GagCard({
   factLive: boolean;
   onView: (v: FactGagsView) => void;
   reportUnsaved: (key: string, unsaved: boolean) => void;
+  workbench?: WorkbenchOptions;
+  onReload?: () => void;
 }) {
   const working = gag.pendingContent ?? gag.approvedContent ?? EMPTY_VISUAL_STRATEGY_OVERRIDE;
   const workingKey = JSON.stringify(working);
@@ -604,6 +633,29 @@ function GagCard({
   const locked = readOnly || s.busy;
   const picks = examplePicks(gag);
 
+  // The workbench: one render window, its subject chosen here (male by
+  // default). Switching the choice never draws.
+  const [kind, setKind] = useState<GagExampleKind>("male");
+  const approve = async (card: RenderScenarioCard) => {
+    if (card.latestAttemptId == null) return;
+    done(await s.act(() => gagApi.approve(factId, gag.id, card.latestAttemptId!, reviewId)));
+  };
+  // "Save and draw": the edit is saved first, so the render draws exactly the
+  // saved content; on the Gags step the review then passes today's gate to
+  // Test Renders; then the chosen kind is drawn. A refusal at any point stops
+  // there and draws nothing.
+  const saveAndDraw = async () => {
+    if (!workbench || workbench.drawBlockedReason) return;
+    if (dirty) {
+      const r = await s.run(draft, working, (c) => gagApi.save(factId, gag.id, c, reviewId), setDraft);
+      if (!r?.ok) return;
+      onView(r.view);
+    }
+    const refused = await workbench.beforeDraw();
+    if (refused) { s.setError(refused); return; }
+    done(await s.act(() => gagApi.runRenders(factId, gag.id, reviewId, [kind])));
+  };
+
   return (
     <div className="rounded-sm border-2 border-border bg-card p-4 space-y-3" data-testid="gag-card" data-gag-slot={gag.slot}>
       <div className="flex items-start justify-between gap-2 flex-wrap">
@@ -639,6 +691,26 @@ function GagCard({
 
       <GagDescriptions factId={factId} reviewId={reviewId} gag={gag} readOnly={readOnly} onView={onView} onUnsaved={reportDescUnsaved} />
 
+      {workbench && (
+        <WorkbenchRender
+          gag={gag}
+          kind={kind}
+          onKind={setKind}
+          factLive={factLive}
+          readOnly={readOnly}
+          locked={locked}
+          dirty={dirty}
+          hasScene={!!draft.coreSceneOverride?.trim()}
+          blockedReason={workbench.drawBlockedReason}
+          onApprove={(c) => void approve(c)}
+          onSaveAndDraw={() => void saveAndDraw()}
+        />
+      )}
+
+      {workbench && (
+        <GagVersions factId={factId} gagId={gag.id} refreshKey={gagRendersKey(gag)} disabled={locked} onUse={(c) => setDraft(c)} />
+      )}
+
       {s.error && (
         <p className="text-xs text-destructive flex items-start gap-1.5 break-words" data-testid="gag-error"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>
       )}
@@ -661,6 +733,71 @@ function GagCard({
           </button>
         </div>
       )}
+
+      {workbench && (
+        <GagHistory factId={factId} gagId={gag.id} reviewId={reviewId} readOnly={readOnly} factLive={factLive}
+          refreshKey={gagRendersKey(gag)} onDeleted={() => onReload?.()} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The workbench's one render window (launch Phase 13, increment 2; David,
+ * 2026-12-03): a subject choice, male by default, and that kind's working
+ * render with its official ones, through the same picture column the Test
+ * Renders view used. Switching shows that kind's latest render of the current
+ * content, or "Not drawn yet"; it never draws. "Save and draw" is the request.
+ */
+function WorkbenchRender({ gag, kind, onKind, factLive, readOnly, locked, dirty, hasScene, blockedReason, onApprove, onSaveAndDraw }: {
+  gag: GagView;
+  kind: GagExampleKind;
+  onKind: (k: GagExampleKind) => void;
+  factLive: boolean;
+  readOnly: boolean;
+  locked: boolean;
+  dirty: boolean;
+  hasScene: boolean;
+  blockedReason: string | null;
+  onApprove: (card: RenderScenarioCard) => void;
+  onSaveAndDraw: () => void;
+}) {
+  const picks = examplePicks(gag);
+  const status = gag.roles[kind].working?.status ?? "missing";
+  const inFlight = IN_FLIGHT.has(status);
+  const drawn = status !== "missing";
+  const label = dirty ? "Save and draw" : drawn ? "Draw again" : "Draw";
+  return (
+    <div className="rounded-sm border border-border bg-background p-2 space-y-2" data-testid="gag-workbench-render">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <label className="text-xs font-semibold text-foreground flex items-center gap-2">
+          Test render of
+          <select value={kind} onChange={(e) => onKind(e.target.value as GagExampleKind)} data-testid="gag-render-kind"
+            className="text-xs border border-border rounded-sm bg-background px-1.5 py-1">
+            {GAG_EXAMPLE_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </select>
+        </label>
+        {!readOnly && (
+          <button type="button" onClick={onSaveAndDraw} disabled={locked || inFlight || !hasScene || !!blockedReason} data-testid="gag-save-and-draw"
+            title={blockedReason ?? undefined}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
+            {inFlight ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} {label}
+          </button>
+        )}
+      </div>
+      {blockedReason && !readOnly && (
+        <p className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1" data-testid="gag-draw-blocked"><AlertTriangle className="w-3 h-3 shrink-0" /> {blockedReason}</p>
+      )}
+      <PictureColumn
+        kind={kind}
+        roles={gag.roles[kind]}
+        pickId={picks[kind]?.attemptId ?? null}
+        factLive={factLive}
+        canAct={!locked}
+        readOnly
+        onApprove={onApprove}
+        onDraw={() => undefined}
+      />
     </div>
   );
 }

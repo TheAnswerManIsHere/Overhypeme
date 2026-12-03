@@ -33,6 +33,7 @@ import { ReadingStep } from "@/components/admin/ReadingStep";
 import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
 import { VisualConceptCandidates } from "@/components/admin/VisualConceptCandidates";
 import { GagsPanel } from "@/components/admin/gags/GagsPanel";
+import { ApprovedRenders } from "@/components/admin/gags/ApprovedRenders";
 import { SubmissionWording, type WordingSaved } from "@/components/admin/SubmissionWording";
 import { DuplicateMatchPanel, DuplicateVerdictLine, NOT_CHECKED, duplicateMatchShown, useDuplicateCheck, verdictLabel, type DuplicateView } from "@/components/admin/DuplicateVerdict";
 import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
@@ -245,8 +246,8 @@ interface ReviewDetail extends Review {
 const WIZARD_STEPS: { id: WizardStep; label: string }[] = [
   { id: "triage", label: "Triage" },
   { id: "reading", label: "Reading" },
-  { id: "concept", label: "Gags" },
-  { id: "render", label: "Test Renders" },
+  { id: "concept", label: "Gags and renders" },
+  { id: "render", label: "Approved Renders" },
 ];
 
 /** SubmitFact-style two-step indicator (numbered steps + connector). */
@@ -292,10 +293,14 @@ function StepIndicator({ step }: { step: WizardStep }) {
  *  - Reading: how the fact was read — the draft humor note (editable) and,
  *    beneath it, the reference research it was written from. "Approve the
  *    humor note" opens Gags.
- *  - Gags: the Gags panel + Visual-Idea candidates, each usable on a gag.
- *    NO renders yet — "Approve the Gags" advances to Test Renders.
- *  - Test Renders: each gag's renders, where approving a render makes it that
- *    gag's example; final hashtags; "Approve for Production" or "Back to Gags".
+ *  - Gags and renders (launch Phase 13, increment 2): the gag ideas, above
+ *    the gags; each gag's editor with one render window, a subject choice
+ *    (male by default) and "Save and draw"; its drawn versions. It shows a
+ *    review at the gags stage ("Writing gags") and at test_renders ("Testing
+ *    renders"): the first "Save and draw" passes the unchanged gate and moves
+ *    the stored stage to test_renders, then draws. Nothing else draws.
+ *  - Approved Renders: a view, not a stage — each gag's approved examples,
+ *    the final hashtags and "Approve for Production".
  *  - resolved → read-only summary + link to the live fact.
  *
  * The taxonomy is not on this screen: it runs beside moderation and blocks
@@ -616,39 +621,32 @@ function ReviewModal({
     }
   }, [review.id, loadDetail, onRendersEnqueued]);
 
-  const onApproveVisualConcept = useCallback(async (): Promise<void> => {
-    setLoading(true); setError("");
+  // The workbench's first "Save and draw" on a review at the gags stage
+  // passes today's gate (approve-visual-concept: a saved scene, ideas `ok`,
+  // no fill running) and moves the stored stage to test_renders; only then is
+  // anything drawn. A refusal comes back in its usual words and draws nothing.
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+  const beforeDraw = useCallback(async (): Promise<string | null> => {
+    if (stageRef.current !== "gags") return null;
     try {
       const r = await fetch(`/api/admin/reviews/${review.id}/approve-visual-concept`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" }, body: "{}",
       });
       const d = (await r.json().catch(() => ({}))) as { error?: string; workflowStage?: ReviewWorkflowStage };
-      if (r.ok && d.workflowStage) { applyTransition(d.workflowStage, "render"); return; }
-      setError(d.error ?? `Could not approve the visual gag (${r.status}).`);
+      if (r.ok && d.workflowStage) {
+        stageRef.current = d.workflowStage;
+        applyTransition(d.workflowStage, "concept");
+        return null;
+      }
+      void loadDetail();
+      return d.error ?? `Could not start testing renders (${r.status}); nothing was drawn.`;
     } catch {
-      setError("Network error — could not approve the visual gag.");
-    } finally {
-      setLoading(false);
+      return "Network error: nothing was drawn.";
     }
-  }, [review.id, applyTransition]);
+  }, [review.id, applyTransition, loadDetail]);
 
-  const onBackToVisualConcept = useCallback(async (): Promise<void> => {
-    setLoading(true); setError("");
-    try {
-      const r = await fetch(`/api/admin/reviews/${review.id}/back-to-visual-concept`, {
-        method: "POST", credentials: "include",
-        headers: { "Content-Type": "application/json" }, body: "{}",
-      });
-      const d = (await r.json().catch(() => ({}))) as { error?: string; workflowStage?: ReviewWorkflowStage };
-      if (r.ok && d.workflowStage) { applyTransition(d.workflowStage, "concept"); return; }
-      setError(d.error ?? `Could not go back to Gags (${r.status}).`);
-    } catch {
-      setError("Network error — could not go back to Gags.");
-    } finally {
-      setLoading(false);
-    }
-  }, [review.id, applyTransition]);
 
   // A fact can't ship without discovery tags (the server refuses it too).
   // ── Gag gates (plans PLAN_THREE_GAGS.md and PLAN_GAG_EXAMPLES.md) ──
@@ -658,8 +656,6 @@ function ReviewModal({
   // (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 12). The server evaluates the
   // rule, here (`draftReady`) and again when approving; this only keeps the
   // button honest.
-  const gagsLive = gagsView?.gags ?? [];
-  const hasSavedGag = gagsLive.some((g) => !!(g.pendingContent ?? g.approvedContent)?.coreSceneOverride?.trim());
   const draftReady = gagsView?.draftReady ?? { ok: false, reason: null };
   const canApproveProduction = finalHashtags.length > 0 && draftReady.ok;
   const ideasPending = visualConceptStatus === "pending";
@@ -667,7 +663,14 @@ function ReviewModal({
   // "Approve the gags": enabled with a saved gag AND terminal-OK ideas.
   // A fill from the gag ideas still running would be carried past by approving (Codex 4649903956).
   const gagsFilling = !!gagsView?.filling;
-  const canApproveGag = hasSavedGag && ideasTerminalOk && !gagsUnsaved && !gagsFilling;
+  // Why "Save and draw" cannot start now. Only the first draw, at the gags
+  // stage, passes the ideas gate; at test_renders a draw is never held on ideas.
+  const drawBlockedReason = stage !== "gags" ? null
+    : ideasPending ? "Gag ideas are still being written; drawing waits for them."
+    : gagsFilling ? "The gags are being filled from the gag ideas; drawing waits for it."
+    : !ideasTerminalOk ? "Drawing waits until the gag ideas are written. Write them above."
+    : null;
+  const workbench = useMemo(() => ({ beforeDraw, drawBlockedReason }), [beforeDraw, drawBlockedReason]);
   const matchVisible = duplicateMatchShown(wording.duplicate, showClosest);
 
   // ── Sub-renders ────────────────────────────────────────────────────────────
@@ -818,13 +821,29 @@ function ReviewModal({
             </div>
           )}
 
-          {/* ── GAGS — NO renders yet ── */}
-          {!isResolved && step === "concept" && isConceptReview && (
+          {/* ── GAGS AND RENDERS — the workbench (launch Phase 13, increment 2) ── */}
+          {!isResolved && step === "concept" && (isConceptReview || isProductionReview) && (
             <div className="space-y-4">
               {SubmittedFactCard}
 
-              {/* The fact's gags (plan docs/plans/PLAN_THREE_GAGS.md): each one's
-                  scene, bubbles and art direction, saved as that gag's change. */}
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground" data-testid="workbench-phase">
+                {isConceptReview ? "Writing gags" : "Testing renders"}
+              </p>
+
+              {/* Gag ideas first (David, 2026-12-03): they show at once that
+                  ideas are being written, and each card's uses apply to the
+                  gags below. */}
+              <VisualConceptCandidates
+                visualConcepts={detail?.visualConcepts}
+                disabled={loading || !gagsView || ideaSaving}
+                pickBlockedReason={gagsUnsaved ? `Save or undo your edits to ${unsavedGagsWords} first: using an idea replaces that gag's saved version.` : null}
+                actions={conceptActions}
+                onGenerate={onGenerateConcepts}
+                onSaveNote={onSaveHumorNote}
+              />
+
+              {/* Each gag: its editor, one render window with a subject
+                  choice, "Save and draw", and its drawn versions. */}
               {stagingFactId > 0 && (
                 <GagsPanel
                   factId={stagingFactId}
@@ -836,58 +855,25 @@ function ReviewModal({
                   onView={setGagsView}
                   onUnsavedChange={setGagsUnsavedNames}
                   disabled={loading || ideaSaving}
-                  startWithGag1
+                  startWithGag1={isConceptReview}
                   awaitingIdeas={ideasPending}
+                  workbench={workbench}
                 />
               )}
-
-              {/* Gag ideas — REQUIRED gate on Gags: each card offers the
-                  ways to use it on a gag. */}
-              <VisualConceptCandidates
-                visualConcepts={detail?.visualConcepts}
-                disabled={loading || !gagsView || ideaSaving}
-                pickBlockedReason={gagsUnsaved ? `Save or undo your edits to ${unsavedGagsWords} first: using an idea replaces that gag's saved version.` : null}
-                actions={conceptActions}
-                onGenerate={onGenerateConcepts}
-                onSaveNote={onSaveHumorNote}
-              />
-
             </div>
           )}
 
-          {/* ── TEST RENDERS — renders, final hashtags ── */}
+          {/* ── APPROVED RENDERS — a view of what is approved; final hashtags ── */}
           {!isResolved && step === "render" && isProductionReview && (
             <div className="space-y-4">
               {SubmittedFactCard}
-
-              {/* The tags that ship with the fact: a section of its own (plan
-                  PLAN_GAG_EXAMPLES.md). */}
-              {(
-                <div className="rounded-sm border border-border bg-card p-3" data-testid="final-hashtags-section">
-                  <FinalHashtagsEditor
-                    finalHashtags={finalHashtags}
-                    onFinalHashtagsChange={onFinalHashtagsChange}
-                  />
-                </div>
-              )}
-
-              {/* Each gag as its three render windows and nothing else from
-                  the gag setup (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 11):
-                  every render is drawn on request, none on arrival (Issue
-                  #1282); approving all three makes them that gag's examples.
-                  A gag is changed on the Gags step, through "Back to gags". */}
-              {stagingFactId > 0 && (
-                <GagsPanel
-                  factId={stagingFactId}
-                  characters={classification?.characters}
-                  reviewId={review.id}
-                  rendersEnabled
-                  subjectNames={SUBJECT_NAMES}
-                  reloadKey={gagsReloadKey}
-                  onView={setGagsView}
-                  disabled={loading}
+              <div className="rounded-sm border border-border bg-card p-3" data-testid="final-hashtags-section">
+                <FinalHashtagsEditor
+                  finalHashtags={finalHashtags}
+                  onFinalHashtagsChange={onFinalHashtagsChange}
                 />
-              )}
+              </div>
+              {stagingFactId > 0 && <ApprovedRenders factId={stagingFactId} reloadKey={gagsReloadKey} onView={setGagsView} />}
             </div>
           )}
 
@@ -940,9 +926,9 @@ function ReviewModal({
             {/* A later step reachable from Triage: a "next" affordance. */}
             {!isResolved && step === "triage" && (isReading || isConceptReview || isProductionReview) && (
               <div className="flex flex-wrap gap-3">
-                <Button onClick={() => setStep(isReading ? "reading" : isConceptReview ? "concept" : "render")} disabled={loading}
+                <Button onClick={() => setStep(isReading ? "reading" : "concept")} disabled={loading}
                   className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
-                  {isReading ? "Continue to Reading" : isConceptReview ? "Continue to Gags" : "Continue to Test Renders"} <ChevronRight className="w-4 h-4" />
+                  {isReading ? "Continue to Reading" : "Continue to Gags and renders"} <ChevronRight className="w-4 h-4" />
                 </Button>
                 <Button variant="outline" onClick={onReject} isLoading={loading}
                   className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
@@ -969,52 +955,42 @@ function ReviewModal({
               </div>
             )}
 
-            {/* Gags: approve the gags (unlocks renders), or reject. */}
-            {!isResolved && step === "concept" && isConceptReview && (
+            {/* Gags and renders: continue to Approved Renders once renders are being tested, or reject. */}
+            {!isResolved && step === "concept" && (isConceptReview || isProductionReview) && (
               <div className="space-y-3">
                 {DecisionInputs}
                 <div className="flex flex-wrap gap-3">
                   <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2">
                     <ChevronLeft className="w-4 h-4" /> Back to Triage
                   </Button>
-                  <Button onClick={() => void onApproveVisualConcept()} isLoading={loading}
-                    disabled={!canApproveGag || loading}
-                    title={canApproveGag ? undefined : "Approve is disabled — see the note below"}
-                    className="bg-green-600 hover:bg-green-700 text-white gap-2 disabled:opacity-50"
-                    data-testid="approve-visual-gag">
-                    <Wand2 className="w-4 h-4" /> Approve the Gags
-                  </Button>
+                  {isProductionReview && (
+                    <Button onClick={() => setStep("render")} disabled={loading}
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-approved-renders">
+                      Continue to Approved Renders <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  )}
                   <Button variant="outline" onClick={onReject} isLoading={loading}
                     className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
                     <XCircle className="w-4 h-4" /> Reject
                   </Button>
                   <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
                 </div>
-                {!canApproveGag && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    {gagsUnsaved
-                      ? `Save or undo your edits to ${unsavedGagsWords} first: approving uses the saved gags.`
-                      : !hasSavedGag
-                      ? "Approve is locked until a gag is saved. Write one above (or use an idea) and save it."
-                      : ideasPending
-                      ? "Approve is locked while the gag ideas are being written."
-                      : gagsFilling
-                      ? "Approve is locked while the gags are filled from the gag ideas."
-                      : "Approve is locked until the gag ideas have been written. Regenerate them above."}
+                {isConceptReview && (
+                  <p className="text-xs text-muted-foreground" data-testid="workbench-first-draw">
+                    The first "Save and draw" starts testing renders for this fact; until then nothing is drawn.
                   </p>
                 )}
               </div>
             )}
 
-            {/* Test Renders: approve for production. */}
+            {/* Approved Renders: approve for production. */}
             {!isResolved && step === "render" && isProductionReview && (
               <div className="space-y-3">
                 {DecisionInputs}
                 <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => void onBackToVisualConcept()} isLoading={loading} disabled={loading}
-                    className="gap-2" data-testid="back-to-visual-concept">
-                    <ChevronLeft className="w-4 h-4" /> Back to Gags
+                  <Button variant="outline" onClick={() => setStep("concept")} disabled={loading}
+                    className="gap-2" data-testid="back-to-workbench">
+                    <ChevronLeft className="w-4 h-4" /> Back to Gags and renders
                   </Button>
                   <Button onClick={() => void onApproveProduction()} isLoading={loading} disabled={!canApproveProduction || loading}
                     title={canApproveProduction ? undefined : "Approve is disabled — see the note below"}
@@ -1032,8 +1008,8 @@ function ReviewModal({
                   <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     {!draftReady.ok
-                      ? `Approve is locked: ${draftReady.reason ?? "every visual gag needs its male, female and pet renders approved."}`
-                      : "Approve is locked until there's at least one hashtag. Add a tag under Final hashtags (above the gags) — clearing them all is usually a mistake."}
+                      ? `Approve is locked: ${draftReady.reason ?? "every visual gag needs its male render approved."}`
+                      : "Approve is locked until there's at least one hashtag. Add a tag under Final hashtags (above) — clearing them all is usually a mistake."}
                   </p>
                 )}
               </div>
