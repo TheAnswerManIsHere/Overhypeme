@@ -241,6 +241,28 @@ const TOKEN_SHAPE = /^[A-Za-z0-9_-]{32}$/;
  * with it: a request already authorised finishes before the change, or the
  * change commits first and the token answers null.
  */
+export async function resolveMemberListToken(executor: Executor, token: unknown, lock = false): Promise<{ userId: string; email: string } | null> {
+  if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
+  const [issued] = await executor
+    .select({ userId: emailAddressTokensTable.userId, addressNormalized: emailAddressTokensTable.addressNormalized })
+    .from(emailAddressTokensTable)
+    .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.kind, "member_list")))
+    .limit(1);
+  if (!issued?.userId) return null;
+  const memberQ = executor.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, issued.userId));
+  const [member] = lock ? await memberQ.for("share") : await memberQ;
+  if (!member?.email || normalizeAddress(member.email) !== issued.addressNormalized) return null;
+  // Read again under the lock: a retirement that committed before it was taken has deleted the row.
+  if (lock) {
+    const [still] = await executor
+      .select({ id: emailAddressTokensTable.id })
+      .from(emailAddressTokensTable)
+      .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.userId, issued.userId)));
+    if (!still) return null;
+  }
+  return { userId: issued.userId, email: member.email };
+}
+
 /**
  * The `invite` token for a bare address (launch Phase 12, increment 4): one
  * per address, issued once and never replaced, carried by every share invite
@@ -271,28 +293,6 @@ export async function resolveInviteToken(executor: Executor, token: unknown): Pr
     .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.kind, "invite")))
     .limit(1);
   return issued?.addressNormalized ?? null;
-}
-
-export async function resolveMemberListToken(executor: Executor, token: unknown, lock = false): Promise<{ userId: string; email: string } | null> {
-  if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
-  const [issued] = await executor
-    .select({ userId: emailAddressTokensTable.userId, addressNormalized: emailAddressTokensTable.addressNormalized })
-    .from(emailAddressTokensTable)
-    .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.kind, "member_list")))
-    .limit(1);
-  if (!issued?.userId) return null;
-  const memberQ = executor.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, issued.userId));
-  const [member] = lock ? await memberQ.for("share") : await memberQ;
-  if (!member?.email || normalizeAddress(member.email) !== issued.addressNormalized) return null;
-  // Read again under the lock: a retirement that committed before it was taken has deleted the row.
-  if (lock) {
-    const [still] = await executor
-      .select({ id: emailAddressTokensTable.id })
-      .from(emailAddressTokensTable)
-      .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.userId, issued.userId)));
-    if (!still) return null;
-  }
-  return { userId: issued.userId, email: member.email };
 }
 
 /**

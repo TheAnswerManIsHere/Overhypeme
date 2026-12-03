@@ -157,8 +157,8 @@ export function emailUnsubscribeRouter(): Router {
         if (!address) return null;
         if (body.blocked === true) await suppressAddress(tx, address, "invite_block");
         else if (body.blocked === false) await liftSuppression(tx, address, "invite_block");
-        const reasons = await suppressionsFor(tx, address);
-        return { address, blocked: reasons.includes("invite_block") };
+        const blocked = typeof body.blocked === "boolean" ? body.blocked : (await suppressionsFor(tx, address)).includes("invite_block");
+        return { address, blocked };
       });
       if (!answer) { res.status(404).json(INVALID); return; }
       res.json(answer);
