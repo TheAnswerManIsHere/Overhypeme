@@ -34,6 +34,12 @@ import {
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
 import { requestMemberPicture, MemberPictureError, type MemberPictureCommand } from "../lib/memberPictures/command.js";
+import { SOMEONE_TICK } from "../lib/photoConfirmationWording.js";
+import { LIKENESS_RULE } from "../lib/imagePrompt/likenessRule.js";
+import { CHILD_PHOTO_REASON } from "../lib/photoSubjectCheck.js";
+import { runRetentionWindowJobs } from "../lib/dataLifecycle.js";
+import { someonePermissionEventsTable } from "@workspace/db/schema";
+import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 import { runFriendPhotoCleanup, __setFriendVendorDeleteForTest, FRIEND_REFERENCE_LIFETIME_SECONDS } from "../lib/memberPictures/friendPhoto.js";
 import { userOwnsUpload } from "../lib/uploadOwnership.js";
 import { ownedAiImageServedPath } from "../lib/objectAccess.js";
@@ -194,7 +200,7 @@ async function deleteJobs(attemptId: number) {
 
 const PERSON = {
   subjectKind: "human_face", confidence: "high", hasUsableHumanFace: true, hasUsableSubject: true,
-  subjectCount: 1, warnings: [], suggestedRenderMode: "human_identity_i2i",
+  subjectCount: 1, warnings: [], suggestedRenderMode: "human_identity_i2i", plainlyChild: false,
 } as const;
 
 before(async () => {
@@ -926,8 +932,8 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const [row] = await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, key));
     return row!;
   }
-  function someone(name = "Mary Jane", consent: "person" | "pet" | null = "person") {
-    return { kind: "someone" as const, name, pronouns: "she/her", consent };
+  function someone(name = "Mary Jane", consent: "person" | "pet" | null = "person", consentVersion: string | null = SOMEONE_TICK.version) {
+    return { kind: "someone" as const, name, pronouns: "she/her", consent, ...(consentVersion ? { consentVersion } : {}) };
   }
   async function deliverIt(attemptId: number) {
     assert.equal((await prompt(attemptId)).ok, true);
@@ -1173,6 +1179,138 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     const [oldPic] = await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, old.attemptId));
     assert.equal((await loadOverhype(oldPic!.permalinkSlug!))?.drawnAs?.name, "Jordan", "the frozen prompt identity, not the caption");
   });
+
+  // ── Increment 2 of PLAN_FRIEND_PHOTO_PROTECTIONS.md: the picture and the record ──
+
+  /** Run the image job, keeping each request input the engine was sent. */
+  async function drawCapturing(attemptId: number, answer: (endpoint: string) => "picture" | "refuse" = () => "picture") {
+    const inputs: { endpoint: string; input: Record<string, unknown> }[] = [];
+    const answers = new Map<string, string>();
+    __setRenderFalForTest({
+      async submit(endpoint, input) {
+        inputs.push({ endpoint, input });
+        const id = `req-${randomUUID()}`;
+        answers.set(id, answer(endpoint));
+        return id;
+      },
+      async status() { return "COMPLETED"; },
+      async result(_e, id) {
+        if (answers.get(id) === "refuse") {
+          throw new ValidationError({ message: "Unprocessable Entity", status: 422, body: { detail: [{ loc: ["body", "prompt"], msg: REFUSAL, type: "content_policy_violation" }] } });
+        }
+        return { images: [{ url: `data:image/png;base64,${png.toString("base64")}` }] };
+      },
+      async history() { throw new Error("no history in this test"); },
+    });
+    try {
+      return { out: await imageGenerationHandler.run({ attemptId }, {} as never), inputs };
+    } finally {
+      __setRenderFalForTest(null);
+    }
+  }
+
+  it("a Someone Else picture carries the likeness rule and each engine's strictest safety, on the first request and the fallback; a Me picture carries neither (intent 3)", async () => {
+    const userId = await newMember(3);
+    const { factId } = await liveFact();
+    const friend = await requestMemberPicture(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone() }));
+    assert.equal((await prompt(friend.attemptId)).ok, true);
+    const compiled = (await attempt(friend.attemptId)).compiledPrompt as { prompt: string };
+    assert.equal(compiled.prompt.split(LIKENESS_RULE).length - 1, 1, "the rule, exactly once");
+    // The photoreal engine refuses; the fallback recompiles and draws.
+    const { out, inputs } = await drawCapturing(friend.attemptId, (e) => (e === GPT ? "refuse" : "picture"));
+    assert.equal(out.ok, true);
+    const gpt = inputs.find((i) => i.endpoint === GPT)!;
+    const nb = inputs.find((i) => i.endpoint === NB)!;
+    assert.equal(gpt.input["enable_safety_checker"], true, "GPT Image: its one safety control, pinned on");
+    assert.equal(nb.input["safety_tolerance"], "1", "Nano Banana: the strictest tolerance");
+    for (const i of inputs) assert.ok(String(i.input["prompt"]).includes(LIKENESS_RULE), `${i.endpoint} carries the rule`);
+
+    const me = await requestMemberPicture(await command(userId, factId));
+    assert.equal((await prompt(me.attemptId)).ok, true);
+    const mine = await drawCapturing(me.attemptId, (e) => (e === GPT ? "refuse" : "picture"));
+    for (const i of mine.inputs) {
+      assert.ok(!String(i.input["prompt"]).includes(LIKENESS_RULE), "no rule on a Me picture");
+      assert.equal(i.input["enable_safety_checker"], undefined, "the engines' shared defaults on a Me picture");
+    }
+    assert.equal(mine.inputs.find((i) => i.endpoint === NB)!.input["safety_tolerance"], "5");
+  });
+
+  it("the friend's name passes the personal-name screen before anything is spent (intent 3)", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const key = await friendPhoto(userId);
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone("<b>Mary</b>") })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "name_not_allowed");
+    assert.equal(await creditBalance(userId), 2, "nothing spent");
+    assert.equal((await upload(key)).friendReferenceUrl, null, "no engine copy made");
+  });
+
+  it("a photo that plainly shows a child is refused, for Someone Else and for Me, new and stored, spending nothing and opening no case (intent 4)", async () => {
+    const userId = await newMember(3);
+    const { factId } = await liveFact();
+    __setTier3ForTest(async () => ({ ...PERSON, plainlyChild: true }) as never);
+    for (const extra of [{ uploadKey: await friendPhoto(userId), subject: someone() }, {}]) {
+      await assert.rejects(requestMemberPicture(await command(userId, factId, extra as Partial<MemberPictureCommand>)),
+        (e: unknown) => e instanceof MemberPictureError && e.code === "photo_unusable" && e.message === CHILD_PHOTO_REASON);
+    }
+    // A stored photo checked before the reading existed is checked again at its next use.
+    const stored = await photos.seed(userId);
+    const { plainlyChild: _p, ...older } = { ...PERSON, plainlyChild: false };
+    await db.update(uploadImageMetadataTable).set({
+      sourceImageAnalysis: { ...older, classificationMethod: "ai_vision_fallback", analyzerVersion: SOURCE_IMAGE_ANALYZER_VERSION, detections: [] } as never,
+      sourceImageAnalysisVersion: SOURCE_IMAGE_ANALYZER_VERSION,
+    }).where(eq(uploadImageMetadataTable.objectPath, stored));
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: stored })),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "photo_unusable");
+    assert.equal(await creditBalance(userId), 3, "no credit spent");
+    const cases = await db.execute(sql`SELECT count(*)::int AS n FROM quarantined_memes WHERE user_id = ${userId}`);
+    assert.equal((cases.rows[0] as { n: number }).n, 0, "no child-safety case");
+  });
+
+  it("the tick: an older page's version is refused; the current one is fingerprinted and recorded as the permission event (intent 5, 6)", async () => {
+    const userId = await newMember(3);
+    const { factId } = await liveFact();
+    const key = await friendPhoto(userId);
+    for (const stale of [null, "2026-11-30"]) {
+      await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: key, subject: someone("Mary Jane", "person", stale) })),
+        (e: unknown) => e instanceof MemberPictureError && e.code === "consent_outdated");
+    }
+    assert.equal(await creditBalance(userId), 3, "nothing spent");
+    const cmd = await command(userId, factId, { uploadKey: key, subject: someone() });
+    const { attemptId } = await requestMemberPicture(cmd);
+    // The same request id with another version is another command, refused as a reuse.
+    await assert.rejects(requestMemberPicture({ ...cmd, subject: someone("Mary Jane", "person", "2099-01-01") }),
+      (e: unknown) => e instanceof MemberPictureError && e.code === "request_reused");
+    const events = await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, attemptId));
+    assert.equal(events.length, 1);
+    assert.deepEqual({ userId: events[0]!.userId, wording: events[0]!.wording, wordingVersion: events[0]!.wordingVersion }, { userId, wording: "person", wordingVersion: SOMEONE_TICK.version });
+    assert.equal((await attempt(attemptId)).memberConsent?.version, SOMEONE_TICK.version);
+    // A Me picture writes none.
+    const me = await requestMemberPicture(await command(userId, factId));
+    assert.equal((await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, me.attemptId))).length, 0);
+  });
+
+  it("the permission event outlives the picture, has no foreign key, and with the attempt's own copy goes at 3 years, not before; provenance never holds it (intent 6)", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const { attemptId } = await requestMemberPicture(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone() }));
+    await deliverIt(attemptId);
+    const [prov] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.attemptId, attemptId));
+    assert.ok(prov, "a provenance record");
+    assert.ok(!("memberConsent" in ((prov!.snapshot as { attempt: Record<string, unknown> }).attempt)), "no consent in the provenance snapshot");
+
+    const fks = await db.execute(sql`SELECT count(*)::int AS n FROM pg_constraint WHERE conrelid = 'someone_permission_events'::regclass AND contype = 'f'`);
+    assert.equal((fks.rows[0] as { n: number }).n, 0, "no foreign key to cascade through");
+
+    const created = (await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, attemptId)))[0]!.createdAt;
+    const at = (months: number) => { const d = new Date(created); d.setUTCMonth(d.getUTCMonth() + months); return d; };
+    await runRetentionWindowJobs(at(35));
+    assert.equal((await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, attemptId))).length, 1, "kept before 3 years");
+    assert.ok((await attempt(attemptId)).memberConsent, "the attempt's copy too");
+    await runRetentionWindowJobs(at(37));
+    assert.equal((await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, attemptId))).length, 0, "gone after 3 years");
+    assert.equal((await attempt(attemptId)).memberConsent, null, "no live copy left on the attempt");
+  });
 });
 
 describe("Someone Else's switch and United States limit (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", () => {
@@ -1183,7 +1321,7 @@ describe("Someone Else's switch and United States limit (plan PLAN_FRIEND_PHOTO_
       .where(eq(uploadImageMetadataTable.objectPath, key));
     return key;
   }
-  const someone = { kind: "someone" as const, name: "Mary Jane", pronouns: "she/her", consent: "person" as const };
+  const someone = { kind: "someone" as const, name: "Mary Jane", pronouns: "she/her", consent: "person" as const, consentVersion: SOMEONE_TICK.version };
   /** Every outside call a refused admission must not make: the engine copy and the photo check. */
   let outside: string[] = [];
   const savedDeployment = process.env["REPLIT_DEPLOYMENT"];
@@ -1294,7 +1432,7 @@ describe("Someone Else's switch and United States limit (plan PLAN_FRIEND_PHOTO_
     assert.equal(offCheck.status, 403);
     assert.equal(offCheck.body.error, "someone_else_off");
     assert.notEqual((await checkAgain(ownKey, "CA")).status, 403, "the member's own photo is never refused for this");
-    assert.deepEqual((await options("US")).body.someoneElse, { available: false, reason: "off", message: null });
+    assert.deepEqual((await options("US")).body.someoneElse, { available: false, reason: "off", message: null, tick: { ...SOMEONE_TICK } });
     const offCommand = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).set("cf-ipcountry", "US")
       .send({ requestId: `req-${randomUUID()}`, uploadKey: friendKey, subject: someone });
     assert.equal(offCommand.status, 403);
@@ -1307,13 +1445,13 @@ describe("Someone Else's switch and United States limit (plan PLAN_FRIEND_PHOTO_
     assert.equal(gb.status, 403);
     assert.deepEqual(gb.body, { error: "someone_else_location", message: "Overhyping someone else is available in the United States only for now" });
     assert.equal((await checkAgain(friendKey, "PR")).body.error, "someone_else_location");
-    assert.deepEqual((await options("gb")).body.someoneElse, { available: false, reason: "location", message: "Overhyping someone else is available in the United States only for now" });
+    assert.deepEqual((await options("gb")).body.someoneElse, { available: false, reason: "location", message: "Overhyping someone else is available in the United States only for now", tick: { ...SOMEONE_TICK } });
     const gbCommand = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).set("cf-ipcountry", "GB")
       .send({ requestId: `req-${randomUUID()}`, uploadKey: friendKey, subject: someone });
     assert.equal(gbCommand.body.error, "someone_else_location");
 
     // On, in the United States.
-    assert.deepEqual((await options("US")).body.someoneElse, { available: true, reason: null, message: null });
+    assert.deepEqual((await options("US")).body.someoneElse, { available: true, reason: null, message: null, tick: { ...SOMEONE_TICK } });
     assert.notEqual((await upload("US")).status, 403, "the upload goes on to its own checks");
     assert.notEqual((await checkAgain(friendKey, "US")).status, 403);
   });
