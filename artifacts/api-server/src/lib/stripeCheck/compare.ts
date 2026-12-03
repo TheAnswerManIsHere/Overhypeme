@@ -358,6 +358,10 @@ async function checkCreditPurchase(
 async function checkDisputesOn(run: Run, stripe: StripeApi, paymentIntentId: string, userId: string, recorded: Map<string, string>): Promise<boolean> {
   const listed = await listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: paymentIntentId, ...p }));
   if (!listed.complete) { run.unreadable(paymentIntentId, userId, "payment's disputes", "Stripe's list could not be read to the end"); return false; }
+  // Read in full: the payment itself is verified, so an earlier "could not be
+  // read" item on it can resolve — even when no other read is keyed on it (a
+  // membership invoice that granted no credits).
+  run.examined.add(paymentIntentId);
   for (const d of listed.items) {
     run.examined.add(d.id);
     const ours = recorded.get(d.id);

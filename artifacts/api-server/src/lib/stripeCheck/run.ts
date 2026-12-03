@@ -343,17 +343,29 @@ export async function enqueueStripeCheck(actor: StripeCheckActor): Promise<{ job
   return { jobId: r.jobId, alreadyRunning: !r.inserted };
 }
 
+/** The least the scheduled step waits before looking again, so an early wake never spins. */
+const MIN_FOLLOW_UP_MS = 5 * 60_000;
+
 /**
  * The scheduled step: queue a run unless one ran inside the cadence. Every
  * server arms the timer, so this is what keeps several from each queuing a
  * run a day; the dedupe key keeps two from running at once.
+ *
+ * A skip says when to look again — when the next run is due, from the last
+ * run of any kind — so a server started (or an admin's Check now pressed)
+ * part-way through the day never pushes the next run a whole cadence later,
+ * which would read as overdue on the health check.
  */
-export async function scheduledStripeCheck(now = new Date()): Promise<void> {
+export async function scheduledStripeCheck(now = new Date()): Promise<{ followUpMs?: number }> {
   const live = await readStripeLiveModeStrict();
   const accountId = declaredAccountId(live);
   if (accountId) {
     const coverage = await readCoverage(accountId, live);
-    if (coverage?.lastRunAt && now.getTime() - coverage.lastRunAt.getTime() < STRIPE_CHECK_CADENCE_MS - 60 * 60_000) return;
+    if (coverage?.lastRunAt) {
+      const dueAt = coverage.lastRunAt.getTime() + STRIPE_CHECK_CADENCE_MS - 60 * 60_000;
+      if (now.getTime() < dueAt) return { followUpMs: Math.max(dueAt - now.getTime(), MIN_FOLLOW_UP_MS) };
+    }
   }
   await enqueueStripeCheck({ kind: "schedule" });
+  return {};
 }

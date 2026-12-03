@@ -300,7 +300,12 @@ const appSurface: StripeApi = {
     retrieve: fromAccount("customer", (a) => a.customers),
   },
   disputes: {
-    list: listFrom((a, p) => a.listDisputes(p as { payment_intent?: string; charge?: string })),
+    // A due `dispute_list` fault answers Stripe's 500, as a payment's dispute list can meet.
+    list: (params?: unknown): Stripe.ApiListPromise<Stripe.Dispute> => {
+      const failed = fault("dispute_list", String(asParams(params).payment_intent ?? ""));
+      if (failed) return Promise.reject(failed) as Stripe.ApiListPromise<Stripe.Dispute>;
+      return listFrom((a, p) => a.listDisputes(p as { payment_intent?: string; charge?: string }))(params);
+    },
     retrieve: fromAccount("dispute", (a) => a.disputes),
   },
   events: { list: listEvents, retrieve: retrieveEvent },

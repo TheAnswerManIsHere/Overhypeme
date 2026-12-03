@@ -506,7 +506,8 @@ function scheduleStripeCheck() {
         recordsItself: true,
         run: async () => {
           const { scheduledStripeCheck } = await import("./lib/stripeCheck/run");
-          await scheduledStripeCheck();
+          // A skip returns when the next run is due; the scheduler wakes then.
+          return scheduledStripeCheck();
         },
         failureMessage: "[stripe-check] the daily run could not be queued",
       },

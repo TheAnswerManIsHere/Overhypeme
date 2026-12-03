@@ -50,14 +50,14 @@ import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { __setStripeDriverForTests } from "../lib/stripeDriver.js";
 import { FAKE_WEBHOOK_SECRET, __setFakeStripeAccountForTests, fakeStripeDriver } from "../lib/stripeFakeDriver.js";
-import { FAKE_PACK_CREDITS, FakeStripeAccount } from "../lib/stripeFakeAccount.js";
+import { FAKE_MEMBER_PRODUCT_ID, FAKE_PACK_CREDITS, FakeStripeAccount } from "../lib/stripeFakeAccount.js";
 import { __setPartitionReaderForTests } from "../lib/stripeDatabasePartition.js";
 import { __resetVerificationStateForTests, __setStrictModeReaderForTests } from "../lib/stripeAccountGuard.js";
 import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setOperationalHealthDepsForTest, evaluateOperationalHealth } from "../lib/operationalHealth.js";
-import { __setStripeCheckDepsForTest, runStripeCheck, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
+import { __setStripeCheckDepsForTest, runStripeCheck, scheduledStripeCheck, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
 import { JobInvocation, JobOwnershipLostError, runAsInvocation } from "../lib/jobFence.js";
 import { getVerifiedStripeClient } from "../lib/stripeClient.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
@@ -378,6 +378,38 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     const history = await db.select().from(adminActionsTable)
       .where(and(eq(adminActionsTable.action, "stripe_check_run"), sql`${adminActionsTable.detail}->>'jobId' = ${String(job!.id)}`));
     assert.equal(history.length, 0, "no History row");
+  });
+
+  it("a payment whose disputes could not be read once resolves when they are read, even with no credits behind it", async () => {
+    useAccount();
+    // A membership that grants no credits: no credit purchase is ever recorded for its payment.
+    const product = account.products.get(FAKE_MEMBER_PRODUCT_ID)!;
+    product.metadata = Object.fromEntries(Object.entries(product.metadata).filter(([k]) => !k.startsWith("overhype_credits")));
+    const m = await member();
+    const bought = account.subscribe(m.customer, m.userId);
+    await deliver(...bought.events);
+    const pi = account.paymentIntentOfInvoice(bought.invoice.id);
+    account.failNextReads("dispute_list", 1);
+    const first = await check();
+    assert.equal(first.complete, false);
+    assert.deepEqual((await openItems()).map((i) => `${i.kind}:${i.objectId}`), [`unreadable:${pi}`]);
+    const second = await check();
+    assert.equal(second.complete, true, second.incomplete.join("; "));
+    assert.deepEqual(await openItems(), [], "read in full, the payment's item resolves");
+  });
+
+  it("the daily step, skipping a run that happened inside the day, asks to be woken when the next is due", async () => {
+    useAccount();
+    const acct = accountIds.at(-1)!;
+    const now = new Date();
+    await db.insert(stripeCheckCoverageTable).values({ accountId: acct, livemode: false, lastRunAt: new Date(now.getTime() - 20 * 3_600_000) });
+    const skipped = await scheduledStripeCheck(now);
+    assert.ok(skipped.followUpMs !== undefined && Math.abs(skipped.followUpMs - 3 * 3_600_000) < 1000, `wakes when due, about 3 hours on: ${JSON.stringify(skipped)}`);
+    assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 0, "nothing queued on a skip");
+    await db.update(stripeCheckCoverageTable).set({ lastRunAt: new Date(now.getTime() - 24 * 3_600_000) }).where(eq(stripeCheckCoverageTable.accountId, acct));
+    assert.deepEqual(await scheduledStripeCheck(now), {}, "due: it queues and asks for nothing special");
+    assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 1);
+    await db.delete(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE));
   });
 
   it("two billable subscriptions are reported, and a subscriber of a deleted account is passed over", async () => {
