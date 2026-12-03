@@ -135,11 +135,19 @@ beforeEach(() => {
 
 // ── Tests ──────────────────────────────────────────────────────────────────
 
-describe("GET /api/share-copy/:memeId/:platform — auth", () => {
-  it("returns 401 when unauthenticated", async () => {
+describe("GET /api/share-copy/:memeId/:platform — signed out", () => {
+  // Anyone who can view a public meme may share it (launch Phase 6,
+  // increment 2; Q13: yes). The privacy suite proves a hidden one stays 404.
+  it("answers a signed-out visitor for a public meme, and 404 for a missing one", async () => {
+    const creatorId = await createUser("Signed Out Share");
+    const factId = await insertFact("signed out");
+    const slug = `${PREFIX}anon1`;
+    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "x" });
     const app = buildTestApp({ kind: "unauthenticated" }, shareCopyRouter);
-    const res = await request(app).get(`/api/share-copy/anything/twitter`);
-    assert.equal(res.status, 401);
+    const ok = await request(app).get(`/api/share-copy/${slug}/twitter`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.platform, "twitter");
+    assert.equal((await request(app).get(`/api/share-copy/${PREFIX}missing/twitter`)).status, 404);
   });
 });
 

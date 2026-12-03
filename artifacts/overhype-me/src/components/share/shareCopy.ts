@@ -1,4 +1,5 @@
-import type { ShareIntentPlatform } from "./shareIntent";
+/** The platforms whose copy the server writes (`/api/share-copy`); the other sites' links are built from the web-share text. */
+export type ShareCopyPlatform = "twitter" | "web_share" | "copy_link" | "email";
 
 export interface TwitterShareCopy {
   platform: "twitter";
@@ -38,7 +39,7 @@ export type ShareCopyResponse =
  * gracefully degrade (typically: fall back to copy-link with the raw
  * permalink).
  */
-export async function fetchShareCopy<T extends ShareIntentPlatform>(
+export async function fetchShareCopy<T extends ShareCopyPlatform>(
   memeSlug: string,
   platform: T,
   /** What is shared: a meme (`/m/:slug`) or an Overhype (`/o/:slug`, plan PLAN_PHASE7_OVERHYPES.md §2). */

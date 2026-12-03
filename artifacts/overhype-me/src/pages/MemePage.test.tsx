@@ -216,3 +216,34 @@ describe("MemePage — the owner's visibility and delete controls (#875)", () =>
     expect(calls.find((c) => c.method === "DELETE")!.url).toBe("/api/memes/abc");
   });
 });
+
+// Launch Phase 6, increment 2: anyone who can see a public meme can share it,
+// signed in or not (Q13); the owner's own share sits in its owner controls.
+describe("MemePage — sharing someone else's meme (Phase 6)", () => {
+  function serve(body: object) {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })));
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    user = { id: "viewer-1" };
+    role = "registered";
+  });
+
+  it.each([
+    ["a signed-in visitor", { id: "viewer-1" }],
+    ["a signed-out visitor", null],
+  ])("offers %s a Share button on a public meme", async (_label, who) => {
+    user = who;
+    serve(meme);
+    renderAt("/m/abc");
+    expect((await screen.findAllByTestId("meme-share")).length).toBeGreaterThan(0);
+  });
+
+  it("gives the owner no second share button", async () => {
+    user = { id: "creator-9" };
+    serve(meme);
+    renderAt("/m/abc");
+    await screen.findAllByText(/fought a bear/i);
+    expect(screen.queryByTestId("meme-share")).toBeNull();
+  });
+});

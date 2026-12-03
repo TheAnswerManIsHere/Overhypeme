@@ -1,10 +1,9 @@
 /**
- * Phase-6 share modal component tests.
- *
- * Verifies the runtime-detection button-set switch (Share vs Email), the
- * fire-and-forget intent log (failures don't block the user's share), and
- * the Web Share API integration (AbortError is silent; other errors fall
- * back to a toast).
+ * The meme and Overhype share dialog, on the one set of share options
+ * (launch Phase 6, increment 2): the eight ways, the share sheet only where
+ * the browser has one, the record written at hand-off for a member and never
+ * for a signed-out visitor, the record never in the share's way, and every
+ * browser API called inside the tap (#854).
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -21,6 +20,10 @@ vi.mock("@/hooks/use-toast", () => ({
 }));
 vi.mock("@/lib/analytics", () => ({
   track: trackSpy,
+}));
+let signedIn = true;
+vi.mock("@workspace/replit-auth-web", () => ({
+  useAuth: () => ({ isAuthenticated: signedIn }),
 }));
 
 import { MemeShareModal } from "@/components/share/MemeShareModal";
@@ -76,7 +79,15 @@ function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
 beforeEach(() => {
   toastSpy.mockReset();
   trackSpy.mockReset();
+  signedIn = true;
 });
+
+const POPUP = "width=600,height=480,noopener,noreferrer";
+function intentBodies(): Array<{ kind: string; id: string; platform: string }> {
+  return fetchSpy.mock.calls
+    .filter(([u]) => u === "/api/share-intents")
+    .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -105,25 +116,92 @@ async function renderOpen(props: Partial<React.ComponentProps<typeof MemeShareMo
 
 // ── Tests ─────────────────────────────────────────────────────────────────
 
-describe("MemeShareModal — button-set detection", () => {
-  it("renders Share / Twitter / Copy Link when navigator.share is supported", async () => {
+const ALWAYS = ["copy-link", "twitter", "facebook", "whatsapp", "telegram", "linkedin", "email"];
+
+describe("MemeShareModal — the ways to share", () => {
+  it("offers all eight when the browser has a share sheet", async () => {
     withWebShare(async () => undefined);
     mockFetch(() => ({}));
     await renderOpen();
-    expect(screen.getByTestId("share-modal-web-share")).toBeTruthy();
-    expect(screen.queryByTestId("share-modal-email")).toBeNull();
-    expect(screen.getByTestId("share-modal-twitter")).toBeTruthy();
-    expect(screen.getByTestId("share-modal-copy-link")).toBeTruthy();
+    for (const id of [...ALWAYS, "web-share"]) expect(screen.getByTestId(`share-modal-${id}`)).toBeTruthy();
   });
 
-  it("renders Email / Twitter / Copy Link when navigator.share is NOT supported", async () => {
+  it("offers the other seven when it has none", async () => {
     withoutWebShare();
     mockFetch(() => ({}));
     await renderOpen();
-    expect(screen.getByTestId("share-modal-email")).toBeTruthy();
+    for (const id of ALWAYS) expect(screen.getByTestId(`share-modal-${id}`)).toBeTruthy();
     expect(screen.queryByTestId("share-modal-web-share")).toBeNull();
-    expect(screen.getByTestId("share-modal-twitter")).toBeTruthy();
-    expect(screen.getByTestId("share-modal-copy-link")).toBeTruthy();
+  });
+});
+
+describe("MemeShareModal — each site's window, and its record", () => {
+  const SITES: Array<[string, RegExp]> = [
+    ["facebook", /^https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=/],
+    ["whatsapp", /^https:\/\/wa\.me\/\?text=/],
+    ["telegram", /^https:\/\/t\.me\/share\/url\?url=/],
+    ["linkedin", /^https:\/\/www\.linkedin\.com\/sharing\/share-offsite\/\?url=/],
+  ];
+  for (const [site, address] of SITES) {
+    it(`${site} opens in the tap with the permalink, and a member's share is recorded`, async () => {
+      const openSpy = vi.fn();
+      vi.stubGlobal("open", openSpy);
+      mockFetch(() => ({}));
+      await renderOpen();
+      fireEvent.click(screen.getByTestId(`share-modal-${site}`));
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      const [url, target, features] = openSpy.mock.calls[0]!;
+      expect(String(url)).toMatch(address);
+      expect(String(url)).toContain(encodeURIComponent(FALLBACK));
+      expect([target, features]).toEqual(["_blank", POPUP]);
+      expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: site }]);
+      expect(trackSpy).toHaveBeenCalledWith("share", { platform: site });
+    });
+  }
+
+  it("records nothing for a signed-out visitor, who may still share (Q9, Q13)", async () => {
+    signedIn = false;
+    const openSpy = vi.fn();
+    vi.stubGlobal("open", openSpy);
+    mockFetch(() => ({}));
+    await renderOpen({ kind: "overhype" });
+    fireEvent.click(screen.getByTestId("share-modal-whatsapp"));
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(intentBodies()).toEqual([]);
+  });
+
+  it("names an Overhype as an Overhype", async () => {
+    const openSpy = vi.fn();
+    vi.stubGlobal("open", openSpy);
+    mockFetch(() => ({}));
+    await renderOpen({ kind: "overhype" });
+    fireEvent.click(screen.getByTestId("share-modal-telegram"));
+    expect(intentBodies()).toEqual([{ kind: "overhype", id: SLUG, platform: "telegram" }]);
+  });
+});
+
+describe("MemeShareModal — email goes through the invite route", () => {
+  it("sends the permalink with no recipient name, and records the share once it is accepted", async () => {
+    mockFetch((url) => (url === "/api/share/invite" ? { success: true } : {}));
+    await renderOpen();
+    fireEvent.change(screen.getByLabelText(/their email address/i), { target: { value: "pat@example.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /send invite/i }));
+    });
+    await waitFor(() => expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "email" }]));
+    const [, init] = fetchSpy.mock.calls.find(([u]) => u === "/api/share/invite")!;
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ recipientEmail: "pat@example.com", shareUrl: FALLBACK });
+  });
+
+  it("records nothing when the invite is refused", async () => {
+    mockFetch((url) => (url === "/api/share/invite" ? new Response(JSON.stringify({ error: "no" }), { status: 400 }) : {}));
+    await renderOpen();
+    fireEvent.change(screen.getByLabelText(/their email address/i), { target: { value: "pat@example.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /send invite/i }));
+    });
+    await waitFor(() => expect(toastSpy).toHaveBeenCalled());
+    expect(intentBodies()).toEqual([]);
   });
 });
 
@@ -151,9 +229,8 @@ describe("MemeShareModal — Web Share button", () => {
     });
     expect(trackSpy).toHaveBeenCalledWith("share", { platform: "web_share" });
     expect(onClose).toHaveBeenCalled();
-    // The intent POST is fire-and-forget; assert one was issued.
-    const intentCall = fetchSpy.mock.calls.find(([u]) => u === "/api/share-intents");
-    expect(intentCall).toBeTruthy();
+    // The intent POST is fire-and-forget; assert one was issued, naming the meme.
+    expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "web_share" }]);
   });
 
   it("is silent when the user dismisses the share sheet (AbortError)", async () => {
@@ -166,6 +243,7 @@ describe("MemeShareModal — Web Share button", () => {
       fireEvent.click(screen.getByTestId("share-modal-web-share"));
     });
     await waitFor(() => expect(toastSpy).not.toHaveBeenCalled());
+    expect(intentBodies()).toEqual([]);
   });
 
   it("falls back to a generic toast on non-Abort errors", async () => {
@@ -196,15 +274,15 @@ describe("MemeShareModal — Twitter button", () => {
       return {};
     });
 
-    const { onClose } = await renderOpen();
+    await renderOpen();
     await act(async () => {
       fireEvent.click(screen.getByTestId("share-modal-twitter"));
     });
     await waitFor(() => expect(openSpy).toHaveBeenCalled());
 
-    expect(openSpy).toHaveBeenCalledWith(intentUrl, "_blank", "noopener,noreferrer");
-    expect(onClose).toHaveBeenCalled();
+    expect(openSpy).toHaveBeenCalledWith(intentUrl, "_blank", POPUP);
     expect(trackSpy).toHaveBeenCalledWith("share", { platform: "twitter" });
+    expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "twitter" }]);
   });
 
   it("falls back to a minimal Twitter intent URL when the server fetch fails", async () => {
@@ -243,7 +321,7 @@ describe("MemeShareModal — Copy Link button", () => {
       return {};
     });
 
-    const { onClose } = await renderOpen();
+    await renderOpen();
     await act(async () => {
       fireEvent.click(screen.getByTestId("share-modal-copy-link"));
     });
@@ -252,8 +330,19 @@ describe("MemeShareModal — Copy Link button", () => {
     expect(toastSpy).toHaveBeenCalled();
     const payload = toastSpy.mock.calls[0]?.[0] as { title?: string };
     expect(payload?.title).toMatch(/copied/i);
-    expect(onClose).toHaveBeenCalled();
     expect(trackSpy).toHaveBeenCalledWith("share", { platform: "copy_link" });
+    expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "copy_link" }]);
+  });
+
+  it("records nothing when the copy fails", async () => {
+    withClipboard(async () => { throw new Error("denied"); });
+    mockFetch(() => ({}));
+    await renderOpen();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("share-modal-copy-link"));
+    });
+    await waitFor(() => expect(toastSpy).toHaveBeenCalled());
+    expect(intentBodies()).toEqual([]);
   });
 });
 
