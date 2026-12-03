@@ -100,6 +100,8 @@ const ADMIN_AUTH_ROUTES: readonly RouteEntry[] = [
   // Missed Stripe events: the list and the replay (Issue #1244).
   { method: "get",    path: "/admin/stripe/missed-events" },
   { method: "post",   path: "/admin/stripe/missed-events/:eventId/replay" },
+  { method: "get",    path: "/admin/stripe/check" },
+  { method: "post",   path: "/admin/stripe/check/run" },
   { method: "get",    path: "/admin/feature-flags" },
   { method: "patch",  path: "/admin/feature-flags" },
   { method: "post",   path: "/admin/_debug/sentry" },

@@ -14,6 +14,9 @@
 -- the account-deletion purge deletes). An item holds identifiers and a
 -- sentence, no payment details.
 --
+-- Each CHECK is written in the form PostgreSQL prints back, so a copy of the
+-- database (dump and restore) compares equal to the build.
+--
 -- Row-state matrix: both tables are new, so every existing row is "no row";
 -- nothing is backfilled. The first complete run fills them.
 --
@@ -37,9 +40,9 @@ CREATE TABLE IF NOT EXISTS "stripe_check_items" (
   "last_verified_at" timestamp with time zone NOT NULL DEFAULT now(),
   "announced_at" timestamp with time zone,
   "resolved_at" timestamp with time zone,
-  CONSTRAINT "stripe_check_items_kind_chk" CHECK ("kind" IN ('access_kept','access_missing','record_differs','payment_unrecorded','credits_missing','credits_not_taken_back','credits_owed_back','dispute_unrecorded','dispute_differs','two_billable_subscriptions','no_owner','unverifiable','unreadable')),
-  CONSTRAINT "stripe_check_items_action_chk" CHECK ("action" IN ('repair','another_action','reread')),
-  CONSTRAINT "stripe_check_items_status_chk" CHECK ("status" IN ('open','resolved'))
+  CONSTRAINT "stripe_check_items_kind_chk" CHECK (((kind)::text = ANY (ARRAY[('access_kept'::character varying)::text, ('access_missing'::character varying)::text, ('record_differs'::character varying)::text, ('payment_unrecorded'::character varying)::text, ('credits_missing'::character varying)::text, ('credits_not_taken_back'::character varying)::text, ('credits_owed_back'::character varying)::text, ('dispute_unrecorded'::character varying)::text, ('dispute_differs'::character varying)::text, ('two_billable_subscriptions'::character varying)::text, ('no_owner'::character varying)::text, ('unverifiable'::character varying)::text, ('unreadable'::character varying)::text]))),
+  CONSTRAINT "stripe_check_items_action_chk" CHECK (((action)::text = ANY (ARRAY[('repair'::character varying)::text, ('another_action'::character varying)::text, ('reread'::character varying)::text]))),
+  CONSTRAINT "stripe_check_items_status_chk" CHECK (((status)::text = ANY (ARRAY[('open'::character varying)::text, ('resolved'::character varying)::text])))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "stripe_check_items_identity_uq"
   ON "stripe_check_items" ("account_id", "livemode", "object_id", "kind");
