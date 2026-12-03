@@ -42,6 +42,7 @@ import { logger } from "../lib/logger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
+import { someoneElseDefault, someoneElseOn } from "./helpers/someoneElseSwitch.js";
 
 const PREFIX = `t-p14pc-${randomUUID().slice(0, 6)}-`;
 const FACT_PREFIX = "t_p14pc_fact_";
@@ -76,6 +77,8 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
   let factId: number;
 
   before(async () => {
+    // A friend's photo upload is refused while Someone Else is off (PLAN_FRIEND_PHOTO_PROTECTIONS.md).
+    await someoneElseOn();
     photos.setUp();
     for (const k of unset) { saved[k] = process.env[k]; delete process.env[k]; }
     const fact = await insertLiveFact({
@@ -90,6 +93,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
     await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     await photos.tearDown();
+    await someoneElseDefault();
   });
 
   describe("an upload", () => {

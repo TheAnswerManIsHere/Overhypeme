@@ -57,10 +57,14 @@ import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { withCast } from "./helpers/gagCast.js";
 import { giveExampleSet } from "./helpers/gagExampleSets.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { someoneElseDefault, someoneElseOn } from "./helpers/someoneElseSwitch.js";
 import { clearPacingCache, currentEnginePacing, pacingFromSamples } from "../lib/memberPictures/pacing.js";
 import { showOrdinals, SHOW_EPOCH } from "../lib/memberPictures/show.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
 import memesRouter from "../routes/memes.js";
+import usersRouter from "../routes/users.js";
+import storageRouter from "../routes/storage.js";
+import express from "express";
 import request from "supertest";
 
 const RUN = randomUUID().slice(0, 8);
@@ -931,6 +935,9 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
   }
   let vendorDeletes: string[] = [];
   let lifecycles: unknown[] = [];
+  // Someone Else is off unless an administrator turns it on (PLAN_FRIEND_PHOTO_PROTECTIONS.md).
+  before(someoneElseOn);
+  after(someoneElseDefault);
   beforeEach(() => {
     vendorDeletes = [];
     lifecycles = [];
@@ -1165,6 +1172,150 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     await db.update(imagePromptAttemptsTable).set({ memberSubject: null }).where(eq(imagePromptAttemptsTable.id, old.attemptId));
     const [oldPic] = await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, old.attemptId));
     assert.equal((await loadOverhype(oldPic!.permalinkSlug!))?.drawnAs?.name, "Jordan", "the frozen prompt identity, not the caption");
+  });
+});
+
+describe("Someone Else's switch and United States limit (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", () => {
+  const app = (userId: string) => buildTestApp({ kind: "authenticated", userId }, express.Router().use(memberPicturesRouter, usersRouter, storageRouter));
+  async function friendPhoto(userId: string): Promise<string> {
+    const key = await photos.seed(userId);
+    await db.update(uploadImageMetadataTable).set({ purpose: "friend", friendDeadline: sql`now() + interval '24 hours'` })
+      .where(eq(uploadImageMetadataTable.objectPath, key));
+    return key;
+  }
+  const someone = { kind: "someone" as const, name: "Mary Jane", pronouns: "she/her", consent: "person" as const };
+  /** Every outside call a refused admission must not make: the engine copy and the photo check. */
+  let outside: string[] = [];
+  const savedDeployment = process.env["REPLIT_DEPLOYMENT"];
+  beforeEach(() => {
+    outside = [];
+    __setReferenceFalUploadForTest(async () => { outside.push("engine copy"); return `https://example.test/r-${randomUUID()}.jpg`; });
+    __setTier3ForTest(async () => { outside.push("photo check"); return { ...PERSON } as never; });
+    __setFriendVendorDeleteForTest(async () => {});
+  });
+  afterEach(async () => {
+    __setFriendVendorDeleteForTest(null);
+    if (savedDeployment === undefined) delete process.env["REPLIT_DEPLOYMENT"]; else process.env["REPLIT_DEPLOYMENT"] = savedDeployment;
+    await someoneElseDefault();
+  });
+
+  async function refusedBeforeAnything(cmd: MemberPictureCommand, code: string): Promise<void> {
+    const before = await creditBalance(cmd.userId);
+    await assert.rejects(requestMemberPicture(cmd), (e: unknown) => e instanceof MemberPictureError && e.code === code && e.status === 403);
+    assert.equal(await creditBalance(cmd.userId), before, "no credit spent");
+    assert.deepEqual(outside, [], "no outside call made");
+    const made = await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable)
+      .where(and(eq(imagePromptAttemptsTable.userId, cmd.userId), eq(imagePromptAttemptsTable.memberRequestId, cmd.requestId)));
+    assert.equal(made.length, 0, "no attempt");
+  }
+
+  it("off by default: the command refuses Someone Else, from a friend's photo or a stored one, before any outside call or credit", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    await refusedBeforeAnything(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone, country: "US" }), "someone_else_off");
+    await refusedBeforeAnything(await command(userId, factId, { subject: someone, country: "US" }), "someone_else_off");
+    const friend = await db.select({ admitted: uploadImageMetadataTable.friendLastAdmittedAt, ref: uploadImageMetadataTable.friendReferenceUrl })
+      .from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId));
+    assert.ok(friend.every((f) => f.admitted === null && f.ref === null), "no friend's photo admitted or copied");
+  });
+
+  it("while off, Me and My pet are unaffected", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    const { attemptId, created } = await requestMemberPicture(await command(userId, factId, { country: "CA" }));
+    assert.equal(created, true);
+    assert.equal((await attempt(attemptId)).memberSubject?.kind, "me");
+  });
+
+  it("when on, only the country code US is admitted: elsewhere and the territories are refused with their own reason", async () => {
+    await someoneElseOn();
+    const userId = await newMember(3);
+    const { factId } = await liveFact();
+    for (const country of ["CA", "GB", "PR", "GU", "VI", "AS", "MP"]) {
+      const cmd = await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone, country });
+      await refusedBeforeAnything(cmd, "someone_else_location");
+      await assert.rejects(requestMemberPicture(cmd), (e: unknown) => e instanceof Error && e.message === "Overhyping someone else is available in the United States only for now");
+    }
+    const { created } = await requestMemberPicture(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone, country: "US" }));
+    assert.equal(created, true, "admitted from the United States");
+  });
+
+  it("a missing location is refused on the published app and admitted in development", async () => {
+    await someoneElseOn();
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    // The fixture photo is stored first: the storage double refuses to run as the published app.
+    const published = await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone, country: null });
+    process.env["REPLIT_DEPLOYMENT"] = "1";
+    await refusedBeforeAnything(published, "someone_else_location");
+    process.env["REPLIT_DEPLOYMENT"] = "0";
+    const { created } = await requestMemberPicture(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone, country: null }));
+    assert.equal(created, true);
+  });
+
+  it("an attempt already admitted is unaffected by turning it off: its resend answers with the same picture, spending nothing", async () => {
+    await someoneElseOn();
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const cmd = await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone, country: "US" });
+    const first = await requestMemberPicture(cmd);
+    await someoneElseDefault();
+    const balance = await creditBalance(userId);
+    const again = await requestMemberPicture({ ...cmd, country: "CA" });
+    assert.equal(again.attemptId, first.attemptId);
+    assert.equal(again.created, false);
+    assert.equal(await creditBalance(userId), balance);
+  });
+
+  it("the routes: the friend upload and Check again on a friend's photo are refused while unavailable; the member's own photo is not; picture options say which", async () => {
+    const userId = await newMember(1);
+    const { factId } = await liveFact();
+    const friendKey = await friendPhoto(userId);
+    const ownKey = await photos.seed(userId);
+
+    const upload = (country?: string) => {
+      const r = request(app(userId)).post("/api/storage/upload-meme?purpose=friend").set("Content-Type", "image/jpeg");
+      return (country ? r.set("cf-ipcountry", country) : r).send(Buffer.from([0xff, 0xd8, 0xff]));
+    };
+    const checkAgain = (path: string, country?: string) => {
+      const r = request(app(userId)).post("/api/users/me/uploads/subject-check");
+      return (country ? r.set("cf-ipcountry", country) : r).send({ path });
+    };
+    const options = (country?: string) => {
+      const r = request(app(userId)).get(`/api/facts/${factId}/picture-options`);
+      return country ? r.set("cf-ipcountry", country) : r;
+    };
+
+    // Off.
+    const offUpload = await upload("US");
+    assert.equal(offUpload.status, 403);
+    assert.equal(offUpload.body.error, "someone_else_off");
+    const offCheck = await checkAgain(friendKey, "US");
+    assert.equal(offCheck.status, 403);
+    assert.equal(offCheck.body.error, "someone_else_off");
+    assert.notEqual((await checkAgain(ownKey, "CA")).status, 403, "the member's own photo is never refused for this");
+    assert.deepEqual((await options("US")).body.someoneElse, { available: false, reason: "off", message: null });
+    const offCommand = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).set("cf-ipcountry", "US")
+      .send({ requestId: `req-${randomUUID()}`, uploadKey: friendKey, subject: someone });
+    assert.equal(offCommand.status, 403);
+    assert.equal(offCommand.body.error, "someone_else_off");
+    assert.deepEqual(outside, [], "no outside call made by any refused route");
+
+    // On, outside the United States.
+    await someoneElseOn();
+    const gb = await upload("GB");
+    assert.equal(gb.status, 403);
+    assert.deepEqual(gb.body, { error: "someone_else_location", message: "Overhyping someone else is available in the United States only for now" });
+    assert.equal((await checkAgain(friendKey, "PR")).body.error, "someone_else_location");
+    assert.deepEqual((await options("gb")).body.someoneElse, { available: false, reason: "location", message: "Overhyping someone else is available in the United States only for now" });
+    const gbCommand = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).set("cf-ipcountry", "GB")
+      .send({ requestId: `req-${randomUUID()}`, uploadKey: friendKey, subject: someone });
+    assert.equal(gbCommand.body.error, "someone_else_location");
+
+    // On, in the United States.
+    assert.deepEqual((await options("US")).body.someoneElse, { available: true, reason: null, message: null });
+    assert.notEqual((await upload("US")).status, 403, "the upload goes on to its own checks");
+    assert.notEqual((await checkAgain(friendKey, "US")).status, 403);
   });
 });
 

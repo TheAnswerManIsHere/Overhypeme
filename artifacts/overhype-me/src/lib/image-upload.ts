@@ -167,8 +167,10 @@ export async function uploadUserImage(
   });
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-    // A photo-confirmation refusal carries a code and a sentence; show the sentence.
-    throw new Error((errBody.error?.startsWith("photo_confirmation") ? errBody.message : errBody.error) ?? `Upload failed (${res.status})`);
+    // A refusal that carries a code and a sentence (a photo confirmation, Someone
+    // Else switched off or out of the country) shows the sentence; the rest
+    // carry their sentence in `error`.
+    throw new Error(errBody.message ?? errBody.error ?? `Upload failed (${res.status})`);
   }
   const data = (await res.json()) as {
     objectPath: string;

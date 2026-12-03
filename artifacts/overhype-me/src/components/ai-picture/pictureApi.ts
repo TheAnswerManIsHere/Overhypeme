@@ -23,6 +23,13 @@ export interface PictureOptions {
   choice: boolean;
   credits: number;
   nextIsFree: boolean;
+  /**
+   * Whether Someone Else is offered to this member here and now (plan
+   * PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1): the server's decision from
+   * its switch and the request's country, never the page's. `message` is set
+   * only when the reason is the country. Absent from an older server: not offered.
+   */
+  someoneElse?: { available: boolean; reason: "off" | "location" | null; message: string | null };
 }
 
 export interface LookStyle {

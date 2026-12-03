@@ -15,6 +15,7 @@ import {
   processAndStoreUserUpload,
 } from "../lib/userImageUpload";
 import { confirmationFromRequest } from "../lib/photoConfirmation";
+import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 
 export { getUploadImageMetadata } from "../lib/userImageUpload";
 export type { UploadImageMetadata } from "../lib/userImageUpload";
@@ -67,6 +68,11 @@ router.post(
   "/storage/upload-meme",
   express.raw({ type: "*/*", limit: `${MAX_UPLOAD_SIZE_MB}mb` }),
   async (req: Request, res: Response) => {
+    const purpose = req.query["purpose"] === "friend" ? "friend" : undefined;
+    // A friend's photo only while Someone Else is available to this request
+    // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1): refused before the
+    // photo is checked, stored or sent anywhere.
+    if (purpose === "friend" && await refuseSomeoneElse(req, res)) return;
     const result = await processAndStoreUserUpload(
       req,
       res,
@@ -75,7 +81,7 @@ router.post(
       // `?purpose=friend`: a photo of someone else, for one Overhype (plan PLAN_OVERHYPE_WHO.md).
       {
         variant: "meme",
-        purpose: req.query["purpose"] === "friend" ? "friend" : undefined,
+        purpose,
         confirmation: confirmationFromRequest(req),
       },
     );

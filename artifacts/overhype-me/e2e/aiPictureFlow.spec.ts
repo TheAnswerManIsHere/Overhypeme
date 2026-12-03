@@ -49,8 +49,11 @@ const overhypePage = (owner: boolean) => ({
   ...(owner ? { aiImageId: 77, drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false } : {}),
 });
 
+/** The server's answer when Someone Else is offered (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1). */
+const SOMEONE_ELSE_OFFERED = { available: true, reason: null, message: null };
+
 /** Stubs every route the Overhype page, its own page and the builder read; the Overhype draws until `finish()`. */
-async function stubOverhypes(page: Page, opts: { finished?: boolean } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
+async function stubOverhypes(page: Page, opts: { finished?: boolean; someoneElse?: unknown } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
   const commands: Array<Record<string, unknown>> = [];
   let done = false;
   const state = () => picture(done ? "done" : "drawing", commands[0]!);
@@ -65,7 +68,7 @@ async function stubOverhypes(page: Page, opts: { finished?: boolean } = {}): Pro
   await page.route(/\/api\/look-styles$/, (r) => json(r, []));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
     gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", examples: { male: null, female: null, pet: null } }],
-    choice: false, credits: 3, nextIsFree: false,
+    choice: false, credits: 3, nextIsFree: false, someoneElse: opts.someoneElse ?? SOMEONE_ELSE_OFFERED,
   }));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/member-pictures$`), (r) => {
     commands.push(r.request().postDataJSON() as Record<string, unknown>);
@@ -227,7 +230,7 @@ test("Fact Visual Interpretations show each example image whole, whatever its sh
       { gagId: 9, slot: 1, description: "{NAME} lifts the forklift.", examples: { male: "/ex/tall", female: null, pet: null } },
       { gagId: 10, slot: 2, description: "{NAME} lifts the warehouse.", examples: { male: "/ex/wide", female: null, pet: null } },
     ],
-    choice: true, credits: 3, nextIsFree: false,
+    choice: true, credits: 3, nextIsFree: false, someoneElse: SOMEONE_ELSE_OFFERED,
   }));
 
   await page.goto(`/facts/${FACT_ID}/overhype`);
@@ -374,6 +377,17 @@ for (const signedIn of [false, true]) {
     }
   });
 }
+
+test("Fact of the Day's \"Overhype It\" lands on Me while Someone Else is switched off (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", async ({ page }) => {
+  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await stubOverhypes(page, { someoneElse: { available: false, reason: "off", message: null } });
+  await page.goto(`/facts/${FACT_ID}/overhype?who=someone&${TAGS}`);
+  await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
+  await expect(page.getByTestId("ai-picture-who-me")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("ai-picture-who-someone")).toHaveCount(0);
+  await expect(page.getByText("What name and pronoun should we use?")).toHaveCount(0);
+});
 
 test("an older Overhype's \"Made with AI\" label sits on the picture's lower-left corner, at an iPad's width and a phone's, landscape or portrait, for its owner (#1472)", async ({ page }) => {
   // A picture made before drawn marks (no `marked`), so the page lays the label over it. The owner's
