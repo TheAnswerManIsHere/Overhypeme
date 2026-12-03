@@ -283,7 +283,7 @@ test.describe("Public described screens", () => {
     await expect(page.getByText("Sign up or sign in to make a meme with your photo")).toBeVisible();
     await expect(page.getByText("Already have an account? Just sign in. New here? Sign up first.")).toBeVisible();
     await expect(page.getByText("Sign up to create a meme using your photo")).toHaveCount(0);
-    const action = page.getByRole("button", { name: "Sign up or sign in", exact: true });
+    const action = page.getByTestId("guest-photo-signup");
     await expect(action).toBeVisible();
     await action.click();
     // Issue #1541: the guest photo panel opens sign-up on Create account.

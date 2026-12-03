@@ -24,6 +24,7 @@ export function GuestPhotoSignupPanel() {
       <button
         type="button"
         onClick={goToSignUp}
+        data-testid="guest-photo-signup"
         className="w-full rounded-full bg-[#ff6b35] px-6 py-3 text-sm font-bold uppercase tracking-widest text-white transition-opacity hover:opacity-90 active:opacity-80"
       >
         Sign up or sign in

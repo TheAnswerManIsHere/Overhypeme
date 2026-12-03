@@ -221,7 +221,8 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
     await page.goto(url.pathname + url.search);
     await page.getByTestId("fact-make-meme").click();
     await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
-    await page.getByRole("button", { name: "Sign up or sign in" }).click();
+    // The photo panel's own button: a sign-in gate on the same page shares its words (Issue #1541).
+    await page.getByTestId("guest-photo-signup").click();
     // The link's name personalises this browser (identity flow) and pre-fills
     // the sign-up form; the account takes whatever the person submits.
     await registerConfirmOnboard(page, `loop-fact+${Date.now()}@example.test`, "Casey", "Sam");
