@@ -279,7 +279,7 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
       originalWidth: t.originalWidth,
       originalHeight: t.originalHeight,
       uploadFileSizeBytes: t.uploadFileSizeBytes,
-      heartCount: t.heartCount,
+      reactionCounts: t.reactionCounts,
       restricted: rowRestricted("meme"),
     })
     .from(t)

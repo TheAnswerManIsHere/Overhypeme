@@ -9,9 +9,8 @@ import {
   factsTable, hashtagsTable, factHashtagsTable,
   commentsTable, externalLinksTable, usersTable,
   pendingReviewsTable, userFactPreferencesTable,
-  reactionsTable,
 } from "@workspace/db/schema";
-import { setFactRating, getViewerFactRatings, toggleHeart, getViewerReactionTargetIds, HeartTargetGone } from "../lib/reactions";
+import { getViewerReactions, reactionFields } from "../lib/reactions";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
@@ -22,7 +21,6 @@ import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { eq, sql, desc, asc, ilike, and, inArray, isNull, not, like, or } from "drizzle-orm";
 import {
   ListFactsQueryParams, GetFactParams,
-  RateFactParams, RateFactBody,
   ListCommentsParams, ListCommentsQueryParams, AddCommentParams, AddCommentBody,
 } from "@workspace/api-zod";
 
@@ -38,7 +36,7 @@ async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], use
   const hMap = new Map<number, string[]>();
   for (const r of fhRows) { if (!hMap.has(r.factId)) hMap.set(r.factId, []); hMap.get(r.factId)!.push(r.name); }
 
-  const rMap = userId ? await getViewerFactRatings(userId, ids) : new Map<number, string>();
+  const rMap = await getViewerReactions(userId, "fact", ids);
 
   const sIds = [...new Set(facts.filter((f) => f.submittedById).map((f) => f.submittedById!))];
   const sMap = new Map<string, { displayName: string | null; avatarUrl: string | null }>();
@@ -56,11 +54,12 @@ async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], use
   }
 
   return facts.map((f) => ({
-    id: f.id, text: f.text, upvotes: f.upvotes, downvotes: f.downvotes, score: f.score, wilsonScore: f.wilsonScore,
+    // The five counts and the viewer's own; the 👎 count, and Wilson which would
+    // reveal it, never leave the server except to admins.
+    id: f.id, text: f.text, ...reactionFields(f.reactionCounts, rMap.get(f.id)),
     commentCount: f.commentCount, shareCount: f.shareCount, hashtags: hMap.get(f.id) ?? [],
     submittedBy: f.submittedById ? (sMap.get(f.submittedById)?.displayName ?? null) : null,
     submittedByImage: f.submittedById ? (sMap.get(f.submittedById)?.avatarUrl ?? null) : null,
-    userRating: userId ? (rMap.get(f.id) ?? null) : null,
     createdAt: f.createdAt.toISOString(),
     updatedAt: f.updatedAt.toISOString(),
   }));
@@ -374,24 +373,6 @@ router.post("/facts/:factId/share", async (req: AuthenticatedRequest, res: Respo
 // all via createTriageReview → triage → enrich → activate). There is deliberately
 // no route here.
 
-// POST /facts/:factId/rating
-router.post("/facts/:factId/rating", async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const paramsParsed = RateFactParams.safeParse(req.params);
-  const bodyParsed = RateFactBody.safeParse(req.body);
-  if (!paramsParsed.success || !bodyParsed.success) { res.status(400).json({ error: "Invalid input" }); return; }
-
-  const factId = paramsParsed.data.factId;
-  const userId = req.user.id;
-  const { rating } = bodyParsed.data;
-
-  const [factExists] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, factId), factPublic())).limit(1);
-  if (!factExists) { res.status(404).json({ error: "Fact not found" }); return; }
-
-  const result = await setFactRating(userId, factId, rating);
-  res.json(result);
-});
-
 /** Per-account comment limits: [counter, how many, in how long]. */
 const COMMENT_LIMITS: ReadonlyArray<readonly [string, number, number]> = [
   ["comments-10m", 5, 10 * 60_000],
@@ -411,7 +392,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
 
   const orderBy = sort === "new"
     ? [desc(commentsTable.createdAt)]
-    : [desc(commentsTable.heartCount), desc(commentsTable.createdAt)];
+    : [desc(commentsTable.reactionTotal), desc(commentsTable.createdAt)];
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
 
   // The viewer's own comments still waiting for review are shown to them, and
@@ -444,9 +425,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     }
   }
 
-  const heartedIds = viewerId
-    ? await getViewerReactionTargetIds(viewerId, "comment", "heart", rows.map((c) => c.id))
-    : new Set<number>();
+  const viewerReactions = await getViewerReactions(viewerId, "comment", rows.map((c) => c.id));
 
   const toItem = (c: typeof rows[number], waiting: boolean) => ({
     id: c.id, factId: c.factId, text: c.text,
@@ -455,8 +434,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     authorName: c.authorId ? (aMap.get(c.authorId)?.displayName ?? null) : c.authorDeletedAt ? "Former member" : null,
     authorImage: c.authorId ? (aMap.get(c.authorId)?.avatarUrl ?? null) : null,
     createdAt: c.createdAt.toISOString(),
-    heartCount: c.heartCount ?? 0,
-    viewerHasHearted: heartedIds.has(c.id),
+    ...reactionFields(c.reactionCounts, viewerReactions.get(c.id)),
     ...(waiting ? { pending: true, holdReason: c.holdReason ?? null } : {}),
   });
   const comments = [...ownWaiting.map((c) => toItem(c, true)), ...rows.map((c) => toItem(c, false))];
@@ -523,8 +501,7 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
     // The third picture projection: the echo of the comment just created.
     authorImage: profilePictureUrl(req.user.profileImageUrl),
     createdAt: comment.createdAt.toISOString(),
-    heartCount: 0,
-    viewerHasHearted: false,
+    ...reactionFields({}, null),
     pending: !published,
     holdReason: comment.holdReason,
   });
@@ -539,27 +516,6 @@ router.delete("/comments/:id", async (req: AuthenticatedRequest, res: Response) 
   // Someone else's comment answers exactly like a missing one.
   if (!result.ok) { res.status(404).json({ error: "Comment not found" }); return; }
   res.status(204).end();
-});
-
-// POST /comments/:id/heart — toggle heart reaction on a comment
-router.post("/comments/:id/heart", async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const commentId = parseInt(String(req.params["id"] ?? ""), 10);
-  if (isNaN(commentId)) { res.status(400).json({ error: "Invalid id" }); return; }
-
-  const [exists] = await db.select({ id: commentsTable.id })
-    .from(commentsTable)
-    .where(and(eq(commentsTable.id, commentId), commentVisible()))
-    .limit(1);
-  if (!exists) { res.status(404).json({ error: "Comment not found" }); return; }
-
-  try {
-    res.json(await toggleHeart(req.user.id, "comment", commentId));
-  } catch (err) {
-    // Deleted between the check and the lock: the same answer as a missing one.
-    if (err instanceof HeartTargetGone) { res.status(404).json({ error: "Comment not found" }); return; }
-    throw err;
-  }
 });
 
 export default router;

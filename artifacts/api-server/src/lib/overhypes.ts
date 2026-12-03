@@ -11,6 +11,7 @@ import { liveContent } from "./contentVisibility";
 import { itemAccess, overhypeItem } from "./memeVisibility";
 import { renderPersonalized } from "./renderCanonical";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+import type { ReactionCounts } from "@workspace/db/schema";
 import { servedPathOf } from "./objectAccess";
 
 export type OverhypeShape = "portrait" | "landscape" | "square";
@@ -34,6 +35,8 @@ export interface OverhypeRecord {
    */
   servedPath: string;
   createdAt: Date;
+  /** Its five counted reactions' stored counts (migration 0199). */
+  reactionCounts: ReactionCounts;
   shape: OverhypeShape;
   /** The name and pronouns it was drawn with: its frozen prompt identity. Null when the attempt recorded none. */
   drawnAs: { name: string; pronouns: string | null } | null;
@@ -73,7 +76,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   const [row] = await db
     .select({
       id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a), restricted: rowRestricted("overhype"),
-      factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt,
+      factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt, reactionCounts: a.reactionCounts,
       factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
       memberSubject: imagePromptAttemptsTable.memberSubject,
@@ -93,7 +96,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null,
     isPublic: row.isPublic, isLive: row.isLive, restricted: row.restricted, factId: row.factId, factIsActive: row.factIsActive,
-    storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, shape: shapeOf(row.renderControls), drawnAs,
+    storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, reactionCounts: row.reactionCounts, shape: shapeOf(row.renderControls), drawnAs,
     factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),
     factReading,
   };

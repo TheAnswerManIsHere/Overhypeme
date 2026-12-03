@@ -7,6 +7,8 @@
  */
 import type { CommentHoldReason } from "./commentHoldReason";
 import type { CommentStatus } from "./commentStatus";
+import type { ReactionCounts } from "./reactionCounts";
+import type { ViewerReaction } from "./viewerReaction";
 
 export interface Comment {
   id: number;
@@ -19,9 +21,10 @@ export interface Comment {
   /** @nullable */
   authorImage?: string | null;
   createdAt: Date;
+  reactionCounts: ReactionCounts;
   /** @minimum 0 */
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
   /** On the create response only. */
   status?: CommentStatus;
   /** The viewer's own comment, waiting for review (shown only to its author). */

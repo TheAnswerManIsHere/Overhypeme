@@ -9,7 +9,7 @@ import type { ListFactMemesSort } from "./listFactMemesSort";
 
 export type ListFactMemesParams = {
   /**
-   * Result ordering. `top` (default) ranks by heart count, then
+   * Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then
    * createdAt as tiebreak. `new` orders strictly by createdAt
    * descending.
    */

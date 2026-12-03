@@ -11,7 +11,7 @@ export type ListCommentsParams = {
   limit?: number;
   offset?: number;
   /**
-   * Result ordering. `top` (default) ranks by heart count, then
+   * Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then
    * createdAt as tiebreak. `new` orders strictly by createdAt
    * descending.
    */

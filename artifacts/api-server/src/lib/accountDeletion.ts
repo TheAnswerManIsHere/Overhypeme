@@ -1,5 +1,5 @@
 /**
- * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their votes and hearts kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
+ * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
 import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
@@ -39,7 +39,7 @@ import {
 } from "./email";
 import { logger } from "./logger";
 import { ObjectStorageService } from "./objectStorage";
-import { refreshTargetCounts } from "./reactions";
+import { lockReactionTargets, refreshTargetCounts } from "./reactions";
 import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
 import { aiImageObjectPaths } from "./objectAccess";
@@ -587,7 +587,7 @@ async function ownedObjects(userId: string): Promise<string[]> {
  */
 /**
  * What the purge keeps (David, 2026-11-02): when the person leaves on their own
- * (or an unfinished sign-up is cleaned up), the votes and hearts they cast stay
+ * (or an unfinished sign-up is cleaned up), the reactions they cast stay
  * in every total without their name, and their comments, submissions awaiting
  * review and links stay, credited to a former member — like their facts. When
  * an admin removes the account, the likely-abuse case, those are deleted and
@@ -632,23 +632,26 @@ async function purgeAccount(userId: string): Promise<void> {
         .where(inArray(uploadImageMetadataTable.objectPath, keptPhotoPaths));
     }
 
-    // The votes and hearts the person cast. Kept without their name, so no
-    // total moves; or, on an admin's removal, deleted and each surviving
-    // target recounted below.
+    // The reactions the person cast. Kept without their name, so no total
+    // moves; or, on an admin's removal, deleted and each surviving target
+    // recounted below. The targets are held first, in one fixed order, as
+    // every reaction write holds its target before touching its rows
+    // (lib/reactions.ts), so this recount cannot interleave with one.
     const targets = removedByAdmin
-      ? await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId))
+      ? (await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId)))
+          .map((t) => ({ type: t.type as ReactionTargetType, id: t.id }))
       : [];
-    // One lock order with hearts, the comment lifecycle and the content purger
-    // (launch Phase 9, increment 2): every meme and comment row this purge will
-    // touch is locked, in id order, before any reaction on it is written.
+    // The account's own memes and comments are held too, in the same one
+    // order (launch Phase 9, increment 2): their reactions are deleted below.
     const ownMemeIds = (await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.createdById, userId))).map((m) => m.id);
     const ownCommentIds = removedByAdmin
       ? (await tx.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.authorId, userId))).map((c) => c.id)
       : [];
-    const memeLocks = [...new Set([...ownMemeIds, ...targets.filter((t) => t.type === "meme").map((t) => t.id)])].sort((a, b) => a - b);
-    const commentLocks = [...new Set([...ownCommentIds, ...targets.filter((t) => t.type === "comment").map((t) => t.id)])].sort((a, b) => a - b);
-    if (memeLocks.length > 0) await tx.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.id, memeLocks)).orderBy(asc(memesTable.id)).for("update");
-    if (commentLocks.length > 0) await tx.select({ id: commentsTable.id }).from(commentsTable).where(inArray(commentsTable.id, commentLocks)).orderBy(asc(commentsTable.id)).for("update");
+    await lockReactionTargets(tx, [
+      ...targets,
+      ...ownMemeIds.map((id) => ({ type: "meme" as const, id })),
+      ...ownCommentIds.map((id) => ({ type: "comment" as const, id })),
+    ]);
     if (removedByAdmin) await tx.delete(reactionsTable).where(eq(reactionsTable.userId, userId));
     else await tx.update(reactionsTable).set({ userId: null }).where(eq(reactionsTable.userId, userId));
 
@@ -702,7 +705,7 @@ async function purgeAccount(userId: string): Promise<void> {
 
     for (const t of targets) {
       if ((t.type === "meme" && memeIds.includes(t.id)) || (t.type === "comment" && commentIds.includes(t.id))) continue;
-      await refreshTargetCounts(tx, t.type as ReactionTargetType, t.id);
+      await refreshTargetCounts(tx, t.type, t.id);
     }
 
     // Records that would otherwise outlive the account (David, Q15 and Q17,

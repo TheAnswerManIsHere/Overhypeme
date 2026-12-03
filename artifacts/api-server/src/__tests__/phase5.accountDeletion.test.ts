@@ -416,8 +416,8 @@ describe("the account deletion state machine (T3)", () => {
     const saved = await createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey: memeSource }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
     const othersMeme = await createMemeRecord({ userId: other, factId, imageSource: { type: "upload", uploadKey: await photos.seed(other) }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
     const othersMemeId = await memeIdOf(othersMeme.permalinkSlug);
-    await db.insert(reactionsTable).values({ userId, targetType: "meme", targetId: othersMemeId, reactionType: "heart" });
-    await db.update(memesTable).set({ heartCount: 1 }).where(eq(memesTable.id, othersMemeId));
+    await db.insert(reactionsTable).values({ userId, targetType: "meme", targetId: othersMemeId, reactionType: "love" });
+    await db.update(memesTable).set({ reactionTotal: 1 }).where(eq(memesTable.id, othersMemeId));
     const ownFact = await insertLiveFact({ text: `${PREFIX}{NAME} submitted`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}submitted`, submittedById: userId }, buildPlaceholderGag());
     factIds.push(ownFact!.id);
     // Comment counts: the person's approved comment and another member's on the same fact.
@@ -510,7 +510,7 @@ describe("the account deletion state machine (T3)", () => {
 
     const [comment] = await db.select().from(commentsTable).where(eq(commentsTable.id, ownComment!.id));
     const [counted] = await db.select({ commentCount: factsTable.commentCount }).from(factsTable).where(eq(factsTable.id, countedFact!.id));
-    const [othersMemeNow] = await db.select({ heartCount: memesTable.heartCount }).from(memesTable).where(eq(memesTable.id, othersMemeId));
+    const [othersMemeNow] = await db.select({ heartCount: memesTable.reactionTotal }).from(memesTable).where(eq(memesTable.id, othersMemeId));
     const heartRows = await db.select().from(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, othersMemeId)));
     const [submissionNow] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, submission!.id));
     if (submissionNow) await db.delete(pendingReviewsTable).where(eq(pendingReviewsTable.id, submission!.id));
@@ -518,7 +518,7 @@ describe("the account deletion state machine (T3)", () => {
     return { comment, commentCount: counted!.commentCount, heartCount: othersMemeNow!.heartCount, heartRows, submission: submissionNow };
   }
 
-  it("a member who leaves: files, memes and uploads go; facts, comments and submissions stay credited to a former member; their hearts stay in the totals without their name", async () => {
+  it("a member who leaves: files, memes and uploads go; facts, comments and submissions stay credited to a former member; their reactions stay in the totals without their name", async () => {
     const after = await purgeScenario("self");
     assert.ok(after.comment, "the comment stays");
     assert.equal(after.comment!.authorId, null);
@@ -557,7 +557,7 @@ describe("the account deletion state machine (T3)", () => {
     await db.delete(pendingReviewsTable).where(eq(pendingReviewsTable.id, review!.id));
   });
 
-  it("an account an admin removes: its comments, submissions, votes and hearts go too, and what survives is recounted", async () => {
+  it("an account an admin removes: its comments, submissions and reactions go too, and what survives is recounted", async () => {
     const after = await purgeScenario("admin");
     assert.equal(after.comment, undefined, "the comment is deleted");
     assert.equal(after.commentCount, 1, "the fact's comment count drops the person's comment and keeps the survivor's");

@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { FIXTURES, saveShot } from "./captureKit";
-import { factDetail, stubPublicFacts } from "../helpers/apiStubs";
+import { NO_REACTIONS, factDetail, stubPublicFacts } from "../helpers/apiStubs";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "../helpers/testAccounts";
 
 const DOC = "OVERHYPE_GUIDANCE_UAT";
@@ -121,6 +121,7 @@ for (const { name, viewport } of VIEWPORTS) {
       await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, {
         slug: SLUG, factId: FACT_ID, factText: "Alex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,
         aspectRatio: "portrait", isPublic: true, ownerName: "Alex", createdAt: "2026-12-02T00:00:00Z", isOwner: true,
+        id: 77, ...NO_REACTIONS,
         aiImageId: 77, drawnAs: { name: "Alex", pronouns: null }, canMakePrivate: false,
       }));
       await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));

@@ -149,9 +149,10 @@ export function factFor(fact: Fact, member: Pick<Recipient, "displayName" | "pro
  * Queue one Fact of the Day email per recipient inside `tx`. Any insert that
  * fails throws, so the caller's transaction rolls back whole: a committed
  * batch is always complete, never missing a member who could then only be
- * reached by sending everyone again.
+ * reached by sending everyone again. Exported for the counts test, which
+ * needs the rows the producer really writes (phase12.emailCounts.test.ts).
  */
-async function queueFactOfTheDay(
+export async function queueFactOfTheDay(
   tx: Tx,
   fact: Fact,
   recipients: Recipient[],

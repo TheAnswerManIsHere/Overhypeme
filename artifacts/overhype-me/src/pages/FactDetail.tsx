@@ -3,6 +3,7 @@ import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
+import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { FactComments } from "@/components/facts/FactComments";
 import { FactExamples } from "@/components/facts/FactExamples";
@@ -13,7 +14,7 @@ import { AdSlot } from "@/components/AdSlot";
 
 import { AlertCircle, Flame } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
-import { MemeHeartButton } from "@/components/memes/MemeHeartButton";
+import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
 import { usePersonName } from "@/hooks/use-person-name";
 import { useAskBefore, useIdentityGate } from "@/hooks/use-identity-gate";
@@ -47,8 +48,9 @@ type MemeItem = {
   originalWidth: number | null;
   originalHeight: number | null;
   uploadFileSizeBytes: number | null;
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionCounts: ReactionCounts;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction;
 };
 
 const MEME_ASPECT_CLASS: Record<string, string> = {
@@ -459,12 +461,13 @@ export default function FactDetail() {
                         footer={<AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />}
                       />
                       <div className="w-full flex items-center px-1 py-1">
-                        <MemeHeartButton
-                          memeId={meme.id}
-                          initialHeartCount={meme.heartCount}
-                          initialViewerHasHearted={meme.viewerHasHearted}
+                        <ReactionRow
+                          compact
+                          targetType="meme"
+                          targetId={meme.id}
+                          initialCounts={meme.reactionCounts}
+                          initialViewerReaction={meme.viewerReaction}
                           stopPropagation
-                          size="sm"
                         />
                       </div>
                     </div>

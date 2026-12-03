@@ -6,7 +6,7 @@ import { createHash } from "crypto";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable, lookStylesTable } from "@workspace/db/schema";
-import { toggleHeart, getViewerReactionTargetIds, HeartTargetGone } from "../lib/reactions";
+import { getViewerReactions, reactionFields } from "../lib/reactions";
 import { eq, ne, desc, and, inArray, gt, count, sql, getTableColumns } from "drizzle-orm";
 import {
   SaveMemeBody,
@@ -223,7 +223,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   // A live private meme tells a non-viewer it is private (403 `private`), so
   // its link reads as real rather than broken (#591; David, 2026-11-21, Q2).
   // A deleted private meme stays a plain 404 to a non-viewer, as does every
-  // other surface (image, OG, share copy, heart): only this detail route says
+  // other surface (image, OG, share copy, reactions): only this detail route says
   // "private", and it says nothing more. See lib/memeVisibility.ts.
   const access = itemAccess(memeItem(meme), req);
   if (access === "private" || access === "not_found") {
@@ -273,9 +273,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   }
 
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
-  const viewerHasHearted = viewerId
-    ? (await getViewerReactionTargetIds(viewerId, "meme", "heart", [meme.id])).has(meme.id)
-    : false;
+  const viewerReaction = (await getViewerReactions(viewerId, "meme", [meme.id])).get(meme.id);
 
   res.json({
     id: meme.id,
@@ -292,8 +290,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     originalWidth: meme.originalWidth ?? null,
     originalHeight: meme.originalHeight ?? null,
     uploadFileSizeBytes: meme.uploadFileSizeBytes ?? null,
-    heartCount: meme.heartCount ?? 0,
-    viewerHasHearted,
+    ...reactionFields(meme.reactionCounts, viewerReaction),
     isNsfw: meme.isNsfw ?? false,
     imageTransform: meme.imageTransform ?? null,
     imageSource: meme.imageSource ?? null,
@@ -341,7 +338,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
   const maxMemes = await getConfigInt("max_memes_per_fact", 40);
   const orderBy = sort === "new"
     ? [desc(memesTable.createdAt)]
-    : [desc(memesTable.heartCount), desc(memesTable.createdAt)];
+    : [desc(memesTable.reactionTotal), desc(memesTable.createdAt)];
   const memes = await db
     .select()
     .from(memesTable)
@@ -349,9 +346,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
     .orderBy(...orderBy)
     .limit(maxMemes);
 
-  const heartedIds = userId
-    ? await getViewerReactionTargetIds(userId, "meme", "heart", memes.map((m) => m.id))
-    : new Set<number>();
+  const viewerReactions = await getViewerReactions(userId, "meme", memes.map((m) => m.id));
 
   res.json({
     memes: memes.map(m => ({
@@ -367,33 +362,9 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
       uploadFileSizeBytes: m.uploadFileSizeBytes ?? null,
-      heartCount: m.heartCount ?? 0,
-      viewerHasHearted: heartedIds.has(m.id),
+      ...reactionFields(m.reactionCounts, viewerReactions.get(m.id)),
     })),
   });
-});
-
-// POST /memes/:id/heart — toggle heart reaction on a meme
-router.post("/memes/:id/heart", async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const memeId = parseInt(String(req.params["id"] ?? ""), 10);
-  if (isNaN(memeId)) { res.status(400).json({ error: "Invalid id" }); return; }
-
-  const [meme] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
-    .from(memesTable)
-    .where(eq(memesTable.id, memeId))
-    .limit(1);
-  // Only a viewable meme takes a heart; anything else answers exactly like a
-  // missing one (lib/memeVisibility.ts), so an id guess learns nothing.
-  if (itemAccess(meme && memeItem(meme), req) !== "viewable") { res.status(404).json({ error: "Meme not found" }); return; }
-
-  try {
-    res.json(await toggleHeart(req.user.id, "meme", memeId));
-  } catch (err) {
-    // Deleted between the check and the lock: the same answer as a missing one.
-    if (err instanceof HeartTargetGone) { res.status(404).json({ error: "Meme not found" }); return; }
-    throw err;
-  }
 });
 
 /**

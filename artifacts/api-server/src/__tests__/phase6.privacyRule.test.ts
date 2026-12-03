@@ -23,6 +23,7 @@ import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "
 
 import memesRouter from "../routes/memes.js";
 import overhypesRouter from "../routes/overhypes.js";
+import reactionsRouter from "../routes/reactions.js";
 import ogRouter from "../routes/og.js";
 import shareCopyRouter, { __resetShareCopyRateLimitForTests } from "../routes/shareCopy.js";
 import shareIntentsRouter from "../routes/shareIntents.js";
@@ -75,7 +76,7 @@ function app(viewer: Viewer | "leaver") {
   if (!a) {
     const userId = viewer === "leaver" ? leaver : ids[viewer];
     const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter));
+    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, reactionsRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter));
     apps.set(viewer, a);
   }
   return a;
@@ -260,8 +261,8 @@ describe("the privacy rule holds on every meme surface", () => {
           if (want !== "viewable") assert.equal(intent.status, want === "removed" ? 410 : 404, `share intent: ${who}`);
         }
 
-        const heart = await request(a).post(`/api/memes/${m.id}/heart`);
-        assert.equal(heart.status, want === "viewable" ? 200 : 404, `heart: ${who}`);
+        const reaction = await request(a).put(`/api/reactions/meme/${m.id}`).send({ reaction: "fire" });
+        assert.equal(reaction.status, want === "viewable" ? 200 : 404, `reaction: ${who}`);
       }
 
       // The edge cache keys by address alone (cloudflare/og-router), so whatever
@@ -332,6 +333,8 @@ describe("the privacy rule holds on every Overhype surface", () => {
           if (restricted) assert.equal(own.status, 403, `owner byte route refuses a restricted Overhype: ${who}`);
           else assert.notEqual(own.status, 403, `owner byte route serves an unrestricted Overhype: ${who} got ${own.status}`);
         }
+        const reaction = await request(a).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "mindblown" });
+        assert.equal(reaction.status, want === "viewable" ? 200 : 404, `reaction: ${who}`);
       }
     });
   }
@@ -350,6 +353,7 @@ describe("the privacy rule holds on every Overhype surface", () => {
     for (const v of VIEWERS) {
       assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}`)).status, 404, v);
       assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}/image`)).status, 404, v);
+      if (v !== "anon") assert.equal((await request(app(v)).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "like" })).status, 404, `reaction: ${v}`);
     }
   });
 });
@@ -361,7 +365,7 @@ describe("the privacy rule holds on every Overhype surface", () => {
  * a file already listed, which is why each surface above is a route, not a file.
  */
 describe("every route file that reads memes or Overhypes is accounted for", () => {
-  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts"];
+  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts"];
   const OWNER_ONLY: Record<string, string> = {
     "memberPictures.ts": "an Overhype's making and its result, scoped to req.user.id",
   };

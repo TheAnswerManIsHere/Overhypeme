@@ -29,7 +29,11 @@ function readSessionPick(): FactSummary | null {
     const raw = sessionStorage.getItem(SESSION_KEY_PICK);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && "id" in parsed) return parsed as FactSummary;
+    // A pick stored before the reaction row (launch Phase 6, increment 4)
+    // has no reaction counts; it is treated as no pick, so a fresh hero is
+    // fetched rather than handing the card a shape it cannot draw.
+    if (parsed && typeof parsed === "object" && "id" in parsed
+      && parsed.reactionCounts && typeof parsed.reactionCounts === "object") return parsed as FactSummary;
     return null;
   } catch {
     return null;
@@ -41,6 +45,16 @@ function writeSessionPick(fact: FactSummary | null) {
     if (fact) sessionStorage.setItem(SESSION_KEY_PICK, JSON.stringify(fact));
     else      sessionStorage.removeItem(SESSION_KEY_PICK);
   } catch { /* ignore */ }
+}
+
+/**
+ * Patch the stored hero pick when its fact changes elsewhere (a reaction), so
+ * the Home hero, which keeps its pick for the tab's life outside the query
+ * cache, does not bring back a stale value on return. Another fact: no-op.
+ */
+export function patchHeroPick(factId: number, patch: Partial<FactSummary>): void {
+  const pick = readSessionPick();
+  if (pick && pick.id === factId) writeSessionPick({ ...pick, ...patch });
 }
 
 interface UseHeroFactReturn {

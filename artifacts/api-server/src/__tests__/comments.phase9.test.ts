@@ -271,7 +271,7 @@ describe("routes", () => {
     const fact = await createFact();
     const c = await postComment({ factId: fact, authorId: member, text: "bye", isAdmin: false });
     await approveComment(c.id, admin);
-    await db.insert(reactionsTable).values({ userId: other, targetType: "comment", targetId: c.id, reactionType: "heart" });
+    await db.insert(reactionsTable).values({ userId: other, targetType: "comment", targetId: c.id, reactionType: "love" });
     const app = makeApp();
 
     const denied = await request(app).delete(`/comments/${c.id}`).set("Authorization", `Bearer ${await bearer(other)}`);
@@ -337,16 +337,27 @@ describe("startup and the migration", () => {
 
     const here = path.dirname(fileURLToPath(import.meta.url));
     const migration = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0197_comment_trust.sql"), "utf8");
-    for (let run = 0; run < 2; run++) {
-      await db.execute(sql.raw(migration));
-      const rows = await db.select().from(commentsTable).where(eq(commentsTable.factId, fact));
-      const by = new Map(rows.map((r) => [r.id, r]));
-      assert.equal(by.get(evidenced.id)!.approval, "human", `run ${run + 1}`);
-      assert.equal(by.get(automatic.id)!.approval, "unattributed", `run ${run + 1}`);
-      assert.equal(by.get(waiting.id)!.approval, null);
-      assert.equal(by.get(waiting.id)!.status, "pending");
-      assert.equal(await storedCount(fact), 2, "recounted from the visible comments");
-    }
-    assert.equal(await humanApprovedCount(member), 1);
+    // The backfill recounts every fact in the database and stamps every
+    // approved comment, including other test files' rows in this shared test
+    // database (a facts fixture with a stored count of 5 and no comments read
+    // back 0: PR #1514's CI). So it runs, and is read, inside a transaction
+    // that is rolled back: what it did is asserted, and nothing outlives it.
+    class Rollback extends Error {}
+    await assert.rejects(db.transaction(async (tx) => {
+      for (let run = 0; run < 2; run++) {
+        await tx.execute(sql.raw(migration));
+        const rows = await tx.select().from(commentsTable).where(eq(commentsTable.factId, fact));
+        const by = new Map(rows.map((r) => [r.id, r]));
+        assert.equal(by.get(evidenced.id)!.approval, "human", `run ${run + 1}`);
+        assert.equal(by.get(automatic.id)!.approval, "unattributed", `run ${run + 1}`);
+        assert.equal(by.get(waiting.id)!.approval, null);
+        assert.equal(by.get(waiting.id)!.status, "pending");
+        const [f] = await tx.select({ n: factsTable.commentCount }).from(factsTable).where(eq(factsTable.id, fact));
+        assert.equal(f!.n, 2, "recounted from the visible comments");
+      }
+      const human = await tx.select({ id: commentsTable.id }).from(commentsTable).where(and(eq(commentsTable.authorId, member), eq(commentsTable.approval, "human")));
+      assert.equal(human.length, 1);
+      throw new Rollback();
+    }), Rollback);
   });
 });

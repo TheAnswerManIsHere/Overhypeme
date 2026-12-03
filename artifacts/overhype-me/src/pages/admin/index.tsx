@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { EmailCountsPanel } from "@/components/admin/EmailCountsPanel";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { FileText, Users, TrendingUp, Shield, Zap, Settings, Bug } from "lucide-react";
 import { Sentry, markNextEventAsDebugTest } from "@/lib/sentry";
@@ -138,6 +139,8 @@ export default function AdminDashboard() {
           </div>
         ))}
       </div>
+
+      <EmailCountsPanel />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
         <CollapsibleSection

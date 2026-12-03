@@ -205,8 +205,8 @@ describe("account deletion, increment 5b", () => {
     // The member's heart on another member's comment, counted in its total.
     const other = await createUser({ onboarded: true });
     const [othersComment] = await db.insert(commentsTable)
-      .values({ factId: leaving.factId, authorId: other, text: `${PREFIX}other`, status: "approved", heartCount: 1 } as never).returning();
-    await db.insert(reactionsTable).values({ userId: leaving.userId, targetType: "comment", targetId: othersComment!.id, reactionType: "heart" });
+      .values({ factId: leaving.factId, authorId: other, text: `${PREFIX}other`, status: "approved", reactionTotal: 1 } as never).returning();
+    await db.insert(reactionsTable).values({ userId: leaving.userId, targetType: "comment", targetId: othersComment!.id, reactionType: "love" });
     await db.update(accountDeletionRequestsTable).set({ stage: "notified", purgeAfter: new Date(Date.now() - 60_000) })
       .where(eq(accountDeletionRequestsTable.userId, leaving.userId));
 
@@ -223,7 +223,7 @@ describe("account deletion, increment 5b", () => {
     }
     assert.equal(tookOver, "already_pending", "the takeover landed mid-purge");
     assert.equal((await db.select().from(commentsTable).where(eq(commentsTable.id, leaving.commentId))).length, 0, "the admin rule deleted the comment");
-    const [recounted] = await db.select({ heartCount: commentsTable.heartCount }).from(commentsTable).where(eq(commentsTable.id, othersComment!.id));
+    const [recounted] = await db.select({ heartCount: commentsTable.reactionTotal }).from(commentsTable).where(eq(commentsTable.id, othersComment!.id));
     assert.equal(recounted!.heartCount, 0, "and recounted the other member's comment without the heart");
 
     // A removal that arrives after the member's purge finished finds nothing.

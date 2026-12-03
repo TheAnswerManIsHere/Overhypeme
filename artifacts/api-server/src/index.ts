@@ -14,7 +14,7 @@ import { logger } from "./lib/logger";
 import { runFriendPhotoCleanup } from "./lib/memberPictures/friendPhoto";
 import { stripeDriver } from "./lib/stripeDriver.js";
 import { absorbFatalStreamError } from "./lib/stdioGuard";
-import { backfillWilsonScores, ensureSchema } from "./lib/seed";
+import { ensureSchema } from "./lib/seed";
 import { runMigrations } from "@workspace/db";
 import { reportAuditBoundary } from "./lib/auditBoundaryReport";
 import { assertFingerprintFillWorked, backfillEmbeddings } from "./lib/embeddings";
@@ -726,7 +726,6 @@ startStripeAfterBoot(stripeBootOutcome);
 import("./lib/membershipSchedules")
   .then((m) => m.scheduleMembershipJobs())
   .catch((err: unknown) => logger.error({ err }, "Membership job scheduling failed"));
-backfillWilsonScores().catch((err: unknown) => logger.error({ err }, "Wilson backfill failed"));
 scheduleFingerprintFill();
 scheduleCostLedger();
 // When monitoring of each recurring task began (launch Phase 16): the health

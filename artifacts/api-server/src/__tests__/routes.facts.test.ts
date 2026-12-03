@@ -2,8 +2,7 @@
  * Integration tests for routes/facts.ts.
  *
  * Covers the read surface (GET /facts, GET /facts/:factId, GET
- * /facts/:factId/comments) and the rating
- * write surface (POST /facts/:factId/rating).
+ * /facts/:factId/comments). Reactions are routes.reactions.test.ts.
  *
  * The admin POST /facts and POST /comments endpoints touch AI
  * moderation, embeddings, and captcha — out of scope for this batch.
@@ -324,84 +323,6 @@ describe("GET /facts/:factId/related", () => {
   });
 });
 
-describe("POST /facts/:factId/rating", () => {
-
-  it("returns 401 when unauthenticated", async () => {
-    const res = await request(makeApp()).post("/facts/1/rating").send({ rating: "up" });
-    assert.equal(res.status, 401);
-  });
-
-  it("returns 400 when the body fails Zod validation", async () => {
-    const userId = await createTestUser();
-    const sid = await bearerForUser(userId);
-    const res = await request(makeApp())
-      .post("/facts/1/rating")
-      .set("authorization", `Bearer ${sid}`)
-      .send({ rating: "sideways" });
-    assert.equal(res.status, 400);
-  });
-
-  it("returns 404 when the fact doesn't exist", async () => {
-    const userId = await createTestUser();
-    const sid = await bearerForUser(userId);
-    const res = await request(makeApp())
-      .post("/facts/999999/rating")
-      .set("authorization", `Bearer ${sid}`)
-      .send({ rating: "up" });
-    assert.equal(res.status, 404);
-    assert.deepEqual(res.body, { error: "Fact not found" });
-  });
-
-  it("creates an upvote and increments upvotes/score", async () => {
-    const userId = await createTestUser();
-    const sid = await bearerForUser(userId);
-    const factId = await insertFact("ratable-fact", { submittedById: userId });
-
-    const res = await request(makeApp())
-      .post(`/facts/${factId}/rating`)
-      .set("authorization", `Bearer ${sid}`)
-      .send({ rating: "up" });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.upvotes, 1);
-    assert.equal(res.body.userRating, "up");
-
-    const [row] = await db.select().from(factsTable).where(eq(factsTable.id, factId));
-    assert.equal(row.upvotes, 1);
-    assert.equal(row.score, 1);
-  });
-
-  it("flips an existing rating and adjusts both counters", async () => {
-    const userId = await createTestUser();
-    const sid = await bearerForUser(userId);
-    const factId = await insertFact("flippable-fact", { submittedById: userId });
-
-    await request(makeApp()).post(`/facts/${factId}/rating`)
-      .set("authorization", `Bearer ${sid}`).send({ rating: "up" });
-    const res = await request(makeApp())
-      .post(`/facts/${factId}/rating`)
-      .set("authorization", `Bearer ${sid}`)
-      .send({ rating: "down" });
-    assert.equal(res.body.upvotes, 0);
-    assert.equal(res.body.downvotes, 1);
-    assert.equal(res.body.userRating, "down");
-  });
-
-  it("removes an existing rating when 'none' is sent", async () => {
-    const userId = await createTestUser();
-    const sid = await bearerForUser(userId);
-    const factId = await insertFact("removable-rating", { submittedById: userId });
-
-    await request(makeApp()).post(`/facts/${factId}/rating`)
-      .set("authorization", `Bearer ${sid}`).send({ rating: "up" });
-    const res = await request(makeApp())
-      .post(`/facts/${factId}/rating`)
-      .set("authorization", `Bearer ${sid}`)
-      .send({ rating: "none" });
-    assert.equal(res.body.upvotes, 0);
-    assert.equal(res.body.userRating, null);
-  });
-});
-
 describe("GET /facts/:factId/comments", () => {
 
   it("returns 400 for a non-numeric factId", async () => {
@@ -433,23 +354,23 @@ describe("GET /facts/:factId/comments", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 2);
     const texts = (res.body.comments as Array<{ text: string }>).map((c) => c.text);
-    // Default sort is "top" with heart_count=0 for both, so tiebreak by
+    // Default sort is "top" with reaction_total=0 for both, so tiebreak by
     // createdAt desc — newer comment surfaces first.
     assert.deepEqual(texts, ["approved-2", "approved-1"]);
   });
 
-  it("orders by heart_count desc with createdAt tiebreak when sort=top (default)", async () => {
+  it("orders by reaction_total desc with createdAt tiebreak when sort=top (default)", async () => {
     const userId = await createTestUser();
     const factId = await insertFact("comment-sort-top", { submittedById: userId });
     const oldDate = new Date("2025-01-01T00:00:00Z");
     const newDate = new Date("2025-06-01T00:00:00Z");
     const [popular] = await db.insert(commentsTable).values({
       factId, authorId: userId, text: "popular", status: "approved", flagged: false,
-      createdAt: oldDate, heartCount: 5,
+      createdAt: oldDate, reactionTotal: 5,
     }).returning();
     const [unloved] = await db.insert(commentsTable).values({
       factId, authorId: userId, text: "unloved", status: "approved", flagged: false,
-      createdAt: newDate, heartCount: 0,
+      createdAt: newDate, reactionTotal: 0,
     }).returning();
 
     const res = await request(makeApp()).get(`/facts/${factId}/comments`);
@@ -465,11 +386,11 @@ describe("GET /facts/:factId/comments", () => {
     const t1 = new Date("2025-02-01T00:00:00Z");
     const [popularOld] = await db.insert(commentsTable).values({
       factId, authorId: userId, text: "popular-but-old", status: "approved", flagged: false,
-      createdAt: t0, heartCount: 99,
+      createdAt: t0, reactionTotal: 99,
     }).returning();
     const [newest] = await db.insert(commentsTable).values({
       factId, authorId: userId, text: "newest", status: "approved", flagged: false,
-      createdAt: t1, heartCount: 0,
+      createdAt: t1, reactionTotal: 0,
     }).returning();
 
     const res = await request(makeApp())

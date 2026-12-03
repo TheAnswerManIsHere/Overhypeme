@@ -1,4 +1,5 @@
-import { pgTable, serial, integer, bigint, varchar, text, timestamp, boolean, index, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, bigint, varchar, text, timestamp, boolean, index, uniqueIndex, check, jsonb } from "drizzle-orm/pg-core";
+import type { ReactionCounts } from "./reactions";
 import { isNotNull, isNull, sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 import { factsTable } from "./facts";
@@ -47,6 +48,9 @@ export const userAiImagesTable = pgTable("user_ai_images", {
    * before it, which serve the original.
    */
   markedPath: text("marked_path"),
+  /** An Overhype's reactions (0199): the sum of the five counted ones, and each one's count. */
+  reactionTotal: integer("reaction_total").notNull().default(0),
+  reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
 }, (table) => [
   uniqueIndex("UQ_uai_permalink_slug").on(table.permalinkSlug).where(isNotNull(table.permalinkSlug)),
   uniqueIndex("UQ_uai_attempt").on(table.attemptId).where(isNotNull(table.attemptId)),

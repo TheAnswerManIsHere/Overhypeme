@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useRateFact,
   useAddComment,
   useDeleteOwnComment,
   useRecordSearch,
@@ -12,17 +11,6 @@ import {
 
 export function useAppMutations() {
   const queryClient = useQueryClient();
-
-  const rateFactMutation = useRateFact({
-    mutation: {
-      onSuccess: (_, variables) => {
-        queryClient.invalidateQueries({ queryKey: getListFactsQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getGetFactQueryKey(variables.factId) });
-        queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-      }
-    }
-  });
-
 
   // Every view a comment change shows up in: the fact's comment list, the
   // fact itself, and every fact list whose cards show its comment count
@@ -50,7 +38,6 @@ export function useAppMutations() {
   });
 
   return {
-    rateFact: rateFactMutation,
     addComment: addCommentMutation,
     deleteComment: deleteCommentMutation,
     refreshFactComments,

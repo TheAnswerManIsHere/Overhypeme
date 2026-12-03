@@ -5,6 +5,8 @@
  * API specification for Overhype.me
  * OpenAPI spec version: 0.1.0
  */
+import type { ReactionCounts } from "./reactionCounts";
+import type { ViewerReaction } from "./viewerReaction";
 
 export interface MemeRecord {
   id: number;
@@ -13,7 +15,8 @@ export interface MemeRecord {
   imageUrl: string;
   permalinkSlug: string;
   createdAt: Date;
+  reactionCounts: ReactionCounts;
   /** @minimum 0 */
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
 }

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   EDGE_RATE_LIMIT_BODY, EXPECTED_SETTINGS, RENDER_SPELLINGS, GEO_EXPRESSION, MAINTENANCE_URL, RATE_LIMIT_EXPRESSION, REDIRECT_RULES,
-  WORKER_CRON, WORKER_ROUTES, hstsCount, isEdgeRateLimit, rateLimitFailures, redirectFailures, settingsFailures,
+  WORKER_CRON, WORKER_ROUTES, hstsCount, hstsFailures, isEdgeRateLimit, rateLimitFailures, redirectFailures, settingsFailures,
   webAnalyticsFailures, workerFailures,
 } from "../check-cloudflare.mjs";
 
@@ -119,4 +119,13 @@ test("HSTS headers are counted when fetch joins repeats", () => {
   assert.equal(hstsCount(null), 0);
   assert.equal(hstsCount("max-age=63072000; includeSubDomains"), 1);
   assert.equal(hstsCount("max-age=63072000; includeSubDomains, max-age=15552000"), 2);
+});
+
+test("HSTS: Replit's one two-year header passes; missing, doubled, weakened or narrowed fails", () => {
+  const replit = "max-age=63072000; includeSubDomains";
+  assert.deepEqual(hstsFailures("api", replit, 1), []);
+  assert.match(hstsFailures("api", null, 1)[0], /0 header\(s\), the record says 1/);
+  assert.match(hstsFailures("api", `${replit}, max-age=15552000`, 1)[0], /2 header\(s\)/);
+  assert.match(hstsFailures("web", "max-age=86400; includeSubDomains", 1)[0], /max-age=86400, under the one year/);
+  assert.match(hstsFailures("web", "max-age=63072000", 1)[0], /no longer covers subdomains/);
 });

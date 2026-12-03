@@ -7,6 +7,7 @@
  * share, so an Overhype that finishes in one place is re-read in the others.
  */
 import type { AspectRatio } from "@/components/meme-builder/types";
+import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 
 export interface GagOption {
@@ -181,6 +182,8 @@ export function overhypePagePath(factId: string | number, opts: { gagId?: number
 
 /** An Overhype's own page, as `GET /api/overhypes/:slug` answers it. The owner's fields are present only for the owner. */
 export interface OverhypeView {
+  /** The reaction row's target id. */
+  id: number;
   slug: string;
   factId: number;
   /** The fact, read in the name and pronouns it was drawn with: the share copy's and the image's alt text. */
@@ -194,6 +197,9 @@ export interface OverhypeView {
   isPublic: boolean;
   ownerName: string | null;
   createdAt: string;
+  reactionCounts: ReactionCounts;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction;
   isOwner: boolean;
   aiImageId?: number;
   drawnAs?: { name: string; pronouns: string | null } | null;
