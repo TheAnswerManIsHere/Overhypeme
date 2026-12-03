@@ -33,6 +33,7 @@ import { renderTracedMeme, storeMemeFile } from "./memeBake";
 import { MemeRenderError } from "./provenance/meme";
 import { actorForUser } from "./provenance/records";
 import { logger } from "./logger";
+import { creditHeatBestEffort } from "./heat";
 import { liveContent } from "./contentVisibility";
 import { effectiveTierExpr } from "./membershipState";
 
@@ -389,10 +390,15 @@ export async function createMemeRecord(
     bakedAt: new Date(),
   };
 
-  const [meme] = await db
-    .insert(memesTable)
-    .values(insertValues)
-    .returning();
+  // Making a meme heats its fact, once per person per fact across memes and
+  // Overhypes (Q10; lib/heat.ts), committed with the meme, in its own
+  // savepoint, so a failed credit costs the credit, never the meme.
+  const meme = await db.transaction(async (tx) => {
+    await creditHeatBestEffort(tx, { userId, factId, kind: "made", itemKind: "fact", itemId: factId },
+      (err) => logger.warn({ err, userId, factId }, "[createMemeRecord] could not credit the fact's heat"));
+    const [row] = await tx.insert(memesTable).values(insertValues).returning();
+    return row!;
+  });
 
   idempotencyMap.set(idemKey, {
     memeId: meme.id,

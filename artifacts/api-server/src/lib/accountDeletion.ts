@@ -9,6 +9,7 @@ import {
   activityFeedTable,
   commentsTable,
   factsTable,
+  heatEventsTable,
   membershipEntitlementsTable,
   membershipHistoryTable,
   memesTable,
@@ -38,6 +39,7 @@ import {
 import { logger } from "./logger";
 import { ObjectStorageService } from "./objectStorage";
 import { lockReactionTargets, refreshTargetCounts } from "./reactions";
+import { holdHeatLock, recomputeHeat } from "./heat";
 import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
 import { aiImageObjectPaths } from "./objectAccess";
@@ -602,6 +604,9 @@ async function purgeAccount(userId: string): Promise<void> {
   await beforePurgeTransaction?.(userId);
 
   await db.transaction(async (tx) => {
+    // The heat lock comes before every row lock (lib/heat.ts): an admin's
+    // removal deletes the person's heat events and recomputes their facts.
+    await holdHeatLock(tx, "shared");
     await lockOwnerContent(tx, userId);
     // Who asked is read here, under the owner lock an admin's takeover also
     // takes: a takeover that lands while the files were being deleted applies.
@@ -618,7 +623,20 @@ async function purgeAccount(userId: string): Promise<void> {
       ? (await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId)))
           .map((t) => ({ type: t.type as ReactionTargetType, id: t.id }))
       : [];
-    await lockReactionTargets(tx, targets);
+    // The facts the person's heat events credit: on an admin's removal those
+    // events go and each fact is recomputed from what remains. When the person
+    // leaves on their own the events stay, credited to no one (the foreign key
+    // nulls the person with the user row), and no value moves. The facts are
+    // held with the reaction targets, in their one order (facts before memes
+    // and Overhypes, as every heat write holds them).
+    const heatFacts = removedByAdmin
+      ? (await tx.selectDistinct({ factId: heatEventsTable.factId }).from(heatEventsTable).where(eq(heatEventsTable.userId, userId))).map((r) => r.factId)
+      : [];
+    await lockReactionTargets(tx, [...targets, ...heatFacts.map((id) => ({ type: "fact" as const, id }))]);
+    if (removedByAdmin) {
+      await tx.delete(heatEventsTable).where(eq(heatEventsTable.userId, userId));
+      await recomputeHeat(tx, heatFacts);
+    }
     if (removedByAdmin) await tx.delete(reactionsTable).where(eq(reactionsTable.userId, userId));
     else await tx.update(reactionsTable).set({ userId: null }).where(eq(reactionsTable.userId, userId));
 

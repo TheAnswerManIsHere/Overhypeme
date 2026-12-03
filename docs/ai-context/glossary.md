@@ -928,7 +928,8 @@ filters in place.
 
 The home-page strip (with the hashtag rail) that filters the home feed **in
 place**, without navigating away. The other half of hashtag browsing, beside
-the [hashtag pill](#hashtag-pill)'s search.
+the [hashtag pill](#hashtag-pill)'s search. Its tags are ordered by the summed
+[heat](#heat) of their live facts, fact count breaking ties.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Library
@@ -977,6 +978,20 @@ drives [Top Facts](#top-facts) and a fact's rank) any of the five counts as up
 and 👎 as down. Search does **not** factor reactions in. Replaced the fact
 **rating** (up or down) and the meme and comment **heart** in launch Phase 6
 (migration 0199: an up became 👍, a heart ❤️, a down 👎).
+→ [community-and-engagement](./community-and-engagement.md)
+
+### Heat
+
+What is hot **now**, as a property of a fact: the sum of its credited events
+— a verified member's first reaction (not 👎), first share, and first meme or
+Overhype made of it — each weighted (1, 3, 5) and halving every 90 days, the
+four set on the admin Configuration page's Heat card. An event on a meme or
+an Overhype credits its fact; a comment reaction credits nothing; each person
+earns a fact credit once per item and kind. Trending (Home's Trending view,
+`sort=trending`), the home page's random fact (drawn from the top 50 by heat,
+the same 50 for everyone) and [Trending Topics](#trending-topics) follow it;
+where nothing has heat they fall back to [Wilson](#wilson-score), which stays
+the all-time ranking. Launch Phase 6 (migration 0200; `artifacts/api-server/src/lib/heat.ts`).
 → [community-and-engagement](./community-and-engagement.md)
 
 ### Rating

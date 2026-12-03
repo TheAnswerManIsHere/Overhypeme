@@ -12,7 +12,9 @@ import { usePersonName, DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
 import { useHeroFact } from "@/hooks/use-hero-fact";
 import { cn } from "@/components/ui/Button";
 
-type FilterMode = "default" | "top-facts" | "hashtags";
+// default: the hero and the latest facts; trending: facts by heat, what is
+// hot now (launch Phase 6, increment 4); hashtags: facts under picked tags.
+type FilterMode = "default" | "trending" | "hashtags";
 
 // Placeholder fact used in the cold-visitor hero before they've typed a name.
 const COLD_TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
@@ -27,12 +29,16 @@ function HashtagRail({
   onToggle,
   onForYou,
   isForYou,
+  onTrending,
+  isTrending,
 }: {
   hashtags: { name: string }[];
   selectedTags: string[];
   onToggle: (t: string) => void;
   onForYou: () => void;
   isForYou: boolean;
+  onTrending: () => void;
+  isTrending: boolean;
 }) {
   return (
     <div className="flex gap-2 overflow-x-auto px-4 py-3 no-scrollbar">
@@ -47,6 +53,19 @@ function HashtagRail({
       >
         {isForYou && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
         For you
+      </button>
+      <button
+        onClick={onTrending}
+        aria-pressed={isTrending}
+        className={cn(
+          "flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors",
+          isTrending
+            ? "bg-foreground text-background"
+            : "bg-card border border-border text-foreground hover:border-primary/50"
+        )}
+      >
+        <Flame className={cn("w-3.5 h-3.5", isTrending ? "text-primary" : "text-muted-foreground")} />
+        Trending
       </button>
       {hashtags.map(tag => {
         const active = selectedTags.includes(tag.name);
@@ -176,8 +195,8 @@ export default function Home() {
   const primaryTag = selectedTags[0] ?? undefined;
 
   const { data, isLoading, error } = useListFacts(
-    filterMode === "top-facts"
-      ? { sort: "top", limit: 20 }
+    filterMode === "trending"
+      ? { sort: "trending", limit: 20 }
       : filterMode === "hashtags" && primaryTag
       ? { hashtag: primaryTag, sort: "newest", limit: 100 }
       : { sort: "newest", limit: 20 },
@@ -204,7 +223,7 @@ export default function Home() {
   };
 
   const isLoaded = !isLoading;
-  const showRank = filterMode === "top-facts";
+  const showTrending = () => { setFilterMode("trending"); setSelectedTags([]); };
 
   return (
     <Layout>
@@ -233,6 +252,8 @@ export default function Home() {
                   onToggle={toggleTag}
                   onForYou={() => { setFilterMode("default"); setSelectedTags([]); }}
                   isForYou={filterMode === "default"}
+                  onTrending={showTrending}
+                  isTrending={filterMode === "trending"}
                 />
               )}
             </motion.div>
@@ -257,6 +278,17 @@ export default function Home() {
             # Tags
           </button>
           <div className="flex-1" />
+          <button
+            onClick={() => { showTrending(); setShowHashtagRail(false); }}
+            aria-pressed={filterMode === "trending"}
+            className={cn(
+              "flex items-center gap-1 text-xs font-bold uppercase tracking-wide transition-colors px-3 py-1.5 rounded-full",
+              filterMode === "trending" ? "text-foreground" : "text-muted-foreground"
+            )}
+          >
+            <Flame className={cn("w-3 h-3", filterMode === "trending" && "text-primary")} />
+            Trending
+          </button>
           <button
             onClick={() => { setFilterMode("default"); setSelectedTags([]); setShowHashtagRail(false); }}
             className={cn(
@@ -285,6 +317,8 @@ export default function Home() {
               onToggle={toggleTag}
               onForYou={() => { setFilterMode("default"); setSelectedTags([]); }}
               isForYou={filterMode === "default"}
+              onTrending={showTrending}
+              isTrending={filterMode === "trending"}
             />
           )}
         </div>
@@ -337,6 +371,11 @@ export default function Home() {
 
       {/* ── Fact feed ─────────────────────────────────────────── */}
       <section className="max-w-[1120px] mx-auto px-4 md:px-6 py-4 md:py-6">
+        {filterMode === "trending" && (
+          <div className="flex items-center gap-2 mb-4 text-[11px] font-bold tracking-[0.18em] text-primary uppercase font-display">
+            <Flame className="w-3.5 h-3.5" /> Trending now
+          </div>
+        )}
         {isLoading && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5 animate-pulse">
             {[1, 2, 3, 4].map(i => (
@@ -364,8 +403,6 @@ export default function Home() {
                 <FactCard
                   key={fact.id}
                   fact={fact}
-                  rank={idx + 1}
-                  showRank={showRank}
                   index={idx}
                 />
               ))}

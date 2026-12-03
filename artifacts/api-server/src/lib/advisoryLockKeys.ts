@@ -20,4 +20,6 @@ export const ADVISORY_LOCK_KEYS = {
   factOfTheDay: 7_654_324,
   /** The AI cost record's recompute, finalization and repair (launch Phase 11), held for one transaction. */
   costLedgerUpkeep: 1_101_427_001,
+  /** Heat (lib/heat.ts): shared by every credit and admin removal, exclusive while a weight or the half-life is saved and every fact recomputed. */
+  heat: 1_101_427_002,
 } as const;
