@@ -49,8 +49,10 @@ function gag(id: number, slot: number): GagView {
   };
 }
 
-async function stubReview(page: Page, stage: "gags" | "test_renders" = "test_renders", draftReady: FactGagsView["draftReady"] = { ok: true, reason: null }): Promise<{ approvals: () => unknown[]; view: FactGagsView }> {
+async function stubReview(page: Page, stage: "gags" | "test_renders" = "test_renders", draftReady: FactGagsView["draftReady"] = { ok: true, reason: null }): Promise<{ approvals: () => unknown[]; view: FactGagsView; state: { stage: string } }> {
   const approvals: unknown[] = [];
+  // The stage the review reads at: a test moves it as the server would.
+  const state = { stage: stage as string };
   const row = {
     id: REVIEW_ID, submittedText: TEXT, matchingFactId: null, matchingSimilarity: 0, status: "pending",
     workflowStage: stage, stagingFactId: FACT_ID,
@@ -66,7 +68,7 @@ async function stubReview(page: Page, stage: "gags" | "test_renders" = "test_ren
     route.fulfill({ json: { reviews: [row], total: 1, page: 1, limit: 20 } }));
   await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}(\\?.*)?$`), (route: Route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { ...row, stagingFact: { ...row.stagingFact, enrichment: classification }, visualConcepts: { status: "ok", candidates: [], current: true, generatedAt: CREATED } } })
+      ? route.fulfill({ json: { ...row, workflowStage: state.stage, stagingFact: { ...row.stagingFact, enrichment: classification }, visualConcepts: { status: "ok", candidates: [], current: true, generatedAt: CREATED } } })
       : route.continue());
   await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}/approve-for-production$`), (route: Route) => {
     approvals.push(route.request().postDataJSON());
@@ -78,7 +80,7 @@ async function stubReview(page: Page, stage: "gags" | "test_renders" = "test_ren
     route.fulfill({ json: { gagId: 1, entries: [], nextBefore: null } }));
   await page.route(new RegExp(`/api/admin/facts/${FACT_ID}(\\?.*)?$`), (route: Route) =>
     route.fulfill({ json: { id: FACT_ID, text: TEXT, isActive: false, enrichment: classification, enrichmentStatus: "ok" } }));
-  return { approvals: () => approvals, view };
+  return { approvals: () => approvals, view, state };
 }
 
 /** A render in a gag's history, as the server reads it (PLAN_RENDER_HISTORY.md D4). */
@@ -154,6 +156,7 @@ test.describe("Admin · moderation · Gags and renders", () => {
     const order: string[] = [];
     await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}/approve-visual-concept$`), (route: Route) => {
       order.push("gate");
+      server.state.stage = "test_renders";
       return route.fulfill({ json: { success: true, workflowStage: "test_renders" } });
     });
     await page.route(new RegExp(`/api/admin/facts/${FACT_ID}/gags/\\d+/renders$`), (route: Route) => {
