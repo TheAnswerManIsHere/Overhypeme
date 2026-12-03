@@ -54,6 +54,7 @@ import { insertLiveFacts } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import factsRouter from "../routes/facts.js";
+import { heroPool } from "../lib/heat.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 
@@ -153,15 +154,12 @@ describe("routes.facts.hero", () => {
   });
 
 describe("GET /facts/hero — ranking sanity", () => {
-  it("returns a fact drawn from the top-50 wilson-ranked pool", async () => {
-    // Mirror the route's pool filters exactly: active root non-test-user facts.
-    const top50 = await db
-      .select({ id: factsTable.id })
-      .from(factsTable)
-      .where(and(eq(factsTable.isActive, true), notTestUserFact))
-      .orderBy(desc(factsTable.wilsonScore))
-      .limit(50);
-    const top50Ids = new Set(top50.map((r) => r.id));
+  it("returns a fact drawn from the hero pool (top 50 by decayed heat, Wilson breaking ties)", async () => {
+    // The pool is the route's own (`heroPool`, lib/heat.ts), never a second
+    // ordering written here: since heat (#1523) it orders by decayed heat
+    // first, so a Wilson-only top 50 disagrees with it whenever the shard holds
+    // more than 50 live facts and some carry heat.
+    const top50Ids = new Set((await heroPool()).map((c) => c.fact.id));
     assert.ok(top50Ids.size > 0, "DB must have at least one real active fact");
 
     const res = await request(
