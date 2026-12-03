@@ -621,7 +621,7 @@ other, save that a paid membership invoice will grant credits (increment 5).
   reverses credits already spent (David, Q4: 1; increments 4 and 5).
 - **The member's statement** (Issue #1461, `PLAN_MEMBER_CREDIT_HISTORY.md`):
   `GET /me/credits?limit=N` feeds the Profile page's Credits card from
-  `lib/credits/statement.ts`, derived from the ledger and never stored. A
+  `artifacts/api-server/src/lib/credits/statement.ts`, derived from the ledger and never stored. A
   picture's spend and return are one line at the request; the four
   `deficit_*` kinds are not lines (each repayment is a zero-sum pair, so the
   running sum still ends at the balance); "balance after" is the running sum
