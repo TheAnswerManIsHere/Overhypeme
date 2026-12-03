@@ -11,6 +11,7 @@
  */
 import { useEffect, useRef } from "react";
 import type { RejectionReason } from "@workspace/api-zod";
+import { Kbd as UiKbd } from "@/components/ui/kbd";
 
 /** The reject keys, in the order of the reject reasons. */
 export const REJECT_KEYS: Record<string, RejectionReason> = {
@@ -91,11 +92,7 @@ export function useShortcutKeys(handler: (key: string, e: KeyboardEvent) => bool
  * appear on the Facts editor, where no key works.
  */
 export function Kbd({ k }: { k: string }) {
-  return (
-    <kbd className="hidden [[data-keyboard-review]_&]:inline ml-1 rounded-sm border border-current/40 px-1 text-[10px] font-mono leading-4 opacity-70" aria-hidden="true" data-testid="kbd">
-      {k}
-    </kbd>
-  );
+  return <UiKbd className="hidden [[data-keyboard-review]_&]:inline-flex ml-1" aria-hidden="true" data-testid="kbd">{k}</UiKbd>;
 }
 
 export function ShortcutSheet({ onClose }: { onClose: () => void }) {

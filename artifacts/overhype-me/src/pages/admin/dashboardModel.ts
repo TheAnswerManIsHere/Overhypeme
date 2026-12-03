@@ -13,6 +13,8 @@
 
 export type Section<T> = { status: "ok"; data: T } | { status: "unavailable" };
 export interface CountRow { count: number; oldest: string | null }
+/** What the AI's suggestions on the facts at triage say; advice, never a decision. */
+export interface TriageSuggestionSummary { accept: number; reject: number; waiting: number; unavailable: number }
 type Capped = CountRow & { capped: boolean };
 
 export interface DashboardData {
@@ -29,7 +31,7 @@ export interface DashboardData {
     disputes: Section<{ source: "stripe" | "records"; count: number; nextDueBy: string | null }>;
     triage: Section<CountRow>;
     /** Optional: a server from before increment 3 sends none. */
-    triageSuggestions?: Section<{ accept: number; reject: number; waiting: number; unavailable: number }>;
+    triageSuggestions?: Section<TriageSuggestionSummary>;
     reportsUrgent?: Section<CountRow>;
     reportsOther?: Section<CountRow>;
     rendersAwaiting: Section<Capped>;
@@ -149,7 +151,7 @@ const SOURCE_NAMES: Record<keyof DashboardData["needsYou"], string> = {
 };
 
 /** The triage row's AI summary: what the suggestions say, never a decision. */
-export function suggestionWords(s: Section<{ accept: number; reject: number; waiting: number; unavailable: number }>): string {
+export function suggestionWords(s: Section<TriageSuggestionSummary>): string {
   if (s.status !== "ok") return "AI suggestions couldn't be read";
   const d = s.data;
   const parts = [

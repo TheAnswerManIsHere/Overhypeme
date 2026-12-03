@@ -619,7 +619,8 @@ function ReviewModal({
       return true;
     }
     if (armedReject) setArmedReject(null);
-    if (!["a", "s", "d", "e", "p"].includes(key) || !modalRef.current) return false;
+    // The buttons are the registry: any key one carries as data-shortcut.
+    if (key.length !== 1 || !modalRef.current) return false;
     const button = findShortcutButton(modalRef.current, key, lastTouchedRef.current);
     if (!button) return false;
     button.click();
@@ -1174,6 +1175,8 @@ function FactReviewsPanel() {
   // when none is open); ? shows the shortcut sheet. The review window takes
   // the other keys.
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Bumped by each decision, so the agreement count is read after one, not on every poll.
+  const [decisions, setDecisions] = useState(0);
   useShortcutKeys((key) => {
     if (key === "?") { setSheetOpen((o) => !o); return true; }
     if (key === "Escape" && sheetOpen) { setSheetOpen(false); return true; }
@@ -1248,7 +1251,7 @@ function FactReviewsPanel() {
             {f.label}
           </button>
         ))}
-        <span className="ml-auto"><SuggestionAgreement refreshKey={data} /></span>
+        <span className="ml-auto"><SuggestionAgreement refreshKey={decisions} /></span>
         <button type="button" onClick={() => setSheetOpen(true)} className="text-xs text-muted-foreground hover:text-foreground" data-testid="shortcut-sheet-open">
           Keyboard shortcuts <Kbd k="?" />
         </button>
@@ -1401,7 +1404,7 @@ function FactReviewsPanel() {
           key={selectedReview.id}
           review={selectedReview}
           onClose={() => setSelectedReview(null)}
-          onActionDone={reloadList}
+          onActionDone={() => { setDecisions((n) => n + 1); reloadList(); }}
           onRendersEnqueued={() => void load()}
         />
       )}

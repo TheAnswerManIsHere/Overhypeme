@@ -24,7 +24,6 @@ import { createHash } from "node:crypto";
 import { db } from "@workspace/db";
 import { adminActionsTable, factsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
-import { REJECTION_REASON_LABELS } from "@workspace/api-zod";
 
 import { enqueueJob, registerJobHandler, type JobHandler } from "./asyncJobs";
 import type { AsyncJobRow } from "@workspace/db/schema";
@@ -230,10 +229,6 @@ export interface TriageSuggestionView {
   at: string | null;
   /** Why there is none, in words. */
   note: string | null;
-}
-
-export function suggestionLabel(s: TriageSuggestion): string {
-  return s === "accept" ? "Accept" : REJECTION_REASON_LABELS[s];
 }
 
 /** The suggestion as the triage view reads it; a pending one says when it is waiting for paid AI to resume. */

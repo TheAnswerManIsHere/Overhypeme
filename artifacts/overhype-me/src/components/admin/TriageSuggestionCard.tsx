@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
+import { REJECTION_REASON_LABELS } from "@workspace/api-zod";
 
 export interface TriageSuggestionView {
   status: "none" | "pending" | "ok" | "unavailable";
@@ -16,13 +17,8 @@ export interface TriageSuggestionView {
   note: string | null;
 }
 
-const LABEL: Record<NonNullable<TriageSuggestionView["suggestion"]>, string> = {
-  accept: "Accept",
-  duplicate: "Reject: duplicate",
-  spam: "Reject: spam",
-  offensive: "Reject: offensive",
-  lame: "Reject: lame",
-};
+const label = (s: NonNullable<TriageSuggestionView["suggestion"]>) =>
+  s === "accept" ? "Accept" : `Reject: ${REJECTION_REASON_LABELS[s].toLowerCase()}`;
 
 export function TriageSuggestionCard({ view, wordingDirty = false }: { view: TriageSuggestionView | null | undefined; wordingDirty?: boolean }) {
   const shell = "rounded-sm border border-border bg-muted/30 px-3 py-2 text-sm";
@@ -41,7 +37,7 @@ export function TriageSuggestionCard({ view, wordingDirty = false }: { view: Tri
   return (
     <div className={shell} data-testid="triage-suggestion" data-status="ok" data-suggestion={view.suggestion}>
       <p className="font-semibold text-foreground flex items-center gap-1.5">
-        <Sparkles className="w-3.5 h-3.5 text-primary" /> AI suggests: {LABEL[view.suggestion]}
+        <Sparkles className="w-3.5 h-3.5 text-primary" /> AI suggests: {label(view.suggestion)}
       </p>
       {view.reason && <p className="text-xs text-muted-foreground mt-0.5">{view.reason}</p>}
       <p className="text-[10px] text-muted-foreground mt-0.5">A suggestion only. You decide.</p>

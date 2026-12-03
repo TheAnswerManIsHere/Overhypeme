@@ -167,9 +167,10 @@ describe("no route acts on the suggestion", () => {
     const READS = new Set(["triageSuggestionView", "suggestionAgreement", "triageSuggestion"]);
     const uses: string[] = [];
     for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts"))) {
-      // Comments carry an AI suggestion of their own (commentsTable.aiSuggestion), not this one.
-      const text = readFileSync(join(dir, f), "utf8").replace(/\w+:\s*commentsTable\.\w+/g, "");
-      for (const m of text.matchAll(/\b(aiSuggestion\w*|ai_suggestion\w*|\w*[Tt]riageSuggestion\w*|requestSuggestionFor|suggestionAgreement)\b/g)) {
+      // The review's suggestion by its table, its SQL columns and its module's
+      // names; comments carry an unrelated commentsTable.aiSuggestion.
+      const text = readFileSync(join(dir, f), "utf8");
+      for (const m of text.matchAll(/\b(pendingReviewsTable\.aiSuggestion\w*|ai_suggestion\w*|\w*[Tt]riageSuggestion\w*|requestSuggestionFor|runTriageSuggestion|suggestionAgreement)\b/g)) {
         if (!READS.has(m[1]!)) uses.push(`${f}: ${m[1]}`);
       }
     }

@@ -380,11 +380,10 @@ async function triageSuggestionsRow(): Promise<TriageSuggestionSummary> {
     accept: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} = 'ok' AND ${pendingReviewsTable.aiSuggestion} = 'accept')::int`,
     reject: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} = 'ok' AND ${pendingReviewsTable.aiSuggestion} <> 'accept')::int`,
     unavailable: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} = 'unavailable')::int`,
-    all: sql<number>`count(*)::int`,
+    waiting: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} IS NULL OR ${pendingReviewsTable.aiSuggestionStatus} = 'pending')::int`,
   }).from(pendingReviewsTable)
     .where(and(eq(pendingReviewsTable.status, "pending"), eq(pendingReviewsTable.workflowStage, "triage")));
-  const accept = Number(row?.accept ?? 0), reject = Number(row?.reject ?? 0), unavailable = Number(row?.unavailable ?? 0);
-  return { accept, reject, unavailable, waiting: Number(row?.all ?? 0) - accept - reject - unavailable };
+  return row ?? { accept: 0, reject: 0, unavailable: 0, waiting: 0 };
 }
 
 async function heldCommentsRow(): Promise<CountRow> {

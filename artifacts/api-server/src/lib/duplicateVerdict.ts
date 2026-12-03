@@ -21,7 +21,7 @@
  * the routes and tests can supply one.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { requestSuggestionFor } from "./triageSuggestion";
+import { requestTriageSuggestion } from "./triageSuggestion";
 import { db } from "@workspace/db";
 import { factsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { duplicateMatchText } from "./duplicateText";
@@ -87,22 +87,23 @@ export async function checkReviewDuplicate(reviewId: number, detector: Duplicate
   if (!isAtDuplicateTriage(review)) return review;
   const checkedText = review.submittedText;
   const result = await runDetector(detector, checkedText, reviewId);
-  const [updated] = await db.update(pendingReviewsTable)
-    .set(storedDuplicateColumns(result))
-    .where(and(
-      eq(pendingReviewsTable.id, reviewId),
-      eq(pendingReviewsTable.submittedText, checkedText),
-      eq(pendingReviewsTable.status, "pending"),
-      eq(pendingReviewsTable.workflowStage, "triage"),
-    ))
-    .returning();
-  if (updated) {
-    // The verdict is the suggestion's input: ask for one of the wording as it
-    // now stands (launch Phase 13, increment 3). A failure to ask loses only
-    // the advice, never the verdict.
-    await requestSuggestionFor(reviewId).catch((err) => logger.warn({ err, reviewId }, "[triage-suggestion] could not be requested"));
-    return updated;
-  }
+  // The verdict is the suggestion's input, so the two are written together
+  // (launch Phase 13, increment 3): a stored verdict always has its
+  // suggestion asked for, as the wording edit's does.
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(pendingReviewsTable)
+      .set(storedDuplicateColumns(result))
+      .where(and(
+        eq(pendingReviewsTable.id, reviewId),
+        eq(pendingReviewsTable.submittedText, checkedText),
+        eq(pendingReviewsTable.status, "pending"),
+        eq(pendingReviewsTable.workflowStage, "triage"),
+      ))
+      .returning();
+    if (row) await requestTriageSuggestion(tx, row);
+    return row;
+  });
+  if (updated) return updated;
   const [current] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, reviewId)).limit(1);
   return current ?? null;
 }
