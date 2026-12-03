@@ -1,10 +1,11 @@
 /**
- * @purpose What the report decisions share (launch Phase 9): the error a decision refuses with, the transaction type, and the audit entry's fact id. Kept apart so the copyright module and the report actions both use them without importing each other.
+ * @purpose What the report decisions share (launch Phase 9): the error a decision refuses with, the transaction type, and the one audit writer for a decision about a report (an admin's, or the restoration task's with no actor). Kept apart so the copyright module and the report actions both use them without importing each other.
  * @subsystem community
  */
 import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { factsTable, type ContentReport } from "@workspace/db/schema";
+import { adminActionsTable, factsTable, type ContentReport } from "@workspace/db/schema";
+import type { AdminAction } from "@workspace/api-zod";
 import { positiveInt } from "./targets";
 
 export class ReportActionError extends Error {
@@ -24,4 +25,14 @@ export async function auditFactId(tx: Pick<Tx, "select">, kind: ContentReport["t
   if (id === null) return null;
   const [f] = await tx.select({ id: factsTable.id }).from(factsTable).where(eq(factsTable.id, id)).limit(1);
   return f?.id ?? null;
+}
+
+/** Audit one decision about a report; `actorId` is null for the restoration task. */
+export async function record(tx: Pick<Tx, "select" | "insert">, actorId: string | null, action: AdminAction, report: ContentReport, detail: Record<string, unknown> = {}): Promise<void> {
+  await tx.insert(adminActionsTable).values({
+    factId: await auditFactId(tx, report.targetKind, report.targetKey),
+    actorId,
+    action,
+    detail: { reportId: report.id, kind: report.targetKind, key: report.targetKey, category: report.category, ...detail },
+  });
 }

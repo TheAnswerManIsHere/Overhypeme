@@ -172,13 +172,11 @@ export default function Report() {
                   <span className="text-sm font-medium">Your telephone number</span>
                   <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} autoComplete="tel" />
                 </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium">The work you say is copied</span>
+                  <Textarea value={work} onChange={(e) => setWork(e.target.value)} rows={3} maxLength={2000} />
+                </label>
               </>
-            )}
-            {category === "copyright" && (
-              <label className="block space-y-1">
-                <span className="text-sm font-medium">The work you say is copied</span>
-                <Textarea value={work} onChange={(e) => setWork(e.target.value)} rows={3} maxLength={2000} />
-              </label>
             )}
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={goodFaith} onChange={(e) => setGoodFaith(e.target.checked)} className="mt-1" />

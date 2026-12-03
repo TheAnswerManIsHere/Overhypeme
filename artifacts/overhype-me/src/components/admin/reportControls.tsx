@@ -35,6 +35,11 @@ export function ConfirmedAction(props: { label: string; confirmText: string; var
   );
 }
 
+export type Kind = "meme" | "overhype" | "photo" | "fact" | "comment";
+
+/** What a reported item is, in words. */
+export const KIND: Record<Kind, string> = { meme: "Meme", overhype: "Overhype", photo: "Photo", fact: "Fact", comment: "Comment" };
+
 export interface StrikeStanding { recent: number; thirdStrike: boolean }
 
 /** "Third strike": shown wherever the account's item appears; ending the account is David's, on the account's own page. */

@@ -10,10 +10,9 @@
  * (jobs/copyrightRestoration.ts), so it survives restarts.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  adminActionsTable,
   commentsTable,
   contentReportsTable,
   copyrightCounterNoticesTable,
@@ -29,14 +28,13 @@ import {
   type CopyrightCounterNotice,
   type CopyrightNotice,
 } from "@workspace/db/schema";
-import type { AdminAction } from "@workspace/api-zod";
 import { sendEmail } from "../email";
 import { liveContent } from "../contentVisibility";
 import { logger } from "../logger";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { getSiteBaseUrl } from "../siteUrl";
 import { setCommentRestriction } from "../comments/lifecycle";
-import { ReportActionError, auditFactId, type Tx } from "./common";
+import { ReportActionError, record, type Tx } from "./common";
 import { restorationWindow } from "./businessDays";
 import {
   counterAcceptedMail,
@@ -49,16 +47,23 @@ import {
   type Mail,
   type RestoredState,
 } from "./copyrightMail";
-import { referenceFor } from "./mail";
+import { ownerEmailOf, referenceFor } from "./mail";
 import { isRestricted, liftRestrictions } from "./restrictions";
 import { positiveInt } from "./targets";
 
 /** The page the poster's removal mail links to; the token rides in the fragment, so no request line or log carries it. */
-export const COUNTER_NOTICE_PAGE_PATH = "/copyright/counter-notice";
+const COUNTER_NOTICE_PAGE_PATH = "/copyright/counter-notice";
+
+/** An accepted counter-notice whose restoration is still to come: not restored, no court action reported. */
+const SCHEDULED = and(
+  eq(copyrightCounterNoticesTable.status, "accepted"),
+  isNull(copyrightCounterNoticesTable.restoredAt),
+  isNull(copyrightCounterNoticesTable.courtActionAt),
+)!;
 
 /** Three active strikes within any twelve months put "third strike" on the account (plan, *Copyright*; Q9). */
-export const STRIKE_LIMIT = 3;
-export const STRIKE_WINDOW_SQL = sql.raw(`interval '12 months'`);
+const STRIKE_LIMIT = 3;
+const STRIKE_WINDOW_SQL = sql.raw(`interval '12 months'`);
 
 export function hashCounterToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -117,17 +122,15 @@ async function send(to: string | null | undefined, kind: "report_owner_notice" |
   }
 }
 
-async function ownerEmail(report: ContentReport): Promise<string | null> {
-  const id = typeof report.targetSnapshot.ownerId === "string" ? report.targetSnapshot.ownerId : null;
-  if (!id) return null;
-  const [u] = await db.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, id)).limit(1);
-  return u?.email ?? null;
+/** Where a counter-notice's outcome goes: the address its sender gave, else the poster's account. */
+async function counterRecipient(c: CopyrightCounterNotice, report: ContentReport): Promise<string | null> {
+  return c.email ?? (await ownerEmailOf(report));
 }
 
 /** The poster's removal mail, with the strike and the counter-notice link; recorded on the report. Never throws. */
 export async function mailRemoval(report: ContentReport, token: string, struck: boolean): Promise<void> {
   const work = typeof report.form.work === "string" ? report.form.work : null;
-  const sent = await send(await ownerEmail(report), "report_owner_notice", removalMail(report.targetKind, referenceFor(report.id), work, counterUrl(token), struck), { reportId: report.id });
+  const sent = await send(await ownerEmailOf(report), "report_owner_notice", removalMail(report.targetKind, referenceFor(report.id), work, counterUrl(token), struck), { reportId: report.id });
   if (sent) await db.update(contentReportsTable).set({ ownerNotifiedAt: new Date() }).where(eq(contentReportsTable.id, report.id));
 }
 
@@ -155,7 +158,7 @@ async function noticeWithReport(where: ReturnType<typeof eq>): Promise<{ notice:
 async function counterOpen(notice: CopyrightNotice, report: ContentReport, executor: Executor = db): Promise<boolean> {
   if (report.resolution !== "upheld") return false;
   const [restored] = await executor.select({ id: copyrightCounterNoticesTable.id }).from(copyrightCounterNoticesTable)
-    .where(and(eq(copyrightCounterNoticesTable.noticeId, notice.id), sql`${copyrightCounterNoticesTable.restoredAt} IS NOT NULL`)).limit(1);
+    .where(and(eq(copyrightCounterNoticesTable.noticeId, notice.id), isNotNull(copyrightCounterNoticesTable.restoredAt))).limit(1);
   return !restored;
 }
 
@@ -212,20 +215,12 @@ export async function submitCounterNotice(noticeId: number, input: CounterSubmis
       statement: { material: input.material, mistake: true, jurisdiction: true, service: true },
     }).returning({ id: copyrightCounterNoticesTable.id });
     if (input.enteredBy) {
-      await audit(tx, input.enteredBy, "copyright_counter_entered", report, { counterNoticeId: row!.id, channel: input.channel, receivedAt: input.receivedAt.toISOString() });
+      await record(tx, input.enteredBy, "copyright_counter_entered", report, { counterNoticeId: row!.id, channel: input.channel, receivedAt: input.receivedAt.toISOString() });
     }
     return row!.id;
   });
 }
 
-async function audit(tx: Executor, actorId: string | null, action: AdminAction, report: ContentReport, detail: Record<string, unknown>): Promise<void> {
-  await tx.insert(adminActionsTable).values({
-    factId: await auditFactId(tx, report.targetKind, report.targetKey),
-    actorId,
-    action,
-    detail: { reportId: report.id, kind: report.targetKind, key: report.targetKey, ...detail },
-  });
-}
 
 /** One counter-notice decision: under the counter-notice's lock, with its notice and report. */
 async function onCounter<T>(counterId: number, fn: (tx: Tx, c: CopyrightCounterNotice, notice: CopyrightNotice, report: ContentReport) => Promise<T>): Promise<T> {
@@ -258,7 +253,7 @@ export async function acceptCounterNotice(counterId: number, adminId: string, no
     await tx.update(copyrightCounterNoticesTable).set({
       status: "accepted", decidedAt: new Date(), decidedBy: adminId, decisionNote: note, ...window,
     }).where(eq(copyrightCounterNoticesTable.id, counterId));
-    await audit(tx, adminId, "copyright_counter_accepted", report, { counterNoticeId: counterId, note, restoreAfter: window.restoreAfter.toISOString(), restoreBy: window.restoreBy.toISOString() });
+    await record(tx, adminId, "copyright_counter_accepted", report, { counterNoticeId: counterId, note, restoreAfter: window.restoreAfter.toISOString(), restoreBy: window.restoreBy.toISOString() });
     return { c, report, window };
   });
   const reference = referenceFor(report.id);
@@ -266,7 +261,7 @@ export async function acceptCounterNotice(counterId: number, adminId: string, no
   if (forwarded) {
     await db.update(copyrightCounterNoticesTable).set({ forwardedAt: new Date(), forwardedHow: "email" }).where(eq(copyrightCounterNoticesTable.id, counterId));
   }
-  await send(c.email ?? (await ownerEmail(report)), "report_owner_notice", counterAcceptedMail(report.targetKind, reference, window.restoreAfter, window.restoreBy, forwarded), { counterId });
+  await send(await counterRecipient(c, report), "report_owner_notice", counterAcceptedMail(report.targetKind, reference, window.restoreAfter, window.restoreBy, forwarded), { counterId });
   return { forwarded, restoreAfter: window.restoreAfter.toISOString(), restoreBy: window.restoreBy.toISOString() };
 }
 
@@ -275,10 +270,10 @@ export async function rejectCounterNotice(counterId: number, adminId: string, no
     if (c.status !== "received") throw new ReportActionError(409, "This counter-notice is already decided.");
     await tx.update(copyrightCounterNoticesTable).set({ status: "rejected", decidedAt: new Date(), decidedBy: adminId, decisionNote: note })
       .where(eq(copyrightCounterNoticesTable.id, counterId));
-    await audit(tx, adminId, "copyright_counter_rejected", report, { counterNoticeId: counterId, note });
+    await record(tx, adminId, "copyright_counter_rejected", report, { counterNoticeId: counterId, note });
     return { c, report };
   });
-  await send(c.email ?? (await ownerEmail(report)), "report_owner_notice", counterRejectedMail(referenceFor(report.id), note), { counterId });
+  await send(await counterRecipient(c, report), "report_owner_notice", counterRejectedMail(referenceFor(report.id), note), { counterId });
 }
 
 /** Record that an accepted counter-notice was sent to the complainant by post (they left no email). */
@@ -287,7 +282,7 @@ export async function recordCounterPosted(counterId: number, adminId: string): P
     if (c.status !== "accepted") throw new ReportActionError(409, "Only an accepted counter-notice is sent on.");
     if (c.forwardedAt) throw new ReportActionError(409, "This counter-notice was already sent on.");
     await tx.update(copyrightCounterNoticesTable).set({ forwardedAt: new Date(), forwardedHow: "post" }).where(eq(copyrightCounterNoticesTable.id, counterId));
-    await audit(tx, adminId, "copyright_counter_posted", report, { counterNoticeId: counterId });
+    await record(tx, adminId, "copyright_counter_posted", report, { counterNoticeId: counterId });
   });
 }
 
@@ -299,10 +294,10 @@ export async function reportCourtAction(counterId: number, adminId: string, note
     if (c.courtActionAt) throw new ReportActionError(409, "A court action is already recorded.");
     await tx.update(copyrightCounterNoticesTable).set({ courtActionAt: new Date(), courtActionBy: adminId, courtActionNote: note })
       .where(eq(copyrightCounterNoticesTable.id, counterId));
-    await audit(tx, adminId, "copyright_court_action", report, { counterNoticeId: counterId, note });
+    await record(tx, adminId, "copyright_court_action", report, { counterNoticeId: counterId, note });
     return { c, report };
   });
-  await send(c.email ?? (await ownerEmail(report)), "report_owner_notice", courtActionMail(referenceFor(report.id)), { counterId });
+  await send(await counterRecipient(c, report), "report_owner_notice", courtActionMail(referenceFor(report.id)), { counterId });
 }
 
 // ─── Restoration ────────────────────────────────────────────────────────────
@@ -361,28 +356,23 @@ export async function restoreCounterNotice(counterId: number, now = new Date()):
     const there = await stillThere(tx, report!);
     const restoreNote = there ? null : "The item was deleted before restoration; there was nothing to bring back.";
     await tx.update(copyrightCounterNoticesTable).set({ restoredAt: now, restoreNote }).where(eq(copyrightCounterNoticesTable.id, counterId));
-    await audit(tx, null, "copyright_restored", report!, { counterNoticeId: counterId, late: c.restoreBy !== null && now > c.restoreBy, itemGone: !there });
+    await record(tx, null, "copyright_restored", report!, { counterNoticeId: counterId, late: c.restoreBy !== null && now > c.restoreBy, itemGone: !there });
     return { c, report: report!, there };
   });
   if (!done) return false;
   const { c, report, there } = done;
   const reference = referenceFor(report.id);
   const state: RestoredState = !there ? "gone" : (await isRestricted(report.targetKind, report.targetKey)) ? "still_hidden" : "visible";
-  await send((await ownerEmail(report)) ?? c.email, "report_owner_notice", restoredOwnerMail(report.targetKind, reference, state), { counterId });
+  await send((await ownerEmailOf(report)) ?? c.email, "report_owner_notice", restoredOwnerMail(report.targetKind, reference, state), { counterId });
   await send(report.reporterEmail, "report_outcome", restoredComplainantMail(reference), { counterId });
   return true;
 }
 
-export interface RestorationRun { restored: number; overdue: number }
+interface RestorationRun { restored: number; overdue: number }
 
 /** The recurring run: every accepted counter-notice whose window has opened is restored; one still unrestored past its window's end raises an alert. */
 export async function runCopyrightRestorations(now = new Date()): Promise<RestorationRun> {
-  const due = await db.select({ id: copyrightCounterNoticesTable.id }).from(copyrightCounterNoticesTable).where(and(
-    eq(copyrightCounterNoticesTable.status, "accepted"),
-    isNull(copyrightCounterNoticesTable.restoredAt),
-    isNull(copyrightCounterNoticesTable.courtActionAt),
-    lte(copyrightCounterNoticesTable.restoreAfter, now),
-  )).orderBy(copyrightCounterNoticesTable.restoreAfter).limit(100);
+  const due = await db.select({ id: copyrightCounterNoticesTable.id }).from(copyrightCounterNoticesTable).where(and(SCHEDULED, lte(copyrightCounterNoticesTable.restoreAfter, now))).orderBy(copyrightCounterNoticesTable.restoreAfter).limit(100);
   let restored = 0;
   for (const { id } of due) {
     try {
@@ -391,12 +381,7 @@ export async function runCopyrightRestorations(now = new Date()): Promise<Restor
       logger.error({ err, counterId: id }, "[copyright] restoration failed; retried next run");
     }
   }
-  const [{ overdue }] = await db.select({ overdue: sql<number>`count(*)::int` }).from(copyrightCounterNoticesTable).where(and(
-    eq(copyrightCounterNoticesTable.status, "accepted"),
-    isNull(copyrightCounterNoticesTable.restoredAt),
-    isNull(copyrightCounterNoticesTable.courtActionAt),
-    lte(copyrightCounterNoticesTable.restoreBy, now),
-  ));
+  const [{ overdue }] = await db.select({ overdue: sql<number>`count(*)::int` }).from(copyrightCounterNoticesTable).where(and(SCHEDULED, lte(copyrightCounterNoticesTable.restoreBy, now)));
   if (overdue > 0) reportOperationalAlert("report_attention", { copyrightRestorationOverdue: overdue });
   if (restored || overdue) logger.info({ restored, overdue }, "[copyright] restoration run");
   return { restored, overdue };

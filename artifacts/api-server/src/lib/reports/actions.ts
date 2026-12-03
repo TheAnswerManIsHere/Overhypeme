@@ -34,10 +34,10 @@ import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
-import { ReportActionError, auditFactId, type Tx } from "./common";
+import { ReportActionError, auditFactId, record, type Tx } from "./common";
 import { acceptNoticeIn, mailRemoval } from "./copyright";
 
-export { ReportActionError, type Tx };
+export { ReportActionError };
 
 /**
  * Run one decision on one report: under the report row's lock, open, with its
@@ -45,7 +45,7 @@ export { ReportActionError, type Tx };
  * all (Codex, PR #1517 round 1). A second decision on the same report waits,
  * then finds it closed and changes nothing.
  */
-export async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) => Promise<T>): Promise<{ report: ContentReport; out: T }> {
+async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) => Promise<T>): Promise<{ report: ContentReport; out: T }> {
   return db.transaction(async (tx) => {
     const [report] = await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).for("update");
     if (!report) throw new ReportActionError(404, "No such report.");
@@ -54,17 +54,9 @@ export async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentRe
   });
 }
 
-export async function record(tx: Tx, adminId: string, action: AdminAction, report: ContentReport, detail: Record<string, unknown> = {}): Promise<void> {
-  await tx.insert(adminActionsTable).values({
-    factId: await auditFactId(tx, report.targetKind, report.targetKey),
-    actorId: adminId,
-    action,
-    detail: { reportId: report.id, kind: report.targetKind, key: report.targetKey, category: report.category, ...detail },
-  });
-}
 
 /** Place a restriction in `tx`; a comment's through its lifecycle, which moves the fact's count. */
-export async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
+async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
   if (input.kind === "comment") {
     const id = positiveInt(String(input.key));
     if (id === null) return;

@@ -10,7 +10,6 @@ import { z } from "zod";
 import { db } from "@workspace/db";
 import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, preservationClaimsTable, type ContentReport, type PreservationClaim } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
-import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
 import { referenceFor } from "../lib/reports/mail";
@@ -26,30 +25,14 @@ import {
   upholdReport,
 } from "../lib/reports/actions";
 import { logger } from "../lib/logger";
+import { Note, act, adminId, idParam, str } from "./reportRouteHelpers";
 
 const router = Router();
 const storage = new ObjectStorageService();
 
-function adminId(req: Request): string {
-  return (req as AuthenticatedRequest).user.id;
-}
 
-function idParam(req: Request): number | null {
-  const raw = String(req.params["id"] ?? "");
-  return /^\d{1,16}$/.test(raw) ? Number(raw) : null;
-}
 
-async function act(res: Response, fn: () => Promise<unknown>): Promise<void> {
-  try {
-    const out = await fn();
-    res.json({ ok: true, ...(out && typeof out === "object" ? out : {}) });
-  } catch (err) {
-    if (err instanceof ReportActionError) { res.status(err.status).json({ error: err.message }); return; }
-    throw err;
-  }
-}
 
-const Note = z.object({ note: z.string().trim().max(2000).optional() });
 
 /**
  * What the queue shows of a report: never a minor report's material, and no
@@ -88,14 +71,16 @@ function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; c
 }
 
 router.get("/admin/reports/count", requireAdmin, async (_req, res) => {
-  const [{ n, urgent }] = await db.select({
-    n: sql<number>`count(*)::int`,
-    urgent: sql<number>`count(*) FILTER (WHERE ${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))::int`,
-  }).from(contentReportsTable).where(ne(contentReportsTable.status, "closed"));
-  // Counter-notices waiting on David arrive after their notice's report closed (launch Phase 9, increment 3).
-  const counterNotices = await counterNoticesWaiting();
+  const [[{ n, urgent }], counterNotices] = await Promise.all([
+    db.select({
+      n: sql<number>`count(*)::int`,
+      urgent: sql<number>`count(*) FILTER (WHERE ${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))::int`,
+    }).from(contentReportsTable).where(ne(contentReportsTable.status, "closed")),
+    // Counter-notices waiting on David arrive after their notice's report closed (launch Phase 9, increment 3).
+    counterNoticesWaiting(),
+  ]);
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ count: n + counterNotices, urgent, counterNotices });
+  res.json({ count: n + counterNotices, urgent });
 });
 
 /** How a report's material stands, from its claim. */
@@ -106,7 +91,6 @@ function preservationState(claim: PreservationClaim | undefined): "none" | "pend
   return claim.satisfiedAt ? "kept" : "pending";
 }
 
-const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 router.get("/admin/reports", requireAdmin, async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");

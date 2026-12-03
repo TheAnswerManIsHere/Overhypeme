@@ -280,7 +280,7 @@ function scheduleReportsUpkeep() {
 }
 
 // Every fifteen minutes: copyright restorations that have come due (launch
-// Phase 9, increment 3; jobs/copyrightRestoration.ts). Safe on several
+// Phase 9, increment 3; lib/reports/copyright.ts). Safe on several
 // instances at once.
 function scheduleCopyrightRestoration() {
   scheduleRecurringTask({
@@ -289,7 +289,7 @@ function scheduleCopyrightRestoration() {
       {
         id: "copyright_restoration",
         run: async () => {
-          const { runCopyrightRestorations } = await import("./jobs/copyrightRestoration");
+          const { runCopyrightRestorations } = await import("./lib/reports/copyright");
           await runCopyrightRestorations();
         },
         failureMessage: "copyright restoration failed",

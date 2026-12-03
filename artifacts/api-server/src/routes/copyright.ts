@@ -14,11 +14,11 @@ import { db } from "@workspace/db";
 import { REPORT_TARGET_KINDS, adminActionsTable, type ContentReport } from "@workspace/db/schema";
 import type { AdminAction } from "@workspace/api-zod";
 import { requireAdmin } from "./admin";
-import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { referenceFor } from "../lib/reports/mail";
 import { ReportActionError } from "../lib/reports/common";
+import { Note, act, adminId, idParam, str } from "./reportRouteHelpers";
 import { submitReport } from "../lib/reports/intake";
 import { childSafetyHoldsTargetSql } from "../lib/reports/preservation";
 import {
@@ -35,7 +35,7 @@ import {
 const router = Router();
 
 const HOUR = 3_600_000;
-export const COUNTER_NOTICE_LIMIT = { limit: 10, windowMs: HOUR } as const;
+const COUNTER_NOTICE_LIMIT = { limit: 10, windowMs: HOUR } as const;
 
 const affirmed = z.literal(true);
 
@@ -101,26 +101,9 @@ router.post("/copyright/counter-notice", async (req: Request, res: Response) => 
 
 // ─── Admin ──────────────────────────────────────────────────────────────────
 
-function adminId(req: Request): string {
-  return (req as AuthenticatedRequest).user.id;
-}
 
-function idParam(req: Request): number | null {
-  const raw = String(req.params["id"] ?? "");
-  return /^\d{1,16}$/.test(raw) ? Number(raw) : null;
-}
 
-async function act(res: Response, fn: () => Promise<unknown>): Promise<void> {
-  try {
-    const out = await fn();
-    res.json({ ok: true, ...(out && typeof out === "object" ? out : {}) });
-  } catch (err) {
-    if (err instanceof ReportActionError) { res.status(err.status).json({ error: err.message }); return; }
-    throw err;
-  }
-}
 
-const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const iso = (d: Date | null): string | null => d?.toISOString() ?? null;
 
 /** Where a notice stands, from its report. */
@@ -141,11 +124,14 @@ router.get("/admin/copyright", requireAdmin, async (_req, res) => {
       SELECT t.kind || ':' || t.key AS k FROM (VALUES ${targets}) AS t(kind, key)
       WHERE ${childSafetyHoldsTargetSql(sql`t.kind`, sql`t.key`)}`).then((r) => new Set(r.rows.map((x) => x.k))),
   ]);
+  const strikeOf = new Map(strikes.map((x) => [x.noticeId, x]));
+  const countersOf = new Map<number, typeof counters>();
+  for (const c of counters) countersOf.set(c.noticeId, [...(countersOf.get(c.noticeId) ?? []), c]);
   res.json({
     notices: rows.map(({ notice, report }) => {
       const snap = report.targetSnapshot;
       const ownerId = str(snap.ownerId);
-      const strike = strikes.find((s) => s.noticeId === notice.id);
+      const strike = strikeOf.get(notice.id);
       const hidden = held.has(`${report.targetKind}:${report.targetKey}`);
       return {
         id: notice.id,
@@ -164,7 +150,7 @@ router.get("/admin/copyright", requireAdmin, async (_req, res) => {
         decidedAt: iso(report.closedAt),
         strike: strike ? { struckAt: strike.struckAt.toISOString(), voidedAt: iso(strike.voidedAt) } : null,
         owner: ownerId ? { id: ownerId, ...(standing.get(ownerId) ?? { recent: 0, thirdStrike: false }) } : null,
-        counterNotices: counters.filter((c) => c.noticeId === notice.id).map((c) => ({
+        counterNotices: (countersOf.get(notice.id) ?? []).map((c) => ({
           id: c.id,
           receivedAt: c.receivedAt.toISOString(),
           channel: c.channel,
@@ -255,7 +241,6 @@ router.post("/admin/copyright/notices/:id/counter-notices", requireAdmin, async 
   }));
 });
 
-const Note = z.object({ note: z.string().trim().max(2000).optional() });
 
 function counterAction(path: string, run: (id: number, adminId: string, note: string | null) => Promise<unknown>): void {
   router.post(`/admin/copyright/counter-notices/:id/${path}`, requireAdmin, async (req, res) => {

@@ -8,9 +8,7 @@ import { CalendarClock, Gavel, Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
-import { ConfirmedAction, ThirdStrike, post, type StrikeStanding } from "@/components/admin/reportControls";
-
-type Kind = "meme" | "overhype" | "photo" | "fact" | "comment";
+import { ConfirmedAction, KIND, ThirdStrike, post, type Kind, type StrikeStanding } from "@/components/admin/reportControls";
 
 interface Counter {
   id: number;
@@ -51,7 +49,6 @@ interface Notice {
   counterNotices: Counter[];
 }
 
-const KIND: Record<Kind, string> = { meme: "Meme", overhype: "Overhype", photo: "Photo", fact: "Fact", comment: "Comment" };
 const CHANNEL = { form: "the form", email: "email", post: "post" } as const;
 const STATUS = { awaiting: "Waiting for you (on the Waiting tab)", accepted: "Accepted: removed", rejected: "Rejected: left up" } as const;
 

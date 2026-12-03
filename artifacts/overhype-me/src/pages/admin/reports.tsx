@@ -7,10 +7,9 @@ import { Link } from "wouter";
 import { AlertTriangle, Clock, Eye, ShieldCheck } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
-import { ConfirmedAction, ThirdStrike, post, type StrikeStanding } from "@/components/admin/reportControls";
+import { ConfirmedAction, KIND, ThirdStrike, post, type Kind, type StrikeStanding } from "@/components/admin/reportControls";
 import { CopyrightNotices } from "@/components/admin/CopyrightNotices";
 
-type Kind = "meme" | "overhype" | "photo" | "fact" | "comment";
 type Category = "spam" | "harassment" | "sexual_violent" | "minor" | "about_me" | "copyright" | "other";
 
 interface Report {
@@ -54,7 +53,6 @@ const CATEGORY: Record<Category, string> = {
   other: "Something else",
 };
 
-const KIND: Record<Kind, string> = { meme: "Meme", overhype: "Overhype", photo: "Photo", fact: "Fact", comment: "Comment" };
 
 const CAUSE: Record<string, string> = {
   report: "hidden by a report",
@@ -70,6 +68,26 @@ const PRESERVATION: Record<Report["preservation"], string | null> = {
   held: "Held in place until you decide",
   unavailable: "Nothing by that link existed when it was reported",
 };
+
+/**
+ * What uphold and dismiss say. A copyright report is a notice (launch Phase 9,
+ * increment 3): accepting it removes the item, records a strike and mails the
+ * poster the counter-notice link.
+ */
+const DECISION = {
+  report: {
+    uphold: "Uphold: keep it hidden",
+    upholdText: "It stays hidden (or is hidden now), with any confirmed copies. Nothing is deleted. Its owner is told; a reporter who left an address is told the outcome.",
+    dismiss: "Dismiss",
+    dismissText: "This report's restriction lifts. Anything else keeping it hidden stays.",
+  },
+  copyright: {
+    uphold: "Accept notice: remove and strike",
+    upholdText: "Accept only a notice with every element the Copyright Policy lists: signature, the work, the material, name, address, telephone and email, and both statements. The item is hidden (nothing is deleted), the poster gets a strike and an email with the counter-notice link, and the complainant is told.",
+    dismiss: "Reject notice",
+    dismissText: "The item stays up and nobody gets a strike. The complainant is told it was not removed; say why in the note.",
+  },
+} as const;
 
 function hoursLeft(deadline: string): { text: string; overdue: boolean } {
   const ms = new Date(deadline).getTime() - Date.now();
@@ -145,6 +163,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
   const picture = !!r.preview && (r.targetKind === "meme" || r.targetKind === "overhype" || r.targetKind === "photo");
   const closed = r.status === "closed";
   const preservation = PRESERVATION[r.preservation];
+  const decision = r.category === "copyright" ? DECISION.copyright : DECISION.report;
 
   return (
     <div className={`rounded-sm border p-3 space-y-3 ${urgent && !closed ? "border-destructive" : "border-border"}`} data-testid="report-card">
@@ -211,23 +230,11 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
         <p className="text-xs text-muted-foreground">Closed {r.closedAt ? age(r.closedAt) : ""}: {r.resolution}{r.resolutionNote ? ` — ${r.resolutionNote}` : ""}</p>
       ) : r.category === "minor" ? (
         <MinorActions r={r} onDone={onDone} setError={setError} />
-      ) : r.category === "copyright" ? (
-        <div className="flex flex-wrap gap-2">
-          {/* A copyright notice (launch Phase 9, increment 3): accepting removes the item, records a strike and mails the poster the counter-notice link. */}
-          <ConfirmedAction label="Accept notice: remove and strike" variant="danger" testId="uphold"
-            confirmText="Accept only a notice with every element the Copyright Policy lists: signature, the work, the material, name, address, telephone and email, and both statements. The item is hidden (nothing is deleted), the poster gets a strike and an email with the counter-notice link, and the complainant is told."
-            onRun={action(`/api/admin/reports/${r.id}/uphold`, onDone, setError, "That failed.")} />
-          <ConfirmedAction label="Reject notice" testId="dismiss"
-            confirmText="The item stays up and nobody gets a strike. The complainant is told it was not removed; say why in the note."
-            onRun={action(`/api/admin/reports/${r.id}/dismiss`, onDone, setError, "That failed.")} />
-        </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <ConfirmedAction label="Uphold: keep it hidden" variant="danger" testId="uphold"
-            confirmText="It stays hidden (or is hidden now), with any confirmed copies. Nothing is deleted. Its owner is told; a reporter who left an address is told the outcome."
+          <ConfirmedAction label={decision.uphold} variant="danger" testId="uphold" confirmText={decision.upholdText}
             onRun={action(`/api/admin/reports/${r.id}/uphold`, onDone, setError, "That failed.")} />
-          <ConfirmedAction label="Dismiss" testId="dismiss"
-            confirmText="This report's restriction lifts. Anything else keeping it hidden stays."
+          <ConfirmedAction label={decision.dismiss} testId="dismiss" confirmText={decision.dismissText}
             onRun={action(`/api/admin/reports/${r.id}/dismiss`, onDone, setError, "That failed.")} />
         </div>
       )}
@@ -236,41 +243,52 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
   );
 }
 
-export default function AdminReports() {
-  const [tab, setTab] = useState<"open" | "closed" | "copyright">("open");
+/** One tab of reports, waiting or closed, with its own loading and error states. */
+function ReportsList({ status }: { status: "open" | "closed" }) {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
-    if (tab === "copyright") return;
-    fetch(`/api/admin/reports?status=${tab}`, { credentials: "include" })
+    fetch(`/api/admin/reports?status=${status}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { reports: Report[] }) => setReports(d.reports))
       .catch(() => setFailed(true));
-  }, [tab]);
+  }, [status]);
 
   useEffect(() => { setReports(null); load(); }, [load]);
 
+  if (failed) {
+    return (
+      <div className="text-sm text-destructive" role="alert">
+        The reports could not be loaded. <Button size="sm" variant="outline" onClick={load}>Try again</Button>
+      </div>
+    );
+  }
+  if (reports === null) return <p className="text-sm text-muted-foreground" aria-busy="true">Loading reports…</p>;
+  if (reports.length === 0) return <p className="text-sm text-muted-foreground">{status === "open" ? "No reports are waiting." : "No closed reports yet."}</p>;
+  return <>{reports.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}</>;
+}
+
+const TABS = [
+  { id: "open", label: "Waiting" },
+  { id: "closed", label: "Closed" },
+  { id: "copyright", label: "Copyright" },
+] as const;
+
+export default function AdminReports() {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("open");
   return (
     <AdminLayout title="Reports">
       <div className="space-y-4">
         <div className="flex gap-2" role="tablist">
-          {(["open", "closed", "copyright"] as const).map((t) => (
-            <Button key={t} size="sm" variant={tab === t ? "primary" : "outline"} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-              {t === "open" ? "Waiting" : t === "closed" ? "Closed" : "Copyright"}
+          {TABS.map((t) => (
+            <Button key={t.id} size="sm" variant={tab === t.id ? "primary" : "outline"} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+              {t.label}
             </Button>
           ))}
         </div>
-        {tab === "copyright" && <CopyrightNotices />}
-        {tab !== "copyright" && failed && (
-          <div className="text-sm text-destructive" role="alert">
-            The reports could not be loaded. <Button size="sm" variant="outline" onClick={load}>Try again</Button>
-          </div>
-        )}
-        {tab !== "copyright" && !failed && reports === null && <p className="text-sm text-muted-foreground" aria-busy="true">Loading reports…</p>}
-        {tab !== "copyright" && reports?.length === 0 && <p className="text-sm text-muted-foreground">{tab === "open" ? "No reports are waiting." : "No closed reports yet."}</p>}
-        {tab !== "copyright" && reports?.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}
+        {tab === "copyright" ? <CopyrightNotices /> : <ReportsList key={tab} status={tab} />}
       </div>
     </AdminLayout>
   );

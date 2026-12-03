@@ -10,7 +10,7 @@
  * closes when the 14th ends, both at midnight in New York.
  */
 
-export const BUSINESS_TZ = "America/New_York";
+const BUSINESS_TZ = "America/New_York";
 
 /** A calendar date, year / month (1–12) / day. */
 export interface CalendarDate { y: number; m: number; d: number }
@@ -112,8 +112,8 @@ export function startOfBusinessDate(c: CalendarDate): Date {
   return new Date(utc);
 }
 
-export const RESTORE_NOT_BEFORE_DAYS = 10;
-export const RESTORE_NOT_AFTER_DAYS = 14;
+const RESTORE_NOT_BEFORE_DAYS = 10;
+const RESTORE_NOT_AFTER_DAYS = 14;
 
 /**
  * The restoration window for a counter-notice received at `receivedAt`:

@@ -6,17 +6,14 @@
  * the wording follows the published Copyright policy.
  */
 import type { ReportTargetKind } from "@workspace/db/schema";
+import { NOUN } from "./mail";
 
 export interface Mail { subject: string; text: string }
-
-const NOUN: Record<ReportTargetKind, string> = {
-  meme: "meme", overhype: "Overhype", photo: "photo", fact: "fact", comment: "comment",
-};
 
 const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
 /** A date as the mails say it: "Friday, December 18, 2026". */
-export function mailDate(d: Date): string {
+function mailDate(d: Date): string {
   return DATE.format(d);
 }
 
@@ -40,7 +37,7 @@ export function removalMail(kind: ReportTargetKind, reference: string, work: str
   };
 }
 
-export interface CounterContent {
+interface CounterContent {
   name: string | null;
   address: string | null;
   phone: string | null;
