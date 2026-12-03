@@ -128,7 +128,7 @@ test.describe("Identity flow, Phase 1", () => {
       images: ["/api/memes/e2e-landing/image"],
     });
     await page.goto("/m/e2e-landing");
-    await expect(page.locator('img[alt="Meme"]').filter({ visible: true })).toBeVisible();
+    await expect(page.getByTestId("meme-image")).toBeVisible();
     await expectNoSheet(page);
 
     // A new tab is a fresh visit; on a fact page that asks (Phase 4, David
@@ -320,7 +320,7 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
       images: ["/api/memes/e2e-search-opener/image"],
     });
     await phone.goto("/m/e2e-search-opener");
-    await expect(phone.locator('img[alt="Meme"]').filter({ visible: true })).toBeVisible();
+    await expect(phone.getByTestId("meme-image")).toBeVisible();
     await expectNoSheet(phone);
     const search = phone.getByPlaceholder("Search facts, hashtags…").filter({ visible: true });
     await expect(search).toHaveCount(0);
@@ -362,7 +362,7 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
       images: ["/api/memes/e2e-heart/image"],
     });
     await page.goto("/m/e2e-heart");
-    await expect(page.locator('img[alt="Meme"]').filter({ visible: true })).toBeVisible();
+    await expect(page.getByTestId("meme-image")).toBeVisible();
     await page.getByRole("button", { name: /^Love/ }).filter({ visible: true }).first().click();
     await page.waitForURL((u) => u.pathname === "/signup");
     await expectNoSheet(page);
@@ -418,7 +418,7 @@ test.describe("Identity flow, Phase 4: a fact page asks first; the name tag show
       images: ["/api/memes/e2e-tag/image"],
     });
     await page.goto("/m/e2e-tag");
-    await expect(page.locator('img[alt="Meme"]').filter({ visible: true })).toBeVisible();
+    await expect(page.getByTestId("meme-image")).toBeVisible();
     await expectNoSheet(page);
     const tag = page.locator('[data-action="edit-name"]').filter({ visible: true }).first();
     await expect(tag).toBeVisible();
