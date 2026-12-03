@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import express, { type Express } from "express";
 import request from "supertest";
 import type Stripe from "stripe";
-import { and, count, eq, inArray, like, sql } from "drizzle-orm";
+import { count, eq, inArray, sql } from "drizzle-orm";
 import { db, usersTable, creditLedgerTable, creditPurchasesTable } from "@workspace/db";
 import {
   adminConfigTable, membershipHistoryTable, stripeProcessedEventsTable, stripeWebhookAuditTable, activityFeedTable,
@@ -37,7 +37,6 @@ import { createApp } from "../app.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import adminRouter from "../routes/admin.js";
 import { createSession, type SessionData } from "../lib/auth.js";
-import { bustConfigCache } from "../lib/adminConfig.js";
 import { applyAdminAdjustment, creditBalance, creditEntries, lotsWithRemaining } from "../lib/credits/ledger.js";
 import { reconcileTakeback, settleDeficits, unspentPaidCredits } from "../lib/credits/reversals.js";
 import { lockAccountForSpend, returnPictureCredit, spendPictureCredit } from "../lib/credits/pictures.js";
@@ -60,7 +59,7 @@ import {
 } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { checkBudget } from "../lib/budgetGate.js";
-import { clearStripeEnv, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
+import { clearStripeEnv, setStoredMode, stubAccountRetriever, withEnv } from "./helpers/stripeGuardHarness.js";
 
 const RUN = randomUUID().slice(0, 6);
 const PREFIX = `tp10m-${RUN}-`;
@@ -338,23 +337,19 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
   });
 
   describe("the dev app refuses live Stripe mode (section C)", () => {
-    let restoreEnv: (() => void) | null = null;
-    let previousDeployment: string | undefined;
-    let previousNodeEnv: string | undefined;
-
     beforeEach(async () => {
-      restoreEnv = clearStripeEnv();
-      previousDeployment = process.env.REPLIT_DEPLOYMENT;
-      previousNodeEnv = process.env.NODE_ENV;
-      // A dev Repl: not the published deployment, even with a production build.
-      delete process.env.REPLIT_DEPLOYMENT;
-      process.env.NODE_ENV = "production";
-      process.env.STRIPE_SECRET_KEY_TEST = "sk_test_dev";
-      process.env.STRIPE_PUBLISHABLE_KEY_TEST = "pk_test_dev";
-      process.env.STRIPE_ACCOUNT_ID_TEST = "acct_dev_test";
-      process.env.STRIPE_SECRET_KEY_LIVE = "sk_live_dev_holds_one";
-      process.env.STRIPE_PUBLISHABLE_KEY_LIVE = "pk_live_dev";
-      process.env.STRIPE_ACCOUNT_ID_LIVE = "acct_dev_live";
+      restores.push(clearStripeEnv());
+      restores.push(withEnv({
+        // A dev Repl: not the published deployment, even with a production build.
+        REPLIT_DEPLOYMENT: undefined,
+        NODE_ENV: "production",
+        STRIPE_SECRET_KEY_TEST: "sk_test_dev",
+        STRIPE_PUBLISHABLE_KEY_TEST: "pk_test_dev",
+        STRIPE_ACCOUNT_ID_TEST: "acct_dev_test",
+        STRIPE_SECRET_KEY_LIVE: "sk_live_dev_holds_one",
+        STRIPE_PUBLISHABLE_KEY_LIVE: "pk_live_dev",
+        STRIPE_ACCOUNT_ID_LIVE: "acct_dev_live",
+      }));
       restores.push(__setStripeDriverForTests(realStripeDriver));
       restores.push(stubAccountRetriever((key) => (key === "sk_test_dev" ? "acct_dev_test" : "acct_dev_live")));
       __resetVerificationStateForTests();
@@ -362,12 +357,6 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
     });
 
     afterEach(async () => {
-      restoreEnv?.();
-      restoreEnv = null;
-      if (previousDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
-      else process.env.REPLIT_DEPLOYMENT = previousDeployment;
-      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previousNodeEnv;
       __resetVerificationStateForTests();
       await __endCachedSyncForTests();
     });
@@ -419,19 +408,10 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
     const accounts: FakeStripeAccount[] = [];
     let storedRow: string | undefined;
 
-    async function setStoredMode(live: boolean): Promise<void> {
-      const value = live ? "true" : "false";
-      const updated = await db.update(adminConfigTable).set({ value }).where(eq(adminConfigTable.key, "stripe_live_mode")).returning({ key: adminConfigTable.key });
-      if (updated.length === 0) {
-        await db.insert(adminConfigTable).values({ key: "stripe_live_mode", value, dataType: "boolean", label: "Stripe live mode" });
-      }
-    }
-
     /** The switch, as the toggle performs it once the target is verified: the row, the caches, the memberships. */
     async function switchTo(live: boolean): Promise<void> {
       await setStoredMode(live);
       stored = live;
-      bustConfigCache();
       invalidateStripeSync();
       await recomputeMembershipsForModeChange();
     }
@@ -480,7 +460,6 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
       restoreEnv?.();
       restoreEnv = null;
       await setStoredMode(storedRow === "true");
-      bustConfigCache();
       __resetVerificationStateForTests();
       __resetStripeInitForTests();
       await __endCachedSyncForTests();
@@ -501,7 +480,6 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
         } catch { /* a generated or view column */ }
       }
       await db.execute(sql`DELETE FROM membership_leases WHERE scope LIKE ${`%_fk${RUN}m%`}`);
-      void and; void like;
     });
 
     for (const first of [TEST, LIVE]) {

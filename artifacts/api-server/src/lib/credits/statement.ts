@@ -34,7 +34,7 @@ import {
 import type { Executor } from "../visualConceptOwner";
 import { overhypeOpenableByOwner } from "../memeVisibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
-import { readCreditMode, visibleInMode } from "./mode";
+import { resolveCreditMode, visibleInMode } from "./mode";
 
 // The words list in api-zod and the ledger's kinds are one list: a kind added
 // to either without the other does not compile.
@@ -54,7 +54,7 @@ interface RawLine {
 }
 
 export async function memberCreditStatement(userId: string, limit: number, executor: Executor = db, live?: boolean): Promise<MemberCreditStatement> {
-  const mode = live ?? (await readCreditMode());
+  const mode = await resolveCreditMode(live);
   const list = (kinds: readonly string[]) => sql.join(kinds.map((k) => sql`${k}`), sql`, `);
   const picture = list(CREDIT_PICTURE_KINDS);
   const [, pictureReturn] = CREDIT_PICTURE_KINDS;
@@ -62,7 +62,7 @@ export async function memberCreditStatement(userId: string, limit: number, execu
   // by its cover line, so a pair whose halves are both visible sums to zero and is dropped below.
   const [repay, settle, repayReturn, settleReturn] = CREDIT_BOOKKEEPING_KINDS;
   const [coverRepay, coverReturn] = CREDIT_COVER_LINE_KINDS;
-  const visible = visibleInMode(mode, sql`c.id`, sql`c.lot_id`);
+  const visible = visibleInMode(mode, "c");
   const result = await executor.execute(sql`
     WITH grouped AS (
       SELECT

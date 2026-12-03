@@ -12,8 +12,7 @@
  * restores the earlier view exactly.
  */
 import { sql, type SQL } from "drizzle-orm";
-import { creditLedgerTable } from "@workspace/db";
-import { readStripeLiveModeStrict } from "../stripeAccountGuard";
+import { readStripeLiveModeStrict } from "../stripeModeRead";
 
 /** The stored Stripe mode could not be read, so which credits count is unknown: a spend is refused, never guessed. */
 export class CreditModeUnreadableError extends Error {
@@ -39,15 +38,18 @@ export async function readCreditMode(): Promise<boolean> {
   }
 }
 
-/**
- * SQL: the ledger row whose `id` and `lot_id` columns are given is visible in
- * mode `live`. The row's lot is `lot_id` when it names one, else the row itself;
- * the row is hidden only when that lot was paid for in the other mode.
- */
-export function visibleInMode(live: boolean, id: SQL, lotId: SQL): SQL {
-  return sql`NOT EXISTS (SELECT 1 FROM credit_purchases mode_p WHERE mode_p.lot_id = COALESCE(${lotId}, ${id}) AND mode_p.livemode <> ${live})`;
+/** The mode given, or the stored mode read strictly when none is: the one default every reader uses. */
+export async function resolveCreditMode(live?: boolean): Promise<boolean> {
+  return live ?? readCreditMode();
 }
 
-/** `visibleInMode` for a query over `credit_ledger` under its own name. */
-export const ledgerRowVisibleIn = (live: boolean): SQL =>
-  visibleInMode(live, sql`${creditLedgerTable.id}`, sql`${creditLedgerTable.lotId}`);
+/**
+ * SQL: the `credit_ledger` row under `alias` is visible in mode `live`. The
+ * row's lot is `lot_id` when it names one, else the row itself; the row is
+ * hidden only when that lot was paid for in the other mode. The one statement
+ * of the rule: every reader applies it, none restates it.
+ */
+export function visibleInMode(live: boolean, alias = "credit_ledger"): SQL {
+  const row = sql.raw(`"${alias}"`);
+  return sql`NOT EXISTS (SELECT 1 FROM credit_purchases mode_p WHERE mode_p.lot_id = COALESCE(${row}.lot_id, ${row}.id) AND mode_p.livemode <> ${live})`;
+}

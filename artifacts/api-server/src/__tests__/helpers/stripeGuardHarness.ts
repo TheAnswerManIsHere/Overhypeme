@@ -18,6 +18,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
+import { eq } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { adminConfigTable } from "@workspace/db/schema";
+import { bustConfigCache } from "../../lib/adminConfig.js";
 import { __setAccountRetrieverForTests } from "../../lib/stripeAccountGuard.js";
 import { __setPartitionReaderForTests } from "../../lib/stripeDatabasePartition.js";
 
@@ -48,6 +52,19 @@ export function clearStripeEnv(): () => void {
   };
 }
 
+/** Set (a string) or unset (`undefined`) each env var given, returning a function that puts every one back. */
+export function withEnv(patch: Record<string, string | undefined>): () => void {
+  const previous = Object.fromEntries(Object.keys(patch).map((k) => [k, process.env[k]]));
+  const apply = (values: Record<string, string | undefined>) => {
+    for (const [k, v] of Object.entries(values)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  };
+  apply(patch);
+  return () => apply(previous);
+}
+
 /**
  * Run as the published deployment (`REPLIT_DEPLOYMENT=1`), returning a restore
  * function. Live-mode credentials are handed out only there (launch Phase 10,
@@ -56,12 +73,18 @@ export function clearStripeEnv(): () => void {
  * the refusal outside it has its own suite (`phase10.modeSwitch.test.ts`).
  */
 export function asPublishedDeployment(): () => void {
-  const previous = process.env.REPLIT_DEPLOYMENT;
-  process.env.REPLIT_DEPLOYMENT = "1";
-  return () => {
-    if (previous === undefined) delete process.env.REPLIT_DEPLOYMENT;
-    else process.env.REPLIT_DEPLOYMENT = previous;
-  };
+  return withEnv({ REPLIT_DEPLOYMENT: "1" });
+}
+
+/** Write the stored Stripe mode (`stripe_live_mode`) directly, creating the row if absent, and drop the config cache. */
+export async function setStoredMode(live: boolean): Promise<void> {
+  const value = live ? "true" : "false";
+  const updated = await db.update(adminConfigTable).set({ value })
+    .where(eq(adminConfigTable.key, "stripe_live_mode")).returning({ key: adminConfigTable.key });
+  if (updated.length === 0) {
+    await db.insert(adminConfigTable).values({ key: "stripe_live_mode", value, dataType: "boolean", label: "Stripe live mode" });
+  }
+  bustConfigCache();
 }
 
 /**

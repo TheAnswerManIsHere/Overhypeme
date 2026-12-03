@@ -7,7 +7,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../visualConceptOwner";
 import { lotsWithRemaining } from "./lots";
 import { settleDeficits } from "./reversals";
-import { ledgerRowVisibleIn, readCreditMode } from "./mode";
+import { readCreditMode, resolveCreditMode, visibleInMode } from "./mode";
 
 /** The most one admin adjustment may move, either way: a typo guard, not a policy. */
 export const ADMIN_ADJUSTMENT_MAX = 1000;
@@ -35,11 +35,11 @@ export interface CreditEntry {
  * read strictly (`./mode.ts`); an unreadable mode throws, never guesses.
  */
 export async function creditBalance(userId: string, executor: Executor = db, live?: boolean): Promise<number> {
-  const mode = live ?? (await readCreditMode());
+  const mode = await resolveCreditMode(live);
   const [row] = await executor
     .select({ balance: sql<number>`COALESCE(SUM(${creditLedgerTable.credits}), 0)::int` })
     .from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.userId, userId), ledgerRowVisibleIn(mode)));
+    .where(and(eq(creditLedgerTable.userId, userId), visibleInMode(mode)));
   return row?.balance ?? 0;
 }
 
@@ -50,7 +50,7 @@ export async function creditBalance(userId: string, executor: Executor = db, liv
  * `(kind, ref, lot)` makes exactly the rows one write produced.
  */
 export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, executor: Executor = db, live?: boolean): Promise<CreditEntry[]> {
-  const mode = live ?? (await readCreditMode());
+  const mode = await resolveCreditMode(live);
   return executor
     .select({
       id: sql<number>`min(${creditLedgerTable.id})::int`,
@@ -61,7 +61,7 @@ export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, 
       createdAt: sql<Date>`min(${creditLedgerTable.createdAt})`.mapWith(creditLedgerTable.createdAt),
     })
     .from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.userId, userId), ledgerRowVisibleIn(mode)))
+    .where(and(eq(creditLedgerTable.userId, userId), visibleInMode(mode)))
     .groupBy(creditLedgerTable.kind, creditLedgerTable.ref)
     .orderBy(desc(sql`min(${creditLedgerTable.id})`))
     .limit(limit);
@@ -80,7 +80,7 @@ export async function openLots(userId: string, live: boolean, executor: Executor
  * migration 0173). The picture flow and the welcome email ask the same question.
  */
 export async function nextPictureIsFree(userId: string, executor: Executor = db, live?: boolean): Promise<boolean> {
-  const [oldest] = await openLots(userId, live ?? (await readCreditMode()), executor);
+  const [oldest] = await openLots(userId, await resolveCreditMode(live), executor);
   if (!oldest) return false;
   const [lot] = await executor.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, oldest.lotId)).limit(1);
   return lot?.kind === "free_grant";

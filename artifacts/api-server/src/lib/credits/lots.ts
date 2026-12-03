@@ -5,7 +5,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { creditLedgerTable, CREDIT_LOT_KINDS } from "@workspace/db";
 import type { Executor } from "../visualConceptOwner";
-import { ledgerRowVisibleIn } from "./mode";
+import { visibleInMode } from "./mode";
 
 /**
  * Every lot of an account the Stripe mode `live` shows (`./mode.ts`), oldest
@@ -18,6 +18,6 @@ export async function lotsWithRemaining(userId: string, live: boolean, executor:
   return executor
     .select({ lotId: creditLedgerTable.id, remaining: sql<number>`(${creditLedgerTable.credits} + ${drawn})::int` })
     .from(creditLedgerTable)
-    .where(and(eq(creditLedgerTable.userId, userId), isNull(creditLedgerTable.lotId), inArray(creditLedgerTable.kind, [...CREDIT_LOT_KINDS]), ledgerRowVisibleIn(live)))
+    .where(and(eq(creditLedgerTable.userId, userId), isNull(creditLedgerTable.lotId), inArray(creditLedgerTable.kind, [...CREDIT_LOT_KINDS]), visibleInMode(live)))
     .orderBy(asc(creditLedgerTable.id));
 }

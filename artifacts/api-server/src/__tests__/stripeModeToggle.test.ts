@@ -37,7 +37,7 @@ import {
   verifyStripeAccount,
   VERIFY_THROTTLE_MS,
 } from "../lib/stripeAccountGuard.js";
-import { asPublishedDeployment, clearStripeEnv, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
+import { asPublishedDeployment, clearStripeEnv, setStoredMode, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
 import {
   __discardedBuildsForTests,
   __stripeSyncBuildsForTests,
@@ -77,22 +77,6 @@ function makeApp(): Express {
   return app;
 }
 
-async function setStoredMode(live: boolean): Promise<void> {
-  const value = live ? "true" : "false";
-  const existing = await db
-    .select({ key: adminConfigTable.key })
-    .from(adminConfigTable)
-    .where(eq(adminConfigTable.key, "stripe_live_mode"))
-    .limit(1);
-  if (existing.length === 0) {
-    await db.insert(adminConfigTable).values({
-      key: "stripe_live_mode", value, dataType: "boolean", label: "Stripe live mode",
-    });
-  } else {
-    await db.update(adminConfigTable).set({ value }).where(eq(adminConfigTable.key, "stripe_live_mode"));
-  }
-  bustConfigCache();
-}
 
 async function storedMode(): Promise<string | undefined> {
   const [row] = await db

@@ -19,7 +19,7 @@
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { creditLedgerTable } from "@workspace/db";
 import { lotsWithRemaining } from "./lots";
-import { readCreditMode } from "./mode";
+import { resolveCreditMode, visibleInMode } from "./mode";
 import type { Executor } from "../visualConceptOwner";
 
 /** One rounding rule, on the cumulative amount returned (plan §1): two half refunds equal one whole. */
@@ -183,11 +183,11 @@ export async function unspentOfLot(lotId: number, tx: Executor): Promise<number>
  * (`./mode.ts`).
  */
 export async function unspentPaidCredits(userId: string, tx: Executor, live?: boolean): Promise<number> {
-  const mode = live ?? (await readCreditMode());
+  const mode = await resolveCreditMode(live);
   const rows = await tx.execute<{ unspent: number }>(sql`
     SELECT COALESCE(SUM(GREATEST(0, l.credits + COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = l.id), 0))), 0)::int AS unspent
     FROM credit_purchases p JOIN credit_ledger l ON l.id = p.lot_id
-    WHERE p.user_id = ${userId} AND p.livemode = ${mode}`);
+    WHERE p.user_id = ${userId} AND ${visibleInMode(mode, "l")}`);
   return Number(rows.rows[0]?.unspent ?? 0);
 }
 
