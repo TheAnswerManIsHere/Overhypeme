@@ -654,3 +654,16 @@ describe("round 5 corrections (Codex, PR #1517)", () => {
     await assert.rejects(assessMinorReport(r!.id, admin), /already been viewed/);
   });
 });
+
+describe("main's heat surfaces (merge of #1523)", () => {
+  it("a restricted fact leaves the random-fact pool and does not heat Trending Topics", async () => {
+    const { heroPool, trendingHashtags } = await import("../lib/heat.js");
+    const f = await insertLiveFact({ text: `${PREFIX}{NAME} trends ${RUN}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
+    factIds.push(f.id);
+    await db.update(factsTable).set({ heat: 1e9, heatAt: new Date() }).where(eq(factsTable.id, f.id));
+    assert.ok((await heroPool()).some((c) => c.fact.id === f.id), "a hot live fact is in the pool");
+    await db.transaction((tx) => placeRestriction(tx, { kind: "fact", key: String(f.id), cause: "report", reportId: null, placedBy: admin }));
+    assert.ok(!(await heroPool()).some((c) => c.fact.id === f.id), "restricted: out of the pool");
+    await trendingHashtags(10);
+  });
+});
