@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Check, Lock } from "lucide-react";
-import { loginHrefHere } from "@/lib/safe-return-to";
+import { signupHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
@@ -170,7 +170,7 @@ export default function Pricing() {
   const checkoutError = pack.error ?? membershipCheckout.error;
 
   const freeAction = !isAuthenticated
-    ? <Link href={loginHrefHere()} className={LINK_BUTTON} data-testid="pricing-free-signup">Sign up</Link>
+    ? <Link href={signupHrefHere()} className={LINK_BUTTON} data-testid="pricing-free-signup">Sign up</Link>
     : account && !account.isLegendary
       ? <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-xs" data-testid="pricing-free-current">Your current plan</span>
       : null;

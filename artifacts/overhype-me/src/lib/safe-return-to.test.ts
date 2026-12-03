@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { getSafeReturnTo, loginHrefFrom, onboardAfterVerify } from "./safe-return-to";
+import { accountHrefFrom } from "./account-entry";
+import { getSafeReturnTo, loginHrefFrom, onboardAfterVerify, signupHrefFrom } from "./safe-return-to";
 
 describe("getSafeReturnTo", () => {
   it("passes through a plain same-origin path", () => {
@@ -111,11 +112,38 @@ describe("loginHrefFrom", () => {
 
   it("carries nothing from the home page, a sign-in-flow page, or an unsafe target", () => {
     expect(loginHrefFrom("/")).toBe("/login");
-    for (const p of ["/login", "/login?from=%2Fx", "/forgot-password", "/reset-password/tok", "/check-email", "/verify-email?t=1", "/onboard?returnTo=%2F"]) {
+    for (const p of ["/login", "/login?from=%2Fx", "/signup", "/signup?from=%2Fx", "/forgot-password", "/reset-password/tok", "/check-email", "/verify-email?t=1", "/onboard?returnTo=%2F"]) {
       expect(loginHrefFrom(p)).toBe("/login");
     }
     expect(loginHrefFrom("//evil.com")).toBe("/login");
     expect(loginHrefFrom("https://evil.com/x")).toBe("/login");
+  });
+});
+
+// Issue #1541 (Q7: 1): the same page opened on Create account.
+describe("signupHrefFrom", () => {
+  it("sanitizes exactly as the sign-in link does, on /signup", () => {
+    expect(signupHrefFrom("/facts/7/meme")).toBe("/signup?from=%2Ffacts%2F7%2Fmeme");
+    expect(signupHrefFrom("/")).toBe("/signup");
+    for (const p of ["/login", "/signup?from=%2Fx", "/onboard", "//evil.com", "https://evil.com/x"]) {
+      expect(signupHrefFrom(p)).toBe("/signup");
+    }
+  });
+});
+
+describe("accountHrefFrom — the side for a caller that doesn't know (Issue #1541)", () => {
+  const at = "/m/abc";
+  it("opens Create account when the visit began on something shared, even on a device that signed in before", () => {
+    expect(accountHrefFrom(at, { sharedArrival: true, signedInBefore: true })).toBe("/signup?from=%2Fm%2Fabc");
+    expect(accountHrefFrom(at, { sharedArrival: true, signedInBefore: false })).toBe("/signup?from=%2Fm%2Fabc");
+  });
+  it("otherwise opens Sign in on a device that signed in before, and Create account on one that never did", () => {
+    expect(accountHrefFrom(at, { sharedArrival: false, signedInBefore: true })).toBe("/login?from=%2Fm%2Fabc");
+    expect(accountHrefFrom(at, { sharedArrival: false, signedInBefore: false })).toBe("/signup?from=%2Fm%2Fabc");
+  });
+  it("leaves the explicit links alone: device history never moves them", () => {
+    expect(loginHrefFrom(at)).toBe("/login?from=%2Fm%2Fabc");
+    expect(signupHrefFrom(at)).toBe("/signup?from=%2Fm%2Fabc");
   });
 });
 
@@ -137,7 +165,7 @@ describe("every sign-in entry point carries the page you were on", () => {
 
   it("has no bare or returnTo-style sign-in link outside the sign-in flow", () => {
     // Only shapes that navigate: route lists and comments that name /login are not links.
-    const bare = /(setLocation\(|navigate\(|href=\{?|location\.href\s*=\s*|location\.assign\()\s*["'`]\/login(\?returnTo=[^"'`]*)?["'`]/;
+    const bare = /(setLocation\(|navigate\(|href=\{?|location\.href\s*=\s*|location\.assign\()\s*["'`]\/(login|signup)(\?returnTo=[^"'`]*)?["'`]/;
     const offenders = sources(SRC)
       .map((f) => relative(SRC, f).replace(/\\/g, "/"))
       .filter((rel) => !FLOW_PAGES.has(rel) && rel !== "App.tsx")

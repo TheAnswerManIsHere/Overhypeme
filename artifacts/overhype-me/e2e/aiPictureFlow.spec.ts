@@ -372,7 +372,7 @@ for (const signedIn of [false, true]) {
     } else {
       // Signed out, the page asks them to sign up, as "Overhype me" does, and
       // signing in brings them back here, on Someone Else.
-      await expect(page.getByRole("button", { name: "Sign up or sign in" })).toBeVisible();
+      await expect(page.getByTestId("guest-photo-signup")).toHaveText("Sign up or sign in");
       await expect(page.getByTestId("ai-picture-confirm")).toHaveCount(0);
     }
   });

@@ -92,7 +92,7 @@ describe("MemePage — Make your own (#851; launch Phase 6, increment 3)", () =>
     const location = renderAt("/m/abc");
     const [button] = await screen.findAllByTestId("make-your-own");
     fireEvent.click(button);
-    expect(location.history.at(-1)).toBe(`/login?from=${encodeURIComponent("/facts/42/meme")}`);
+    expect(location.history.at(-1)).toBe(`/signup?from=${encodeURIComponent("/facts/42/meme")}`);
   });
 });
 

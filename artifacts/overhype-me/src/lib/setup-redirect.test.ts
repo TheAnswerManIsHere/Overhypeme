@@ -33,7 +33,7 @@ describe("setupRedirectFor", () => {
     expect(setupRedirectFor(undefined, "/submit")).toBeNull();
   });
   it("never redirects away from the set-up and sign-in pages", () => {
-    for (const p of ["/onboard", "/onboard?returnTo=%2F", "/check-email", "/verify-email?token=a", "/login", "/forgot-password", "/reset-password?token=a"]) {
+    for (const p of ["/onboard", "/onboard?returnTo=%2F", "/check-email", "/verify-email?token=a", "/login", "/signup", "/forgot-password", "/reset-password?token=a"]) {
       expect(setupRedirectFor("unverified", p)).toBeNull();
       expect(setupRedirectFor("unonboarded", p)).toBeNull();
     }

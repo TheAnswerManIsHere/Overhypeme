@@ -124,11 +124,11 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(calls.some((c) => c.url === "/api/stripe/portal")).toBe(true);
   });
 
-  it("sends a signed-out buyer to sign in, and starts no checkout", async () => {
+  it("sends a signed-out buyer to sign-up (a device with no sign-in history, Issue #1541), and starts no checkout", async () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
     fireEvent.click(screen.getByTestId("pricing-join"));
-    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    await waitFor(() => expect(window.location.pathname).toBe("/signup"));
     expect(calls.some((c) => c.url.includes("checkout"))).toBe(false);
     window.history.replaceState(null, "", "/");
   });
