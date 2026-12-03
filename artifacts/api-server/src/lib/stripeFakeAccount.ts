@@ -468,10 +468,11 @@ export class FakeStripeAccount {
       (created.gte === undefined || e.created >= created.gte) && (created.lte === undefined || e.created <= created.lte)));
   }
 
-  listInvoices(params: { subscription?: string; customer?: string }): Stripe.Invoice[] {
+  listInvoices(params: { subscription?: string; customer?: string; status?: string }): Stripe.Invoice[] {
     return this.newestFirst([...this.invoices.values()].filter((inv) =>
       (!params.subscription || (inv.parent as { subscription_details?: { subscription?: string } } | null)?.subscription_details?.subscription === params.subscription)
-      && (!params.customer || inv.customer === params.customer)));
+      && (!params.customer || inv.customer === params.customer)
+      && (!params.status || inv.status === params.status)));
   }
 
   listCharges(params: { payment_intent?: string; customer?: string }): Stripe.Charge[] {
@@ -498,11 +499,14 @@ export class FakeStripeAccount {
     return this.newestFirst(filtered);
   }
 
-  listSessions(params: { customer?: string; payment_intent?: string; subscription?: string }): Stripe.Checkout.Session[] {
+  listSessions(params: { customer?: string; payment_intent?: string; subscription?: string; status?: string; created?: { gte?: number; lte?: number } }): Stripe.Checkout.Session[] {
     return this.newestFirst([...this.sessions.values()].filter((s) =>
       (!params.customer || s.customer === params.customer)
       && (!params.payment_intent || s.payment_intent === params.payment_intent)
-      && (!params.subscription || s.subscription === params.subscription)));
+      && (!params.subscription || s.subscription === params.subscription)
+      && (!params.status || s.status === params.status)
+      && (params.created?.gte === undefined || s.created >= params.created.gte)
+      && (params.created?.lte === undefined || s.created <= params.created.lte)));
   }
 
   subscriptionItems(subscriptionId: string): Stripe.SubscriptionItem[] {

@@ -41,6 +41,7 @@ import { TASK_LANE_PREFIX } from "./workerHeartbeats";
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 /** The `instance_id` every task row carries: a task's completion is a fleet-wide fact. */
 export const TASK_INSTANCE_ID = "recurring-task";
@@ -260,6 +261,18 @@ export const RECURRING_TASKS = [
     cadenceMs: () => HOUR,
     firstRunMs: 9 * MINUTE,
     graceMs: 30 * MINUTE,
+  },
+  {
+    // Launch Phase 10, increment 4: the automatic check against Stripe. The
+    // step queues the run as a job (lib/stripeCheck/run.ts); the job records
+    // the completion, and only for a complete read, so a check that keeps
+    // failing to read Stripe reads as overdue here and pages.
+    id: "stripe_check",
+    label: "Check against Stripe (payments compared with our records)",
+    site: "index.ts",
+    cadenceMs: () => DAY,
+    firstRunMs: 10 * MINUTE,
+    graceMs: 6 * HOUR,
   },
   {
     id: "media_backup",

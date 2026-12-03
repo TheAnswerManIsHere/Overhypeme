@@ -30,6 +30,7 @@ import { and, count, desc, eq, gte, inArray, lt, min, sql } from "drizzle-orm";
 import { PENDING_REVIEW_STAGES, type PendingReviewStage } from "@workspace/api-zod";
 import { logger } from "./logger";
 import { operationalHealthCached } from "./operationalHealth";
+import type { StripeCheckDashboard } from "./stripeCheck/panel";
 import { readOnlyEnforcement } from "./readOnlyMode";
 import { readPauseStatus } from "./costLedger/pause";
 import { buildCostsReport, type CostsReport } from "./costLedger/report";
@@ -151,6 +152,8 @@ export interface NeedsYou {
   stuck: Section<CountRow & { capped: boolean }>;
   heldComments: Section<CountRow>;
   failedEmails: Section<{ count: number; since: string | null }>;
+  /** The automatic check against Stripe (launch Phase 10, increment 4): what waits, and the week's automatic repairs. */
+  paymentProblems: Section<StripeCheckDashboard>;
 }
 
 async function safetyRow(): Promise<CountRow> {
@@ -395,7 +398,7 @@ async function needsYou(stages: Promise<Map<PipelineStage, CountRow>>, emailsP: 
   const rendersP = renderRows();
   const reportsP = openReportCounts();
   reportsP.catch(() => {}); // each report row reports its own failure
-  const [safety, disputes, triage, triageSuggestions, reportsUrgent, reportsOther, rendersAwaiting, readyToPublish, stuck, heldComments, emails] = await Promise.all([
+  const [safety, disputes, triage, triageSuggestions, reportsUrgent, reportsOther, rendersAwaiting, readyToPublish, stuck, heldComments, emails, paymentProblems] = await Promise.all([
     section("safety", safetyRow),
     section("disputes", disputesRow),
     section("triage", async () => (await stages).get("triage")!),
@@ -407,8 +410,12 @@ async function needsYou(stages: Promise<Map<PipelineStage, CountRow>>, emailsP: 
     section("stuck", stuckRow),
     section("heldComments", heldCommentsRow),
     section("failedEmails", () => emailsP),
+    section("paymentProblems", async () => {
+      const { readStripeCheckDashboard } = await import("./stripeCheck/panel");
+      return readStripeCheckDashboard();
+    }),
   ]);
-  return { safety, disputes, triage, triageSuggestions, reportsUrgent, reportsOther, rendersAwaiting, readyToPublish, stuck, heldComments, failedEmails: emails };
+  return { safety, disputes, triage, triageSuggestions, reportsUrgent, reportsOther, rendersAwaiting, readyToPublish, stuck, heldComments, failedEmails: emails, paymentProblems };
 }
 
 // ─── Pipeline and spending ──────────────────────────────────────────────────

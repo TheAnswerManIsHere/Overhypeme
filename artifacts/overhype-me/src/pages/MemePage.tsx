@@ -241,7 +241,9 @@ export default function MemePage() {
     <Layout>
       <ItemPageFrame
         prefix="meme"
-        picture={{ src: meme.imageUrl, alt: "Meme" }}
+        // The meme carries its fact in the picture, so the page does not repeat it
+        // beside it (David, UAT T1, Q6: 1); the picture's description carries it instead.
+        picture={{ src: meme.imageUrl, alt: meme.factText || "Meme" }}
         belowPicture={
           <AdminMediaInfoForUrl
             url={meme.imageUrl}
@@ -250,9 +252,6 @@ export default function MemePage() {
             mimeType={getMimeTypeFromUrl(meme.imageUrl)}
           />
         }
-        // The meme stores its sentence already written out, not the name in
-        // it, so the sentence is plain here (Q5: 1).
-        fact={meme.factText}
         byline={meme.createdByName ? <>Made by <CreatorName name={meme.createdByName} handle={meme.createdByHandle} className="font-bold text-primary" testId="meme-creator" /> · {made}</> : made}
         reactions={
           <ReactionRow

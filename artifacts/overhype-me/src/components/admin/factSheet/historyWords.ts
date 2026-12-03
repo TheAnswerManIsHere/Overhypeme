@@ -51,6 +51,47 @@ function counts(parts: [number | null, string][]): string | null {
   return said.length ? said.join(", ") : null;
 }
 
+const REPLAY_REFUSALS: Record<string, string> = {
+  malformed_id: "refused: that is not a Stripe event id",
+  not_found: "refused: Stripe has no such event",
+  wrong_mode: "refused: the event is in the other Stripe mode",
+  mode_changed: "refused: the Stripe mode changed during the replay",
+  unsupported_type: "refused: the webhook is not subscribed to that event type",
+  audit_unavailable: "refused: the replay could not be recorded, so nothing was processed",
+};
+
+/** A replay record in words: the event, and what came of it (Issue #1275). */
+function replayLine(d: Detail): string | null {
+  const id = str(d["eventId"]);
+  const type = str(d["eventType"]);
+  const event = [type, id].filter(Boolean).join(" ") || null;
+  if (d["phase"] === "attempt") return event ? `Started for ${event}` : null;
+  const outcome = str(d["outcome"]);
+  let said: string | null;
+  switch (outcome) {
+    case "processed": said = "processed"; break;
+    case "already_processed": said = "already processed: nothing changed"; break;
+    case "ignored_unhandled": said = `recorded as ignored: no handler for ${type ?? "this event type"}`; break;
+    case "refused": said = REPLAY_REFUSALS[str(d["reason"]) ?? ""] ?? "refused"; break;
+    case "failed": said = "failed; Stripe or the database could not be reached"; break;
+    default: said = null;
+  }
+  if (!said) return event;
+  return event ? `${event}: ${said}` : said;
+}
+
+/** A check-against-Stripe record in words: complete or not, and what it found. */
+function checkRunLine(d: Detail): string | null {
+  const mode = str(d["mode"]);
+  const by = d["actor"] === "schedule" ? "automatic" : "started by an admin";
+  if (d["complete"] === false) {
+    const why = list(d["incomplete"])[0];
+    return `${mode ? `${mode} mode, ` : ""}${by}: incomplete${why ? ` (${why})` : ""}; nothing was resolved`;
+  }
+  const found = counts([[num(d["newItems"]), "new"], [num(d["resolved"]), "resolved"], [num(d["open"]), "waiting"]]);
+  return `${mode ? `${mode} mode, ` : ""}${by}: ${num(d["examined"]) ?? 0} checked${found ? `; ${found}` : "; nothing wrong"}`;
+}
+
 /** Each action: a short title, and a line of detail when the record carries one. */
 export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: Detail) => string | null }> = {
   provisional_approval: { title: "Provisionally approved", detail: (d) => quote(d["adminNote"]) },
@@ -118,8 +159,12 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   content_takedown: { title: "A member's meme or photo taken down" },
   stripe_event_replayed: {
     title: "Missed Stripe event replayed",
-    // A replay whose type has no domain handler says so (launch Phase 10, section D); the full outcome line is #1275's.
-    detail: (d) => (d["outcome"] === "ignored_unhandled" ? `Recorded as ignored: no handler for ${str(d["eventType"]) ?? "this event type"}` : null),
+    // The event and what came of it, in words (Issue #1275; launch Phase 10, increment 4).
+    detail: (d) => replayLine(d),
+  },
+  stripe_check_run: {
+    title: "Check against Stripe",
+    detail: (d) => checkRunLine(d),
   },
   look_sample_set: { title: "Look sample set" },
   report_upheld: { title: "A report upheld: kept hidden" },

@@ -290,7 +290,7 @@ const appSurface: StripeApi = {
   checkout: {
     sessions: {
       create: () => refuse("checkout.sessions.create"),
-      list: listFrom((a, p) => a.listSessions(p as { customer?: string; payment_intent?: string; subscription?: string })),
+      list: listFrom((a, p) => a.listSessions(p as Parameters<FakeStripeAccount["listSessions"]>[0])),
       listLineItems: (id: string, params?: unknown) => listFrom((a) => a.sessionLines.get(id) ?? [])(params),
       retrieve: fromAccount("checkout.session", (a) => a.sessions),
     },
@@ -300,7 +300,12 @@ const appSurface: StripeApi = {
     retrieve: fromAccount("customer", (a) => a.customers),
   },
   disputes: {
-    list: listFrom((a, p) => a.listDisputes(p as { payment_intent?: string; charge?: string })),
+    // A due `dispute_list` fault answers Stripe's 500, as a payment's dispute list can meet.
+    list: (params?: unknown): Stripe.ApiListPromise<Stripe.Dispute> => {
+      const failed = fault("dispute_list", String(asParams(params).payment_intent ?? ""));
+      if (failed) return Promise.reject(failed) as Stripe.ApiListPromise<Stripe.Dispute>;
+      return listFrom((a, p) => a.listDisputes(p as { payment_intent?: string; charge?: string }))(params);
+    },
     retrieve: fromAccount("dispute", (a) => a.disputes),
   },
   events: { list: listEvents, retrieve: retrieveEvent },
@@ -314,7 +319,7 @@ const appSurface: StripeApi = {
   },
   invoices: {
     createPreview: () => refuse("invoices.createPreview"),
-    list: listFrom((a, p) => a.listInvoices(p as { subscription?: string; customer?: string })),
+    list: listFrom((a, p) => a.listInvoices(p as Parameters<FakeStripeAccount["listInvoices"]>[0])),
     listLineItems: (id: string, params?: unknown) =>
       listFrom((a) => (a.invoices.get(id)?.lines.data ?? []) as Stripe.InvoiceLineItem[])(params),
     retrieve: fromAccount("invoice", (a) => a.invoices),

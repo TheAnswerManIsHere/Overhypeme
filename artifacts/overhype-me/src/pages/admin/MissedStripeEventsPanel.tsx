@@ -18,8 +18,8 @@ export interface MissedStripeEvent {
 }
 
 type ListResponse =
-  | { status: "ok"; unprocessed: number; events: MissedStripeEvent[] }
-  | { status: "unjudgeable"; reason: string };
+  | { status: "ok"; unprocessed: number; events: MissedStripeEvent[]; mode?: "live" | "test" }
+  | { status: "unjudgeable"; reason: string; mode?: "live" | "test" };
 
 const OUTCOMES = ["processed", "ignored_unhandled", "already_processed", "refused", "failed"] as const;
 type ReplayResponse = { outcome: (typeof OUTCOMES)[number]; reason?: string; eventType?: string };
@@ -127,7 +127,9 @@ export function MissedStripeEventsPanel() {
     <div className="bg-card border border-border rounded-lg overflow-hidden">
       <div className="px-5 py-4 border-b border-border flex items-center gap-3 flex-wrap">
         <History className="w-4 h-4 text-primary shrink-0" />
-        <h2 className="font-display font-bold uppercase tracking-wide text-sm text-foreground">Missed Stripe events</h2>
+        <h2 className="font-display font-bold uppercase tracking-wide text-sm text-foreground">
+          Missed Stripe events{list?.mode ? ` — ${list.mode} mode` : ""}
+        </h2>
         <span className="text-xs text-muted-foreground">
           {list?.status === "ok" ? (events.length === 0 ? "— none" : `— ${events.length} unprocessed`) : ""}
         </span>

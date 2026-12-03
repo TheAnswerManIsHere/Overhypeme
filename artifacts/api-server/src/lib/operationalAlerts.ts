@@ -41,6 +41,9 @@ const SOURCES = {
   // (and its re-alerts at 24 and 40 hours while unresolved), and a report
   // whose material could not yet be preserved or handed to child safety.
   urgent_report: { title: "An urgent report needs you: an intimate image or a minor", label: "Urgent report", level: "error" },
+  // Launch Phase 10, increment 4: the automatic check against Stripe found
+  // payment mismatches it could not fix, or could not read Stripe.
+  stripe_check: { title: "Payment mismatches the automatic check could not fix are listed on admin Billing", label: "Payment check", level: "error" },
   report_attention: { title: "A report's preservation or child-safety hand-off is still pending", label: "Report pending", level: "error" },
 } as const satisfies Record<string, { title: string; label: string; level: "error" | "warning" }>;
 
