@@ -194,7 +194,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // A confirmation is for one person, one photo and one Overhype: changing who,
   // their name or the photo clears it, and so does starting another (PR #1363,
   // round 1). A lost-response retry resends the frozen request, tick included.
-  useEffect(() => { setConsent(false); }, [who, uploadKey, friendName]);
+  // A new wording version clears it too: a tick is for the words the member read
+  // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5; Codex review, PR #1546).
+  useEffect(() => { setConsent(false); }, [who, uploadKey, friendName, tick?.version]);
   const photoCheck = useQuery({
     queryKey: pictureKeys.photoCheck(uploadKey ?? ""),
     queryFn: () => readPhotoCheck(uploadKey!),

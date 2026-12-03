@@ -424,6 +424,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       permalinkSlug: "keep",
       textOptions: "shape:textOptions",
       imageSource: "shape:imageSource",
+      searchExcluded: "keep",
       framingTransform: "shape:framingTransform",
       isPublic: "keep",
       isLowRes: "keep",

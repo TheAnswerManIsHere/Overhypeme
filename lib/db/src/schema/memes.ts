@@ -19,6 +19,13 @@ export const memesTable = pgTable("memes", {
    */
   imageSource: jsonb("image_source"),
   /**
+   * The meme embeds a Someone Else Overhype, so search engines are told not to
+   * index it (migration 0203; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+   * Decided at creation from the source's stored subject and kept with the meme,
+   * so it outlives the source Overhype's deletion (Codex review, PR #1546).
+   */
+  searchExcluded: boolean("search_excluded").notNull().default(false),
+  /**
    * User-specified background framing/pan transform for photo-backed meme
    * crops. Shape: `{ offsetX: number, offsetY: number }`. Persisted so
    * server-side renders, exports, and cached previews honor the creator's

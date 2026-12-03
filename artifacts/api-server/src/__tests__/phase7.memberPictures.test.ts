@@ -21,6 +21,7 @@
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { ValidationError } from "@fal-ai/client";
 import { and, eq, inArray, like } from "drizzle-orm";
@@ -78,6 +79,9 @@ import express from "express";
 import request from "supertest";
 
 const RUN = randomUUID().slice(0, 8);
+/** Migration 0203's meme backfill, as committed: its last statement. */
+const memeBackfill = readFileSync(new URL("../../../../lib/db/migrations/0203_someone_permission_events.sql", import.meta.url), "utf8")
+  .split("--> statement-breakpoint").map((x) => x.trim()).filter((x) => x.startsWith("DO $$")).pop()!;
 const GPT = "openai/gpt-image-2.6/sunburst/edit";
 const NB = "google/nano-banana-2.1/edit";
 const REFUSAL = "The content could not be processed because it contained material flagged by a content checker.";
@@ -1348,7 +1352,8 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
       assert.equal(card.text.includes(`<meta name="robots" content="${NO_INDEX}" />`), expected !== undefined);
       assert.match(card.text, /og:image/, "the link preview itself is unchanged");
     }
-    // A meme embedding the friend's Overhype inherits it through its recorded source; one from the Me Overhype does not.
+    // A meme embedding the friend's Overhype inherits it at creation and keeps it; one from the Me Overhype does not.
+    const memes: { slug: string; expected: string | undefined; aiImageId: number }[] = [];
     for (const [pic, expected] of [[friend, NO_INDEX], [mine, undefined]] as const) {
       const made = await createMemeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: pic.id }, decisions });
       await db.update(memesTable).set({ isPublic: true }).where(eq(memesTable.id, made.memeId));
@@ -1359,7 +1364,40 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
       assert.equal(card.headers["x-robots-tag"], expected, "the meme's preview card");
       const image = await request(anon).get(`/api/memes/${made.permalinkSlug}/image`).set("If-None-Match", `"meme-${made.permalinkSlug}"`);
       assert.equal(image.headers["x-robots-tag"], expected, "the meme's picture");
+      memes.push({ slug: made.permalinkSlug, expected, aiImageId: pic.id });
     }
+    // Migration 0203's backfill, on memes saved before the flag existed: from the source while it exists.
+    const backfill = () => db.execute(sql.raw(memeBackfill));
+    const flags = async () => Object.fromEntries((await db.select({ slug: memesTable.permalinkSlug, x: memesTable.searchExcluded })
+      .from(memesTable).where(inArray(memesTable.permalinkSlug, memes.map((m) => m.slug)))).map((r) => [r.slug, r.x]));
+    const want = Object.fromEntries(memes.map((m) => [m.slug, m.expected !== undefined]));
+    assert.deepEqual(await flags(), want, "set at creation");
+    const unflag = () => db.update(memesTable).set({ searchExcluded: false }).where(inArray(memesTable.permalinkSlug, memes.map((m) => m.slug)));
+    await unflag();
+    await backfill();
+    assert.deepEqual(await flags(), want, "backfilled from the source");
+    await backfill();
+    assert.deepEqual(await flags(), want, "a second run changes nothing");
+
+    // The member deletes both Overhypes and the purger removes them; the baked
+    // memes stay, and the friend's keeps its signal (Codex review, PR #1546).
+    for (const m of memes) {
+      await db.update(userAiImagesTable).set({ deletedAt: new Date(Date.now() - 60_000), purgeAfter: new Date(Date.now() - 1_000) }).where(eq(userAiImagesTable.id, m.aiImageId));
+      await runContentPurger({ generatedIds: [m.aiImageId] });
+      assert.equal((await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.id, m.aiImageId))).length, 0, "the source is gone");
+      const page = await request(anon).get(`/api/memes/${m.slug}`);
+      assert.equal(page.status, 200, "the meme survives");
+      assert.equal(page.headers["x-robots-tag"], m.expected, "its page data, after the source is purged");
+      const card = await request(anon).get(`/api/og/m/${m.slug}?noredirect=1`);
+      assert.equal(card.headers["x-robots-tag"], m.expected, "its preview card");
+      assert.equal(card.text.includes(`<meta name="robots" content="${NO_INDEX}" />`), m.expected !== undefined);
+      const image = await request(anon).get(`/api/memes/${m.slug}/image`).set("If-None-Match", `"meme-${m.slug}"`);
+      assert.equal(image.headers["x-robots-tag"], m.expected, "its picture, a revalidation included");
+    }
+    // With the sources gone, the backfill still finds the friend's meme through the picture-tracing record.
+    await unflag();
+    await backfill();
+    assert.deepEqual(await flags(), want, "backfilled from provenance once the source is purged; the Me meme stays unflagged");
   });
 });
 

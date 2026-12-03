@@ -13,6 +13,7 @@
  * persisted row. Callers translate errors into HTTP status codes.
  */
 
+import { isSomeoneAiImage } from "./memberPictures/searchExclusion";
 import { PROFILE_PHOTO_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
 import { unconfirmedRefusalFor } from "./photoConfirmation";
 import { createHash } from "crypto";
@@ -381,6 +382,9 @@ export async function createMemeRecord(
     permalinkSlug: slug,
     textOptions: (textOptions ?? null) as never,
     imageSource: imageSource as never,
+    // Embeds a Someone Else Overhype: kept out of search engines for the meme's
+    // whole life (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+    searchExcluded: imageSource?.type === "ai_picture" ? await isSomeoneAiImage(imageSource.aiImageId) : false,
     framingTransform: (framingTransform ?? null) as never,
     isPublic,
     isLowRes: uploadMeta?.isLowRes ?? false,

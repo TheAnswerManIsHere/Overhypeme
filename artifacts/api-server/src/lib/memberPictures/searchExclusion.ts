@@ -8,7 +8,9 @@
  * included, so the signal reaches a crawler at the edge too.
  *
  * Whether a picture is Someone Else is the attempt's stored subject, never a
- * request field; a meme inherits it through its recorded AI-picture source.
+ * request field; a meme inherits it at creation from its recorded AI-picture
+ * source and keeps it (`memes.search_excluded`), so deleting the source never
+ * makes the meme indexable.
  *
  * @purpose The no-index signal for a Someone Else Overhype and any meme embedding one, and the lineage read that decides it.
  * @subsystem legal-safety
@@ -42,9 +44,13 @@ export function aiImageIdOfMemeSource(imageSource: unknown): number | null {
   return s && s.type === "ai_picture" && Number.isInteger(Number(s.aiImageId)) ? Number(s.aiImageId) : null;
 }
 
-/** Whether a meme, by its recorded source, embeds a Someone Else Overhype. */
-export async function memeEmbedsSomeone(imageSource: unknown): Promise<boolean> {
-  const id = aiImageIdOfMemeSource(imageSource);
+/**
+ * Whether a meme embeds a Someone Else Overhype: its own stored flag, set at
+ * creation and kept after the source is deleted, or, for a meme made before the
+ * flag existed whose source still exists, the source's stored subject.
+ */
+export async function memeEmbedsSomeone(meme: { searchExcluded?: boolean | null; imageSource: unknown }): Promise<boolean> {
+  if (meme.searchExcluded) return true;
+  const id = aiImageIdOfMemeSource(meme.imageSource);
   return id != null && (await isSomeoneAiImage(id));
 }
-

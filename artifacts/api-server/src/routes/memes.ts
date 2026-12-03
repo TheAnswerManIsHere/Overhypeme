@@ -238,7 +238,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   if (!meme.isPublic) setNoStore(res);
   // A meme embedding a Someone Else Overhype is kept out of search engines
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
-  const noIndex = await memeEmbedsSomeone(meme.imageSource);
+  const noIndex = await memeEmbedsSomeone(meme);
   if (noIndex) setNoIndex(res);
 
   // Use frozen text if available (stored at creation time), otherwise fall back
@@ -474,7 +474,7 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   const memeIsPrivate = access === "serve-uncached";
   // Before any answer, a 304 included: a meme embedding a Someone Else
   // Overhype is not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
-  if (await memeEmbedsSomeone(meme.imageSource)) setNoIndex(res);
+  if (await memeEmbedsSomeone(meme)) setNoIndex(res);
   // Decided before any answer, a 304 included (Issue #596, Phase Two). The
   // storage branch below re-asserts it after copying the object's headers.
   if (memeIsPrivate) setNoStore(res);

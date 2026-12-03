@@ -327,6 +327,26 @@ describe("the Overhype page", () => {
     expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person", consentVersion: TICK.version } });
   });
 
+  it("a new tick wording under a ticked box clears it: the member confirms the words they read (Codex review, PR #1546)", async () => {
+    let tick = TICK;
+    stub((url) => (url === "/api/facts/3/picture-options" ? options({ someoneElse: { available: true, reason: null, message: null, tick } }) : undefined));
+    const { client } = renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    uploadFriendPhoto();
+    const box = await screen.findByTestId("ai-picture-consent-box", {}, S) as HTMLInputElement;
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    // A deployment changes the words; the page reads the new options.
+    tick = { ...TICK, version: "2099-01-01", person: "New words." };
+    await client.invalidateQueries();
+    await waitFor(() => expect(screen.getByTestId("ai-picture-consent").textContent).toBe("New words."), S);
+    expect((screen.getByTestId("ai-picture-consent-box") as HTMLInputElement).checked).toBe(false);
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+    expect(sent()).toHaveLength(0);
+  });
+
   it("a friend's pet asks the owner's permission, and switching back to Me clears the photo and the confirmation", async () => {
     checks = { "/objects/uploads/friend.jpg": { state: "checked", subject: "pet" } };
     stub();

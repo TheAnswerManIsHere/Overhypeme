@@ -243,7 +243,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   // no-store, so the worker can never store it.
   if (meme.isPublic) setPublicCache(res, CACHE.OG_SHELL);
   else setNoStore(res);
-  const noIndex = await memeEmbedsSomeone(meme.imageSource);
+  const noIndex = await memeEmbedsSomeone(meme);
   if (noIndex) setNoIndex(res);
 
   res.status(200).send(renderOgShell({
