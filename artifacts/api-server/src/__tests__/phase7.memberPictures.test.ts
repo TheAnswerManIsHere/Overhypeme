@@ -1305,6 +1305,10 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
 
     const fks = await db.execute(sql`SELECT count(*)::int AS n FROM pg_constraint WHERE conrelid = 'someone_permission_events'::regclass AND contype = 'f'`);
     assert.equal((fks.rows[0] as { n: number }).n, 0, "no foreign key to cascade through");
+    // The account's purge clears the attempt's tick (accountDeletion.ts); the event is untouched by it.
+    await db.update(imagePromptAttemptsTable).set({ memberConsent: null, memberSubject: null }).where(eq(imagePromptAttemptsTable.id, attemptId));
+    assert.equal((await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, attemptId))).length, 1, "survives the purge's clearing");
+    await db.update(imagePromptAttemptsTable).set({ memberConsent: { wording: "person", at: new Date().toISOString(), version: SOMEONE_TICK.version } }).where(eq(imagePromptAttemptsTable.id, attemptId));
 
     const created = (await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, attemptId)))[0]!.createdAt;
     const at = (months: number) => { const d = new Date(created); d.setUTCMonth(d.getUTCMonth() + months); return d; };

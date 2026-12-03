@@ -14,7 +14,7 @@
  * @subsystem legal-safety
  */
 import type { Response } from "express";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { imagePromptAttemptsTable, userAiImagesTable } from "@workspace/db/schema";
 import { isSomeoneSubject } from "../imagePrompt/likenessRule";
@@ -48,8 +48,3 @@ export async function memeEmbedsSomeone(imageSource: unknown): Promise<boolean> 
   return id != null && (await isSomeoneAiImage(id));
 }
 
-/** The SQL test, for a query over memes: its source is a Someone Else Overhype. */
-export const memeSourceIsSomeone = (imageSourceColumn: unknown) => sql`EXISTS (
-  SELECT 1 FROM ${userAiImagesTable} u JOIN ${imagePromptAttemptsTable} a ON a.id = u.attempt_id
-  WHERE ${imageSourceColumn}->>'type' = 'ai_picture' AND u.id = (${imageSourceColumn}->>'aiImageId')::bigint
-    AND a.member_subject->>'kind' = 'someone')`;
