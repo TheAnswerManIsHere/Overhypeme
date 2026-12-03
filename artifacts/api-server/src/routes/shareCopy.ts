@@ -24,6 +24,7 @@
  *   - {fact_text}  — the meme's frozen rendered fact text
  *   - {permalink}  — the absolute https URL of the meme detail page
  */
+import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable } from "@workspace/db/schema";
@@ -135,7 +136,7 @@ async function resolveMeme(slug: string, req: Request): Promise<ResolvedMeme> {
   const permalink = withShareMarker(`${baseUrl}/m/${slug}`);
 
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable) })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -174,7 +175,7 @@ async function resolveMeme(slug: string, req: Request): Promise<ResolvedMeme> {
     const [fact] = await db
       .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
       .from(factsTable)
-      .where(and(eq(factsTable.id, meme.factId), eq(factsTable.isActive, true)))
+      .where(and(eq(factsTable.id, meme.factId), factPublic()))
       .limit(1);
     const rawTemplate = fact?.text ?? fact?.canonicalText ?? "";
     factText = creatorName && rawTemplate

@@ -23,10 +23,12 @@
  *   and retries a failed one on the next run; a second run is a no-op. Backups
  *   follow the 2026-10-29 decision, as for every deletion.
  */
+import { destroyFiles } from "../reports/preservation";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, imagePromptAttemptsTable, uploadImageMetadataTable } from "@workspace/db";
 import { ObjectStorageService } from "../objectStorage";
 import { liveContent } from "../contentVisibility";
+import { rowNotRestricted } from "../reports/restrictions";
 import { uploadMemberReference } from "./reference";
 import { deleteFalFile } from "../falClient";
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
@@ -53,6 +55,8 @@ export class FriendPhotoUnavailableError extends Error {
 const t = uploadImageMetadataTable;
 const isFriendPhoto = (uploadKey: string, userId: string) => and(
   eq(t.objectPath, uploadKey), eq(t.userId, userId), eq(t.purpose, "friend"), liveContent(t), isNull(t.friendCleanedAt),
+  // A restricted photo is not reusable, a friend's photo too (Q8: 1; Codex, PR #1517 round 3).
+  rowNotRestricted("photo"),
 );
 const isOpen = sql`${t.friendClosedAt} IS NULL AND ${t.friendDeadline} > now()`;
 
@@ -174,7 +178,10 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
   };
   for (const r of due.rows as Array<{ object_path: string; friend_reference_url: string | null }>) {
     try {
-      await storage.deleteObject(r.object_path);
+      // Through the preservation boundary (launch Phase 9, increment 2): a
+      // photo a report's unsatisfied claim names is kept and retried later.
+      const { kept } = await destroyFiles(storage, [r.object_path]);
+      if (kept.length > 0) throw new Error("held: a report's preservation claim names this photo");
       if (r.friend_reference_url) await deleteVendorFile(r.friend_reference_url);
       await db.update(t).set({ friendCleanedAt: sql`now()`, friendCleanupError: null })
         .where(and(eq(t.objectPath, r.object_path), isNull(t.friendCleanedAt)));

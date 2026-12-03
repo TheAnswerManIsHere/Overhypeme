@@ -187,6 +187,13 @@ export class ObjectStorageService {
    * only for a filed case past `ncmec_reports.evidence_retention_until` with
    * no hold. Any other caller passing `force` bypasses that floor.
    */
+  /**
+   * Deletes one stored file. It knows nothing of reports: a content-destroying
+   * path deletes through `lib/reports/preservation.ts` (`destroyStoredFiles`,
+   * `destroyFiles`), which keeps any file an unsatisfied preservation claim
+   * names (launch Phase 9, increment 2). Call this directly only for files no
+   * report can name (restricted evidence, with `force`, and handling copies).
+   */
   async deleteObject(objectPath: string, opts: { force?: boolean } = {}): Promise<void> {
     if (objectPath.includes("/restricted/") && !opts.force) {
       throw new Error(

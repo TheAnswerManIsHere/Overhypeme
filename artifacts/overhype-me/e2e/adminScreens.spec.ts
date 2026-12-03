@@ -25,7 +25,7 @@ const DESKTOP = { width: 1280, height: 900 };
 /** The sidebar's entries, in order (`components/admin/AdminLayout.tsx`, NAV_ITEMS). */
 /** The menu in its groups' order (Review, People, Money, System, Reference; launch Phase 13, increment 1). */
 const SIDEBAR = [
-  "Dashboard", "Moderation", "Safety", "Facts", "Users", "Billing", "Costs", "Refunds & Disputes",
+  "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Billing", "Costs", "Refunds & Disputes",
   "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Configuration", "Help",
 ];
 /** Each entry's text: its label, then the count it carries when it has one. */

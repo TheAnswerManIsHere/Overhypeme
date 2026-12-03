@@ -28,6 +28,13 @@ export const EMAIL_KINDS = {
   support_ack: ACCOUNT,
   /** Sent once when onboarding completes, whatever the marketing answer (Q4: 1). */
   welcome: ACCOUNT,
+  /**
+   * Launch Phase 9, increment 2: a member's item hidden while a report is
+   * reviewed, and the outcome; delivered to a suspended account too.
+   */
+  report_owner_notice: ACCOUNT,
+  /** A legal reporter who left an address is told the outcome (Q10: 1). */
+  report_outcome: ACCOUNT,
   admin_fact_notify: ACCOUNT,
   admin_dispute_notify: ACCOUNT,
   admin_abandoned_email_alert: ACCOUNT,

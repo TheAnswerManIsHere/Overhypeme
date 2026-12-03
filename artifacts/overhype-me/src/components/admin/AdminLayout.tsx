@@ -21,6 +21,7 @@ import {
   ToggleLeft,
   ShieldAlert,
   Siren,
+  Flag,
   Undo2,
   Mail,
   Menu,
@@ -39,7 +40,8 @@ interface AdminLayoutProps {
 }
 
 /** Which count a menu item carries, from the dashboard's one read (`GET /admin/dashboard`, `menu`). */
-type BadgeKey = "moderation" | "safety" | "refundsDisputes" | "emailQueue";
+/** `reports` is the Reports page's own count (`GET /admin/reports/count`), read beside the dashboard's. */
+type BadgeKey = "moderation" | "safety" | "reports" | "refundsDisputes" | "emailQueue";
 
 interface NavItem { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean; badge: BadgeKey | false }
 
@@ -54,6 +56,7 @@ export const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
   { heading: "Review", items: [
     { href: "/admin/moderation", label: "Moderation", icon: ShieldAlert, badge: "moderation" },
     { href: "/admin/safety", label: "Safety", icon: Siren, badge: "safety" },
+    { href: "/admin/reports", label: "Reports", icon: Flag, badge: "reports" },
     { href: "/admin/facts", label: "Facts", icon: FileText, badge: false },
   ] },
   { heading: "People", items: [
@@ -134,7 +137,11 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
     // read shows nothing.
     fetch("/api/admin/dashboard/menu", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: Partial<Record<BadgeKey, number | null>> | null) => setMenuCounts(d ?? {}))
+      .then((d: Partial<Record<BadgeKey, number | null>> | null) => setMenuCounts((m) => ({ ...(d ?? {}), reports: m.reports })))
+      .catch(() => {});
+    fetch("/api/admin/reports/count", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { count?: number } | null) => setMenuCounts((m) => ({ ...m, reports: d?.count ?? null })))
       .catch(() => {});
   }, [isLoading, isAdmin]);
 
