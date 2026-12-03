@@ -160,3 +160,16 @@ test("addVary adds User-Agent once and keeps what is there", () => {
   assert.equal(v("Origin"), "Origin, User-Agent");
   assert.equal(v("user-agent"), "user-agent");
 });
+
+test("the origin's no-index signal reaches a crawler at the edge, on the stored copy and every hit after it (friend-photo protections, intent 7)", async () => {
+  const NOINDEX = "noindex, noimageindex";
+  const url = "https://overhype.me/api/overhypes/abc/image";
+  const origin = originOf(answer(200, { [INTENT_HEADER]: PUBLIC, "X-Robots-Tag": NOINDEX }));
+  const { d, settle } = deps(origin);
+  const first = await servePublicCached(get(url), url, d);
+  await settle();
+  assert.equal(first.headers.get("X-Robots-Tag"), NOINDEX, "the miss");
+  const hit = await servePublicCached(get(url), url, d);
+  assert.equal(hit.headers.get(EDGE_STATE_HEADER), "HIT");
+  assert.equal(hit.headers.get("X-Robots-Tag"), NOINDEX, "the cached copy keeps it");
+});

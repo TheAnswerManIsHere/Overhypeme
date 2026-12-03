@@ -25,6 +25,7 @@ import { adminConfigTable } from "@workspace/db/schema";
 import { getConfigStringStrict } from "../adminConfig";
 import { isPublishedDeployment } from "../env";
 import { logger } from "../logger";
+import { SOMEONE_TICK } from "../photoConfirmationWording";
 
 export const SOMEONE_ELSE_CONFIG_KEY = "someone_else_enabled";
 
@@ -78,6 +79,8 @@ export async function refuseSomeoneElse(req: Request, res: Response): Promise<bo
 /** What the Overhype page reads: whether to offer Someone Else, and the reason to show when it is the location. */
 export interface SomeoneElseAvailability {
   available: boolean;
+  /** The tick's words and their version (plan intent 5): the page shows these and sends the version back. */
+  tick: { version: string; person: string; pet: string };
   /** Null when available. "off" is never explained to a member; "location" is. */
   reason: SomeoneElseRefusal | null;
   message: string | null;
@@ -85,7 +88,10 @@ export interface SomeoneElseAvailability {
 
 export async function someoneElseAvailability(req: Pick<Request, "get">): Promise<SomeoneElseAvailability> {
   const reason = await someoneElseRefusal(countryOf(req));
-  return { available: reason === null, reason, message: reason === "location" ? SOMEONE_ELSE_REFUSALS.location.message : null };
+  return {
+    available: reason === null, reason, message: reason === "location" ? SOMEONE_ELSE_REFUSALS.location.message : null,
+    tick: { version: SOMEONE_TICK.version, person: SOMEONE_TICK.person, pet: SOMEONE_TICK.pet },
+  };
 }
 
 /** The switch as the Operations page shows it: its state and its last change. */

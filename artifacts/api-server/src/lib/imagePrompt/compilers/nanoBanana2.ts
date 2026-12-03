@@ -29,6 +29,7 @@ import type { CompiledImagePrompt, PromptSection, PromptWarning } from "../types
 import { renderPersonalized, hasUnresolvedFactTokens } from "../../renderCanonical";
 import { BASELINE_PIECES, BASELINE_RECIPE, fillPiece, type ResolvedRecipe } from "../recipe";
 import { VIOLENCE_RULE } from "../violenceRule";
+import { LIKENESS_RULE } from "../likenessRule";
 import { IMAGE_PROMPT_GENERATION_VERSION, PROMPT_GENERATION_VERSION_KEY } from "@workspace/api-zod";
 
 
@@ -457,6 +458,12 @@ export interface DirectCompileArgs {
   referenceImageUrl?: string | null;
   renderedSubject?: { name: string; pronouns: string | null };
   recipe?: ResolvedRecipe;
+  /**
+   * The attempt's stored subject is someone else (a friend's photo): the
+   * prompt then carries `LIKENESS_RULE` (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+   * intent 3). Read from the stored attempt, never from a request.
+   */
+  someone?: boolean;
 }
 
 /**
@@ -510,7 +517,7 @@ export function compileDirect(args: DirectCompileArgs): CompiledImagePrompt {
   const stylePrompt = args.stylePrompt?.trim() ?? "";
   const renderStyle = !stylePrompt || stylePrompt === DEFAULT_PHOTOREALISTIC_STYLE ? fillPiece(r, "style.photoreal") : stylePrompt;
   const engineNotesText = fillPiece(r, "notes.engine").trim();
-  const strictConstraints = [overlayTextExclusion(r), incidentalTextGuard(r), VIOLENCE_RULE].join(" ");
+  const strictConstraints = [overlayTextExclusion(r), incidentalTextGuard(r), VIOLENCE_RULE, args.someone ? LIKENESS_RULE : ""].filter(Boolean).join(" ");
 
   const L = (key: LabelKey) => fillPiece(r, `label.${key}`);
   const rawSections: Section[] = [

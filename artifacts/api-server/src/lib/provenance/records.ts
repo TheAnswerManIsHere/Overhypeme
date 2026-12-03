@@ -129,6 +129,8 @@ export interface FinishImageInput {
   stamp: boolean;
   /** The engine's name in the stamp: AI renders only, never a comparison picture. */
   stampEngine?: string | null;
+  /** Label the file AI-generated in the standard IPTC field too (an Overhype's marked copy). */
+  stampAiGenerated?: boolean;
   generationRequestId?: number | null;
   sourceProvenanceId?: number | null;
   memeSlug?: string | null;
@@ -163,7 +165,7 @@ export function __setProvenanceInsertForTest(impl: typeof insertOverride): void 
 export async function finishImage(input: FinishImageInput): Promise<FinishedImage> {
   const id = input.id ?? newProvenanceId();
   const stamped = input.stamp
-    ? stampImage(input.bytes, { id, engine: input.stampEngine ?? null }) ?? input.bytes
+    ? stampImage(input.bytes, { id, engine: input.stampEngine ?? null, aiGenerated: input.stampAiGenerated === true }) ?? input.bytes
     : input.bytes;
   const { mime, ext } = sniffImage(stamped);
   let width: number | null = null;

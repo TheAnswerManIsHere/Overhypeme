@@ -29,7 +29,11 @@ export interface PictureOptions {
    * its switch and the request's country, never the page's. `message` is set
    * only when the reason is the country. Absent from an older server: not offered.
    */
-  someoneElse?: { available: boolean; reason: "off" | "location" | null; message: string | null };
+  someoneElse?: {
+    available: boolean; reason: "off" | "location" | null; message: string | null;
+    /** The tick's words and version (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5): shown as served, and the version sent back. */
+    tick?: { version: string; person: string; pet: string };
+  };
 }
 
 export interface LookStyle {
@@ -210,6 +214,8 @@ export interface OverhypeView {
   reactionTotal: number;
   viewerReaction: ViewerReaction;
   isOwner: boolean;
+  /** Drawn of someone else: the page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  noIndex?: boolean;
   aiImageId?: number;
   drawnAs?: { name: string; pronouns: string | null } | null;
   canMakePrivate?: boolean;

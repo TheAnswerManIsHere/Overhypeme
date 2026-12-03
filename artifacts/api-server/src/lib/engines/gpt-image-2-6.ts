@@ -65,6 +65,9 @@ const SHARED_PARAMS = [
   { name: "reasoning_effort", from: "reasoningEffort", type: "string" as const, enum: ["low", "medium", "high"], default: "high" },
   { name: "output_format", from: "outputFormat", type: "string" as const, enum: ["jpeg", "png", "webp"], default: "png" },
   { name: "num_images", from: "numImages", type: "int" as const, default: 1, range: { min: 1, max: 10, policy: "clamp" as const } },
+  // Sent only when supplied: a Someone Else picture pins it true
+  // (`imagePrompt/someoneEngineSafety.ts`); otherwise fal's default (true) applies.
+  { name: "enable_safety_checker", from: "enableSafetyChecker", type: "boolean" as const },
 ];
 
 export const GPT_IMAGE_2_6: EngineDefinition = {

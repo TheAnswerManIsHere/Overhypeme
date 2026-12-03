@@ -1,4 +1,5 @@
 import { can, requireFeature } from "../lib/featureAccess";
+import { memeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -235,6 +236,10 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   if (access === "removed") { res.status(410).json({ error: "This meme has been removed.", deleted: true }); return; }
   // A private meme visible to its owner must never be cached publicly.
   if (!meme.isPublic) setNoStore(res);
+  // A meme embedding a Someone Else Overhype is kept out of search engines
+  // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+  const noIndex = await memeEmbedsSomeone(meme);
+  if (noIndex) setNoIndex(res);
 
   // Use frozen text if available (stored at creation time), otherwise fall back
   // to dynamic rendering for memes created before this column was added.
@@ -295,6 +300,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     originalWidth: meme.originalWidth ?? null,
     originalHeight: meme.originalHeight ?? null,
     uploadFileSizeBytes: meme.uploadFileSizeBytes ?? null,
+    noIndex,
     ...reactionFields(meme.reactionCounts, viewerReaction),
     isNsfw: meme.isNsfw ?? false,
     imageTransform: meme.imageTransform ?? null,
@@ -471,6 +477,9 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   if (access === "refuse" || !meme) { res.status(404).end(); return; }
   // Private and deleted meme images must be no-store (never publicly/edge cacheable).
   const memeIsPrivate = access === "serve-uncached";
+  // Before any answer, a 304 included: a meme embedding a Someone Else
+  // Overhype is not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+  if (await memeEmbedsSomeone(meme)) setNoIndex(res);
   // Decided before any answer, a 304 included (Issue #596, Phase Two). The
   // storage branch below re-asserts it after copying the object's headers.
   if (memeIsPrivate) setNoStore(res);
