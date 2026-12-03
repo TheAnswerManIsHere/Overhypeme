@@ -288,6 +288,7 @@
 - **Revisit if:** an operational task genuinely needs an unattended admin call; then it gets its own narrowly scoped credential, never a general key.
 
 ### 2026-11-17 to 2026-11-20 · Phase 14 (Compliance): the operator, 18+, the NCMEC path, the published texts and how long data is kept
+- **Superseded in part (2026-12-03):** Q5's counsel package and Q10's "until counsel advises", and the counsel and firm clauses of *Revisit if*, now wait for real revenue; no firm is chosen before launch ([No law firm before launch](#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)).
 - **Decision:** David's answers on Issue #1030 — Launch Phase 14 — Compliance, under `PLAN_PHASE14_COMPLIANCE.md` (approved 2026-11-17):
   - **Q2, the NCMEC path:** David files reports by hand; automated filing is built only once there are more than five distinct cases in any 90 days. The trigger starts the build and never delays a manual report.
   - **Q3, age:** an account requires 18+. This replaces the 13+ sign-up gate of launch Phase 5 (#795).
