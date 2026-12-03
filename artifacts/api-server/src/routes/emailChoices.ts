@@ -7,6 +7,8 @@ import { db } from "@workspace/db";
 import { backfillListChoices, ChoiceBlockedError, isListTopic, memberListBlock, readChoices, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
 import type { EmailSuppressionReason } from "@workspace/db/schema";
 import { logger } from "../lib/logger";
+import { readEmailCounts } from "../lib/emailCounts";
+import { requireAdmin } from "./admin";
 
 const router: IRouter = Router();
 
@@ -58,6 +60,17 @@ router.put("/users/me/email-choices", async (req: Request, res: Response) => {
     }
     logger.error({ err }, "[email-choices] change failed");
     res.status(500).json({ error: "Could not save your email choice. Try again." });
+  }
+});
+
+// GET /admin/email-counts — the admin dashboard's email panel (launch Phase 12, increment 5): counts only.
+router.get("/admin/email-counts", requireAdmin, async (_req: Request, res: Response) => {
+  res.set("cache-control", "no-store");
+  try {
+    res.json(await readEmailCounts());
+  } catch (err) {
+    logger.error({ err }, "[email-counts] read failed");
+    res.status(500).json({ error: "Could not load the email counts." });
   }
 });
 

@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-03 · Replit's front end sends the site's one HSTS header; the app sends none (Issue #1306, Q21: 1)
+- **Decision:** the "always use HTTPS" header (HSTS) comes from Replit's front end alone, `max-age=63072000; includeSubDomains`. The API's own weaker copy is removed (Launch Phase 15, increment 3e), and Cloudflare's HSTS setting stays off.
+- **Why:** increment 1 measured that the two-year header was Replit's, not Cloudflare's, so the plan's settled decision "HSTS from Cloudflare alone" rested on a false premise. Visitors are protected the same either way. Replit's header needs nothing configured, while Cloudflare owning it would need a rule to strip Replit's copy and its own setting, kept in step.
+- **Rejected:** Cloudflare strips Replit's header and sends its own (Q21 option 2). It is ready for preload and survives a move off Replit, but protects no better today.
+- **The cost and its guard:** Replit can change its header without notice. `scripts/check-cloudflare.mjs` fails on a missing, weakened, narrowed or doubled header, and `.github/workflows/cloudflare-check.yml` runs it daily from outside.
+- **Next:** preload is Phase 20's question. Choosing it moves the header to Cloudflare, since preload needs a header we can edit.
+- **Supersedes:** the plan's settled decision "HSTS from Cloudflare alone" (`PLAN_PHASE15_SECURITY_HARDENING.md`), as David's override in words.
+
 ### 2026-12-03 · Launch Phase 9: comments, reports and takedown (Issue #1488)
 - **Decision:** David approved `docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md` (sha256 `e4c0f80a74b31c7a7686616b366f4794f8d1c760c713d1ba3d0f29a048db0b34`) on 2026-12-03 (*"q8 1. q10 1. q11 1. q12 1. q13 1. approved"*). His answers on Issue #1488:
   - **Q1: 2.** A member's first 3 comments are held for his approval; after that a comment posts unless the AI screen holds it.
@@ -29,6 +37,20 @@
 - **Why:** the launch inventory's C6 and C9; Astra's scope exchange and two assessments shaped the reversible restrictions, preservation at intake and the child-safety boundary. No choice was settled over a dissent.
 - **Reference:** Issue #1488; `docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md`.
 - **Revisit if:** counsel advises that hiding is not removal under the TAKE IT DOWN Act, or report-originated child-safety cases become more than rare.
+
+### 2026-12-02 · Launch Phase 12: email and the list (Issue #1439; Q1–Q7)
+- **Decision:** David approved `docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md` (sha256 `c94da37ace774b32346eba654625d504d6bf9c5a9be2642bf6ccf01319e4c9fe`) on 2026-12-02. His answers:
+  - **Q1: 1.** Fact of the Day goes daily at 8am US Eastern, free, to every member who has it switched on, whatever their tier.
+  - **Q2: 1.** Two list choices, Fact of the Day and Product news, both set from the sign-up marketing answer; stopping one leaves the other as it was.
+  - **Q3: 1.** Resend audience sync moves to after launch. Our database is the list; Fact of the Day goes through our own queue, because Resend's broadcasts cannot render a fact in each member's name and pronouns.
+  - **Q4: 1.** A welcome goes to every new member when onboarding completes, as an account message, whatever their marketing answer.
+  - **Q5.** The welcome's wording, approved as drafted.
+  - **Q6: 1.** "8am Eastern" is 08:00 `America/New_York` all year, not a fixed UTC hour.
+  - **Q7: 1.** When every active fact was sent in the last 30 days, the least recently sent goes again (Astra preferred skipping the day; David took 1).
+- **On my recommendation, within those answers:** account mail is never withheld by a list choice or a bounce; no open-tracking pixel; the unsubscribe credential is a stored random token per address, so no new signing secret; list mail is queued behind account mail; a bounce or spam report is kept after the account is deleted, as the bare address and reason.
+- **Why:** consented, unsubscribable and attributable email before the seed; the launch inventory's G5, G11 and G+.
+- **Reference:** Issue #1439; `docs/ai-context/email.md`; PR #1453, PR #1468, PR #1470, PR #1496, PR #1506.
+- **Revisit if:** Product news gets a sender (it then needs its own cadence decision), or volume outgrows one queue (Issue #1469).
 
 ### 2026-12-02 · The unsubscribe page shows the address it acts for, offers one-click "Unsubscribe from all", and its Oops restores what the server had (Issue #1471, Q10: recommended, Q11: 1)
 - **Decision:** David, 2026-12-02, after failing UAT step T3 of PR #1453 (Launch Phase 12, increment 1: email choices and unsubscribe) on friendliness. The standalone `/unsubscribe` page:

@@ -1,0 +1,34 @@
+# The outside half of scripts/check-cloudflare.mjs, daily (launch Phase 15,
+# increment 3e; David, Q21 → 1). Replit's front end sends the site's one HSTS
+# header, and Replit can change it without notice, so this is how a missing,
+# weakened or doubled header is noticed: a red scheduled run, which GitHub
+# reports to the repository's owner. It reads only what anyone on the internet
+# sees. It holds no Cloudflare credential and sends no burst.
+name: Cloudflare check
+
+on:
+  schedule:
+    - cron: '17 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  outside:
+    name: Cloudflare and HSTS, from outside
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          # No pnpm here: the script needs only Node's built-ins (#1376).
+          package-manager-cache: false
+
+      - name: Run the outside checks
+        run: node scripts/check-cloudflare.mjs

@@ -22,7 +22,7 @@ import path from "node:path";
 import express, { type Express } from "express";
 import request from "supertest";
 
-import { db, pool } from "@workspace/db";
+import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import {
@@ -337,32 +337,27 @@ describe("startup and the migration", () => {
 
     const here = path.dirname(fileURLToPath(import.meta.url));
     const migration = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0197_comment_trust.sql"), "utf8");
-    // 0197 recounts comment_count on every fact, so it runs in a transaction
-    // that is rolled back: committed, it reset other suites' seeded counts
-    // when they shared a CI shard (Issue #1516).
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
+    // The backfill recounts every fact in the database and stamps every
+    // approved comment, including other test files' rows in this shared test
+    // database (a facts fixture with a stored count of 5 and no comments read
+    // back 0: PR #1514's CI). So it runs, and is read, inside a transaction
+    // that is rolled back: what it did is asserted, and nothing outlives it.
+    class Rollback extends Error {}
+    await assert.rejects(db.transaction(async (tx) => {
       for (let run = 0; run < 2; run++) {
-        await client.query(migration);
-        const rows = (await client.query<{ id: number; approval: string | null; status: string }>(
-          `SELECT id, approval, status FROM comments WHERE fact_id = $1`, [fact],
-        )).rows;
-        const by = new Map(rows.map((r) => [Number(r.id), r]));
+        await tx.execute(sql.raw(migration));
+        const rows = await tx.select().from(commentsTable).where(eq(commentsTable.factId, fact));
+        const by = new Map(rows.map((r) => [r.id, r]));
         assert.equal(by.get(evidenced.id)!.approval, "human", `run ${run + 1}`);
         assert.equal(by.get(automatic.id)!.approval, "unattributed", `run ${run + 1}`);
         assert.equal(by.get(waiting.id)!.approval, null);
         assert.equal(by.get(waiting.id)!.status, "pending");
-        const [{ comment_count }] = (await client.query<{ comment_count: number }>(`SELECT comment_count FROM facts WHERE id = $1`, [fact])).rows;
-        assert.equal(comment_count, 2, "recounted from the visible comments");
+        const [f] = await tx.select({ n: factsTable.commentCount }).from(factsTable).where(eq(factsTable.id, fact));
+        assert.equal(f!.n, 2, "recounted from the visible comments");
       }
-      const [{ n }] = (await client.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM comments WHERE author_id = $1 AND approval = 'human'`, [member],
-      )).rows;
-      assert.equal(n, 1, "one evidenced human approval counts toward trust");
-    } finally {
-      await client.query("ROLLBACK").catch(() => undefined);
-      client.release();
-    }
+      const human = await tx.select({ id: commentsTable.id }).from(commentsTable).where(and(eq(commentsTable.authorId, member), eq(commentsTable.approval, "human")));
+      assert.equal(human.length, 1);
+      throw new Rollback();
+    }), Rollback);
   });
 });
