@@ -15,11 +15,20 @@
  *   - a failed renewal: still Legendary inside the 14-day grace, with its
  *     deadline; registered once the grace has passed; Legendary again when paid;
  *   - cancel at period end keeps access; cancel now ends it;
- *   - a credit pack: granted; half refunded takes half; the rest takes the rest;
+ *   - refunds, by purchase (they follow different rules): a credit pack, half
+ *     then the rest, takes back exactly that share of its credits; a
+ *     membership invoice's refund takes back its share of that invoice's
+ *     credits and leaves access to the subscription; a legacy lifetime
+ *     purchase keeps access on a partial refund and loses it on a full one,
+ *     also when the refund arrives before the purchase event; each refund
+ *     writes membership history once, and a redelivery changes nothing;
  *   - a dispute on a membership payment: access held while open; restored when
  *     won; ended for good when lost;
- *   - processing interrupted by a Stripe failure: no claim, the delivery is
- *     refused for Stripe to retry, and the redelivery succeeds;
+ *   - processing interrupted, two ways: a Stripe failure while preparing (before
+ *     any claim exists), and a failure inside the claim's own transaction after
+ *     the claim and the credit grant were written — both leave no claim and no
+ *     partial write, are refused for Stripe to retry, and the redelivery
+ *     applies the result once;
  *   - a forged signature is refused before anything is written;
  *   - an event that never arrives leaves the stale state, and the payments
  *     health check counts it as missed (the gap increment 4 repairs).
@@ -145,6 +154,12 @@ describe("Phase 10: adverse Stripe events through the real webhook route, on the
     return { tier: u!.tier, until: u!.until, credits: await creditBalance(userId) };
   }
 
+  async function history(userId: string): Promise<string[]> {
+    const rows = await db.select({ event: membershipHistoryTable.event }).from(membershipHistoryTable)
+      .where(eq(membershipHistoryTable.userId, userId)).orderBy(membershipHistoryTable.id);
+    return rows.map((r) => r.event);
+  }
+
   async function claimed(event: Stripe.Event): Promise<boolean> {
     const rows = await db.select().from(stripeProcessedEventsTable).where(eq(stripeProcessedEventsTable.eventId, event.id));
     return rows.length === 1;
@@ -243,24 +258,102 @@ describe("Phase 10: adverse Stripe events through the real webhook route, on the
     });
   });
 
-  describe("a credit pack, refunded", () => {
-    it("is granted; half refunded takes half; the rest takes the rest; a redelivery moves nothing", async () => {
+  describe("refunds, by kind of purchase", () => {
+    it("a credit pack: half refunded takes exactly half its credits; the rest takes the rest; a redelivery moves nothing", async () => {
       useAccount();
       const m = await member();
       const pack = account.buyOnce(m.customer, m.userId, "pack");
       await deliver(...pack.events);
       assert.equal((await state(m.userId)).credits, FAKE_PACK_CREDITS);
 
-      const half = account.refund(pack.paymentIntent.id, Math.floor(pack.paymentIntent.amount / 2));
-      const halfStatuses = await deliver(...half.events);
-      const afterHalf = (await state(m.userId)).credits;
-      assert.ok(afterHalf > 0 && afterHalf < FAKE_PACK_CREDITS, `half refunded leaves ${afterHalf}; statuses ${JSON.stringify(halfStatuses)}`);
+      const halfCents = Math.floor(pack.paymentIntent.amount / 2);
+      const half = account.refund(pack.paymentIntent.id, halfCents);
+      await deliver(...half.events);
+      const takenBack = Math.round((FAKE_PACK_CREDITS * halfCents) / pack.paymentIntent.amount);
+      assert.equal((await state(m.userId)).credits, FAKE_PACK_CREDITS - takenBack);
 
       const rest = account.refund(pack.paymentIntent.id);
       await deliver(...rest.events);
       assert.equal((await state(m.userId)).credits, 0);
       await deliver(...rest.events);
       assert.equal((await state(m.userId)).credits, 0);
+      assert.equal((await state(m.userId)).tier, "registered", "a pack never touches membership");
+    });
+
+    it("a membership invoice: its share of that invoice's credits comes back, access stays with the subscription, history is written once", async () => {
+      useAccount();
+      const m = await member();
+      const bought = account.subscribe(m.customer, m.userId);
+      await deliver(...bought.events);
+      const before = await history(m.userId);
+      const pi = account.paymentIntentOfInvoice(bought.invoice.id);
+      const amount = bought.invoice.amount_paid;
+
+      const halfCents = Math.floor(amount / 2);
+      const half = account.refund(pi, halfCents);
+      await deliver(...half.events);
+      const afterHalf = await state(m.userId);
+      assert.equal(afterHalf.credits, FAKE_MONTHLY_CREDITS - Math.round((FAKE_MONTHLY_CREDITS * halfCents) / amount));
+      assert.equal(afterHalf.tier, "legendary", "a refund on an invoice does not end the subscription");
+      assert.equal(afterHalf.until, null);
+      const afterHalfHistory = await history(m.userId);
+      assert.deepEqual(afterHalfHistory.slice(before.length), ["refund"]);
+
+      await deliver(...half.events);
+      assert.equal((await state(m.userId)).credits, afterHalf.credits, "a redelivery takes nothing more");
+      assert.equal((await history(m.userId)).length, afterHalfHistory.length, "a redelivery writes no history");
+
+      const rest = account.refund(pi);
+      await deliver(...rest.events);
+      const afterAll = await state(m.userId);
+      assert.equal(afterAll.credits, 0);
+      assert.equal(afterAll.tier, "legendary", "access follows the subscription, which Stripe still reports active");
+    });
+
+    it("a legacy lifetime purchase: a partial refund keeps access; a full refund ends it; history once each", async () => {
+      useAccount();
+      const m = await member();
+      const lifetime = account.buyOnce(m.customer, m.userId, "lifetime");
+      await deliver(...lifetime.events);
+      const bought = await state(m.userId);
+      assert.equal(bought.tier, "legendary");
+      assert.equal(bought.until, null, "lifetime is indefinite");
+      assert.equal(bought.credits, 0, "lifetime grants no credits");
+      const before = (await history(m.userId)).length;
+
+      const partial = account.refund(lifetime.paymentIntent.id, 100);
+      await deliver(...partial.events);
+      assert.equal((await state(m.userId)).tier, "legendary", "a partial refund does not revoke");
+      const afterPartial = (await history(m.userId)).length;
+      assert.ok(afterPartial > before, "the partial refund is recorded");
+
+      const rest = account.refund(lifetime.paymentIntent.id);
+      await deliver(...rest.events);
+      assert.equal((await state(m.userId)).tier, "registered", "a full refund revokes");
+      const afterFull = (await history(m.userId)).length;
+      assert.ok(afterFull > afterPartial, "the full refund is recorded");
+
+      await deliver(...rest.events);
+      assert.equal((await state(m.userId)).tier, "registered");
+      assert.equal((await history(m.userId)).length, afterFull, "a redelivery writes no history");
+    });
+
+    it("a lifetime refund that overtakes its checkout is refused for Stripe's retry, and the retry ends the access", async () => {
+      // Stripe does not order deliveries. A refund arriving before the purchase
+      // it refunds cannot be settled yet (`hasOneTimeCheckoutOrigin`), so it is
+      // refused unclaimed; the checkout then grants; Stripe's retry of the
+      // refund revokes. The window between the two is the existing design.
+      useAccount();
+      const m = await member();
+      const lifetime = account.buyOnce(m.customer, m.userId, "lifetime");
+      const refunded = account.refund(lifetime.paymentIntent.id);
+      const chargeRefunded = refunded.events.find((e) => e.type === "charge.refunded")!;
+      assert.deepEqual(await deliver(chargeRefunded), [400], "the early refund is refused, not settled");
+      assert.equal(await claimed(chargeRefunded), false);
+      await deliver(...lifetime.events);
+      assert.equal((await state(m.userId)).tier, "legendary", "the checkout grants");
+      assert.deepEqual(await deliver(chargeRefunded), [200], "Stripe's retry");
+      assert.equal((await state(m.userId)).tier, "registered", "and revokes");
     });
   });
 
@@ -290,6 +383,45 @@ describe("Phase 10: adverse Stripe events through the real webhook route, on the
   });
 
   describe("interrupted processing", () => {
+    it("a failure inside the claim's transaction, after the claim and the credit grant are written, rolls all of it back; the redelivery applies once", async () => {
+      useAccount();
+      const m = await member();
+      const bought = account.subscribe(m.customer, m.userId);
+      await deliver(...bought.events);
+      const renewal = account.renew(bought.subscription.id, { paid: true });
+      const paid = renewal.events.find((e) => e.type === "invoice.paid")!;
+      const marker = `phase10 injected failure ${RUN}`;
+
+      // History is the last write in the claim's transaction (applyDomainEvent:
+      // the entitlement, then the credits, then history), so failing it fails
+      // the transaction after the claim and the grant were written. Scoped to
+      // this test's member, and removed before the redelivery.
+      const fn = `p10_fail_${RUN}`;
+      await db.execute(sql.raw(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN IF NEW.user_id = '${m.userId}' THEN RAISE EXCEPTION '${marker}'; END IF; RETURN NEW; END $$`));
+      await db.execute(sql.raw(`CREATE TRIGGER ${fn} BEFORE INSERT ON membership_history FOR EACH ROW EXECUTE FUNCTION ${fn}()`));
+      try {
+        assert.deepEqual(await deliver(paid), [400]);
+      } finally {
+        await db.execute(sql.raw(`DROP TRIGGER IF EXISTS ${fn} ON membership_history`));
+        await db.execute(sql.raw(`DROP FUNCTION IF EXISTS ${fn}()`));
+      }
+      const audit = await db.execute<{ state: string; detail: string | null }>(sql`
+        SELECT state, detail FROM stripe_webhook_audit WHERE event_id = ${paid.id} ORDER BY id`);
+      // The audit keeps the failing statement (cut at 400 characters): this
+      // member's `invoice_paid` history insert, the last write inside the claim's transaction.
+      assert.ok(audit.rows.some((r) => r.state === "failed"
+        && (r.detail ?? "").includes('insert into "membership_history"') && (r.detail ?? "").includes(`${m.userId},invoice_paid`)),
+        `the failure was the injected one, inside the transaction: ${JSON.stringify(audit.rows)}`);
+      assert.equal(await claimed(paid), false, "the claim rolled back with the failure");
+      assert.equal((await state(m.userId)).credits, FAKE_MONTHLY_CREDITS, "the renewal's credits rolled back");
+
+      assert.deepEqual(await deliver(paid), [200]);
+      assert.equal((await state(m.userId)).credits, 2 * FAKE_MONTHLY_CREDITS);
+      assert.deepEqual(await deliver(paid), [200]);
+      assert.equal((await state(m.userId)).credits, 2 * FAKE_MONTHLY_CREDITS, "applied once");
+    });
+
     it("a Stripe failure mid-processing claims nothing and is refused for retry; the redelivery succeeds", async () => {
       useAccount();
       const m = await member();
