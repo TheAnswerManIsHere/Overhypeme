@@ -2,6 +2,7 @@
  * @purpose My content's data layer (launch Phase 5, plan S2/S18): one page at a time of a member's live photos, generated images and memes, their Recently deleted list, and the delete and restore of a photo or a generated image. Deleting stamps `deleted_at` and `purge_after`; nothing in storage changes until the content purger (`jobs/contentPurger.ts`) runs after the restore window.
  * @subsystem studio
  */
+import { rowRestricted } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
 import { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
@@ -49,6 +50,8 @@ export interface UploadRow {
   factId: number | null;
   transformParamsHash: string | null;
   isProfile: boolean;
+  /** Hidden while a report is reviewed (launch Phase 9, increment 2; Q8: 1): listed, marked, not openable. */
+  restricted: boolean;
   /** The photo's stored subject check (plan PLAN_PHASE7_OVERHYPES.md §1): read only, never asked here. */
   subjectCheck: StoredSubjectCheck;
 }
@@ -106,6 +109,8 @@ export async function listUploadsPage(
         factId: t.factId,
         transformParamsHash: t.transformParamsHash,
         isProfile: t.isProfile,
+        // Hidden while a report is reviewed (Q8: 1): listed, marked, not openable.
+        restricted: rowRestricted("photo"),
         ...SUBJECT_CHECK_COLUMNS,
       })
       .from(t)
@@ -197,6 +202,8 @@ export interface AiImageRow {
   createdAt: string;
   /** An Overhype's own page slug (`/o/:slug`); null for every other image type. */
   permalinkSlug: string | null;
+  /** Hidden while a report is reviewed (Q8: 1): listed, marked, not openable. */
+  restricted: boolean;
 }
 
 /**
@@ -214,6 +221,7 @@ export async function listAiImagesPage(
     .select({
       id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
       imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug,
+      restricted: rowRestricted("overhype"),
     })
     .from(t)
     .where(and(
@@ -272,6 +280,7 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
       originalHeight: t.originalHeight,
       uploadFileSizeBytes: t.uploadFileSizeBytes,
       reactionCounts: t.reactionCounts,
+      restricted: rowRestricted("meme"),
     })
     .from(t)
     .where(and(

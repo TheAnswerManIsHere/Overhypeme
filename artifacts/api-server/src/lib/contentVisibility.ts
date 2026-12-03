@@ -124,7 +124,10 @@ export type ByteAccess = "serve" | "serve-uncached" | "refuse";
  * like a missing object. `null` (no content row names the bytes) is not this
  * rule's to refuse.
  */
-export function byteAccess(row: { isLive: boolean; ownerId: string | null } | null, viewerId: string | undefined): ByteAccess {
+export function byteAccess(row: { isLive: boolean; ownerId: string | null; restricted: boolean } | null, viewerId: string | undefined): ByteAccess {
+  // Restricted by a report (launch Phase 9, increment 2): refused to every
+  // viewer, its owner included, like a missing object.
+  if (row?.restricted) return "refuse";
   if (!row || row.isLive) return "serve";
   return row.ownerId && row.ownerId === viewerId ? "serve-uncached" : "refuse";
 }

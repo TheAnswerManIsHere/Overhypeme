@@ -2,6 +2,9 @@
  * @purpose The content purger (launch Phase 5, plan "The purge job"): hourly, it removes from Overhype.me every photo, generated image and meme whose owner deleted it more than the restore window ago. Each row is claimed under its owner's lock and re-read, its storage objects deleted through preserve-before-change (the 7-day media backup keeps them, S15), then the row itself.
  * @subsystem studio
  */
+import type { ReportTargetKind } from "@workspace/db/schema";
+import { keyOf } from "../lib/reports/restrictions";
+import { destroyStoredFiles, holdBoundaryShared, preservationBlockedSql } from "../lib/reports/preservation";
 import { db } from "@workspace/db";
 import { memesTable, reactionsTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import { and, asc, eq, getTableName, gt, inArray, sql } from "drizzle-orm";
@@ -58,6 +61,9 @@ async function purgeOne(
   try {
     return await db.transaction(async (tx) => {
       await lockOwnerContent(tx, ownerId);
+      // The preservation boundary, before the recheck: a claim placed after
+      // this waits for the purge; one placed before it is seen by the recheck.
+      await holdBoundaryShared(tx);
       if (!(await claim(tx))) return "skipped" as const;
       await destroy(tx);
       return "purged" as const;
@@ -79,6 +85,8 @@ async function purgeTable<K extends string | number>(
     only: K[] | undefined;
     /** Deletes the row's storage objects and then the row, inside the claim. */
     destroy: (tx: Tx, key: K) => Promise<void>;
+    /** The row's report target kind: an unsatisfied preservation claim on it skips the row. */
+    kind: ReportTargetKind;
   },
   now: Date,
   counts: PurgeCounts,
@@ -102,9 +110,13 @@ async function purgeTable<K extends string | number>(
       counts.selected++;
       const outcome = await purgeOne(
         row.owner,
-        // Re-read under the lock: a restore since the selection wins, and an
-        // owner whose account is being deleted leaves the row to that purge.
-        async (tx) => (await tx.select({ key }).from(table).where(and(eq(key, row.key), purgeDue(table), ownerStaying(table))).for("update")).length > 0,
+        // Re-read under the lock: a restore since the selection wins, an
+        // owner whose account is being deleted leaves the row to that purge,
+        // and an unsatisfied preservation claim (launch Phase 9, increment 2)
+        // keeps the row and its files until the claim is satisfied.
+        async (tx) => (await tx.select({ key }).from(table).where(and(
+          eq(key, row.key), purgeDue(table), ownerStaying(table), sql`NOT ${preservationBlockedSql(spec.kind, keyOf[spec.kind]())}`,
+        )).for("update")).length > 0,
         (tx) => spec.destroy(tx, row.key),
         { table: getTableName(table), key: row.key },
       );
@@ -124,16 +136,16 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
   const result: ContentPurgeResult = { photos: zero(), generated: zero(), memes: zero() };
   const photos = uploadImageMetadataTable;
   await purgeTable({
-    table: photos, key: photos.objectPath, owner: photos.userId, only: scope.photoPaths,
+    table: photos, key: photos.objectPath, owner: photos.userId, only: scope.photoPaths, kind: "photo",
     destroy: async (tx, objectPath: string) => {
-      await storage.deleteObject(objectPath);
+      await destroyStoredFiles(tx, storage, [objectPath]);
       await tx.delete(photos).where(eq(photos.objectPath, objectPath));
     },
   }, now, result.photos);
 
   const generated = userAiImagesTable;
   await purgeTable({
-    table: generated, key: generated.id, owner: generated.userId, only: scope.generatedIds,
+    table: generated, key: generated.id, owner: generated.userId, only: scope.generatedIds, kind: "overhype",
     destroy: async (tx, id: number) => {
       // The image is destroyed only when nothing else still serves it: no
       // fact gallery (a shared background is everyone's), and no other row
@@ -149,20 +161,20 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
         })
         .from(generated)
         .where(eq(generated.id, id));
-      if (row && row.own && row.others === 0) await Promise.all(aiImageObjectPaths(row).map((p) => storage.deleteObject(p)));
+      if (row && row.own && row.others === 0) await destroyStoredFiles(tx, storage, aiImageObjectPaths(row));
       await tx.delete(generated).where(eq(generated.id, id));
     },
   }, now, result.generated);
 
   const memes = memesTable;
   await purgeTable({
-    table: memes, key: memes.id, owner: memes.createdById, only: scope.memeIds,
+    table: memes, key: memes.id, owner: memes.createdById, only: scope.memeIds, kind: "meme",
     destroy: async (tx, id: number) => {
       const [row] = await tx.select({ slug: memes.permalinkSlug }).from(memes).where(eq(memes.id, id));
       // The meme's own file only, in every key form it can use: never the
       // photo it was made from (S14). A key it never used is absent, which
       // counts as deleted.
-      if (row) await Promise.all(memeObjectPaths(row.slug).map((path) => storage.deleteObject(path)));
+      if (row) await destroyStoredFiles(tx, storage, memeObjectPaths(row.slug));
       await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, id)));
       await tx.delete(memes).where(eq(memes.id, id));
     },

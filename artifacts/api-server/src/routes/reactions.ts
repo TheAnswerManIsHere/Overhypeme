@@ -3,7 +3,7 @@
  * @subsystem community
  */
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { commentsTable, factsTable, memesTable, userAiImagesTable } from "@workspace/db/schema";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -14,30 +14,31 @@ import { itemAccess, memeItem, overhypeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { commentVisible } from "../lib/comments/visibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../lib/memberPictures/settlement";
+import { factPublic, rowRestricted } from "../lib/reports/restrictions";
 
 const router: IRouter = Router();
 
 /** Whether the requester may view the target, by the same rule its own page uses (plan §1). */
 async function canReactTo(targetType: ReactionTargetType, id: number, req: Request): Promise<boolean> {
   if (targetType === "fact") {
-    const [f] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, id), eq(factsTable.isActive, true))).limit(1);
+    const [f] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, id), factPublic())).limit(1);
     return !!f;
   }
   if (targetType === "comment") {
     const [c] = await db.select({ id: commentsTable.id }).from(commentsTable)
       .innerJoin(factsTable, eq(factsTable.id, commentsTable.factId))
-      .where(and(eq(commentsTable.id, id), commentVisible(), eq(factsTable.isActive, true))).limit(1);
+      .where(and(eq(commentsTable.id, id), commentVisible(), factPublic())).limit(1);
     return !!c;
   }
   if (targetType === "meme") {
-    const [m] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable) })
+    const [m] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
       .from(memesTable).where(eq(memesTable.id, id)).limit(1);
     return itemAccess(m && memeItem(m), req) === "viewable";
   }
   // Only what the rule decides from (lib/memeVisibility.ts, overhypeItem); an
   // Overhype is a member picture with a permalink.
   const a = userAiImagesTable;
-  const [o] = await db.select({ isPublic: a.isPublic, ownerId: a.userId, isLive: liveContent(a), factIsActive: factsTable.isActive, slug: a.permalinkSlug })
+  const [o] = await db.select({ isPublic: a.isPublic, ownerId: a.userId, isLive: liveContent(a), restricted: rowRestricted("overhype"), factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), slug: a.permalinkSlug })
     .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
     .where(and(eq(a.id, id), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE))).limit(1);
   return !!o?.slug && itemAccess(overhypeItem(o), req) === "viewable";

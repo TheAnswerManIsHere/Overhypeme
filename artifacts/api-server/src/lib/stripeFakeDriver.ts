@@ -230,6 +230,9 @@ function listFrom<T extends { id: string }>(read: (a: FakeStripeAccount, p: Reco
     list(account_ ? read(account_, asParams(params)).map(clone) : [], params);
 }
 
+// Stripe's default omits cancelled subscriptions; `status: "all"` includes them.
+const listSubscriptions = listFrom((a, p) => a.listSubscriptions(p as { customer?: string; status?: string }));
+
 /** A price, with its product expanded when the caller asks for `expand: ["product"]`, as Stripe does. */
 async function retrievePrice(id: string, params?: unknown): Promise<Stripe.Response<Stripe.Price>> {
   const failed = fault("price", id);
@@ -325,6 +328,12 @@ const appSurface: StripeApi = {
   },
   subscriptions: {
     cancel: () => refuse("subscriptions.cancel"),
+    // A due `subscription_list` fault answers Stripe's 500, as a membership checkout's check can meet.
+    list: (params?: unknown): Stripe.ApiListPromise<Stripe.Subscription> => {
+      const failed = fault("subscription_list", String(asParams(params).customer ?? ""));
+      if (failed) return Promise.reject(failed) as Stripe.ApiListPromise<Stripe.Subscription>;
+      return listSubscriptions(params);
+    },
     retrieve: fromAccount("subscription", (a) => a.subscriptions),
     update: () => refuse("subscriptions.update"),
   },
@@ -345,8 +354,7 @@ const librarySurface = {
   prices: { list: (params?: unknown) => list(FAKE_PRICES, params) },
   plans: { list: empty },
   customers: { list: listFrom((a) => [...a.customers.values()]) },
-  // Stripe's default omits cancelled subscriptions; `status: "all"` includes them.
-  subscriptions: { list: listFrom((a, p) => a.listSubscriptions(p as { customer?: string; status?: string })) },
+  subscriptions: { list: listSubscriptions },
   subscriptionSchedules: { list: empty },
   setupIntents: { list: empty },
   paymentMethods: { list: empty },

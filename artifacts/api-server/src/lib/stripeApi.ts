@@ -54,7 +54,8 @@ export interface StripeApi {
   /** `list`: a credit pack's refunds, read when it is reconciled (launch Phase 7, increment 4). */
   refunds: Pick<Stripe["refunds"], "list">;
   subscriptionItems: Pick<Stripe["subscriptionItems"], "list">;
-  subscriptions: Pick<Stripe["subscriptions"], "cancel" | "retrieve" | "update">;
+  /** `list`: a membership checkout's check for a subscription that can still bill (launch Phase 10, section D). */
+  subscriptions: Pick<Stripe["subscriptions"], "cancel" | "list" | "retrieve" | "update">;
   /**
    * `retrieve` only: start-up READS the operator-provisioned endpoint to check
    * it (launch Phase 15, increment 4). Nothing here creates, enables or deletes

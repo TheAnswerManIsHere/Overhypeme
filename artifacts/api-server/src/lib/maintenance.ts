@@ -57,6 +57,7 @@ export const MAINTENANCE_JOB_NAMES = [
   "child-safety-recovery",
   "child-safety-evidence-purge",
   "ai-cost-record",
+  "reports-upkeep",
 ] as const;
 export type MaintenanceJobName = (typeof MAINTENANCE_JOB_NAMES)[number];
 
@@ -268,6 +269,14 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
     // is its detail removed, all of it together.
     run: async () => ({ finalized: await (await import("./costLedger/upkeep")).finalizeExpiredDays() }),
     failure: shapeOnly(["finalized"]),
+  },
+  "reports-upkeep": {
+    // Launch Phase 9, increment 2: also on its own fifteen-minute timer
+    // (index.ts); here so the daily run covers the reports' retention (Q13:
+    // handling copies past their expiry, legal reporters' contact details 3
+    // years after closure) even when the timer has not run.
+    run: async () => (await import("../jobs/reportsUpkeep")).runReportsUpkeep(),
+    failure: shapeOnly(["realerted", "copiesMade", "copiesPending", "copiesExpired", "contactsCleared"]),
   },
 };
 

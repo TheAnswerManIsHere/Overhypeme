@@ -156,6 +156,14 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "reports_upkeep",
+    label: "Reports upkeep (urgent re-alerts at 24 and 40 hours, pending handling copies, copy expiry, reporter contact retention)",
+    site: "index.ts",
+    cadenceMs: () => 15 * MINUTE,
+    firstRunMs: 2 * MINUTE,
+    graceMs: 45 * MINUTE,
+  },
+  {
     id: "content_purge",
     label: "Deleted content purge",
     site: "index.ts",
