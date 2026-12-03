@@ -373,7 +373,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         body: JSON.stringify({ requestId: pending.current.requestId, ...pending.current.body }),
       });
       const body = await res.json().catch(() => null);
-      if (res.status >= 400 && res.status < 500) {
+      // Paid AI work is paused (launch Phase 11, increment 4): refused before
+      // admission, so no credit was spent and nothing started. Final, like a 4xx.
+      const paused = body?.error === "ai_paused" || body?.code === "AI_PAUSED";
+      if ((res.status >= 400 && res.status < 500) || paused) {
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
         setUnconfirmed(false);

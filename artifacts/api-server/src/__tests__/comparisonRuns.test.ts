@@ -33,6 +33,7 @@ import { VALID_ENRICHMENT } from "./helpers/validEnrichment.js";
 import { withCast } from "./helpers/gagCast.js";
 import { ALL_ENGINES } from "../lib/engines/index.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
+import { AiPausedError, __resetPauseCacheForTest, __setPauseReaderForTest, type AiPauseState } from "../lib/costLedger/pause.js";
 import { createComparisonSet } from "../lib/comparison/sets.js";
 import { __setComparisonFalForTest, type ComparisonFal } from "../lib/comparison/transport.js";
 import {
@@ -383,6 +384,56 @@ describe("a comparison run end to end, with fakes", () => {
     const [resumed] = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.id, payloads[1]!.cellId));
     assert.equal(resumed!.state, "rendered");
     assert.equal(resumed!.vendorResultUrl, "https://vendor.test/req-existing.png");
+  });
+
+  // Launch Phase 11, increment 4 (PR #1486 round 1): a cell that met the AI
+  // pause sent nothing, so it waits and renders after the resume — it never
+  // fails as an unknown submission.
+  it("a cell that meets the AI pause leaves no marker, and renders after the resume", async () => {
+    const STOPPED: AiPauseState = { paused: true, reason: "tripwire", since: "2099-01-01T00:00:00Z", rearmDay: null, rearmUsd: null };
+    const RUNNING: AiPauseState = { ...STOPPED, paused: false, reason: null, since: null };
+    const pause = (state: AiPauseState) => { __resetPauseCacheForTest(); __setPauseReaderForTest(async () => ({ state })); };
+    try {
+      const setId = await newSet("paused");
+      await drain((await start(setId, "prepare")).body.run.id);
+      const render = await start(setId, "render");
+      const [first, second, third] = await renderPayloads(render.body.run.id);
+
+      // Paused before the cell starts: refused before the marker and the request row.
+      pause(STOPPED);
+      await assert.rejects(renderCell(first!), AiPausedError);
+      const [waiting] = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.id, first!.cellId));
+      assert.equal(waiting!.state, "enqueued");
+      assert.equal(waiting!.requestSettings, null, "no marker of a possible submission");
+      assert.equal((await db.select().from(imageGenerationRequestsTable).where(eq(imageGenerationRequestsTable.comparisonCellId, first!.cellId))).length, 0);
+      assert.equal(submissions.length, 0);
+
+      // Paused between the cell's own check and the submission: the seam refuses, and the marker is taken back.
+      pause(RUNNING);
+      __setComparisonFalForTest({ ...fakeFal, async submit() { throw new AiPausedError("tripwire"); } });
+      await assert.rejects(renderCell(second!), AiPausedError);
+      const [raced] = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.id, second!.cellId));
+      assert.equal(raced!.state, "enqueued");
+      assert.equal(raced!.requestSettings, null, "the marker is taken back");
+
+      // A marker left by a refusal whose clearing never landed: the request row says REFUSED, so it is not ambiguous.
+      __setComparisonFalForTest({ ...fakeFal, async submit() { throw new AiPausedError("tripwire"); } });
+      await assert.rejects(renderCell(third!), AiPausedError);
+      await db.update(comparisonCellsTable).set({ requestSettings: { stale: true } as never }).where(eq(comparisonCellsTable.id, third!.cellId));
+      await db.update(imageGenerationRequestsTable).set({ vendorStatus: "REFUSED" }).where(eq(imageGenerationRequestsTable.comparisonCellId, third!.cellId));
+
+      // After the resume every one renders, one submission each.
+      __setComparisonFalForTest(fakeFal);
+      for (const p of [first!, second!, third!]) await renderCell(p);
+      for (const p of [first!, second!, third!]) {
+        const [cell] = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.id, p.cellId));
+        assert.equal(cell!.state, "rendered", `cell ${p.cellId} renders after the resume`);
+      }
+      assert.equal(submissions.length, 3);
+    } finally {
+      __setPauseReaderForTest(null);
+      __resetPauseCacheForTest();
+    }
   });
 
   it("never repeats a paid call whose outcome a restart left unknown (a panel left mid-planner-call before the switch, and a submission)", async () => {

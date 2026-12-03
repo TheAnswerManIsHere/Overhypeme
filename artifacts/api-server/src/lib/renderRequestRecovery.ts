@@ -302,7 +302,8 @@ export async function recoverLostReceipt(row: ImageGenerationRequest): Promise<s
  */
 export async function drawOrCollect(req: DrawRequest): Promise<DrawOutcome> {
   const prior = await latestRequest(req.attemptId, req.endpointId);
-  if (prior && prior.vendorStatus !== "FAILED" && prior.vendorStatus !== "LOST") {
+  // FAILED, LOST and REFUSED (never sent: the AI pause) leave nothing to collect.
+  if (prior && prior.vendorStatus !== "FAILED" && prior.vendorStatus !== "LOST" && prior.vendorStatus !== "REFUSED") {
     let vendorRequestId = prior.vendorRequestId;
     if (!vendorRequestId) vendorRequestId = await recoverLostReceipt(prior);
     if (vendorRequestId) {

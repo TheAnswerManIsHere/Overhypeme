@@ -44,6 +44,7 @@ import { hasNoLikelySubjectReference, tokenizePlainTextToTemplate } from "../fac
 import { getVisualConceptsSystem, getVisualConceptsEngineId, DEFAULT_VISUAL_CONCEPTS_ENGINE_ID } from "../visualConceptsConfig";
 import { engineById } from "../engineInterpreter";
 import { logger } from "../logger";
+import { isAiPaused } from "../costLedger/pause";
 
 
 
@@ -302,6 +303,9 @@ export async function convertStandInName(wire: CandidateConceptsWire, tokenize: 
         logger.warn({ problem, text: textIn, attempt, of: CONVERSION_ATTEMPTS }, "[visualConcepts.generator] the stand-in name could not be converted");
       } catch (err) {
         rethrowIfOwnershipLost(err); // Issue #1010
+        // Paused (launch Phase 11, increment 4): the generation waits for the
+        // resume, rather than storing a gag with an unconverted line.
+        if (isAiPaused(err)) throw err;
         logger.warn({ err, text: textIn, attempt, of: CONVERSION_ATTEMPTS }, "[visualConcepts.generator] the tokenizer failed on a gag line");
       }
     }

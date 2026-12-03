@@ -43,6 +43,7 @@ import {
   saveReviewedDescription,
 } from "../lib/gags/descriptions.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
+import { AiPausedError } from "../lib/costLedger/pause.js";
 import { withCast } from "./helpers/gagCast.js";
 import { giveExampleSet, insertExampleRender } from "./helpers/gagExampleSets.js";
 import { approveGagRender } from "../lib/gags/gagStore.js";
@@ -330,6 +331,27 @@ describe("a gag's description", () => {
     assert.equal(failed!.attempts, 1);
     const [g2Row] = await db.select().from(factGagsTable).where(eq(factGagsTable.id, g2));
     assert.equal((await descriptionsForEditor([g2Row!])).get(g2)!.published!.drafting, "failed", "the gag's field shows the failure");
+  });
+
+  // Launch Phase 11, increment 4 (PR #1486 round 1): a pause never uses up
+  // a gag's drafting attempts, so a long pause does not leave it undrafted.
+  it("a draft the AI pause refused gives its claim back and stops the sweep; the run after the resume drafts it", async () => {
+    const paused = async () => { throw new AiPausedError("stop"); };
+    const { gagId } = await liveFact(`{NAME} pockets the grenade ${randomUUID()}.`);
+    const first = await runDescriptionSweep({ batch: 1000, gagIds: [gagId], drafter: paused });
+    assert.equal(first.paused, true);
+    assert.equal(first.failed, 0, "a pause is not a failure");
+    assert.deepEqual(await db.select().from(factGagDescriptionsTable).where(eq(factGagDescriptionsTable.gagId, gagId)), [], "the new claim is given back");
+
+    // A version that already failed once keeps its count through any number of paused runs.
+    await runDescriptionSweep({ batch: 1000, gagIds: [gagId], drafter: async () => { throw new Error("model down"); } });
+    await db.update(factGagDescriptionsTable).set({ updatedAt: new Date(0) }).where(eq(factGagDescriptionsTable.gagId, gagId));
+    for (let i = 0; i < 4; i++) await runDescriptionSweep({ batch: 1000, gagIds: [gagId], drafter: paused });
+    const [kept] = await db.select().from(factGagDescriptionsTable).where(eq(factGagDescriptionsTable.gagId, gagId));
+    assert.equal(kept!.attempts, 1, "four paused runs used no attempt");
+
+    const after = await runDescriptionSweep({ batch: 1000, gagIds: [gagId], drafter: async () => "{NAME} pockets it." });
+    assert.equal(after.drafted, 1);
   });
 
   // Codex 4713938187, PR #1334: a version with no row is waiting to be

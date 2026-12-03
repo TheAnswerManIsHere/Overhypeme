@@ -185,6 +185,18 @@ export async function writeSubmission(sub: Submission, ctx: CostContext): Promis
 }
 
 /**
+ * Mark an image request refused before it was sent (the AI pause, launch
+ * Phase 11 increment 4): the receipt repair records nothing for it, and
+ * lost-receipt recovery never searches fal's history for a call never made.
+ * Only a row with no receipt: one fal accepted keeps its own status.
+ */
+export async function markRequestRefused(generationRequestId: number): Promise<void> {
+  await db.update(imageGenerationRequestsTable)
+    .set({ vendorStatus: "REFUSED", vendorStatusAt: new Date() })
+    .where(and(eq(imageGenerationRequestsTable.id, generationRequestId), isNull(imageGenerationRequestsTable.vendorRequestId)));
+}
+
+/**
  * Record one submission, detached: returns at once, never throws. The context
  * is captured now, before the caller's async context moves on.
  */

@@ -183,6 +183,20 @@ describe("the receipt repair and the live write share one decision", () => {
     assert.equal((await rowsForRequest(id)).length, 1);
   });
 
+  it("a long pause's refused requests never fill the batch ahead of a request that is owed (launch Phase 11, increment 4)", async () => {
+    await recordingServerSince(new Date(Date.now() - 24 * 3_600_000));
+    // More refused requests than one batch holds (500), older than the one owed.
+    const refused = await db.insert(imageGenerationRequestsTable).values(Array.from({ length: 501 }, () => ({
+      producer: "product_render", endpointId: `tcl-refused-${randomUUID()}`, request: { prompt: "p" },
+      actorKind: "system", actorUserId: null, vendorStatus: "REFUSED", createdAt: new Date(Date.now() - 3 * 3_600_000),
+    } as typeof imageGenerationRequestsTable.$inferInsert))).returning({ id: imageGenerationRequestsTable.id });
+    created.requests.push(...refused.map((r) => r.id));
+    const owed = await makeRequest(null, {});
+    await repairRenderReceipts();
+    assert.deepEqual((await rowsForRequest(owed)).map((r) => r.outcome), ["uncertain"], "a request with no status is the uncertain case, and is repaired");
+    assert.equal((await rowsForRequest(refused[0]!.id)).length, 0, "a refused request sent nothing and is never counted");
+  });
+
   it("ignores requests from before the first recording server started", async () => {
     const id = await makeRequest(null, { vendorRequestId: `tcl-req-${randomUUID()}`, vendorStatus: "COMPLETED", createdAt: new Date("2001-01-10T00:00:00Z") });
     await recordingServerSince(new Date("2001-01-11T00:00:00Z"));

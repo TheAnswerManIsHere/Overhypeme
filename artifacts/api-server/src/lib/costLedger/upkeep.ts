@@ -17,7 +17,7 @@
  *   row when the live write never landed, through the same atomic decision as
  *   the live write, never for a day already final or before recording began.
  */
-import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   aiCostDaysTable,
@@ -211,12 +211,22 @@ export async function repairRenderReceipts(now = new Date()): Promise<{ confirme
     lt(imageGenerationRequestsTable.createdAt, new Date(now.getTime() - REPAIR_MIN_AGE_MS)),
     // A day past the detail's retention is final or about to be: never repaired.
     gte(imageGenerationRequestsTable.createdAt, new Date(now.getTime() - DETAIL_RETENTION_DAYS * DAY_MS)),
+    // Only a request the loop below would repair, chosen before the batch's
+    // limit: rows it skips (refused by the AI pause, increment 4) would
+    // otherwise fill every batch and starve the ones owed. A null status is
+    // the uncertain case the repair exists for, so it is kept explicitly.
+    or(
+      isNotNull(imageGenerationRequestsTable.vendorRequestId),
+      isNull(imageGenerationRequestsTable.vendorStatus),
+      inArray(imageGenerationRequestsTable.vendorStatus, ["FAILED", "LOST"]),
+    ),
   )).orderBy(imageGenerationRequestsTable.id).limit(REPAIR_BATCH);
   const finalDays = new Set((await db.select({ day: aiCostDaysTable.day }).from(aiCostDaysTable).where(isNotNull(aiCostDaysTable.finalizedAt))).map((d) => d.day));
   for (const row of rows) {
     if (finalDays.has(utcDay(row.createdAt))) continue;
     // Confirmed: fal gave its id. Failed: fal answered with an error, so it
     // did not take the request. Possible: no id, and no answer we can trust.
+    // Refused before it was sent (the AI pause, increment 4): none.
     const status = row.vendorStatus;
     const outcome = row.vendorRequestId ? "answered" : status === "FAILED" ? "failed" : status === "LOST" || status == null ? "uncertain" : null;
     if (!outcome) continue;

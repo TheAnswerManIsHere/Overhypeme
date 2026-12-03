@@ -28,6 +28,7 @@ import {
 import { callUtilityLLM } from "./utilityLLM";
 import { rethrowIfOwnershipLost } from "./jobFence";
 import { logger } from "./logger";
+import { isAiPaused } from "./costLedger/pause";
 import { CANONICAL_SUBJECT_NAMES, CANONICAL_SUBJECT_NAME_FORMS_LC, possessive } from "./renderCanonical";
 
 export const FACT_CHARACTERS_SYSTEM_PROMPT = [
@@ -170,6 +171,9 @@ export async function attachCharacters(
     return withExtractedCharacters(enrichment, await extract());
   } catch (err) {
     rethrowIfOwnershipLost(err); // Issue #1010
+    // Paused (launch Phase 11, increment 4): the whole enrichment waits for
+    // the resume, rather than storing a result without its characters.
+    if (isAiPaused(err)) throw err;
     logger.warn({ err }, "[factCharacters] character call failed; keeping prior list or leaving it missing");
     return withPriorCharactersOrMissing(enrichment, prior);
   }

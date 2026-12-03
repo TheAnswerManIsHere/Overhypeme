@@ -29,7 +29,7 @@ import sharp from "sharp";
 import type { Request, Response } from "express";
 
 import { db, usersTable } from "@workspace/db";
-import { asyncJobsTable, uploadImageMetadataTable } from "@workspace/db/schema";
+import { adminConfigTable, asyncJobsTable, uploadImageMetadataTable } from "@workspace/db/schema";
 import { SOURCE_IMAGE_ANALYZER_VERSION } from "@workspace/api-zod";
 
 import { __setTier3ForTest } from "../lib/sourceImageAnalysis/index.js";
@@ -41,7 +41,10 @@ import { PHOTO_SUBJECT_CHECK_QUEUE, readSubjectCheck, requestSubjectCheck, store
 import {
   PHOTO_CHECK_RECOVERY_PROTOCOL, backfillSubjectChecks, photoSubjectCheckHandler, registerPhotoSubjectCheckHandler, runPhotoSubjectCheck,
 } from "../lib/memberPictures/photoCheckJob.js";
-import { recoverStuckProcessing } from "../lib/asyncJobs.js";
+import { asyncJobsTick, recoverStuckProcessing } from "../lib/asyncJobs.js";
+import { __setClassifierUploadForTest } from "../lib/moderation/nsfwClassifier.js";
+import { bustConfigCache } from "../lib/adminConfig.js";
+import { __resetPauseCacheForTest, __setPauseReaderForTest, type AiPauseState } from "../lib/costLedger/pause.js";
 import { listUploadsPage } from "../lib/myContent.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -365,5 +368,101 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     assert.ok(!(await Promise.all([a, b].map((p) => readSubjectCheck(p, userId)))).some((c) => c.state !== "checked"));
     assert.equal(again.population, 0, "the second run finds nothing left");
     assert.equal(visionCalls, calls, "and calls nothing");
+  });
+
+  describe("the AI pause (launch Phase 11, increment 4)", () => {
+    const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null };
+    const STOPPED: AiPauseState = { ...RUNNING, paused: true, reason: "stop", since: "2099-01-01T00:00:00Z" };
+    let uploads = 0;
+    const pause = (state: AiPauseState) => { __resetPauseCacheForTest(); __setPauseReaderForTest(async () => ({ state })); };
+    beforeEach(() => {
+      uploads = 0;
+      __setReferenceFalUploadForTest(async () => { uploads += 1; return "https://example.test/member-reference.jpg"; });
+    });
+    afterEach(() => { __setPauseReaderForTest(null); __resetPauseCacheForTest(); });
+
+    /** Make only this job due, as a minute passing would: other tests' pending jobs stay out of the tick. */
+    async function onlyDue(jobId: number): Promise<void> {
+      await db.execute(sql`UPDATE async_jobs SET next_attempt_at = CASE WHEN id = ${jobId} THEN now() - interval '1 second' ELSE now() + interval '1 day' END
+        WHERE queue = ${PHOTO_SUBJECT_CHECK_QUEUE} AND status IN ('pending', 'recovering')`);
+    }
+    const tick = () => asyncJobsTick(db, new Date(), { queues: [PHOTO_SUBJECT_CHECK_QUEUE] });
+
+    it("a check queued while paused waits, uploads nothing, is held while the pause lasts, and checks the photo after the resume", async () => {
+      registerPhotoSubjectCheckHandler();
+      const userId = await member();
+      const objectPath = await seedPhoto(userId);
+      await queued(objectPath);
+      const [job] = await jobsFor(objectPath);
+      pause(STOPPED);
+
+      await onlyDue(job!.id);
+      await tick();
+      const [waiting] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
+      assert.equal(waiting!.status, "pending", "put back to wait, not done");
+      assert.equal(waiting!.lastError, "waiting: paid AI work is paused");
+      assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "pending" }, "the photo still waits for this check");
+
+      // Still paused a minute later: the queue holds the job without running it.
+      await onlyDue(job!.id);
+      await tick();
+      assert.equal(uploads, 0, "the member's photo is not copied to the engine while paused");
+      assert.equal(visionCalls, 0);
+      const [held] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
+      assert.equal(held!.attempts, 0, "the pause uses no attempt");
+      assert.ok(held!.nextAttemptAt!.getTime() > Date.now(), "its wait is pushed on");
+
+      pause(RUNNING);
+      await onlyDue(job!.id);
+      await tick();
+      assert.equal(visionCalls, 1, "one check, after the resume");
+      assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "checked", subject: "person" });
+    });
+
+    // PR #1486 round 2: a step the pause does not itself refuse — the copy to
+    // the classifier's storage — failing while paused must not reach fail-open.
+    it("an upload whose copy to the classifier fails while paused is refused, even with fail-open on; running, fail-open still applies", async () => {
+      const savedKey = process.env["FAL_KEY"];
+      process.env["FAL_KEY"] = "test-dummy-key";
+      __setClassifierUploadForTest(async () => { throw new Error("fal storage unreachable"); });
+      const failOpen = (value: string) => db.insert(adminConfigTable)
+        .values({ key: "nsfw_classifier_fail_open", value, dataType: "string", label: "NSFW classifier fail-open" })
+        .onConflictDoUpdate({ target: adminConfigTable.key, set: { value } });
+      await failOpen("true");
+      bustConfigCache();
+      try {
+        const userId = await member();
+        pause(STOPPED);
+        const paused = context(userId);
+        const refused = await processAndStoreUserUpload(paused.req, paused.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
+        assert.ok(!refused, "nothing is stored");
+        assert.equal(paused.status(), 503, "refused as paused, not let through by fail-open");
+
+        pause(RUNNING);
+        const running = context(userId);
+        const passed = await processAndStoreUserUpload(running.req, running.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
+        assert.ok(passed, `not paused: the configured fail-open behaviour is unchanged (status ${running.status()})`);
+      } finally {
+        __setClassifierUploadForTest(null);
+        await failOpen("false");
+        bustConfigCache();
+        if (savedKey === undefined) delete process.env["FAL_KEY"]; else process.env["FAL_KEY"] = savedKey;
+      }
+    });
+
+    it("the backfill stops at the pause: the photo it reached reads as failed for the next run, and nothing is called", async () => {
+      const userId = await member();
+      const objectPath = await seedPhoto(userId);
+      await queued(objectPath);
+      await db.update(t).set({ subjectCheckState: "failed" }).where(eq(t.objectPath, objectPath));
+      pause(STOPPED);
+      await assert.rejects(backfillSubjectChecks({ apply: true, allowanceUsd: 10, userIds: [userId] }), /paused/);
+      assert.equal(visionCalls, 0);
+      assert.equal(uploads, 0);
+      assert.deepEqual(await readSubjectCheck(objectPath, userId), { state: "failed" });
+      pause(RUNNING);
+      const after = await backfillSubjectChecks({ apply: true, allowanceUsd: 10, userIds: [userId] });
+      assert.equal(after.person, 1, "the run after the resume checks it");
+    });
   });
 });

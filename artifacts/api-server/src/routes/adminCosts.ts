@@ -9,6 +9,10 @@
  *   POST   /admin/costs/entries/:id/end              — end a recurring cost or allocation
  *   DELETE /admin/costs/entries/:id                  — remove a cost entered by mistake
  *   PUT    /admin/costs/shares                       — set a vendor's share from a month on
+ *   GET    /admin/costs/pause                        — the AI pause: state, level, today's unpaid spending (increment 4)
+ *   POST   /admin/costs/pause/stop                   — the stop: pause every new paid AI call
+ *   POST   /admin/costs/pause/resume                 — resume; a tripwire pause re-arms one level higher
+ *   PUT    /admin/costs/pause/level                  — set the tripwire's level (USD of unpaid spending a day)
  *
  * Launch Phase 11, increment 2 (plan docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md;
  * Issue #1448; increment 3, Issue #1460). Admin session only. Every write is
@@ -22,6 +26,8 @@ import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { logger } from "../lib/logger";
 import { runCostLedgerReads } from "../lib/costLedger/reads";
 import { recomputeOpenDays } from "../lib/costLedger/upkeep";
+import { z } from "zod";
+import { MAX_UNPAID_LEVEL_USD, MIN_UNPAID_LEVEL_USD, readPauseStatus, resumeAi, setUnpaidLevel, stopAi } from "../lib/costLedger/pause";
 import {
   CostEntryError,
   addEntry,
@@ -117,5 +123,38 @@ router.delete("/admin/costs/entries/:id", requireAdmin, (req: Request, res: Resp
 
 router.put("/admin/costs/shares", requireAdmin, (req: Request, res: Response) =>
   write(res, "setting a share", () => setShare(parseOrRefuse(shareSchema, req.body), actor(req))));
+
+// ── The AI pause (launch Phase 11, increment 4) ──
+
+router.get("/admin/costs/pause", requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    res.json(await readPauseStatus());
+  } catch (err) {
+    logger.error({ err }, "[costs] the pause could not be read");
+    res.status(500).json({ error: "Whether AI is paused could not be read. Try again in a moment." });
+  }
+});
+
+router.post("/admin/costs/pause/stop", requireAdmin, (req: Request, res: Response) =>
+  write(res, "stopping paid AI work", async () => {
+    await stopAi(actor(req));
+    return readPauseStatus();
+  }));
+
+router.post("/admin/costs/pause/resume", requireAdmin, (req: Request, res: Response) =>
+  write(res, "resuming paid AI work", async () => {
+    await resumeAi(actor(req));
+    return readPauseStatus();
+  }));
+
+const levelSchema = z.object({ levelUsd: z.number().finite().min(MIN_UNPAID_LEVEL_USD).max(MAX_UNPAID_LEVEL_USD) }).strict();
+
+router.put("/admin/costs/pause/level", requireAdmin, (req: Request, res: Response) =>
+  write(res, "setting the unpaid spending level", async () => {
+    const parsed = levelSchema.safeParse(req.body);
+    if (!parsed.success) throw new CostEntryError(`The level must be a dollar amount from $${MIN_UNPAID_LEVEL_USD} to $${MAX_UNPAID_LEVEL_USD.toLocaleString("en-US")}.`);
+    await setUnpaidLevel(parsed.data.levelUsd, actor(req));
+    return readPauseStatus();
+  }));
 
 export default router;

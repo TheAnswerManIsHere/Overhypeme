@@ -71,7 +71,7 @@ signing up.
 - Phase 10 keeps: test-versus-live proof (`livemode`), the reconciliation
   runbook, upgrade messaging. Phase 7 takes the credit pack and membership
   credits out of Phase 10 (Q3: 1).
-- Phase 11: the service-wide spend ceiling and the emergency stop.
+- Phase 11: the cost record, the tripwire on unpaid spending and the stop (reframed from a ceiling, 2026-11-30).
 - Final prices and credit counts (placeholders: pack $4.99 for 30 credits;
   membership $4.99 a month with 40, or $34.99 a year with 400).
 
@@ -342,8 +342,8 @@ accepted types, `Step2Image.tsx` and `behaviorMatrix.ts` states,
   keep spending. Someone holding credits is therefore never stopped by it in
   ordinary use; an account whose pictures cost several times what they
   should is. A picture it blocks ends as "temporarily unavailable — your
-  credit was returned", never as "out of credits". The service-wide ceiling
-  stays Phase 11's.
+  credit was returned", never as "out of credits". The service-wide guard
+  stays Phase 11's (built as a tripwire on unpaid spending, not a ceiling).
 - **A finished picture is delivered as the member's own, or not at all.**
   The attempt's success, the `user_ai_images` row and the credit's final
   state commit together; a failure to record the member's copy fails the
@@ -666,9 +666,13 @@ depend on nothing after increment 2 and may be reordered if one is blocked.
   returns the credit. Operations shows credits returned per day so a rising
   number is seen.
 - **Free pictures farmed with throwaway accounts.** Each costs about six
-  cents. Verification and Turnstile at sign-up are the brakes today; the
-  service-wide ceiling is Phase 11, which gates Seed, so no stranger can
-  reach this before it exists. Accepted until then.
+  cents. Verification and Turnstile at sign-up are the brakes. Phase 11,
+  which gates Seed, built no ceiling (David, 2026-11-30: a ledger, not a
+  ceiling) but a tripwire on unpaid spending: a free credit's picture is
+  unpaid, so farming past the day's level pauses new paid AI work and rings
+  David's phone within about a minute and a half (plan
+  `docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md`; `decisions.md` 2026-12-02,
+  the AI pause).
 - **Real engine bills differ from the placeholder prices.** Prices and
   counts live in Stripe metadata, so changing them is not a code change.
 - **The render worker's member path has not run since Phase 4.** Increment

@@ -204,6 +204,14 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "ai_tripwire",
+    label: "AI tripwire (pauses paid AI work when a day's unpaid AI spending passes its level)",
+    site: "index.ts",
+    cadenceMs: () => MINUTE,
+    firstRunMs: MINUTE,
+    graceMs: 15 * MINUTE,
+  },
+  {
     id: "cost_recording_observation",
     label: "AI cost record coverage evidence",
     site: "index.ts",

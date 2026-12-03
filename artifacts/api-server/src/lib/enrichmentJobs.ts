@@ -37,6 +37,7 @@ import {
   type HandlerResult,
 } from "./asyncJobs";
 import { logger } from "./logger";
+import { isAiPaused } from "./costLedger/pause";
 
 // ─── Payload shapes ─────────────────────────────────────────────────────────
 
@@ -147,6 +148,10 @@ export async function runEnrichmentForFact(
       priorCharacters: factRow.enrichmentAiDerived as FactEnrichment | null,
     });
   } catch (err) {
+    // Paid AI work is paused (launch Phase 11, increment 4): nothing was
+    // classified. No failed status and no history row; the queue puts the job
+    // back to wait and it classifies after the resume.
+    if (isAiPaused(err)) throw err;
     const msg = err instanceof Error ? err.message : String(err);
     await fencedTransaction(db, async (tx) => {
       await tx.update(factsTable).set({ enrichmentStatus: "failed" }).where(eq(factsTable.id, factId));

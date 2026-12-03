@@ -1,0 +1,246 @@
+/**
+ * @purpose The Costs page's AI pause: whether new paid AI work is running or paused and why, the stop, the resume, and the tripwire's level on unpaid spending
+ * @subsystem cost-ledger
+ *
+ * Launch Phase 11, increment 4 (plan docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md,
+ * *The pause (stop and tripwire) is one state with a reason*; *Admin/User UX
+ * Impact*: "paused (reason, since when, the resume button)"). The tripwire
+ * counts only spending nobody paid for (free credits, free accounts,
+ * visitors, the system's own jobs and admin work); spending on purchased
+ * credits never counts. Its own load, so a failure here never hides the
+ * figures, and the figures' failure never hides the pause.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { AlertTriangle, Loader2, PauseCircle, PlayCircle } from "lucide-react";
+import { usd } from "./costsFormat";
+
+export interface PauseStatus {
+  state: {
+    paused: boolean;
+    reason: "stop" | "tripwire" | null;
+    since: string | null;
+    rearmDay: string | null;
+    rearmUsd: number | null;
+  };
+  levelUsd: number;
+  day: string;
+  unpaidTodayUsd: number;
+  thresholdTodayUsd: number;
+  enforcement: { enforcing: "paused" | "running" | "unconfirmed"; confirmedAt: string | null };
+}
+
+function isPauseStatus(v: unknown): v is PauseStatus {
+  const s = v as Partial<PauseStatus> | null;
+  return !!s && typeof s === "object" && !!s.state && typeof s.state.paused === "boolean" && typeof s.levelUsd === "number";
+}
+
+/** One call to the pause's routes: the validated state, or the server's words as the error. */
+async function pauseRequest(path: string, init?: RequestInit): Promise<PauseStatus> {
+  const res = await fetch(path, { credentials: "include", ...init });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  if (!isPauseStatus(body)) throw new Error("the answer was not the pause's state");
+  return body;
+}
+
+/** How often the panel re-reads the pause while open: a tripwire or another admin can change it meanwhile. */
+export const PAUSE_POLL_MS = 30_000;
+
+function when(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleString() : "an unknown time";
+}
+
+/** The sentence that says why AI is paused. */
+export function pauseSentence(s: PauseStatus): string {
+  const since = `since ${when(s.state.since)}`;
+  if (s.state.reason === "tripwire") {
+    return `New paid AI work is paused by the tripwire, ${since}: today's unpaid AI spending reached ${usd(s.unpaidTodayUsd)}, past ${usd(s.thresholdTodayUsd)}.`;
+  }
+  return `New paid AI work is stopped, ${since}. Nothing on the site can make a picture, check an upload or write with AI until it is resumed.`;
+}
+
+export function AiPausePanel({ onChanged }: { onChanged?: () => void }) {
+  const [status, setStatus] = useState<PauseStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"stop" | "resume" | "level" | null>(null);
+  const [confirmStop, setConfirmStop] = useState(false);
+  const [level, setLevel] = useState("");
+  const [saved, setSaved] = useState<string | null>(null);
+
+  // The level last shown from the server: the field differing from it is an
+  // edit in progress, which a background refresh leaves alone.
+  const shownLevel = useRef<string | null>(null);
+  const busyRef = useRef(false);
+
+  const show = useCallback((body: PauseStatus, keepEdit = false) => {
+    setStatus(body);
+    const next = String(body.levelUsd);
+    setLevel((current) => (keepEdit && shownLevel.current !== null && current !== shownLevel.current ? current : next));
+    shownLevel.current = next;
+    setError(null);
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      show(await pauseRequest("/api/admin/costs/pause"));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [show]);
+
+  // A background re-read: the state as it is now, an edit in progress kept,
+  // and a failed read keeping what is shown (its error is for the first load).
+  const refresh = useCallback(async () => {
+    if (busyRef.current) return;
+    try {
+      const body = await pauseRequest("/api/admin/costs/pause");
+      if (!busyRef.current) show(body, true);
+    } catch {
+      // Kept as shown; the next read tries again.
+    }
+  }, [show]);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void refresh(), PAUSE_POLL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load, refresh]);
+
+  const send = async (what: "stop" | "resume" | "level", path: string, init: RequestInit) => {
+    setBusy(what);
+    busyRef.current = true;
+    setSaved(null);
+    try {
+      const body = await pauseRequest(path, { headers: { "Content-Type": "application/json" }, ...init });
+      show(body);
+      setConfirmStop(false);
+      if (what === "level") setSaved(`The level is now ${usd(body.levelUsd)} of unpaid AI spending a day.`);
+      onChanged?.();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+      busyRef.current = false;
+    }
+  };
+
+  if (!status) {
+    return (
+      <section className="p-4 rounded-lg border flex flex-col gap-2" data-testid="costs-pause" aria-busy={!error}>
+        <h2 className="text-sm font-semibold">Paid AI work</h2>
+        {error
+          ? (
+            <div className="flex flex-col gap-2" role="alert">
+              <p className="text-xs text-destructive">Whether AI is paused could not be loaded ({error}).</p>
+              <Button variant="outline" size="sm" className="self-start" onClick={() => void load()}>Retry</Button>
+            </div>
+          )
+          : <div className="h-10 rounded bg-muted animate-pulse" />}
+      </section>
+    );
+  }
+
+  const { state } = status;
+  const nextLevel = state.reason === "tripwire" ? status.unpaidTodayUsd + status.levelUsd : null;
+  const levelNumber = Number(level);
+  const levelValid = level.trim() !== "" && Number.isFinite(levelNumber) && levelNumber >= 0.01 && levelNumber <= 100_000;
+
+  return (
+    <section
+      className={`p-4 rounded-lg border flex flex-col gap-3 ${state.paused ? "bg-destructive/10 border-destructive/40" : ""}`}
+      data-testid="costs-pause"
+    >
+      <h2 className="text-sm font-semibold flex items-center gap-2">
+        {state.paused ? <PauseCircle className="w-4 h-4 text-destructive" /> : <PlayCircle className="w-4 h-4 text-emerald-600" />}
+        Paid AI work: {state.paused ? (state.reason === "tripwire" ? "paused by the tripwire" : "stopped") : "running"}
+      </h2>
+
+      {state.paused
+        ? (
+          <div className="flex flex-col gap-2" role="alert" data-testid="costs-pause-paused">
+            <p className="text-sm">{pauseSentence(status)}</p>
+            <p className="text-xs text-muted-foreground">
+              Members see: “AI pictures are paused for a moment. Nothing was taken from your credits. Please try again later.” Uploads that need a safety check are refused; background jobs wait and carry on after the resume.
+            </p>
+            {nextLevel != null && (
+              <p className="text-xs text-muted-foreground">
+                Resuming re-arms the tripwire for today at {usd(nextLevel)}: today's unpaid spending so far plus one level. Tomorrow (UTC) starts from the level again.
+              </p>
+            )}
+            <Button size="sm" className="self-start" disabled={busy != null} onClick={() => void send("resume", "/api/admin/costs/pause/resume", { method: "POST" })}>
+              {busy === "resume" && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Resume paid AI work
+            </Button>
+          </div>
+        )
+        : (
+          <div className="flex flex-col gap-2" data-testid="costs-pause-running">
+            <p className="text-sm">
+              Unpaid AI spending today (UTC day {status.day}): <span className="font-mono">{usd(status.unpaidTodayUsd)}</span> of <span className="font-mono">{usd(status.thresholdTodayUsd)}</span>.
+              {" "}Past that, the tripwire pauses new paid AI work within about a minute and rings your phone.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Unpaid means no purchase paid for it: free credits, free accounts, visitors, the site's own jobs and admin work, yours included. Pictures drawn on credits bought in a pack or with a membership never count.
+              {status.thresholdTodayUsd !== status.levelUsd && ` Today's figure is higher than the level because AI was resumed today.`}
+            </p>
+            {confirmStop
+              ? (
+                <div className="flex flex-col gap-2 p-3 rounded border border-destructive/40" role="alertdialog" aria-label="Stop all paid AI work?">
+                  <p className="text-sm">Stop all paid AI work? This is for tearing the platform down: while stopped, no member can make a picture and uploads that need a safety check are refused.</p>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="danger" disabled={busy != null} onClick={() => void send("stop", "/api/admin/costs/pause/stop", { method: "POST" })}>
+                      {busy === "stop" && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                      Stop paid AI work
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={busy != null} onClick={() => setConfirmStop(false)}>Keep it running</Button>
+                  </div>
+                </div>
+              )
+              : (
+                <Button size="sm" variant="outline" className="self-start" onClick={() => setConfirmStop(true)}>
+                  Stop paid AI work…
+                </Button>
+              )}
+          </div>
+        )}
+
+      <form
+        className="flex flex-wrap items-end gap-2 text-xs"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (levelValid) void send("level", "/api/admin/costs/pause/level", { method: "PUT", body: JSON.stringify({ levelUsd: levelNumber }) });
+        }}
+      >
+        <label className="flex flex-col">
+          Tripwire level, US dollars of unpaid AI spending a day
+          <input
+            className="border rounded px-2 py-1 bg-background w-40 font-mono"
+            inputMode="decimal"
+            value={level}
+            onChange={(e) => setLevel(e.target.value)}
+            aria-invalid={!levelValid}
+          />
+        </label>
+        <Button size="sm" variant="outline" type="submit" disabled={busy != null || !levelValid || levelNumber === status.levelUsd}>
+          {busy === "level" && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+          Save level
+        </Button>
+        {!levelValid && <span className="text-destructive">From $0.01 to $100,000.</span>}
+      </form>
+      {saved && <p className="text-xs text-muted-foreground" role="status">{saved}</p>}
+
+      {status.enforcement.enforcing === "unconfirmed" && (
+        <p className="text-xs text-amber-700 flex items-center gap-1" role="alert">
+          <AlertTriangle className="w-4 h-4" /> The server that answered could not confirm the pause state, so it is refusing new paid AI work until it can.
+        </p>
+      )}
+      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+    </section>
+  );
+}

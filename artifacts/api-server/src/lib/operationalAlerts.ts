@@ -34,6 +34,7 @@ const SOURCES = {
   payment_webhook_failed: { title: "A Stripe webhook could not be processed", label: "Payment webhook", level: "error" },
   unrecorded_spend: { title: "Spend could not be recorded after a paid call", label: "Spend not recorded", level: "error" },
   cost_source_unread: { title: "A bill or revenue source has not been read for two days", label: "Bill not read", level: "error" },
+  ai_tripwire: { title: "Paid AI work paused: the day's unpaid AI spending passed its level", label: "AI paused (tripwire)", level: "error" },
   photo_check_failing: { title: "The photo check that decides every upload keeps failing", label: "Photo check failing", level: "error" },
   audit_boundary: { title: "The safety ledger's database protection is not in place", label: "Audit boundary", level: "error" },
 } as const satisfies Record<string, { title: string; label: string; level: "error" | "warning" }>;

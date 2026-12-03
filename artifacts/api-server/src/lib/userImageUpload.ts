@@ -15,6 +15,7 @@ import { isArachnidFailOpen, scanFaceSource } from "./moderation/arachnid";
 import { quarantineImage } from "./moderation/quarantine";
 import { checkUploadRateLimit } from "./moderation/uploadRateLimit";
 import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from "./moderation/nsfwClassifier";
+import { AI_PAUSED_CODE, AI_PAUSED_MEMBER_MESSAGE, currentPauseRefusal, isAiPaused } from "./costLedger/pause";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { finishAndStore, storedObjectPath } from "./provenance/records";
 import { checkConfirmationVersion, recordPhotoConfirmation, sendRefusal } from "./photoConfirmation";
@@ -370,6 +371,7 @@ async function runNsfwClassifier(
       res.status(422).json({ error: GENERIC_REJECT_MESSAGE });
       return { state: "rejected" };
     }
+    if (decision.outcome === "paused") return refuseWhilePaused(req, res);
     if (decision.outcome === "error") {
       const failOpen = await isNsfwClassifierFailOpen();
       if (failOpen) {
@@ -388,6 +390,10 @@ async function runNsfwClassifier(
     }
     return { state: "proceed", isNsfw: decision.isNsfwTag };
   } catch (err) {
+    // The pause is never "could not classify, fail open" (launch Phase 11, increment 4):
+    // a step the pause does not itself refuse (the copy to the classifier's
+    // storage) can fail while paused, so the pause is asked before failing open.
+    if (isAiPaused(err) || (await currentPauseRefusal()) != null) return refuseWhilePaused(req, res);
     const failOpen = await isNsfwClassifierFailOpen();
     if (failOpen) {
       req.log.warn({ err }, "[user-upload] NSFW classifier step failed — failing open by config");
@@ -397,6 +403,17 @@ async function runNsfwClassifier(
     res.status(503).json({ error: "Moderation service unavailable. Please try again." });
     return { state: "rejected" };
   }
+}
+
+/**
+ * Paid AI work is paused (the stop or the tripwire): the upload's safety check
+ * could not run, so the upload is refused, never let through unchecked,
+ * whatever `nsfw_classifier_fail_open` says.
+ */
+function refuseWhilePaused(req: Request, res: Response): { state: "rejected" } {
+  req.log.warn("[user-upload] paid AI work is paused — the upload's safety check cannot run, so the upload is refused");
+  res.status(503).json({ error: AI_PAUSED_MEMBER_MESSAGE, code: AI_PAUSED_CODE });
+  return { state: "rejected" };
 }
 
 async function persistUploadMetadata(

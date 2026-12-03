@@ -224,8 +224,9 @@ content formats; multi-role RBAC; new vendors beyond PostHog and Turnstile.
    launch watch (S7 — accepted limitation: no adverse outcome occurs against
    real money before the first real customer). `livemode` recorded; unused
    CI Stripe secrets removed.
-4. Spend controls demonstrated under concurrency, pricing failure, restart
-   and ledger-write failure; a launch capacity and an emergency stop.
+4. Paid AI calls are recorded and compared with the providers' bills, within
+   the limits accepted in Q4 and Q6 of the Phase 11 plan; the tripwire and
+   the stop exercised on the deployed site (reworded 2026-12-02, Q5: 1).
 5. `/security-review` on the launch scope with no open highs; `ADMIN_API_KEY`
    scoped (no password reset through it) or gone (gone since #455,
    `docs/ai-context/decisions.md#2026-11-21--admin_api_key-is-deleted-not-scoped-admin-actions-need-a-signed-in-admin`); `sharp` upgraded or
@@ -657,23 +658,35 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
 
 ### Phase 11 — Spend controls (launch gate — S4)
 
-- **Outcome:** the service cannot spend more than David decides, under any
-  failure, and he can stop it in one action.
-- **Scope:** inventory of every provider-call path (user generation,
-  moderation prep and renders, evaluation, backfills, pronoun suggestion,
-  tokenising); a reservation-aware gate (today's gate sums recorded spend
-  only); **no admin exemption on the service ceiling** (admins exempt from
-  per-account allowance only, if at all); durable accounting replacing the
-  in-memory governance maps; the async image worker brought under the
-  gate/ledger; a service-wide ceiling and an **emergency stop** (read-only
-  mode for spend); alerts at thresholds; the per-account allowance meter as
-  a benefit (Phase 10 shows it).
+- **Outcome:** David sees everything the platform costs to run and to build,
+  checked against the bills and set beside revenue, so he can judge burn
+  rate and profitability; runaway spending nobody paid for pauses itself and
+  rings his phone, and he can stop all paid AI work in one action. Reframed
+  by David on 2026-11-30 and 2026-12-02 from a spending ceiling to a ledger:
+  "don't think of it as a ceiling, but rather a ledger that is recording all
+  our spending" (plan `docs/plans/PLAN_PHASE11_SPEND_CONTROLS.md`, Settled
+  Decisions).
+- **Scope (as built, four increments):** a cost record of every paid AI
+  call, made at the four seams every call passes, with kind of work,
+  initiator and funding; the providers' bills read and matched; every other
+  vendor inventoried and entered or read; the Costs page beside revenue;
+  **the pause**: a tripwire on a UTC day's AI spending that no purchase paid
+  for (level $25 a day to start, set on the Costs page), and the stop, the
+  same pause by hand; while paused no new paid AI call leaves the service,
+  calls already sent are still collected, a member's picture returns its
+  credit, a system job waits for the resume without using an attempt, and an
+  upload that needs a safety check is refused, never let through.
+- **Dropped from the earlier text** (David's reframing): the
+  reservation-aware ceiling, "no admin exemption on the service ceiling", the
+  per-account allowance meter, and the in-memory governance maps (deleted in
+  Phase 4).
 - **Depends on:** Phase 4 (fewer paths).
-- **David's batch:** the ceilings (daily/monthly service-wide, per tier);
-  what the emergency stop refuses.
-- **Exit evidence:** bounded exposure demonstrated under simultaneous
-  requests, retries, restart, unavailable pricing and failed accounting
-  (scripted); the stop exercised live.
+- **David's batch:** answered: Q1–Q6 of the plan, and the level of unpaid
+  spending ($25 a day, on Claude's recommendation; changeable on the page).
+- **Exit evidence:** the plan's Testing Plan in CI; on the deployed site, a
+  picture's cost on the Costs page and later filled from fal's bill, every
+  inventory row with an amount, and the tripwire and the stop each exercised
+  and resumed.
 - **Tier:** sensitive. **Lane:** Operations and money; **gate for Seed (18)**.
 
 ### Phase 12 — Email and the list
@@ -990,7 +1003,7 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 | 1 | Scope approved; every route/screen in it or removed | must | — | — | — | — |
 | 2 | Production built from code; backup + media restore rehearsed | must | — | re-verified | — | — |
 | 3 | Stripe lifecycle + adverse events proven (S7 split) | test-mode proof complete | friends' test-mode use | live config verified; genuine payments watched | per-region config | per column |
-| 4 | Spend controls demonstrated; emergency stop exercised | must | — | re-verified live | — | — |
+| 4 | AI calls recorded and checked against the bills; tripwire and stop exercised (Q5: 1) | must | — | re-verified live | — | — |
 | 5 | Security review, no open highs; Cloudflare settings audited (v11) | must | — | green on current head; Cloudflare re-audited | — | — |
 | 6 | UAT dispositions complete; real-data pass | dispositions | real-data pass done | — | — | — |
 | 7 | Compliance package live; safety path usable; DMCA agent registered | must | — | counsel signed | GDPR checklist signed | — |
@@ -1019,7 +1032,7 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 - **Phase 8:** the engine winner.
 - **Phase 9:** trust-gate N; report categories; takedown SLA.
 - **Phase 10:** price; allowance; messaging.
-- **Phase 11:** ceilings; what the stop refuses.
+- **Phase 11:** ~~ceilings~~ (reframed as a ledger, 2026-11-30); what the stop refuses (every new paid AI call, Q1: 1); the tripwire's level ($25 of unpaid spending a day).
 - **Phase 12:** cadence; welcome copy.
 - **Phase 13:** dashboard contents (from a mock-up).
 - **Phase 14:** NCMEC path; retention; counsel's returns (S9 settled: block only GDPR territories and OFAC countries).
@@ -1043,7 +1056,10 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 - **Engine churn.** Phase 8 may change the compiler; the split is kept.
 - **Legal residual.** Phase 14 reduces exposure; counsel owns the last word.
 - **Spend.** Phase 11 is a gate because a solo founder cannot absorb a
-  runaway bill; the evidence bar is deliberately high.
+  runaway bill. It is a ledger and a tripwire, not a ceiling (David,
+  2026-11-30): the tripwire takes about a minute and a half to act, calls
+  already running finish, and spending on purchased credits never trips it,
+  so a card thief's pack is guarded by Stripe's fraud screening, not by it.
 
 ## 8. Out of scope (post-launch)
 

@@ -3,6 +3,7 @@
  * @subsystem visual-pipeline
  */
 import { ENGINE_REFUSED_ERROR_CODE } from "../imagePromptAttempts";
+import { AI_PAUSED_ERROR_CODE, AI_PAUSED_MEMBER_MESSAGE } from "../costLedger/pause";
 
 /** The output check refused the finished picture: quarantined, never delivered, its credit returned. */
 export const OUTPUT_REFUSED_ERROR_CODE = "output_refused";
@@ -17,6 +18,8 @@ const WORDS: Readonly<Record<string, string>> = {
   [ENGINE_REFUSED_ERROR_CODE]: "The image engine would not draw this scene from this photo. Try another photo, look or gag.",
   [OUTPUT_REFUSED_ERROR_CODE]: "This picture didn't pass our content check, so it can't be used.",
   [SPEND_BACKSTOP_ERROR_CODE]: "Pictures are temporarily unavailable for this account.",
+  // Paid AI work is paused (the stop or the tripwire, launch Phase 11): the picture ended and its credit returned.
+  [AI_PAUSED_ERROR_CODE]: AI_PAUSED_MEMBER_MESSAGE,
   [STRANDED_ERROR_CODE]: "This picture took too long to draw, so it was stopped.",
   [LATE_AFTER_RETURN_ERROR_CODE]: "This picture took too long to draw, so it was stopped.",
   render_input_invalid: "This picture could not be drawn from what was saved for it.",

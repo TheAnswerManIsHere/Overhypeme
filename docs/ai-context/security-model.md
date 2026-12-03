@@ -378,6 +378,21 @@ never feeds.
   before and after, in the same transaction. On a vendor whose bill is read,
   an entry can only divide that bill. The admin's id on these rows is cleared
   when that account is deleted (ON DELETE SET NULL); no member is named.
+- **The pause (increment 4).** One stored state (`admin_config` `ai_pause`)
+  with a reason, the stop or the tripwire (`costLedger/pause.ts`). While it
+  is on, the seams refuse every new paid submission before anything is sent
+  (`AiPausedError`); a request already sent is still collected, and a render
+  request refused before dispatch is marked `REFUSED` so the receipt repair
+  never counts it. **Fail-closed both ways**: a stored value that cannot be
+  read is the stop, and a server that cannot confirm the state for five
+  minutes refuses. **A safety check is never skipped for a pause**: the NSFW
+  classifier answers `paused`, never fail-open, and the upload is refused
+  (503, `AI_PAUSED`); the output check withholds the picture. The tripwire
+  runs every minute, counts only `funding = 'unpaid'` spending, and rings
+  `ai_tripwire`. Stopping, resuming and setting the level are behind
+  `requireAdmin`, the level bounded ($0.01–$100,000), and each is written to
+  `cost_ledger_changes` with the admin. It is **not a spending limit**: it
+  acts within about a minute and a half and running calls finish.
 
 ## Generation spend enforcement
 

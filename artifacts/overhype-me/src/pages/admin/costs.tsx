@@ -17,6 +17,7 @@ import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { formatAmount } from "@/components/subscriptionHelpers";
 import { usd } from "./costsFormat";
 import { CATEGORY_LABELS, VendorLedger, type EntryView, type LedgerReport, type ShareView } from "./costsVendors";
+import { AiPausePanel } from "./costsPause";
 
 type Period = { from: string; to: string };
 
@@ -282,6 +283,9 @@ export default function AdminCosts() {
         {!noRecord && beforeRecording && (
           <p className="text-xs text-muted-foreground">Recording began on {data.firstRecordedDay}; days before it have no AI figure.</p>
         )}
+
+        {/* The AI pause: the stop, the tripwire, its level (increment 4) */}
+        <AiPausePanel />
 
         {/* Headline */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="costs-headline">

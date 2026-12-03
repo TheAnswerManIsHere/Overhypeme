@@ -83,6 +83,7 @@ import { loadSetRows, runItems, type RunScope } from "./sets";
 import { awaitResult, comparisonFal, comparisonSubmitRefusal } from "./transport";
 import { falContentRefusal, falSubmitErrorMessage } from "../falClient";
 import { withCostContext } from "../costLedger/context";
+import { assertAiNotPaused, isAiPaused } from "../costLedger/pause";
 
 export const COMPARISON_PREPARE_QUEUE = "comparison_prepare";
 /** The prompt text a panel's frozen compiled prompt sends to every engine, or null. */
@@ -558,12 +559,22 @@ async function storeCell(cell: ComparisonCell, url: string, vendorResult?: unkno
   }
 }
 
+/**
+ * Whether the cell's latest request was refused before anything was sent (the
+ * AI pause, launch Phase 11, increment 4): the seam marks it REFUSED, so the
+ * cell's marker records no possible submission and the cell may submit.
+ */
+async function refusedBeforeSending(cellId: number): Promise<boolean> {
+  return (await latestCellGenerationRequest(cellId))?.vendorStatus === "REFUSED";
+}
+
 export async function renderCell(p: RenderPayload): Promise<HandlerResult> {
   const [cell] = await db.select().from(comparisonCellsTable).where(eq(comparisonCellsTable.id, p.cellId));
   if (!cell || cell.state !== "enqueued") return { ok: true, result: "not in flight" };
-  if (cell.requestSettings != null && !cell.falRequestId) {
+  if (cell.requestSettings != null && !cell.falRequestId && !(await refusedBeforeSending(cell.id))) {
     // The marker is set and no request id was stored: a restart may have
     // landed after fal accepted the submission. Never submit a second time.
+    // (A submission the AI pause refused provably sent nothing: it is made again.)
     await failCell(cell.id, "interrupted during submission: fal may have accepted it, so it was not resubmitted");
     await finishRunIfDone(p.runId);
     return terminalFailure("comparison_dispatch_ambiguous", "submission outcome unknown");
@@ -631,6 +642,9 @@ async function renderCellInFlight(cell: ComparisonCell, p: RenderPayload): Promi
       await release(p.reservationId);
       return { ok: true, result: "refused before dispatch" };
     }
+    // Paused: refused before the marker and the request row, so a cell waiting
+    // for the resume leaves nothing that reads as a possible submission.
+    await assertAiNotPaused();
     // The submission's clock starts here, with the marker (David, 2026-11-10: render time matters).
     await fencedTransaction(db, (tx) => tx.update(comparisonCellsTable).set({ requestSettings, promptText, submittedAt: new Date(), completedAt: null, updatedAt: new Date() }).where(eq(comparisonCellsTable.id, cell.id)));
     // Image tracing: the exact input and the admin who started the run,
@@ -653,6 +667,13 @@ async function renderCellInFlight(cell: ComparisonCell, p: RenderPayload): Promi
       requestId = await withCostContext({ generationRequestId }, () => comparisonFal().submit(engine!.endpointId, input));
       await setVendorRequestId(generationRequestId, requestId);
     } catch (err) {
+      // Paid AI work is paused (launch Phase 11, increment 4): nothing was
+      // sent (the request row is marked REFUSED), so the marker is taken back
+      // and the cell is not failed; the job waits for the resume and submits.
+      if (isAiPaused(err)) {
+        await fencedTransaction(db, (tx) => tx.update(comparisonCellsTable).set({ requestSettings: null, submittedAt: null, updatedAt: new Date() }).where(eq(comparisonCellsTable.id, cell.id)));
+        throw err;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       await failCell(cell.id, `submit failed: ${msg}`);
       return terminalFailure("comparison_submit_failed", msg);
