@@ -25,6 +25,8 @@ describe("setupRedirectFor", () => {
       expect(setupRedirectFor(state, "/support?category=account")).toBeNull();
       // A legal report is open from every account state (Codex, PR #1517 round 2).
       expect(setupRedirectFor(state, "/report")).toBeNull();
+      // A counter-notice works from every account state (launch Phase 9, increment 3).
+      expect(setupRedirectFor(state, "/copyright/counter-notice")).toBeNull();
       expect(setupRedirectFor(state, "/report?link=%2Fm%2Fabc")).toBeNull();
     }
   });
