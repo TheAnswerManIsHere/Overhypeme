@@ -133,7 +133,7 @@ test.describe("Identity flow, Phase 1", () => {
 
     // A new tab is a fresh visit; on a fact page that asks (Phase 4, David
     // 2026-11-04), and the original tab is unchanged.
-    const link = page.getByRole("link", { name: /view full fact/i }).filter({ visible: true }).first();
+    const link = page.getByRole("link", { name: /see the fact/i }).filter({ visible: true }).first();
     const [popup] = await Promise.all([page.context().waitForEvent("page"), link.click({ modifiers: ["Control"] })]);
     await popup.setViewportSize(DESKTOP);
     await stubPublicFacts(popup, { facts: [factDetail({ id: 551, text: "{NAME} makes onions cry." })] });
@@ -355,7 +355,7 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await expectNoSheet(page);
   });
 
-  test("on a shared meme, a signed-out reaction goes straight to sign-in without asking (P3-1)", async ({ page }) => {
+  test("on a shared meme, a signed-out reaction goes straight to sign-up (Create account, Issue #1541) without asking (P3-1)", async ({ page }) => {
     await stubPublicFacts(page, {
       facts: [factDetail({ id: 591, text: "{NAME} out-stared the sun." })],
       memeDetails: [memeDetail({ id: 5911, factId: 591, permalinkSlug: "e2e-heart", factText: "Alex out-stared the sun." })],
@@ -364,7 +364,7 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await page.goto("/m/e2e-heart");
     await expect(page.locator('img[alt="Meme"]').filter({ visible: true })).toBeVisible();
     await page.getByRole("button", { name: /^Love/ }).filter({ visible: true }).first().click();
-    await page.waitForURL((u) => u.pathname === "/login");
+    await page.waitForURL((u) => u.pathname === "/signup");
     await expectNoSheet(page);
   });
 });

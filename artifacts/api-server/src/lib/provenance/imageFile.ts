@@ -38,7 +38,19 @@ export interface ProvenanceStamp {
   id: number;
   /** The engine's name, for an AI render only; never for a comparison picture. */
   engine?: string | null;
+  /**
+   * Also label the file AI-generated in the standard IPTC field
+   * (`Iptc4xmpExt:DigitalSourceType` = trainedAlgorithmicMedia), which other
+   * tools and platforms read (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, the
+   * metadata line). Set on an Overhype's marked copy, the file every member
+   * and public read serves.
+   */
+  aiGenerated?: boolean;
 }
+
+/** The IPTC digital source type for media created by a trained model. */
+export const IPTC_AI_GENERATED = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
+const IPTC_EXT_NS = "http://iptc.org/std/Iptc4xmpExt/2008-02-29/";
 
 const XMP_NS = "https://overhype.me/ns/provenance/1.0/";
 
@@ -46,13 +58,14 @@ function xmlEscape(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** The XMP packet: the id, and the engine name when given. Nothing else. */
+/** The XMP packet: the id, the engine name when given, and the AI-generated label when asked. Nothing else. */
 export function xmpPacket(stamp: ProvenanceStamp): string {
   const engine = stamp.engine ? ` ovh:Engine="${xmlEscape(stamp.engine)}"` : "";
+  const ai = stamp.aiGenerated ? ` xmlns:Iptc4xmpExt="${IPTC_EXT_NS}" Iptc4xmpExt:DigitalSourceType="${IPTC_AI_GENERATED}"` : "";
   return (
     `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>` +
     `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">` +
-    `<rdf:Description rdf:about="" xmlns:ovh="${XMP_NS}" ovh:ProvenanceId="${stamp.id}"${engine}/>` +
+    `<rdf:Description rdf:about="" xmlns:ovh="${XMP_NS}" ovh:ProvenanceId="${stamp.id}"${engine}${ai}/>` +
     `</rdf:RDF></x:xmpmeta><?xpacket end="r"?>`
   );
 }

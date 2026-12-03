@@ -198,7 +198,7 @@ test("analytics send route patterns and funnel events, never a name, a search or
   const email = `analytics-${randomUUID()}@test.local`;
   const password = `Pw-${randomUUID()}`;
   await page.goto("/login");
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByRole("tab", { name: "Create account" }).click();
   await page.getByPlaceholder("your@email.com").fill(email);
   await page.getByPlaceholder(/How facts will address you/).fill(NAME);
   await page.getByPlaceholder("First").fill(NAME);

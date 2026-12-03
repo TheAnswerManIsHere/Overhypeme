@@ -15,6 +15,7 @@ import {
 } from "../lib/sourceImageAnalysis/index.js";
 import { Tier3VisionError, photoCheckFailureKind } from "../lib/sourceImageAnalysis/tier3AiVisionFallback.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
+import { verdictOf, CHILD_PHOTO_REASON } from "../lib/photoSubjectCheck.js";
 
 /** An error shaped as the OpenAI client throws it. */
 function apiError(status: number, code: string | null, message: string): Error {
@@ -31,6 +32,7 @@ const FACE = {
   subjectDescription: "a man smiling at the camera",
   suggestedRenderMode: "human_identity_i2i" as const,
   warnings: [],
+  plainlyChild: false,
 };
 
 async function upload(): Promise<string> {
@@ -60,6 +62,31 @@ describe("analyzeSourceImage: the AI vision check decides", () => {
     assert.equal(row.sourceImageAnalysisVersion, SOURCE_IMAGE_ANALYZER_VERSION);
     await analyzeSourceImage({ uploadedObjectPath: objectPath, imageUrl: "https://example.test/a.jpg" });
     assert.equal(calls, 1, "a cached verdict is reused");
+  });
+
+  it("a stored verdict without the child reading is checked again at its next use; one with it is reused (friend-photo protections, intent 4)", async () => {
+    let calls = 0;
+    __setTier3ForTest(async () => { calls++; return FACE; });
+    const objectPath = await upload();
+    const { plainlyChild: _drop, ...older } = FACE;
+    await db.update(uploadImageMetadataTable).set({
+      sourceImageAnalysis: { ...older, classificationMethod: "ai_vision_fallback", analyzerVersion: SOURCE_IMAGE_ANALYZER_VERSION, detections: [] } as never,
+      sourceImageAnalysisVersion: SOURCE_IMAGE_ANALYZER_VERSION,
+    }).where(eq(uploadImageMetadataTable.objectPath, objectPath));
+    const again = await analyzeSourceImage({ uploadedObjectPath: objectPath, imageUrl: "https://example.test/c.jpg" });
+    assert.equal(calls, 1, "the stored verdict predates the reading, so the photo is checked again");
+    assert.equal(again.plainlyChild, false);
+    await analyzeSourceImage({ uploadedObjectPath: objectPath, imageUrl: "https://example.test/c.jpg" });
+    assert.equal(calls, 1, "now it carries the reading, it is reused");
+  });
+
+  it("a photo that plainly shows a child is unusable, with its own reason, never a person", () => {
+    const child = verdictOf({ classificationMethod: "ai_vision_fallback", suggestedRenderMode: "human_identity_i2i", warnings: [], plainlyChild: true });
+    assert.deepEqual(child, { state: "checked", subject: "unusable", reason: CHILD_PHOTO_REASON });
+    const adult = verdictOf({ classificationMethod: "ai_vision_fallback", suggestedRenderMode: "human_identity_i2i", warnings: [], plainlyChild: false });
+    assert.deepEqual(adult, { state: "checked", subject: "person" });
+    const older = verdictOf({ classificationMethod: "ai_vision_fallback", suggestedRenderMode: "human_identity_i2i", warnings: [] });
+    assert.deepEqual(older, { state: "checked", subject: "person" }, "a stored verdict without the reading still reads; its next use checks again");
   });
 
   it("a verdict cached by the old detector's version is not reused", async () => {

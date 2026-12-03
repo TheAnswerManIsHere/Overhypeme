@@ -64,7 +64,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    */
   memberSubject: jsonb("member_subject").$type<{ kind: "me" | "pet" | "someone"; name: string; pronouns: string | null }>(),
   /** The Someone Else attestation the member gave: which wording, and when. */
-  memberConsent: jsonb("member_consent").$type<{ wording: "person" | "pet"; at: string }>(),
+  memberConsent: jsonb("member_consent").$type<{ wording: "person" | "pet"; at: string; version?: string }>(),
   /** The friend's photo (`upload_image_metadata.object_path`, purpose 'friend') this attempt draws from. */
   memberFriendUpload: text("member_friend_upload"),
   /** The tracked engine copy of a stored photo drawn as Someone Else (migration 0181, plan PLAN_OVERHYPE_WHO_2.md). */

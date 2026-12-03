@@ -136,8 +136,11 @@ export async function analyzeSourceImage(
   // failed state so the photo can say why, Issue #1204) is no answer: the
   // check is asked again. The two go together; remove neither alone.
   const cached = meta?.sourceImageAnalysis as SourceImageAnalysis | null | undefined;
+  // A stored analysis without the child reading predates it and is checked
+  // again here, at the photo's next use (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+  // intent 4), so a stored photo is held to the same line as a new one.
   if (!opts.bypassCache && cached && meta?.sourceImageAnalysisVersion === SOURCE_IMAGE_ANALYZER_VERSION
-    && cached.classificationMethod !== "not_analyzed") {
+    && cached.classificationMethod !== "not_analyzed" && typeof cached.plainlyChild === "boolean") {
     return cached;
   }
 

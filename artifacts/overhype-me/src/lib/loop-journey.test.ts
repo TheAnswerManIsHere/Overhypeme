@@ -15,8 +15,8 @@ describe("makeYourOwnHref", () => {
     expect(makeYourOwnHref("meme", 7, true)).toBe("/facts/7/meme");
     expect(makeYourOwnHref("overhype", 7, true)).toBe("/facts/7/overhype");
   });
-  it("goes to sign-up with the destination, not the shared page, as the return-to when signed out", () => {
-    expect(makeYourOwnHref("meme", 7, false)).toBe(`/login?from=${encodeURIComponent("/facts/7/meme")}`);
-    expect(makeYourOwnHref("overhype", 7, false)).toBe(`/login?from=${encodeURIComponent("/facts/7/overhype")}`);
+  it("goes to sign-up, opened on Create account (Issue #1541), with the destination, not the shared page, as the return-to when signed out", () => {
+    expect(makeYourOwnHref("meme", 7, false)).toBe(`/signup?from=${encodeURIComponent("/facts/7/meme")}`);
+    expect(makeYourOwnHref("overhype", 7, false)).toBe(`/signup?from=${encodeURIComponent("/facts/7/overhype")}`);
   });
 });

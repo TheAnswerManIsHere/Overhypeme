@@ -5,7 +5,7 @@
  * @subsystem public-site
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -13,11 +13,12 @@ import MemePage from "./MemePage";
 
 let role = "registered";
 let user: { id: string } | null = { id: "viewer-1" };
+let factAvailable = true;
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({ user, role, can: (k: string) => k === "meme_private_visibility" && role === "legendary" }),
 }));
 vi.mock("@workspace/api-client-react", () => ({
-  useGetFact: (id: number) => ({ data: id ? { id, text: "{NAME} fought a bear and won." } : undefined }),
+  useGetFact: (id: number) => ({ data: id && factAvailable ? { id, text: "{NAME} fought a bear and won." } : undefined }),
   getGetFactQueryKey: (id: number) => ["fact", id],
 }));
 vi.mock("@/components/layout/Layout", () => ({
@@ -25,7 +26,10 @@ vi.mock("@/components/layout/Layout", () => ({
 }));
 vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => null }));
 vi.mock("@/components/share/MemeShareModal", () => ({ MemeShareModal: () => null }));
-const toastSpy = vi.fn();
+vi.mock("@/components/upgrade/UnifiedUpgradeModal", () => ({
+  UnifiedUpgradeModal: ({ open }: { open: boolean }) => (open ? <div data-testid="unified-upgrade-modal" /> : null),
+}));
+const { toastSpy } = vi.hoisted(() => ({ toastSpy: vi.fn() }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: toastSpy }) }));
 
 const meme = {
@@ -44,6 +48,8 @@ const meme = {
   createdByName: "Raena",
   isPublic: true,
 };
+
+afterEach(() => cleanup());
 
 function renderAt(path: string) {
   const location = memoryLocation({ path, record: true });
@@ -92,12 +98,12 @@ describe("MemePage — Make your own (#851; launch Phase 6, increment 3)", () =>
     const location = renderAt("/m/abc");
     const [button] = await screen.findAllByTestId("make-your-own");
     fireEvent.click(button);
-    expect(location.history.at(-1)).toBe(`/login?from=${encodeURIComponent("/facts/42/meme")}`);
+    expect(location.history.at(-1)).toBe(`/signup?from=${encodeURIComponent("/facts/42/meme")}`);
   });
 });
 
-// Image-surface audit R8 (#875): the meme page says when the meme was made, on
-// both layouts, and links to its fact.
+// Image-surface audit R8 (#875): the meme page says who made it and when, and
+// links to its fact; one layout serves phone and desktop (plan PLAN_ITEM_PAGES.md).
 describe("MemePage — when it was made, and its fact (#875 R8)", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -109,17 +115,10 @@ describe("MemePage — when it was made, and its fact (#875 R8)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the creation date on phone and desktop, and links to the fact", async () => {
+  it("says who made it and when, and links to the fact", async () => {
     renderAt("/m/abc");
-    const phone = await screen.findByTestId("meme-made-on");
-    const desktop = screen.getByTestId("meme-made-on-desktop");
-    for (const el of [phone, desktop]) {
-      expect(el.textContent).toMatch(/2026/);
-      expect(el.textContent).toMatch(/Raena/);
-    }
-    const links = screen.getAllByRole("link", { name: /view full fact/i });
-    expect(links.length).toBeGreaterThan(0);
-    for (const l of links) expect(l.getAttribute("href")).toBe("/facts/42");
+    expect((await screen.findByTestId("meme-byline")).textContent).toMatch(/Made by Raena · .*2026/);
+    expect(screen.getByRole("link", { name: /see the fact/i }).getAttribute("href")).toBe("/facts/42");
   });
 });
 
@@ -196,8 +195,7 @@ describe("MemePage — the owner's visibility and delete controls (#875)", () =>
   it("a Legendary owner can make a public meme private", async () => {
     role = "legendary";
     renderAt("/m/abc");
-    const [button] = await screen.findAllByTestId("own-make-private");
-    fireEvent.click(button!);
+    fireEvent.click(await screen.findByTestId("meme-visibility-private"));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     const patch = calls.find((c) => c.method === "PATCH")!;
     expect(patch.url).toBe("/api/memes/abc/visibility");
@@ -208,23 +206,25 @@ describe("MemePage — the owner's visibility and delete controls (#875)", () =>
     })));
   });
 
-  it("a free owner is shown that private memes are Legendary, with no private switch", async () => {
+  it("a free owner's Private is locked and opens the upgrade, sending nothing", async () => {
     role = "registered";
     renderAt("/m/abc");
-    expect((await screen.findAllByTestId("own-private-upsell")).length).toBeGreaterThan(0);
-    expect(screen.queryAllByTestId("own-make-private")).toHaveLength(0);
+    const priv = await screen.findByTestId("meme-visibility-private");
+    expect(priv.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(priv);
+    expect(screen.getByTestId("unified-upgrade-modal")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
   it("delete asks once, says where the meme goes, then deletes and opens Recently deleted", async () => {
     role = "registered";
     const location = renderAt("/m/abc");
-    const [first] = await screen.findAllByTestId("own-delete");
-    fireEvent.click(first!);
-    const message = (await screen.findAllByTestId("own-delete-message"))[0]!.textContent;
+    fireEvent.click(await screen.findByTestId("meme-delete"));
+    const message = (await screen.findByTestId("meme-delete-message")).textContent;
     expect(message).toMatch(/Recently deleted/);
     expect(message).toMatch(/up to a day/);
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    fireEvent.click(screen.getAllByTestId("own-delete-confirm")[0]!);
+    fireEvent.click(screen.getByTestId("meme-delete-confirm"));
     await waitFor(() => expect(location.history.at(-1)).toBe("/library?tab=deleted"));
     expect(calls.find((c) => c.method === "DELETE")!.url).toBe("/api/memes/abc");
   });
@@ -252,11 +252,118 @@ describe("MemePage — sharing someone else's meme (Phase 6)", () => {
     expect((await screen.findAllByTestId("meme-share")).length).toBeGreaterThan(0);
   });
 
-  it("gives the owner no second share button", async () => {
+  it("gives the owner one Share, as the primary button", async () => {
     user = { id: "creator-9" };
     serve(meme);
     renderAt("/m/abc");
     await screen.findAllByText(/fought a bear/i);
+    expect(screen.getAllByTestId("meme-share")).toHaveLength(1);
+    expect(screen.queryByTestId("make-your-own")).toBeNull();
+  });
+
+  it("offers a signed-in admin looking at someone else's private meme no Share and none of its maker's controls", async () => {
+    role = "admin";
+    serve({ ...meme, isPublic: false });
+    renderAt("/m/abc");
+    await screen.findByTestId("make-your-own");
+    expect(screen.queryByTestId("meme-share")).toBeNull();
+    expect(screen.queryByTestId("meme-owner")).toBeNull();
+  });
+});
+
+// One design for both item pages (plan docs/plans/PLAN_ITEM_PAGES.md).
+describe("MemePage — what the meme is, who is looking, and the next step", () => {
+  let calls: Array<{ url: string; method: string; body?: string }>;
+  function serve(body: object, patch: () => Response = () => new Response(JSON.stringify({ isPublic: true }), { status: 200 })) {
+    calls = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
+      if (init?.method === "PATCH") return patch();
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    user = { id: "viewer-1" };
+    role = "registered";
+    factAvailable = true;
+    toastSpy.mockClear();
+  });
+
+  it("removes the Saved line, the tier boxes, Browse more facts, the What's next headline and Back to Fact", async () => {
+    user = null;
+    role = "anonymous";
+    serve(meme);
+    renderAt("/m/abc");
+    await screen.findByTestId("make-your-own");
+    for (const id of ["saved-chip", "saved-chip-desktop", "dims-meta", "tier-ladder-signup", "tier-ladder-legendary", "browse-more-facts"]) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
+    expect(screen.queryByText(/what's next/i)).toBeNull();
+    expect(screen.queryByText(/back to fact/i)).toBeNull();
+    expect(screen.getByTestId("meme-sign-up").textContent).toMatch(/Free to sign up\. Your first Overhype is on us\./);
+  });
+
+  it("the maker of a meme on their own photo: Share, then Overhype it to this fact's Overhype page", async () => {
+    user = { id: "creator-9" };
+    serve({ ...meme, imageSource: { type: "upload" } });
+    renderAt("/m/abc");
+    const share = await screen.findByTestId("meme-share");
+    const overhype = screen.getByTestId("meme-overhype-it");
+    expect(share.compareDocumentPosition(overhype) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(overhype.getAttribute("href")).toBe("/facts/42/overhype");
+    for (const id of ["meme-download", "meme-visibility", "meme-delete", "meme-what-now"]) expect(screen.getByTestId(id)).toBeTruthy();
+  });
+
+  it("the maker of a meme built on an Overhype: Share and no next step", async () => {
+    user = { id: "creator-9" };
+    serve({ ...meme, imageSource: { type: "ai_picture", aiImageId: 5 } });
+    renderAt("/m/abc");
+    await screen.findByTestId("meme-share");
+    expect(screen.queryByTestId("meme-overhype-it")).toBeNull();
+    expect(screen.getByTestId("meme-what-now").textContent).not.toMatch(/overhype it/i);
+  });
+
+  it("offers no Overhype it while the meme's fact is unavailable, and still lets its maker manage it", async () => {
+    user = { id: "creator-9" };
+    factAvailable = false;
+    serve({ ...meme, imageSource: { type: "upload" } });
+    renderAt("/m/abc");
+    await screen.findByTestId("meme-share");
+    expect(screen.queryByTestId("meme-overhype-it")).toBeNull();
+    expect(screen.getByTestId("meme-delete")).toBeTruthy();
+  });
+
+  it.each([
+    ["signed in", { id: "viewer-1" }, "/facts/42/overhype"],
+    ["signed out", null, `/signup?from=${encodeURIComponent("/facts/42/overhype")}`],
+  ])("a visitor %s on a meme built on an Overhype: Make your own leads to the fact's Overhype page (Q4: 1)", async (_l, who, href) => {
+    user = who;
+    role = who ? "registered" : "anonymous";
+    serve({ ...meme, imageSource: { type: "ai_picture", aiImageId: 5 } });
+    renderAt("/m/abc");
+    expect((await screen.findByTestId("make-your-own")).getAttribute("href")).toBe(href);
+  });
+
+  it("its maker, while private: Make it public to share, which publishes", async () => {
+    user = { id: "creator-9" };
+    serve({ ...meme, isPublic: false });
+    renderAt("/m/abc");
+    fireEvent.click(await screen.findByTestId("meme-make-public"));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toBe(JSON.stringify({ isPublic: true })));
+    expect(screen.queryByTestId("meme-share")).toBeNull();
+  });
+
+  it.each([
+    ["a server refusal", () => new Response(JSON.stringify({ error: "The site is paused for maintenance." }), { status: 503 }), /paused for maintenance/],
+    ["a request that never completes", () => { throw new TypeError("Failed to fetch"); }, /didn't work/],
+  ] as const)("a failed Make it public (%s) says why, gives the button back and leaves it private", async (_l, fail, message) => {
+    user = { id: "creator-9" };
+    serve({ ...meme, isPublic: false }, fail);
+    renderAt("/m/abc");
+    fireEvent.click(await screen.findByTestId("meme-make-public"));
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(message), variant: "destructive" })));
+    await waitFor(() => expect((screen.getByTestId("meme-make-public") as HTMLButtonElement).disabled).toBe(false));
     expect(screen.queryByTestId("meme-share")).toBeNull();
   });
 });

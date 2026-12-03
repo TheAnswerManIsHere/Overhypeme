@@ -59,6 +59,7 @@ const GPT_IMAGE: Accepts = {
   quality: oneOf("auto", "low", "medium", "high", "xhigh", "max"),
   output_format: oneOf("jpeg", "png", "webp"),
   num_images: intIn(1, 10),
+  enable_safety_checker: bool,
 };
 const FLUX3: Accepts = {
   prompt: str,
