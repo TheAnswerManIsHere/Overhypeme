@@ -424,7 +424,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       permalinkSlug: "keep",
       textOptions: "shape:textOptions",
       imageSource: "shape:imageSource",
-      searchExcluded: "keep",
+      // 0203: the fixture predates Someone Else, so every meme takes the default (false).
+      searchExcluded: "drop",
       framingTransform: "shape:framingTransform",
       isPublic: "keep",
       isLowRes: "keep",
