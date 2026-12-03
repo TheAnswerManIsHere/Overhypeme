@@ -433,6 +433,10 @@ describe("SubscriptionPanel card text the UAT steps name", () => {
 
     expect(await screen.findByText("Free Plan")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Go Legendary" })).toBeTruthy();
+    // The nudge names the pricing page's Legendary list, credits first (#1483).
+    expect(screen.getByTestId("free-plan-legendary-gist").textContent).toBe(
+      "Go Legendary. Credits every month, no watermark, private memes.",
+    );
   });
 
   it("shows the renewal date on the card while the Stripe mirror is still empty", async () => {

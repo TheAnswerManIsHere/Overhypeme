@@ -1022,8 +1022,9 @@ same thing as being signed out or having skipped [onboarding](#onboarding).
 
 ### Legendary
 
-The paid tier, unlocking private memes, no CAPTCHAs, higher rate limits and
-no ads. (A photo avatar was a Legendary perk until 2026-11-23: a member's own
+The paid tier: credits every month, no Overhype.me watermark, private memes
+and no CAPTCHAs when you comment (David, Q2: 1 on #1447; the Fact of the Day
+email is free for everyone). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in
 launch Phase 4; Phase 7 brings AI pictures back on credits, which anyone can
 buy and membership adds monthly: [product strategy](./product-strategy.md#what-is-paid).)

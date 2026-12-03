@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { UnifiedUpgradeModal, upgradeNavigation } from "./UnifiedUpgradeModal";
+import { LEGENDARY_CREDITS_PERK, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 
 describe("UnifiedUpgradeModal", () => {
   let goSpy: ReturnType<typeof vi.spyOn>;
@@ -28,7 +29,14 @@ describe("UnifiedUpgradeModal", () => {
   it("sells only perks Legendary has: no AI-meme promise since PuLID's removal (launch Phase 4, removal 3)", () => {
     render(<UnifiedUpgradeModal open onClose={() => {}} context="detail-upsell" />);
     const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
-    expect(text).not.toMatch(/\bAI\b|stylize|face in the meme|generation budget/i);
+    expect(text).not.toMatch(/\bAI memes?\b|stylize|face in the meme|generation budget/i);
+  });
+
+  it("sells the pricing page's Legendary list and none of the retired claims (#1483)", () => {
+    render(<UnifiedUpgradeModal open onClose={() => {}} context="detail-upsell" />);
+    const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
+    for (const perk of [LEGENDARY_CREDITS_PERK, ...LEGENDARY_PERKS]) expect(text).toContain(perk);
+    expect(text).not.toMatch(/\bads\b|ad-free|higher (posting |rate )?limits|fact of the day/i);
   });
 
   it("respects the headline override", () => {
