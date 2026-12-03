@@ -137,8 +137,9 @@ function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, l
 
 /**
  * `hasBillingAccount` is the profile read's fact (plan PLAN_PROFILE_REDESIGN.md):
- * the one billing action is Manage billing when the account has a billing
- * account for the portal to open, and Go Legendary when it has none.
+ * Manage billing shows exactly when the account has a billing account for the
+ * portal to open. Go Legendary shows exactly when the account is not a member
+ * (PR287 step 22), so a member with no billing account sees neither (Q10: 1).
  */
 export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refetchTrigger?: unknown; hasBillingAccount: boolean }) {
   const [currentPath, setLocation] = useLocation();
@@ -666,8 +667,9 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
             </div>
           )}
 
-          {/* The billing action: the portal when there is a billing account to open it on, else Go Legendary. */}
-          {hasBillingAccount ? manageBilling : goLegendary}
+          {/* A member is never offered Go Legendary (PR287 step 22; Q10: 1), so with no
+              billing account for the portal to open there is no billing action here. */}
+          {hasBillingAccount && manageBilling}
 
           {/* Payment history — rendered last, matching original placement */}
           {history.length > 0 && (
