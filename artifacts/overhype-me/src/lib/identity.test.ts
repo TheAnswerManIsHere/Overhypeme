@@ -4,6 +4,8 @@ import {
   canShowPersonalizedContent,
   canStartBuilder,
   isIdentityComplete,
+  creationRouteFactPath,
+  isCreationRoute,
   isLandingExceptionPath,
   isSuppressedPath,
   mustWaitForIdentity,
@@ -216,5 +218,57 @@ describe("identityAuthStateFor (#866: a failed sign-in check never strands a fac
   it("follows the answer once the read resolves", () => {
     expect(identityAuthStateFor("resolved", true, NONE)).toBe("signedIn");
     expect(identityAuthStateFor("resolved", false, COMPLETE)).toBe("signedOut");
+  });
+});
+
+// #1557: the sheet can be closed; a closed tab browses with the fallback, but
+// creation still asks (Q16) and closing there cancels it (Q18).
+describe("isCreationRoute", () => {
+  it.each(["/facts/7/meme", "/facts/7/overhype", "/facts/7/picture", "/facts/7/meme?gag=2"])("treats %s as creation", (p) =>
+    expect(isCreationRoute(p)).toBe(true),
+  );
+  it.each(["/facts/7", "/facts/7/comments", "/facts/meme", "/m/abc", "/o/abc", "/submit", "/facts/7/meme/x"])("does not treat %s as creation", (p) =>
+    expect(isCreationRoute(p)).toBe(false),
+  );
+  it("names the fact page a creation route belongs to, and nothing for any other path", () => {
+    expect(creationRouteFactPath("/facts/7/meme?gag=2")).toBe("/facts/7");
+    expect(creationRouteFactPath("/facts/7/overhype")).toBe("/facts/7");
+    expect(creationRouteFactPath("/facts/7")).toBeNull();
+  });
+});
+
+describe("a dismissed tab (#1557)", () => {
+  it("is not asked again on ordinary pages, signed out or with an incomplete account", () => {
+    for (const c of [NONE, NAME_ONLY, PRONOUNS_ONLY]) expect(ask({ completeness: c, dismissed: true })).toBe(false);
+    expect(ask({ dismissed: true, location: "/facts/7", landingLocation: "/facts/7" })).toBe(false);
+    expect(ask({ dismissed: true, auth: "signedIn", accountEligible: true, accountDisplayName: null, accountPronouns: "she/her" })).toBe(false);
+  });
+
+  it("is not asked again while an ordinary in-page action waits, so the action runs with the fallback", () => {
+    expect(ask({ dismissed: true, actionPending: true })).toBe(false);
+    expect(mustWaitForIdentity({ auth: "signedOut", completeness: NONE, location: "/search", landingLocation: "/search", landingLapsed: false, dismissed: true })).toBe(false);
+  });
+
+  it("is still asked on a creation route, whether the visit landed there or navigated to it", () => {
+    expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(true);
+    expect(ask({ dismissed: true, location: "/facts/7/overhype", landingLocation: "/" , landingLapsed: true })).toBe(true);
+  });
+
+  it("changes nothing for a complete identity, a suppressed page or loading auth", () => {
+    expect(ask({ dismissed: true, completeness: COMPLETE, location: "/facts/7/meme" })).toBe(false);
+    expect(ask({ dismissed: true, location: "/report", landingLocation: "/report" })).toBe(false);
+    expect(ask({ dismissed: true, auth: "loading", location: "/facts/7/meme" })).toBe(false);
+  });
+
+  it("lets a fact page render, but never lets a builder start", () => {
+    const base = { auth: "signedOut" as const, completeness: NONE, location: "/facts/7", landingLocation: "/facts/7", landingLapsed: false, dismissed: true };
+    expect(canShowPersonalizedContent(base)).toBe(true);
+    expect(canShowPersonalizedContent({ ...base, location: "/facts/7/meme" })).toBe(false);
+    expect(canStartBuilder("signedOut", NONE)).toBe(false);
+  });
+
+  it("does not undo the shared-meme landing exception", () => {
+    expect(ask({ location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
+    expect(ask({ dismissed: true, location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
   });
 });

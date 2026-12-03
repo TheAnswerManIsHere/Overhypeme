@@ -138,7 +138,7 @@ Personalization is the front door (oracle). This plan makes it true that one mod
   - Until the auth state has resolved *successfully*, the decision is "not yet".
   - Today the auth context collapses a failed fetch into "signed out" (`use-auth.ts:165-171`). Increment 2 makes the context distinguish the two and offer a retry, while a failure still grants nothing (fail-closed entitlements unchanged).
   - Increment 1 treats "loading" as "not yet" and inherits today's collapse until increment 2.
-- **The prompt is the welcome sheet**, the single capture surface everywhere. It cannot be dismissed without saving, as it is built today. It is mounted where route policy, not page layout, decides coverage, so the existing not-found page is covered too (no new 404 page).
+- **The prompt is the welcome sheet**, the single capture surface everywhere. It cannot be dismissed without saving, as it is built today. *(Superseded 2026-12-03: the sheet can be closed, and a closed tab browses as David Franklin; `decisions.md`, Issue #1557.)* It is mounted where route policy, not page layout, decides coverage, so the existing not-found page is covered too (no new 404 page).
 - **Signed-out capture never leaves the browser.** Pronoun suggestions while signed out come from the local `inferPronounsFromName` helper, not from `/api/ai/suggest-pronouns`. This is checked by a network assertion.
 - **Pages where the sheet never opens:** `/login`, `/onboard`, `/forgot-password`, `/reset-password` and `/verify-email`, plus everything under `/admin`. Matching is by whole path segment, never by bare prefix (#705's defect).
 - **Landing exception.** The first page of a visit, if it is `/m/:slug`, `/video/:id` or `/facts/:id` itself, shows its content without asking. A builder sub-route such as `/facts/:id/meme` is already an action and asks at once. Whether this covers typed and bookmarked arrivals is Question 3.
@@ -531,7 +531,7 @@ A signed-in visitor on a landing page is asked only when the account is set up a
 ### Must not change (adds to the plan's list)
 
 - The landing exception itself: arrival never asks, and leaving within the app asks on the next page, as Phase 1 built.
-- The welcome sheet stays the one capture surface and cannot be dismissed without saving.
+- The welcome sheet stays the one capture surface and cannot be dismissed without saving. *(Superseded 2026-12-03 by Issue #1557: it can be closed; `decisions.md`.)*
 - Signed in, the account wins; an account not yet set up is never asked by the sheet (Phase 2).
 - One meme builder, reached by its route (David, 2026-11-03, #851).
 

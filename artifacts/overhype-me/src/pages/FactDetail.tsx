@@ -17,8 +17,7 @@ import { AlertCircle, Flame } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
-import { usePersonName } from "@/hooks/use-person-name";
-import { useAskBefore, useIdentityGate } from "@/hooks/use-identity-gate";
+import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
 
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
@@ -181,7 +180,8 @@ export default function FactDetail() {
   const myPublicMemes = myPublicMemesData?.memes ?? [];
   const myPrivateMemes = myPrivateMemesData?.memes ?? [];
 
-  const { name, pronouns } = usePersonName();
+  // What the fact renders with: the fallback in a tab that closed the sheet (#1557).
+  const { name, pronouns } = useRenderIdentity();
 
   // Meme builder open state is derived from URL (/facts/:id/meme)
   // so that mobile browsers reloading the tab re-open the builder automatically.
@@ -243,8 +243,8 @@ export default function FactDetail() {
           <AiPictureFlow
             factId={String(factId)}
             factText={fact.text}
-            memberName={builderSeed.name || user?.displayName || name || ""}
-            memberPronouns={builderSeed.pronouns || (user as { pronouns?: string } | undefined)?.pronouns || pronouns || "they/them"}
+            memberName={builderSeed.name || user?.displayName || ""}
+            memberPronouns={builderSeed.pronouns || (user as { pronouns?: string } | undefined)?.pronouns || "they/them"}
             signedIn={roleToIdentity(role) !== "unregistered"}
             verified={(user as { eligibility?: string } | undefined)?.eligibility !== "unverified"}
             initialGagId={pictureGag}

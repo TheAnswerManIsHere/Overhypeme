@@ -8,7 +8,9 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { usePersonName, DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
+import { DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
+import { useRenderIdentity } from "@/hooks/use-identity-gate";
+import { FALLBACK_NAME } from "@/lib/identity";
 import { useHeroFact } from "@/hooks/use-hero-fact";
 import { cn } from "@/components/ui/Button";
 
@@ -21,7 +23,7 @@ const COLD_TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
 
 // Sample name shown in the cold-visitor hero so visitors immediately see
 // the personalisation — the name renders in orange just like their own will.
-const DEMO_NAME = "David Franklin";
+const DEMO_NAME = FALLBACK_NAME;
 
 function HashtagRail({
   hashtags,
@@ -184,10 +186,11 @@ export default function Home() {
   const [filterMode, setFilterMode] = useState<FilterMode>("default");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [showHashtagRail, setShowHashtagRail] = useState(false);
-  const { name } = usePersonName();
+  const { name } = useRenderIdentity();
   const prefersReducedMotion = useReducedMotion();
 
-  // Cold visitor = no name yet. The hero shows a placeholder fact while the
+  // Cold visitor = no name yet, and the sheet not closed in this tab (a closed
+  // sheet renders as the fallback identity, #1557). The hero shows a placeholder fact while the
   // identity sheet asks; as soon as a name is set we flip to warm mode.
   const isCold = !name;
   const { fact: heroFact, isLoading: heroLoading, shuffle: shuffleHero } = useHeroFact();
