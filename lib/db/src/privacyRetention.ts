@@ -200,6 +200,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["support_requests", "support-mailbox"],
   },
   {
+    information: "Your confirmation that you know the person in a friend's photo, have their permission and that they're 18 or older (or have a pet's owner's permission)",
+    howLong: "3 years from the day you made that Overhype, even if your account, the picture or the fact is deleted first; it holds your account id, the picture, which confirmation and its wording, never the photo",
+    covers: ["someone_permission_events"],
+  },
+  {
     information: "Records of how each picture was made",
     howLong: "Kept indefinitely, including the account and email address that made it, so a picture can be traced if it is misused",
     covers: ["image_provenance", "image_generation_requests"],

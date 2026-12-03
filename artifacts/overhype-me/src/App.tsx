@@ -329,6 +329,7 @@ function Router() {
         <Route path={/^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/} component={CreatorPage} />
         <Route path="/pricing" component={Pricing} />
         <Route path="/login" component={Login} />
+        <Route path="/signup" component={Login} />
         <Route path="/sign-in/connect" component={SignInConnect} />
         <Route path="/forgot-password" component={ForgotPassword} />
         <Route path="/support" component={Support} />

@@ -108,10 +108,10 @@ describe("the fact card's actions", () => {
     expect(onCommentClick).toHaveBeenCalledTimes(1);
   });
 
-  it("a signed-out reaction goes straight to sign-in without asking (P3-1)", () => {
+  it("a signed-out reaction goes straight to sign-up (a device with no sign-in history, Issue #1541) without asking (P3-1)", () => {
     render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
     fireEvent.click(screen.getByTitle("Like"));
-    expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?from=/));
+    expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/signup(\?from=|$)/));
     expect(takePendingActionForTest()).toBeNull();
     expect(reactMutate).not.toHaveBeenCalled();
   });
@@ -128,10 +128,10 @@ describe("the fact card's actions", () => {
 });
 
 describe("a meme's reaction row", () => {
-  it("a signed-out reaction goes straight to sign-in without asking (P3-1)", () => {
+  it("a signed-out reaction goes straight to sign-up (a device with no sign-in history, Issue #1541) without asking (P3-1)", () => {
     render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReaction={null} />);
     fireEvent.click(screen.getByTitle("Fire"));
-    expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?from=/));
+    expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/signup(\?from=|$)/));
     expect(takePendingActionForTest()).toBeNull();
     expect(reactMutate).not.toHaveBeenCalled();
   });

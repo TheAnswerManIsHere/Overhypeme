@@ -34,8 +34,8 @@
   Signed in, it goes straight there (#851, David, 2026-11-03: *"it should
   simply take you to the existing builder as if you had clicked on the 'Make
   a meme' button … The only difference being that you don't have to select
-  the meme"*). Signed out, it goes to `/login?from=<that destination>`, so
-  the sign-up stores the destination (`users.signup_return_to`) and set-up
+  the meme"*). Signed out, it goes to `/signup?from=<that destination>`,
+  the sign-in page opened on Create account (Issue #1541), so the sign-up stores the destination (`users.signup_return_to`) and set-up
   ends there, not back on the shared page. The meme page's own remix
   builder (`components/meme-builder/MemeBuilder.tsx`, mounted by
   `pages/memePage/BuilderOverlay.tsx`) was deleted with #851; the "See it

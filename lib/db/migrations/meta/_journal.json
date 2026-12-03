@@ -1431,16 +1431,23 @@
       "breakpoints": true
     },
     {
+      "idx": 204,
+      "version": "7",
+      "when": 1793500000000,
+      "tag": "0204_someone_permission_events",
+      "breakpoints": true
+    },
+    {
       "idx": 205,
       "version": "7",
-      "when": 1793300200000,
+      "when": 1793500100000,
       "tag": "0205_copyright_notices",
       "breakpoints": true
     },
     {
       "idx": 206,
       "version": "7",
-      "when": 1793300300000,
+      "when": 1793500200000,
       "tag": "0206_drop_comments_flagged",
       "breakpoints": true
     }

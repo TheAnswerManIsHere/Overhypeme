@@ -18,3 +18,18 @@ export const PHOTO_CONFIRMATION = {
 
 /** The request header an upload carries its confirmation in: the wording version the member confirmed. */
 export const PHOTO_CONFIRMATION_HEADER = "x-photo-confirmation";
+
+/**
+ * The tick a member gives for one Someone Else Overhype, by what the photo
+ * shows (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, product intent 5; Q49: 1).
+ * **Changing either text means changing `version`**: the permission event
+ * stores only the version (`__tests__/someonePermission.test.ts` holds the
+ * digest of each version's texts and fails a text change that keeps it). The
+ * page shows the texts it reads from the server and sends back the version it
+ * showed; the server refuses any other version.
+ */
+export const SOMEONE_TICK = {
+  version: "2026-12-03",
+  person: "I know them personally, I have their permission, and they're 18 or older.",
+  pet: "I have permission from their owner to use this photo.",
+} as const;

@@ -1,4 +1,5 @@
 import { isInFlight, type MemberPictureState } from "@/components/ai-picture/pictureApi";
+import { formatShortDate } from "@/lib/formatDate";
 import { creatorKeys, fetchMyHandle } from "@/components/creators/creatorApi";
 import { creatorHref } from "@/components/creators/CreatorName";
 import { HiddenForReviewCard } from "@/components/library/HiddenForReviewCard";
@@ -597,7 +598,7 @@ export default function Library() {
                             stopPropagation
                           />
                           <span className="text-[11px] text-muted-foreground text-right" data-testid="library-meme-meta">
-                            {formatMadeOn(meme.createdAt)} ·{" "}
+                            {formatShortDate(meme.createdAt)} ·{" "}
                             <Link href={`/facts/${meme.factId}`} className="underline underline-offset-2 hover:text-foreground">Fact</Link>
                           </span>
                         </div>
@@ -669,11 +670,6 @@ function deletedItemSrc(item: DeletedItem): string {
     case "generated": return `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(item.storagePath)}`;
     case "meme": return `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/image`;
   }
-}
-
-/** A meme's creation date, short and in the reader's locale ("23 Nov 2026"). */
-function formatMadeOn(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Whole days until the purge, at least one while it is still listed. */
@@ -759,7 +755,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge 
                       </span>
                     </div>
                     <p className="text-[11px] text-muted-foreground" data-testid="deleted-item-purge-date">
-                      Removed for good on {new Date(item.purgeAfter).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                      Removed for good on {formatShortDate(item.purgeAfter)}
                     </p>
                     <PausedWhenReadOnly>
                     <Button size="sm" variant="outline" className="gap-2" disabled={restoring === id || purging === id} onClick={() => void restoreItem(item)}>

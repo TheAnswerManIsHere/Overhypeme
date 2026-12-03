@@ -2,6 +2,7 @@
  * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one, or one whose fact is not live, is not found. The one lookup the page, image, share-copy and preview routes share.
  * @subsystem studio
  */
+import { isSomeoneSubject } from "./imagePrompt/likenessRule";
 import { factPublic, rowRestricted } from "./reports/restrictions";
 import type { Request } from "express";
 import { and, eq, sql } from "drizzle-orm";
@@ -54,6 +55,8 @@ export interface OverhypeRecord {
    * Null when `factText` is the neutral text.
    */
   factReading: { template: string; name: string; pronouns: string } | null;
+  /** Drawn of someone else (the attempt's stored subject): kept out of search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  someone: boolean;
 }
 
 function shapeOf(renderControls: unknown): OverhypeShape {
@@ -105,6 +108,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
     storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, reactionCounts: row.reactionCounts, shape: shapeOf(row.renderControls), drawnAs,
     factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),
     factReading,
+    someone: isSomeoneSubject(row.memberSubject),
   };
 }
 

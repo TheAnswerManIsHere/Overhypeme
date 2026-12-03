@@ -29,7 +29,11 @@ export interface PictureOptions {
    * its switch and the request's country, never the page's. `message` is set
    * only when the reason is the country. Absent from an older server: not offered.
    */
-  someoneElse?: { available: boolean; reason: "off" | "location" | null; message: string | null };
+  someoneElse?: {
+    available: boolean; reason: "off" | "location" | null; message: string | null;
+    /** The tick's words and version (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5): shown as served, and the version sent back. */
+    tick?: { version: string; person: string; pet: string };
+  };
 }
 
 export interface LookStyle {
@@ -210,6 +214,8 @@ export interface OverhypeView {
   reactionTotal: number;
   viewerReaction: ViewerReaction;
   isOwner: boolean;
+  /** Drawn of someone else: the page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  noIndex?: boolean;
   aiImageId?: number;
   drawnAs?: { name: string; pronouns: string | null } | null;
   canMakePrivate?: boolean;
@@ -228,13 +234,26 @@ export async function fetchOverhype(slug: string): Promise<OverhypeView | "priva
 }
 
 /** The owner's visibility switch. */
-export function setOverhypeVisibility(slug: string, isPublic: boolean): Promise<{ isPublic: boolean }> {
-  return fetch(`/api/overhypes/${encodeURIComponent(slug)}/visibility`, {
-    method: "PATCH",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ isPublic }),
-  }).then((r) => readJson<{ isPublic: boolean }>(r, "We couldn't change who can see this Overhype."));
+export async function setOverhypeVisibility(slug: string, isPublic: boolean): Promise<{ isPublic: boolean }> {
+  const failed = "We couldn't change who can see this Overhype.";
+  let r: Response;
+  try {
+    r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/visibility`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPublic }),
+    });
+  } catch {
+    // The request never completed: nothing changed, and the member is told so.
+    throw new PictureRequestError(0, null, `${failed} Check your connection and try again.`);
+  }
+  // This route's refusals, and the read-only pause's, carry their reason for
+  // the member in `error`, where `readJson` expects a code: show it, never
+  // the generic line over a reason the server gave (plan PLAN_ITEM_PAGES.md, C3).
+  const body = (await r.json().catch(() => null)) as { isPublic: boolean; error?: string; message?: string } | null;
+  if (!r.ok) throw new PictureRequestError(r.status, null, body?.message ?? body?.error ?? failed);
+  return body as { isPublic: boolean };
 }
 
 /** The owner's delete: today's soft-delete of a member picture, by its id. */

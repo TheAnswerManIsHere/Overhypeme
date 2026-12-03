@@ -22,6 +22,7 @@ import { factDetail, memeDetail, memeItem, stubPublicFacts } from "./helpers/api
 import { brandOrangeRgb } from "./helpers/brandTokens";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
+import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 import { ANALYTICS_NOTICE_STORAGE } from "./helpers/dismissedNotices";
 
 const DESKTOP = { width: 1280, height: 900 };
@@ -173,7 +174,7 @@ test.describe("Public described screens", () => {
   });
 
   // PR398 step 2 — the meme page's caption is the personalized sentence.
-  test("the meme page shows the creator's personalized sentence as its caption", async ({ page }) => {
+  test("the meme page shows the creator's personalized sentence beside the picture", async ({ page }) => {
     await stubPublicFacts(page, {
       facts: [factDetail({ id: 541, text: "{NAME} makes onions cry." })],
       memeDetails: [memeDetail({
@@ -186,59 +187,44 @@ test.describe("Public described screens", () => {
       images: ["/api/memes/e2e-onions/image"],
     });
     await page.goto("/m/e2e-onions");
-    const picture = page.locator('img[alt="Meme"]').filter({ visible: true });
+    const picture = page.getByTestId("meme-image");
     await expect(picture).toBeVisible();
-    const heading = page.getByRole("heading", { level: 1, name: /what's next\?/i });
-    await expect(heading).toBeVisible();
-    const caption = page.getByText("David Franklin makes onions cry.", { exact: true });
-    await expect(caption).toBeVisible();
-    // Beside the picture, under the heading.
-    const [img, h, c] = await Promise.all([picture, heading, caption].map(async (l) => (await l.boundingBox())!));
-    expect(c.y).toBeGreaterThan(h.y);
+    const caption = page.getByTestId("meme-fact");
+    await expect(caption).toHaveText("David Franklin makes onions cry.");
+    // Beside the picture, on its right.
+    const [img, c] = await Promise.all([picture, caption].map(async (l) => (await l.boundingBox())!));
     expect(c.x).toBeGreaterThan(img.x + img.width);
     await expect(page.getByText(/\{NAME\}/)).toHaveCount(0);
   });
 
-  // Issue #1328 — a portrait meme taller than the desktop pane was clipped at the
-  // bottom: the picture's frame (overflow-hidden) is a flex item, which shrank to
-  // the pane's height and cut off the last caption line and the brand mark.
-  test("the meme page shows the whole of a portrait meme, top and bottom", async ({ page }) => {
-    const src = "/api/memes/e2e-portrait/image";
+  // Plan PLAN_ITEM_PAGES.md (C1), and #1328 before it: the whole picture, at its own
+  // proportions, as large as its column or the window allows, whichever limits it;
+  // and one order of controls on a phone and a desktop.
+  test("the meme page shows the whole picture as large as the space allows, portrait or landscape, phone or desktop", async ({ page }) => {
+    let size = { w: 768, h: 1365 };
     await stubPublicFacts(page, {
       facts: [factDetail({ id: 542, text: "{NAME} made it rain. Then it exploded." })],
-      memeDetails: [memeDetail({
-        id: 5421,
-        factId: 542,
-        permalinkSlug: "e2e-portrait",
-        factText: "David Franklin made it rain. Then it exploded.",
-        originalWidth: 768,
-        originalHeight: 1365,
-      })],
+      memeDetails: [memeDetail({ id: 5421, factId: 542, permalinkSlug: "e2e-portrait", factText: "David Franklin made it rain. Then it exploded." })],
     });
-    // A 768×1365 picture, the saved size of the meme the issue was filed from.
-    await page.route(`**${src}`, (route) => route.fulfill({
+    await page.route("**/api/memes/e2e-portrait/image", (route) => route.fulfill({
       status: 200,
       contentType: "image/svg+xml",
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1365"><rect width="768" height="1365" fill="#f60"/></svg>',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><rect width="${size.w}" height="${size.h}" fill="#f60"/></svg>`,
     }));
-    await page.goto("/m/e2e-portrait");
-    const picture = page.locator('img[alt="Meme"]').filter({ visible: true });
-    await expect(picture).toBeVisible();
-    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(1365);
-
-    const shown = await picture.evaluate((img: HTMLImageElement) => {
-      const frame = img.parentElement!.getBoundingClientRect();
-      const pic = img.getBoundingClientRect();
-      const pane = img.closest(".overflow-auto")!.getBoundingClientRect();
-      return { frameTop: frame.top, frameBottom: frame.bottom, picTop: pic.top, picBottom: pic.bottom, paneTop: pane.top, picW: pic.width, picH: pic.height };
-    });
-    // The picture keeps its shape: nothing squashed.
-    expect(Math.abs(shown.picH / shown.picW - 1365 / 768)).toBeLessThan(0.01);
-    // Its frame clips none of it, top or bottom.
-    expect(shown.frameTop).toBeLessThanOrEqual(shown.picTop + 0.5);
-    expect(shown.frameBottom).toBeGreaterThanOrEqual(shown.picBottom - 0.5);
-    // And its top is not pushed above where the pane can scroll back to.
-    expect(shown.picTop).toBeGreaterThanOrEqual(shown.paneTop);
+    for (const viewport of [DESKTOP, { width: 1280, height: 720 }, { width: 820, height: 1180 }, { width: 390, height: 844 }]) {
+      // 768×1365 is the saved size of the meme #1328 was filed from.
+      for (const shape of [{ w: 768, h: 1365 }, { w: 884, h: 497 }]) {
+        size = shape;
+        await page.setViewportSize(viewport);
+        await page.goto("/m/e2e-portrait");
+        const where = `${viewport.width}×${viewport.height}, a ${shape.w}×${shape.h} picture`;
+        await expect.poll(() => page.getByTestId("meme-image").evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(shape.h);
+        await expectPictureFillsItsSpace(page, "meme", shape, where);
+        // The same order on every width: the fact, who made it, the primary, the next step.
+        const ys = await Promise.all(["meme-fact", "meme-byline", "make-your-own", "meme-share"].map(async (id) => (await page.getByTestId(id).boundingBox())!.y));
+        expect(ys, `the right column's order, ${where}`).toEqual([...ys].sort((a, b) => a - b));
+      }
+    }
   });
 
   // PR402 step 5 — logged out, the fact page's meme gallery shows the public meme.
@@ -283,10 +269,11 @@ test.describe("Public described screens", () => {
     await expect(page.getByText("Sign up or sign in to make a meme with your photo")).toBeVisible();
     await expect(page.getByText("Already have an account? Just sign in. New here? Sign up first.")).toBeVisible();
     await expect(page.getByText("Sign up to create a meme using your photo")).toHaveCount(0);
-    const action = page.getByRole("button", { name: "Sign up or sign in", exact: true });
+    const action = page.getByTestId("guest-photo-signup");
     await expect(action).toBeVisible();
     await action.click();
-    await page.waitForURL((url) => url.pathname === "/login");
+    // Issue #1541: the guest photo panel opens sign-up on Create account.
+    await page.waitForURL((url) => url.pathname === "/signup");
     expect(new URL(page.url()).searchParams.get("from")).toBe("/facts/40/meme?ref=e2e");
   });
 

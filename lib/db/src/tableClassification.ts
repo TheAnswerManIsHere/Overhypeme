@@ -114,6 +114,9 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   fact_of_the_day_sends: { class: "runtime" },
   email_webhook_events: { class: "runtime" },
   share_link_open_days: { class: "runtime" },
+  // Someone Else permission events (0204; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+  // intent 6): an audit trail of each tick, kept 3 years (Q47: 1).
+  someone_permission_events: { class: "runtime" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },
