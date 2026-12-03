@@ -277,10 +277,10 @@ from the confirmation when that moment was lost, Q36).
 
 **This section describes the preservation half only, and citing the
 statute is not a claim of compliance with it.** § 2258A's *reporting*
-duty is precisely the part that is not performed — see "Never happened: a
-CyberTipline filing" above. Do not read the detail below as evidence the
-obligation is discharged; it documents what is retained, not that anyone
-has been notified.
+duty is performed by the filing path above (automatic since 2026-12-03,
+manual as the fallback). Do not read the detail below as evidence that any
+particular case was reported; it documents what is retained, not that
+anyone has been notified.
 
 **One code path deletes evidence: the purge in the daily maintenance run**
 (`purgeChildSafetyEvidence`, `safetyCases.ts`), the only caller passing
