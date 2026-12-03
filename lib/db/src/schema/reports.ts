@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 
 /**
- * Reports and restrictions (launch Phase 9, increment 2; migration 0200).
+ * Reports and restrictions (launch Phase 9, increment 2; migration 0202).
  *
  * A target is named by (kind, key), never by a foreign key to the content
  * row: reports, restrictions, claims and handling copies outlive the content

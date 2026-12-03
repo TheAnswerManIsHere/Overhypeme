@@ -1235,7 +1235,7 @@ export const getGetHeroFactUrl = (params?: GetHeroFactParams) => {
 };
 
 /**
- * @summary Weighted-random hero fact (top ~50 Wilson-ranked, with optional exclusions)
+ * @summary Weighted-random hero fact (the top 50 live facts by heat, the same for everyone; unseen ones preferred)
  */
 export const getHeroFact = async (
   params?: GetHeroFactParams,
@@ -1345,7 +1345,7 @@ export function useGetHeroFact<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Weighted-random hero fact (top ~50 Wilson-ranked, with optional exclusions)
+ * @summary Weighted-random hero fact (the top 50 live facts by heat, the same for everyone; unseen ones preferred)
  */
 
 export function useGetHeroFact<

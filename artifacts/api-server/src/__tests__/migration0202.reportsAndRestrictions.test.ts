@@ -1,5 +1,5 @@
 /**
- * Migration 0200 (launch Phase 9, increment 2; plan
+ * Migration 0202 (launch Phase 9, increment 2; plan
  * docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md, Data Model and Migration
  * Impact): reports, restrictions, preservation claims and handling copies,
  * and the human-confirmed child-safety source.
@@ -27,7 +27,7 @@ import { pool } from "@workspace/db";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = path.resolve(__dirname, "../../../../lib/db/migrations");
-const M0200 = readFileSync(path.join(MIGRATIONS, "0200_reports_and_restrictions.sql"), "utf8");
+const M0202 = readFileSync(path.join(MIGRATIONS, "0202_reports_and_restrictions.sql"), "utf8");
 
 async function refused(client: PoolClient, query: string, params: unknown[], pattern: RegExp): Promise<void> {
   await client.query("SAVEPOINT s");
@@ -35,12 +35,12 @@ async function refused(client: PoolClient, query: string, params: unknown[], pat
   await client.query("ROLLBACK TO SAVEPOINT s");
 }
 
-describe("migration 0200: reports and restrictions", () => {
+describe("migration 0202: reports and restrictions", () => {
   it("keeps existing child-safety rows valid, admits the human-confirmed source, enforces the new rules, and is idempotent", async () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const tag = `m0200-${randomUUID().slice(0, 8)}`;
+      const tag = `m0202-${randomUUID().slice(0, 8)}`;
       const userId = `${tag}-user`;
       await client.query(`INSERT INTO users (id, email) VALUES ($1, $2)`, [userId, `${userId}@example.test`]);
 
@@ -50,8 +50,8 @@ describe("migration 0200: reports and restrictions", () => {
       )).rows[0]!.id;
       await client.query(`INSERT INTO ncmec_reports (match_source, evidence_uri, quarantine_id) VALUES ('arachnid', $1, $2)`, [`/objects/restricted/${tag}`, q]);
 
-      await client.query(M0200);
-      await client.query(M0200);
+      await client.query(M0202);
+      await client.query(M0202);
 
       const hq = (await client.query<{ id: string }>(
         `INSERT INTO quarantined_memes (evidence_object_path, source, report_intent) VALUES ($1, 'human_report', true) RETURNING id`, [`/objects/restricted/${tag}-h`],

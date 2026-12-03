@@ -7,6 +7,6 @@
  */
 
 export type GetHeroFactParams = {
-  /** Comma-separated list of fact IDs to exclude from selection. */
+  /** Comma-separated list of fact IDs the visitor has seen; unseen facts in the pool are preferred, and any of the pool is drawn when every one has been seen. */
   exclude?: string;
 };

@@ -287,7 +287,7 @@ export type InsertNcmecReport = typeof ncmecReportsTable.$inferInsert;
 
 /**
  * Legal moderation source values. Keep in lockstep with the SQL CHECK constraint
- * (0043; widened by 0200). `human_report`: David confirmed a member's
+ * (0043; widened by 0202). `human_report`: David confirmed a member's
  * "involves a minor" report (launch Phase 9, increment 2; Q12: 1).
  */
 export const QUARANTINE_SOURCES = ["arachnid", "fal_safety", "classifier", "manual", "human_report"] as const;

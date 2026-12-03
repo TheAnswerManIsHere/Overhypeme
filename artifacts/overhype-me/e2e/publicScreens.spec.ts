@@ -38,6 +38,25 @@ test.describe("Public described screens", () => {
     await page.setViewportSize(DESKTOP);
   });
 
+  // Launch Phase 6, increment 4 part 2: Home's Trending view lists facts by heat.
+  test("home's Trending view asks for what is hot now, and For you returns to the latest", async ({ page }) => {
+    const facts = [factDetail({ id: 541, text: "{NAME} lit the sun with a match.", hashtags: ["fire"] })];
+    const requested = await stubPublicFacts(page, { facts });
+    await seedIdentity(page);
+    await page.goto("/");
+    const trending = page.getByRole("button", { name: "Trending", exact: true }).filter({ visible: true }).first();
+    await expect(trending).toBeVisible();
+    await trending.click();
+    await expect(trending).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Trending now")).toBeVisible();
+    await expect.poll(() => requested.some((u) => new URL(u).pathname === "/api/facts" && new URL(u).searchParams.get("sort") === "trending")).toBe(true);
+    await expect(page.getByRole("heading", { level: 3, name: /lit the sun with a match/i })).toBeVisible();
+
+    await page.getByRole("button", { name: "For you" }).filter({ visible: true }).first().click();
+    await expect(page.getByText("Trending now")).toHaveCount(0);
+    await expect(trending).toHaveAttribute("aria-pressed", "false");
+  });
+
   // PR308 step 1 — ordinary browsing shows the usual layout and content.
   test("home, Top Facts and a fact page show their usual layout and content", async ({ page }) => {
     const facts = [

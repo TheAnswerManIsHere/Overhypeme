@@ -101,6 +101,7 @@ import bcrypt from "bcryptjs";
 import { exportUserData, runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/promptBudget";
 import { logger } from "../lib/logger";
+import { holdHeatLock, isHeatConfigKey, recomputeHeat } from "../lib/heat";
 import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
@@ -1551,6 +1552,14 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
     // before the sweep could have run again. Every individual range can pass
     // while the SET is broken, and a relational invariant enforced on one side
     // only is not enforced — so this runs on a write to ANY component.
+    // A heat setting is read by SQL as a number (lib/heat.ts), so it is held to
+    // the same canonical-integer rule as the membership settings: "1e3" or
+    // "2.5" would pass the range check above as parsed by parseInt and then
+    // apply as something else (PR #1523 round 1).
+    if (isHeatConfigKey(key) && parseMembershipConfigValue(rawValue, "integer") === null) {
+      res.status(400).json({ error: "Value must be a whole number" });
+      return;
+    }
     if (isMembershipConfigKey(key)) {
       // Parsed the way RUNTIME parses it, not the way JavaScript would like to.
       // `getConfigInt` uses `parseInt`, so "1e5" resolves to 1 at runtime while
@@ -1593,7 +1602,19 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
   let updated: typeof adminConfigTable.$inferSelect | undefined;
 
   const proposed = relationalValue;
-  if (proposed === undefined) {
+  if (isHeatConfigKey(key)) {
+    // A heat weight or the half-life changes what every fact's heat means, so
+    // saving it recomputes every fact from its events under the new setting,
+    // in the same transaction, holding the heat lock exclusively so no credit
+    // lands between the two (lib/heat.ts).
+    updated = await db.transaction(async (tx) => {
+      await holdHeatLock(tx, "exclusive");
+      const [row] = await tx.update(adminConfigTable).set(patch).where(eq(adminConfigTable.key, key)).returning();
+      const facts = await recomputeHeat(tx, "all");
+      logger.info({ key, value: newValue, facts }, "[admin] heat recomputed after a heat setting changed");
+      return row;
+    });
+  } else if (proposed === undefined) {
     [updated] = await db
       .update(adminConfigTable)
       .set(patch)
