@@ -208,9 +208,10 @@ test.describe("Admin described screens", () => {
     await expect(page.getByText("Something broke")).toHaveCount(0);
   });
 
-  // PR234 step 1 — Moderation Step 2 leads with the gags, each with its required Visual Concept card
-  // (plan docs/plans/PLAN_THREE_GAGS.md: the step is now called Gags).
-  test("Moderation Step 2 shows the gags near the top, each Visual Concept card with a red * in its header", async ({ page }) => {
+  // PR234 step 1 — the gags step shows each gag with its required Visual Concept card.
+  // Since launch Phase 13, increment 2 the step is "Gags and renders" and the
+  // gag ideas sit above the gags (David, 2026-12-03).
+  test("Gags and renders shows the gag ideas, then the gags, each Visual Concept card with a red * in its header", async ({ page }) => {
     await stubConceptReview(page, {
       id: 98001,
       submittedText: "{NAME} makes onions cry.",
@@ -220,23 +221,24 @@ test.describe("Admin described screens", () => {
     const card = await openConceptReview(page, "{NAME} makes onions cry.");
     await expectRequiredMarker(page, card);
 
-    // Near the top: only the submitted fact comes before the gags (the step's
-    // explanatory line went with increment 1.3b).
+    // Before the gags: the submitted fact, the step's phase ("Writing gags")
+    // and the gag ideas, in that order.
     const gags = page.getByTestId("gags-panel");
     const before = await gags.evaluate((el) => {
       const out: string[] = [];
       for (let s = el.previousElementSibling; s; s = s.previousElementSibling) out.unshift((s.textContent ?? "").trim());
       return out;
     });
-    expect(before).toHaveLength(1);
+    expect(before).toHaveLength(3);
     expect(before[0]).toMatch(/^submitted fact/i);
-    // In the gag, the concept sits above its bubbles; the gag ideas follow the gags.
+    expect(before[1]).toBe("Writing gags");
+    // The gag ideas come before the gags; in the gag, the concept sits above its bubbles.
     const cardTop = (await card.boundingBox())!.y;
     const gag = page.getByTestId("gag-card").first();
     const bubbles = (await gag.getByText(/speech & thought bubbles/i).first().boundingBox())!.y;
     const ideas = (await page.getByTestId("visual-concepts").getByText(/^gag ideas$/i).boundingBox())!.y;
+    expect(ideas).toBeLessThan(cardTop);
     expect(cardTop).toBeLessThan(bubbles);
-    expect(bubbles).toBeLessThan(ideas);
   });
 
   // PR234 step 6 — the Facts page shows the same card, required the same way.

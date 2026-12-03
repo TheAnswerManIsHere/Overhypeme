@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { HandleCard } from "@/components/creators/HandleCard";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey, useUpdateMyProfile } from "@workspace/api-client-react";
@@ -1382,6 +1383,8 @@ export default function Profile() {
             </div>
           </div>
         )}
+
+        <HandleCard />
 
         <CreditsCard />
 

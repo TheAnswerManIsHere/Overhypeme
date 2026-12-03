@@ -426,3 +426,21 @@ export interface GagFoldStartResponse {
   deduped: number;
 }
 
+
+/**
+ * A gag's picks, per kind, as production approval publishes them: the draft's
+ * picks when the gag has a draft change, else the published ones. The one
+ * statement of that rule, read by the moderation screens and the batch views
+ * (launch Phase 13, increment 2); `approveGagRender` checks a batch's pick
+ * against the same rule under its locks.
+ */
+export function pickSet(g: Pick<GagView, "pendingContent" | "pendingExamples" | "approvedExamples">): PerKind<GagExample | null> {
+  return g.pendingContent != null ? g.pendingExamples : g.approvedExamples;
+}
+
+/** The most renders one batch approval takes, and the most facts one batch publish takes (launch Phase 13, increment 2). */
+export const APPROVE_BATCH_MAX = 50;
+export const PUBLISH_BATCH_MAX = 25;
+
+/** A row id that fits a Postgres integer column: what a batch request names. */
+export const pgIntIdSchema = z.number().int().positive().max(2_147_483_647);

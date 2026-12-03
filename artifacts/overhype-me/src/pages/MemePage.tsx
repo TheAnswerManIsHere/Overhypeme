@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CreatorName } from "@/components/creators/CreatorName";
 import { useLocation, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetFact, getGetFactQueryKey } from "@workspace/api-client-react";
@@ -44,6 +45,8 @@ interface MemeData {
   createdAt: string;
   createdById: string | null;
   createdByName: string | null;
+  /** The creator page the name links to (launch Phase 6, increment 5). */
+  createdByHandle?: string | null;
   originalWidth: number | null;
   originalHeight: number | null;
   uploadFileSizeBytes: number | null;
@@ -245,7 +248,7 @@ export default function MemePage() {
         // The meme stores its sentence already written out, not the name in
         // it, so the sentence is plain here (Q5: 1).
         fact={meme.factText}
-        byline={meme.createdByName ? <>Made by <span className="font-bold text-primary">{meme.createdByName}</span> · {made}</> : made}
+        byline={meme.createdByName ? <>Made by <CreatorName name={meme.createdByName} handle={meme.createdByHandle} className="font-bold text-primary" testId="meme-creator" /> · {made}</> : made}
         reactions={
           <ReactionRow
             targetType="meme"

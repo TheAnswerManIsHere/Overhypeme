@@ -29,7 +29,7 @@ const ZERO_PURGE = { selected: 0, purged: 0, skipped: 0, failed: 0 };
 const OK_RESULTS: Record<JobName, unknown> = {
   "expired-sessions": { deleted: 0, batches: 1, budgetExhausted: false },
   "expired-sign-in-states": { deleted: 0, pendingIdentitiesDeleted: 0 },
-  "retention-windows": { expiredEmailTokensDeleted: 0, expiredPasswordTokensDeleted: 0, oldSearchHistoryDeleted: 0, oldGenerationCostsDeleted: 0, oldWebhookAuditDeleted: 0, oldProcessedEventsDeleted: 0 },
+  "retention-windows": { expiredEmailTokensDeleted: 0, expiredPasswordTokensDeleted: 0, oldSearchHistoryDeleted: 0, oldGenerationCostsDeleted: 0, oldWebhookAuditDeleted: 0, oldProcessedEventsDeleted: 0, releasedHandlesDeleted: 0 },
   "finished-jobs": { deleted: { email: 0 } },
   "transient-renders": { deleted: 0, retentionDays: 7, cutoff: "2026-11-11T00:00:00.000Z" },
   "image-provenance": { retentionDays: 0, deletedRecords: 0, deletedRequests: 0 },
@@ -90,6 +90,19 @@ describe("the retention-window job", () => {
     assert.ok(result.oldSearchHistoryDeleted >= 1);
     const left = await db.execute(sql`SELECT query FROM search_history WHERE user_id = ${user!.id}`);
     assert.deepEqual(left.rows.map((r) => (r as { query: string }).query), ["new search"]);
+  });
+
+  it("deletes a member's released handle once its hold is over, and keeps an admin's reassignment (0203)", async () => {
+    const tag = randomUUID().replace(/-/g, "").slice(0, 8);
+    await db.execute(sql`INSERT INTO handle_history (handle, kind, released_at, held_until) VALUES
+      (${"oldx" + tag}, 'changed', now() - interval '31 days', now() - interval '1 day'),
+      (${"heldx" + tag}, 'changed', now() - interval '1 day', now() + interval '29 days'),
+      (${"admx" + tag}, 'admin', now() - interval '31 days', now() - interval '1 day')`);
+    const result = await runRetentionWindowJobs();
+    assert.ok(result.releasedHandlesDeleted >= 1);
+    const left = await db.execute(sql`SELECT handle FROM handle_history WHERE handle LIKE ${"%x" + tag} ORDER BY handle`);
+    assert.deepEqual(left.rows.map((r) => (r as { handle: string }).handle), ["admx" + tag, "heldx" + tag]);
+    await db.execute(sql`DELETE FROM handle_history WHERE handle LIKE ${"%x" + tag}`);
   });
 
   // PR #1048 round 2: 31 March less 13 months is the end of February, not 3 March.

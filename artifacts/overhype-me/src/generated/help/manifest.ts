@@ -204,8 +204,8 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 2
       },
       {
-        "id": "for-the-moderator-three-steps",
-        "title": "For the moderator (three steps)",
+        "id": "for-the-moderator-four-steps",
+        "title": "For the moderator (four steps)",
         "depth": 3
       },
       {

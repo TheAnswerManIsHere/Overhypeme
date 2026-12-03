@@ -32,3 +32,13 @@ test("a URL names a recipient only when a name or pronouns are given", () => {
   assert.equal(namesRecipient(new URL("https://overhype.me/api/og/facts/1?displayName=Sam")), true);
   assert.equal(namesRecipient(new URL("https://overhype.me/api/og/facts/1?pronouns=he%2Fhim")), true);
 });
+
+test("a creator page's shell is keyed on its lowercase handle, and nothing else passes", () => {
+  assert.equal(shell("/@chucknorris"), "https://overhype.me/api/og/creators/chucknorris");
+  assert.equal(shell("/@Chuck_Norris.2/"), "https://overhype.me/api/og/creators/chuck_norris.2");
+  assert.equal(shell("/@chuck?displayName=X"), "https://overhype.me/api/og/creators/chuck");
+  assert.equal(shell("/@"), null);
+  assert.equal(shell("/@a/b"), null);
+  assert.equal(shell("/@bad%20name"), null);
+  assert.equal(shell("/@" + "a".repeat(21)), null);
+});

@@ -169,6 +169,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     firstName: "synthetic:first-name",
     lastName: "synthetic:last-name",
     displayName: "synthetic:display-name",
+    // 0203: derived from the synthetic display name by 0203's backfill, replayed at load.
+    handle: "drop",
     profileImageUrl: "media",
     // 0164: can record an admin's takedown of a real person's photo; the
     // fixture's people take the default (Google's picture allowed).
@@ -593,6 +595,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   }),
 
   // ── Excluded whole (never queried) ───────────────────────────────────────
+  exclude(s.handleHistoryTable, "not-catalogue", "an account's released handles (0203) are its own history; the fixture's handles are derived fresh on load"),
   exclude(s.sessionsTable, "auth-state", "a copied session is valid against whatever it is loaded into"),
   exclude(s.emailVerificationTokensTable, "auth-state", "a verification token is a credential"),
   exclude(s.passwordResetTokensTable, "auth-state", "a reset token is a credential"),
