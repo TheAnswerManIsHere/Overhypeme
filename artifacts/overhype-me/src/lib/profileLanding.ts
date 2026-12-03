@@ -3,6 +3,7 @@
  * @subsystem frontend-shell
  */
 import { useEffect } from "react";
+import { NAVIGATION_EVENTS } from "@/lib/creditsLanding";
 
 /**
  * The element ids Profile gives its sections, one per group of the redesign:
@@ -23,11 +24,6 @@ const SECTION_IDS: ReadonlySet<string> = new Set(Object.values(PROFILE_SECTIONS)
 
 /** The space a landed section leaves above it for the sticky header (h-14 on phones, h-16 above). */
 export const PROFILE_SECTION_ANCHOR = "scroll-mt-20 md:scroll-mt-24";
-
-/** The address that opens Profile at one section. */
-export function profileSectionHref(section: ProfileSection): string {
-  return `/profile#${section}`;
-}
 
 /** The section this address lands on, or null when it is not a Profile section address. */
 export function profileSectionArrival(pathname: string, hash: string): ProfileSection | null {
@@ -54,16 +50,12 @@ const FIND_MS = 15_000;
  */
 const HOLD_MS = 6_000;
 
-// Wouter announces its own navigations as window events of these names; popstate
-// and hashchange are the browser's (the same set as `creditsLanding.ts`).
-const NAVIGATION_EVENTS = ["pushState", "popstate", "hashchange"] as const;
 // Any of these is the visitor taking over the scroll position.
 const TAKEOVER_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 /** Lands on one section and keeps it there until the page settles; returns the stop. */
 function landOn(section: ProfileSection): () => void {
-  const started = performance.now();
-  let foundAt = 0;
+  let found = false;
   let frame = 0;
   let stopped = false;
 
@@ -72,15 +64,19 @@ function landOn(section: ProfileSection): () => void {
     // After this commit's layout, and after the app's own scroll effects.
     frame = requestAnimationFrame(() => {
       if (stopped) return;
-      const now = performance.now();
       const el = document.getElementById(section);
-      if (!el) {
-        if (now - started > FIND_MS) stop();
-        return;
+      if (!el) return;
+      if (!found) {
+        // Found: the hold, not the search, now bounds how long this runs.
+        found = true;
+        window.clearTimeout(deadline);
+        deadline = window.setTimeout(stop, HOLD_MS);
       }
-      if (!foundAt) foundAt = now;
-      el.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
-      if (now - foundAt > HOLD_MS) stop();
+      // Only when it has moved: a scroll write forces layout on every change below it too.
+      const offset = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      if (Math.abs(el.getBoundingClientRect().top - offset) > 1) {
+        el.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+      }
     });
   };
 
@@ -89,7 +85,7 @@ function landOn(section: ProfileSection): () => void {
   mutations.observe(document.body, { childList: true, subtree: true });
   const resizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
   resizes?.observe(document.body);
-  const deadline = window.setTimeout(() => stop(), FIND_MS + HOLD_MS);
+  let deadline = window.setTimeout(stop, FIND_MS);
   for (const e of TAKEOVER_EVENTS) window.addEventListener(e, stop, { capture: true, passive: true });
 
   function stop() {

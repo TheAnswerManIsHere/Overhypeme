@@ -6,6 +6,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectInViewUncovered } from "./helpers/viewport";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
+/** Past the held-back credits read (1200ms), so a section that landed early has had to hold its place. */
+const SETTLE_MS = 1800;
+
 const VIEWPORTS = [
   { name: "phone", width: 390, height: 844 },
   { name: "desktop", width: 1440, height: 900 },
@@ -46,8 +49,7 @@ function sectionHeading(page: Page, section: string): Locator {
 async function expectLandedOn(page: Page, section: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`/profile#${section}$`));
   await expect(page.locator(`#${section}`)).toBeAttached();
-  // Past the held-back credits read, so a section that landed early has had to hold its place.
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(SETTLE_MS);
   await expectInViewUncovered(page, sectionHeading(page, section), `the ${section} section's heading`);
 }
 
@@ -63,7 +65,7 @@ test.describe("Profile lands at a section (#1531)", () => {
         await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
         await page.goto("/profile?utm_source=email&utm_medium=email&utm_campaign=welcome#email");
         await expect(page).toHaveURL(/#email$/);
-        await page.waitForTimeout(1800);
+        await page.waitForTimeout(SETTLE_MS);
         await expectInViewUncovered(page, sectionHeading(page, "email"), "the email section's heading");
       });
 
@@ -99,7 +101,7 @@ test.describe("Profile lands at a section (#1531)", () => {
         await page.getByPlaceholder("Enter your password").fill(TEST_ACCOUNT_PASSWORD);
         await page.getByRole("button", { name: /sign in/i }).and(page.locator('[type="submit"]')).click();
         await page.waitForURL(/\/profile#email$/);
-        await page.waitForTimeout(1800);
+        await page.waitForTimeout(SETTLE_MS);
         await expectInViewUncovered(page, sectionHeading(page, "email"), "the email section's heading");
       });
 
@@ -107,7 +109,7 @@ test.describe("Profile lands at a section (#1531)", () => {
         await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
         await page.goto("/profile");
         await expect(page.locator("#membership")).toBeAttached();
-        await page.waitForTimeout(1800);
+        await page.waitForTimeout(SETTLE_MS);
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
       });
     });

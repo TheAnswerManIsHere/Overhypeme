@@ -4,13 +4,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { isProfileSectionArrival, PROFILE_SECTIONS, profileSectionArrival, profileSectionHref, useProfileSectionLanding } from "./profileLanding";
+import { isProfileSectionArrival, PROFILE_SECTIONS, profileSectionArrival, useProfileSectionLanding } from "./profileLanding";
 
 describe("profileSectionArrival", () => {
   it("names a section only for /profile with that section's fragment", () => {
     for (const id of Object.values(PROFILE_SECTIONS)) {
       expect(profileSectionArrival("/profile", `#${id}`)).toBe(id);
-      expect(profileSectionHref(id)).toBe(`/profile#${id}`);
     }
     expect(profileSectionArrival("/profile", "")).toBeNull();
     expect(profileSectionArrival("/profile", "#credits")).toBeNull();
@@ -32,11 +31,14 @@ describe("useProfileSectionLanding", () => {
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 0) as unknown as number);
     vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
     Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id); };
+    // jsdom lays nothing out; a section always reads as off its place, so every alignment scrolls.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 500 } as DOMRect);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     document.body.innerHTML = "";
     window.history.replaceState(null, "", "/");
   });

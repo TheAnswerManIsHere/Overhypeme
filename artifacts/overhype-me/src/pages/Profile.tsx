@@ -297,6 +297,10 @@ export default function Profile() {
   // entitlement and does not belong in the grid. Only gates moved.
   const isLegendaryMember = role === "legendary" || role === "admin";
 
+  // Drops a handled return parameter and keeps the fragment, so the landing
+  // at a section (Issue #1531) survives it.
+  const clearReturnParams = () => setLocation(currentPath + window.location.hash, { replace: true });
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("checkout") === "success") {
@@ -305,16 +309,16 @@ export default function Profile() {
       const sid = params.get("session_id");
       if (sid?.startsWith("cs_")) setCheckoutSessionId(sid);
       setCheckoutBanner("success");
-      setLocation(currentPath + window.location.hash, { replace: true });
+      clearReturnParams();
     }
     if (params.get("emailVerified") === "1") {
       setEmailVerifiedBanner(true);
-      setLocation(currentPath + window.location.hash, { replace: true });
+      clearReturnParams();
     }
     if (params.get("linked") === "1") {
       setLinkSuccess("Sign-in method linked successfully.");
       queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }).catch(() => {});
-      setLocation(currentPath + window.location.hash, { replace: true });
+      clearReturnParams();
     }
     const linkErr = params.get("link_error");
     if (linkErr) {
@@ -329,7 +333,7 @@ export default function Profile() {
         account_suspended: "This account is suspended.",
       };
       setLinkError(messages[linkErr] ?? "Failed to link sign-in method. Please try again.");
-      setLocation(currentPath + window.location.hash, { replace: true });
+      clearReturnParams();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
