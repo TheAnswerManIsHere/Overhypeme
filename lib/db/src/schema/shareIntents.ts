@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, integer, timestamp, index, check } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, timestamp, index, check, date } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { memesTable } from "./memes";
 import { usersTable } from "./auth";
@@ -64,3 +64,18 @@ export type ShareIntentPlatform = (typeof SHARE_INTENT_PLATFORMS)[number];
 /** What a share names. Kept in sync with `share_intents_target_check` (0196). */
 export const SHARE_ITEM_KINDS = ["meme", "overhype", "fact"] as const;
 export type ShareItemKind = (typeof SHARE_ITEM_KINDS)[number];
+
+/**
+ * How many times a shared link was opened, per UTC day (launch Phase 13,
+ * increment 1; migration 0201). A shared link carries a fixed marker (`s=1`);
+ * the page it lands on sends one beacon per browser session, which adds one
+ * here. Nothing about the visitor is stored: it counts opens, not people. A day
+ * with no row had no open, or was before counting began (`firstDay` of the
+ * table, read by the dashboard to say "not yet collected").
+ */
+export const shareLinkOpenDaysTable = pgTable("share_link_open_days", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  opens: integer("opens").notNull().default(0),
+}, (table) => [
+  check("share_link_open_days_opens_check", sql`${table.opens} >= 0`),
+]);

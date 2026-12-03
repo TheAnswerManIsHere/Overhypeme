@@ -1,4 +1,4 @@
-# PLAN — Get to launch (parent programme) · v12 · APPROVED by David 2026-10-07; amended 2026-10-12 (v3, v4), 2026-10-13 (v5, v6, v7), 2026-10-27 (v8), 2026-10-30 (v9), 2026-10-31 (v10), 2026-11-04 (v11), 2026-11-06 (v12)
+# PLAN — Get to launch (parent programme) · v12 · APPROVED by David 2026-10-07; amended 2026-10-12 (v3, v4), 2026-10-13 (v5, v6, v7), 2026-10-27 (v8), 2026-10-30 (v9), 2026-10-31 (v10), 2026-11-04 (v11), 2026-11-06 (v12), 2026-12-03 (v13)
 
 Workstream: #628 · Planning record: `docs/plans/reviews/get-to-launch/` · On `main` since PR #792; each amendment merges through a PR.
 
@@ -148,11 +148,10 @@ Health; Eval dashboard (admin-only, the engine-evaluation tool); Help, plus a
 **user-facing help/guide derived from the same Manual source** on every user
 page; new: **Reports/takedown queue, Invites, Read-only mode switch, Safety**.
 
-**Safety and legal (the compliance phase, before the law firm):** Terms,
+**Safety and legal (the compliance phase; no law firm before any stage (amendment v13, David, 2026-12-03: no law firm before any launch stage; counsel waits for real revenue; `decisions.md`, 2026-12-03)):** Terms,
 Privacy, DMCA policy and agent registration (David registers), repeat-infringer
 policy, community guidelines, likeness consent at upload, marketing and cookie
-consent, NCMEC reporting path (complete the capability or a counsel-confirmed
-manual procedure), evidence retention per statute with a purge job, data
+consent, NCMEC reporting path, evidence retention per statute with a purge job, data
 rights (deletion now; export deferred to GDPR readiness), geography policy.
 
 **Analytics and ops:** GA4 (configured, measurement ID set) + **PostHog**
@@ -767,29 +766,32 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
 
 ### Phase 14 — Compliance
 
-- **Outcome:** the platform defence is real and a law firm reviews a
-  complete package rather than a blank page.
+- **Outcome:** the platform defence is real. ~~A law firm reviews a
+  complete package rather than a blank page.~~ No law firm reviews it before
+  launch; the pages as built are the launch versions, and counsel's review
+  waits for real revenue (amendment v13, David, 2026-12-03: no law firm before any launch stage; counsel waits for real revenue; `decisions.md`, 2026-12-03).
 - **Scope:** a full research pass (its own session) → Terms, Privacy, DMCA
   policy and agent details for David to register, repeat-infringer policy,
   community guidelines, consent copy (likeness, marketing, cookies, age),
-  the NCMEC decision (complete the capability vs counsel-confirmed manual
-  procedure) and retention per statute with a purge job, geography policy
+  the NCMEC decision (complete the capability vs ~~counsel-confirmed~~ manual
+  procedure; v13) and retention per statute with a purge job, geography policy
   (block only GDPR territories — EEA and UK — and OFAC countries, at Cloudflare, **with an inventory of
   every public origin and a bypass test proving the rule cannot be skipped
   via the Replit origin — S8**), data-rights handling (deletion now; export
-  and the rest of GDPR readiness in Phase 21), the Safety screen's scope;
-  then counsel.
+  and the rest of GDPR readiness in Phase 21), the Safety screen's scope.
+  ~~Then counsel.~~ (v13)
 - **Depends on:** Phase 1; informs 5, 9, 13.
-- **David's batch:** the NCMEC path; retention; anything counsel returns.
+- **David's batch:** the NCMEC path; retention. ~~Anything counsel returns.~~ (v13)
   **Country eligibility at the US launch is settled (S9, David,
   2026-10-07):** "I'm happy to have users from anywhere other than GDPR and
   OFAC countries" — blocked are the GDPR territories (the EEA, which is the
   EU plus Norway, Iceland and Liechtenstein, and the UK under UK GDPR) and
   OFAC comprehensively sanctioned countries; everyone else is admitted at
-  the US launch. Terms name the admitted territories; the exact OFAC list is
-  confirmed with counsel in this phase.
-- **Exit evidence:** pages live and linked; agent registered (David); counsel
-  sign-off recorded.
+  the US launch. Terms name the admitted territories; the OFAC list is
+  OFAC's as it stands, and what sanctions need beyond the geography block
+  is "the block only" until counsel after revenue (v13).
+- **Exit evidence:** pages live and linked; agent registered (David).
+  ~~Counsel sign-off recorded.~~ (v13)
 - **Tier:** sensitive (legal-safety). **Lane:** Operations and money, early; **in the Seed gate**.
 
 ### Phase 15 — Security hardening
@@ -1000,12 +1002,13 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
   that brings met deliberately.
 - **Scope:** GDPR readiness — self-service data export, cookie consent, the
   EU-representative question, vendor data-processing terms, Privacy Policy
-  additions — with counsel; geography blocks lifted region by region; any
+  additions — ~~with counsel~~ (v13: no counsel before any stage,
+  `decisions.md`, 2026-12-03); geography blocks lifted region by region; any
   per-region payment or tax configuration in Stripe.
-- **Depends on:** Phase 20; counsel.
+- **Depends on:** Phase 20. ~~Counsel.~~ (v13)
 - **David's batch:** which regions, in what order; the EU-representative
   decision.
-- **Exit evidence:** the GDPR checklist signed off by counsel; a block
+- **Exit evidence:** the GDPR checklist signed off by David (v13); a block
   lifted and verified at the edge per region.
 - **Tier:** sensitive (legal). **Lane:** closing.
 
@@ -1023,7 +1026,7 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 | 4 | AI calls recorded and checked against the bills; tripwire and stop exercised (Q5: 1) | must | — | re-verified live | — | — |
 | 5 | Security review, no open highs; Cloudflare settings audited (v11) | must | — | green on current head; Cloudflare re-audited | — | — |
 | 6 | UAT dispositions complete; real-data pass | dispositions | real-data pass done | — | — | — |
-| 7 | Compliance package live; safety path usable; DMCA agent registered | must | — | counsel signed | GDPR checklist signed | — |
+| 7 | Compliance package live; safety path usable; DMCA agent registered | must | — | — (v13: ~~counsel signed~~) | GDPR checklist signed by David | — |
 | 8 | Alerts from five sources, each proven by injected fault; uptime, read-only mode, rollback | must | — | — | — | — |
 | 9 | UX polish accepted; catalogue and render sample accepted | must | post-Seed fixes | post-Soft fixes | — | — |
 | 10 | Runbook and go/no-go read against this table | Seed go/no-go | Soft go/no-go | US go/no-go | Global go/no-go | — |
@@ -1052,7 +1055,7 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 - **Phase 11:** ~~ceilings~~ (reframed as a ledger, 2026-11-30); what the stop refuses (every new paid AI call, Q1: 1); the tripwire's level ($25 of unpaid spending a day).
 - **Phase 12:** ~~cadence; welcome copy~~ (settled 2026-12-02: daily at 08:00 New York, Q1: 1, Q6: 1; the welcome as drafted, Q5).
 - **Phase 13:** dashboard contents (from a mock-up).
-- **Phase 14:** NCMEC path; retention; counsel's returns (S9 settled: block only GDPR territories and OFAC countries).
+- **Phase 14:** NCMEC path; retention; ~~counsel's returns~~ (v13) (S9 settled: block only GDPR territories and OFAC countries).
 - **Phase 15:** ~~`ADMIN_API_KEY` fate~~ (deleted, 2026-11-21); Mythos lane shape (session vs dispatch); turning every vendor-held key on the rotation checklist.
 - **Phase 18–21:** invite lists; go/no-go per stage; the US date; the Global region order and the EU-representative decision.
 
@@ -1071,7 +1074,10 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 - **Real-data blind spot** is closed by Phase 3's fixture and Phase 18's
   pass, not by CI.
 - **Engine churn.** Phase 8 may change the compiler; the split is kept.
-- **Legal residual.** Phase 14 reduces exposure; counsel owns the last word.
+- **Legal residual.** Phase 14 reduces exposure. No law firm reviews it
+  before launch, accepted by David (v13); counsel's review, and the last
+  word, wait for real revenue (`launch-definition.md`, *Deferred to counsel,
+  after revenue*).
 - **Spend.** Phase 11 is a gate because a solo founder cannot absorb a
   runaway bill. It is a ledger and a tripwire, not a ceiling (David,
   2026-11-30): the tripwire takes about a minute and a half to act, calls

@@ -29,7 +29,7 @@ async function tripleTapWordmark(page: Page): Promise<void> {
 async function expectAdminDashboard(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/admin\/?$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Access Denied" })).toHaveCount(0);
-  await expect(page.getByText("Quick Actions", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /^Needs you/ })).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe("Admin entry: the wordmark triple-tap (Phase 15, increment 2)", () => {

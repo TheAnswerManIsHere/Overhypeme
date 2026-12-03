@@ -16,8 +16,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 function navRoutesFromSource(): string[] {
   const src = readFileSync(resolve(__dirname, "AdminLayout.tsx"), "utf8");
-  const block = /const NAV_ITEMS = \[([\s\S]*?)\n\];/.exec(src);
-  if (!block) throw new Error("Could not find NAV_ITEMS in AdminLayout.tsx");
+  const block = /export const NAV_GROUPS[^=]*= \[([\s\S]*?)\n\];/.exec(src);
+  if (!block) throw new Error("Could not find NAV_GROUPS in AdminLayout.tsx");
   return [...block[1].matchAll(/href:\s*"([^"]+)"/g)].map((m) => m[1]);
 }
 

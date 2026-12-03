@@ -74,7 +74,7 @@ operational would be actively harmful.
 - `deleteObject()`'s refusal to delete anything under `/restricted/`
   without an explicit force flag (`objectStorage.ts:213-226`).
 
-**Built and wired, switched off (launch Phase 14, increment 7b.1; plan
+**Built, wired and switched on in production (launch Phase 14, increment 7b.1; plan
 `docs/plans/PLAN_PHASE14_7B_NCMEC_API.md`):**
 - The automated filing worker (`ncmecSubmission.ts`, queue `ncmec_submit`):
   one job runs a case's whole submit, upload, file-details, finish
@@ -119,9 +119,13 @@ audit row, and refuses production unless the process is the published app,
 credentials and the reporting contact are set, a complete test filing is
 acknowledged (A8), and a live connectivity check against production passes.
 
-**Switched off:** `ncmec_submission_enabled` is seeded false; real filing is
-refused anywhere but the published app (`ncmecSubmission.productionRefusal`,
-A17). The test filing and David's production switch are increment 7b.3.
+**Switched on in production by David, 2026-12-03 01:04 UTC (increment 7b.3,
+Q38: 1)**, after test report 228095437 was acknowledged on production's
+Safety screen: `ncmec_submission_enabled` is true and `ncmec_ispws_environment`
+is `production` there (Issue #1030, comment of 2026-12-03 01:05 UTC). The
+setting is seeded false, so every other database starts off, and real filing
+is refused anywhere but the published app (`ncmecSubmission.productionRefusal`,
+A17).
 Classifier-hit reporting is hard-blocked in code pending an answer from NCMEC
 on which incident type applies (`0097_ncmec_submission.sql:1014-1022`).
 
@@ -129,15 +133,21 @@ on which incident type applies (`0097_ncmec_submission.sql:1014-1022`).
 content beyond the audited transfers. The Safety screen shows case records,
 never content or a storage path.
 
-**Never happened: an automated CyberTipline filing.** Filing so far is
-manual, through NCMEC's web form, and recorded on the Safety screen.
+**No law firm before launch** (David, 2026-12-03;
+[`decisions.md`](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)):
+the statutory duties here — registration and reporting, evidence retention —
+are unchanged by it. Asking a lawyer about a specific legal demand (law
+enforcement process, a preservation request) is outside that decision; the
+evidence transfer under legal process is still done with counsel
+([`child-safety-procedure.md`](../engineering/child-safety-procedure.md)).
 
 **Phase status:** phases 1–3 of the automated-filing programme shipped
 (PR #293 merged 2026-08-07, PR #349 merged 2026-08-08). Launch Phase 14,
 increment 7 built the manual path (Q2): provenance capture in
 `quarantine.ts`, the Safety screen and its routes, alerting, recovery and
 the evidence purge. David overrode Q2 on 2026-12-02 (automated filing now,
-manual kept as the fallback, Q34); increment 7b builds it in three parts.
+manual kept as the fallback, Q34); increment 7b built it in three parts,
+completed 2026-12-03 when David switched real filing on.
 See [`current-roadmap.md`](./current-roadmap.md#in-progress-slices).
 
 ## The scanning layers
@@ -267,10 +277,11 @@ from the confirmation when that moment was lost, Q36).
 
 **This section describes the preservation half only, and citing the
 statute is not a claim of compliance with it.** § 2258A's *reporting*
-duty is precisely the part that is not performed — see "Never happened: a
-CyberTipline filing" above. Do not read the detail below as evidence the
-obligation is discharged; it documents what is retained, not that anyone
-has been notified.
+duty is performed by the filing path above for a case that owes a report
+(automatic since 2026-12-03, manual as the fallback); classifier-hit
+reporting is still blocked (*Switched on in production*, above). Do not read the detail below as evidence that any
+particular case was reported; it documents what is retained, not that
+anyone has been notified.
 
 **One code path deletes evidence: the purge in the daily maintenance run**
 (`purgeChildSafetyEvidence`, `safetyCases.ts`), the only caller passing
@@ -359,17 +370,27 @@ data type and bounds. Without the guard, an admin could have flipped
 filing on and pointed it at production through a route that knows nothing
 about the activation gate. The refusal fires **before the body is
 inspected**, deliberately, so a validation error never misleads a caller
-about why (`routes/admin.ts:2631-2638`). Its guarded replacement,
-`POST /admin/safety/config`, lands in phase 6; until then the reserved
-keys are writable by nothing at all, which is the intended posture.
+about why (`routes/admin.ts:2631-2638`). The guarded replacement is the
+Safety screen's switch panel, `POST /admin/safety/filing-switches`
+(`routes/adminSafety.ts`, increment 7b.2): it writes only the master switch
+and the environment, with a `config_write` audit row, and refuses production
+unless every precondition above holds. The other three reserved keys stay
+writable by nothing.
 
 **The three unreserved keys' own code comment self-corrects an earlier
 overstatement** — their real protections don't exist yet, and the comment
 used to describe them as though they did (`ncmecConfig.ts:56-75`). The
 argument that this is safe rather than merely scheduled is structural:
 every invariant those keys need is conditioned on production filing being
-live, and the master switch is reserved and seeded false, so the
-precondition is unreachable.
+live. That precondition holds since 2026-12-03 01:04 UTC, when David
+switched real filing on, so the argument no longer covers production. What
+is left: the alert recipient cannot be emptied, because the fixed safety
+address is always a recipient (`safetyCases.ts:47-53`); the two retry keys
+still take any in-bounds value one at a time through the generic route, so
+an admin can shorten the `ncmec_submit` retry horizon, which fails a case
+sooner into the alerted manual fallback rather than losing it
+(`asyncJobs.ts:285-288`; recorded on Issue #1030, not fixed). The code
+comment at `ncmecConfig.ts:56-75` predates this.
 
 ## Relationship to content-quality review
 

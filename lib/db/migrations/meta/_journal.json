@@ -1408,6 +1408,13 @@
       "when": 1793100000000,
       "tag": "0200_reports_and_restrictions",
       "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1793200000000,
+      "tag": "0201_share_link_open_days",
+      "breakpoints": true
     }
   ]
 }

@@ -26,7 +26,7 @@ export interface HelpTarget {
 }
 
 /**
- * Keyed by the admin route in `AdminLayout`'s `NAV_ITEMS`.
+ * Keyed by the admin route in `AdminLayout`'s `NAV_GROUPS`.
  *
  * The three redirect routes (`/admin/comments`, `/admin/reviews` → moderation;
  * `/admin/ai` → config) need no entry: they redirect before `AdminLayout`

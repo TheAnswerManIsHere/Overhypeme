@@ -873,7 +873,9 @@ Increment 1's PR with this plan.
   snapshot; the per-handler oracle is recorded as a Settled Decision in
   Increment 3, as an inventory aid rather than a proof.
 - **Under-13 after sign-up** means an account row exists that cannot act
-  and holds only what sign-up took. Flagged for Phase 14's counsel pass;
+  and holds only what sign-up took. Flagged for Phase 14's counsel pass
+  (none before launch since 2026-12-03, `decisions.md`; Phase 14 made accounts
+  18+ and records an under-age refusal, `accounts-and-auth.md`);
   item 6's retention rule bounds it; moving the date before local sign-up is
   cheap if required.
 - **The bake changes the save and serve path for every meme.** The
