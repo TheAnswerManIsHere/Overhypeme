@@ -285,11 +285,20 @@ export type NcmecFilingTimeBasis = typeof NCMEC_FILING_TIME_BASES[number];
 export type NcmecReport = typeof ncmecReportsTable.$inferSelect;
 export type InsertNcmecReport = typeof ncmecReportsTable.$inferInsert;
 
-/** Legal moderation source values. Keep in lockstep with the SQL CHECK constraint in 0043. */
-export const QUARANTINE_SOURCES = ["arachnid", "fal_safety", "classifier", "manual"] as const;
+/**
+ * Legal moderation source values. Keep in lockstep with the SQL CHECK constraint
+ * (0043; widened by 0200). `human_report`: David confirmed a member's
+ * "involves a minor" report (launch Phase 9, increment 2; Q12: 1).
+ */
+export const QUARANTINE_SOURCES = ["arachnid", "fal_safety", "classifier", "manual", "human_report"] as const;
 export type QuarantineSource = typeof QUARANTINE_SOURCES[number];
 
-export const NCMEC_MATCH_SOURCES = ["arachnid", "classifier"] as const;
+/**
+ * `human_report` cases are filed by hand only: they enter manual handling at
+ * creation and the automated submitter refuses them (agreed with Phase 14 on
+ * Issue #1030, 2026-12-03).
+ */
+export const NCMEC_MATCH_SOURCES = ["arachnid", "classifier", "human_report"] as const;
 export type NcmecMatchSource = typeof NCMEC_MATCH_SOURCES[number];
 
 /**
