@@ -17,6 +17,7 @@ import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage"
 import { logger } from "../lib/logger";
 import { z } from "zod";
 import { takeDownContent } from "../lib/contentTakedown";
+import { childSafetyRefusesPath } from "../lib/reports/preservation";
 import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
@@ -56,6 +57,10 @@ router.get("/admin/provenance/images/:id", requireAdmin, async (req: Request, re
   const [record] = await db.select({ objectPath: imageProvenanceTable.objectPath, mime: imageProvenanceTable.mime })
     .from(imageProvenanceTable).where(eq(imageProvenanceTable.id, id)).limit(1);
   if (!record?.objectPath) { res.status(404).json({ error: "image_not_found" }); return; }
+  // A picture a report about a minor holds, or child safety governs, is
+  // reachable only through the safety-handling mechanisms (launch Phase 9,
+  // increment 2): refused here like a missing one, and nothing is streamed.
+  if (await childSafetyRefusesPath(record.objectPath)) { res.status(404).json({ error: "image_not_found" }); return; }
   try {
     const response = await storage.downloadObject(await storage.getObjectEntityFile(record.objectPath), 0);
     res.status(response.status);

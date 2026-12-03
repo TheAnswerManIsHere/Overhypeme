@@ -1,0 +1,135 @@
+/**
+ * @purpose Makes the handling copy that satisfies a copy claim (launch Phase 9, increment 2): the reported picture's stored files copied under the restricted prefix, or a fact's or comment's text, with who owned it; a failed copy leaves the claim in force and the report "preservation pending", retried by the reports job.
+ * @subsystem community
+ *
+ * Handling copies are readable only by admin handling. They live under
+ * `restricted/handling/`, which `ObjectStorageService.deleteObject` refuses
+ * without `force`, and expire on the Q13 schedule once their matter closes
+ * (`expireHandlingCopies`), never while another open matter names the item.
+ * A hold (involves a minor) makes no copy: the claim keeps the original.
+ */
+import { randomUUID } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { handlingCopiesTable, memesTable, preservationClaimsTable, type PreservationClaim } from "@workspace/db/schema";
+import { ObjectStorageService } from "../objectStorage";
+import { renderStoredMeme } from "../memeBake";
+import { logger } from "../logger";
+
+export type CopyOutcome = "made" | "already" | "pending" | "not_needed";
+
+function handlingSubPath(ext: string): string {
+  const now = new Date();
+  return `restricted/handling/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.${ext}`;
+}
+
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+
+async function readStored(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+  try {
+    const file = await storage.getObjectEntityFile(path);
+    const res = await storage.downloadObject(file, 0);
+    if (!res.ok) return null;
+    return { bytes: Buffer.from(await res.arrayBuffer()), contentType: (res.headers.get("content-type") ?? "image/png").split(";")[0]!.trim() };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Make the handling copy for one claim, idempotently. Returns `made` when it
+ * satisfied the claim now, `already` when it was satisfied, `not_needed` for
+ * a hold or a released claim, and `pending` when nothing could be copied
+ * (the error is recorded on the claim).
+ */
+export async function makeHandlingCopy(claimId: number, storage = new ObjectStorageService()): Promise<CopyOutcome> {
+  const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, claimId)).limit(1);
+  if (!claim) return "not_needed";
+  if (claim.kind === "hold" || claim.releasedAt || claim.unavailableAt) return "not_needed";
+  if (claim.satisfiedAt) return "already";
+
+  const copies: Array<{ objectPath?: string; contentType?: string; textContent?: string }> = [];
+  try {
+    if (claim.material.text != null) {
+      copies.push({ textContent: claim.material.text });
+    } else {
+      for (const path of claim.material.objectPaths ?? []) {
+        const stored = await readStored(storage, path);
+        if (!stored) continue;
+        const objectPath = await storage.uploadRestrictedObjectBuffer({
+          subPath: handlingSubPath(EXT[stored.contentType] ?? "bin"), buffer: stored.bytes, contentType: stored.contentType,
+        });
+        copies.push({ objectPath, contentType: stored.contentType });
+      }
+      // A recipe meme never baked has no file: render it from its recipe.
+      if (copies.length === 0 && claim.targetKind === "meme") {
+        const [meme] = await db.select().from(memesTable).where(eq(memesTable.id, Number(claim.targetKey))).limit(1);
+        if (meme?.imageSource) {
+          const bytes = await renderStoredMeme(meme);
+          const objectPath = await storage.uploadRestrictedObjectBuffer({ subPath: handlingSubPath("jpg"), buffer: bytes, contentType: "image/jpeg" });
+          copies.push({ objectPath, contentType: "image/jpeg" });
+        }
+      }
+    }
+  } catch (err) {
+    logger.warn({ err, claimId }, "[reports] handling copy failed; the claim stays in force");
+  }
+
+  if (copies.length === 0) {
+    await db.update(preservationClaimsTable).set({ lastError: "nothing could be copied yet" }).where(eq(preservationClaimsTable.id, claimId));
+    return "pending";
+  }
+  return db.transaction(async (tx) => {
+    const [still] = await tx.select({ satisfiedAt: preservationClaimsTable.satisfiedAt }).from(preservationClaimsTable)
+      .where(eq(preservationClaimsTable.id, claimId)).for("update");
+    if (!still || still.satisfiedAt) return "already" as const;
+    await tx.insert(handlingCopiesTable).values(copies.map((c) => ({
+      claimId, reportId: claim.reportId, targetKind: claim.targetKind, targetKey: claim.targetKey,
+      objectPath: c.objectPath ?? null, contentType: c.contentType ?? null, textContent: c.textContent ?? null,
+      ownerSnapshot: { ownerId: claim.material.ownerId ?? null },
+    })));
+    await tx.update(preservationClaimsTable).set({ satisfiedAt: new Date(), lastError: null }).where(eq(preservationClaimsTable.id, claimId));
+    return "made" as const;
+  });
+}
+
+/** Every copy claim still waiting for its copy: the reports job retries them. */
+export async function pendingCopyClaims(): Promise<PreservationClaim[]> {
+  return db.select().from(preservationClaimsTable).where(and(
+    eq(preservationClaimsTable.kind, "copy"),
+    isNull(preservationClaimsTable.satisfiedAt),
+    isNull(preservationClaimsTable.releasedAt),
+    isNull(preservationClaimsTable.unavailableAt),
+  ));
+}
+
+/**
+ * Destroy handling copies past their expiry (Q13: 30 days after an
+ * intimate-image or picture-of-me matter closes, 12 months after a copyright
+ * removal), never one child safety governs and never while another open
+ * matter names the same item. Returns how many were destroyed.
+ */
+export async function expireHandlingCopies(now = new Date(), storage = new ObjectStorageService()): Promise<number> {
+  const due = await db.execute<{ id: string; object_path: string | null }>(sql`
+    SELECT h.id, h.object_path FROM handling_copies h
+    WHERE h.destroyed_at IS NULL AND h.expires_at IS NOT NULL AND h.expires_at <= ${now}
+      AND h.child_safety_quarantine_id IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM content_reports r
+        WHERE r.target_kind = h.target_kind AND r.target_key = h.target_key AND r.status <> 'closed'
+      )
+    LIMIT 200
+  `);
+  let n = 0;
+  for (const r of due.rows) {
+    try {
+      if (r.object_path) await storage.deleteObject(r.object_path, { force: true });
+      await db.update(handlingCopiesTable).set({ destroyedAt: new Date(), textContent: null })
+        .where(and(eq(handlingCopiesTable.id, Number(r.id)), isNull(handlingCopiesTable.destroyedAt)));
+      n++;
+    } catch (err) {
+      logger.warn({ err, handlingCopyId: r.id }, "[reports] a handling copy could not be destroyed; retried next run");
+    }
+  }
+  return n;
+}

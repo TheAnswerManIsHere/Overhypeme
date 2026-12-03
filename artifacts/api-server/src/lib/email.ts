@@ -522,6 +522,9 @@ export const SUSPENSION_PERMITTED_KINDS: ReadonlySet<string> = new Set([
   "access_revoked",
   "account_deletion_scheduled",
   "account_deletion_cancelled",
+  // Launch Phase 9, increment 2: a notice about a member's own content under
+  // a report reaches them whatever their account state (plan, *Mail*).
+  "report_owner_notice",
 ]);
 
 /**

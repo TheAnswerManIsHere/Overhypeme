@@ -126,3 +126,32 @@ export async function releaseClaims(tx: Executor, reportId: number, by: string |
     .returning({ id: preservationClaimsTable.id });
   return r.length;
 }
+
+/**
+ * Whether a stored file is out of reach of every ordinary admin view (admin
+ * image tracing, report previews): it belongs to an item a report about a
+ * minor is holding, or to one child safety governs, or it is a handling copy
+ * child safety governs (plan, *Involves a minor*).
+ */
+export async function childSafetyRefusesPath(objectPath: string, executor: Executor = db): Promise<boolean> {
+  const r = await executor.execute<{ n: number }>(sql`
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM preservation_claims pc
+        WHERE pc.material->'objectPaths' ? ${objectPath}
+          AND (
+            (pc.kind = 'hold' AND pc.released_at IS NULL)
+            OR EXISTS (
+              SELECT 1 FROM content_restrictions x
+              WHERE x.target_kind = pc.target_kind AND x.target_key = pc.target_key
+                AND x.cause = 'child_safety' AND x.lifted_at IS NULL
+            )
+          )
+      )
+      OR EXISTS (
+        SELECT 1 FROM handling_copies h WHERE h.object_path = ${objectPath} AND h.child_safety_quarantine_id IS NOT NULL
+      )
+    )::int AS n
+  `);
+  return (r.rows[0]?.n ?? 0) > 0;
+}

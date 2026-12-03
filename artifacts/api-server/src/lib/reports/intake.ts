@@ -1,0 +1,204 @@
+/**
+ * @purpose Report intake (launch Phase 9, increment 2): one intake for all five target kinds. Ordinary categories come from eligible members; the legal ones (involves a minor, a picture of me, copyright) from anyone, behind Turnstile, independent of account state. Places the preservation claim first, then the immediate restriction an intimate-image or minor report carries, the comment threshold, the 48-hour clock and the urgent alert.
+ * @subsystem community
+ *
+ * Plan docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md, *Reports*, *Urgent
+ * alerts*, *The intimate-image request*, *Involves a minor*; David's Q2,
+ * Q3/Q6, Q4, Q5 and Q10 (all 1, Q4: 2). The response never depends on
+ * whether the target exists, is private or is deleted: a member's report of
+ * something they cannot see is answered as received and records nothing; a
+ * legal report is recorded either way, so David sees the complaint.
+ */
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import type { Request } from "express";
+import { db } from "@workspace/db";
+import {
+  contentReportsTable,
+  contentRestrictionsTable,
+  LEGAL_REPORT_CATEGORIES,
+  type ReportCategory,
+  type ReportTargetKind,
+} from "@workspace/db/schema";
+import { reportOperationalAlert } from "../operationalAlerts";
+import { logger } from "../logger";
+import { setCommentRestriction } from "../comments/lifecycle";
+import { placeClaim } from "./preservation";
+import { placeRestriction } from "./restrictions";
+import { findKnownCopies, resolveTarget } from "./targets";
+import { makeHandlingCopy } from "./handlingCopies";
+import { notifyOwner } from "./mail";
+
+/** Intimate images carry 48 clock hours from receipt, weekends included (Q3: 1, Q6: 1). */
+export const INTIMATE_DEADLINE_MS = 48 * 3_600_000;
+/** A comment hides once this many distinct members report it (Q5: 1). */
+export const COMMENT_HIDE_THRESHOLD = 3;
+
+export function isLegalCategory(c: ReportCategory): boolean {
+  return (LEGAL_REPORT_CATEGORIES as readonly string[]).includes(c);
+}
+
+/** Whether a report of this category hides the item at once (Q5: 1). */
+export function hidesAtOnce(category: ReportCategory, intimate: boolean): boolean {
+  return category === "minor" || (category === "about_me" && intimate);
+}
+
+export function isUrgent(category: ReportCategory, intimate: boolean): boolean {
+  return hidesAtOnce(category, intimate);
+}
+
+export interface ReportSubmission {
+  kind: ReportTargetKind;
+  key: string;
+  category: ReportCategory;
+  intimate: boolean;
+  details: string | null;
+  /** The legal forms' fields, as submitted (the intimate-image request's elements among them). */
+  form: Record<string, unknown>;
+  intake: "member" | "legal";
+  reporterUserId: string | null;
+  reporterName: string | null;
+  reporterEmail: string | null;
+  addressHash: string | null;
+  networkHash: string | null;
+}
+
+export type IntakeResult =
+  | { outcome: "received"; reference: string }
+  | { outcome: "already_reported" };
+
+/** The reference the reporter is shown: identifies the submission only. */
+function referenceOf(id: number | null): string {
+  return id === null ? `R-${Date.now().toString(36).toUpperCase()}` : `R-${id.toString(36).toUpperCase()}`;
+}
+
+/**
+ * Take one report. The caller has already applied the intake's own gate
+ * (eligibility for `member`, Turnstile for `legal`) and its rate limits.
+ */
+export async function submitReport(input: ReportSubmission, req: Request): Promise<IntakeResult> {
+  const legal = input.intake === "legal";
+  if (legal !== isLegalCategory(input.category)) throw new Error("intake and category disagree");
+
+  const after = await db.transaction(async (tx) => {
+    const target = await resolveTarget(input.kind, input.key, tx);
+    // A member reports only what they can see; anything else is answered as
+    // received and recorded nowhere, so a guess learns nothing.
+    if (!legal && (!target.exists || !target.viewableBy(req))) return { reportId: null };
+
+    if (!legal && input.reporterUserId) {
+      const [dup] = await tx.select({ id: contentReportsTable.id }).from(contentReportsTable).where(and(
+        eq(contentReportsTable.reporterUserId, input.reporterUserId),
+        eq(contentReportsTable.targetKind, input.kind),
+        eq(contentReportsTable.targetKey, target.key),
+        eq(contentReportsTable.category, input.category),
+      )).limit(1);
+      if (dup) return { duplicate: true as const };
+    }
+
+    const urgent = target.exists && isUrgent(input.category, input.intimate);
+    const now = new Date();
+    const [report] = await tx.insert(contentReportsTable).values({
+      targetKind: input.kind,
+      targetKey: target.key,
+      targetSnapshot: { ...target.snapshot, existed: target.exists },
+      category: input.category,
+      intimate: input.category === "about_me" && input.intimate,
+      intake: input.intake,
+      // A signed-in member's legal report is still attributed to them; the
+      // once-per-category rule covers member intake only.
+      reporterUserId: legal ? null : input.reporterUserId,
+      reporterName: input.reporterName,
+      reporterEmail: input.reporterEmail,
+      reporterAddressHash: input.addressHash,
+      reporterNetworkHash: input.networkHash,
+      details: input.details,
+      form: { ...input.form, ...(legal && input.reporterUserId ? { signedInAs: input.reporterUserId } : {}) },
+      deadlineAt: target.exists && input.category === "about_me" && input.intimate ? new Date(now.getTime() + INTIMATE_DEADLINE_MS) : null,
+      knownCopies: target.exists && input.category === "about_me" && input.intimate ? await findKnownCopies(target, tx) : [],
+    }).onConflictDoNothing().returning({ id: contentReportsTable.id });
+    if (!report) return { duplicate: true as const };
+
+    // The preservation claim, for a legal report about existing material,
+    // whether or not the report hides it (plan, *Preservation starts at intake*).
+    let claimId: number | null = null;
+    if (legal && target.exists) {
+      claimId = await placeClaim(tx, {
+        kind: input.kind, key: target.key, reportId: report.id,
+        claim: input.category === "minor" ? "hold" : "copy",
+        material: target.material,
+      });
+    } else if (legal) {
+      // Recorded as unavailable: nothing by that name existed at intake.
+      await placeClaim(tx, { kind: input.kind, key: target.key, reportId: report.id, claim: "copy", material: {}, unavailable: true });
+    }
+
+    // The immediate restriction (Q5: 1), at most one active urgent one per
+    // item per reporter address (plan, *Security*): a repeat from the same
+    // address is recorded and restricts nothing more.
+    let restrict = false;
+    if (urgent) {
+      const repeat = input.addressHash ? await tx.execute<{ n: number }>(sql`
+        SELECT count(*)::int AS n FROM content_restrictions x JOIN content_reports r ON r.id = x.report_id
+        WHERE x.target_kind = ${input.kind} AND x.target_key = ${target.key} AND x.lifted_at IS NULL
+          AND r.reporter_address_hash = ${input.addressHash} AND r.id <> ${report.id}
+      `) : null;
+      restrict = !(repeat && (repeat.rows[0]?.n ?? 0) > 0);
+      if (restrict && input.kind !== "comment") await placeRestriction(tx, { kind: input.kind, key: target.key, cause: "report", reportId: report.id });
+    }
+    return { reportId: report.id, claimId, restrictComment: restrict && input.kind === "comment", urgent, targetKey: target.key, exists: target.exists };
+  });
+
+  if ("duplicate" in after) return { outcome: "already_reported" };
+  if (after.reportId === null) return { outcome: "received", reference: referenceOf(null) };
+  const reportId = after.reportId;
+
+  // A comment's restriction moves its fact's count, so it is written through
+  // the comment lifecycle, in its own transaction.
+  if (after.restrictComment) {
+    await setCommentRestriction(Number(after.targetKey), { place: { cause: "report", reportId } }).catch((err) => {
+      logger.error({ err, reportId }, "[reports] could not hide a reported comment");
+      reportOperationalAlert("report_attention", { reportId, step: "hide" });
+    });
+  }
+  if (!legal && input.kind === "comment" && after.exists) await maybeHideCommentByThreshold(Number(after.targetKey));
+
+  if (after.urgent) {
+    reportOperationalAlert("urgent_report", { reportId, category: input.category, kind: input.kind });
+    await db.update(contentReportsTable).set({ alertedAt: new Date() }).where(eq(contentReportsTable.id, reportId));
+    // The owner of an intimate image hidden at once is told (plan, *Mail*).
+    // Never for a report about a minor: telling its uploader could warn them.
+    if (input.category === "about_me") {
+      const [report] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).limit(1);
+      if (report) await notifyOwner(report, "hidden");
+    }
+  }
+  if (after.claimId !== null) {
+    const outcome = await makeHandlingCopy(after.claimId).catch(() => "pending" as const);
+    if (outcome === "pending") reportOperationalAlert("report_attention", { reportId, step: "preservation" });
+  }
+  return { outcome: "received", reference: referenceOf(reportId) };
+}
+
+/**
+ * Three distinct members reporting a comment hide it, once (Q5: 1): a
+ * threshold restriction David has lifted is not placed again by later reports.
+ */
+export async function maybeHideCommentByThreshold(commentId: number): Promise<boolean> {
+  const [{ n }] = await db.select({ n: sql<number>`count(DISTINCT ${contentReportsTable.reporterUserId})::int` })
+    .from(contentReportsTable)
+    .where(and(
+      eq(contentReportsTable.targetKind, "comment"),
+      eq(contentReportsTable.targetKey, String(commentId)),
+      eq(contentReportsTable.intake, "member"),
+      isNotNull(contentReportsTable.reporterUserId),
+    ));
+  if (n < COMMENT_HIDE_THRESHOLD) return false;
+  const [ever] = await db.select({ id: contentRestrictionsTable.id }).from(contentRestrictionsTable).where(and(
+    eq(contentRestrictionsTable.targetKind, "comment"),
+    eq(contentRestrictionsTable.targetKey, String(commentId)),
+    eq(contentRestrictionsTable.cause, "member_threshold"),
+  )).limit(1);
+  if (ever) return false;
+  const r = await setCommentRestriction(commentId, { place: { cause: "member_threshold" } });
+  return r.ok;
+}

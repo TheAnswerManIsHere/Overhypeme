@@ -157,7 +157,7 @@ export const handlingCopiesTable = pgTable("handling_copies", {
   childSafetyQuarantineId: bigint("child_safety_quarantine_id", { mode: "number" }),
   destroyedAt: timestamp("destroyed_at", { withTimezone: true }),
 }, (t) => [
-  check("handling_copies_has_material", sql`${t.objectPath} IS NOT NULL OR ${t.textContent} IS NOT NULL`),
+  check("handling_copies_has_material", sql`${t.destroyedAt} IS NOT NULL OR ${t.objectPath} IS NOT NULL OR ${t.textContent} IS NOT NULL`),
   index("idx_handling_copies_target").on(t.targetKind, t.targetKey),
   index("idx_handling_copies_due").on(t.expiresAt).where(sql`destroyed_at IS NULL AND expires_at IS NOT NULL`),
 ]);

@@ -166,7 +166,7 @@ CREATE TABLE IF NOT EXISTS "handling_copies" (
   -- governs this copy, which no ordinary path reads or releases.
   "child_safety_quarantine_id" bigint,
   "destroyed_at" timestamp with time zone,
-  CONSTRAINT "handling_copies_has_material" CHECK (((object_path IS NOT NULL) OR (text_content IS NOT NULL)))
+  CONSTRAINT "handling_copies_has_material" CHECK (((destroyed_at IS NOT NULL) OR (object_path IS NOT NULL) OR (text_content IS NOT NULL)))
 );
 CREATE INDEX IF NOT EXISTS "idx_handling_copies_target" ON "handling_copies" ("target_kind", "target_key");
 CREATE INDEX IF NOT EXISTS "idx_handling_copies_due" ON "handling_copies" ("expires_at") WHERE destroyed_at IS NULL AND expires_at IS NOT NULL;

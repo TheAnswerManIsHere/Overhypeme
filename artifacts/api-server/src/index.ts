@@ -261,6 +261,24 @@ function scheduleRateLimitCounterPurger() {
   });
 }
 
+// Every fifteen minutes: reports upkeep (launch Phase 9, increment 2;
+// jobs/reportsUpkeep.ts). Safe on several instances at once.
+function scheduleReportsUpkeep() {
+  scheduleRecurringTask({
+    cadenceMs: 15 * 60_000,
+    steps: [
+      {
+        id: "reports_upkeep",
+        run: async () => {
+          const { runReportsUpkeep } = await import("./jobs/reportsUpkeep");
+          await runReportsUpkeep();
+        },
+        failureMessage: "reports upkeep failed",
+      },
+    ],
+  });
+}
+
 // Hourly: remove the photos, generated images and memes their owners deleted
 // more than the restore window ago (jobs/contentPurger.ts). Safe on several
 // instances at once: each row is claimed under its owner's lock and re-read.
@@ -726,6 +744,7 @@ scheduleTransientRenderPurger();
 scheduleMemberPictureSettlement();
 scheduleRateLimitCounterPurger();
 scheduleContentPurger();
+scheduleReportsUpkeep();
 scheduleRenderBillingFill();
 scheduleGagDescriptionSweep();
 scheduleAccountDeletionWorker();

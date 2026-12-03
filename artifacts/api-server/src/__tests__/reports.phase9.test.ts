@@ -1,0 +1,390 @@
+/**
+ * @purpose Launch Phase 9, increment 2 (plan docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md, *Testing Plan*; Issue #1512): report intake, restrictions, preservation and the child-safety hand-off, each invariant with its negative case.
+ * @subsystem community
+ */
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import express from "express";
+import request from "supertest";
+import type { Request } from "express";
+
+import { db } from "@workspace/db";
+import {
+  commentsTable, contentReportsTable, contentRestrictionsTable, factsTable, handlingCopiesTable, imageProvenanceTable,
+  memesTable, ncmecReportsTable, preservationClaimsTable, quarantinedMemesTable, uploadImageMetadataTable, usersTable,
+} from "@workspace/db/schema";
+import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
+import { insertLiveFact } from "@workspace/db/live-fact-fixture";
+import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
+
+import reportsRouter from "../routes/reports.js";
+import factsRouter from "../routes/facts.js";
+import memesRouter from "../routes/memes.js";
+import { buildTestApp } from "./helpers/buildTestApp.js";
+import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
+import { ObjectStorageService } from "../lib/objectStorage.js";
+import { deletionStamp } from "../lib/contentVisibility.js";
+import { postComment, deleteComment } from "../lib/comments/lifecycle.js";
+import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
+import { placeRestriction, liftRestrictions, isRestricted } from "../lib/reports/restrictions.js";
+import { confirmChildSafety, dismissReport, notChildSafety, upholdReport, assessMinorReport, liftOneRestriction } from "../lib/reports/actions.js";
+import { destroyFiles, childSafetyRefusesPath } from "../lib/reports/preservation.js";
+import { makeHandlingCopy } from "../lib/reports/handlingCopies.js";
+import { recoverMissingCaseRows, resumeAutomatic } from "../lib/moderation/safetyCases.js";
+import { runContentPurger } from "../jobs/contentPurger.js";
+import { runReportsUpkeep } from "../jobs/reportsUpkeep.js";
+
+const PREFIX = "t-p9rep-";
+const RUN = randomUUID().slice(0, 6);
+const photos = photoBackgrounds();
+const storage = new ObjectStorageService();
+const factIds: number[] = [];
+let factId = 0;
+let admin = "";
+
+async function user(opts: { isAdmin?: boolean } = {}): Promise<string> {
+  const id = `${PREFIX}${randomUUID()}`;
+  await db.insert(usersTable).values({
+    id, email: `${id}@test.local`, displayName: "Someone", pronouns: "they/them", isAdmin: opts.isAdmin ?? false,
+    membershipTier: opts.isAdmin ? "legendary" : "registered", emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
+  });
+  return id;
+}
+
+async function meme(ownerId: string, opts: { isPublic?: boolean } = {}): Promise<{ id: number; slug: string; filePath: string }> {
+  const slug = `p9${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+  const filePath = await storage.uploadObjectBuffer({ subPath: `memes/${slug}.jpg`, buffer: solidJpeg(64, 64), contentType: "image/jpeg" });
+  const [row] = await db.insert(memesTable).values({
+    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Someone lifts ${RUN}`, imageUrl: `/api/memes/${slug}/image`,
+    permalinkSlug: slug, isPublic: opts.isPublic ?? true,
+  } as never).returning({ id: memesTable.id });
+  return { id: row!.id, slug, filePath };
+}
+
+async function visibleComment(authorId: string): Promise<number> {
+  const c = await postComment({ factId, authorId, text: `a comment ${RUN} ${randomUUID()}`, isAdmin: true });
+  return c.id;
+}
+
+async function commentCount(): Promise<number> {
+  const [f] = await db.select({ n: factsTable.commentCount }).from(factsTable).where(eq(factsTable.id, factId));
+  return f!.n;
+}
+
+/** A request as a member, for `viewableBy`. */
+const asReq = (userId: string | null) => ({ user: userId ? { id: userId, isRealAdmin: false } : undefined }) as unknown as Request;
+
+function legal(over: Partial<ReportSubmission>): ReportSubmission {
+  return {
+    kind: "meme", key: "", category: "minor", intimate: false, details: null, form: {}, intake: "legal",
+    reporterUserId: null, reporterName: "A Person", reporterEmail: "person@test.local", addressHash: `addr-${randomUUID()}`, networkHash: null,
+    ...over,
+  };
+}
+
+/** The intakes' counters, so a re-run inside the hour starts fresh. */
+async function resetLimits(): Promise<void> {
+  await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%reports.%'`);
+}
+
+before(async () => {
+  await resetLimits();
+  photos.setUp();
+  const f = await insertLiveFact({ text: `${PREFIX}{NAME} reports ${RUN}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
+  factId = f.id;
+  factIds.push(f.id);
+  admin = await user({ isAdmin: true });
+});
+
+after(async () => {
+  // What references the test users, then the users.
+  await db.execute(sql`DELETE FROM reactions WHERE user_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM comments WHERE author_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM memes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM upload_image_metadata WHERE user_id LIKE ${`${PREFIX}%`}`);
+  await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)).catch(() => undefined);
+  await db.delete(factsTable).where(inArray(factsTable.id, factIds)).catch(() => undefined);
+  await photos.tearDown();
+});
+
+describe("intake", () => {
+  it("a member reports only what they can see, once per category, and the answer never says whether a hidden item exists", async () => {
+    await resetLimits();
+    const owner = await user();
+    const reporter = await user();
+    const pub = await meme(owner);
+    const priv = await meme(owner, { isPublic: false });
+    const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
+
+    const first = await request(app).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "spam" });
+    assert.equal(first.status, 201);
+    const again = await request(app).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "spam" });
+    assert.equal(again.status, 409, "the same category twice is refused");
+    assert.equal((await request(app).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "other" })).status, 201, "another category is a new report");
+
+    const hidden = await request(app).post("/api/reports").send({ kind: "meme", key: priv.slug, category: "spam" });
+    const absent = await request(app).post("/api/reports").send({ kind: "meme", key: "nosuchslug00", category: "spam" });
+    assert.equal(hidden.status, 201);
+    assert.equal(absent.status, 201);
+    assert.deepEqual(Object.keys(hidden.body), Object.keys(absent.body), "a private item and a missing one answer alike");
+    const recorded = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(priv.id))));
+    assert.equal(recorded.length, 0, "nothing is recorded about an item the member cannot see");
+
+    const signedOut = buildTestApp({ kind: "unauthenticated" }, express.Router().use(reportsRouter));
+    assert.equal((await request(signedOut).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "spam" })).status, 401, "ordinary intake needs an account");
+    assert.equal((await request(signedOut).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "minor" })).status, 401);
+  });
+
+  it("legal intake takes a signed-out report, recorded whether or not the item exists, and the answer is the same", async () => {
+    await resetLimits();
+    const owner = await user();
+    const m = await meme(owner, { isPublic: false });
+    const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(reportsRouter));
+    const body = { category: "copyright", name: "A Rights Holder", email: "rights@test.local", work: "My photograph", signature: "A Rights Holder", goodFaith: true, accurate: true, captchaToken: "t" };
+    const exists = await request(app).post("/api/reports/legal").send({ kind: "meme", key: m.slug, ...body });
+    const missing = await request(app).post("/api/reports/legal").send({ kind: "meme", key: "nosuchslug01", ...body });
+    assert.equal(exists.status, 201);
+    assert.equal(missing.status, 201);
+    assert.deepEqual(Object.keys(exists.body), Object.keys(missing.body));
+    const incomplete = await request(app).post("/api/reports/legal").send({ kind: "meme", key: m.slug, ...body, goodFaith: false });
+    assert.equal(incomplete.status, 400, "the complete request is required");
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    assert.equal(r?.category, "copyright");
+    assert.equal(await isRestricted("meme", m.id), false, "a copyright report never hides at intake");
+    const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
+    assert.ok(claim?.satisfiedAt, "its material is copied at once");
+  });
+
+  it("an intimate-image report hides at once, carries 48 clock hours, alerts, and lists known copies: an exact copy and an embedding meme, not a picture sharing a source photo", async () => {
+    const owner = await user();
+    const photo = await photos.seed(owner);
+    const copyPath = await photos.seed(owner);
+    const unrelated = await photos.seed(owner);
+    // The same bytes, recorded under two paths; another picture with a different hash.
+    const sha = `${RUN}`.padEnd(64, "a");
+    await db.insert(imageProvenanceTable).values([
+      { id: Date.now() * 1000 + 1, kind: "upload", actorKind: "system", snapshot: {}, byteSize: 1, objectPath: photo, sha256: sha, mime: "image/jpeg" },
+      { id: Date.now() * 1000 + 2, kind: "upload", actorKind: "system", snapshot: {}, byteSize: 1, objectPath: copyPath, sha256: sha, mime: "image/jpeg" },
+      { id: Date.now() * 1000 + 3, kind: "upload", actorKind: "system", snapshot: {}, byteSize: 1, objectPath: unrelated, sha256: "b".repeat(64), mime: "image/jpeg" },
+    ] as never);
+    const embedding = await meme(owner);
+    await db.update(memesTable).set({ imageSource: { type: "upload", uploadKey: photo } } as never).where(eq(memesTable.id, embedding.id));
+
+    const before = Date.now();
+    await submitReport(legal({ kind: "photo", key: photo, category: "about_me", intimate: true, form: { signature: "x", goodFaith: true } }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "photo"), eq(contentReportsTable.targetKey, photo)));
+    assert.ok(r);
+    assert.equal(await isRestricted("photo", photo), true, "hidden at once");
+    assert.ok(r.deadlineAt && Math.abs(r.deadlineAt.getTime() - (before + 48 * 3_600_000)) < 60_000, "48 clock hours from receipt");
+    assert.ok(r.alertedAt, "alerted");
+    const keys = r.knownCopies.map((c) => `${c.kind}:${c.key}:${c.why}`).sort();
+    assert.deepEqual(keys, [`meme:${embedding.id}:embeds`, `photo:${copyPath}:exact`].sort());
+
+    // Upholding hides the copies too; dismissing would lift only this report's restrictions.
+    await upholdReport(r.id, admin, "confirmed");
+    assert.equal(await isRestricted("photo", copyPath), true);
+    assert.equal(await isRestricted("meme", embedding.id), true);
+    assert.equal(await isRestricted("photo", unrelated), false);
+  });
+
+  it("re-alerts an unresolved urgent report at 24 and at 40 hours, once each", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const at = (h: number) => new Date(r!.createdAt.getTime() + h * 3_600_000);
+    await runReportsUpkeep(at(23));
+    assert.equal((await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)))[0]!.realertsSent, 0);
+    await runReportsUpkeep(at(25));
+    await runReportsUpkeep(at(26));
+    assert.equal((await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)))[0]!.realertsSent, 1);
+    await runReportsUpkeep(at(41));
+    assert.equal((await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)))[0]!.realertsSent, 2);
+  });
+});
+
+describe("comments and restrictions", () => {
+  it("three distinct members hide a comment once; the count follows; lifting one restriction never lifts another", async () => {
+    const author = await user();
+    const commentId = await visibleComment(author);
+    const start = await commentCount();
+    const members = [await user(), await user(), await user(), await user()];
+    const apps = members.map((m) => buildTestApp({ kind: "authenticated", userId: m }, express.Router().use(reportsRouter)));
+    await resetLimits();
+    await request(apps[0]!).post("/api/reports").send({ kind: "comment", key: String(commentId), category: "spam" });
+    await request(apps[0]!).post("/api/reports").send({ kind: "comment", key: String(commentId), category: "other" });
+    await request(apps[1]!).post("/api/reports").send({ kind: "comment", key: String(commentId), category: "spam" });
+    assert.equal(await isRestricted("comment", commentId), false, "two members is not three, however many reports");
+    await request(apps[2]!).post("/api/reports").send({ kind: "comment", key: String(commentId), category: "harassment" });
+    assert.equal(await isRestricted("comment", commentId), true, "the third member hides it");
+    assert.equal(await commentCount(), start - 1, "the fact's count follows");
+
+    const [threshold] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKey, String(commentId)), eq(contentRestrictionsTable.cause, "member_threshold")));
+    // A second, independent restriction on the same comment.
+    const { setCommentRestriction } = await import("../lib/comments/lifecycle.js");
+    await setCommentRestriction(commentId, { place: { cause: "report", placedBy: admin } });
+    await liftOneRestriction(threshold!.id, admin, "reviewed the threshold");
+    assert.equal(await isRestricted("comment", commentId), true, "the other restriction still holds");
+    assert.equal(await commentCount(), start - 1);
+    const [other] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKey, String(commentId)), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt)));
+    await liftOneRestriction(other!.id, admin, "reviewed");
+    assert.equal(await isRestricted("comment", commentId), false);
+    assert.equal(await commentCount(), start, "visible again, counted again");
+
+    // The threshold fired once: a fourth member does not re-hide what David lifted.
+    await request(apps[3]!).post("/api/reports").send({ kind: "comment", key: String(commentId), category: "spam" });
+    assert.equal(await isRestricted("comment", commentId), false);
+  });
+
+  it("a restricted fact leaves its public reads and a restricted comment its fact's list; a heart on either is refused", async () => {
+    const author = await user();
+    const f = await insertLiveFact({ text: `${PREFIX}{NAME} is restricted ${RUN}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
+    factIds.push(f.id);
+    const app = buildTestApp({ kind: "authenticated", userId: author }, express.Router().use(factsRouter, memesRouter));
+    assert.equal((await request(app).get(`/api/facts/${f.id}`)).status, 200);
+    const restriction = await placeRestriction(db, { kind: "fact", key: f.id, cause: "report" });
+    assert.equal((await request(app).get(`/api/facts/${f.id}`)).status, 404);
+    const [stillActive] = await db.select({ a: factsTable.isActive }).from(factsTable).where(eq(factsTable.id, f.id));
+    assert.equal(stillActive!.a, true, "the restriction never clears is_active");
+    await liftRestrictions(db, { id: restriction }, { liftedBy: admin, reason: "test" });
+    assert.equal((await request(app).get(`/api/facts/${f.id}`)).status, 200, "served again when lifted");
+
+    const commentId = await visibleComment(author);
+    const { setCommentRestriction } = await import("../lib/comments/lifecycle.js");
+    await setCommentRestriction(commentId, { place: { cause: "report" } });
+    const list = await request(app).get(`/api/facts/${factId}/comments`);
+    assert.ok(!(list.body.comments as Array<{ id: number }>).some((c) => c.id === commentId), "not listed");
+    assert.equal((await request(app).post(`/api/comments/${commentId}/heart`)).status, 404, "no heart on a hidden comment");
+  });
+
+  it("a heart racing the comment's deletion waits, never deadlocks", async () => {
+    const author = await user();
+    const hearter = await user();
+    const commentId = await visibleComment(author);
+    const { toggleHeart } = await import("../lib/reactions.js");
+    const results = await Promise.allSettled([toggleHeart(hearter, "comment", commentId), deleteComment(commentId, { admin: true })]);
+    for (const r of results) {
+      if (r.status === "rejected") assert.doesNotMatch(String(r.reason), /deadlock/i, "no deadlock");
+    }
+  });
+});
+
+describe("preservation", () => {
+  it("a minor report's hold keeps the files through owner deletion, the purge and account deletion", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    // The owner deletes it, and its window passes.
+    await db.update(memesTable).set({ deletedAt: new Date(Date.now() - 2 * 86_400_000), purgeAfter: new Date(Date.now() - 86_400_000) }).where(eq(memesTable.id, m.id));
+    const purge = await runContentPurger({ memeIds: [m.id], photoPaths: [], generatedIds: [] });
+    assert.equal(purge.memes.purged, 0, "the purge skips a held meme");
+    assert.ok(await storage.getObjectEntityFile(m.filePath).then(() => true, () => false), "its file is kept");
+    const [row] = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, m.id));
+    assert.ok(row, "and its row");
+
+    // The file sweep and account deletion go through the same boundary.
+    const kept = await destroyFiles(storage, [m.filePath]);
+    assert.deepEqual(kept.kept, [m.filePath]);
+    assert.ok(await storage.getObjectEntityFile(m.filePath).then(() => true, () => false));
+  });
+
+  it("a copy claim is satisfied by its handling copy, after which ordinary deletion proceeds; a failed copy leaves the claim in force", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: false, form: { signature: "x", goodFaith: true } }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
+    assert.ok(claim!.satisfiedAt, "copied at intake");
+    const copies = await db.select().from(handlingCopiesTable).where(eq(handlingCopiesTable.claimId, claim!.id));
+    assert.ok(copies.length >= 1 && copies[0]!.objectPath?.includes("/restricted/handling/"));
+    await destroyFiles(storage, [m.filePath]);
+    assert.equal(await storage.getObjectEntityFile(m.filePath).then(() => true, () => false), false, "the original may go once copied");
+
+    // A claim whose material cannot be read stays in force.
+    const gone = await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: "999999999", kind: "copy", material: { objectPaths: ["/objects/memes/nothing-here.jpg"] } }).returning();
+    assert.equal(await makeHandlingCopy(gone[0]!.id, storage), "pending");
+    const [still] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, gone[0]!.id));
+    assert.equal(still!.satisfiedAt, null);
+    assert.ok(still!.lastError);
+  });
+
+  it("material that never existed is recorded as unavailable, not as a claim that blocks", async () => {
+    await submitReport(legal({ kind: "meme", key: "nosuchslug02", category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, "nosuchslug02")));
+    const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
+    assert.ok(claim!.unavailableAt);
+  });
+});
+
+describe("the child-safety hand-off", () => {
+  it("one view to assess; confirm makes one case in manual handling that automated filing never takes; it survives recovery; tracing and restore refuse it", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor", reporterEmail: "second@test.local" }), asReq(null));
+    const reports = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    assert.equal(reports.length, 2);
+
+    const seen = await assessMinorReport(reports[0]!.id, admin);
+    assert.equal(seen.kind, "image");
+    await assert.rejects(assessMinorReport(reports[0]!.id, admin), /already been viewed/);
+    assert.equal(await childSafetyRefusesPath(m.filePath), true, "a held picture is refused to admin tracing");
+
+    const first = await confirmChildSafety(reports[0]!.id, admin, null);
+    const second = await confirmChildSafety(reports[1]!.id, admin, null);
+    assert.ok(first.quarantineId);
+    assert.equal(second.quarantineId, first.quarantineId, "a repeated confirm links to the one case");
+    assert.equal(second.linked, true);
+
+    const [q] = await db.select().from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, first.quarantineId!));
+    assert.equal(q!.source, "human_report");
+    const [c] = await db.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.quarantineId, first.quarantineId!));
+    assert.equal(c!.matchSource, "human_report");
+    assert.ok(c!.manualHandlingSince, "in manual handling from creation");
+    await assert.rejects(resumeAutomatic(c!.id, "try it", { userId: admin, label: "test" }), /filed by hand/);
+
+    // Recovery keeps the source and the manual handling: a human-confirmed
+    // case whose report row was never written comes back as one.
+    const [orphan] = await db.insert(quarantinedMemesTable).values({
+      evidenceObjectPath: `/objects/restricted/quarantine/${RUN}-orphan.jpg`, source: "human_report", reportIntent: true,
+    }).returning({ id: quarantinedMemesTable.id });
+    await recoverMissingCaseRows();
+    const [recovered] = await db.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.quarantineId, orphan!.id));
+    assert.equal(recovered!.matchSource, "human_report");
+    assert.ok(recovered!.manualHandlingSince, "recovered into manual handling");
+
+    // Child safety governs: no ordinary lift releases it.
+    const [x] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKey, String(m.id)), eq(contentRestrictionsTable.cause, "child_safety")));
+    await assert.rejects(liftOneRestriction(x!.id, admin, "trying"), /Child safety governs/);
+    assert.equal(await liftRestrictions(db, { reportId: reports[0]!.id }, { liftedBy: admin, reason: "trying" }), 1, "only the report's own restriction lifts");
+    assert.equal(await isRestricted("meme", m.id), true, "still hidden");
+    assert.equal(await childSafetyRefusesPath(m.filePath), true);
+  });
+
+  it("\"not a child-safety matter\" releases the hold and lifts the report's restriction", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await assert.rejects(dismissReport(r!.id, admin, null), /Confirm/, "an ordinary dismissal is not offered for a minor report");
+    await notChildSafety(r!.id, admin, "an adult");
+    assert.equal(await isRestricted("meme", m.id), false);
+    assert.equal(await childSafetyRefusesPath(m.filePath), false);
+  });
+
+  it("a failed hand-off leaves the report restricted, claimed and awaiting", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    // The claim names files that cannot be read.
+    await db.update(preservationClaimsTable).set({ material: { objectPaths: ["/objects/memes/unreadable.jpg"] } }).where(eq(preservationClaimsTable.reportId, r!.id));
+    await assert.rejects(confirmChildSafety(r!.id, admin, null), /did not complete/);
+    const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
+    assert.equal(after!.status, "awaiting_handoff");
+    assert.equal(await isRestricted("meme", m.id), true);
+  });
+});
+
+void inArray; void uploadImageMetadataTable; void deletionStamp;
