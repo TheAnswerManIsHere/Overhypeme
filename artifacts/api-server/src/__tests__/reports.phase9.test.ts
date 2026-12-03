@@ -630,3 +630,27 @@ describe("round 3 corrections (Codex, PR #1517)", () => {
     for (const kind of ["report_owner_notice", "report_outcome"]) assert.ok(SUSPENSION_PERMITTED_KINDS.has(kind), kind);
   });
 });
+
+describe("round 5 corrections (Codex, PR #1517)", () => {
+  it("a storage failure during the view to assess leaves the one view unspent; once storage is back it is shown, once", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "minor")));
+    const proto = ObjectStorageService.prototype as unknown as { getObjectEntityFile: (...a: unknown[]) => Promise<unknown> };
+    const real = proto.getObjectEntityFile;
+    proto.getObjectEntityFile = async () => { throw new Error("storage timed out"); };
+    try {
+      await assert.rejects(assessMinorReport(r!.id, admin), /could not be read just now/);
+    } finally {
+      proto.getObjectEntityFile = real;
+    }
+    const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
+    assert.equal(after!.assessedAt, null, "the view is not spent");
+    const audits = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM admin_actions WHERE action = 'report_assess_view' AND detail->>'reportId' = ${String(r!.id)}`);
+    assert.equal(audits.rows[0]!.n, 0, "no view recorded");
+    const seen = await assessMinorReport(r!.id, admin);
+    assert.equal(seen.kind, "image");
+    await assert.rejects(assessMinorReport(r!.id, admin), /already been viewed/);
+  });
+});

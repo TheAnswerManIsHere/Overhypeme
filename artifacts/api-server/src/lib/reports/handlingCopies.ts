@@ -36,7 +36,7 @@ export async function readStored(storage: ObjectStorageService, path: string): P
  * A stored file's bytes and type; `"missing"` when storage says it does not
  * exist (destroyed), or null for any other failure (which may pass).
  */
-async function readStoredOrMissing(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
+export async function readStoredOrMissing(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   try {
     const file = await storage.getObjectEntityFile(path);
     const res = await storage.downloadObject(file, 0);

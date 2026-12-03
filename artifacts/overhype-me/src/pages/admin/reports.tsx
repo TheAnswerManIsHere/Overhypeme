@@ -146,7 +146,7 @@ function MinorActions({ r, onDone, setError }: { r: Report; onDone: () => void; 
       )}
       {seen?.kind === "image" && <img src={seen.dataUrl} alt="The reported item, shown once" className="max-h-80 rounded-sm border border-border" />}
       {seen?.kind === "text" && <blockquote className="border-l-2 border-border pl-2 text-sm">{seen.text}</blockquote>}
-      {seen?.kind === "gone" && <p className="text-xs text-muted-foreground">Its files could not be read.</p>}
+      {seen?.kind === "gone" && <p className="text-xs text-muted-foreground">Its files are gone; nothing was shown and your one view is not used.</p>}
       {r.assessed && !seen && <p className="text-xs text-muted-foreground">Already viewed once.</p>}
       <div className="flex flex-wrap gap-2">
         <ConfirmedAction label="Confirm: hand to child safety" variant="danger" testId="child-safety"

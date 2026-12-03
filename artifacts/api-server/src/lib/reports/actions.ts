@@ -30,7 +30,8 @@ import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, placeRestriction, type RestrictionInput } from "./restrictions";
 import { releaseClaims } from "./preservation";
-import { copyExpiryFor, readStored } from "./handlingCopies";
+import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
+import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
 
@@ -214,13 +215,20 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
 
 export type AssessedMaterial = { kind: "text"; text: string } | { kind: "image"; contentType: string; dataUrl: string } | { kind: "gone" };
 
-async function firstReadable(paths: string[]): Promise<{ bytes: Buffer; contentType: string } | null> {
+/**
+ * The first of `paths` that can be read; `"missing"` when every one is
+ * verifiably gone, null when one could not be read for another reason (which
+ * may pass).
+ */
+async function firstReadable(paths: string[]): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   const storage = new ObjectStorageService();
+  let missing = 0;
   for (const path of paths) {
-    const stored = await readStored(storage, path);
+    const stored = await readStoredOrMissing(storage, path);
+    if (stored === "missing") { missing++; continue; }
     if (stored) return stored;
   }
-  return null;
+  return missing === paths.length ? "missing" : null;
 }
 
 async function materialOf(report: ContentReport): Promise<{ text?: string; paths: string[]; ownerId: string | null }> {
@@ -232,17 +240,47 @@ async function materialOf(report: ContentReport): Promise<{ text?: string; paths
 }
 
 /**
+ * A reported picture's bytes: its first readable file, or for a recipe meme
+ * never baked, its render (as `makeHandlingCopy` does). `"missing"` when it is
+ * verifiably gone, null when it could not be read now.
+ */
+async function pictureOf(report: ContentReport, paths: string[]): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
+  const stored = await firstReadable(paths);
+  if (stored !== "missing" || report.targetKind !== "meme") return stored;
+  const id = positiveInt(report.targetKey);
+  const [meme] = id === null ? [] : await db.select().from(memesTable).where(eq(memesTable.id, id)).limit(1);
+  if (!meme?.imageSource) return "missing";
+  try { return { bytes: await renderStoredMeme(meme), contentType: "image/jpeg" }; } catch { return null; }
+}
+
+/** What the view shows, read before the one view is spent; null when it could not be read now. */
+async function assessable(report: ContentReport): Promise<AssessedMaterial | null> {
+  const m = await materialOf(report);
+  if (m.text != null) return { kind: "text", text: m.text };
+  const stored = await pictureOf(report, m.paths);
+  if (stored === null) return null;
+  if (stored === "missing") return { kind: "gone" };
+  return { kind: "image", contentType: stored.contentType, dataUrl: `data:${stored.contentType};base64,${stored.bytes.toString("base64")}` };
+}
+
+/**
  * The one audited "view to assess": the reported item as it was publicly
  * shown, once. A second call is refused, and so is one after child safety
- * has accepted the item.
+ * has accepted the item. The view is spent only when there is something to
+ * show: material that could not be read now leaves it to try again, and
+ * material that is gone spends nothing (Codex, PR #1517 round 5).
  */
 export async function assessMinorReport(reportId: number, adminId: string): Promise<AssessedMaterial> {
   const [report] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).limit(1);
   if (!report) throw new ReportActionError(404, "No such report.");
   if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor has a view to assess.");
   if (report.status === "closed") throw new ReportActionError(409, "This report is already closed.");
+  if (report.assessedAt) throw new ReportActionError(409, "This report has already been viewed once.");
   if (await childSafetyGoverns(report.targetKind, report.targetKey)) throw new ReportActionError(409, "Child safety governs this item.");
-  // The view and its audit entry commit together, once.
+  const material = await assessable(report);
+  if (material === null) throw new ReportActionError(503, "It could not be read just now. Your one view is not used; try again shortly.");
+  if (material.kind === "gone") return material;
+  // The view and its audit entry commit together, once, before anything is shown.
   await db.transaction(async (tx) => {
     const won = await tx.update(contentReportsTable).set({ assessedAt: new Date(), assessedBy: adminId })
       .where(and(eq(contentReportsTable.id, reportId), isNull(contentReportsTable.assessedAt), ne(contentReportsTable.status, "closed")))
@@ -250,11 +288,7 @@ export async function assessMinorReport(reportId: number, adminId: string): Prom
     if (won.length === 0) throw new ReportActionError(409, "This report has already been viewed once.");
     await record(tx, adminId, "report_assess_view", report);
   });
-  const m = await materialOf(report);
-  if (m.text != null) return { kind: "text", text: m.text };
-  const stored = await firstReadable(m.paths);
-  if (!stored) return { kind: "gone" };
-  return { kind: "image", contentType: stored.contentType, dataUrl: `data:${stored.contentType};base64,${stored.bytes.toString("base64")}` };
+  return material;
 }
 
 /**
@@ -302,8 +336,8 @@ export async function confirmChildSafety(reportId: number, adminId: string, note
         linked = quarantineId !== null;
         if (!linked) {
           const m = await materialOf(report);
-          const stored = await firstReadable(m.paths);
-          if (!stored) { failed = true; throw new Error("the reported picture's files could not be read"); }
+          const stored = await pictureOf(report, m.paths);
+          if (!stored || stored === "missing") { failed = true; throw new Error("the reported picture's files could not be read"); }
           const owner = await liveOwner(m.ownerId);
           const memeId = report.targetKind === "meme" ? Number(report.targetKey) : null;
           const [meme] = memeId ? await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, memeId)).limit(1) : [];
