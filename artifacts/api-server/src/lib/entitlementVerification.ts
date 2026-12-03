@@ -189,7 +189,8 @@ export async function listAllPages<T extends { id: string }>(
   return { complete: false, reason: `exceeded ${MAX_PAGES} pages` };
 }
 
-const asId = (value: string | { id: string } | null | undefined): string | null =>
+/** An expandable Stripe reference's id: the string, or the expanded object's `id`. */
+export const asId = (value: string | { id: string } | null | undefined): string | null =>
   typeof value === "string" ? value : (value?.id ?? null);
 
 // ---------------------------------------------------------------------------

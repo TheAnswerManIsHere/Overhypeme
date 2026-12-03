@@ -10,7 +10,7 @@ import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { adminActionsTable, asyncJobsTable, usersTable, IN_FLIGHT_JOB_STATUSES, type StripeCheckAction, type StripeCheckKind, type StripeCheckRunSummary, type StripeCheckProgress } from "@workspace/db/schema";
 import { STRIPE_CHECK_CADENCE_MS, STRIPE_CHECK_QUEUE } from "./run";
-import { readStripeCheckState } from "./state";
+import { readStripeCheckState, type StripeCheckState } from "./state";
 
 /** Past this since the last complete run, the panel says the check is overdue (the task's cadence plus its grace). */
 export const STRIPE_CHECK_OVERDUE_MS = STRIPE_CHECK_CADENCE_MS + 6 * 60 * 60_000;
@@ -79,6 +79,12 @@ export interface StripeCheckView {
   items: StripeCheckItemView[];
 }
 
+/** Overdue: no complete run (or, before the first, no run) for longer than the cadence and its grace. */
+function overdueOf(state: StripeCheckState, now: Date): boolean {
+  const reference = state.coverage?.lastCompleteRunAt ?? state.coverage?.lastRunAt ?? null;
+  return reference !== null && now.getTime() - reference.getTime() > STRIPE_CHECK_OVERDUE_MS;
+}
+
 const memberLabel = (u: { displayName: string | null; firstName: string | null; lastName: string | null; email: string | null }): string =>
   u.displayName || [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email || "a member";
 
@@ -94,15 +100,13 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
     : [];
   const byId = new Map(users.map((u) => [u.id, u]));
   const lastComplete = state.coverage?.lastCompleteRunAt ?? null;
-  // Overdue counts from the last complete run, or from the first run's start when there has never been one.
-  const reference = lastComplete ?? state.coverage?.lastRunAt ?? null;
   return {
     mode: state.mode,
     declared: state.accountId !== null,
     lastRun: state.coverage?.lastRunSummary ?? null,
     lastCompleteRunAt: lastComplete?.toISOString() ?? null,
     running: job ? { jobId: job.id, status: job.status, progress: state.coverage?.runProgress ?? null } : null,
-    overdue: reference !== null && now.getTime() - reference.getTime() > STRIPE_CHECK_OVERDUE_MS,
+    overdue: overdueOf(state, now),
     items: state.open.map((i) => {
       const u = i.userId ? byId.get(i.userId) : undefined;
       return {
@@ -135,19 +139,21 @@ export interface StripeCheckDashboard {
 }
 
 export async function readStripeCheckDashboard(now = new Date()): Promise<StripeCheckDashboard> {
-  const view = await readStripeCheckView(now);
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
-  const repairs = await db.select({ kind: sql<string>`${adminActionsTable.detail}->>'kind'`, n: sql<number>`count(*)::int` })
-    .from(adminActionsTable)
-    .where(and(eq(adminActionsTable.action, "stripe_check_repair"), gte(adminActionsTable.createdAt, weekAgo), sql`${adminActionsTable.detail}->>'phase' = 'outcome'`, sql`${adminActionsTable.detail}->>'outcome' = 'repaired'`))
-    .groupBy(sql`${adminActionsTable.detail}->>'kind'`);
-  const byKind = Object.fromEntries(repairs.map((r) => [r.kind ?? "other", r.n]));
+  const [state, repairs] = await Promise.all([
+    readStripeCheckState(),
+    db.select({ kind: sql<string>`${adminActionsTable.detail}->>'kind'`, n: sql<number>`count(*)::int` })
+      .from(adminActionsTable)
+      .where(and(eq(adminActionsTable.action, "stripe_check_repair"), gte(adminActionsTable.createdAt, weekAgo), sql`${adminActionsTable.detail}->>'phase' = 'outcome'`, sql`${adminActionsTable.detail}->>'outcome' = 'repaired'`))
+      .groupBy(sql`${adminActionsTable.detail}->>'kind'`),
+  ]);
+  const lastRun = state.coverage?.lastRunSummary ?? null;
   return {
-    mode: view.mode,
-    open: view.items.length,
-    oldestOpenAt: view.items[0]?.firstSeenAt ?? null,
-    lastRun: view.lastRun ? { at: view.lastRun.finishedAt, complete: view.lastRun.complete } : null,
-    overdue: view.overdue,
-    repairedThisWeek: { total: repairs.reduce((s, r) => s + r.n, 0), byKind },
+    mode: state.mode,
+    open: state.open.length,
+    oldestOpenAt: state.open[0]?.firstSeenAt.toISOString() ?? null,
+    lastRun: lastRun ? { at: lastRun.finishedAt, complete: lastRun.complete } : null,
+    overdue: overdueOf(state, now),
+    repairedThisWeek: { total: repairs.reduce((s, r) => s + r.n, 0), byKind: Object.fromEntries(repairs.map((r) => [r.kind ?? "other", r.n])) },
   };
 }

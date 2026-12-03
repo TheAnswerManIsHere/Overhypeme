@@ -46,7 +46,7 @@ import {
   type StripeCheckKind,
 } from "@workspace/db/schema";
 import type { StripeApi } from "../stripeApi";
-import { listAllPages } from "../entitlementVerification";
+import { asId as idOf, listAllPages } from "../entitlementVerification";
 import {
   prepareOneTimeCheckout,
   prepareSubscriptionRefresh,
@@ -57,14 +57,14 @@ import {
 } from "../membershipRefresh";
 import { QUALIFIABLE_SUBSCRIPTION_STATUSES } from "../membershipState";
 import { isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "../credits/pack";
-import { isAppSubscription, prepareMembershipGrant } from "../credits/membership";
+import { isAppSubscription, paymentIntentForInvoice, prepareMembershipGrant } from "../credits/membership";
 import { takebackFor, takenBack } from "../credits/reversals";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "../billableSubscriptions";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import { logger } from "../logger";
 
 /** What each kind of finding takes to put right (plan E, *Findings*). */
-export const ACTION_OF: Record<StripeCheckKind, StripeCheckAction> = {
+const ACTION_OF: Record<StripeCheckKind, StripeCheckAction> = {
   access_kept: "repair",
   access_missing: "repair",
   record_differs: "repair",
@@ -115,7 +115,6 @@ export interface CheckInput {
 
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
 const day = (d: Date | number): string => new Date(typeof d === "number" ? d * 1000 : d).toISOString().slice(0, 10);
-const idOf = (v: string | { id: string } | null | undefined): string | null => (typeof v === "string" ? v : (v?.id ?? null));
 
 /** Plain words for a verifier's or a preparer's refusal. */
 function reasonInWords(code: string): string {
@@ -331,24 +330,17 @@ async function checkDisputesOn(run: Run, stripe: StripeApi, paymentIntentId: str
 
 // ─── Direction 2: Stripe → ours ─────────────────────────────────────────────
 
-/** The PaymentIntent that paid an invoice, or null when none did; undefined when the read failed. */
+/** The PaymentIntent that paid an invoice, or null when none did; undefined when it could not be read in full. */
 async function paymentIntentOfInvoice(stripe: StripeApi, invoiceId: string): Promise<string | null | undefined> {
-  const payments = await listAllPages<Stripe.InvoicePayment>((p) => stripe.invoicePayments.list({ invoice: invoiceId, ...p }));
-  if (!payments.complete) return undefined;
-  for (const payment of payments.items) {
-    if (payment.status !== "paid") continue;
-    const intent = idOf(payment.payment?.payment_intent as string | { id: string } | null | undefined);
-    if (intent) return intent;
-  }
-  return null;
+  try { return await paymentIntentForInvoice(stripe, invoiceId); } catch { return undefined; }
 }
 
 /**
  * One completed checkout: is the source or purchase its webhook would have
- * written here? Exported for re-verifying an open item by its id once its
+ * written here? Also used to re-verify an open item by its id once its
  * checkout has left every window.
  */
-export async function checkCheckoutSession(run: Run, stripe: StripeApi, session: Stripe.Checkout.Session, recorded: RecordedPayments): Promise<void> {
+async function checkCheckoutSession(run: Run, stripe: StripeApi, session: Stripe.Checkout.Session, recorded: RecordedPayments): Promise<void> {
   const sid = session.id;
   if (session.metadata?.[STRIPE_APP_TAG.key] !== STRIPE_APP_TAG.value) return;
   // A subscription checkout is checked through its subscription (direction 2).
@@ -405,7 +397,7 @@ function notGranted(run: Run, sid: string, userId: string, what: string, reason:
   run.add("unverifiable", sid, userId, `A paid ${what} of ${day(session.created)} could not be verified: ${reasonInWords(reason)}. Look it up in Stripe's dashboard.`, pi ? [pi] : []);
 }
 
-export interface RecordedPayments {
+interface RecordedPayments {
   purchaseByIntent: Set<string>;
   purchaseBySession: Set<string>;
   lifetimeIntents: Set<string>;
@@ -533,7 +525,7 @@ async function listWindowSessions(stripe: StripeApi, from: Date, to: Date) {
   }));
 }
 
-export function recordedPaymentsOf(local: Awaited<ReturnType<typeof readLocal>>): RecordedPayments {
+function recordedPaymentsOf(local: Awaited<ReturnType<typeof readLocal>>): RecordedPayments {
   return {
     purchaseByIntent: new Set(local.purchases.map((p) => p.providerRef)),
     purchaseBySession: new Set(local.purchases.map((p) => p.checkoutSessionId).filter((x): x is string => !!x)),
@@ -592,4 +584,3 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
   };
 }
 
-export type { Run };

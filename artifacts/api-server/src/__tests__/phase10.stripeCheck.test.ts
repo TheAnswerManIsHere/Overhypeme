@@ -203,7 +203,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     const pack = account.buyOnce(m.customer, m.userId, "pack");
     await deliver(...pack.events);
 
-    const { summary } = await check();
+    const summary = await check();
     assert.equal(summary.complete, true, `incomplete: ${summary.incomplete.join("; ")}`);
     assert.deepEqual(await openItems(), []);
     assert.ok(summary.examined >= 3, "the subscription, its invoice and the pack were read");
@@ -228,7 +228,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
       claims: await db.select().from(stripeProcessedEventsTable).where(inArray(stripeProcessedEventsTable.eventId, account.events.map((e) => e.id))),
     });
     const before = JSON.stringify(await snapshot());
-    const { summary } = await check();
+    const summary = await check();
     assert.equal(JSON.stringify(await snapshot()), before, "the check writes nothing to entitlements, credits or claims");
 
     assert.equal(summary.complete, true, summary.incomplete.join("; "));
@@ -246,7 +246,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     useAccount();
     const m = await member();
     const bought = account.subscribe(m.customer, m.userId); // every event withheld
-    const { summary } = await check();
+    const summary = await check();
     assert.equal(summary.complete, true, summary.incomplete.join("; "));
     const kinds = (await openItems()).map((i) => `${i.kind}:${i.objectId}`).sort();
     assert.deepEqual(kinds, [`credits_missing:${bought.invoice.id}`, `payment_unrecorded:${bought.subscription.id}`].sort());
@@ -277,7 +277,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     await deliver(...sub.events);
     const onLifetime = account.openDispute(life.paymentIntent.id); // withheld
     const onInvoice = account.openDispute(account.paymentIntentOfInvoice(sub.invoice.id)); // withheld
-    const { summary } = await check();
+    const summary = await check();
     assert.equal(summary.complete, true, summary.incomplete.join("; "));
     const items = await openItems();
     const disputes = items.filter((i) => i.kind === "dispute_unrecorded").map((i) => i.objectId).sort();
@@ -298,7 +298,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     account.subscribe(ghostCustomer, ghost);
     account.buyOnce(ghostCustomer, ghost, "pack");
 
-    const { summary } = await check();
+    const summary = await check();
     assert.equal(summary.complete, true, summary.incomplete.join("; "));
     const items = await openItems();
     assert.deepEqual(items.map((i) => i.kind), ["two_billable_subscriptions"], JSON.stringify(items));
@@ -333,7 +333,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     assert.equal(checkAlerts().length, 2, "another item found: one more");
 
     await deliver(...cancelA, ...p.events);
-    const { summary } = await check();
+    const summary = await check();
     assert.equal(summary.resolved, 2, JSON.stringify(summary));
     assert.equal(checkAlerts().length, 2, "recovery: none");
     assert.equal(await healthy(), true, "nothing open: healthy again");
@@ -379,7 +379,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     await deliver(...cancel); // now put right — but the next read is truncated
     account.failNextReads("subscription_list", 1);
     alerts = [];
-    const { summary } = await check();
+    const summary = await check();
     assert.equal(summary.complete, false);
     assert.equal(summary.resolved, 0);
     assert.equal((await openItems()).length, 1, "an incomplete run resolves nothing");
@@ -392,7 +392,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     await check();
     assert.equal(alerts.length, 0, "staying incomplete pushes nothing more (the health check carries it)");
 
-    const done = await check();
+    const done = { summary: await check() };
     assert.equal(done.summary.complete, true);
     assert.deepEqual(await openItems(), [], "the next complete run resolves it");
   });

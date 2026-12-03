@@ -20,6 +20,7 @@ import { laneHealth, type LaneHealth } from "./queueHealth";
 import { taskHealth, type TaskHealth } from "./recurringTasks";
 import type { StripeApi } from "./stripeApi";
 import { logger } from "./logger";
+import { eventObjectIds } from "./stripeEventObjects";
 
 const MINUTE = 60_000;
 
@@ -120,17 +121,6 @@ export interface MissingStripeEvent {
   objectIds: string[];
 }
 
-/** The ids an event's object names, for matching a missed event to a finding. */
-function objectIdsOf(event: Stripe.Event): string[] {
-  const o = (event.data?.object ?? {}) as unknown as Record<string, unknown>;
-  const ids = new Set<string>();
-  for (const key of ["id", "payment_intent", "invoice", "subscription", "checkout_session", "charge"]) {
-    const v = o[key];
-    if (typeof v === "string") ids.add(v);
-    else if (v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string") ids.add((v as { id: string }).id);
-  }
-  return [...ids];
-}
 
 export type StripeComparison =
   | { status: "ok"; expected: number; unprocessed: number; oldestUnprocessedAt: Date | null; missing: MissingStripeEvent[] }
@@ -226,7 +216,7 @@ export async function compareStripeEvents(deps: Partial<StripeComparisonDeps> = 
     oldestUnprocessedAt: oldest === null ? null : new Date(oldest * 1000),
     // The very set the count is taken from, so the admin list and the alert
     // cannot disagree about which events are unprocessed (Issue #1244).
-    missing: missing.map((e) => ({ id: e.id, type: e.type, created: new Date(e.created * 1000), objectIds: objectIdsOf(e) })),
+    missing: missing.map((e) => ({ id: e.id, type: e.type, created: new Date(e.created * 1000), objectIds: eventObjectIds(e) })),
   };
 }
 
@@ -283,9 +273,8 @@ const realDeps: OperationalHealthDeps = {
   jobs: () => stuckJobs(),
   payments: paymentsCachedRead,
   reconciliation: async () => {
-    const { readStripeCheckState } = await import("./stripeCheck/state");
-    const state = await readStripeCheckState();
-    return { open: state.open.length, oldestOpenAt: state.open[0]?.firstSeenAt ?? null };
+    const { readOpenSummary } = await import("./stripeCheck/state");
+    return readOpenSummary();
   },
 };
 let deps = realDeps;

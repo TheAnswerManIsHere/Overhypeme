@@ -83,7 +83,7 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
   const oldEvents = await db.delete(stripeProcessedEventsTable).where(lt(stripeProcessedEventsTable.processedAt, auditCutoff)).returning({ id: stripeProcessedEventsTable.eventId });
 
   // Resolved payment-check items, 90 days after resolution (launch Phase 10, increment 4).
-  const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/run");
+  const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/state");
   const oldStripeCheckItems = await purgeResolvedStripeCheckItems(now);
 
   return {

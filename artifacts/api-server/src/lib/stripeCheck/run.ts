@@ -29,7 +29,7 @@
  *    (`recordTaskCompleted("stripe_check")`), so a check that stops completing
  *    reads as overdue there and pages, like every other scheduled task.
  */
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   adminActionsTable,
@@ -44,24 +44,25 @@ import { recordTaskCompleted } from "../recurringTasks";
 import { reportOperationalAlert } from "../operationalAlerts";
 import type { StripeApi } from "../stripeApi";
 import { logger } from "../logger";
+import { eventObjectIds } from "../stripeEventObjects";
 import type { AdminAction } from "@workspace/api-zod";
-import { declaredAccountId, readCoverage } from "./state";
+import { declaredAccountId, itemsOf, modeName, readCoverage } from "./state";
 import { checkAgainstStripe, type CheckOutcome, type Finding } from "./compare";
 
 export const STRIPE_CHECK_QUEUE = "stripe_check";
 /** One run at a time across every server: the job's dedupe key. */
 const DEDUPE_KEY = "stripe-check";
 /** How far before the discovery mark each run starts again, so a checkout completed at the edge is never missed. */
-export const COVERAGE_OVERLAP_MS = 24 * 60 * 60_000;
+const COVERAGE_OVERLAP_MS = 24 * 60 * 60_000;
 /**
  * Where discovery starts for an account and mode never checked: the day the
  * checkout route began tagging this app's objects (decisions.md, 2026-10-28).
  * An untagged checkout is never ours by the check's test, so nothing earlier
  * could be found.
  */
-export const CHECK_ORIGIN = new Date("2026-10-28T00:00:00Z");
+const CHECK_ORIGIN = new Date("2026-10-28T00:00:00Z");
 /** A change younger than this may still be on its way by webhook. */
-export const IN_FLIGHT_MS = 15 * 60_000;
+const IN_FLIGHT_MS = 15 * 60_000;
 /** How often the check runs on its own. */
 export const STRIPE_CHECK_CADENCE_MS = 24 * 60 * 60_000;
 
@@ -102,14 +103,7 @@ async function inFlightObjectIds(stripe: StripeApi, now: Date): Promise<Set<stri
         limit: 100,
         ...(startingAfter ? { starting_after: startingAfter } : {}),
       });
-      for (const e of list.data) {
-        const o = (e.data?.object ?? {}) as unknown as Record<string, unknown>;
-        for (const key of ["id", "payment_intent", "invoice", "subscription", "charge"]) {
-          const v = o[key];
-          if (typeof v === "string") ids.add(v);
-          else if (v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string") ids.add((v as { id: string }).id);
-        }
-      }
+      for (const e of list.data) for (const id of eventObjectIds(e)) ids.add(id);
       if (!list.has_more || list.data.length === 0) return ids;
       startingAfter = list.data[list.data.length - 1]!.id;
     }
@@ -129,14 +123,13 @@ const identity = (objectId: string, kind: string) => `${objectId}\u0000${kind}`;
 
 /**
  * Record a run's findings on the worklist: a new item is inserted, an open
- * one re-verified, a resolved one reopened as a new episode. Returns how many
- * items were new (inserted or reopened).
+ * one re-verified, a resolved one reopened as a new episode. Which of them
+ * are new is decided by `announceNew`, from `announced_at`.
  */
-async function recordFindings(accountId: string, live: boolean, findings: Finding[], explained: Set<string>, now: Date): Promise<number> {
-  let fresh = 0;
+async function recordFindings(accountId: string, live: boolean, findings: Finding[], explained: Set<string>, now: Date): Promise<void> {
   for (const f of findings) {
     const isExplained = f.relatedIds.some((id) => explained.has(id));
-    const [row] = await db.insert(stripeCheckItemsTable).values({
+    await db.insert(stripeCheckItemsTable).values({
       accountId, livemode: live, objectId: f.objectId, kind: f.kind, action: f.action,
       userId: f.userId, sentence: f.sentence, explained: isExplained,
       firstSeenAt: now, lastVerifiedAt: now,
@@ -151,17 +144,15 @@ async function recordFindings(accountId: string, live: boolean, findings: Findin
         announcedAt: sql`CASE WHEN ${stripeCheckItemsTable.status} = 'resolved' THEN NULL ELSE ${stripeCheckItemsTable.announcedAt} END`,
         resolvedAt: null,
       },
-    }).returning({ announcedAt: stripeCheckItemsTable.announcedAt });
-    if (row && row.announcedAt === null) fresh += 1;
+    });
   }
-  return fresh;
 }
 
 /** Resolve the open items a complete read verified gone. Returns how many. */
 async function resolveVerified(accountId: string, live: boolean, outcome: CheckOutcome, deferred: Set<string>, now: Date): Promise<number> {
   const open = await db.select({ id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId, kind: stripeCheckItemsTable.kind })
     .from(stripeCheckItemsTable)
-    .where(and(eq(stripeCheckItemsTable.accountId, accountId), eq(stripeCheckItemsTable.livemode, live), eq(stripeCheckItemsTable.status, "open")));
+    .where(itemsOf(accountId, live, true));
   const found = new Set(outcome.findings.map((f) => identity(f.objectId, f.kind)));
   const gone = open.filter((i) => outcome.examined.has(i.objectId) && !deferred.has(i.objectId) && !found.has(identity(i.objectId, i.kind)));
   if (gone.length === 0) return 0;
@@ -179,49 +170,53 @@ async function resolveVerified(accountId: string, live: boolean, outcome: CheckO
 async function announceNew(accountId: string, live: boolean, now: Date): Promise<number> {
   const marked = await db.update(stripeCheckItemsTable)
     .set({ announcedAt: now })
-    .where(and(
-      eq(stripeCheckItemsTable.accountId, accountId), eq(stripeCheckItemsTable.livemode, live),
-      eq(stripeCheckItemsTable.status, "open"), sql`${stripeCheckItemsTable.announcedAt} IS NULL`,
-    ))
+    .where(and(itemsOf(accountId, live, true), sql`${stripeCheckItemsTable.announcedAt} IS NULL`))
     .returning({ id: stripeCheckItemsTable.id });
   return marked.length;
 }
 
 async function countOpen(accountId: string, live: boolean): Promise<number> {
   const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(stripeCheckItemsTable)
-    .where(and(eq(stripeCheckItemsTable.accountId, accountId), eq(stripeCheckItemsTable.livemode, live), eq(stripeCheckItemsTable.status, "open")));
+    .where(itemsOf(accountId, live, true));
   return row?.n ?? 0;
 }
 
-export interface StripeCheckRunResult { summary: StripeCheckRunSummary; accountId: string; livemode: boolean }
+const UNDECLARED = "no Stripe account is declared for the active mode";
 
 /**
  * One run, start to end. Never throws for anything Stripe does: a Stripe that
  * cannot be reached is an incomplete run, recorded and alerted.
  */
-export async function runStripeCheck(actor: StripeCheckActor, jobId: number | null = null): Promise<StripeCheckRunResult> {
+export async function runStripeCheck(actor: StripeCheckActor, jobId: number | null = null): Promise<StripeCheckRunSummary> {
   const startedAt = deps.now();
-  const actorLabel = actor.kind === "schedule" ? "schedule" : actor.adminId;
   const live = await readStripeLiveModeStrict();
   const accountId = declaredAccountId(live);
-  const base = { jobId, startedAt: startedAt.toISOString(), actor: actorLabel };
+  const summarize = (s: Omit<StripeCheckRunSummary, "jobId" | "startedAt" | "actor" | "finishedAt">): StripeCheckRunSummary => ({
+    jobId, startedAt: startedAt.toISOString(), actor: actor.kind === "schedule" ? "schedule" : actor.adminId, finishedAt: deps.now().toISOString(), ...s,
+  });
   if (!accountId) {
     // Nothing to key coverage on, and nothing could be compared honestly.
-    logger.error({ live }, "[stripeCheck] no Stripe account is declared for the active mode — the check cannot run");
-    reportOperationalAlert("stripe_check", { newItems: 0, open: 0, incomplete: "no Stripe account is declared for the active mode" });
-    const summary: StripeCheckRunSummary = { ...base, finishedAt: deps.now().toISOString(), complete: false, incomplete: ["no Stripe account is declared for the active mode"], windowFrom: startedAt.toISOString(), windowTo: startedAt.toISOString(), examined: 0, findings: 0, newItems: 0, resolved: 0, open: 0, passedOverDeleted: 0 };
-    return { summary, accountId: "undeclared", livemode: live };
+    logger.error({ live }, `[stripeCheck] ${UNDECLARED} — the check cannot run`);
+    reportOperationalAlert("stripe_check", { newItems: 0, open: 0, incomplete: UNDECLARED });
+    const at = startedAt.toISOString();
+    return summarize({ complete: false, incomplete: [UNDECLARED], windowFrom: at, windowTo: at, examined: 0, findings: 0, newItems: 0, resolved: 0, open: 0, passedOverDeleted: 0 });
   }
 
   const coverage = await readCoverage(accountId, live);
   const previousComplete = coverage?.lastRunComplete ?? true;
   const windowFrom = coverage?.discoveredThrough ? new Date(coverage.discoveredThrough.getTime() - COVERAGE_OVERLAP_MS) : CHECK_ORIGIN;
   const windowTo = new Date(startedAt.getTime() - IN_FLIGHT_MS);
-  await writeCoverage(accountId, live, { runProgress: { jobId, startedAt: startedAt.toISOString(), step: "reading", examined: 0 } });
-
+  const setProgress = (step: "reading" | "recording", examined: number) =>
+    writeCoverage(accountId, live, { runProgress: { jobId, startedAt: startedAt.toISOString(), step, examined } });
+  await setProgress("reading", 0);
+  // One progress write in flight at a time; a count that arrives meanwhile is skipped, the next one catches up.
+  let saving = false;
   const progress = (examined: number) => {
-    void writeCoverage(accountId, live, { runProgress: { jobId, startedAt: startedAt.toISOString(), step: "reading", examined } })
-      .catch((err: unknown) => logger.warn({ err }, "[stripeCheck] progress could not be saved"));
+    if (saving) return;
+    saving = true;
+    setProgress("reading", examined)
+      .catch((err: unknown) => logger.warn({ err }, "[stripeCheck] progress could not be saved"))
+      .finally(() => { saving = false; });
   };
 
   let outcome: CheckOutcome;
@@ -231,7 +226,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
     const { client, liveMode } = await deps.client();
     if (liveMode !== live) throw new Error("the Stripe mode changed as the check started");
     const openRows = await db.select({ objectId: stripeCheckItemsTable.objectId }).from(stripeCheckItemsTable)
-      .where(and(eq(stripeCheckItemsTable.accountId, accountId), eq(stripeCheckItemsTable.livemode, live), eq(stripeCheckItemsTable.status, "open")));
+      .where(itemsOf(accountId, live, true));
     outcome = await checkAgainstStripe({ stripe: client, live, windowFrom, windowTo, progress }, [...new Set(openRows.map((r) => r.objectId))]);
     const recent = await inFlightObjectIds(client, deps.now());
     if (recent === null) outcome = { ...outcome, complete: false, incomplete: [...outcome.incomplete, "Stripe's recent events could not be read, so changes still being delivered could not be told apart"] };
@@ -242,7 +237,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
     outcome = { complete: false, incomplete: ["Stripe could not be reached"], findings: [], examined: new Set(), passedOverDeleted: 0 };
   }
 
-  await writeCoverage(accountId, live, { runProgress: { jobId, startedAt: startedAt.toISOString(), step: "recording", examined: outcome.examined.size } });
+  await setProgress("recording", outcome.examined.size);
   const now = deps.now();
   const findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));
   await recordFindings(accountId, live, findings, explained, now);
@@ -250,9 +245,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   const newItems = await announceNew(accountId, live, now);
   const open = await countOpen(accountId, live);
 
-  const summary: StripeCheckRunSummary = {
-    ...base,
-    finishedAt: now.toISOString(),
+  const summary = summarize({
     complete: outcome.complete,
     incomplete: outcome.incomplete,
     windowFrom: windowFrom.toISOString(),
@@ -263,7 +256,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
     resolved,
     open,
     passedOverDeleted: outcome.passedOverDeleted,
-  };
+  });
   await writeCoverage(accountId, live, {
     lastRunAt: now,
     lastRunComplete: outcome.complete,
@@ -273,10 +266,10 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   });
 
   if (newItems > 0) {
-    reportOperationalAlert("stripe_check", { newItems, open, mode: live ? "live" : "test" });
+    reportOperationalAlert("stripe_check", { newItems, open, mode: modeName(live) });
   } else if (!outcome.complete && previousComplete) {
     // Once on the change to incomplete; the health check stays unhealthy meanwhile (overdue).
-    reportOperationalAlert("stripe_check", { newItems: 0, open, mode: live ? "live" : "test", incomplete: outcome.incomplete.slice(0, 3).join("; ") });
+    reportOperationalAlert("stripe_check", { newItems: 0, open, mode: modeName(live), incomplete: outcome.incomplete.slice(0, 3).join("; ") });
   }
   if (outcome.complete) await recordTaskCompleted("stripe_check");
   // Every finished check is in admin History, under the automatic actor
@@ -284,11 +277,11 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   await db.insert(adminActionsTable).values({
     actorId: actor.kind === "admin" ? actor.adminId : null,
     action: "stripe_check_run" satisfies AdminAction,
-    detail: { mode: live ? "live" : "test", ...summary },
+    detail: { mode: modeName(live), ...summary },
   }).catch((err: unknown) => logger.warn({ err }, "[stripeCheck] the run could not be recorded in admin History"));
 
   logger.info({ summary }, "[stripeCheck] run finished");
-  return { summary, accountId, livemode: live };
+  return summary;
 }
 
 // ─── The job ────────────────────────────────────────────────────────────────
@@ -298,7 +291,7 @@ const handler: JobHandler = {
     const p = (payload ?? {}) as { actor?: string };
     const actor: StripeCheckActor = p.actor && p.actor !== "schedule" ? { kind: "admin", adminId: p.actor } : { kind: "schedule" };
     try {
-      const { summary } = await runStripeCheck(actor, row.id);
+      const summary = await runStripeCheck(actor, row.id);
       return { ok: true, result: summary };
     } catch (err) {
       logger.error({ err }, "[stripeCheck] run failed");
@@ -336,16 +329,3 @@ export async function scheduledStripeCheck(now = new Date()): Promise<void> {
   }
   await enqueueStripeCheck({ kind: "schedule" });
 }
-
-export { readStripeCheckState, type StripeCheckState } from "./state";
-
-/** Resolved items are kept for 90 days after resolution, then purged (the webhook audit's window). */
-export const RESOLVED_ITEM_RETENTION_DAYS = 90;
-export async function purgeResolvedStripeCheckItems(now = new Date()): Promise<number> {
-  const cutoff = new Date(now.getTime() - RESOLVED_ITEM_RETENTION_DAYS * 24 * 60 * 60_000);
-  const gone = await db.delete(stripeCheckItemsTable)
-    .where(and(eq(stripeCheckItemsTable.status, "resolved"), lt(stripeCheckItemsTable.resolvedAt, cutoff)))
-    .returning({ id: stripeCheckItemsTable.id });
-  return gone.length;
-}
-
