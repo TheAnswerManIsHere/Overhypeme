@@ -26,8 +26,8 @@ export const CREDIT_KIND_WORDS: Record<CreditKind, string> = {
   membership_grant: "Membership credits",
   admin_grant: "Added by Overhype support",
   admin_debit: "Removed by Overhype support",
-  picture_spend: "Picture",
-  picture_return: "Picture credit returned",
+  picture_spend: "Overhype",
+  picture_return: "Overhype credit returned",
   reversal: "Taken back after a refund or payment dispute",
   reversal_release: "Restored after a payment dispute",
   deficit_repay: "Moved to cover a balance below zero",
@@ -43,17 +43,17 @@ export function creditKindWords(kind: string): string {
 /** The kinds a member's statement never shows: bookkeeping that never moves the balance (David, 2026-12-02, Q2). */
 export const CREDIT_BOOKKEEPING_KINDS = ["deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return"] as const;
 
-/** A picture's two kinds, which a member's statement shows as one line. */
+/** An Overhype's two ledger kinds (stored as `picture_*`), which a member's statement shows as one line. */
 export const CREDIT_PICTURE_KINDS = ["picture_spend", "picture_return"] as const;
 
-/** A member's picture, as one statement line: its spend and any return together (David, 2026-12-02, Q3). */
+/** A member's Overhype, as one statement line: its spend and any return together (David, 2026-12-02, Q3); "Overhype", not "Picture" (#1491). */
 export const MEMBER_PICTURE_STATES = ["in_progress", "delivered", "returned"] as const;
 export type MemberPictureCreditState = (typeof MEMBER_PICTURE_STATES)[number];
 
 export const MEMBER_PICTURE_WORDS: Record<MemberPictureCreditState, string> = {
-  in_progress: "Picture in progress",
-  delivered: "Picture",
-  returned: "Picture didn't render — credit returned",
+  in_progress: "Overhype in progress",
+  delivered: "Overhype",
+  returned: "Overhype didn't render — credit returned",
 };
 
 /** The kinds a member's statement line can be: every kind but bookkeeping, with a picture's two as one. */
@@ -73,7 +73,8 @@ export const memberCreditLineSchema = z.object({
   credits: z.number().int(),
   balanceAfter: z.number().int(),
   createdAt: z.string(),
-  picture: z.object({ state: z.enum(MEMBER_PICTURE_STATES), factId: z.number().int().nullable() }).nullable(),
+  // `slug` is the member's own Overhype page (`/o/:slug`), present only when they could open it; never the fact (#1491, Q8: 1).
+  picture: z.object({ state: z.enum(MEMBER_PICTURE_STATES), slug: z.string().nullable() }).nullable(),
 }).strict();
 export type MemberCreditLine = z.infer<typeof memberCreditLineSchema>;
 

@@ -13,6 +13,8 @@ const ENTRIES = [
   { id: 4, kind: "pack_grant", credits: 10, note: null, actorLabel: null, createdAt: "2026-11-26T09:00:00.000Z" },
   { id: 2, kind: "admin_grant", credits: 3, note: "Support goodwill", actorLabel: "Admin Tester", createdAt: "2026-11-25T10:00:00.000Z" },
   { id: 1, kind: "free_grant", credits: 1, note: null, actorLabel: null, createdAt: "2026-11-24T10:00:00.000Z" },
+  { id: 6, kind: "picture_return", credits: 1, note: null, actorLabel: null, createdAt: "2026-11-23T11:00:00.000Z" },
+  { id: 5, kind: "picture_spend", credits: -1, note: null, actorLabel: null, createdAt: "2026-11-23T10:00:00.000Z" },
 ];
 
 function stub(postResponses: Array<{ status: number; body: unknown }>) {
@@ -41,13 +43,16 @@ describe("UserCredits", () => {
     expect(screen.getByText("Free credit for verifying your account")).toBeTruthy();
   });
 
-  it("names every kind of change in words, never as a ledger code (Issue #1461)", async () => {
+  it("names every kind of change in words, never as a ledger code (Issue #1461; Overhype wording, #1491)", async () => {
     stub([]);
     render(<UserCredits userId="u1" />);
     await screen.findByTestId("admin-user-credits-balance");
     expect(screen.getByText("Credit pack")).toBeTruthy();
     expect(screen.getByText("Moved to cover a balance below zero")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/pack_grant|deficit_repay|admin_grant|free_grant/);
+    // An Overhype's two kinds read "Overhype", never "Picture" (#1491).
+    expect(screen.getByText("Overhype")).toBeTruthy();
+    expect(screen.getByText("Overhype credit returned")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/pack_grant|deficit_repay|admin_grant|free_grant|picture_spend|picture_return|Picture/);
   });
 
   it("needs a whole number and a note; a failed save is retried with the same adjustment id", async () => {

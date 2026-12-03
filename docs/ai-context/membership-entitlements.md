@@ -635,7 +635,13 @@ other, save that a paid membership invoice will grant credits (increment 5).
   the checkout confirmation. The words for every kind are one list,
   `CREDIT_KIND_WORDS` in `@workspace/api-zod`, read by the admin Users page
   too; that file asserts at compile time that its kinds equal
-  `CREDIT_LEDGER_KINDS`.
+  `CREDIT_LEDGER_KINDS`. An Overhype's line reads "Overhype" and links to
+  its own page, `/o/:slug`, only when its owner could open that page — the
+  member's own Overhype for that exact attempt, live and of a live fact
+  (`overhypeOpenableByOwner` in
+  `artifacts/api-server/src/lib/memeVisibility.ts`, the SQL form of what
+  `itemAccess` answers an owner); otherwise it shows no link and never falls
+  back to the fact (Issue #1491, Q8: 1).
 
 ## The admin surfaces are entitlements, not fake payments or a tier field
 

@@ -137,28 +137,40 @@ describe("a member's credit statement (Issue #1461)", () => {
       ["picture", -1, "delivered", 14],
       ["picture", -1, "in_progress", 13],
     ]);
-    assert.ok(s.lines.filter((l) => l.kind === "picture").every((l) => l.picture?.factId === f), "each picture links its live fact");
+    assert.ok(s.lines.filter((l) => l.kind === "picture").every((l) => l.picture?.slug === null), "no Overhype page exists for any of them, so none links (#1491, Q8: 1)");
     assert.equal(s.balance, await creditBalance(userId));
   });
 
-  it("a delivered picture whose member copy was deleted stays delivered; one whose fact is gone keeps its line, unlinked", async () => {
+  it("an Overhype's line carries its own page's slug, only when its owner could open that page (#1491)", async () => {
     const userId = await member();
-    const lot = await grant(userId, "admin_grant", 5);
+    const someoneElse = await member();
+    const lot = await grant(userId, "admin_grant", 10);
     const live = await fact();
     const gone = await fact(false);
-    const a = await attempt(userId, live);
-    await spend(userId, a, lot);
-    await db.insert(userAiImagesTable).values({ userId, factId: live, gender: "neutral", storagePath: `/objects/${randomUUID()}.png`, imageType: "member_picture", attemptId: a, deletedAt: new Date() } as never);
-    const b = await attempt(userId, gone);
-    await spend(userId, b, lot);
+    const overhype = async (factId: number, extra: Record<string, unknown> = {}, owner = userId) => {
+      const a = await attempt(userId, factId);
+      await spend(userId, a, lot);
+      const slug = randomUUID().replace(/-/g, "").slice(0, 12);
+      await db.insert(userAiImagesTable).values({ userId: owner, factId, gender: "neutral", storagePath: `/objects/${randomUUID()}.png`, imageType: "member_picture", attemptId: a, permalinkSlug: slug, ...extra } as never);
+      return slug;
+    };
+    const first = await overhype(live, { isPublic: true });
+    const second = await overhype(live); // private: its owner may open it
+    const deleted = await overhype(live, { deletedAt: new Date() });
+    const ofHiddenFact = await overhype(gone);
+    const notMine = await overhype(live, {}, someoneElse);
 
     const s = await memberCreditStatement(userId, 10);
-    const [newest, older] = s.lines;
-    assert.equal(older?.picture?.state, "delivered");
-    assert.equal(older?.picture?.factId, live);
-    assert.equal(newest?.kind, "picture");
-    assert.equal(newest?.picture?.factId, null);
-    assert.equal(newest?.credits, -1);
+    const oldestFirst = [...s.lines].reverse().filter((l) => l.kind === "picture");
+    assert.deepEqual(oldestFirst.map((l) => [l.picture?.state, l.picture?.slug, l.credits]), [
+      ["delivered", first, -1],
+      ["delivered", second, -1],
+      ["delivered", null, -1],
+      ["delivered", null, -1],
+      ["delivered", null, -1],
+    ], "two Overhypes of one fact each open their own page; a deleted one, one of a hidden fact and another member's link nothing");
+    assert.ok(![deleted, ofHiddenFact, notMine].some((slug) => JSON.stringify(s).includes(slug)), "an unopenable page's slug never reaches the statement");
+    assertReconciles(s);
   });
 
   it("an admin removal across several lots is one line", async () => {
