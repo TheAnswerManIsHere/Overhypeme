@@ -18,6 +18,7 @@ import { can, principalFromRequest } from "../lib/featureAccess";
 import { CACHE, checkConditional, setNoStore, setPublicCache, setPublicCors } from "../lib/cacheHeaders";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendStorageBody } from "../lib/sendStorageBody";
+import { setNoIndex } from "../lib/memberPictures/searchExclusion";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
@@ -31,6 +32,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   if (access.status === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
   if (access.status === "private") { res.status(403).json({ private: true, error: "This Overhype is private" }); return; }
   const o = access.overhype;
+  if (o.someone) setNoIndex(res);
   const isOwner = req.user?.id === o.ownerId;
   const viewerReaction = (await getViewerReactions(req.user?.id, "overhype", [o.id])).get(o.id);
   res.json({
@@ -48,6 +50,8 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     isPublic: o.isPublic,
     ownerName: o.ownerName,
     createdAt: o.createdAt.toISOString(),
+    // The page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+    noIndex: o.someone,
     ...reactionFields(o.reactionCounts, viewerReaction),
     isOwner,
     // The owner's own controls, from the same rules the switch enforces.
@@ -64,6 +68,7 @@ router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
   const access = await overhypeForRequest(slug, req);
   if (access.status !== "viewable") { setNoStore(res); res.status(404).end(); return; }
   const o = access.overhype;
+  if (o.someone) setNoIndex(res);
   const etag = `"overhype-${o.slug}"`;
   if (o.isPublic) {
     if (checkConditional(req, res, etag)) return;

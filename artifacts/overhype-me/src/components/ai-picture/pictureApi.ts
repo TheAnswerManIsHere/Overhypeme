@@ -212,6 +212,8 @@ export interface OverhypeView {
   reactionTotal: number;
   viewerReaction: ViewerReaction;
   isOwner: boolean;
+  /** Drawn of someone else: the page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  noIndex?: boolean;
   aiImageId?: number;
   drawnAs?: { name: string; pronouns: string | null } | null;
   canMakePrivate?: boolean;

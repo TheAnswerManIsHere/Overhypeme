@@ -5,6 +5,7 @@
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
  * visibility rule): this page shows what it is given.
  */
+import { useNoIndex } from "@/lib/useNoIndex";
 import { MadeWithAiLabel } from "@/components/ai-picture/MadeWithAiLabel";
 import { useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
@@ -39,6 +40,8 @@ export default function OverhypePage() {
   const slug = params?.slug ?? "";
   const { user } = useAuth();
   const query = useQuery({ queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: 1 });
+  // Hooks before any early return: the robots meta follows the server's word.
+  useNoIndex(query.data && typeof query.data === "object" ? query.data.noIndex : false);
 
   if (query.isPending) {
     return <Layout><div className="flex h-[50vh] items-center justify-center"><div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div></Layout>;

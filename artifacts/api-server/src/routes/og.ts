@@ -16,6 +16,7 @@
  * Google's front end for the worker (Issue #596). A private meme's card is
  * setNoStore, and the generic not-found and removed cards declare nothing.
  */
+import { NO_INDEX, memeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { escapeHtml } from "../lib/htmlEscape";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
@@ -55,6 +56,8 @@ interface OgShellInput {
   redirectTo: string;
   /** When true, omits the meta-refresh so the page can be inspected in a browser. */
   noRedirect?: boolean;
+  /** A Someone Else Overhype, or a meme embedding one: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  noIndex?: boolean;
 }
 
 function renderOgShell(input: OgShellInput): string {
@@ -68,6 +71,7 @@ function renderOgShell(input: OgShellInput): string {
     canonicalUrl,
     redirectTo,
     noRedirect,
+    noIndex,
   } = input;
   return `<!doctype html>
 <html lang="en">
@@ -76,7 +80,7 @@ function renderOgShell(input: OgShellInput): string {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}" />
 <link rel="canonical" href="${esc(canonicalUrl)}" />
-<meta property="og:type" content="website" />
+${noIndex ? `<meta name="robots" content="${NO_INDEX}" />\n` : ""}<meta property="og:type" content="website" />
 <meta property="og:site_name" content="${esc(SITE_NAME)}" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(description)}" />
@@ -238,6 +242,8 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   // no-store, so the worker can never store it.
   if (meme.isPublic) setPublicCache(res, CACHE.OG_SHELL);
   else setNoStore(res);
+  const noIndex = await memeEmbedsSomeone(meme.imageSource);
+  if (noIndex) setNoIndex(res);
 
   res.status(200).send(renderOgShell({
     title,
@@ -249,6 +255,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     canonicalUrl,
     redirectTo: `/m/${slug}`,
     noRedirect,
+    noIndex,
   }));
 });
 
@@ -272,6 +279,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   }
   const o = access.overhype;
   setPublicCache(res, CACHE.OG_SHELL);
+  if (o.someone) setNoIndex(res);
   const dims = aspectRatioToDims(o.shape);
   const factLine = firstLine(o.factText, 110);
   const name = o.drawnAs?.name ?? o.ownerName;
@@ -286,6 +294,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     canonicalUrl,
     redirectTo: `/o/${o.slug}`,
     noRedirect,
+    noIndex: o.someone,
   }));
 });
 

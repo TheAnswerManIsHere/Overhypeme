@@ -68,6 +68,9 @@ import { clearPacingCache, currentEnginePacing, pacingFromSamples } from "../lib
 import { showOrdinals, SHOW_EPOCH } from "../lib/memberPictures/show.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
 import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
+import ogRouter from "../routes/og.js";
+import { NO_INDEX } from "../lib/memberPictures/searchExclusion.js";
 import usersRouter from "../routes/users.js";
 import storageRouter from "../routes/storage.js";
 import express from "express";
@@ -1310,6 +1313,48 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     await runRetentionWindowJobs(at(37));
     assert.equal((await db.select().from(someonePermissionEventsTable).where(eq(someonePermissionEventsTable.attemptId, attemptId))).length, 0, "gone after 3 years");
     assert.equal((await attempt(attemptId)).memberConsent, null, "no live copy left on the attempt");
+  });
+
+  it("a Someone Else Overhype's page, picture and preview card, and a meme embedding it, tell search engines not to index; a Me Overhype's do not (intent 7)", async () => {
+    const userId = await newMember(3);
+    const { factId } = await liveFact();
+    const anon = buildTestApp({ kind: "unauthenticated" }, express.Router().use(overhypesRouter, memesRouter, ogRouter));
+    const publicOverhype = async (cmd: MemberPictureCommand) => {
+      const { attemptId } = await requestMemberPicture(cmd);
+      await deliverIt(attemptId);
+      const [pic] = await delivered(attemptId);
+      await db.update(userAiImagesTable).set({ isPublic: true }).where(eq(userAiImagesTable.id, pic!.id));
+      return pic!;
+    };
+    const friend = await publicOverhype(await command(userId, factId, { uploadKey: await friendPhoto(userId), subject: someone() }));
+    const mine = await publicOverhype(await command(userId, factId));
+    for (const [pic, expected] of [[friend, NO_INDEX], [mine, undefined]] as const) {
+      const slug = pic.permalinkSlug!;
+      const page = await request(anon).get(`/api/overhypes/${slug}`);
+      assert.equal(page.status, 200);
+      assert.equal(page.headers["x-robots-tag"], expected, "the page's data");
+      assert.equal(page.body.noIndex, expected !== undefined, "the page mirrors it");
+      const image = await request(anon).get(`/api/overhypes/${slug}/image`).set("If-None-Match", `"overhype-${slug}"`);
+      assert.equal(image.status, 304);
+      assert.equal(image.headers["x-robots-tag"], expected, "the picture, a revalidation included");
+      const card = await request(anon).get(`/api/og/o/${slug}?noredirect=1`);
+      assert.equal(card.status, 200);
+      assert.equal(card.headers["x-robots-tag"], expected, "the preview card");
+      assert.equal(card.text.includes(`<meta name="robots" content="${NO_INDEX}" />`), expected !== undefined);
+      assert.match(card.text, /og:image/, "the link preview itself is unchanged");
+    }
+    // A meme embedding the friend's Overhype inherits it through its recorded source; one from the Me Overhype does not.
+    for (const [pic, expected] of [[friend, NO_INDEX], [mine, undefined]] as const) {
+      const made = await createMemeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: pic.id }, decisions });
+      await db.update(memesTable).set({ isPublic: true }).where(eq(memesTable.id, made.memeId));
+      const page = await request(anon).get(`/api/memes/${made.permalinkSlug}`);
+      assert.equal(page.headers["x-robots-tag"], expected, "the meme's page data");
+      assert.equal(page.body.noIndex, expected !== undefined);
+      const card = await request(anon).get(`/api/og/m/${made.permalinkSlug}?noredirect=1`);
+      assert.equal(card.headers["x-robots-tag"], expected, "the meme's preview card");
+      const image = await request(anon).get(`/api/memes/${made.permalinkSlug}/image`).set("If-None-Match", `"meme-${made.permalinkSlug}"`);
+      assert.equal(image.headers["x-robots-tag"], expected, "the meme's picture");
+    }
   });
 });
 

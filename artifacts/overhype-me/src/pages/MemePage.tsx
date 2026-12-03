@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNoIndex } from "@/lib/useNoIndex";
 import { useLocation, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetFact, getGetFactQueryKey } from "@workspace/api-client-react";
@@ -34,6 +35,8 @@ interface StoredImageSource {
 }
 
 interface MemeData {
+  /** Embeds a Someone Else Overhype: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  noIndex?: boolean;
   id: number;
   factId: number;
   templateId: string;
@@ -89,6 +92,8 @@ export default function MemePage() {
   });
 
   const meme = memeResult?.meme ?? null;
+  // A meme embedding a Someone Else Overhype: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+  useNoIndex(meme?.noIndex);
   const isDeleted = memeResult?.deleted === true;
   const isPrivate = memeResult?.private === true;
   const factId = meme?.factId;
