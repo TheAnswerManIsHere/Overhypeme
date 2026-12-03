@@ -25,7 +25,7 @@ import { db } from "@workspace/db";
 import { adminActionsTable, factsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
 
-import { enqueueJob, registerJobHandler, type JobHandler } from "./asyncJobs";
+import { enqueueJob, registerJobHandler, RESUMES_FROM_CHECKPOINTS, type JobHandler } from "./asyncJobs";
 import type { AsyncJobRow } from "@workspace/db/schema";
 import { assertJobOwnership, fencedTransaction } from "./jobFence";
 import { callUtilityLLM, JUDGEMENT_REASONING_EFFORT, UTILITY_LLM_ENGINE_ID } from "./utilityLLM";
@@ -174,6 +174,9 @@ export async function runTriageSuggestion(payload: SuggestionPayload): Promise<"
   const [review] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, payload.reviewId)).limit(1);
   if (!review || review.status !== "pending" || review.workflowStage !== "triage") return "superseded";
   if (review.aiSuggestionInput !== payload.input || suggestionInput(review) !== payload.input) return "superseded";
+  // The completion checkpoint: a run stopped after storing its answer is not
+  // asked again on resume, so the paid call is never repeated for it.
+  if (review.aiSuggestionStatus === "ok") return "stored";
   const user = `Submission: "${review.submittedText}"\n${await evidenceWords(review)}`;
   await assertJobOwnership();
   const { raw, model } = await asker(await getTriageSuggestionSystem(), user);
@@ -216,7 +219,7 @@ export const triageSuggestionJobHandler: JobHandler = {
 };
 
 export function registerTriageSuggestionHandler(): void {
-  registerJobHandler(TRIAGE_SUGGESTION_QUEUE, triageSuggestionJobHandler, { lane: "fast", executionLimitMs: 2 * 60_000 });
+  registerJobHandler(TRIAGE_SUGGESTION_QUEUE, triageSuggestionJobHandler, { lane: "fast", executionLimitMs: 2 * 60_000, ...RESUMES_FROM_CHECKPOINTS });
 }
 
 // ─── What the triage view shows ──────────────────────────────────────────────

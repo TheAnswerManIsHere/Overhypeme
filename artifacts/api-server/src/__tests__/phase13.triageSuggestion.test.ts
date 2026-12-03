@@ -5,7 +5,8 @@
  *    job stores the model's verdict and reason;
  *  - a wording edit while a suggestion is running discards the stale result;
  *  - a review that leaves triage first gets no suggestion installed;
- *  - the same wording and evidence is not asked about twice;
+ *  - the same wording and evidence is not asked about twice, nor again when a
+ *    stopped run resumes after storing its answer;
  *  - an answer that is not a verdict with a reason is not stored;
  *  - a pause is the queue's to defer: the handler never swallows it;
  *  - while paid AI is paused, a pending suggestion reads unavailable, with why;
@@ -91,6 +92,17 @@ describe("the triage suggestion", () => {
     const view = await triageSuggestionView(done, false);
     assert.equal(view.status, "ok");
     assert.equal(view.suggestion, "lame");
+  });
+
+  it("does not ask again when resumed after its answer was stored", async () => {
+    const id = await review(`{NAME} resumes politely ${randomUUID()}.`);
+    await requestSuggestionFor(id);
+    const input = (await row(id)).aiSuggestionInput!;
+    let asked = 0;
+    __setTriageSuggestionAskerForTest(async () => { asked += 1; return { raw: JSON.stringify({ verdict: "accept", reason: "Big and specific." }), model: "test-model" }; });
+    assert.equal(await runTriageSuggestion({ reviewId: id, input }), "stored");
+    assert.equal(await runTriageSuggestion({ reviewId: id, input }), "stored", "a resumed run finds the stored answer");
+    assert.equal(asked, 1, "the paid call is not repeated");
   });
 
   it("discards a result whose wording was edited while it ran", async () => {
