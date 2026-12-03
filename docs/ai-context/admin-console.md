@@ -216,12 +216,19 @@ purpose-built UI of its own — access is config-only, through the generic
 
 Every "Needs you" row reads the function its own screen uses, and each
 section reports `unavailable` on its own rather than reading as zero:
-child-safety cases (`safetySummary`), disputes (our open candidates, each
-read from Stripe for its status and evidence deadline, cached ten minutes;
-our records, labelled, when Stripe cannot be read), the pipeline
-(`pending_reviews` by stage), renders and ready-to-publish (`checkGoLive`
-on the draft set with `reviewRenderStates`), stuck facts (a failed reading,
-failed gag ideas, or a failed fill), held comments and failed emails. The
+child-safety cases (`safetySummary`), disputes (every open candidate in
+the current Stripe mode, read from Stripe in groups of 25 for its status and
+evidence deadline, a pack payment's disputes followed through every page,
+cached ten minutes; our records, labelled, when any read fails), the pipeline
+(`pending_reviews` by stage), renders awaiting approval and ready-to-publish
+(`buildFactGagsView` per fact: the newest finished, current render of a
+picture that is not already the pick, and the draft set's `draftReady`),
+stuck facts (a failed reading, failed gag ideas, or a failed fill), held
+comments and failed emails. Renders, ready-to-publish and stuck are counted
+over the oldest 200 reviews at their stages; past that the count is shown as
+"at least", a zero as "partly checked", and "Nothing needs you" is withheld.
+"New members" counts people who signed themselves up
+(`users.registered_under_onboarding`), not accounts an admin added. The
 reports row and Phase 10's payment-problems row are absent until their
 sources exist. The money number is revenue minus AI spend
 (`ai.topLineUsd`), never the Costs report's whole-ledger `netUsd`.

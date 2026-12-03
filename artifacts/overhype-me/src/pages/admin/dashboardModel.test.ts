@@ -4,12 +4,15 @@
  *  - a row appears only when it has something in it;
  *  - "Nothing needs you" is possible only when every source answered — a
  *    source that failed is named, never read as empty;
+ *  - a moderation count taken over only the oldest reviews (capped) is a
+ *    lower bound: a capped zero stays as "partly checked", blocks "Nothing
+ *    needs you", and the pipeline's Stuck column says "at least";
  *  - friend-link opens before counting began read "not yet collected", not 0;
  *  - the money number subtracts AI spend only;
  *  - a paused AI or an unconfirmed read-only state is never shown as healthy.
  */
 import { describe, it, expect } from "vitest";
-import { needsRows, numberTiles, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData } from "./dashboardModel";
+import { needsRows, numberTiles, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData } from "./dashboardModel";
 
 const ok = <T,>(data: T) => ({ status: "ok" as const, data });
 const NOW = new Date("2026-12-03T12:00:00Z");
@@ -62,6 +65,36 @@ describe("needsRows", () => {
   it("says approving a render does not publish", () => {
     const { rows } = needsRows(needs({ rendersAwaiting: ok({ count: 1, oldest: hoursAgo(2), capped: false }) }), NOW);
     expect(rows[0]!.detail).toMatch(/does not make the fact live/);
+  });
+
+  for (const key of ["rendersAwaiting", "readyToPublish", "stuck"] as const) {
+    it(`keeps a capped zero for ${key} as partly checked, never "nothing needs you"`, () => {
+      const { rows, allAnswered } = needsRows(needs({ [key]: ok({ count: 0, oldest: null, capped: true }) }), NOW);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.detail).toMatch(/Partly checked/);
+      expect(allAnswered).toBe(false);
+    });
+
+    it(`words a capped count for ${key} as a lower bound`, () => {
+      const { rows, allAnswered } = needsRows(needs({ [key]: ok({ count: 3, oldest: hoursAgo(5), capped: true }) }), NOW);
+      expect(rows[0]!.title).toMatch(/^at least 3 /);
+      expect(rows[0]!.detail).toMatch(/partly checked/);
+      expect(rows[0]!.when).toMatch(/of those checked/);
+      expect(allAnswered).toBe(false);
+    });
+  }
+});
+
+describe("pipelineColumns", () => {
+  const stages = { triage: { count: 0, oldest: null }, reading: { count: 0, oldest: null }, gags: { count: 0, oldest: null }, test_renders: { count: 0, oldest: null } };
+  it("shows a capped stuck count as at least", () => {
+    const col = pipelineColumns({ stages, liveThisWeek: 0 }, ok({ count: 4, oldest: null, capped: true }), NOW).find((c) => c.key === "stuck")!;
+    expect(col.count).toBe("4+");
+    expect(col.sub).toMatch(/at least 4/);
+  });
+  it("shows an uncapped stuck count as it is", () => {
+    const col = pipelineColumns({ stages, liveThisWeek: 0 }, ok({ count: 4, oldest: null, capped: false }), NOW).find((c) => c.key === "stuck")!;
+    expect(col.count).toBe(4);
   });
 });
 

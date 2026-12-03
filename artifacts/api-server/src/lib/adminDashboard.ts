@@ -43,7 +43,6 @@ import { buildFactGagsView } from "./gags/gagView";
 import { GAG_EXAMPLE_KINDS, type FactGagsView } from "@workspace/api-zod";
 import { fillState } from "./gags/prefill";
 import { loadGagsForFacts } from "./gags/resolver";
-import { reviewRenderStates } from "./reviewRenderScenarios";
 import { readRecentIncidentsCached } from "../routes/adminOperations";
 import { firstCountedDay, shareOpenDays } from "./shareOpens";
 
@@ -166,8 +165,42 @@ const DISPUTE_CACHE_MS = 10 * 60_000;
 let disputeCache: { at: number; live: boolean; row: DisputeRow } | null = null;
 export function __resetDisputeCacheForTest(): void { disputeCache = null; }
 
+/** Test seam: the client the disputes row reads Stripe with. Returns a restore function. */
+type DisputeClient = { client: { disputes: { retrieve(id: string): Promise<unknown>; list(params: unknown): Promise<unknown> } }; liveMode: boolean };
+let disputeClientForTest: (() => Promise<DisputeClient>) | null = null;
+export function __setDisputeClientForTest(fn: () => Promise<DisputeClient>): () => void {
+  const previous = disputeClientForTest;
+  disputeClientForTest = fn;
+  return () => { disputeClientForTest = previous; };
+}
+
 const NEEDS_RESPONSE = new Set(["needs_response", "warning_needs_response"]);
-const DISPUTE_READ_CAP = 25;
+/** How many Stripe reads run at once; every candidate is still read, in groups of this size. */
+const DISPUTE_READ_GROUP = 25;
+
+/** Runs `read` over every item, `DISPUTE_READ_GROUP` at a time, keeping order. */
+async function inGroups<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += DISPUTE_READ_GROUP) {
+    out.push(...await Promise.all(items.slice(i, i + DISPUTE_READ_GROUP).map(read)));
+  }
+  return out;
+}
+
+type StripeDispute = { id: string; status: string; evidence_details?: { due_by?: number | null } | null };
+type DisputeLister = { list(params: { payment_intent: string; limit: number; starting_after?: string }): Promise<{ data: StripeDispute[]; has_more: boolean }> };
+
+/** Every dispute on one payment, following Stripe's pagination to the end. */
+async function allDisputesOn(disputes: DisputeLister, paymentIntent: string): Promise<StripeDispute[]> {
+  const all: StripeDispute[] = [];
+  let startingAfter: string | undefined;
+  for (;;) {
+    const page = await disputes.list({ payment_intent: paymentIntent, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) });
+    all.push(...page.data);
+    if (!page.has_more || page.data.length === 0) return all;
+    startingAfter = page.data[page.data.length - 1]!.id;
+  }
+}
 
 async function disputeCandidates(live: boolean): Promise<{ disputeIds: string[]; packIntents: string[] }> {
   const [memberships, packs] = await Promise.all([
@@ -198,16 +231,16 @@ async function disputesRow(): Promise<DisputeRow> {
     return row;
   }
   try {
-    const { client, liveMode } = await getVerifiedStripeClient();
+    const { client, liveMode } = (disputeClientForTest ? await disputeClientForTest() : await getVerifiedStripeClient()) as Awaited<ReturnType<typeof getVerifiedStripeClient>>;
     // The client and the candidates must be in the same mode; a switch between
     // the two reads is answered from our records rather than mixed.
     if (liveMode !== live) throw new Error("the Stripe mode changed while the disputes were read");
     const seen = new Map<string, { status: string; dueBy: number | null }>();
-    const [retrieved, listed] = await Promise.all([
-      Promise.all(candidates.disputeIds.slice(0, DISPUTE_READ_CAP).map((id) => client.disputes.retrieve(id))),
-      Promise.all(candidates.packIntents.slice(0, DISPUTE_READ_CAP).map((pi) => client.disputes.list({ payment_intent: pi, limit: 10 }))),
-    ]);
-    for (const d of [...retrieved, ...listed.flatMap((page) => page.data)]) {
+    // Every candidate is read: a dispute left unread could be the one that needs
+    // a response, or the one due soonest. Any failed read falls back to records.
+    const retrieved = await inGroups(candidates.disputeIds, (id) => client.disputes.retrieve(id) as Promise<StripeDispute>);
+    const listed = await inGroups(candidates.packIntents, (pi) => allDisputesOn(client.disputes as unknown as DisputeLister, pi));
+    for (const d of [...retrieved, ...listed.flat()]) {
       seen.set(d.id, { status: d.status, dueBy: d.evidence_details?.due_by ?? null });
     }
     const open = [...seen.values()].filter((d) => NEEDS_RESPONSE.has(d.status));
@@ -441,6 +474,18 @@ async function countBetween(table: typeof usersTable | typeof pendingReviewsTabl
   return Number(row?.n ?? 0);
 }
 
+/**
+ * People who signed themselves up in the window. An account an admin added is
+ * not a new member: only the two sign-up paths set registered_under_onboarding
+ * (routes/auth.ts and routes/localAuth.ts); the admin "Add user" route leaves it null.
+ */
+async function countNewMembers(w: Window): Promise<number> {
+  const col = usersTable.createdAt;
+  const [row] = await db.select({ n: count() }).from(usersTable)
+    .where(and(gte(col, startOf(w.from)), lt(col, endOf(w.to)), eq(usersTable.registeredUnderOnboarding, true)));
+  return Number(row?.n ?? 0);
+}
+
 export type Pair = { current: number; previous: number };
 
 export interface Numbers {
@@ -534,7 +579,7 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
   reportsP.catch(() => undefined);
 
   const [newMembers, factsSubmitted, memesMade, shares, linkOpens, overhypes, payingMembers, money] = await Promise.all([
-    section("newMembers", pair((win) => countBetween(usersTable, win))),
+    section("newMembers", pair((win) => countNewMembers(win))),
     section("factsSubmitted", pair((win) => countBetween(pendingReviewsTable, win))),
     section("memesMade", pair((win) => countBetween(memesTable, win))),
     section("shares", pair((win) => countBetween(shareIntentsTable, win))),

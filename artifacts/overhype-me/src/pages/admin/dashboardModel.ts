@@ -164,17 +164,28 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
     const d = n.triage.data;
     rows.push({ key: "triage", urgency: "today", title: `${plural(d.count, "fact needs", "facts need")} a first pass`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=triage", action: "Start reviewing", primary: true });
   }
-  if (n.rendersAwaiting.status === "ok" && n.rendersAwaiting.data.count > 0) {
+  // These three are counted over the oldest reviews only; past that limit
+  // (`capped`) the count is a lower bound, and a zero means "not fully checked",
+  // never "none" — so the row stays, and "Nothing needs you" is never claimed.
+  const partly: string[] = [];
+  const capped = (key: NeedsRow["key"], d: Capped, what: string, count: string, detail: string, href: string, action: string, when: string) => {
+    if (d.count === 0 && !d.capped) return;
+    if (d.capped) partly.push(what);
+    rows.push(d.count === 0
+      ? { key, urgency: "today", title: `Too many facts to check for ${what}`, detail: "Partly checked: the oldest were checked and none were found; open the queue to see the rest", when: "", href, action }
+      : { key, urgency: "today", title: count, detail: d.capped ? `${detail} · partly checked` : detail, when: d.capped && when ? `${when}, of those checked` : when, href, action });
+  };
+  if (n.rendersAwaiting.status === "ok") {
     const d = n.rendersAwaiting.data;
-    rows.push({ key: "renders", urgency: "today", title: `${atLeast(d)} ${d.count === 1 ? "fact has" : "facts have"} test renders ready to approve`, detail: "Approving a render does not make the fact live", when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=test_renders", action: "Review renders" });
+    capped("renders", d, "renders to approve", `${atLeast(d)} ${d.count === 1 ? "fact has" : "facts have"} test renders ready to approve`, "Approving a render does not make the fact live", "/admin/moderation?stage=test_renders", "Review renders", d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "");
   }
-  if (n.readyToPublish.status === "ok" && n.readyToPublish.data.count > 0) {
+  if (n.readyToPublish.status === "ok") {
     const d = n.readyToPublish.data;
-    rows.push({ key: "publish", urgency: "today", title: `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} ready to publish`, detail: "Every gag has its approved example; publishing makes them live", when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=test_renders", action: "Publish" });
+    capped("publish", d, "facts ready to publish", `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} ready to publish`, "Every gag has its approved example; publishing makes them live", "/admin/moderation?stage=test_renders", "Publish", d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "");
   }
-  if (n.stuck.status === "ok" && n.stuck.data.count > 0) {
+  if (n.stuck.status === "ok") {
     const d = n.stuck.data;
-    rows.push({ key: "stuck", urgency: "today", title: `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} stuck in preparation`, detail: "A reading, the gag ideas or a fill failed; retry or reject", when: d.oldest ? `since ${ago(d.oldest, now)}` : "", href: "/admin/moderation", action: "See what failed" });
+    capped("stuck", d, "facts stuck in preparation", `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} stuck in preparation`, "A reading, the gag ideas or a fill failed; retry or reject", "/admin/moderation", "See what failed", d.oldest ? `since ${ago(d.oldest, now)}` : "");
   }
   if (n.heldComments.status === "ok" && n.heldComments.data.count > 0) {
     const d = n.heldComments.data;
@@ -185,7 +196,7 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
     rows.push({ key: "emails", urgency: "free", title: `${plural(d.count, "email failed", "emails failed")} to send`, when: d.since ? `since ${ago(d.since, now)}` : "", href: "/admin/email-queue", action: "Email queue" });
   }
   rows.sort((a, b) => NEEDS_ORDER.indexOf(a.key as (typeof NEEDS_ORDER)[number]) - NEEDS_ORDER.indexOf(b.key as (typeof NEEDS_ORDER)[number]));
-  return { rows, unavailable, allAnswered: unavailable.length === 0 };
+  return { rows, unavailable, allAnswered: unavailable.length === 0 && partly.length === 0 };
 }
 
 // ─── Pipeline ───────────────────────────────────────────────────────────────
@@ -199,7 +210,7 @@ export function pipelineColumns(p: { stages: Record<"triage" | "reading" | "gags
     { key: "reading", label: "Reading", count: p.stages.reading.count, sub: oldest(p.stages.reading), tone: "yours", href: "/admin/moderation?stage=reading" },
     { key: "gags", label: "Gags", count: p.stages.gags.count, sub: oldest(p.stages.gags), tone: "yours", href: "/admin/moderation?stage=gags" },
     { key: "test_renders", label: "Test renders", count: p.stages.test_renders.count, sub: oldest(p.stages.test_renders), tone: "yours", href: "/admin/moderation?stage=test_renders" },
-    { key: "stuck", label: "Stuck", count: stuck.status === "ok" ? stuck.data.count : "?", sub: stuck.status === "ok" ? "needs you" : "couldn't check", tone: "bad", href: "/admin/moderation" },
+    { key: "stuck", label: "Stuck", count: stuck.status !== "ok" ? "?" : stuck.data.capped ? `${stuck.data.count}+` : stuck.data.count, sub: stuck.status !== "ok" ? "couldn't check" : stuck.data.capped ? `at least ${stuck.data.count} · partly checked` : "needs you", tone: "bad", href: "/admin/moderation" },
     { key: "live", label: "Went live", count: p.liveThisWeek, sub: "this week", tone: "plain", href: "/admin/facts" },
   ];
 }
