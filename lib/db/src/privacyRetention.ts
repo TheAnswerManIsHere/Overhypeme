@@ -170,7 +170,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Comments, votes and reactions",
     howLong: "Kept without your name after you leave; deleted if we remove your account for abuse",
-    covers: ["comments", "external_links", "reactions"],
+    covers: ["comments", "external_links", "reactions", "heat_events"],
   },
   {
     information: "Your searches",

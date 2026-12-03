@@ -169,6 +169,14 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
+  heat_events: {
+    personal: "who first reacted to, shared or made a meme or Overhype of which fact (the credit behind a fact's heat)",
+    rules: [
+      { kind: "account-deletion", effect: "anonymised" },
+      { kind: "with-parent", parent: "facts" },
+      { kind: "kept", reason: "a fact's heat is derived from these, so they stay without the person's name; deleted if an admin removes the account (decisions.md, account deletion; launch Phase 6)" },
+    ],
+  },
   share_intents: {
     personal: "who shared which meme where",
     rules: [{ kind: "account-deletion", effect: "deleted" }, { kind: "with-parent", parent: "memes" }],
