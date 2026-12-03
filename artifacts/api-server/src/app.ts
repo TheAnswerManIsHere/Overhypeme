@@ -212,10 +212,6 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     },
   );
 
-  // Resend's bounce and complaint reports (launch Phase 12, increment 4):
-  // like Stripe's, verified on the raw body, so ahead of express.json().
-  app.post(RESEND_WEBHOOK_PATH, express.raw({ type: "application/json", limit: "256kb" }), resendWebhookHandler);
-
   const allowedOrigins = parseAllowedOrigins();
   app.use(cors({
     credentials: true,
@@ -266,6 +262,12 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
   // during a pause can still stop email. Their own parsers, limits and
   // body-scrubbing are in routes/emailUnsubscribe.ts.
   app.use("/api", emailUnsubscribeRouter());
+
+  // Resend's bounce and complaint reports (launch Phase 12, increment 4):
+  // verified on the raw body, so ahead of express.json(), and behind the
+  // global limiter (PR #1506 round 1, CodeQL): an unsigned flood stops there.
+  // A throttled report gets a 429, which Resend retries; it is applied once.
+  app.post(RESEND_WEBHOOK_PATH, express.raw({ type: "application/json", limit: "256kb" }), resendWebhookHandler);
 
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));

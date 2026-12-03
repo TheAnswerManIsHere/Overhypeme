@@ -10,7 +10,8 @@ import { normalizeAddress, setChoice, suppressAddress } from "./emailChoices";
 import { isProductionEnv } from "./env";
 import { logger } from "./logger";
 
-export const RESEND_WEBHOOK_PATH = "/api/email/resend-webhook";
+import { RESEND_WEBHOOK_PATH } from "./geography";
+export { RESEND_WEBHOOK_PATH };
 
 /**
  * The signing secret of the Resend webhook pointed at this environment.

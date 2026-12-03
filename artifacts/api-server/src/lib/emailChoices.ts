@@ -175,6 +175,14 @@ export async function setChoices(
   assignment: Partial<ListChoices>,
   source: EmailChoiceSource,
 ): Promise<{ previous: ListChoices }> {
+  // Lock order, as everywhere both are taken: the address's suppression lock
+  // before the choice rows (PR #1506 round 1). A turn-on takes it and refuses
+  // a standing complaint or bounce here, before any row is locked; a
+  // turn-off-only assignment takes no address lock.
+  if (Object.values(assignment).some((v) => v === true)) {
+    const blocked = await memberListBlock(tx, userId, true);
+    if (blocked) throw new ChoiceBlockedError(blocked);
+  }
   const previous = await readChoices(tx, userId, true);
   for (const topic of EMAIL_LIST_TOPICS) {
     const subscribed = assignment[topic];

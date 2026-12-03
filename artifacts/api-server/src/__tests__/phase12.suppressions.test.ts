@@ -287,6 +287,37 @@ describe("turning a list back on while the address is blocked", () => {
     assert.equal((await readChoices(db, m.id)).fact_of_the_day, false);
   });
 
+  it("lock order: while a report holds the address, an Undo waits without holding the choice rows, then is refused (PR #1506 round 1)", async () => {
+    const m = await member();
+    const token = (await issueMemberListToken(db, m.id, m.email))!;
+    const app = createApp();
+    assert.equal((await request(app).post("/api/email/unsubscribe").send({ token, topic: "fact_of_the_day", subscribed: false })).status, 200);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let rowsFree: boolean | null = null;
+    const report = db.transaction(async (tx) => {
+      await suppressAddress(tx, m.email, "complaint");
+      await gate;
+      // The Undo is waiting by now. If it held the choice rows, this would fail at once.
+      try {
+        await tx.execute(sql`SELECT 1 FROM email_list_choices WHERE user_id = ${m.id} FOR UPDATE NOWAIT`);
+        rowsFree = true;
+      } catch {
+        rowsFree = false;
+        throw new Error("the Undo held the choice rows");
+      }
+    });
+    await new Promise((r) => setTimeout(r, 100));
+    const undo = request(app).post("/api/email/unsubscribe").send({ token, topic: "fact_of_the_day", subscribed: true }).then((res) => res);
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await report;
+    const res = await undo;
+    assert.equal(rowsFree, true);
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal((await readChoices(db, m.id)).fact_of_the_day, false);
+  });
+
   it("a bounce is on the old address: after the member changes to a working one, the lists can be turned on", async () => {
     const m = await member();
     await db.transaction((tx) => suppressAddress(tx, m.email, "hard_bounce"));
@@ -338,8 +369,9 @@ describe("the invite block", () => {
     }
   });
 
-  it("the page is excepted from the geography rule, exactly, and loads nothing but its endpoint", () => {
+  it("the page is excepted from the geography rule, exactly, and loads nothing but its endpoint; reports from any place still arrive", () => {
     assert.ok(EXCEPTED_PATHS.includes("/stop-invites"));
+    assert.ok(EXCEPTED_PATHS.includes(WEBHOOK));
     assert.ok(cloudflareRedirectExpression().includes(`and http.request.uri.path ne "/stop-invites"`));
     const page = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../overhype-me/public/stop-invites.html"), "utf8");
     assert.ok(!/<script[^>]+src=/i.test(page), "no external script");
