@@ -111,9 +111,10 @@ first email settles it.`
 username and password must be requested from and supplied by NCMEC". Providers
 "can submit a report using a web form or using this web service API" (the
 form is <https://report.cybertip.org/cybertip/>), and "For testing, NCMEC provides a testing
-environment with base URI https://exttest.cybertip.org/ispws." We report by
-hand (Q2). More than five distinct cases in any 90 days starts the build of
-automated filing, and manual reporting continues meanwhile.
+environment with base URI https://exttest.cybertip.org/ispws." ~~We report by
+hand (Q2).~~ Since 2026-12-03 reports go through the web service
+automatically (David overrode Q2 on 2026-12-02), with the web form as the
+fallback for a case taken into manual handling.
 
 **When NCMEC replies, tell Claude two things: that registration is done, and
 NCMEC's answers to the two questions.** Those answers are a completion gate

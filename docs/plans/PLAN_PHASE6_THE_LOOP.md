@@ -72,7 +72,7 @@ A shared fact, meme or Overhype shows a proper preview wherever it is posted, op
 - No new vendors.
 - The child-safety boundary; blind moderation; the legal-safety rules.
 - The provenance mark and the drawn marks on every Overhype and every meme made from one.
-- ~~A friend's photo stays switched off at launch.~~ Superseded 2026-12-03: on at launch, US only, switched on by its own workstream, not this phase (`decisions.md`, 2026-12-03, *No law firm before launch; counsel waits for real revenue; a friend's photo is on at launch*).
+- ~~A friend's photo stays switched off at launch.~~ Superseded 2026-12-03: on at launch, US only; its US limit and protections are built by their own workstream, not this phase (`decisions.md`, 2026-12-03, *No law firm before launch; counsel waits for real revenue; a friend's photo is on at launch*).
 - An already-public edge copy may outlive a visibility change or takedown by up to five minutes; a private response is never newly cached (Issue #596 Phase Two, Q1, 2026-11-30; `PLAN_EDGE_CACHE_PHASE_TWO.md`). This phase adds no instant invalidation.
 - Public visibility grants viewing only: an Overhype is reusable as a meme background by its owner alone (`PLAN_PHASE7_OVERHYPES.md`).
 - An owner still reaches their own deleted content's thumbnails in the restore window; the public gallery and the private library keep their distinct listings.

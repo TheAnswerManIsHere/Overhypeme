@@ -113,8 +113,8 @@ one already in the member's photos other than their profile photo (David,
 counsel review, carrying every protection that can reasonably be built
 ([2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch): *"A friend's photo is the heart of the product … We must have it but
 make sure we're putting in whatever protections we can reasonably have to
-protect users."*). The protections and the switch-on are planned in their own
-workstream. The rules it keeps:
+protect users."*). There is no switch today: the US limit and the protections
+are built before launch, in their own workstream. The rules it keeps:
 
 - The uploader confirms permission each time — for a person, that they agreed
   and are 18 or older; for a pet, that its owner agreed — and warrants it in

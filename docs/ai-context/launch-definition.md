@@ -118,7 +118,8 @@ built and working before launch, and **is on at launch**, limited to the
 United States (Q35: 1), on David's judgement with no counsel review and with
 every protection that can reasonably be built ([2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch);
 [product strategy](./product-strategy.md#a-friends-photo)); its protections
-and switch-on are their own workstream. Photo upload accepts PNG and HEIC; caption and split
+are their own workstream; there is no switch today, so the US limit and the
+protections are built before launch, not switched on. Photo upload accepts PNG and HEIC; caption and split
 caption; speech bubbles **finished** on the moderation side; style presets
 reviewed against the engines chosen by look; private memes read from the entitlement
 grid (#395 fixed); hearts respect visibility (#375 fixed); only a user's own

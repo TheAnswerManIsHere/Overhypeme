@@ -1002,16 +1002,13 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
   that brings met deliberately.
 - **Scope:** GDPR readiness — self-service data export, cookie consent, the
   EU-representative question, vendor data-processing terms, Privacy Policy
-  additions — ~~with counsel~~ (v13: lifting a block is itself a trigger
-  to put the deferred counsel list to David first, `decisions.md`,
-  2026-12-03); geography blocks lifted region by region; any
+  additions — ~~with counsel~~ (v13: no counsel before any stage,
+  `decisions.md`, 2026-12-03); geography blocks lifted region by region; any
   per-region payment or tax configuration in Stripe.
 - **Depends on:** Phase 20. ~~Counsel.~~ (v13)
 - **David's batch:** which regions, in what order; the EU-representative
   decision.
-- **Exit evidence:** the GDPR checklist signed off by David (v13; counsel's
-  sign-off only if David chose a firm when the block-lift trigger put the
-  deferred list to him); a block
+- **Exit evidence:** the GDPR checklist signed off by David (v13); a block
   lifted and verified at the edge per region.
 - **Tier:** sensitive (legal). **Lane:** closing.
 
