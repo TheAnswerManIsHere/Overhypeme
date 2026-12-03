@@ -19,6 +19,9 @@ import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { adminConfigTable, type AdminConfig } from "@workspace/db/schema";
 
+/** The database, or a transaction on it: where a strict read runs. */
+export type ConfigExecutor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 const CACHE_TTL_MS = 60_000; // 60 seconds
 
 interface CacheEntry {
@@ -166,10 +169,12 @@ export async function getConfigStringRaw(key: string, defaultValue: string): Pro
  * query per call, so use it where calls are bounded — not on a hot path.
  *
  * Returns `undefined` when the row is absent, which is a readable answer; a
- * failed lookup throws.
+ * failed lookup throws. A caller inside a transaction passes it as `executor`,
+ * so the read uses the connection the transaction already holds rather than a
+ * second one from the pool (PR #1524, round 1).
  */
-export async function getConfigStringStrict(key: string): Promise<string | undefined> {
-  const rows = await db
+export async function getConfigStringStrict(key: string, executor: ConfigExecutor = db): Promise<string | undefined> {
+  const rows = await executor
     .select({ value: adminConfigTable.value })
     .from(adminConfigTable)
     .where(eq(adminConfigTable.key, key))

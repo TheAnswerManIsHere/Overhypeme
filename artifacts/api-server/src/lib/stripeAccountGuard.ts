@@ -60,7 +60,7 @@
 
 import { createHash } from "node:crypto";
 import type { StripeVerificationSnapshot, StripeVerificationState } from "@workspace/api-zod";
-import { getConfigStringStrict } from "./adminConfig.js";
+import { __resetStrictModeReadsForTests } from "./stripeModeRead.js";
 import { STRIPE_REQUEST_TIMEOUT_MS } from "./membershipTiming.js";
 import { logger } from "./logger";
 import { stripeDriver } from "./stripeDriver.js";
@@ -150,47 +150,9 @@ function setModeState(liveMode: boolean, next: ModeState): void {
   modeState.set(modeName(liveMode), next);
 }
 
-/**
- * Read `stripe_live_mode` straight from the row.
- *
- * Neither `loadAll()`'s cache nor its TTL, and no default on failure — see
- * point 2 in the module header. `isLiveMode()`'s lenient behavior is untouched
- * for its other callers; this is an additional strict read, not a rewrite.
- */
-/** Counts direct-row mode reads, so the hot-path amplification claim has an oracle. */
-let strictModeReads = 0;
-export function __strictModeReadsForTests(): number {
-  return strictModeReads;
-}
-
-let readModeRow: () => Promise<boolean> = async () =>
-  // An absent row is a readable answer, not a failure: the seed has never run
-  // or the key was removed, and both mean "not live". A read that THREW is what
-  // must not resolve to a mode, and `getConfigStringStrict` is the sibling of
-  // the cached getters that propagates rather than defaulting.
-  (await getConfigStringStrict("stripe_live_mode")) === "true";
-
-/**
- * Test seam. Returns a restore function.
- *
- * A failing row read has no other reachable trigger: the only way to make
- * `getConfigStringStrict` throw from a test is to break the database for every
- * other suite in the process. The behaviour that needs an oracle — that a
- * failure is throttled rather than re-queried once per request — is not
- * testable without it.
- */
-export function __setStrictModeReaderForTests(fn: () => Promise<boolean>): () => void {
-  const previous = readModeRow;
-  readModeRow = fn;
-  return () => {
-    readModeRow = previous;
-  };
-}
-
-export async function readStripeLiveModeStrict(): Promise<boolean> {
-  strictModeReads++;
-  return readModeRow();
-}
+// The strict mode read lives in its own leaf module so the credit readers can
+// use it without importing this guard's graph (launch Phase 10, increment 2).
+export { readStripeLiveModeStrict, __setStrictModeReaderForTests, __strictModeReadsForTests } from "./stripeModeRead.js";
 
 /** The account id this environment declares for a mode. */
 export function expectedAccountIdFor(liveMode: boolean): string | undefined {
@@ -226,7 +188,7 @@ export function __resetVerificationStateForTests(): void {
   inFlight.clear();
   lastAttempt.clear();
   modeState.clear();
-  strictModeReads = 0;
+  __resetStrictModeReadsForTests();
 }
 
 /** The partition check (#566, plan decision 12), recording its outcome as the mode's state. */
