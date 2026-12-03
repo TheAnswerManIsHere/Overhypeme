@@ -297,7 +297,8 @@ test.describe("Public described screens", () => {
   });
 
   // Launch Phase 14, increment 1: the four legal pages are reachable from every
-  // page on a phone, and each shows its version and the counsel note.
+  // page on a phone, and each shows its version. No page says it awaits a
+  // lawyer's review: these are the launch versions (decisions.md, 2026-12-03).
   test("the footer links to the four legal pages on a phone, and each page renders", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubPublicFacts(page, { facts: [factDetail({ id: 571, text: "{NAME} read the fine print. It blinked." })] });
@@ -317,7 +318,7 @@ test.describe("Public described screens", () => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
       await expect(page.getByTestId("legal-version")).toHaveText(/^Version \d{4}-\d{2}-\d{2}/);
-      await expect(page.getByTestId("legal-counsel-note")).toBeVisible();
+      await expect(page.getByText(/awaiting review by our lawyers/i)).toHaveCount(0);
       // Readable before anything is asked: no name sheet over a legal page.
       await expect(page.getByText("What's your name?", { exact: false })).toHaveCount(0);
     }
