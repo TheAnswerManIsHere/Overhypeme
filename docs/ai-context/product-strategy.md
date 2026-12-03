@@ -108,8 +108,13 @@ The Overhype Me page asks **"Who are we Overhyping?"** — Me, or **Someone
 Else**, with their name and pronouns and a photo of them: a new upload, or
 one already in the member's photos other than their profile photo (David,
 2026-11-28 and 2026-11-30; plans `PLAN_OVERHYPE_WHO.md`,
-`PLAN_OVERHYPE_WHO_2.md`). It is built and works before launch,
-and stays **switched off at launch until counsel answers**. The rules it keeps:
+`PLAN_OVERHYPE_WHO_2.md`). It is built and works before launch, and it is
+**on at launch**, in the United States only, on David's judgement with no
+counsel review, carrying every protection that can reasonably be built
+([2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch): *"A friend's photo is the heart of the product … We must have it but
+make sure we're putting in whatever protections we can reasonably have to
+protect users."*). The protections and the switch-on are planned in their own
+workstream. The rules it keeps:
 
 - The uploader confirms permission each time — for a person, that they agreed
   and are 18 or older; for a pet, that its owner agreed — and warrants it in
@@ -134,10 +139,12 @@ kind"*). See `decisions.md`.
 
 A friend's **name** on a fact needs no such gate.
 
-Questions for counsel: whether sending a friend's photo to an image engine is
-biometric collection under Illinois, Texas or Washington law; whether the
-uploader's warranty is sufficient without a friend-approves-first flow; what
-changes for printed cards and merch; insurance.
+Questions deferred to counsel after revenue ([2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch); the list is
+[`launch-definition.md`](./launch-definition.md#deferred-to-counsel-after-revenue)):
+whether sending a friend's photo to an image engine is biometric collection
+under Illinois, Texas or Washington law; whether the uploader's warranty is
+sufficient without a friend-approves-first flow; what changes for printed
+cards and merch; insurance. None of them holds the feature back at launch.
 
 ## After launch, in order of intent
 
@@ -154,11 +161,13 @@ Blind moderation and the legal-safety rules; faces only from photos a user
 supplies; the existing membership payment system and its safeguards; no
 spending by anyone without an account. A signed-out visitor browses, personalises text and sees examples, but makes no picture (David, 2026-11-11; [launch definition](./launch-definition.md)).
 
-## Still to be decided with data or counsel
+## Still to be decided with data
 
 - Final prices and credit counts, from real bills at screen size.
-- Counsel's view on a friend's photo in an AI picture.
 - Which engine draws the per-fact examples.
+
+Counsel's view on a friend's photo waits for revenue, with the rest of the
+deferred list ([2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)).
 
 ## How it gets built
 

@@ -67,7 +67,7 @@ Comments all land pending and email every admin (`facts.ts`); there is no rate l
 
 - C6 and C9 (launch inventory); David's Q1–Q7 answers of 2026-12-03 on Issue #1488, quoted in Product Intent.
 - Operator, agent address, `copyright@` and `legal@` (Phase 14, Q4 and Q9). Legal page changes before Seed are editorial versions nobody re-accepts (David, 2026-11-28).
-- Someone Else photos stay switched off at launch until counsel answers.
+- ~~Someone Else photos stay switched off at launch until counsel answers.~~ Superseded 2026-12-03: on at launch, US only, switched on by its own workstream (`decisions.md`, 2026-12-03, *No law firm before launch; counsel waits for real revenue; a friend's photo is on at launch*).
 - Child-safety filing is Phase 14's, automated with a manual fallback (David, 2026-12-02).
 - **Rate limit: 5 comments in 10 minutes and 30 in 24 hours per account** — my recommendation, changeable in code; admins exempt.
 - **Affected-surface inventory, run 2026-12-03 on `origin/main` 22edc61.** Class: every path that serves, lists, shares, reuses or mutates a meme, Overhype, uploaded photo, fact or comment. `git grep -n -c -E "liveContent\(|canViewMeme\(" -- artifacts/api-server/src ':!*test*'` finds 20 files and 37 call sites, **and that search does not establish the class**: Astra's assessment 1 found paths that bypass or deliberately invert the predicate (`ownedAiImageServedPath` in `routes/memes.ts:406`; the owner byte helpers at `contentVisibility.ts:128` and `memeVisibility.ts:110`, which serve non-live content to its owner for Recently deleted), and the same predicate selects rows for owner deletion and `takeDownContent`. So the class cannot be mechanized by one search. The scope is drawn instead from the Phase 6 surface matrix (`__tests__/phase6.privacyRule.test.ts`), extended in increment 2 with the restricted states and the owner-only routes that matrix excludes; the matrix, not a grep, is the inventory, and a path missing from it is the residual risk named under Risks. Comments: the visible-comment condition is written out at 6 sites (`facts.ts:407,413,517`, `mySubmissions.ts:53`, `accountDeletion.ts:627`, `admin.ts:1236`), found by `git grep -n -E "status.*approved" | grep -i comment`; increment 1 replaces them with one predicate.
@@ -176,7 +176,7 @@ Each increment ships its own admin and member surface and its own UAT section.
 - **Report-originated child-safety cases are filed by hand** (Q12: 1), unlike scanner matches.
 - **Screening latency on the comment path.** Time budget with hold on timeout.
 - **Collision with Phase 6's changes to the same pages.** Sequenced after Issue #1482.
-- **Forms not reviewed by counsel.** They follow the published policy's words; the counsel package (Phase 14, increment 8) includes them.
+- **Forms not reviewed by counsel.** They follow the published policy's words. ~~The counsel package (Phase 14, increment 8) includes them.~~ Superseded 2026-12-03: no law firm before launch, so they go on the list deferred to counsel after revenue (`launch-definition.md`, *Deferred to counsel, after revenue*).
 
 ## Questions for David
 

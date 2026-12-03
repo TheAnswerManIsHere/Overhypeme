@@ -1,6 +1,14 @@
 # Plan — Launch Phase 14: Compliance
 
-Workstream: #1030 (parent #628). Tier: sensitive (legal-safety). v4, 2026-11-17, for approval.
+Workstream: #1030 (parent #628). Tier: sensitive (legal-safety). v4, 2026-11-17, approved by David the same day; amended 2026-12-03 (below).
+
+> **Amendment, 2026-12-03 (David; `decisions.md`, 2026-12-03, *No law firm before launch; counsel waits for real revenue; a friend's photo is on at launch*).** *"I am not going to pay a law firm prior to launch so we need to assume that the legal stuff is good enough until there's real revenue."* The text below is the plan as approved and stays as history; where it says otherwise, this note wins.
+> - **Product intent 10 (the counsel package) is dropped**, and with it increment 8's package and the Definition of Done line "The counsel package exists as one document". The open questions it would have carried are kept as a list deferred to after revenue (`launch-definition.md`, *Deferred to counsel, after revenue*).
+> - **The legal pages as built are the launch versions.** Product intent 1's and increment 1's "awaiting counsel's review until a firm signs it" line is removed from the pages, not kept until a firm signs.
+> - **"Counsel's sign-off (Full US)" leaves Now/next/never**, and readiness row 7's Full (US) column no longer asks for it (`launch-definition.md`).
+> - **"Confirmed with counsel later"** (S9's OFAC list) and every "the residue goes to counsel" become "deferred to counsel after revenue"; for launch, sanctions compliance is the geography block only.
+> - **A friend's photo is on at launch**, US only, on David's judgement with every protection that can reasonably be built (his Q5: 2 of 2026-12-03). The Must-not-change line "A friend's photo stays switched off until counsel answers" and Never's "switching the friend's photo on" are superseded; this phase does not switch it on, which is its own workstream.
+> - **Unchanged:** the statutory duties (NCMEC registration and reporting, the DMCA agent registration David files, evidence retention) and the geography. The evidence transfer under legal process (S-f, increment 7) is still run with counsel, because a legal demand is outside this decision.
 
 ```plan-oracle
 # Scope of work — Launch Phase 14: Compliance (Issue #1030, under #628)

@@ -114,9 +114,11 @@ uses** — launch Phase 7 builds that picker with the user AI-picture flow, and
 anything that draws without a picker uses the fact's default gag (David,
 2026-11-14).
 A friend's photo in an AI picture (Someone Else, `PLAN_OVERHYPE_WHO.md`) is
-built and working before launch, and **must be switched off for launch until
-counsel answers**, and limited to the United States before it is switched on
-(Q35: 1) ([product strategy](./product-strategy.md#a-friends-photo)). Photo upload accepts PNG and HEIC; caption and split
+built and working before launch, and **is on at launch**, limited to the
+United States (Q35: 1), on David's judgement with no counsel review and with
+every protection that can reasonably be built ([2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch);
+[product strategy](./product-strategy.md#a-friends-photo)); its protections
+and switch-on are their own workstream. Photo upload accepts PNG and HEIC; caption and split
 caption; speech bubbles **finished** on the moderation side; style presets
 reviewed against the engines chosen by look; private memes read from the entitlement
 grid (#395 fixed); hearts respect visibility (#375 fixed); only a user's own
@@ -162,16 +164,17 @@ plus a **user-facing help/guide derived from the same Manual source** on every
 user page; and four new screens: **Reports/takedown queue, Invites, a
 Read-only mode switch, Safety**.
 
-**Safety and legal (the compliance phase precedes the law firm):** Terms,
+**Safety and legal (no law firm before any stage; [2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)):** Terms,
 Privacy, DMCA policy and agent registration (David registers), repeat-infringer
 policy, community guidelines, likeness consent at upload, marketing and cookie
-consent, the NCMEC reporting path (complete the capability or a
-counsel-confirmed manual procedure), evidence retention per statute with a
-purge job, data rights (deletion now; export with GDPR readiness), the
-geography policy above — with counsel's statement of what sanctions
-compliance requires beyond geo-blocking (OFAC designates people and entities
-as well as countries; whether party or payment screening is needed at this
-scale is counsel's call in the compliance phase, not settled here).
+consent, the NCMEC reporting path (registered, with automated filing through
+NCMEC's API and the manual form as its fallback), evidence retention per
+statute with a purge job, data rights (deletion now; export with GDPR
+readiness), the geography policy above. The legal pages as built and approved
+by David are the launch versions. What sanctions compliance needs beyond the
+geography block is answered "the geography block only" for launch (OFAC
+designates people and entities as well as countries; whether party or payment
+screening is needed is on the deferred list below).
 
 **Analytics and ops:** GA4 (measurement ID set) plus **PostHog**, fed by one
 event call and a defined funnel event list; Sentry alerts routed to David and
@@ -211,6 +214,31 @@ and Turnstile.
 wordmark triple-tap. They stay through Phase 4, and Phase 15 redesigns them as
 a safe, easy admin entry (David, 2026-10-21;
 [decision](./decisions.md#2026-10-21--the-dev-admin-login-backdoor-stays-through-phase-4-phase-15-redesigns-it)).
+
+### Deferred to counsel, after revenue
+
+No law firm reviews anything before any launch stage, and counsel's review
+waits for real revenue ([2026-12-03 decision](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch), which names the trigger). Until then these are
+answered conservatively by what is built, and none holds a stage back. The
+research leads behind them are `docs/plans/research/phase14-compliance/`.
+
+- The four legal texts as a whole, and the disputes clause (New York courts, no
+  arbitration; Phase 14 Q10).
+- A friend's photo: whether sending it to an image engine is biometric
+  collection under Illinois, Texas or Washington law; whether the uploader's
+  warranty suffices without the friend approving first; printed cards and
+  merch; insurance ([product strategy](./product-strategy.md#a-friends-photo)).
+- Sanctions: whether party or payment screening is needed beyond the
+  geography block; whether the geography as built (a country rule at
+  Cloudflare with no sealed origin, Phase 14 Q20: 3) and approximate
+  geolocation (Crimea) are enough.
+- Whether a picture hidden on report counts as removed under the TAKE IT DOWN
+  Act (`PLAN_PHASE9_COMMUNITY_TAKEDOWN.md`); Phase 9's report forms.
+- Whether prepaid credits are stored value in any state.
+- Retention: a support mailbox end date and providers' ceilings; child-safety
+  case rows kept after evidence deletion.
+- Billing: a suspended member keeps being charged; auto-renewal cancellation
+  wording.
 
 ## Hard gates that used to be waivable
 
@@ -268,7 +296,7 @@ outstanding and never becomes an earlier stage's pass.
 | 4 | Paid AI calls are recorded and compared with the providers' bills, within the limits accepted in Q4 and Q6; the tripwire and the stop exercised on the deployed site | must | — | re-verified live | — | — |
 | 5 | `/security-review` on the launch scope with no open highs; `ADMIN_API_KEY` scoped (no password reset through it) or gone (gone since #455, [`decisions.md`](./decisions.md#2026-11-21--admin_api_key-is-deleted-not-scoped-admin-actions-need-a-signed-in-admin)); `sharp` upgraded or mitigated; CSP enforced on the API and on the web app (after a report-only period); HSTS sent once, by Cloudflare; `pnpm audit --prod` shows no High or Critical; the old production dump's exposure closed by rotation (sessions revoked by the fresh database, that account's password changed), not a history purge; **every credential rotated and the old one revoked**; **every Cloudflare setting audited** against a committed record of what it should be, account-level settings (Turnstile, the OG worker) included, each setting the product depends on measured from outside or on the origin, never read off the dashboard (David, 2026-11-04) | must | — | green on the current head; Cloudflare re-audited | — | — |
 | 6 | Every in-scope UAT step has a disposition; the manual residue fits an afternoon; the real-data pass has run on the Repl | dispositions | real-data pass done | — | — | — |
-| 7 | Compliance package live (Terms, Privacy, DMCA agent registered, consent flows, age gate, NCMEC path, retention, geography); the safety path usable | must | — | counsel signed | GDPR checklist signed | — |
+| 7 | Compliance package live (Terms, Privacy, DMCA agent registered, consent flows, age gate, NCMEC path, retention, geography); the safety path usable | must | — | — | GDPR checklist signed by David | — |
 | 8 | Alerts reach David from five sources — an unhandled error, the site down, a background job stopped or wedged, payment webhooks failing, spend that could not be recorded — each proven by injecting its fault on the deployed site, recording for each whether the alert arrived and how long it took, how the product degraded against its design, and whether recovery needed a human; uptime check live; read-only mode works; rollback written | must | — | — | — | — |
 | 9 | UX polish pass completed across every user journey; David accepts the catalogue and a representative render sample | must | post-Seed fixes | post-Soft fixes | — | — |
 | 10 | Launch runbook with a go/no-go that reads this table | Seed go/no-go | Soft go/no-go | US go/no-go | Global go/no-go | — |

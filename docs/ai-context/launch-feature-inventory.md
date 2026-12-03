@@ -28,7 +28,13 @@
 > only, and a signed-out visitor renders nothing); and the "AI stock photo"
 > line. **B15, B18, B19 and F21's custom avatar** are superseded by
 > 2026-11-23's picture rule (a member's own photo is their picture, for
-> everyone; the avatar system is removed; [*A member's picture*](accounts-and-auth.md#a-members-picture)). The
+> everyone; the avatar system is removed; [*A member's picture*](accounts-and-auth.md#a-members-picture)).
+> **Every item that waits on counsel or a law firm** — **C9**'s "precedes the
+> law firm", **J3**'s counsel-confirmed procedure, **J5**'s retention "set with
+> counsel" and the *Geo / GDPR* note's "confirms with counsel" — is superseded
+> by 2026-12-03's decision: no law firm before any launch stage, counsel's
+> review waits for real revenue
+> ([decisions.md](./decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)). The
 > rows below are kept as the record of what was decided on 2026-10-05.
 >
 > Source: a read-only sweep of the product docs, the Manual, every route and
