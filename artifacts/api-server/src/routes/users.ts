@@ -2,6 +2,7 @@
  * @purpose The /users/me routes: profile read and update, notification settings, search history, uploads, own memes and AI images, upload deletion, setting the profile image, onboarding captcha completion, and spend.
  * @subsystem accounts-auth
  */
+import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
 import { copyProviderPictureIn, offerPictureFetcher, offerWaits, providerPictureCheck } from "../lib/providerPicture";
@@ -121,14 +122,14 @@ router.get("/users/me", async (req: Request, res: Response) => {
       eq(reactionsTable.reactionType, "up"),
     ));
   const likedIds = likedRatings.map((r) => r.factId);
-  const likedFacts = likedIds.length ? await db.select().from(factsTable).where(and(inArray(factsTable.id, likedIds), eq(factsTable.isActive, true))).limit(50) : [];
+  const likedFacts = likedIds.length ? await db.select().from(factsTable).where(and(inArray(factsTable.id, likedIds), factPublic())).limit(50) : [];
 
   const favoriteHashtagRows = await db
     .select({ name: hashtagsTable.name })
     .from(factHashtagsTable)
     .innerJoin(hashtagsTable, eq(factHashtagsTable.hashtagId, hashtagsTable.id))
     .innerJoin(factsTable, eq(factHashtagsTable.factId, factsTable.id))
-    .where(and(eq(factsTable.submittedById, userId), eq(factsTable.isActive, true)));
+    .where(and(eq(factsTable.submittedById, userId), factPublic()));
 
   const hashtagCounts = new Map<string, number>();
   for (const r of favoriteHashtagRows) {

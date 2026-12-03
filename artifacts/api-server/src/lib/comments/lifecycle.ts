@@ -22,6 +22,7 @@ import { db } from "@workspace/db";
 import { commentsTable, factsTable, reactionsTable, type Comment } from "@workspace/db/schema";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { isCommentVisible } from "./visibility";
+import { isRestricted, liftRestrictions, placeRestriction, type RestrictionInput } from "../reports/restrictions";
 import { assessComment, type CommentAssessment } from "./screening";
 import { logActivity } from "../activity";
 import { logger } from "../logger";
@@ -85,7 +86,7 @@ export async function postComment(input: {
   const { state, suggestLater } = await startingState(input, new Date());
   const row = await db.transaction(async (tx) => {
     const [r] = await tx.insert(commentsTable).values({ factId, authorId, text, ...state }).returning();
-    await moveCount(tx, factId, false, isCommentVisible(r));
+    await moveCount(tx, factId, false, isCommentVisible(r, false));
     return r;
   });
   if (suggestLater) {
@@ -111,22 +112,50 @@ export async function recordSuggestion(commentId: number, assessment: CommentAss
 export type LifecycleResult = { ok: true } | { ok: false; reason: "not_found" | "not_author" };
 
 /**
- * Lock one comment, apply `change` (which returns whether the comment is
- * visible afterwards, or a refusal), and move the fact's count to match, in
- * one transaction. Every change to an existing comment goes through here.
+ * Lock one comment, apply `change`, and move the fact's count to match, in
+ * one transaction. Every change to an existing comment goes through here,
+ * restrictions included. `change` returns whether the comment's own state
+ * (status and flag) is visible afterwards, or a refusal; whether it is
+ * restricted is read before and after the change under the comment's lock,
+ * so placing or lifting a restriction moves the count like any other change.
+ *
+ * Lock order (Phase 9, increment 2): the comment row first, then its
+ * reactions and restriction rows, then the fact row. `toggleHeart` takes the
+ * same order.
  */
 async function changeComment(
   commentId: number,
-  change: (tx: Tx, cur: Comment) => Promise<boolean | "not_author">,
+  change: (tx: Tx, cur: Comment) => Promise<boolean | "not_author" | "deleted">,
 ): Promise<{ ok: true; cur: Comment } | { ok: false; reason: "not_found" | "not_author" }> {
   return db.transaction(async (tx) => {
     const [cur] = await tx.select().from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
     if (!cur) return { ok: false, reason: "not_found" } as const;
-    const visibleAfter = await change(tx, cur);
-    if (visibleAfter === "not_author") return { ok: false, reason: "not_author" } as const;
-    await moveCount(tx, cur.factId, isCommentVisible(cur), visibleAfter);
+    const restrictedBefore = await isRestricted("comment", commentId, tx);
+    const after = await change(tx, cur);
+    if (after === "not_author") return { ok: false, reason: "not_author" } as const;
+    const visibleAfter = after !== "deleted" && after && !(await isRestricted("comment", commentId, tx));
+    await moveCount(tx, cur.factId, isCommentVisible(cur, restrictedBefore), visibleAfter);
     return { ok: true, cur } as const;
   });
+}
+
+/**
+ * Place a restriction on a comment, or lift the ones `lift` names, moving
+ * the fact's count when visibility changes. The only writer of a comment's
+ * restriction rows.
+ */
+export async function setCommentRestriction(
+  commentId: number,
+  op:
+    | { place: Omit<RestrictionInput, "kind" | "key"> }
+    | { lift: { reportId: number } | { id: number }; by: { liftedBy: string | null; reason: string } },
+): Promise<LifecycleResult> {
+  const r = await changeComment(commentId, async (tx, cur) => {
+    if ("place" in op) await placeRestriction(tx, { ...op.place, kind: "comment", key: commentId });
+    else await liftRestrictions(tx, op.lift, op.by);
+    return cur.status === "approved" && !cur.flagged;
+  });
+  return r.ok ? { ok: true } : r;
 }
 
 /** An admin approves a comment: visible, and it counts toward its author's trust. */
@@ -180,7 +209,7 @@ export async function deleteComment(commentId: number, by: { authorId: string } 
     if ("authorId" in by && cur.authorId !== by.authorId) return "not_author";
     await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "comment"), eq(reactionsTable.targetId, commentId)));
     await tx.delete(commentsTable).where(eq(commentsTable.id, commentId));
-    return false;
+    return "deleted";
   });
   return r.ok ? { ok: true } : r;
 }

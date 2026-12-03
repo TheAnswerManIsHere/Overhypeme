@@ -15,6 +15,7 @@
  * only: `requireEligibleActor` refuses a state-changing request from anyone
  * else, and every route here checks the session itself.
  */
+import { rowRestricted } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -94,6 +95,11 @@ export interface MemberPictureState {
   /** The finished picture, when done. */
   aiImageId: number | null;
   imageUrl: string | null;
+  /**
+   * Hidden while a report is reviewed (launch Phase 9, increment 2; Q8: 1):
+   * still listed, marked, with no picture, page or reuse.
+   */
+  hiddenForReview?: true;
   /** The shape it was drawn in (its stored render controls). */
   aspectRatio: Shape;
   /**
@@ -170,7 +176,7 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const [delivered, submitted, returned, ordinals] = await Promise.all([
-    db.select({ id: userAiImagesTable.id, attemptId: userAiImagesTable.attemptId, storagePath: userAiImagesTable.storagePath, slug: userAiImagesTable.permalinkSlug, isLive: liveContent(userAiImagesTable) })
+    db.select({ id: userAiImagesTable.id, attemptId: userAiImagesTable.attemptId, storagePath: userAiImagesTable.storagePath, slug: userAiImagesTable.permalinkSlug, isLive: liveContent(userAiImagesTable), restricted: rowRestricted("overhype") })
       .from(userAiImagesTable).where(inArray(userAiImagesTable.attemptId, ids)),
     db.select({ attemptId: imageGenerationRequestsTable.attemptId })
       .from(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.attemptId, ids)),
@@ -191,7 +197,9 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
       pacing: r.memberPacing ?? null, serverNow, showOrdinal: ordinals.get(r.id) ?? null, showSeed: seed,
       figure: r.subjectRenderMode === "nonhuman_subject_i2i" ? "pet" as const : "human" as const,
     };
-    if (d) {
+    if (d && d.restricted) {
+      out.push({ ...base, status: "done", aiImageId: d.id, hiddenForReview: true });
+    } else if (d) {
       out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/memes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null, slug: d.isLive ? d.slug : null });
     } else if (r.generatedImageObjectPath) {
       // Delivered, and the member's copy since removed (deleted and purged):

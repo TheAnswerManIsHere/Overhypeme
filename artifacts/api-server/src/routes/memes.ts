@@ -1,11 +1,12 @@
 import { can, requireFeature } from "../lib/featureAccess";
+import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { createHash } from "crypto";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable, lookStylesTable } from "@workspace/db/schema";
-import { toggleHeart, getViewerReactionTargetIds } from "../lib/reactions";
+import { toggleHeart, getViewerReactionTargetIds, HeartTargetGone } from "../lib/reactions";
 import { eq, ne, desc, and, inArray, gt, count, sql, getTableColumns } from "drizzle-orm";
 import {
   SaveMemeBody,
@@ -213,7 +214,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   if (!slug) { res.status(400).json({ error: "Slug required" }); return; }
 
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable) })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -244,7 +245,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     const [fact] = await db
       .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
       .from(factsTable)
-      .where(and(eq(factsTable.id, meme.factId), eq(factsTable.isActive, true)))
+      .where(and(eq(factsTable.id, meme.factId), factPublic()))
       .limit(1);
 
     let creatorPronouns: string | null = null;
@@ -378,7 +379,7 @@ router.post("/memes/:id/heart", async (req: AuthenticatedRequest, res: Response)
   const memeId = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(memeId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const [meme] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable) })
+  const [meme] = await db.select({ isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.id, memeId))
     .limit(1);
@@ -386,8 +387,13 @@ router.post("/memes/:id/heart", async (req: AuthenticatedRequest, res: Response)
   // missing one (lib/memeVisibility.ts), so an id guess learns nothing.
   if (itemAccess(meme && memeItem(meme), req) !== "viewable") { res.status(404).json({ error: "Meme not found" }); return; }
 
-  const result = await toggleHeart(req.user.id, "meme", memeId);
-  res.json(result);
+  try {
+    res.json(await toggleHeart(req.user.id, "meme", memeId));
+  } catch (err) {
+    // Deleted between the check and the lock: the same answer as a missing one.
+    if (err instanceof HeartTargetGone) { res.status(404).json({ error: "Meme not found" }); return; }
+    throw err;
+  }
 });
 
 /**
@@ -478,7 +484,7 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   if (!slug) { res.status(400).end(); return; }
 
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable) })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);

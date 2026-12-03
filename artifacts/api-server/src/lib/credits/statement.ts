@@ -15,6 +15,7 @@
  *     stays the attempt's own record, deleted copies included.
  */
 import { sql } from "drizzle-orm";
+import { factPublicRaw } from "../reports/restrictions";
 import { db, type CreditLedgerKind } from "@workspace/db";
 import {
   CREDIT_BOOKKEEPING_KINDS,
@@ -80,7 +81,7 @@ export async function memberCreditStatement(userId: string, limit: number, execu
           -- Delivered is the attempt's own record, as settlement.ts's isDelivered reads it: never the member's copy alone.
           'delivered', (a.generated_image_object_path IS NOT NULL OR EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = a.id)),
           -- Only a page its owner could open (the shared rule beside itemAccess): never a link to "not found".
-          'slug', CASE WHEN ${overhypeOpenableByOwner(sql`f.is_active`)} THEN user_ai_images.permalink_slug END
+          'slug', CASE WHEN ${overhypeOpenableByOwner(factPublicRaw("f"))} THEN user_ai_images.permalink_slug END
         ) ORDER BY n.id DESC)
         FROM newest n
         LEFT JOIN image_prompt_attempts a

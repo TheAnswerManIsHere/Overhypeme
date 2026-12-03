@@ -1,4 +1,5 @@
 import { BRAND_ORANGE } from "@workspace/api-zod";
+import { factPublicRaw } from "../lib/reports/restrictions";
 import { db } from "@workspace/db";
 import { emailListChoicesTable, factOfTheDaySendsTable, usersTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
@@ -124,7 +125,7 @@ export async function pickFact(
          WHERE fact_id IS NOT NULL
          GROUP BY fact_id
       ) s ON s.fact_id = f.id
-     WHERE f.is_active ${among}
+     WHERE ${factPublicRaw("f")} ${among}
      -- One key: a fact last sent before the window (or never) sorts at the
      -- window's edge, so all of them tie and go best score first; a fact sent
      -- inside it sorts at its last send, after all of those and least recent

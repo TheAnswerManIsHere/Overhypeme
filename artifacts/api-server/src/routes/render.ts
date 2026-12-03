@@ -20,6 +20,7 @@
  * and template backgrounds, deleted in launch Phase 4 (removals 5 and 6).
  */
 
+import { factPublic } from "../lib/reports/restrictions";
 import { sendRefusal, unconfirmedRefusalFor } from "../lib/photoConfirmation";
 import { ownedAiPicturePath, userOwnsUpload } from "../lib/uploadOwnership";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -127,7 +128,7 @@ async function validateAndResolve(
   const [fact] = await db
     .select({ id: factsTable.id, text: factsTable.text, canonicalText: factsTable.canonicalText })
     .from(factsTable)
-    .where(and(eq(factsTable.id, parsed.data.factId), eq(factsTable.isActive, true)))
+    .where(and(eq(factsTable.id, parsed.data.factId), factPublic()))
     .limit(1);
   if (!fact) {
     res.status(404).json({ error: "fact_not_found" });

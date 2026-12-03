@@ -7,6 +7,7 @@
  * prompt except the name and pronouns of the subject, which go through the
  * same personalisation and prompt-name reduction every render uses.
  */
+import { factPublic } from "../reports/restrictions";
 import { isPhotoConfirmed } from "../photoConfirmation";
 import { verdictOf } from "../photoSubjectCheck";
 import { createHash, randomUUID } from "node:crypto";
@@ -226,7 +227,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
 
   // The fact and gag first: only an offered gag can be drawn, never quietly another.
   const [fact] = await db.select({ id: factsTable.id, text: factsTable.text, enrichment: factsTable.enrichment })
-    .from(factsTable).where(and(eq(factsTable.id, cmd.factId), eq(factsTable.isActive, true))).limit(1);
+    .from(factsTable).where(and(eq(factsTable.id, cmd.factId), factPublic())).limit(1);
   if (!fact) throw new MemberPictureError("fact_unavailable", "This fact is not available for pictures.", 404);
   let gag;
   try {

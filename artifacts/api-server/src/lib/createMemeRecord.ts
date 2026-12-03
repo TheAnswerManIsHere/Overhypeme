@@ -13,6 +13,7 @@
  * persisted row. Callers translate errors into HTTP status codes.
  */
 
+import { factPublic } from "./reports/restrictions";
 import { unconfirmedRefusalFor } from "./photoConfirmation";
 import { createHash } from "crypto";
 import { generatePermalinkSlug } from "./permalinkSlug";
@@ -298,7 +299,7 @@ export async function createMemeRecord(
   const [fact] = await db
     .select({ id: factsTable.id, text: factsTable.text, canonicalText: factsTable.canonicalText })
     .from(factsTable)
-    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+    .where(and(eq(factsTable.id, factId), factPublic()))
     .limit(1);
   if (!fact) {
     throw new CreateMemeError(404, { error: "Fact not found" });

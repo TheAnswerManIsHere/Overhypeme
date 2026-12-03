@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { factPublic } from "../lib/reports/restrictions";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -10,7 +11,7 @@ import {
   pendingReviewsTable, userFactPreferencesTable,
   reactionsTable,
 } from "@workspace/db/schema";
-import { setFactRating, getViewerFactRatings, toggleHeart, getViewerReactionTargetIds } from "../lib/reactions";
+import { setFactRating, getViewerFactRatings, toggleHeart, getViewerReactionTargetIds, HeartTargetGone } from "../lib/reactions";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
@@ -72,7 +73,7 @@ router.get("/facts", async (req: Request, res: Response) => {
   const { search, hashtag, sort, limit, offset } = parsed.data;
   const conds = [];
 
-  conds.push(eq(factsTable.isActive, true));
+  conds.push(factPublic());
   if (search) conds.push(ilike(factsTable.text, `%${search}%`));
 
   // Opt-in: only templated facts (text contains {NAME}/{OBJ}/… tokens). Real
@@ -136,7 +137,7 @@ router.get("/facts/hero", async (req: AuthenticatedRequest, res: Response) => {
   // Exclude facts submitted by test users (id LIKE 't%') so that a running
   // test suite never surfaces synthetic facts in the live dev hero feed.
   const baseConds = [
-    eq(factsTable.isActive, true),
+    factPublic(),
     or(isNull(factsTable.submittedById), not(like(factsTable.submittedById, "t%"))),
   ];
 
@@ -205,9 +206,9 @@ router.get("/facts/hero", async (req: AuthenticatedRequest, res: Response) => {
 router.get("/facts/:factId", async (req: Request, res: Response) => {
   const parsed = GetFactParams.safeParse(req.params);
   if (!parsed.success) { res.status(400).json({ error: "Invalid params" }); return; }
-  const [fact] = await db.select().from(factsTable).where(and(eq(factsTable.id, parsed.data.factId), eq(factsTable.isActive, true))).limit(1);
+  const [fact] = await db.select().from(factsTable).where(and(eq(factsTable.id, parsed.data.factId), factPublic())).limit(1);
   if (!fact) { res.status(404).json({ error: "Fact not found" }); return; }
-  const [{ rank }] = await db.select({ rank: sql<number>`(count(*) + 1)::int` }).from(factsTable).where(and(sql`${factsTable.wilsonScore} > ${fact.wilsonScore}`, eq(factsTable.isActive, true)));
+  const [{ rank }] = await db.select({ rank: sql<number>`(count(*) + 1)::int` }).from(factsTable).where(and(sql`${factsTable.wilsonScore} > ${fact.wilsonScore}`, factPublic()));
   const [summary] = await buildFactSummaries([fact], req.user?.id);
 
   // Whether "Overhype me" leads anywhere: the same offered-gag rule the
@@ -250,7 +251,7 @@ router.get("/facts/:factId/related", async (req: Request, res: Response) => {
   const [source] = await db
     .select({ id: factsTable.id })
     .from(factsTable)
-    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+    .where(and(eq(factsTable.id, factId), factPublic()))
     .limit(1);
   if (!source) { res.status(404).json({ error: "Fact not found" }); return; }
 
@@ -289,7 +290,7 @@ router.get("/facts/:factId/related", async (req: Request, res: Response) => {
       const candidateRows = await db
         .select()
         .from(factsTable)
-        .where(and(eq(factsTable.isActive, true), inArray(factsTable.id, candidateIds)));
+        .where(and(factPublic(), inArray(factsTable.id, candidateIds)));
 
       candidateRows.sort((a, b) => {
         const oa = overlapMap.get(a.id) ?? 0;
@@ -309,7 +310,7 @@ router.get("/facts/:factId/related", async (req: Request, res: Response) => {
   // Pad with top-Wilson facts if we didn't fill the limit.
   if (picks.length < limit) {
     const fillerExclude = new Set([...excludeIds, ...pickedIds]);
-    const fillerConds = [eq(factsTable.isActive, true)];
+    const fillerConds = [factPublic()];
     if (fillerExclude.size > 0) {
       fillerConds.push(sql`${factsTable.id} NOT IN (${sql.join([...fillerExclude].map((id) => sql`${id}`), sql`, `)})`);
     }
@@ -354,7 +355,7 @@ router.post("/facts/:factId/share", async (req: AuthenticatedRequest, res: Respo
   const [updated] = await db
     .update(factsTable)
     .set({ shareCount: sql`${factsTable.shareCount} + 1` })
-    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+    .where(and(eq(factsTable.id, factId), factPublic()))
     .returning({ shareCount: factsTable.shareCount });
 
   if (!updated) {
@@ -384,7 +385,7 @@ router.post("/facts/:factId/rating", async (req: AuthenticatedRequest, res: Resp
   const userId = req.user.id;
   const { rating } = bodyParsed.data;
 
-  const [factExists] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true))).limit(1);
+  const [factExists] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, factId), factPublic())).limit(1);
   if (!factExists) { res.status(404).json({ error: "Fact not found" }); return; }
 
   const result = await setFactRating(userId, factId, rating);
@@ -471,7 +472,7 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
   const factId = paramsParsed.data.factId;
   const { text, captchaToken } = bodyParsed.data;
 
-  const [factExists] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true))).limit(1);
+  const [factExists] = await db.select({ id: factsTable.id }).from(factsTable).where(and(eq(factsTable.id, factId), factPublic())).limit(1);
   if (!factExists) { res.status(404).json({ error: "Fact not found" }); return; }
 
   // ONE expression, one source of truth. This site used to OR a direct
@@ -552,8 +553,13 @@ router.post("/comments/:id/heart", async (req: AuthenticatedRequest, res: Respon
     .limit(1);
   if (!exists) { res.status(404).json({ error: "Comment not found" }); return; }
 
-  const result = await toggleHeart(req.user.id, "comment", commentId);
-  res.json(result);
+  try {
+    res.json(await toggleHeart(req.user.id, "comment", commentId));
+  } catch (err) {
+    // Deleted between the check and the lock: the same answer as a missing one.
+    if (err instanceof HeartTargetGone) { res.status(404).json({ error: "Comment not found" }); return; }
+    throw err;
+  }
 });
 
 export default router;

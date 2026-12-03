@@ -16,6 +16,7 @@
  * a fact's share counter (`POST /facts/:id/share`) is separate and unchanged.
  * Returning 204 on success matches that fire-and-forget use.
  */
+import { factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import {
@@ -61,7 +62,7 @@ async function resolveTarget(kind: ShareItemKind, id: string, req: Request): Pro
   const [fact] = await db
     .select({ id: factsTable.id })
     .from(factsTable)
-    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+    .where(and(eq(factsTable.id, factId), factPublic()))
     .limit(1);
   if (!fact) return { ok: false, status: 404, error: "Fact not found" };
   return { ok: true, values: { itemKind: "fact", factId: fact.id } };

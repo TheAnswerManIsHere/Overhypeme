@@ -126,13 +126,26 @@ export async function setFactRating(
 /**
  * Toggle a heart reaction by `userId` on the given target. Returns the new
  * `heart_count` and whether the viewer is now hearting it.
+ *
+ * Lock order (launch Phase 9, increment 2): the target row first, then its
+ * reactions — the order the comment lifecycle, the content purger and
+ * account deletion take, so a heart racing a delete waits rather than
+ * deadlocking. A target that is gone by the time the lock is taken throws
+ * `HeartTargetGone`.
  */
+export class HeartTargetGone extends Error {}
+
 export async function toggleHeart(
   userId: string,
   targetType: Extract<ReactionTargetType, "meme" | "comment">,
   targetId: number,
 ): Promise<{ heartCount: number; viewerHasHearted: boolean }> {
   return db.transaction(async (tx) => {
+    const locked = targetType === "meme"
+      ? await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, targetId)).for("update")
+      : await tx.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.id, targetId)).for("update");
+    if (locked.length === 0) throw new HeartTargetGone(`${targetType} ${targetId} is gone`);
+
     const [existing] = await tx
       .select({ id: reactionsTable.id })
       .from(reactionsTable)
