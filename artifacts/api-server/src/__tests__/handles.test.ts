@@ -1,7 +1,7 @@
 /**
  * Usernames (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5 and Testing Plan, "Usernames").
  *
- * @purpose Proves the handle rule: the format at its boundaries; reserved words, held equal to migration 0202's copy; uniqueness without regard to case, under a race of claims for one handle and of a rename against a claim; two changes per rolling 14 days; an old handle redirecting and held 30 days and free after; an admin's reassignment not counting and its old handle redirecting nowhere; a purged account's handle held, naming no one; the availability check answering "taken" alike for a current and a held handle; onboarding assigning a handle from the display name and refusing a chosen one that is taken; and the creator page not found for an unknown handle and for a suspended, leaving or purged account.
+ * @purpose Proves the handle rule: the format at its boundaries; reserved words, held equal to migration 0203's copy; uniqueness without regard to case, under a race of claims for one handle and of a rename against a claim; two changes per rolling 14 days; an old handle redirecting and held 30 days and free after; an admin's reassignment not counting and its old handle redirecting nowhere; a purged account's handle held, naming no one; the availability check answering "taken" alike for a current and a held handle; onboarding assigning a handle from the display name and refusing a chosen one that is taken; and the creator page not found for an unknown handle and for a suspended, leaving or purged account.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
@@ -81,16 +81,16 @@ describe("the format rule", () => {
     assert.ok(HANDLE_PATTERN.test("ab.c"));
   });
 
-  it("refuses reserved words, and migration 0202's copy of them is the same list", () => {
+  it("refuses reserved words, and migration 0203's copy of them is the same list", () => {
     for (const w of ["admin", "Support", "overhype"]) {
       const r = checkHandle(w);
       assert.ok(!r.ok && r.reason === "reserved", w);
     }
-    const sqlText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0202_handles.sql"), "utf8");
+    const sqlText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0203_handles.sql"), "utf8");
     const block = /reserved text\[\] := ARRAY\[([\s\S]*?)\];/.exec(sqlText)![1]!;
     const words = [...block.matchAll(/'([a-z0-9_.]+)'/g)].map((m) => m[1]).sort();
     assert.deepEqual(words, [...RESERVED_HANDLES].sort(),
-      "a reserved word added since 0202 is not avoided by its backfill: decide what happens to an account already holding it, then update this test");
+      "a reserved word added since 0203 is not avoided by its backfill: decide what happens to an account already holding it, then update this test");
   });
 
   it("derives a base from a display name", () => {

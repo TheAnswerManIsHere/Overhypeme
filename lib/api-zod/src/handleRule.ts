@@ -2,7 +2,7 @@
  * @purpose The handle rule shared by the browser and the server (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): a member's public handle, the address of their creator page `/@handle`, is 3–20 characters of lowercase letters, digits, `_` and `.`, not starting or ending with `_` or `.`; some words are reserved; and a suggestion is derived from a display name.
  * @subsystem accounts-auth
  *
- * The database holds the same format as a CHECK (migration 0202) and the
+ * The database holds the same format as a CHECK (migration 0203) and the
  * reserved words as a copy in that migration's backfill; the server adds the
  * admin's name denylist and availability (api-server lib/handles.ts).
  */
@@ -16,13 +16,13 @@ export const HANDLE_MAX = 20;
  */
 export const HANDLE_SHAPE = /^[a-z0-9_.]{1,20}$/;
 
-/** The format, as the database's CHECK holds it (0202, users_handle_format_check). */
+/** The format, as the database's CHECK holds it (0203, users_handle_format_check). */
 export const HANDLE_PATTERN = /^[a-z0-9][a-z0-9_.]{1,18}[a-z0-9]$/;
 
 /**
  * Words no member may take: the product's own names and roles, and words a
  * reader would take for the site speaking. Exact matches only. Migration
- * 0202's backfill holds a copy; a test holds the two equal.
+ * 0203's backfill holds a copy; a test holds the two equal.
  */
 export const RESERVED_HANDLES: readonly string[] = [
   "about", "account", "admin", "administrator", "api", "billing", "contact", "deleted", "everyone", "facts",
@@ -64,7 +64,7 @@ export function checkHandle(raw: unknown): HandleCheck {
  * The base a suggestion starts from: the display name lowercased, accents
  * folded, everything but a-z and 0-9 dropped, cut to 20. Null when that
  * leaves fewer than 3 characters or a reserved word; the server then
- * generates one. Matches migration 0202's backfill for Latin names.
+ * generates one. Matches migration 0203's backfill for Latin names.
  */
 export function handleBaseFromName(displayName: string | null | undefined): string | null {
   const base = (displayName ?? "")

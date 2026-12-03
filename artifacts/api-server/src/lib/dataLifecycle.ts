@@ -23,7 +23,7 @@ export interface RetentionWindowResult {
   oldGenerationCostsDeleted: number;
   oldWebhookAuditDeleted: number;
   oldProcessedEventsDeleted: number;
-  /** handle_history rows past their hold, except admin reassignments (0202). */
+  /** handle_history rows past their hold, except admin reassignments (0203). */
   releasedHandlesDeleted: number;
 }
 
@@ -82,7 +82,7 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
   const auditCutoff = new Date(now.getTime() - WEBHOOK_AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const oldAudit = await db.delete(stripeWebhookAuditTable).where(lt(stripeWebhookAuditTable.createdAt, auditCutoff)).returning({ id: stripeWebhookAuditTable.id });
   const oldEvents = await db.delete(stripeProcessedEventsTable).where(lt(stripeProcessedEventsTable.processedAt, auditCutoff)).returning({ id: stripeProcessedEventsTable.eventId });
-  // A handle a member let go of, once its 30-day hold is over (0202): it no
+  // A handle a member let go of, once its 30-day hold is over (0203): it no
   // longer redirects or counts against a change, so the row says nothing. An
   // admin's reassignment row is its audit record and is kept.
   const releasedHandles = await db.delete(handleHistoryTable)

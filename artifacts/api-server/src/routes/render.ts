@@ -20,6 +20,7 @@
  * and template backgrounds, deleted in launch Phase 4 (removals 5 and 6).
  */
 
+import { PROFILE_PHOTO_HIDDEN, factPublic, isRestricted } from "../lib/reports/restrictions";
 import { sendRefusal, unconfirmedRefusalFor } from "../lib/photoConfirmation";
 import { ownedAiPicturePath, userOwnsUpload } from "../lib/uploadOwnership";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -127,7 +128,7 @@ async function validateAndResolve(
   const [fact] = await db
     .select({ id: factsTable.id, text: factsTable.text, canonicalText: factsTable.canonicalText })
     .from(factsTable)
-    .where(and(eq(factsTable.id, parsed.data.factId), eq(factsTable.isActive, true)))
+    .where(and(eq(factsTable.id, parsed.data.factId), factPublic()))
     .limit(1);
   if (!fact) {
     res.status(404).json({ error: "fact_not_found" });
@@ -174,6 +175,22 @@ async function validateAndResolve(
       });
       return null;
     }
+  }
+
+  // A restricted profile photo is not reusable either (Q8: 1; Codex, PR #1517 round 2).
+  if (parsed.data.imageSource.type === "identity" && profileImageObjectPath && (await isRestricted("photo", profileImageObjectPath))) {
+    res.status(403).json(PROFILE_PHOTO_HIDDEN);
+    void logTransientRender({
+      endpoint,
+      factId: fact.id,
+      userId,
+      ip,
+      mode,
+      result: "rejected",
+      rejectionReason: "profile_photo_hidden",
+      latencyMs: Date.now() - startedAt,
+    });
+    return null;
   }
 
   const refusal = await unconfirmed;

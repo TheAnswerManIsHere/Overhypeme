@@ -86,7 +86,7 @@ export const memesTable = pgTable("memes", {
   index("IDX_memes_deleted_at").on(table.deletedAt).where(isNull(table.deletedAt)),
   index("IDX_memes_reaction_total").on(table.reactionTotal),
   index("IDX_memes_status").on(table.status),
-  // A creator page's memes, newest first (0202, launch Phase 6 increment 5).
+  // A creator page's memes, newest first (0203, launch Phase 6 increment 5).
   index("IDX_memes_created_by_id_id").on(table.createdById, table.id.desc()),
   index("IDX_memes_artifact_type").on(table.artifactType),
   index("IDX_memes_purge_after").on(table.purgeAfter).where(isNotNull(table.purgeAfter)),

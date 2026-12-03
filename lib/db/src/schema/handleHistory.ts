@@ -3,7 +3,7 @@ import { check, index, pgTable, serial, timestamp, varchar } from "drizzle-orm/p
 import { usersTable } from "./auth";
 
 /**
- * @purpose Every handle a member let go of (0202, launch Phase 6 increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the only source for an old handle's redirect, for the 30-day hold that keeps it unclaimable, and for the two-changes-per-14-days limit.
+ * @purpose Every handle a member let go of (0203, launch Phase 6 increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the only source for an old handle's redirect, for the 30-day hold that keeps it unclaimable, and for the two-changes-per-14-days limit.
  * @subsystem accounts-auth
  *
  * One row per release. `changed`: the member renamed; until `held_until` the

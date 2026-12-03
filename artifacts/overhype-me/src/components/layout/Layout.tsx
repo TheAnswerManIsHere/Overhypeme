@@ -114,6 +114,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/pricing" className="text-muted-foreground hover:text-primary" data-testid="footer-pricing">Pricing</Link>
             <span className="mx-2 text-border" aria-hidden="true">·</span>
             <Link href="/support" className="text-muted-foreground hover:text-primary" data-testid="footer-support">Contact support</Link>
+            <Link href="/report" className="text-muted-foreground hover:text-primary" data-testid="footer-report">Report something</Link>
           </div>
           <div className="mt-6 text-xs text-border tracking-wider">
             © {new Date().getFullYear()} Availeron Consulting, Inc. ALL RIGHTS RESERVED.

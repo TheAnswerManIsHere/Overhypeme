@@ -30,6 +30,7 @@ import { quarantinedMemesTable, type ContentOrigin, type QuarantineSource } from
 import { ObjectStorageService } from "../objectStorage";
 import { logger } from "../logger";
 import { submitNcmecReport } from "./ncmec";
+import type { SafetyActor } from "./safetyCases";
 import type { ScanEvidence } from "./types";
 
 const objectStorageService = new ObjectStorageService();
@@ -70,6 +71,8 @@ export interface QuarantineImageInput {
    * left empty rather than guessed.
    */
   contentOrigin?: ContentOrigin | null;
+  /** A human-confirmed case (`human_report`): who confirmed it, for its manual-handling audit entry. */
+  manualHandling?: { actor: SafetyActor; reason: string };
 }
 
 export interface QuarantineImageResult {
@@ -130,7 +133,7 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
   let ncmecReportId: number | undefined;
   if (shouldReport) {
     try {
-      const matchSource = input.source === "arachnid" ? "arachnid" : "classifier";
+      const matchSource = input.source === "arachnid" ? "arachnid" : input.source === "human_report" ? "human_report" : "classifier";
       const { id } = await submitNcmecReport({
         matchSource,
         evidenceUri: evidenceObjectPath,
@@ -139,6 +142,7 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
         reporterSnapshot,
         contentOrigin: input.contentOrigin ?? null,
         quarantineId: row?.id ?? null,
+        manualHandling: input.manualHandling,
       });
       ncmecReportId = id;
     } catch (err) {

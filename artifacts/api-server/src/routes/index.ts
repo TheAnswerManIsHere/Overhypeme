@@ -40,6 +40,8 @@ import shareRouter from "./share";
 import shareCopyRouter from "./shareCopy";
 import shareIntentsRouter from "./shareIntents";
 import supportRouter from "./support";
+import reportsRouter from "./reports";
+import adminReportsRouter from "./adminReports";
 import lookStylesRouter from "./lookStyles";
 import memberPicturesRouter from "./memberPictures";
 import memberCreditsRouter from "./memberCredits";
@@ -89,6 +91,8 @@ router.use(shareRouter);
 router.use(shareCopyRouter);
 router.use(shareIntentsRouter);
 router.use(supportRouter);
+router.use(reportsRouter);
+router.use(adminReportsRouter);
 router.use(lookStylesRouter);
 
 export default router;

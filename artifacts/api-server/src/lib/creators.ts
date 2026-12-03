@@ -1,5 +1,5 @@
 /**
- * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public Overhypes, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an Overhype also needs its fact live, as the rule's per-row form says.
+ * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public Overhypes, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an Overhype also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
  * @subsystem studio
  */
 import { and, desc, eq, isNotNull, lt, sql, type SQL } from "drizzle-orm";
@@ -7,6 +7,7 @@ import { db, usersTable } from "@workspace/db";
 import { factsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
 import { publicPageShown } from "./contentVisibility";
 import { publiclyListable } from "./memeVisibility";
+import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { overhypeImageUrl } from "./overhypes";
 import { profilePictureUrl } from "./profilePicture";
@@ -17,7 +18,7 @@ function overhypeListable(): SQL {
     eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
     isNotNull(userAiImagesTable.permalinkSlug),
     publiclyListable(userAiImagesTable),
-    eq(factsTable.isActive, true),
+    factPublic(),
   )!;
 }
 
@@ -49,7 +50,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
       .where(and(eq(userAiImagesTable.userId, userId), overhypeListable())),
     // A fact's upvotes are the sum of its five counted reactions (0199); downvotes are the 👎.
     db.select(tally(sql`${factsTable.upvotes}`)).from(factsTable)
-      .where(and(eq(factsTable.submittedById, userId), eq(factsTable.isActive, true))),
+      .where(and(eq(factsTable.submittedById, userId), factPublic())),
   ]);
   if (!u) return null;
   return {
@@ -105,10 +106,10 @@ export async function listCreatorOverhypes(userId: string, cursor: number | null
   }));
 }
 
-/** Approved facts on the site, credited to their submitter: whole rows, for the fact summaries every fact list sends. */
+/** Approved facts anyone may read (live and not restricted by a report), credited to their submitter: whole rows, for the fact summaries every fact list sends. */
 export async function listCreatorFacts(userId: string, cursor: number | null) {
   const rows = await db.select().from(factsTable)
-    .where(and(eq(factsTable.submittedById, userId), eq(factsTable.isActive, true), cursor ? lt(factsTable.id, cursor) : undefined))
+    .where(and(eq(factsTable.submittedById, userId), factPublic(), cursor ? lt(factsTable.id, cursor) : undefined))
     .orderBy(desc(factsTable.id)).limit(PAGE_SIZE + 1);
   return page(rows, (r) => r);
 }

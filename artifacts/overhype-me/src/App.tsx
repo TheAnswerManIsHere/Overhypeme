@@ -45,6 +45,7 @@ const AdminBilling = lazy(() => import("@/pages/admin/billing"));
 const AdminRefundsDisputes = lazy(() => import("@/pages/admin/refundsDisputes"));
 const AdminModeration = lazy(() => import("@/pages/admin/moderation"));
 const AdminSafety = lazy(() => import("@/pages/admin/safety"));
+const AdminReports = lazy(() => import("@/pages/admin/reports"));
 const AdminEvalDashboard = lazy(() => import("@/pages/admin/evalDashboard"));
 const AdminComparisonJudging = lazy(() => import("@/pages/admin/comparisonJudging"));
 const AdminComparisonResults = lazy(() => import("@/pages/admin/comparisonResults"));
@@ -65,6 +66,7 @@ const Login = lazy(() => import("@/pages/Login"));
 const SignInConnect = lazy(() => import("@/pages/SignInConnect"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const Support = lazy(() => import("@/pages/Support"));
+const Report = lazy(() => import("@/pages/Report"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const TopFacts = lazy(() => import("@/pages/TopFacts"));
@@ -298,6 +300,7 @@ function Router() {
         <Route path="/admin/billing" component={AdminBilling} />
         <Route path="/admin/refunds-disputes" component={AdminRefundsDisputes} />
         <Route path="/admin/moderation" component={AdminModeration} />
+        <Route path="/admin/reports" component={AdminReports} />
         <Route path="/admin/safety" component={AdminSafety} />
         <Route path="/admin/eval/judge/:setId" component={AdminComparisonJudging} />
         <Route path="/admin/eval/results" component={AdminComparisonResults} />
@@ -328,6 +331,7 @@ function Router() {
         <Route path="/sign-in/connect" component={SignInConnect} />
         <Route path="/forgot-password" component={ForgotPassword} />
         <Route path="/support" component={Support} />
+        <Route path="/report" component={Report} />
         <Route path="/reset-password" component={ResetPassword} />
         <Route path="/verify-email" component={VerifyEmail} />
         {LEGAL_SLUGS.map((slug) => (

@@ -131,6 +131,15 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   ncmec_reports: { class: "excluded", excluded: "childSafety" },
   ncmec_safety_audit_log: { class: "excluded", excluded: "childSafety" },
   quarantined_memes: { class: "excluded", excluded: "childSafety" },
+  // Launch Phase 9, increment 2 (0202): reports (some about minors, with
+  // legal reporters' contact details), what they keep hidden, the claims on
+  // reported material and its handling copies. Never copied between
+  // environments: a report outlives what it names and copying one would
+  // restrict or preserve material that is not there.
+  content_reports: { class: "excluded", excluded: "childSafety" },
+  content_restrictions: { class: "excluded", excluded: "childSafety" },
+  preservation_claims: { class: "excluded", excluded: "childSafety" },
+  handling_copies: { class: "excluded", excluded: "childSafety" },
   entitlement_source_disputes: { class: "excluded", excluded: "payments" },
   membership_entitlements: { class: "excluded", excluded: "payments" },
   credit_ledger: { class: "excluded", excluded: "payments" },
@@ -191,7 +200,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   share_intents: { class: "product" },
   // What heated each fact (0200, launch Phase 6): facts.heat is derived from it.
   heat_events: { class: "product" },
-  // Handles let go of (0202, launch Phase 6): redirects, holds, the change limit.
+  // Handles let go of (0203, launch Phase 6): redirects, holds, the change limit.
   handle_history: { class: "product" },
   legal_acceptances: { class: "product" },
   // Google and Apple identities connected to an account (0183, Issue #846).

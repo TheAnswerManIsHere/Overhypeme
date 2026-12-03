@@ -10,6 +10,7 @@ import { sql, and, eq, inArray } from "drizzle-orm";
 import type { ObjectStorageService } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
 import { aiImageIsOwnersOwn, liveContent } from "./contentVisibility";
+import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { memeItem, type ItemState } from "./memeVisibility";
 import { memeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
@@ -23,29 +24,33 @@ import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
  */
 export type ContentRowOfObject =
   | { kind: "meme"; item: ItemState }
-  | { kind: "other"; isLive: boolean; ownerId: string | null };
+  | { kind: "other"; isLive: boolean; ownerId: string | null; restricted: boolean };
 
 export async function contentRowOfObject(objectPath: string): Promise<ContentRowOfObject | null> {
   const memeSlug = memeSlugOfObjectPath(objectPath);
   if (memeSlug) {
     const [m] = await db
-      .select({ isLive: liveContent(memesTable), createdById: memesTable.createdById, isPublic: memesTable.isPublic, status: memesTable.status })
+      .select({ isLive: liveContent(memesTable), createdById: memesTable.createdById, isPublic: memesTable.isPublic, status: memesTable.status, restricted: rowRestricted("meme") })
       .from(memesTable)
       .where(eq(memesTable.permalinkSlug, memeSlug))
       .limit(1);
     return m ? { kind: "meme", item: memeItem(m) } : null;
   }
-  const result = await db.execute<{ is_live: boolean; owner_id: string | null }>(sql`
-        SELECT ${liveContent(uploadImageMetadataTable)} AS is_live, ${uploadImageMetadataTable.userId} AS owner_id
+  // Restricted (launch Phase 9, increment 2): a reported photo, or an
+  // Overhype whose picture or marked copy this is. Refused to everyone.
+  const result = await db.execute<{ is_live: boolean; owner_id: string | null; restricted: boolean }>(sql`
+        SELECT ${liveContent(uploadImageMetadataTable)} AS is_live, ${uploadImageMetadataTable.userId} AS owner_id,
+               ${rowRestricted("photo")} AS restricted
         FROM ${uploadImageMetadataTable} WHERE ${uploadImageMetadataTable.objectPath} = ${objectPath}
         UNION ALL
         -- A fact gallery's background is everyone's: live whatever happens to
         -- the account it was filed under (PR #815's build report).
-        SELECT bool_or(${liveContent(userAiImagesTable)} OR NOT ${aiImageIsOwnersOwn(userAiImagesTable)}), min(${userAiImagesTable.userId})
-        FROM ${userAiImagesTable} WHERE ${userAiImagesTable.storagePath} = ${objectPath}
+        SELECT bool_or(${liveContent(userAiImagesTable)} OR NOT ${aiImageIsOwnersOwn(userAiImagesTable)}), min(${userAiImagesTable.userId}),
+               bool_or(${rowRestricted("overhype")})
+        FROM ${userAiImagesTable} WHERE ${userAiImagesTable.storagePath} = ${objectPath} OR ${userAiImagesTable.markedPath} = ${objectPath}
         HAVING count(*) > 0
         LIMIT 1
-      `).then((r) => r.rows.map((x) => ({ kind: "other" as const, isLive: Boolean(x.is_live), ownerId: x.owner_id })));
+      `).then((r) => r.rows.map((x) => ({ kind: "other" as const, isLive: Boolean(x.is_live), ownerId: x.owner_id, restricted: Boolean(x.restricted) })));
   return result[0] ?? null;
 }
 
@@ -146,6 +151,8 @@ export async function ownedAiImageServedPath(userId: string, storagePath: string
         eq(userAiImagesTable.storagePath, storagePath),
         inArray(userAiImagesTable.imageType, ["reference", MEMBER_PICTURE_IMAGE_TYPE]),
         aiImageIsOwnersOwn(userAiImagesTable),
+        // Restricted by a report: refused to its owner too (Q8: 1).
+        rowNotRestricted("overhype"),
       ),
     )
     .limit(1);

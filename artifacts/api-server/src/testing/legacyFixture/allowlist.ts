@@ -169,7 +169,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     firstName: "synthetic:first-name",
     lastName: "synthetic:last-name",
     displayName: "synthetic:display-name",
-    // 0202: derived from the synthetic display name by 0202's backfill, replayed at load.
+    // 0203: derived from the synthetic display name by 0203's backfill, replayed at load.
     handle: "drop",
     profileImageUrl: "media",
     // 0164: can record an admin's takedown of a real person's photo; the
@@ -595,7 +595,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   }),
 
   // ── Excluded whole (never queried) ───────────────────────────────────────
-  exclude(s.handleHistoryTable, "not-catalogue", "an account's released handles (0202) are its own history; the fixture's handles are derived fresh on load"),
+  exclude(s.handleHistoryTable, "not-catalogue", "an account's released handles (0203) are its own history; the fixture's handles are derived fresh on load"),
   exclude(s.sessionsTable, "auth-state", "a copied session is valid against whatever it is loaded into"),
   exclude(s.emailVerificationTokensTable, "auth-state", "a verification token is a credential"),
   exclude(s.passwordResetTokensTable, "auth-state", "a reset token is a credential"),
@@ -611,6 +611,13 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.quarantinedMemesTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecReportsTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecSafetyAuditLogTable, "child-safety", "the child-safety boundary"),
+  // Launch Phase 9, increment 2 (0202): reports name people and hold legal
+  // reporters' contact details; handling copies point at restricted copies
+  // of reported material, some of it child-safety evidence.
+  exclude(s.contentReportsTable, "child-safety", "reports, legal reporters' contact details and minor reports, written from 0202 on"),
+  exclude(s.contentRestrictionsTable, "child-safety", "what reports keep hidden, written from 0202 on; meaningless without the reports"),
+  exclude(s.preservationClaimsTable, "child-safety", "preservation claims on reported material, written from 0202 on"),
+  exclude(s.handlingCopiesTable, "child-safety", "copies of reported material for handling, written from 0202 on"),
   exclude(s.stripeProcessedEventsTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeWebhookAuditTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeCheckoutRequestLedgerTable, "payment-obligation", "Stripe checkout session ids"),

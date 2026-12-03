@@ -41,6 +41,7 @@ const OK_RESULTS: Record<JobName, unknown> = {
   "child-safety-recovery": { recovered: 0, unfiled: 0, alerted: 0 },
   "child-safety-evidence-purge": { selected: 0, deleted: 0, skipped: 0, failed: 0 },
   "ai-cost-record": { finalized: 0 },
+  "reports-upkeep": { realerted: 0, copiesMade: 0, copiesPending: 0, copiesExpired: 0, contactsCleared: 0 },
 };
 const { sweepExpiredSessions } = await import("../lib/sessionSweep.js");
 const { runRetentionWindowJobs, monthsBefore } = await import("../lib/dataLifecycle.js");
@@ -91,7 +92,7 @@ describe("the retention-window job", () => {
     assert.deepEqual(left.rows.map((r) => (r as { query: string }).query), ["new search"]);
   });
 
-  it("deletes a member's released handle once its hold is over, and keeps an admin's reassignment (0202)", async () => {
+  it("deletes a member's released handle once its hold is over, and keeps an admin's reassignment (0203)", async () => {
     const tag = randomUUID().replace(/-/g, "").slice(0, 8);
     await db.execute(sql`INSERT INTO handle_history (handle, kind, released_at, held_until) VALUES
       (${"oldx" + tag}, 'changed', now() - interval '31 days', now() - interval '1 day'),

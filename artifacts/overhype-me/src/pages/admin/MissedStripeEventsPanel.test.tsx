@@ -66,6 +66,16 @@ describe("MissedStripeEventsPanel", () => {
     expect(await screen.findByText(/Already processed — nothing was changed/)).toBeTruthy();
   });
 
+  it("an event with no domain handler reads as recorded and ignored, naming its type (Phase 10, section D)", async () => {
+    const { release } = stub([{ status: "ok", unprocessed: 1, events: [EVENT] }], { status: 200, body: { outcome: "ignored_unhandled", eventType: "customer.created" } });
+    render(<MissedStripeEventsPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Replay" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replay event" }));
+    release();
+    expect(await screen.findByText(/Recorded as ignored: the site does nothing with customer\.created events\./)).toBeTruthy();
+    expect(screen.queryByText(/processed as its delivery would have been/)).toBeNull();
+  });
+
   it("a refusal says why", async () => {
     const { release } = stub([{ status: "ok", unprocessed: 1, events: [EVENT] }], { status: 409, body: { outcome: "refused", reason: "wrong_mode" } });
     render(<MissedStripeEventsPanel />);

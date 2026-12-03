@@ -16,7 +16,7 @@ export const usersTable = pgTable("users", {
   lastName: varchar("last_name"),
   displayName: varchar("display_name"),
   // The member's public handle, their creator page's address `/@handle`
-  // (0202, launch Phase 6 increment 5). Stored lowercase, so the unique index
+  // (0203, launch Phase 6 increment 5). Stored lowercase, so the unique index
   // is unique without regard to case; 3-20 of a-z, 0-9, `_` and `.`, not
   // starting or ending with `_` or `.`. Null until onboarding assigns one: an
   // account with none has no page. Changes and holds: handle_history.

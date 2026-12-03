@@ -2,8 +2,9 @@
  * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one, or one whose fact is not live, is not found. The one lookup the page, image, share-copy and preview routes share.
  * @subsystem studio
  */
+import { factPublic, rowRestricted } from "./reports/restrictions";
 import type { Request } from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
 import { liveContent, publicHandleOf } from "./contentVisibility";
@@ -27,6 +28,8 @@ export interface OverhypeRecord {
   ownerHandle: string | null;
   isPublic: boolean;
   isLive: boolean;
+  /** Restricted by a report (Phase 9, increment 2): not found to everyone. */
+  restricted: boolean;
   factId: number;
   factIsActive: boolean;
   /** The untouched engine original: the meme renderer's and admin provenance's only. */
@@ -77,9 +80,9 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   const a = userAiImagesTable;
   const [row] = await db
     .select({
-      id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a),
+      id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a), restricted: rowRestricted("overhype"),
       factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt, reactionCounts: a.reactionCounts,
-      factIsActive: factsTable.isActive, factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
+      factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
       memberSubject: imagePromptAttemptsTable.memberSubject,
       ownerName: usersTable.displayName,
@@ -98,7 +101,7 @@ export async function loadOverhype(slug: string): Promise<OverhypeRecord | null>
   const factReading = drawnAs && template ? { template, name: drawnAs.name, pronouns: drawnAs.pronouns ?? "they/them" } : null;
   return {
     id: row.id, slug: row.slug, ownerId: row.ownerId, ownerName: row.ownerName ?? null, ownerHandle: row.ownerHandle ?? null,
-    isPublic: row.isPublic, isLive: row.isLive, factId: row.factId, factIsActive: row.factIsActive,
+    isPublic: row.isPublic, isLive: row.isLive, restricted: row.restricted, factId: row.factId, factIsActive: row.factIsActive,
     storagePath: row.storagePath, servedPath: servedPathOf(row), createdAt: row.createdAt, reactionCounts: row.reactionCounts, shape: shapeOf(row.renderControls), drawnAs,
     factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),
     factReading,

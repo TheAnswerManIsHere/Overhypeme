@@ -135,6 +135,6 @@ BEGIN
     END IF;
     UPDATE users SET handle = candidate WHERE id = r.id;
   END LOOP;
-  RAISE NOTICE '0202: handles assigned: % as derived, % with a suffix, % generated; % account(s) skipped (not onboarded or inactive)',
+  RAISE NOTICE '0203: handles assigned: % as derived, % with a suffix, % generated; % account(s) skipped (not onboarded or inactive)',
     assigned, suffixed, generated, skipped;
 END $$;
