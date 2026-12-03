@@ -1426,7 +1426,9 @@ function FactReviewsPanel() {
         <ReviewModal
           key={selectedReview.id}
           review={selectedReview}
-          onClose={() => setSelectedReview(null)}
+          // Closes only the review that asked: a decision still saving when
+          // j / k (or a click) opened the next one must not close that one.
+          onClose={() => { const closing = selectedReview.id; setSelectedReview((cur) => (cur?.id === closing ? null : cur)); }}
           onActionDone={() => { setDecisions((n) => n + 1); reloadList(); }}
           onRendersEnqueued={() => void load()}
           keysSuspended={sheetOpen}

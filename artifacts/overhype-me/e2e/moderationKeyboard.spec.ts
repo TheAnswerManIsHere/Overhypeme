@@ -208,4 +208,35 @@ test.describe("Admin · moderation · keyboard review", () => {
     await expect(page.getByTestId("reject-armed"), "keys work again, with a fresh confirmation").toContainText("Press 2 again");
     expect(server.rejects()).toEqual([]);
   });
+
+  test("a decision still saving never closes the next fact opened with j", async ({ page }) => {
+    const server = await stubQueue(page);
+    // Hold the first fact's accept answer until the second fact is open and typed in.
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    const heldAccepts: number[] = [];
+    await page.route(new RegExp(`/api/admin/reviews/${REVIEWS[0]!.id}/provisional-approve$`), async (route: Route) => {
+      heldAccepts.push(REVIEWS[0]!.id);
+      await held;
+      return route.fulfill({ json: { success: true, workflowStage: "reading" } });
+    });
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
+
+    await page.keyboard.press("a");
+    await expect.poll(() => heldAccepts).toEqual([REVIEWS[0]!.id]);
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
+    const note = page.getByPlaceholder(/personal message/i);
+    await note.fill("Half-written note on the second fact");
+
+    release();
+    // The first fact's answer lands; the second stays open with its note.
+    await page.waitForTimeout(500);
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[1]!.id}`);
+    await expect(note).toHaveValue("Half-written note on the second fact");
+    expect(server.accepts(), "no decision reached the second fact").toEqual([]);
+  });
 });
