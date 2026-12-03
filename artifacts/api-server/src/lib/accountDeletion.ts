@@ -2,6 +2,7 @@
  * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their votes and hearts kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
+import { commentVisibleRaw } from "./comments/visibility";
 import { db } from "@workspace/db";
 import {
   accountDeletionRequestsTable,
@@ -646,7 +647,7 @@ async function purgeAccount(userId: string): Promise<void> {
       // the same "recount what survives" the reactions get below.
       await tx.execute(sql`
         UPDATE facts f SET comment_count = (
-          SELECT count(*)::int FROM comments c WHERE c.fact_id = f.id AND c.status = 'approved' AND c.flagged = false
+          SELECT count(*)::int FROM comments c WHERE c.fact_id = f.id AND ${commentVisibleRaw("c")}
         )
         WHERE f.id IN (${sql.join(commentedFacts.map((id) => sql`${id}`), sql`, `)})
       `);

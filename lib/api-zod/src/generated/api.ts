@@ -435,6 +435,25 @@ export const ListCommentsResponse = zod.object({
       createdAt: zod.coerce.date(),
       heartCount: zod.int().min(listCommentsResponseCommentsItemHeartCountMin),
       viewerHasHearted: zod.boolean(),
+      status: zod
+        .enum(["published", "held"])
+        .optional()
+        .describe("On the create response only."),
+      pending: zod
+        .boolean()
+        .optional()
+        .describe(
+          "The viewer's own comment, waiting for review (shown only to its author).",
+        ),
+      holdReason: zod
+        .union([
+          zod.literal("new_member"),
+          zod.literal("screen_held"),
+          zod.literal("screen_unavailable"),
+          zod.literal(null),
+        ])
+        .nullish()
+        .describe("Why a waiting comment waits."),
     }),
   ),
   total: zod.int(),
@@ -466,7 +485,35 @@ export const AddCommentResponse = zod.object({
   createdAt: zod.coerce.date(),
   heartCount: zod.int().min(addCommentResponseHeartCountMin),
   viewerHasHearted: zod.boolean(),
+  status: zod
+    .enum(["published", "held"])
+    .optional()
+    .describe("On the create response only."),
+  pending: zod
+    .boolean()
+    .optional()
+    .describe(
+      "The viewer's own comment, waiting for review (shown only to its author).",
+    ),
+  holdReason: zod
+    .union([
+      zod.literal("new_member"),
+      zod.literal("screen_held"),
+      zod.literal("screen_unavailable"),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe("Why a waiting comment waits."),
 });
+
+/**
+ * @summary Delete your own comment, for everyone (not reversible)
+ */
+export const DeleteOwnCommentParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteOwnCommentResponse = zod.void();
 
 /**
  * @summary Toggle a heart reaction on a comment
@@ -832,23 +879,7 @@ export const CheckDuplicateResponse = zod.object({
 });
 
 /**
- * @summary List AI-flagged comments (admin only)
- */
-export const GetAdminFlaggedCommentsResponse = zod.object({
-  comments: zod.array(
-    zod.object({
-      id: zod.int(),
-      factId: zod.int(),
-      text: zod.string(),
-      authorId: zod.string().nullish(),
-      flagReason: zod.string().nullish(),
-      createdAt: zod.coerce.date(),
-    }),
-  ),
-});
-
-/**
- * @summary Approve (unflag) a flagged comment (admin only)
+ * @summary Approve a waiting comment (admin only); it counts toward its author's trust
  */
 export const ApproveAdminCommentParams = zod.object({
   id: zod.coerce.number().int(),

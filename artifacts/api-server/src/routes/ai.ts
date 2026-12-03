@@ -1,7 +1,7 @@
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db } from "@workspace/db";
-import { factsTable, commentsTable, pendingReviewsTable } from "@workspace/db/schema";
+import { factsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { eq, sql, and, ne, or, isNotNull, desc } from "drizzle-orm";
 import { callUtilityLLM, JUDGEMENT_REASONING_EFFORT } from "../lib/utilityLLM";
 import { z } from "zod";
@@ -122,52 +122,6 @@ export function __setSuggestHashtagsForTest(fn: typeof suggestHashtagsForText | 
 function requireAuth(req: Request, res: Response, next: NextFunction): void {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Authentication required" }); return; }
   next();
-}
-
-export async function moderateComment(commentId: number, text: string): Promise<void> {
-  try {
-    const response = await callUtilityLLM({
-      maxTokens: 256,
-      reasoningEffort: JUDGEMENT_REASONING_EFFORT,
-      responseFormat: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a spam and abuse detector for a humor website about personalized facts and jokes. " +
-            "Analyze comments and determine if they are spam, abuse, hate speech, or completely off-topic. " +
-            "Respond ONLY with JSON: {\"spam\": true/false, \"reason\": \"short reason or empty string\"}. " +
-            "Be lenient with playful humor, rough language in a comedic context, and enthusiasm. " +
-            "Only flag clear spam (links, promotions), actual hate speech, or obvious abuse.",
-        },
-        { role: "user", content: `Comment: ${text}` },
-      ],
-    });
-
-    const raw = response.choices[0]?.message?.content ?? "{}";
-    let parsed: { spam?: boolean; reason?: string } = {};
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return;
-    }
-
-    if (parsed.spam === true) {
-      const [flagged] = await db
-        .update(commentsTable)
-        .set({ flagged: true, flagReason: parsed.reason ?? "Spam detected by AI" })
-        .where(eq(commentsTable.id, commentId))
-        .returning({ factId: commentsTable.factId });
-      if (flagged) {
-        await db
-          .update(factsTable)
-          .set({ commentCount: sql`GREATEST(${factsTable.commentCount} - 1, 0)` })
-          .where(eq(factsTable.id, flagged.factId));
-      }
-    }
-  } catch (err) {
-    logger.error({ err }, "[AI] Comment moderation error");
-  }
 }
 
 /**

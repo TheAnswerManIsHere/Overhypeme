@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useRateFact,
   useAddComment,
+  useDeleteOwnComment,
   useRecordSearch,
   getListFactsQueryKey,
   getGetFactQueryKey,
@@ -31,6 +32,14 @@ export function useAppMutations() {
     }
   });
 
+  // A member deletes their own comment. The call names only the comment, so
+  // the caller refreshes its fact's list and count (`refreshFactComments`).
+  const deleteCommentMutation = useDeleteOwnComment();
+  const refreshFactComments = (factId: number) => {
+    queryClient.invalidateQueries({ queryKey: getListCommentsQueryKey(factId) });
+    queryClient.invalidateQueries({ queryKey: getGetFactQueryKey(factId) });
+  };
+
   const recordSearchMutation = useRecordSearch({
     mutation: {
       onSuccess: () => {
@@ -42,6 +51,8 @@ export function useAppMutations() {
   return {
     rateFact: rateFactMutation,
     addComment: addCommentMutation,
+    deleteComment: deleteCommentMutation,
+    refreshFactComments,
     recordSearch: recordSearchMutation
   };
 }

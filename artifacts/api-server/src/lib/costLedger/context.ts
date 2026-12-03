@@ -31,6 +31,7 @@ export const COST_KINDS = [
   "embeddings",
   "reference_research",
   "submission_helper",
+  "comment_screening",
   "admin_analysis",
   "unlabelled",
 ] as const;
