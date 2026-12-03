@@ -1,41 +1,46 @@
 import { track, type SharePlatform } from "@/lib/analytics";
 
 export type ShareIntentPlatform = SharePlatform;
+/** What a share names (kept in step with the server's `SHARE_ITEM_KINDS`). */
+export type ShareItemKind = "meme" | "overhype" | "fact";
+
+/** The item a share is about: its kind and its address (a slug, or a fact's number). */
+export interface ShareItem {
+  kind: ShareItemKind;
+  id: string;
+}
 
 /**
- * Fire-and-forget share-intent logger.
+ * Records a share once it is handed off (launch Phase 6, increment 2): after
+ * a successful copy, after the share sheet resolves, on opening a platform's
+ * window, after an invite email is accepted. What happens next happens off
+ * the site, so this is the hand-off, not a confirmed delivery.
  *
- * Records that the user clicked a share button. We CANNOT observe the
- * actual share — it happens off-platform in the OS share sheet, a Twitter
- * composer, the user's mail client, or the clipboard paste action. This
- * is intent, not confirmation.
- *
- * Two writes happen for each click:
- *   1. POST /api/share-intents — canonical durable record (the source of
- *      truth for platform-distribution analytics).
- *   2. The analytics `share` funnel event (GA4 and PostHog, lib/analytics),
- *      carrying the platform only — supplementary. The DB is canonical.
- *
- * Failures here MUST NOT block the user's share action. The button's
- * primary effect (opening the share sheet, copying to clipboard, etc.)
- * already happened or is about to; this is a side-channel log. We swallow
- * fetch errors silently — surfacing them to the user would be worse UX
- * than missing one row of analytics.
+ * Three writes, each best-effort and never in the share's way:
+ *   1. the analytics `share` event, carrying the platform only;
+ *   2. for a signed-in member, `POST /api/share-intents` — the durable record
+ *      (a signed-out visitor's share earns nothing there, Q9);
+ *   3. for a fact, `POST /api/facts/:id/share`, its public share counter, for
+ *      everyone as before.
  */
-export function logShareIntent(memeId: string, platform: ShareIntentPlatform): void {
-  // Analytics first — synchronous, in-process; never throws to the caller.
+export function logShareIntent(item: ShareItem | null, platform: ShareIntentPlatform, signedIn: boolean): void {
   try {
     track("share", { platform });
   } catch {
     // never let analytics surface to the caller
   }
+  if (!item) return;
+  if (signedIn) {
+    post("/api/share-intents", JSON.stringify({ kind: item.kind, id: item.id, platform }));
+  }
+  if (item.kind === "fact") post(`/api/facts/${encodeURIComponent(item.id)}/share`);
+}
 
-  // DB log — fire and forget.
+function post(url: string, body?: string): void {
   try {
-    void fetch("/api/share-intents", {
+    void fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memeId, platform }),
+      ...(body ? { headers: { "Content-Type": "application/json" }, body } : {}),
       credentials: "include",
       keepalive: true,
     }).catch(() => {

@@ -89,7 +89,7 @@ async function plant(): Promise<{ bystander: number; userId: string }> {
   const meme = await one<{ id: number }>(sql`
     INSERT INTO memes (fact_id, template_id, image_url, permalink_slug)
     VALUES (${v1}, 'classic', '/x.png', ${("r" + randomUUID().replace(/-/g, "")).slice(0, 16)}) RETURNING id`);
-  await db.execute(sql`INSERT INTO share_intents (meme_id, user_id, platform) VALUES (${meme.id}, ${userId}, 'x')`);
+  await db.execute(sql`INSERT INTO share_intents (meme_id, user_id, platform) VALUES (${meme.id}, ${userId}, 'twitter')`);
   const comment = await one<{ id: number }>(sql`INSERT INTO comments (fact_id, author_id, text) VALUES (${v2}, ${userId}, 'hi') RETURNING id`);
   await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_type) VALUES
     (${userId}, 'fact', ${v1}, 'up'), (${userId}, 'meme', ${meme.id}, 'heart'), (${userId}, 'comment', ${comment.id}, 'heart'),

@@ -1230,10 +1230,14 @@ ${divider()}
 }
 
 export function buildShareInviteEmail(
-  recipientName: string,
+  recipientName: string | null,
   shareUrl: string,
   senderName: string | null,
+  /** A personalised page (the default), or a meme or an Overhype, which is the same for everyone (launch Phase 6, increment 2). */
+  kind: "page" | "meme" | "overhype" = "page",
 ): Pick<EmailPayload, "subject" | "text" | "html"> {
+  if (kind !== "page") return buildItemShareEmail(recipientName, shareUrl, senderName, kind);
+  const name = recipientName ?? "you";
   const fromPhrase = senderName ? `${senderName} thinks` : "Someone thinks";
   const subject = `${fromPhrase} you deserve to be hyped`;
 
@@ -1243,7 +1247,7 @@ export function buildShareInviteEmail(
     `They've set up a personalized experience just for you at Overhype.me —`,
     `a community-driven database of epic facts about real people.`,
     "",
-    `Your personalised link (${recipientName}'s edition):`,
+    `Your personalised link (${name}'s edition):`,
     shareUrl,
     "",
     "— The Overhype.me Team",
@@ -1251,8 +1255,8 @@ export function buildShareInviteEmail(
 
   const siteUrl = getSiteBaseUrl();
 
-  const safeFrom = fromPhrase.replace(/'/g, "&#39;");
-  const safeName = recipientName.replace(/</g, "&lt;");
+  const safeFrom = escapeHtml(fromPhrase);
+  const safeName = escapeHtml(name);
 
   const body = `
 <h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">${safeFrom} You&#39;re<br/>Legendary.</h1>
@@ -1268,6 +1272,39 @@ ${divider()}
     "You&#39;re receiving this because someone shared Overhype.me with you.",
   );
 
+  return { subject, text, html };
+}
+
+/** The invite for a meme or an Overhype: "X sent you a meme", one button to see it. */
+function buildItemShareEmail(
+  recipientName: string | null,
+  shareUrl: string,
+  senderName: string | null,
+  kind: "meme" | "overhype",
+): Pick<EmailPayload, "subject" | "text" | "html"> {
+  const what = kind === "meme" ? "a meme" : "an Overhype";
+  const from = senderName ?? "Someone";
+  const subject = `${from} sent you ${what} on Overhype.me`;
+  const greeting = recipientName ? `Hi ${recipientName},` : "Hi,";
+  const text = [
+    greeting,
+    "",
+    `${from} sent you ${what} on Overhype.me, where legends are made up.`,
+    "",
+    "See it:",
+    shareUrl,
+    "",
+    "— The Overhype.me Team",
+  ].join("\n");
+  const siteUrl = getSiteBaseUrl();
+  const body = `
+<h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">${escapeHtml(from)} sent you ${what}.</h1>
+<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">${escapeHtml(greeting)} it&#39;s waiting for you on Overhype.me, where legends are made&nbsp;up.</p>
+${ctaButton(shareUrl, "See it")}
+${linkFallback(shareUrl)}
+${divider()}
+<p style="margin:0;font-size:12px;color:#888888;line-height:1.7;font-family:'Inter',-apple-system,sans-serif;">Not sure what Overhype.me is? <a href="${siteUrl}" target="_blank" style="color:${BRAND_ORANGE};text-decoration:none;">Find out here.</a> If you didn&#39;t expect this, you can safely ignore&nbsp;it.</p>`;
+  const html = buildEmailShell(body, "You&#39;re receiving this because someone shared something on Overhype.me with you.");
   return { subject, text, html };
 }
 

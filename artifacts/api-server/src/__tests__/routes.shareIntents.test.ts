@@ -1,7 +1,7 @@
 /**
- * Phase-6 share-intent logging endpoint integration tests.
+ * The share-log endpoint's integration tests.
  *
- *   POST /api/share-intents { memeId, platform }
+ *   POST /api/share-intents { kind, id, platform }, or the older { memeId, platform }
  *
  * Covers row insertion, the auth gate, validation (unknown platform,
  * missing memeId), 404 on bad slug, 410 on soft-deleted meme, and the
@@ -15,13 +15,14 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { usersTable, factsTable, memesTable, shareIntentsTable } from "@workspace/db/schema";
+import { usersTable, factsTable, memesTable, shareIntentsTable, userAiImagesTable, SHARE_INTENT_PLATFORMS } from "@workspace/db/schema";
 import { eq, like, inArray } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import shareIntentsRouter from "../routes/shareIntents.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { MEMBER_PICTURE_IMAGE_TYPE } from "../lib/memberPictures/settlement.js";
 
 const PREFIX = "t6si";
 const FACT_TEXT_PREFIX = "t6si-fact-";
@@ -79,6 +80,7 @@ async function cleanup() {
     await db.delete(memesTable).where(eq(memesTable.createdById, u.id));
   }
   await db.delete(memesTable).where(like(memesTable.permalinkSlug, `${PREFIX}%`));
+  await db.delete(userAiImagesTable).where(like(userAiImagesTable.permalinkSlug, `${PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
   // Prefix-based cleanup catches both in-flight facts and orphans from a crashed run.
   const orphanFactIds = (await db
@@ -220,5 +222,71 @@ describe("POST /api/share-intents — FK cascade", () => {
 
     rows = await db.select().from(shareIntentsTable).where(eq(shareIntentsTable.memeId, memeId));
     assert.equal(rows.length, 0);
+  });
+});
+
+async function insertOverhype(args: { factId: number; ownerId: string; slug: string; isPublic: boolean }): Promise<number> {
+  const [row] = await db
+    .insert(userAiImagesTable)
+    .values({
+      userId: args.ownerId, factId: args.factId, gender: "male", storagePath: `/o/${args.slug}.png`,
+      imageType: MEMBER_PICTURE_IMAGE_TYPE, permalinkSlug: args.slug, isPublic: args.isPublic,
+    })
+    .returning({ id: userAiImagesTable.id });
+  return row.id;
+}
+
+describe("POST /api/share-intents — a fact, a meme or an Overhype, by any of the eight ways", () => {
+  it("records each kind against its own column, for every way", async () => {
+    const ownerId = await createUser("Owner");
+    const factId = await insertFact("three kinds");
+    const memeSlug = `${PREFIX}k3m`;
+    const memeId = await insertMeme({ factId, createdById: ownerId, slug: memeSlug });
+    // A meme is public unless made private.
+    const overhypeSlug = `${PREFIX}k3o`;
+    const overhypeId = await insertOverhype({ factId, ownerId, slug: overhypeSlug, isPublic: true });
+
+    const sharer = await createUser("EightWays");
+    const app = buildTestApp({ kind: "authenticated", userId: sharer }, shareIntentsRouter);
+    for (const platform of SHARE_INTENT_PLATFORMS) {
+      for (const [kind, id] of [["meme", memeSlug], ["overhype", overhypeSlug], ["fact", String(factId)]] as const) {
+        const res = await request(app).post("/api/share-intents").send({ kind, id, platform });
+        assert.equal(res.status, 204, `${kind} by ${platform}`);
+      }
+    }
+    const rows = await db.select().from(shareIntentsTable).where(eq(shareIntentsTable.userId, sharer));
+    const of = (k: string) => rows.filter((r) => r.itemKind === k);
+    assert.equal(of("meme").length, SHARE_INTENT_PLATFORMS.length);
+    assert.ok(of("meme").every((r) => r.memeId === memeId && r.overhypeId === null && r.factId === null));
+    assert.ok(of("overhype").every((r) => r.overhypeId === overhypeId && r.memeId === null && r.factId === null));
+    assert.ok(of("fact").every((r) => r.factId === factId && r.memeId === null && r.overhypeId === null));
+    assert.deepEqual([...new Set(of("fact").map((r) => r.platform))].sort(), [...SHARE_INTENT_PLATFORMS].sort());
+  });
+
+  it("records nothing for an item the sharer may not view: someone else's private Overhype, a missing one, an inactive fact", async () => {
+    const ownerId = await createUser("PrivateOwner");
+    const factId = await insertFact("private one");
+    const slug = `${PREFIX}k3p`;
+    await insertOverhype({ factId, ownerId, slug, isPublic: false });
+    const [inactive] = await db.insert(factsTable).values({ text: `${FACT_TEXT_PREFIX}inactive`, isActive: false }).returning({ id: factsTable.id });
+
+    const sharer = await createUser("NotTheOwner");
+    const app = buildTestApp({ kind: "authenticated", userId: sharer }, shareIntentsRouter);
+    assert.equal((await request(app).post("/api/share-intents").send({ kind: "overhype", id: slug, platform: "copy_link" })).status, 404);
+    assert.equal((await request(app).post("/api/share-intents").send({ kind: "overhype", id: `${PREFIX}nope`, platform: "copy_link" })).status, 404);
+    assert.equal((await request(app).post("/api/share-intents").send({ kind: "fact", id: String(inactive.id), platform: "copy_link" })).status, 404);
+    assert.equal((await request(app).post("/api/share-intents").send({ kind: "fact", id: "1e3", platform: "copy_link" })).status, 404);
+    const rows = await db.select().from(shareIntentsTable).where(eq(shareIntentsTable.userId, sharer));
+    assert.equal(rows.length, 0);
+
+    // Its owner may.
+    const ownerApp = buildTestApp({ kind: "authenticated", userId: ownerId }, shareIntentsRouter);
+    assert.equal((await request(ownerApp).post("/api/share-intents").send({ kind: "overhype", id: slug, platform: "copy_link" })).status, 204);
+  });
+
+  it("refuses an unknown kind", async () => {
+    const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareIntentsRouter);
+    const res = await request(app).post("/api/share-intents").send({ kind: "comment", id: "1", platform: "copy_link" });
+    assert.equal(res.status, 400);
   });
 });

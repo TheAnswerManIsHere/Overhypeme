@@ -147,7 +147,7 @@ describe("migration 0142: variants are retired", () => {
       INSERT INTO memes (fact_id, template_id, image_url, permalink_slug)
       VALUES (${vActive}, 'classic', '/x.png', ${("m" + randomUUID().replace(/-/g, "")).slice(0, 16)}) RETURNING id`);
     ids.meme = meme.id;
-    await db.execute(sql`INSERT INTO share_intents (meme_id, user_id, platform) VALUES (${meme.id}, ${userId}, 'x')`);
+    await db.execute(sql`INSERT INTO share_intents (meme_id, user_id, platform) VALUES (${meme.id}, ${userId}, 'twitter')`);
     ids.comment = (await one<{ id: number }>(sql`INSERT INTO comments (fact_id, author_id, text) VALUES (${vActive}, ${userId}, 'nice') RETURNING id`)).id;
     await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_type) VALUES
       (${userId}, 'fact', ${vActive}, 'up'), (${userId}, 'meme', ${meme.id}, 'heart'), (${userId}, 'comment', ${ids.comment}, 'heart')`);

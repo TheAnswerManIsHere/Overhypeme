@@ -16,7 +16,7 @@ import {
   accountDeletionRequestsTable, factsTable, factGagsTable, imagePromptAttemptsTable, memesTable,
   reactionsTable, shareIntentsTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
-import { eq, inArray, like } from "drizzle-orm";
+import { eq, inArray, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
@@ -25,6 +25,7 @@ import overhypesRouter from "../routes/overhypes.js";
 import ogRouter from "../routes/og.js";
 import shareCopyRouter, { __resetShareCopyRateLimitForTests } from "../routes/shareCopy.js";
 import shareIntentsRouter from "../routes/shareIntents.js";
+import shareRouter, { __resetShareInviteGuardsForTests } from "../routes/share.js";
 import storageRouter from "../routes/storage.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { deletionStamp } from "../lib/contentVisibility.js";
@@ -66,10 +67,27 @@ function app(viewer: Viewer | "leaver") {
   if (!a) {
     const userId = viewer === "leaver" ? leaver : ids[viewer];
     const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, ogRouter, shareCopyRouter, shareIntentsRouter, storageRouter));
+    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter));
     apps.set(viewer, a);
   }
   return a;
+}
+
+/**
+ * An invite email for an item's link (increment 2): sent only when the sender
+ * may view the item, otherwise refused like a link to no page, which says
+ * nothing of whether a private item exists. The captcha is skipped with no
+ * secret outside production (lib/captcha), so a signed-out sender is covered.
+ */
+const INVITE_RECIPIENT = "tp6inv-";
+async function invite(a: ReturnType<typeof app>, path: string) {
+  __resetShareInviteGuardsForTests();
+  return request(a).post("/api/share/invite").send({
+    recipientEmail: `${INVITE_RECIPIENT}${randomUUID()}@test.local`,
+    shareUrl: `https://whatever.example${path}`,
+    captchaToken: "captcha-token",
+    formStartedAt: Date.now() - 5000,
+  });
 }
 
 /** What each meme surface answers for each outcome of the rule. */
@@ -147,6 +165,7 @@ after(async () => {
   const people = [ids.other, ids.owner, ids.admin, leaver].filter(Boolean) as string[];
   await db.delete(reactionsTable).where(inArray(reactionsTable.userId, people));
   await db.delete(shareIntentsTable).where(inArray(shareIntentsTable.userId, people));
+  await db.execute(sql`DELETE FROM async_jobs WHERE queue = 'email' AND payload->>'to' LIKE ${INVITE_RECIPIENT + "%"}`);
   await db.delete(memesTable).where(inArray(memesTable.createdById, people));
   await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, people));
   await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, people));
@@ -205,15 +224,21 @@ describe("the privacy rule holds on every meme surface", () => {
         if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(card), `card never publicly cached: ${who}`);
         seen.card!.push({ v, status: card.status, intent: publicIntent(card) });
 
-        if (v === "anon") continue; // the rest need an account
-
+        // Anyone who can view it may share it, signed out included (Q13).
         __resetShareCopyRateLimitForTests();
         const copy = await request(a).get(`/api/share-copy/${m.slug}/copy_link`);
         assert.equal(copy.status, MEME_STATUS[want], `share copy: ${who}`);
 
-        const intent = await request(a).post("/api/share-intents").send({ memeId: m.slug, platform: "copy_link" });
-        assert.equal(intent.status < 300, want === "viewable", `share intent: ${who} got ${intent.status}`);
-        if (want !== "viewable") assert.equal(intent.status, want === "removed" ? 410 : 404, `share intent: ${who}`);
+        const mail = await invite(a, `/m/${m.slug}`);
+        assert.equal(mail.status, want === "viewable" ? 200 : 400, `invite: ${who} got ${mail.status}`);
+
+        if (v === "anon") continue; // the rest need an account
+
+        for (const body of [{ memeId: m.slug, platform: "copy_link" }, { kind: "meme", id: m.slug, platform: "whatsapp" }]) {
+          const intent = await request(a).post("/api/share-intents").send(body);
+          assert.equal(intent.status < 300, want === "viewable", `share intent: ${who} got ${intent.status}`);
+          if (want !== "viewable") assert.equal(intent.status, want === "removed" ? 410 : 404, `share intent: ${who}`);
+        }
 
         const heart = await request(a).post(`/api/memes/${m.id}/heart`);
         assert.equal(heart.status, want === "viewable" ? 200 : 404, `heart: ${who}`);
@@ -267,10 +292,16 @@ describe("the privacy rule holds on every Overhype surface", () => {
         assert.equal(card.status, want === "viewable" && c.isPublic ? 200 : 404, `card: ${who}`);
         if (card.status !== 200) assert.ok(!publicIntent(card) && !/Rex, Overhyped/.test(card.text), `card hides it: ${who}`);
 
-        if (v === "anon") continue;
         __resetShareCopyRateLimitForTests();
         const copy = await request(a).get(`/api/share-copy/o/${o.slug}/copy_link`);
         assert.equal(copy.status, want === "viewable" ? 200 : 404, `share copy: ${who}`);
+
+        const mail = await invite(a, `/o/${o.slug}`);
+        assert.equal(mail.status, want === "viewable" ? 200 : 400, `invite: ${who} got ${mail.status}`);
+
+        if (v === "anon") continue;
+        const intent = await request(a).post("/api/share-intents").send({ kind: "overhype", id: o.slug, platform: "telegram" });
+        assert.equal(intent.status, want === "viewable" ? 204 : 404, `share intent: ${who}`);
       }
     });
   }
@@ -300,7 +331,7 @@ describe("the privacy rule holds on every Overhype surface", () => {
  * a file already listed, which is why each surface above is a route, not a file.
  */
 describe("every route file that reads memes or Overhypes is accounted for", () => {
-  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts"];
+  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts"];
   const OWNER_ONLY: Record<string, string> = {
     "memberPictures.ts": "an Overhype's making and its result, scoped to req.user.id",
   };

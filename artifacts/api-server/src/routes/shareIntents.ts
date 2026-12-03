@@ -1,35 +1,70 @@
 /**
- * Phase-6 share-intent logging endpoint.
+ * @purpose The share log's one write: `POST /api/share-intents` records that a signed-in member shared a fact, a meme or an Overhype, and by which of the eight ways (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2). Only what the member may view is recorded, by the privacy rule (`lib/memeVisibility`).
+ * @subsystem studio
  *
- *   POST /api/share-intents   { memeId: string, platform: ShareIntentPlatform }
+ *   POST /api/share-intents   { kind: "meme" | "overhype" | "fact", id: string, platform }
  *
- * Fire-and-forget logging of share *intent* — the user clicked a button in
- * the share modal. The actual share happens off-platform (OS share sheet,
- * Twitter composer, mail client, clipboard) and we cannot observe it. The
- * Web Share API in particular swallows which app the user picked.
+ * `id` is the item's address: a meme's or an Overhype's permalink slug (the
+ * value in `/m/:slug` or `/o/:slug`), or a fact's number. The older body
+ * `{ memeId, platform }` is still accepted as a meme, so a page the previous
+ * release served keeps recording during a rollout.
  *
- * The `memeId` value is the meme's permalink slug (matching the share-copy
- * endpoint and the user-facing /m/:slug URL). We resolve it to the integer
- * meme PK for the share_intents.meme_id FK.
- *
- * The client treats this as fire-and-forget. Failures here MUST NOT block
- * the user's share action — the client wraps the fetch in a try/catch and
- * the share button does its thing whether the log call succeeded or not.
- * Returning 204 (no content) on success matches that semantic.
+ * The client calls this when the share is handed off — after a successful
+ * copy, after the share sheet resolves, on opening a platform's window, after
+ * an invite email is accepted — and never lets it block the share itself.
+ * A signed-out visitor's share is not recorded here (Q9: it earns no heat);
+ * a fact's share counter (`POST /facts/:id/share`) is separate and unchanged.
+ * Returning 204 on success matches that fire-and-forget use.
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { memesTable, shareIntentsTable, SHARE_INTENT_PLATFORMS } from "@workspace/db/schema";
-import type { ShareIntentPlatform } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import {
+  factsTable, shareIntentsTable, SHARE_INTENT_PLATFORMS, SHARE_ITEM_KINDS,
+  type ShareIntentPlatform, type ShareItemKind,
+} from "@workspace/db/schema";
+import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
-import { itemAccess, memeItem } from "../lib/memeVisibility";
-import { liveContent } from "../lib/contentVisibility";
+import { memeForRequest } from "../lib/memeVisibility";
+import { overhypeForRequest } from "../lib/overhypes";
 
 const router: IRouter = Router();
 
 function isShareIntentPlatform(v: unknown): v is ShareIntentPlatform {
   return typeof v === "string" && (SHARE_INTENT_PLATFORMS as readonly string[]).includes(v);
+}
+function isShareItemKind(v: unknown): v is ShareItemKind {
+  return typeof v === "string" && (SHARE_ITEM_KINDS as readonly string[]).includes(v);
+}
+
+type Target =
+  | { ok: true; values: { itemKind: ShareItemKind; memeId?: number; overhypeId?: number; factId?: number } }
+  | { ok: false; status: 404 | 410; error: string };
+
+/** The row the share names, if the caller may view it; otherwise what to answer. */
+async function resolveTarget(kind: ShareItemKind, id: string, req: Request): Promise<Target> {
+  if (kind === "meme") {
+    const { id: memeId, access } = await memeForRequest(id, req);
+    // Private to someone else, or missing: the same 404, BEFORE the removed
+    // branch, so a deleted private meme does not leak through a 410.
+    if (access === "private" || access === "not_found") return { ok: false, status: 404, error: "Meme not found" };
+    // The client may race a soft-delete between opening the sheet and the tap.
+    if (access === "removed") return { ok: false, status: 410, error: "This meme has been removed." };
+    return { ok: true, values: { itemKind: "meme", memeId: memeId! } };
+  }
+  if (kind === "overhype") {
+    const access = await overhypeForRequest(id, req);
+    if (access.status !== "viewable") return { ok: false, status: 404, error: "Overhype not found" };
+    return { ok: true, values: { itemKind: "overhype", overhypeId: access.overhype.id } };
+  }
+  const factId = /^[1-9][0-9]{0,9}$/.test(id) ? Number(id) : NaN;
+  if (!Number.isSafeInteger(factId)) return { ok: false, status: 404, error: "Fact not found" };
+  const [fact] = await db
+    .select({ id: factsTable.id })
+    .from(factsTable)
+    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+    .limit(1);
+  if (!fact) return { ok: false, status: 404, error: "Fact not found" };
+  return { ok: true, values: { itemKind: "fact", factId: fact.id } };
 }
 
 router.post("/share-intents", async (req: Request, res: Response) => {
@@ -38,10 +73,17 @@ router.post("/share-intents", async (req: Request, res: Response) => {
     return;
   }
 
-  const body = req.body as { memeId?: unknown; platform?: unknown };
-  const slug = typeof body.memeId === "string" ? body.memeId.trim() : "";
-  if (!slug) {
-    res.status(400).json({ error: "memeId is required" });
+  const body = req.body as { kind?: unknown; id?: unknown; memeId?: unknown; platform?: unknown };
+  const legacy = body.kind === undefined && body.memeId !== undefined;
+  const kind = legacy ? "meme" : body.kind;
+  const rawId = legacy ? body.memeId : body.id;
+  if (!isShareItemKind(kind)) {
+    res.status(400).json({ error: `Invalid kind. Expected one of: ${SHARE_ITEM_KINDS.join(", ")}` });
+    return;
+  }
+  const id = typeof rawId === "string" ? rawId.trim() : typeof rawId === "number" ? String(rawId) : "";
+  if (!id) {
+    res.status(400).json({ error: legacy ? "memeId is required" : "id is required" });
     return;
   }
   if (!isShareIntentPlatform(body.platform)) {
@@ -52,44 +94,18 @@ router.post("/share-intents", async (req: Request, res: Response) => {
   }
   const platform = body.platform;
 
-  const [meme] = await db
-    .select({ id: memesTable.id, isLive: liveContent(memesTable), isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status })
-    .from(memesTable)
-    .where(eq(memesTable.permalinkSlug, slug))
-    .limit(1);
-
-  if (!meme) {
-    res.status(404).json({ error: "Meme not found" });
-    return;
-  }
-  // Private (owner-only) memes: don't confirm existence or log an intent for a
-  // non-owner — 404, indistinguishable from a missing meme. BEFORE the
-  // not-live branch so a deleted private meme doesn't leak via a 410 either.
-  const access = itemAccess(memeItem(meme), req);
-  if (access === "private" || access === "not_found") {
-    res.status(404).json({ error: "Meme not found" });
-    return;
-  }
-  if (access === "removed") {
-    // The client may race a soft-delete between modal-open and click. Surface
-    // it explicitly rather than silently logging an intent against a meme
-    // the user can no longer share.
-    res.status(410).json({ error: "This meme has been removed." });
+  const target = await resolveTarget(kind, id, req);
+  if (!target.ok) {
+    res.status(target.status).json({ error: target.error });
     return;
   }
 
   try {
-    await db.insert(shareIntentsTable).values({
-      memeId:   meme.id,
-      userId:   req.user.id,
-      platform,
-    });
+    await db.insert(shareIntentsTable).values({ ...target.values, userId: req.user.id, platform });
   } catch (err) {
-    // Don't 500 to the client — share-intent logging is best-effort. The
-    // share itself already completed (or is about to) on the client. We
-    // record the failure server-side for visibility but return 204 so the
-    // fire-and-forget client logic stays simple.
-    logger.warn({ err, slug, platform, userId: req.user.id }, "share_intent_log_failed");
+    // Best-effort: the share already happened on the client. Recorded
+    // server-side for visibility; 204 keeps the client's logic simple.
+    logger.warn({ err, kind, id, platform, userId: req.user.id }, "share_intent_log_failed");
   }
 
   res.status(204).end();

@@ -5,6 +5,7 @@
 import type { Request } from "express";
 import { and, eq, type SQL } from "drizzle-orm";
 import { memesTable, userAiImagesTable } from "@workspace/db/schema";
+import { db } from "@workspace/db";
 import { liveContent } from "./contentVisibility";
 
 /** The fields of an item needed to decide who is its audience. */
@@ -94,6 +95,20 @@ export function itemAccess(item: ItemState | null | undefined, req: Request): It
  * `refuse` like a missing object. A removed item's bytes go to its owner
  * alone, who sees it in Recently deleted (plan S17).
  */
+/**
+ * A meme looked up by its permalink slug and judged for this request: its id
+ * (null when there is no such meme) and what the viewer may do with it. The
+ * meme counterpart of `overhypeForRequest`, for the share routes.
+ */
+export async function memeForRequest(slug: string, req: Request): Promise<{ id: number | null; access: ItemAccess }> {
+  const [meme] = await db
+    .select({ id: memesTable.id, isLive: liveContent(memesTable), isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status })
+    .from(memesTable)
+    .where(eq(memesTable.permalinkSlug, slug))
+    .limit(1);
+  return meme ? { id: meme.id, access: itemAccess(memeItem(meme), req) } : { id: null, access: "not_found" };
+}
+
 export function itemByteAccess(item: ItemState | null | undefined, req: Request): "serve" | "serve-uncached" | "refuse" {
   const access = itemAccess(item, req);
   if (access === "viewable") return item!.isPublic ? "serve" : "serve-uncached";
