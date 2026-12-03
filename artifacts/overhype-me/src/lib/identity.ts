@@ -10,11 +10,14 @@ export type IdentityAuthState = "loading" | "signedOut" | "signedIn";
 /**
  * Pages that never show the identity sheet, matched as whole path segments
  * (the four legal pages must be readable before anything is asked: launch
- * Phase 14; and the contact page must work from every account state, a
- * signed-out suspended member included, without a name first: #1098):
- * `/login` and `/login/x` are suppressed, `/loginx` is not.
+ * Phase 14; the contact page must work from every account state, a
+ * signed-out suspended member included, without a name first: #1098; and
+ * the report intake is open to anyone signed out, who may have come only to
+ * report something: #1547): `/login` and `/login/x` are suppressed, `/loginx`
+ * is not. Every routed page is classified, here or as an asking page in
+ * `identity.routes.test.ts`, so a new page never asks by default unnoticed.
  */
-const SUPPRESSED_ROOTS: readonly string[] = ["login", "sign-in", "onboard", "forgot-password", "reset-password", "verify-email", "admin", "account", "support", ...LEGAL_SLUGS];
+const SUPPRESSED_ROOTS: readonly string[] = ["login", "sign-in", "onboard", "forgot-password", "reset-password", "verify-email", "admin", "account", "support", "report", ...LEGAL_SLUGS];
 
 function segments(path: string): string[] {
   const clean = path.split(/[?#]/)[0] ?? "";
