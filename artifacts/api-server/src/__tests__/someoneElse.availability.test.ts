@@ -13,6 +13,7 @@ import {
   countryOf, isSomeoneElseOn, locationAllows, setSomeoneElse, someoneElseAvailability, someoneElseRefusal, SOMEONE_ELSE_CONFIG_KEY,
 } from "../lib/memberPictures/someoneElse.js";
 import { someoneElseDefault } from "./helpers/someoneElseSwitch.js";
+import { SOMEONE_TICK } from "../lib/photoConfirmationWording.js";
 
 const req = (country?: string) => ({ get: (name: string) => (name.toLowerCase() === "cf-ipcountry" ? country : undefined) }) as never;
 
@@ -53,11 +54,13 @@ describe("Someone Else's availability", () => {
 
   it("what the page reads: available, or the reason, explained only when it is the country", async () => {
     await someoneElseDefault();
-    assert.deepEqual(await someoneElseAvailability(req("US")), { available: false, reason: "off", message: null });
+    // The tick's words and version ride along whatever the answer (increment 2, intent 5).
+    const tick = { version: SOMEONE_TICK.version, person: SOMEONE_TICK.person, pet: SOMEONE_TICK.pet };
+    assert.deepEqual(await someoneElseAvailability(req("US")), { available: false, reason: "off", message: null, tick });
     await setSomeoneElse(true, null);
-    assert.deepEqual(await someoneElseAvailability(req("US")), { available: true, reason: null, message: null });
+    assert.deepEqual(await someoneElseAvailability(req("US")), { available: true, reason: null, message: null, tick });
     assert.deepEqual(await someoneElseAvailability(req("FR")), {
-      available: false, reason: "location", message: "Overhyping someone else is available in the United States only for now",
+      available: false, reason: "location", message: "Overhyping someone else is available in the United States only for now", tick,
     });
   });
 });

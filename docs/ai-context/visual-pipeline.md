@@ -34,6 +34,16 @@ detail the gag leaves unstated is left to the engine under one fixed line
 (`VIOLENCE_RULE`, `imagePrompt/violenceRule.ts`), sent word for word to the
 gag writer too.
 
+A Someone Else picture (the attempt's stored `memberSubject.kind` is
+`someone`) carries one more fixed sentence, `LIKENESS_RULE`
+(`imagePrompt/likenessRule.ts`), against a sexual, nude or degrading depiction;
+`compileDirect` adds it for the first compile and the photoreal fallback's
+recompile alike, and a retry resends the stored prompt. On the same condition
+the image handler sets each engine's safety control at its strictest
+(`imagePrompt/someoneEngineSafety.ts`, which records the per-engine settings).
+No Me or pet picture, moderation render or engine comparison is affected
+(plan `PLAN_FRIEND_PHOTO_PROTECTIONS.md`, intent 3).
+
 ## End-to-end render flow
 
 1. **Source-image analysis** (`sourceImageAnalysis/`) picks a `subjectRenderMode`.

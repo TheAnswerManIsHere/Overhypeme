@@ -42,6 +42,9 @@ const tier3WireSchema = z.object({
   subjectDescription: z.string(),
   suggestedRenderMode: z.enum(SUBJECT_RENDER_MODE_VALUES),
   warnings: z.array(z.string()),
+  // The child reading (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 4; Q44: 1).
+  // The line it draws is the system prompt's (imagePromptConfig.ts), set in code.
+  plainlyChild: z.boolean(),
 });
 
 export class Tier3VisionError extends Error {

@@ -218,6 +218,13 @@ export interface SourceImageAnalysis {
    * Issue #1204, item 3.
    */
   checkFailure?: "passing" | "lasting";
+  /**
+   * The child reading (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 4; Q44:
+   * 1): true when the photo plainly shows a child, which no Overhype is drawn
+   * from. Absent on an analysis stored before the reading existed, which is
+   * checked again at its next use (`analyzeSourceImage`).
+   */
+  plainlyChild?: boolean;
 }
 
 // ─── Identity policy ──────────────────────────────────────────────────────
