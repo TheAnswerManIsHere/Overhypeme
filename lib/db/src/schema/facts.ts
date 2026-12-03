@@ -151,6 +151,8 @@ export const factsTable = pgTable("facts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (table) => [
   index("facts_wilson_score_idx").on(table.wilsonScore.desc()),
+  // A creator page's facts, newest first (0202, launch Phase 6 increment 5).
+  index("IDX_facts_submitted_by_id").on(table.submittedById, table.id.desc()),
   check("facts_audience_check", sql`${table.audience} IN ('general','adult')`),
   check(
     "facts_approval_recorded_whole",

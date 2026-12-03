@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useToast } from "@/hooks/use-toast";
 import { HandleField, useHandleStatus } from "./HandleField";
+import { creatorHref } from "./CreatorName";
 import { changeMyHandle, creatorKeys, fetchMyHandle } from "./creatorApi";
 
 function day(iso: string): string {
@@ -48,7 +49,7 @@ export function HandleCard() {
         <AtSign className="w-5 h-5 text-primary" /> Your handle
       </h2>
       <p className="text-sm text-muted-foreground mb-3">
-        Your public page is <Link href={`/@${current}`} className="underline text-foreground" data-testid="profile-public-page">overhype.me/@{current}</Link>. It shows what you've made public.
+        Your public page is <Link href={creatorHref(current)} className="underline text-foreground" data-testid="profile-public-page">overhype.me/@{current}</Link>. It shows what you've made public.
       </p>
       {changesLeft > 0 ? (
         <div className="max-w-md space-y-3">

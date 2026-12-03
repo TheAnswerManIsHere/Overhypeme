@@ -5,7 +5,7 @@
 import { and, getTableName, gt, isNotNull, lt, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { db } from "@workspace/db";
-import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
+import { memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 
 import { getConfigInt } from "./adminConfig";
 
@@ -37,6 +37,26 @@ export function ownerLeaving(owner: SQL | PgColumn): SQL<boolean> {
     SELECT 1 FROM account_deletion_requests adr
     WHERE adr.user_id = ${owner} AND adr.cancelled_at IS NULL AND adr.stage <> 'done'
   )`.mapWith(Boolean);
+}
+
+/**
+ * Whether an account has a shown public page (launch Phase 6, increment 5):
+ * it has a handle, is active, is not suspended and is not being deleted. A
+ * purged account has no row. As SQL over `users`, beside `ownerLeaving`, the
+ * reason it composes; the creator page, its card, a name's link and an old
+ * handle's redirect all ask this one test.
+ */
+export function publicPageShown(): SQL<boolean> {
+  return sql<boolean>`(${usersTable.handle} IS NOT NULL AND ${usersTable.isActive} AND ${usersTable.suspendedAt} IS NULL AND NOT ${ownerLeaving(usersTable.id)})`.mapWith(Boolean);
+}
+
+/**
+ * A user row's handle when its page is shown, else null: a column for the
+ * selects that already read the user beside a name, so a name links only to
+ * a page that answers.
+ */
+export function publicHandleOf(): SQL<string | null> {
+  return sql<string | null>`CASE WHEN ${publicPageShown()} THEN ${usersTable.handle} END`;
 }
 
 /**

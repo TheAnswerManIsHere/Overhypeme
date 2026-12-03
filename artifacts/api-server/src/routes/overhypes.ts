@@ -6,13 +6,12 @@
  * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `overhype`.
  * @subsystem studio
  */
-import { handleFor } from "../lib/creators";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { userAiImagesTable } from "@workspace/db/schema";
-import { loadOverhype, overhypeForRequest } from "../lib/overhypes";
+import { loadOverhype, overhypeForRequest, overhypeImageUrl } from "../lib/overhypes";
 import { liveContent } from "../lib/contentVisibility";
 import { getViewerReactions, reactionFields } from "../lib/reactions";
 import { can, principalFromRequest } from "../lib/featureAccess";
@@ -23,7 +22,7 @@ import { sendStorageBody } from "../lib/sendStorageBody";
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
 
-const imageUrlOf = (slug: string) => `/api/overhypes/${slug}/image`;
+
 
 router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
@@ -42,14 +41,14 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     factText: o.factText,
     // What factText was rendered from, so the page draws it through the shared renderer (#1384).
     factReading: o.factReading,
-    imageUrl: imageUrlOf(o.slug),
+    imageUrl: overhypeImageUrl(o.slug),
     // The picture carries "Made with AI" drawn in, so the page lays no label over it (#1398).
     marked: o.servedPath !== o.storagePath,
     aspectRatio: o.shape,
     isPublic: o.isPublic,
     ownerName: o.ownerName,
     // The creator page the name links to (launch Phase 6, increment 5).
-    ownerHandle: await handleFor(o.ownerId),
+    ownerHandle: o.ownerHandle,
     createdAt: o.createdAt.toISOString(),
     ...reactionFields(o.reactionCounts, viewerReaction),
     isOwner,

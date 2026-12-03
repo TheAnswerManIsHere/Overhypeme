@@ -382,7 +382,7 @@ describe("every route file that reads memes or Overhypes is accounted for", () =
   };
   it("no unlisted route file names a meme or Overhype table, or the rule", () => {
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "routes");
-    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/overhypes|listCreatorItems|loadCreatorHeader|contentRowOfObject/;
+    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/overhypes|lib\/creators|contentRowOfObject/;
     const found = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && pattern.test(fs.readFileSync(path.join(dir, f), "utf8")));
     for (const f of found) {
       assert.ok(SURFACES.includes(f) || f in OWNER_ONLY, `routes/${f} reads memes or Overhypes: add its surfaces to this suite, or name it owner-only with the reason`);

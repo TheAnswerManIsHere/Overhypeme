@@ -14,6 +14,8 @@
 --   - handle_history: one row per handle let go of (changed by its member,
 --     reassigned by an admin, or its account purged), the source of an old
 --     handle's redirect, its 30-day hold and the two-changes-per-14-days limit.
+--   - IDX_memes_created_by_id_id and IDX_facts_submitted_by_id: a creator
+--     page's lists, by account, newest (highest id) first.
 --   - Backfill: every onboarded, active account without a handle gets one
 --     derived from its display name, oldest account first: lowercased, common
 --     Latin accents folded, everything but a-z and 0-9 dropped, cut to 20.
@@ -78,6 +80,11 @@ END $$;
 CREATE INDEX IF NOT EXISTS "IDX_handle_history_handle" ON "handle_history" USING btree ("handle", "held_until");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "IDX_handle_history_user" ON "handle_history" USING btree ("user_id", "released_at");
+--> statement-breakpoint
+-- A creator page lists a member's memes and facts newest first, a page at a time.
+CREATE INDEX IF NOT EXISTS "IDX_memes_created_by_id_id" ON "memes" USING btree ("created_by_id", "id" DESC);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "IDX_facts_submitted_by_id" ON "facts" USING btree ("submitted_by_id", "id" DESC);
 --> statement-breakpoint
 DO $$
 DECLARE

@@ -12,7 +12,7 @@ import { verifyCaptcha } from "../lib/captcha";
 import { MINIMUM_AGE, ageInYears } from "../lib/eligibility";
 import { checkAcceptance, recordLegalAcceptance } from "../lib/legalAcceptance";
 import { ipFromRequest } from "../lib/transientRenderLog";
-import { REFUSAL_CODE } from "../middlewares/requireEligibleActor";
+import { requireVerifiedAccount } from "../lib/verifiedAccount";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
 import { assignFirstHandle, claimHandle, judgeHandle } from "../lib/handles";
 
@@ -113,19 +113,7 @@ function refuseUnderAge(res: Response): void {
  * an un-onboarded account here; this is the route's own check.
  */
 function requireVerified(req: Request, res: Response): req is Request & { user: NonNullable<Request["user"]> } {
-  if (!req.isAuthenticated()) {
-    res.status(401).json({ error: "Not authenticated" });
-    return false;
-  }
-  if (!req.user.emailVerified) {
-    res.status(403).json({ error: "Verify your email address to continue.", code: "EMAIL_VERIFICATION_REQUIRED" });
-    return false;
-  }
-  if (req.user.eligibility === "suspended" || req.user.eligibility === "deletion_pending" || req.user.eligibility === "underage") {
-    res.status(403).json({ error: "This account cannot be set up now.", code: REFUSAL_CODE[req.user.eligibility] });
-    return false;
-  }
-  return true;
+  return requireVerifiedAccount(req, res, "This account cannot be set up now.");
 }
 
 // What the form starts from. The pronoun suggestion from the name is the
@@ -272,47 +260,46 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
   const now = new Date();
   const method = consentMethod(draft.marketingOptIn, marketingDefaultFor(req));
   const userId = req.user.id;
-  class HandleLost extends Error {}
-  try {
-    await db.transaction(async (tx) => {
-      const completed = await tx
-        .update(usersTable)
-        .set({
-          dateOfBirth: dob,
-          displayName: displayName.value,
-          pronouns: pronouns.value,
-          marketingConsentAt: now,
-          marketingConsentMethod: method,
-          marketingConsentWordingVersion: MARKETING_WORDING_VERSION,
-          onboardingCompletedAt: now,
-          onboardingDraft: null,
-        })
-        .where(and(eq(usersTable.id, userId), isNull(usersTable.onboardingCompletedAt), isNull(usersTable.ageRefusedAt)))
-        .returning({ id: usersTable.id, email: usersTable.email });
-      // The acceptance is recorded only with the completion it belongs to.
-      if (completed.length > 0) {
-        // The handle (launch Phase 6, increment 5): the member's own choice, or
-        // the suggestion from their display name when they left none.
-        if (draft.handle !== undefined) {
-          const claimed = await claimHandle(userId, draft.handle, { mode: "first", tx, now });
-          if (!claimed.ok) throw new HandleLost(claimed.message);
-        } else {
-          await assignFirstHandle(userId, displayName.value, tx, now);
-        }
-        await recordLegalAcceptance(tx, userId, now);
-        // The sign-up answer as both starting list choices (launch Phase 12,
-        // Q2: 1), with their history, in the same transaction as the record of
-        // that answer, so the two cannot disagree at birth.
-        await writeSignupChoices(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION);
-        // The welcome (launch Phase 12, increment 3): queued here, only when this
-        // transaction completed onboarding, so there is exactly one per account
-        // and none if the completion rolls back.
-        await queueWelcomeEmail(tx, { id: userId, email: completed[0]!.email, displayName: displayName.value });
-      }
-    });
-  } catch (err) {
-    if (!(err instanceof HandleLost)) throw err;
-    res.status(400).json({ error: err.message, code: "HANDLE_TAKEN", field: "handle" });
+  // A chosen handle is claimed first, under its lock, and nothing else is
+  // written when it has gone since the check above.
+  const refused = await db.transaction(async (tx) => {
+    if (draft.handle !== undefined) {
+      const claimed = await claimHandle(userId, draft.handle, { mode: "first", tx, now });
+      if (!claimed.ok) return claimed;
+    }
+    const completed = await tx
+      .update(usersTable)
+      .set({
+        dateOfBirth: dob,
+        displayName: displayName.value,
+        pronouns: pronouns.value,
+        marketingConsentAt: now,
+        marketingConsentMethod: method,
+        marketingConsentWordingVersion: MARKETING_WORDING_VERSION,
+        onboardingCompletedAt: now,
+        onboardingDraft: null,
+      })
+      .where(and(eq(usersTable.id, userId), isNull(usersTable.onboardingCompletedAt), isNull(usersTable.ageRefusedAt)))
+      .returning({ id: usersTable.id, email: usersTable.email });
+    // The acceptance is recorded only with the completion it belongs to.
+    if (completed.length > 0) {
+      // The handle (launch Phase 6, increment 5): the suggestion from the
+      // display name when the member left none of their own.
+      if (draft.handle === undefined) await assignFirstHandle(userId, displayName.value, tx, now);
+      await recordLegalAcceptance(tx, userId, now);
+      // The sign-up answer as both starting list choices (launch Phase 12,
+      // Q2: 1), with their history, in the same transaction as the record of
+      // that answer, so the two cannot disagree at birth.
+      await writeSignupChoices(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION);
+      // The welcome (launch Phase 12, increment 3): queued here, only when this
+      // transaction completed onboarding, so there is exactly one per account
+      // and none if the completion rolls back.
+      await queueWelcomeEmail(tx, { id: userId, email: completed[0]!.email, displayName: displayName.value });
+    }
+    return null;
+  });
+  if (refused) {
+    res.status(400).json({ error: refused.message, code: `HANDLE_${refused.reason.toUpperCase()}`, field: "handle" });
     return;
   }
 

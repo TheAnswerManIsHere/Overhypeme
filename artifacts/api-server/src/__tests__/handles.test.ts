@@ -22,10 +22,10 @@ import { EMPTY_VISUAL_STRATEGY_OVERRIDE, HANDLE_PATTERN, RESERVED_HANDLES, build
 import {
   HANDLE_HOLD_DAYS, claimHandle, handleAllowance, holdHandleAtPurge, judgeHandle, reassignHandle, resolveHandle, suggestHandle,
 } from "../lib/handles.js";
-import { handlesFor } from "../lib/creators.js";
 import handlesRouter from "../routes/handles.js";
 import ogRouter from "../routes/og.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { publicHandleOf } from "../lib/contentVisibility.js";
 import { withCast } from "./helpers/gagCast.js";
 
 const PREFIX = "t-hdl-";
@@ -158,8 +158,8 @@ describe("changes", () => {
     assert.equal((await handleAllowance(me, new Date(t0.getTime() + 14 * DAY + 1000))).changesLeft, 1);
 
     // Both old handles redirect to the current one while held.
-    assert.deepEqual(await resolveHandle(h("one"), new Date(t0.getTime() + 2 * DAY)), { kind: "redirect", handle: h("three") });
-    assert.deepEqual(await resolveHandle(h("two"), new Date(t0.getTime() + 2 * DAY)), { kind: "redirect", handle: h("three") });
+    assert.deepEqual(await resolveHandle(h("one"), new Date(t0.getTime() + 2 * DAY)), { kind: "redirect", userId: me, handle: h("three") });
+    assert.deepEqual(await resolveHandle(h("two"), new Date(t0.getTime() + 2 * DAY)), { kind: "redirect", userId: me, handle: h("three") });
     // Held: nobody else can claim it, and the check says "taken" exactly as for a current handle.
     const other = await user();
     const held = await judgeHandle(h("one"), other, new Date(t0.getTime() + 2 * DAY));
@@ -230,7 +230,7 @@ describe("routes", () => {
     assert.equal(page.body.creator.displayName, "Shown Person");
     assert.equal(page.body.creator.userId, undefined, "the account id is not public");
     assert.match(String(page.headers["cache-control"]), /no-store/);
-    assert.equal((await handlesFor([shown])).get(shown), h("shown"));
+    assert.deepEqual(await resolveHandle(h("shown")), { kind: "account", userId: shown, handle: h("shown") });
 
     const suspended = await user({ handle: h("susp") });
     await db.update(usersTable).set({ suspendedAt: new Date(), suspendedReason: "test" }).where(eq(usersTable.id, suspended));
@@ -240,7 +240,9 @@ describe("routes", () => {
       assert.equal((await request(app(null)).get(`/api/creators/${handle}`)).status, 404, handle);
       assert.equal((await request(app(null)).get(`/api/creators/${handle}/facts`)).status, 404, handle);
       assert.equal((await request(app(null)).get(`/api/og/creators/${handle}`)).status, 404, handle);
-      assert.equal((await handlesFor([id])).has(id), false, "a name never links to a hidden page");
+      assert.deepEqual(await resolveHandle(handle), { kind: "none" }, `${id}: a hidden account's handle resolves to nothing`);
+      const [row] = await db.select({ handle: publicHandleOf() }).from(usersTable).where(eq(usersTable.id, id));
+      assert.equal(row!.handle, null, "a name never links to a hidden page");
     }
     // An old handle in its hold answers with the current one.
     await claimHandle(shown, h("shown2"), { mode: "change" });

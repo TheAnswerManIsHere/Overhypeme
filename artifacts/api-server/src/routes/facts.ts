@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { handlesFor } from "../lib/creators";
+import { buildFactSummaries } from "../lib/factSummaries";
+import { publicHandleOf } from "../lib/contentVisibility";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -26,49 +27,6 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-
-/** The fact summaries every fact list sends (FactSummary in the API spec); the creator page's facts list reads it too. */
-export async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], userId?: string) {
-  if (!facts.length) return [];
-  const ids = facts.map((f) => f.id);
-
-  const fhRows = await db.select({ factId: factHashtagsTable.factId, name: hashtagsTable.name })
-    .from(factHashtagsTable).innerJoin(hashtagsTable, eq(factHashtagsTable.hashtagId, hashtagsTable.id))
-    .where(inArray(factHashtagsTable.factId, ids));
-  const hMap = new Map<number, string[]>();
-  for (const r of fhRows) { if (!hMap.has(r.factId)) hMap.set(r.factId, []); hMap.get(r.factId)!.push(r.name); }
-
-  const rMap = await getViewerReactions(userId, "fact", ids);
-
-  const sIds = [...new Set(facts.filter((f) => f.submittedById).map((f) => f.submittedById!))];
-  const sMap = new Map<string, { displayName: string | null; avatarUrl: string | null }>();
-  if (sIds.length) {
-    // A member's picture is their uploaded profile photo, or none (lib/profilePicture.ts).
-    const rows = await db.select({
-      id: usersTable.id,
-      displayName: usersTable.displayName,
-      profileImageUrl: usersTable.profileImageUrl,
-    })
-      .from(usersTable).where(and(inArray(usersTable.id, sIds), eq(usersTable.isActive, true)));
-    for (const r of rows) {
-      sMap.set(r.id, { displayName: r.displayName, avatarUrl: profilePictureUrl(r.profileImageUrl) });
-    }
-  }
-
-  const hMapByUser = await handlesFor(sIds);
-
-  return facts.map((f) => ({
-    // The five counts and the viewer's own; the 👎 count, and Wilson which would
-    // reveal it, never leave the server except to admins.
-    id: f.id, text: f.text, ...reactionFields(f.reactionCounts, rMap.get(f.id)),
-    commentCount: f.commentCount, shareCount: f.shareCount, hashtags: hMap.get(f.id) ?? [],
-    submittedBy: f.submittedById ? (sMap.get(f.submittedById)?.displayName ?? null) : null,
-    submittedByImage: f.submittedById ? (sMap.get(f.submittedById)?.avatarUrl ?? null) : null,
-    submittedByHandle: f.submittedById ? (hMapByUser.get(f.submittedById) ?? null) : null,
-    createdAt: f.createdAt.toISOString(),
-    updatedAt: f.updatedAt.toISOString(),
-  }));
-}
 
 // GET /facts
 router.get("/facts", async (req: Request, res: Response) => {
@@ -374,22 +332,22 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
   ]);
 
   const authorIds = [...new Set([...rows, ...ownWaiting].filter((r) => r.authorId).map((r) => r.authorId!))];
-  const aMap = new Map<string, { displayName: string | null; avatarUrl: string | null }>();
+  const aMap = new Map<string, { displayName: string | null; avatarUrl: string | null; handle: string | null }>();
   if (authorIds.length) {
-    // Same projection as the submitter map above.
+    // Same projection as the submitter map (lib/factSummaries.ts).
     const users = await db.select({
       id: usersTable.id,
       displayName: usersTable.displayName,
       profileImageUrl: usersTable.profileImageUrl,
+      handle: publicHandleOf(),
     })
       .from(usersTable).where(and(inArray(usersTable.id, authorIds), eq(usersTable.isActive, true)));
     for (const u of users) {
-      aMap.set(u.id, { displayName: u.displayName, avatarUrl: profilePictureUrl(u.profileImageUrl) });
+      aMap.set(u.id, { displayName: u.displayName, avatarUrl: profilePictureUrl(u.profileImageUrl), handle: u.handle });
     }
   }
 
   const viewerReactions = await getViewerReactions(viewerId, "comment", rows.map((c) => c.id));
-  const authorHandles = await handlesFor(authorIds);
 
   const toItem = (c: typeof rows[number], waiting: boolean) => ({
     id: c.id, factId: c.factId, text: c.text,
@@ -397,7 +355,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     // A comment whose author deleted their account stays, credited to a former member.
     authorName: c.authorId ? (aMap.get(c.authorId)?.displayName ?? null) : c.authorDeletedAt ? "Former member" : null,
     authorImage: c.authorId ? (aMap.get(c.authorId)?.avatarUrl ?? null) : null,
-    authorHandle: c.authorId ? (authorHandles.get(c.authorId) ?? null) : null,
+    authorHandle: c.authorId ? (aMap.get(c.authorId)?.handle ?? null) : null,
     createdAt: c.createdAt.toISOString(),
     ...reactionFields(c.reactionCounts, viewerReactions.get(c.id)),
     ...(waiting ? { pending: true, holdReason: c.holdReason ?? null } : {}),

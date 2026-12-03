@@ -10,6 +10,12 @@
 export const HANDLE_MIN = 3;
 export const HANDLE_MAX = 20;
 
+/**
+ * What can be a handle at all, looser than the format: the characters and
+ * length, for reading an address before asking whether it names anyone.
+ */
+export const HANDLE_SHAPE = /^[a-z0-9_.]{1,20}$/;
+
 /** The format, as the database's CHECK holds it (0202, users_handle_format_check). */
 export const HANDLE_PATTERN = /^[a-z0-9][a-z0-9_.]{1,18}[a-z0-9]$/;
 

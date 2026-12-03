@@ -1,5 +1,6 @@
 import { isInFlight, type MemberPictureState } from "@/components/ai-picture/pictureApi";
 import { creatorKeys, fetchMyHandle } from "@/components/creators/creatorApi";
+import { creatorHref } from "@/components/creators/CreatorName";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
@@ -300,7 +301,7 @@ export default function Library() {
             </p>
             {/* Their public creator page (launch Phase 6, increment 5): what anyone sees of what they made public. */}
             {myHandle.data?.handle && (
-              <Link href={`/@${myHandle.data.handle}`} className="mt-1 inline-block text-sm underline text-muted-foreground hover:text-foreground" data-testid="library-public-page">
+              <Link href={creatorHref(myHandle.data.handle)} className="mt-1 inline-block text-sm underline text-muted-foreground hover:text-foreground" data-testid="library-public-page">
                 See your public page (@{myHandle.data.handle})
               </Link>
             )}

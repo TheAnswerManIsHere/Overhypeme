@@ -265,7 +265,7 @@ export default function Onboard() {
 
   const age = ageFromParts(dobYear, dobMonth, dobDay);
   const canSubmit = !!displayName.trim() && !nameField.tooLong && !!pronouns && age != null && legalAgreed && !!captchaToken && !submitting
-    && (!handleEdited || handleReady(handleStatus));
+    && handleReady(handleStatus);
 
   async function handleSubmit() {
     if (!canSubmit) return;

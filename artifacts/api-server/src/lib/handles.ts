@@ -2,12 +2,12 @@
  * @purpose Members' public handles (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): availability, assignment at onboarding, a member's change (two per rolling 14 days, the old handle redirecting and held 30 days), an admin's reassignment, the purge hold, and resolving `/@handle` to an account or a redirect. Every claim holds the handle exclusive across current handles and unexpired holds together, under one lock.
  * @subsystem accounts-auth
  */
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, like, sql, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { handleHistoryTable, type HandleReleaseKind } from "@workspace/db/schema";
-import { checkHandle, handleBaseFromName, handleWithSuffix } from "@workspace/api-zod";
+import { HANDLE_SHAPE, checkHandle, handleBaseFromName, handleWithSuffix, normalizeHandle } from "@workspace/api-zod";
 import { matchesNameDenylist } from "./validators/personalName";
-import { pageShown } from "./creators";
+import { publicPageShown } from "./contentVisibility";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
@@ -15,8 +15,8 @@ type Executor = typeof db | Tx;
 /** How long a released handle is held: it redirects (a member's own change) and nobody can claim it. */
 export const HANDLE_HOLD_DAYS = 30;
 /** A member's changes, per rolling window. An admin's reassignment does not count. */
-export const HANDLE_CHANGES_PER_WINDOW = 2;
-export const HANDLE_CHANGE_WINDOW_DAYS = 14;
+const HANDLE_CHANGES_PER_WINDOW = 2;
+const HANDLE_CHANGE_WINDOW_DAYS = 14;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -50,17 +50,28 @@ async function lockHandles(tx: Tx, handles: string[]): Promise<void> {
  * let go of).
  */
 async function inUse(ex: Executor, handle: string, forUserId: string | null, now: Date): Promise<boolean> {
-  const current = await ex.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.handle, handle)).limit(1);
-  if (current[0] && current[0].id !== forUserId) return true;
-  const holds = await ex
-    .select({ userId: handleHistoryTable.userId, kind: handleHistoryTable.kind })
-    .from(handleHistoryTable)
-    .where(and(eq(handleHistoryTable.handle, handle), gt(handleHistoryTable.heldUntil, now)));
-  return holds.some((h) => !(forUserId && h.userId === forUserId && h.kind === "changed"));
+  return (await takenAmong(ex, eq(usersTable.handle, handle), eq(handleHistoryTable.handle, handle), forUserId, now)).has(handle);
+}
+
+/**
+ * The handles in use among those a pair of filters select: current handles,
+ * and unexpired holds other than `forUserId`'s own old handles. One query
+ * each, together.
+ */
+async function takenAmong(ex: Executor, current: SQL, held: SQL, forUserId: string | null, now: Date): Promise<Set<string>> {
+  const [users, holds] = await Promise.all([
+    ex.select({ id: usersTable.id, handle: usersTable.handle }).from(usersTable).where(current),
+    ex.select({ handle: handleHistoryTable.handle, userId: handleHistoryTable.userId, kind: handleHistoryTable.kind })
+      .from(handleHistoryTable).where(and(held, gt(handleHistoryTable.heldUntil, now))),
+  ]);
+  return new Set([
+    ...users.filter((u) => u.id !== forUserId).map((u) => u.handle!),
+    ...holds.filter((h) => !(forUserId && h.userId === forUserId && h.kind === "changed")).map((h) => h.handle),
+  ]);
 }
 
 /** The rule without availability: format, reserved words, the admin's name denylist. */
-export async function judgeHandleText(raw: unknown): Promise<HandleVerdict> {
+async function judgeHandleText(raw: unknown): Promise<HandleVerdict> {
   const checked = checkHandle(raw);
   if (!checked.ok) return { ok: false, reason: checked.reason, message: checked.message };
   if (await matchesNameDenylist(checked.handle)) return { ok: false, reason: "denied", message: MESSAGES.denied };
@@ -89,9 +100,13 @@ function generatedHandle(): string {
 export async function suggestHandle(displayName: string | null | undefined, forUserId: string | null, now = new Date()): Promise<string> {
   const base = handleBaseFromName(displayName);
   if (base && !(await matchesNameDenylist(base))) {
+    // Every candidate up to a four-digit suffix starts with the base's first
+    // 16 characters, so one read of those finds the first free one.
+    const prefix = `${base.slice(0, 16)}%`;
+    const taken = await takenAmong(db, like(usersTable.handle, prefix), like(handleHistoryTable.handle, prefix), forUserId, now);
     for (let n = 1; n < 10_000; n++) {
       const candidate = n === 1 ? base : handleWithSuffix(base, n);
-      if (!(await inUse(db, candidate, forUserId, now))) return candidate;
+      if (!taken.has(candidate)) return candidate;
     }
   }
   for (;;) {
@@ -102,7 +117,7 @@ export async function suggestHandle(displayName: string | null | undefined, forU
 
 export type ClaimResult =
   | { ok: true; handle: string; changed: boolean }
-  | { ok: false; reason: HandleRefusal | "limit"; message: string; nextChangeAt?: string };
+  | { ok: false; reason: HandleRefusal | "limit" | "no_handle"; message: string; nextChangeAt?: string };
 
 /** What the profile shows: the changes left in the window and when the next one frees up. */
 export interface HandleAllowance {
@@ -162,6 +177,7 @@ export async function claimHandle(
     if (!me) return { ok: false, reason: "taken", message: MESSAGES.taken };
     if (me.handle === text.handle) return { ok: true, handle: text.handle, changed: false };
     if (opts.mode === "first" && me.handle) return { ok: true, handle: me.handle, changed: false };
+    if (opts.mode === "change" && !me.handle) return { ok: false, reason: "no_handle", message: "Finish setting up your account first." };
     await lockHandles(tx, me.handle ? [text.handle, me.handle] : [text.handle]);
     if (opts.mode === "change") {
       const allowance = allowanceFrom(await recentChanges(tx, userId, now));
@@ -233,37 +249,27 @@ export async function holdHandleAtPurge(tx: Tx, userId: string, now = new Date()
 /** What `/@handle` resolves to. */
 export type HandleResolution =
   | { kind: "account"; userId: string; handle: string }
-  | { kind: "redirect"; handle: string }
+  | { kind: "redirect"; userId: string; handle: string }
   | { kind: "none" };
 
 /**
- * A current handle resolves to its account; an old one a member changed away
- * from, still in its hold, redirects to that account's current handle; an
- * admin's or a purge's hold, an expired one, and an unknown handle resolve to
- * nothing. Whether the account may be shown is the caller's question.
+ * A current handle resolves to its account, and an old one a member changed
+ * away from, still in its hold, redirects to that account's current handle —
+ * each only when the account's page is shown, so an old or current handle
+ * never reveals a hidden account. An admin's or a purge's hold, an expired
+ * one, an unknown handle and a hidden account resolve to nothing alike.
  */
 export async function resolveHandle(raw: string, now = new Date()): Promise<HandleResolution> {
-  const checked = checkHandle(raw);
-  const handle = checked.ok ? checked.handle : raw.trim().toLowerCase();
-  if (!/^[a-z0-9_.]{1,20}$/.test(handle)) return { kind: "none" };
-  const [current] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.handle, handle)).limit(1);
-  if (current) return { kind: "account", userId: current.id, handle };
-  const holds = await db
-    .select({ userId: handleHistoryTable.userId })
+  const handle = normalizeHandle(raw);
+  if (!HANDLE_SHAPE.test(handle)) return { kind: "none" };
+  const [current] = await db.select({ id: usersTable.id, shown: publicPageShown() }).from(usersTable).where(eq(usersTable.handle, handle)).limit(1);
+  if (current) return current.shown ? { kind: "account", userId: current.id, handle } : { kind: "none" };
+  const [owner] = await db
+    .select({ id: usersTable.id, handle: usersTable.handle })
     .from(handleHistoryTable)
-    .where(and(eq(handleHistoryTable.handle, handle), eq(handleHistoryTable.kind, "changed"), gt(handleHistoryTable.heldUntil, now)))
+    .innerJoin(usersTable, eq(usersTable.id, handleHistoryTable.userId))
+    .where(and(eq(handleHistoryTable.handle, handle), eq(handleHistoryTable.kind, "changed"), gt(handleHistoryTable.heldUntil, now), publicPageShown()))
     .orderBy(desc(handleHistoryTable.releasedAt))
     .limit(1);
-  const ownerId = holds[0]?.userId;
-  if (!ownerId) return { kind: "none" };
-  // Only to a page that is shown: an old handle never reveals a hidden account.
-  const [owner] = await db.select({ handle: usersTable.handle }).from(usersTable).where(and(eq(usersTable.id, ownerId), pageShown())).limit(1);
-  return owner?.handle ? { kind: "redirect", handle: owner.handle } : { kind: "none" };
-}
-
-/** The account a handle names, following an old handle's redirect once; null otherwise. */
-export async function accountBehindHandle(raw: string, now = new Date()): Promise<string | null> {
-  let r = await resolveHandle(raw, now);
-  if (r.kind === "redirect") r = await resolveHandle(r.handle, now);
-  return r.kind === "account" ? r.userId : null;
+  return owner ? { kind: "redirect", userId: owner.id, handle: owner.handle! } : { kind: "none" };
 }

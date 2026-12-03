@@ -30,7 +30,7 @@ import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
 import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
-import { accountBehindHandle } from "../lib/handles";
+import { resolveHandle } from "../lib/handles";
 import { loadCreatorHeader } from "../lib/creators";
 
 const router: IRouter = Router();
@@ -373,19 +373,16 @@ router.get("/og/creators/:handle", async (req: Request, res: Response) => {
   setNoStore(res);
   const noRedirect = req.query["noredirect"] === "1";
   const baseUrl = getSiteBaseUrl();
-  const userId = await accountBehindHandle(String(req.params["handle"] ?? ""));
-  const creator = userId ? await loadCreatorHeader(userId) : null;
+  const resolved = await resolveHandle(String(req.params["handle"] ?? ""));
+  const creator = resolved.kind === "none" ? null : await loadCreatorHeader(resolved.userId);
   if (!creator) {
     res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect)));
     return;
   }
   const path = `/@${creator.handle}`;
   const name = creator.displayName?.trim() || `@${creator.handle}`;
-  const parts = [
-    creator.counts.memes ? `${creator.counts.memes} meme${creator.counts.memes === 1 ? "" : "s"}` : null,
-    creator.counts.overhypes ? `${creator.counts.overhypes} Overhype${creator.counts.overhypes === 1 ? "" : "s"}` : null,
-    creator.counts.facts ? `${creator.counts.facts} fact${creator.counts.facts === 1 ? "" : "s"}` : null,
-  ].filter(Boolean);
+  const counted = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : null);
+  const parts = [counted(creator.counts.memes, "meme"), counted(creator.counts.overhypes, "Overhype"), counted(creator.counts.facts, "fact")].filter(Boolean);
   res.status(200).send(renderOgShell({
     title: `${name} (@${creator.handle}) · ${SITE_NAME}`,
     description: parts.length ? `${parts.join(" · ")} · ${SITE_TAGLINE}` : SITE_TAGLINE,
