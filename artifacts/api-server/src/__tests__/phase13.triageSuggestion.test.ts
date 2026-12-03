@@ -1,0 +1,155 @@
+/**
+ * The AI's triage suggestion (launch Phase 13, increment 3; plan
+ * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, *Testing Plan*, triage suggestion):
+ *  - a duplicate check's result asks for a suggestion of that wording, and the
+ *    job stores the model's verdict and reason;
+ *  - a wording edit while a suggestion is running discards the stale result;
+ *  - a review that leaves triage first gets no suggestion installed;
+ *  - the same wording and evidence is not asked about twice;
+ *  - an answer that is not a verdict with a reason is not stored;
+ *  - a pause is the queue's to defer: the handler never swallows it;
+ *  - while paid AI is paused, a pending suggestion reads unavailable, with why;
+ *  - the queue's cost kind is "triage_suggestion";
+ *  - the agreement count compares David's triage decision with the suggestion.
+ */
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+import { db } from "@workspace/db";
+import { adminActionsTable, asyncJobsTable, pendingReviewsTable, usersTable } from "@workspace/db/schema";
+import { eq, inArray, like } from "drizzle-orm";
+
+import {
+  TRIAGE_SUGGESTION_QUEUE,
+  __setTriageSuggestionAskerForTest,
+  parseSuggestion,
+  requestSuggestionFor,
+  runTriageSuggestion,
+  suggestionAgreement,
+  suggestionInput,
+  triageSuggestionJobHandler,
+  triageSuggestionView,
+} from "../lib/triageSuggestion.js";
+import { editTriageWording } from "../lib/reviewWording.js";
+import { AiPausedError } from "../lib/costLedger/pause.js";
+import { QUEUE_COST_KIND } from "../lib/costLedger/context.js";
+
+const PREFIX = "ttriage-";
+let adminId = "";
+const reviewIds: number[] = [];
+
+async function review(text: string, over: Partial<typeof pendingReviewsTable.$inferInsert> = {}): Promise<number> {
+  const [r] = await db.insert(pendingReviewsTable).values({
+    submittedText: text, status: "pending", workflowStage: "triage", duplicateOutcome: "distinct", ...over,
+  }).returning({ id: pendingReviewsTable.id });
+  reviewIds.push(r!.id);
+  return r!.id;
+}
+const row = async (id: number) => (await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, id)))[0]!;
+const jobsFor = async (id: number) => (await db.select({ payload: asyncJobsTable.payload }).from(asyncJobsTable).where(eq(asyncJobsTable.queue, TRIAGE_SUGGESTION_QUEUE)))
+  .filter((j) => (j.payload as { reviewId?: number }).reviewId === id).length;
+
+before(async () => {
+  adminId = `${PREFIX}${randomUUID()}`;
+  await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true });
+});
+beforeEach(() => { __setTriageSuggestionAskerForTest(async () => ({ raw: JSON.stringify({ verdict: "lame", reason: "A boast, but a flat one." }), model: "test-model" })); });
+after(async () => {
+  __setTriageSuggestionAskerForTest(null);
+  if (reviewIds.length) {
+    await db.delete(adminActionsTable).where(inArray(adminActionsTable.reviewId, reviewIds));
+    await db.delete(pendingReviewsTable).where(inArray(pendingReviewsTable.id, reviewIds));
+  }
+  await db.delete(asyncJobsTable).where(eq(asyncJobsTable.queue, TRIAGE_SUGGESTION_QUEUE));
+  await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
+});
+
+describe("the triage suggestion", () => {
+  it("is asked for the wording as it stands, once, and stores the verdict and reason", async () => {
+    const id = await review(`{NAME} out-stares the sun ${randomUUID()}.`);
+    await requestSuggestionFor(id);
+    const asked = await row(id);
+    assert.equal(asked.aiSuggestionStatus, "pending");
+    assert.equal(asked.aiSuggestionInput, suggestionInput(asked));
+    await requestSuggestionFor(id);
+    assert.equal(await jobsFor(id), 1, "the same wording and evidence is asked about once");
+
+    assert.equal(await runTriageSuggestion({ reviewId: id, input: asked.aiSuggestionInput! }), "stored");
+    const done = await row(id);
+    assert.equal(done.aiSuggestionStatus, "ok");
+    assert.equal(done.aiSuggestion, "lame");
+    assert.equal(done.aiSuggestionReason, "A boast, but a flat one.");
+    assert.equal(done.status, "pending");
+    assert.equal(done.workflowStage, "triage", "a suggestion never changes the review's state");
+    const view = await triageSuggestionView(done, false);
+    assert.equal(view.status, "ok");
+    assert.equal(view.suggestion, "lame");
+  });
+
+  it("discards a result whose wording was edited while it ran", async () => {
+    const id = await review(`{NAME} folds time ${randomUUID()}.`);
+    await requestSuggestionFor(id);
+    const stale = (await row(id)).aiSuggestionInput!;
+    await editTriageWording(id, `{NAME} folds time twice ${randomUUID()}.`, adminId, async () => ({ outcome: "distinct", confidence: 0 }) as never);
+    const edited = await row(id);
+    assert.notEqual(edited.aiSuggestionInput, stale, "the edit asked for a suggestion of the new wording");
+    assert.equal(edited.aiSuggestionStatus, "pending");
+    assert.equal(await runTriageSuggestion({ reviewId: id, input: stale }), "superseded");
+    const after = await row(id);
+    assert.equal(after.aiSuggestion, null, "the stale result is not installed");
+    assert.equal(after.aiSuggestionInput, edited.aiSuggestionInput);
+  });
+
+  it("installs nothing on a review that left triage first", async () => {
+    const id = await review(`{NAME} hums thunder ${randomUUID()}.`);
+    await requestSuggestionFor(id);
+    const input = (await row(id)).aiSuggestionInput!;
+    await db.update(pendingReviewsTable).set({ workflowStage: "reading" }).where(eq(pendingReviewsTable.id, id));
+    assert.equal(await runTriageSuggestion({ reviewId: id, input }), "superseded");
+    assert.equal((await row(id)).aiSuggestion, null);
+  });
+
+  it("stores nothing for an answer that is not a verdict with a reason", async () => {
+    assert.equal(parseSuggestion(JSON.stringify({ verdict: "approve", reason: "x" })), null);
+    assert.equal(parseSuggestion(JSON.stringify({ verdict: "spam", reason: "" })), null);
+    assert.equal(parseSuggestion("not json"), null);
+    const id = await review(`{NAME} runs on ${randomUUID()}.`);
+    await requestSuggestionFor(id);
+    __setTriageSuggestionAskerForTest(async () => ({ raw: "{}", model: "test-model" }));
+    const result = await triageSuggestionJobHandler.run({ reviewId: id, input: (await row(id)).aiSuggestionInput }, {} as never);
+    assert.equal(result.ok, false);
+    assert.equal((await row(id)).aiSuggestion, null);
+  });
+
+  it("leaves a pause to the queue, and reads as waiting for it", async () => {
+    const id = await review(`{NAME} waits out the pause ${randomUUID()}.`);
+    await requestSuggestionFor(id);
+    __setTriageSuggestionAskerForTest(async () => { throw new AiPausedError("admin" as never); });
+    await assert.rejects(triageSuggestionJobHandler.run({ reviewId: id, input: (await row(id)).aiSuggestionInput }, {} as never), AiPausedError);
+    const view = await triageSuggestionView(await row(id), true);
+    assert.equal(view.status, "unavailable");
+    assert.match(view.note ?? "", /paused/i);
+    assert.equal(QUEUE_COST_KIND[TRIAGE_SUGGESTION_QUEUE], "triage_suggestion");
+  });
+
+  it("reads a review from before suggestions as having none", async () => {
+    const view = await triageSuggestionView({ aiSuggestion: null, aiSuggestionReason: null, aiSuggestionModel: null, aiSuggestionStatus: null, aiSuggestionNote: null, aiSuggestedAt: null }, false);
+    assert.equal(view.status, "none");
+  });
+});
+
+describe("the suggestion's agreement with David", () => {
+  it("counts triage decisions that matched the suggestion", async () => {
+    const before = await suggestionAgreement();
+    const ok = { aiSuggestionStatus: "ok" as const };
+    const accepted = await review(`{NAME} accepted ${randomUUID()}.`, { ...ok, aiSuggestion: "accept", workflowStage: "reading" });
+    await db.insert(adminActionsTable).values({ reviewId: accepted, actorId: adminId, action: "provisional_approval" });
+    await review(`{NAME} rejected as suggested ${randomUUID()}.`, { ...ok, aiSuggestion: "spam", status: "rejected", workflowStage: "rejected", reason: "spam" });
+    await review(`{NAME} rejected otherwise ${randomUUID()}.`, { ...ok, aiSuggestion: "accept", status: "rejected", workflowStage: "rejected", reason: "lame" });
+    await review(`{NAME} still waiting ${randomUUID()}.`, { ...ok, aiSuggestion: "lame" });
+    const after = await suggestionAgreement();
+    assert.equal(after.decided - before.decided, 3);
+    assert.equal(after.matched - before.matched, 2);
+  });
+});

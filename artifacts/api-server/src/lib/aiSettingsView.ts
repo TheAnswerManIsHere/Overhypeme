@@ -28,6 +28,7 @@ import { DEFAULT_NSFW_ENDPOINT } from "./moderation/nsfwClassifier";
 import { FAL_SAFETY_TOLERANCE } from "./moderation/falSafety";
 import { TIER3_MAX_TOKENS, TIER3_TEMPERATURE } from "./sourceImageAnalysis/tier3AiVisionFallback";
 import { buildReferenceResearchRequest } from "./referenceResearch/openaiResponses";
+import { TRIAGE_SUGGESTION_CONFIG_KEYS, TRIAGE_SUGGESTION_ENGINE_ID, getTriageSuggestionSystem } from "./triageSuggestion";
 import { READING_CONFIG_KEYS, getReadingSystem } from "./readingConfig";
 import { buildReadingRequest } from "./readingJobs";
 
@@ -101,6 +102,7 @@ const PROMPT_TEXT: Record<string, () => Promise<string>> = {
   [IMAGE_PROMPT_CONFIG_KEYS.sourceClassifierSystem]: getFactSourceClassifierSystem,
   [REFERENCE_RESEARCH_CONFIG_KEYS.system]: getReferenceResearchSystem,
   [READING_CONFIG_KEYS.system]: getReadingSystem,
+  [TRIAGE_SUGGESTION_CONFIG_KEYS.system]: getTriageSuggestionSystem,
 };
 
 /** A web-search call's row, read from its own request builder (referenceResearch/openaiResponses.ts, readingJobs.ts). */
@@ -126,6 +128,7 @@ export async function aiSettingsView(): Promise<AiSettingsView> {
   const steps: AiSettingRow[] = [
     llmStep("Fact classification (enrichment)", DEFAULT_FACT_ENRICHMENT_ENGINE_ID, FACT_ENRICHMENT_CONFIG_KEYS.system),
     llmStep("Gag writer (visual gags and joke read)", DEFAULT_VISUAL_CONCEPTS_ENGINE_ID, VISUAL_CONCEPTS_CONFIG_KEYS.system),
+    llmStep("Triage suggestion (advises only)", TRIAGE_SUGGESTION_ENGINE_ID, TRIAGE_SUGGESTION_CONFIG_KEYS.system),
     imageStep("Picture engine: photoreal, from a reference photo", IMAGE_ENGINE_IDS.photoreal.i2i),
     imageStep("Picture engine: photoreal, text to image", IMAGE_ENGINE_IDS.photoreal.t2i),
     imageStep("Picture engine: a chosen look, from a reference photo", IMAGE_ENGINE_IDS.styled.i2i),

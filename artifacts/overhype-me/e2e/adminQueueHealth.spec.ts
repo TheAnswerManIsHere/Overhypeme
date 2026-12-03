@@ -42,6 +42,7 @@ const REGISTERED_QUEUES = [
   "ncmec_submit",
   "operations_drill",
   "photo_subject_check",
+  "triage_suggestion",
 ] as const;
 
 const HEALTH_URL = /\/api\/admin\/queue-health(\?.*)?$/;

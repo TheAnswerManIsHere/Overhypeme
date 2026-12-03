@@ -21,6 +21,7 @@
  * the routes and tests can supply one.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { requestSuggestionFor } from "./triageSuggestion";
 import { db } from "@workspace/db";
 import { factsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { duplicateMatchText } from "./duplicateText";
@@ -95,7 +96,13 @@ export async function checkReviewDuplicate(reviewId: number, detector: Duplicate
       eq(pendingReviewsTable.workflowStage, "triage"),
     ))
     .returning();
-  if (updated) return updated;
+  if (updated) {
+    // The verdict is the suggestion's input: ask for one of the wording as it
+    // now stands (launch Phase 13, increment 3). A failure to ask loses only
+    // the advice, never the verdict.
+    await requestSuggestionFor(reviewId).catch((err) => logger.warn({ err, reviewId }, "[triage-suggestion] could not be requested"));
+    return updated;
+  }
   const [current] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, reviewId)).limit(1);
   return current ?? null;
 }

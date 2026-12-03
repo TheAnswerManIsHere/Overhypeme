@@ -33,6 +33,7 @@ export const COST_KINDS = [
   "submission_helper",
   "comment_screening",
   "admin_analysis",
+  "triage_suggestion",
   "unlabelled",
 ] as const;
 export type CostKind = (typeof COST_KINDS)[number];
@@ -131,6 +132,7 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   fact_bulk: "enrichment",
   enrichment: "enrichment",
   fact_reading: "reading",
+  triage_suggestion: "triage_suggestion",
   gag_fold: "gag_writing",
   gag_prefill: "gag_writing",
 };

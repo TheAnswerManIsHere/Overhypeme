@@ -2,6 +2,7 @@ import { can, principalFromRequest } from "../lib/featureAccess";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { z } from "zod";
+import { suggestionAgreement, triageSuggestionView } from "../lib/triageSuggestion";
 import { currentPublishRevision, listReadyToPublish, tallyOutcomes, type BatchOutcomeKind } from "../lib/gags/batchReview";
 import { PUBLISH_BATCH_MAX, pgIntIdSchema } from "@workspace/api-zod";
 import { randomUUID } from "node:crypto";
@@ -374,6 +375,12 @@ router.get("/admin/reviews", requireAdmin, async (req: Request, res: Response) =
   res.json({ reviews: enriched, total, page, limit });
 });
 
+// ─── The triage suggestion's agreement with David (launch Phase 13, increment 3) ──
+
+router.get("/admin/reviews/suggestion-agreement", requireAdmin, async (_req: Request, res: Response) => {
+  res.json(await suggestionAgreement());
+});
+
 // ─── Batch publishing: facts ready to publish (launch Phase 13, increment 2) ──
 //
 // Facts at Test Renders whose every offered gag has its approved male example.
@@ -452,6 +459,7 @@ router.get("/admin/reviews/:id", requireAdmin, async (req: Request, res: Respons
     stagingFact,
     visualConcepts,
     reading,
+    triageSuggestion: await triageSuggestionView(review),
   });
 });
 
