@@ -3,6 +3,7 @@
  * @subsystem security
  */
 import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
+import { queueStoredFileDeletions } from "./storedFileDeletions";
 import { keyOf } from "./reports/restrictions";
 import { commentVisibleRaw } from "./comments/visibility";
 import { db } from "@workspace/db";
@@ -603,7 +604,7 @@ async function purgeAccount(userId: string): Promise<void> {
   // Through the preservation boundary (launch Phase 9, increment 2): a file an
   // unsatisfied claim protects is kept, and the claim still names it after
   // the rows below are gone.
-  await destroyFiles(storage, paths);
+  const { kept } = await destroyFiles(storage, paths);
   await beforePurgeTransaction?.(userId);
 
   await db.transaction(async (tx) => {
@@ -616,6 +617,11 @@ async function purgeAccount(userId: string): Promise<void> {
     const [still] = await tx.select({ stage: adr.stage, requestedBy: adr.requestedBy }).from(adr).where(and(active(userId), eq(adr.stage, "purging"))).for("update");
     if (!still) return;
     const removedByAdmin = still.requestedBy === "admin";
+    // The files a claim kept are still the departed account's: they are queued
+    // to go once no claim names them, since the rows that would find them go
+    // below (Codex, PR #1517 round 9). The queue deletes through the same
+    // preservation boundary, so a file child safety holds stays.
+    await queueStoredFileDeletions(tx, kept, "account_purge_preserved");
 
     // Material an unsatisfied preservation claim names (launch Phase 9,
     // increment 2) is not destroyed with the account: its meme and photo rows

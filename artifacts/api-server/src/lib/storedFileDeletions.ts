@@ -19,7 +19,7 @@ import { logger } from "./logger";
 import type { Executor } from "./visualConceptOwner";
 
 /** Why a file is to go. */
-export type StoredFileDeletionReason = "rejected_submission_purge" | "render_delete";
+export type StoredFileDeletionReason = "rejected_submission_purge" | "render_delete" | "account_purge_preserved";
 
 /** What removes one stored object: `ObjectStorageService.deleteObject`, or a test fake. */
 export interface FileRemover {

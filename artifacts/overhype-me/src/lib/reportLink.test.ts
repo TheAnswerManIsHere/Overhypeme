@@ -5,6 +5,8 @@ describe("parseReportLink (launch Phase 9, increment 2)", () => {
   it("names a meme, an Overhype, a fact, a comment and a stored photo", () => {
     expect(parseReportLink("https://overhype.me/m/AbC123xyz")).toEqual({ kind: "meme", key: "AbC123xyz" });
     expect(parseReportLink("/o/Zz99yy88")).toEqual({ kind: "overhype", key: "Zz99yy88" });
+    expect(parseReportLink("https://www.overhype.me/facts/42")).toEqual({ kind: "fact", key: "42" });
+    expect(parseReportLink(`${window.location.origin}/facts/42`)).toEqual({ kind: "fact", key: "42" });
     expect(parseReportLink("https://overhype.me/facts/42/memes")).toEqual({ kind: "fact", key: "42" });
     expect(parseReportLink("https://overhype.me/facts/42#comment-7")).toEqual({ kind: "comment", key: "7" });
     expect(parseReportLink("https://overhype.me/api/storage/objects/uploads/a%20b.jpg")).toEqual({ kind: "photo", key: "/objects/uploads/a b.jpg" });
@@ -18,6 +20,10 @@ describe("parseReportLink (launch Phase 9, increment 2)", () => {
     // A malformed escape reads as no link, never a crash (Codex, PR #1517 round 2).
     expect(parseReportLink("https://overhype.me/api/storage/objects/uploads/%E0%A4%A")).toBeNull();
     expect(parseReportLink("https://overhype.me/api/storage/objects/uploads/%ZZ")).toBeNull();
+    // Another site's link names nothing here, whatever its path (Codex, PR #1517 round 9).
+    expect(parseReportLink("https://example.org/facts/42")).toBeNull();
+    expect(parseReportLink("//example.org/m/AbC123xyz")).toBeNull();
+    expect(parseReportLink("http://overhype.me/facts/42")).toBeNull();
   });
 });
 

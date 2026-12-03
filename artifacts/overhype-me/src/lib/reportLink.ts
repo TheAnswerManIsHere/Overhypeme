@@ -5,6 +5,13 @@
 export type ReportKind = "meme" | "overhype" | "photo" | "fact" | "comment";
 export interface ReportTarget { kind: ReportKind; key: string }
 
+/** The sites a pasted link may name: this one, wherever it runs, and the canonical host. */
+function siteOrigins(): Set<string> {
+  const origins = new Set(["https://overhype.me", "https://www.overhype.me"]);
+  if (typeof window !== "undefined" && window.location?.origin) origins.add(window.location.origin);
+  return origins;
+}
+
 export function parseReportLink(raw: string): ReportTarget | null {
   const text = raw.trim();
   if (!text) return null;
@@ -14,6 +21,8 @@ export function parseReportLink(raw: string): ReportTarget | null {
   } catch {
     return null;
   }
+  // A link to another site names nothing here, whatever its path (Codex, PR #1517 round 9).
+  if (!siteOrigins().has(url.origin)) return null;
   const path = url.pathname.replace(/\/+$/, "");
   let m = /^\/m\/([A-Za-z0-9_-]{4,16})$/.exec(path);
   if (m) return { kind: "meme", key: m[1]! };

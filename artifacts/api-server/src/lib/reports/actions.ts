@@ -104,6 +104,8 @@ async function handOverToOpenUrgent(tx: Tx, report: ContentReport): Promise<void
     eq(contentReportsTable.targetKind, report.targetKind), eq(contentReportsTable.targetKey, report.targetKey),
     ne(contentReportsTable.id, report.id), ne(contentReportsTable.status, "closed"),
     sql`(${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))`,
+    // A report about nothing that existed holds nothing up (Codex, PR #1517 round 9).
+    sql`(${contentReportsTable.targetSnapshot}->>'existed') IS DISTINCT FROM 'false'`,
   )).orderBy(contentReportsTable.id).limit(1);
   if (!heir) return;
   await tx.execute(sql`
@@ -246,7 +248,8 @@ async function materialOf(report: ContentReport): Promise<{ text?: string; paths
  */
 async function pictureOf(report: ContentReport, paths: string[]): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   const stored = await firstReadable(paths);
-  if (stored !== "missing" || report.targetKind !== "meme") return stored;
+  // A report about nothing that existed has a submitted slug for its key, never an id (Codex, PR #1517 round 9).
+  if (stored !== "missing" || report.targetKind !== "meme" || report.targetSnapshot.existed === false) return stored;
   const id = positiveInt(report.targetKey);
   const [meme] = id === null ? [] : await db.select().from(memesTable).where(eq(memesTable.id, id)).limit(1);
   if (!meme?.imageSource) return "missing";
@@ -329,6 +332,8 @@ export async function confirmChildSafety(reportId: number, adminId: string, note
   try {
     const { report, out } = await decide(reportId, async (tx, report) => {
       if (report.category !== "minor") throw new ReportActionError(409, "Only a report about a minor is handed to child safety.");
+      // Nothing by that name existed: there is nothing to hand over, and its key names no item (Codex, PR #1517 round 9).
+      if (report.targetSnapshot.existed === false) throw new ReportActionError(409, "Nothing by that name existed when this was reported, so there is nothing to hand to child safety. Use \"Not a child-safety matter\".");
       let quarantineId: number | null = null;
       let linked = false;
       if (!textual(report)) {

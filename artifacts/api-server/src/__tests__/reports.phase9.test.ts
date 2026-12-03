@@ -731,3 +731,36 @@ describe("round 8 corrections (Codex, PR #1517)", () => {
     assert.equal(ok.status, 201);
   });
 });
+
+describe("round 9 corrections (Codex, PR #1517)", () => {
+  it("a report about a slug that never existed names no item, even when the slug reads as another meme's id", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    // A real intimate-image report on the meme, and a report about a slug that is the meme's id.
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: true, form: {} }), asReq(null));
+    const nothingAddress = `addr-${randomUUID()}`;
+    await submitReport(legal({ kind: "meme", key: String(m.id), category: "minor", addressHash: nothingAddress }), asReq(null));
+    const [nothing] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.reporterAddressHash, nothingAddress));
+    assert.equal(nothing!.targetSnapshot.existed, false);
+    assert.equal(nothing!.targetKey, String(m.id), "its key reads as the meme's id");
+    const [real] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "about_me")));
+    await assert.rejects(confirmChildSafety(nothing!.id, admin, null), /Nothing by that name existed/);
+    assert.equal((await assessMinorReport(nothing!.id, admin)).kind, "gone", "the view shows nothing, not the meme");
+    await dismissReport(real!.id, admin, null);
+    assert.equal(await isRestricted("meme", m.id), false, "dismissing the real report is not held up by the report about nothing");
+  });
+
+  it("files a claim kept through an account purge are queued to go once no claim names them", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "copyright")));
+    // The copy has not been made yet: the claim keeps the original.
+    await db.delete(handlingCopiesTable).where(eq(handlingCopiesTable.reportId, r!.id));
+    await db.update(preservationClaimsTable).set({ satisfiedAt: null }).where(eq(preservationClaimsTable.reportId, r!.id));
+    const { adminPurgeNow } = await import("../lib/accountDeletion.js");
+    await adminPurgeNow(owner, { takeOver: true });
+    const queued = await db.execute<{ path: string; reason: string }>(sql`SELECT path, reason FROM stored_file_deletions WHERE path = ${m.filePath} AND done_at IS NULL`);
+    assert.equal(queued.rows[0]?.reason, "account_purge_preserved", "the kept original is queued");
+  });
+});
