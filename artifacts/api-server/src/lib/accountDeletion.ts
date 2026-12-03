@@ -709,6 +709,8 @@ async function purgeAccount(userId: string): Promise<void> {
       `);
     }
     await tx.execute(sql`UPDATE pending_reviews SET reviewed_by_id = NULL WHERE reviewed_by_id = ${userId}`);
+    // A legal report keeps the account it was made from only in its form: it goes with the account (Codex, PR #1517 round 7).
+    await tx.execute(sql`UPDATE content_reports SET form = form - 'signedInAs' WHERE form->>'signedInAs' = ${userId}`);
     await tx.execute(sql`UPDATE pending_reviews SET production_rejected_by_id = NULL WHERE production_rejected_by_id = ${userId}`);
     await tx.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId));
     await tx.delete(userAiImagesTable).where(eq(userAiImagesTable.userId, userId));

@@ -166,3 +166,12 @@ export type ContentReport = typeof contentReportsTable.$inferSelect;
 export type ContentRestriction = typeof contentRestrictionsTable.$inferSelect;
 export type PreservationClaim = typeof preservationClaimsTable.$inferSelect;
 export type HandlingCopy = typeof handlingCopiesTable.$inferSelect;
+
+/**
+ * The keys of a legal report's `form` that identify the reporter, beside its
+ * `reporter_name` and `reporter_email` columns: the typed signature (a full
+ * name), whom they act for, and the account they were signed in as. Cleared
+ * with the name and email (Q13: 3 years after the report closes), and the
+ * account link when that account is deleted (Codex, PR #1517 round 7).
+ */
+export const REPORTER_IDENTITY_FORM_KEYS = ["signature", "onBehalfOf", "signedInAs"] as const;

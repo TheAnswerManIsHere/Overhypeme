@@ -363,8 +363,8 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   content_reports: {
     personal: "who reported what: a member's account, or a legal reporter's name and email, and a snapshot of what was reported and who owned it",
     rules: [
-      { kind: "job", job: "reports-upkeep", window: "a legal reporter's name and email, 3 years after the report is closed" },
-      { kind: "kept", reason: "a report outlives the content and the accounts it names (Q13): it is the record of a takedown decision; the reporter's and owner's accounts are cleared from it by their foreign keys when deleted" },
+      { kind: "job", job: "reports-upkeep", window: "a legal reporter's name and email, and the form's signature, whom they act for and the account they were signed in as, 3 years after the report is closed" },
+      { kind: "kept", reason: "a report outlives the content and the accounts it names (Q13): it is the record of a takedown decision; the reporter's and owner's accounts are cleared from it by their foreign keys when deleted, and a legal reporter's account from its form" },
     ],
   },
   content_restrictions: { personal: "the admin who placed or lifted a restriction", rules: [{ kind: "kept", reason: "the record of what a report kept hidden, and why it came back" }] },

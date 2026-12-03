@@ -8,7 +8,7 @@
  */
 import { and, eq, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { contentReportsTable } from "@workspace/db/schema";
+import { REPORTER_IDENTITY_FORM_KEYS, contentReportsTable } from "@workspace/db/schema";
 import { reportOperationalAlert } from "../lib/operationalAlerts";
 import { expireHandlingCopies, makeHandlingCopy, pendingCopyClaims } from "../lib/reports/handlingCopies";
 import { logger } from "../lib/logger";
@@ -61,7 +61,8 @@ export async function runReportsUpkeep(now = new Date()): Promise<UpkeepResult> 
   result.copiesExpired = await expireHandlingCopies(now);
 
   const cleared = await db.update(contentReportsTable)
-    .set({ reporterName: null, reporterEmail: null, reporterContactClearedAt: now })
+    // The name and email, and the form's copies of who they are (the signature included).
+    .set({ reporterName: null, reporterEmail: null, form: sql`${contentReportsTable.form} - ${sql.raw(`ARRAY[${REPORTER_IDENTITY_FORM_KEYS.map((k) => `'${k}'`).join(",")}]`)}::text[]`, reporterContactClearedAt: now })
     .where(and(
       eq(contentReportsTable.status, "closed"),
       isNull(contentReportsTable.reporterContactClearedAt),

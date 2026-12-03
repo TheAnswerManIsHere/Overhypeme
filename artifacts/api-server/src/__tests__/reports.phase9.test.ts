@@ -667,3 +667,52 @@ describe("main's heat surfaces (merge of #1523)", () => {
     await trendingHashtags(10);
   });
 });
+
+describe("round 7 corrections (Codex, PR #1517)", () => {
+  it("three years after closing, a legal reporter's name, email, signature, whom they act for and account go; the request itself stays; a second run clears nothing", async () => {
+    const owner = await user();
+    const reporter = await user();
+    const m = await meme(owner);
+    const addressHash = `addr-${randomUUID()}`;
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: false, addressHash, reporterUserId: reporter,
+      form: { signature: "A Person", onBehalfOf: "Their Child", goodFaith: true } }), asReq(reporter));
+    const copyrightAddress = `addr-${randomUUID()}`;
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", addressHash: copyrightAddress,
+      form: { signature: "A Person", work: "my photograph", goodFaith: true, accurate: true } }), asReq(null));
+    const rows = await db.select().from(contentReportsTable).where(inArray(contentReportsTable.reporterAddressHash, [addressHash, copyrightAddress]));
+    assert.equal(rows.length, 2);
+    assert.equal(rows.find((r) => r.category === "about_me")!.form.signedInAs, reporter);
+    const longAgo = new Date(Date.now() - 4 * 365 * 86_400_000);
+    for (const r of rows) await db.update(contentReportsTable).set({ status: "closed", closedAt: longAgo, resolution: "dismissed" }).where(eq(contentReportsTable.id, r.id));
+    await runReportsUpkeep();
+    const after = await db.select().from(contentReportsTable).where(inArray(contentReportsTable.id, rows.map((r) => r.id)));
+    for (const r of after) {
+      assert.equal(r.reporterName, null);
+      assert.equal(r.reporterEmail, null);
+      assert.ok(r.reporterContactClearedAt);
+      for (const k of ["signature", "onBehalfOf", "signedInAs"]) assert.ok(!(k in r.form), `${r.category}: ${k} cleared`);
+      assert.equal(r.form.goodFaith, true, "the request's statements stay");
+    }
+    assert.equal(after.find((r) => r.category === "copyright")!.form.work, "my photograph", "what was claimed stays");
+    const second = await runReportsUpkeep();
+    assert.equal(second.contactsCleared, 0);
+  });
+
+  it("deleting the account a legal report was made from takes it out of the report's form", async () => {
+    const reporter = await user();
+    const owner = await user();
+    const m = await meme(owner);
+    const addressHash = `addr-${randomUUID()}`;
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", addressHash, reporterUserId: reporter,
+      form: { signature: "A Person", work: "w", goodFaith: true, accurate: true } }), asReq(reporter));
+    const [before] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.reporterAddressHash, addressHash));
+    assert.equal(before!.form.signedInAs, reporter);
+    const { adminPurgeNow } = await import("../lib/accountDeletion.js");
+    await adminPurgeNow(reporter, { takeOver: true });
+    const [u] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, reporter));
+    assert.equal(u, undefined, "the account is gone");
+    const [r] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.reporterAddressHash, addressHash));
+    assert.ok(!("signedInAs" in r!.form), "and so is the report's link to it");
+    assert.equal(r!.form.work, "w");
+  });
+});
