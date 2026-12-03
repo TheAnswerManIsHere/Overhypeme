@@ -21,7 +21,7 @@
  *
  * Brand: dark bg (#0d0d0e), danger orange (BRAND_ORANGE), Oswald + Inter typography.
  */
-import { escapeHtml } from "./htmlEscape";
+import { escapeHtml, textAsHtml } from "./htmlEscape";
 import { randomUUID } from "node:crypto";
 import { BRAND_ORANGE, type RejectionReason } from "@workspace/api-zod";
 import { Resend } from "resend";
@@ -296,15 +296,6 @@ export const EMAIL_IDEMPOTENCY_WINDOW_MS = 24 * 3_600_000;
 /** The no-duplicate key every attempt of one job sends with: the job id and the record's nonce. */
 export function emailIdempotencyKey(jobId: number, nonce: string): string {
   return `overhype-email-${jobId}-${nonce}`;
-}
-
-/**
- * The HTML body of a mail whose sender wrote none: its text, escaped, with its
- * line breaks kept. Text can quote what someone else typed (a copyright notice
- * or counter-notice), which must reach the recipient as words, never markup.
- */
-export function textAsHtml(text: string): string {
-  return `<div style="white-space:pre-wrap">${escapeHtml(text)}</div>`;
 }
 
 /** Resolve the outgoing message from a job's payload and the current sender settings. */
