@@ -45,28 +45,29 @@ async function lockHandles(tx: Tx, handles: string[]): Promise<void> {
 
 /**
  * Whether a handle is in use: some account's current handle, or an
- * unexpired hold. `forUserId`'s own current handle and its own held old
- * handles do not count against it (a member may take back what they just
- * let go of).
+ * unexpired hold. `forUserId`'s own current handle does not count against
+ * it. A held handle counts against everyone, its former owner included: for
+ * 30 days it "cannot be claimed" (plan §5), and a change's history row stays
+ * until its hold ends, so the two-in-14-days count can never lose one.
  */
 async function inUse(ex: Executor, handle: string, forUserId: string | null, now: Date): Promise<boolean> {
   return (await takenAmong(ex, eq(usersTable.handle, handle), eq(handleHistoryTable.handle, handle), forUserId, now)).has(handle);
 }
 
 /**
- * The handles in use among those a pair of filters select: current handles,
- * and unexpired holds other than `forUserId`'s own old handles. One query
- * each, together.
+ * The handles in use among those a pair of filters select: current handles
+ * other than `forUserId`'s own, and every unexpired hold. One query each,
+ * together.
  */
 async function takenAmong(ex: Executor, current: SQL, held: SQL, forUserId: string | null, now: Date): Promise<Set<string>> {
   const [users, holds] = await Promise.all([
     ex.select({ id: usersTable.id, handle: usersTable.handle }).from(usersTable).where(current),
-    ex.select({ handle: handleHistoryTable.handle, userId: handleHistoryTable.userId, kind: handleHistoryTable.kind })
+    ex.select({ handle: handleHistoryTable.handle })
       .from(handleHistoryTable).where(and(held, gt(handleHistoryTable.heldUntil, now))),
   ]);
   return new Set([
     ...users.filter((u) => u.id !== forUserId).map((u) => u.handle!),
-    ...holds.filter((h) => !(forUserId && h.userId === forUserId && h.kind === "changed")).map((h) => h.handle),
+    ...holds.map((h) => h.handle),
   ]);
 }
 
@@ -186,11 +187,6 @@ export async function claimHandle(
       }
     }
     if (await inUse(tx, text.handle, userId, now)) return { ok: false, reason: "taken", message: MESSAGES.taken };
-    // Taking back one's own held handle ends that hold.
-    await tx.delete(handleHistoryTable).where(and(
-      eq(handleHistoryTable.handle, text.handle), eq(handleHistoryTable.userId, userId),
-      eq(handleHistoryTable.kind, "changed"), gt(handleHistoryTable.heldUntil, now),
-    ));
     if (me.handle) await release(tx, me.handle, userId, "changed", null, now);
     await tx.update(usersTable).set({ handle: text.handle }).where(eq(usersTable.id, userId));
     return { ok: true, handle: text.handle, changed: true };

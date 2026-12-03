@@ -27,8 +27,20 @@ const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
 type Step = "loading" | "details" | "photo";
 
+/**
+ * The draft as saved: a typed handle only (null leaves it out), so an
+ * untouched suggestion never becomes a choice. One shape for the opening
+ * value and every save, so "nothing changed" compares like with like.
+ */
+function draftBody(d: { displayName: string; handle: string | null; pronouns: string; dobYear: string; dobMonth: string; dobDay: string; marketingOptIn: boolean }): string {
+  const { handle, ...rest } = d;
+  return JSON.stringify(handle ? { ...rest, handle } : rest);
+}
+
 interface OnboardingDraft {
   displayName?: string;
+  /** A handle the member typed (launch Phase 6, increment 5); an untouched suggestion is never saved. */
+  handle?: string;
   pronouns?: string;
   dobYear?: string;
   dobMonth?: string;
@@ -201,6 +213,13 @@ export default function Onboard() {
         );
         setDisplayName(startName);
         setPronouns(startPronouns);
+        // A handle the member typed comes back as theirs, checked again (a
+        // draft reserves nothing); with none, the suggestion follows the name.
+        const draftHandle = state.draft?.handle;
+        if (draftHandle) {
+          setHandle(draftHandle);
+          setHandleEdited(true);
+        }
         const dob = state.dateOfBirth
           ? dobParts(state.dateOfBirth)
           : { dobYear: state.draft?.dobYear ?? "", dobMonth: state.draft?.dobMonth ?? "", dobDay: state.draft?.dobDay ?? "" };
@@ -212,8 +231,9 @@ export default function Onboard() {
         setMarketingOptIn(marketing);
         // What the form opens with is already saved, or is the default: no
         // save until the visitor changes something.
-        lastSavedDraft.current = JSON.stringify({
+        lastSavedDraft.current = draftBody({
           displayName: startName,
+          handle: draftHandle ?? null,
           pronouns: startPronouns,
           ...dob,
           marketingOptIn: marketing,
@@ -230,7 +250,7 @@ export default function Onboard() {
   useEffect(() => {
     // Not saved while the site is read-only; the form keeps it, and it saves once the pause ends (#1109 D3).
     if (step !== "details" || readOnly) return;
-    const body = JSON.stringify({ displayName, pronouns, dobYear, dobMonth, dobDay, marketingOptIn });
+    const body = draftBody({ displayName, handle: handleEdited ? handle : null, pronouns, dobYear, dobMonth, dobDay, marketingOptIn });
     if (body === lastSavedDraft.current) return;
     if (draftTimer.current) clearTimeout(draftTimer.current);
     draftTimer.current = setTimeout(async () => {
@@ -251,7 +271,7 @@ export default function Onboard() {
     return () => {
       if (draftTimer.current) clearTimeout(draftTimer.current);
     };
-  }, [step, displayName, pronouns, dobYear, dobMonth, dobDay, marketingOptIn, readOnly]);
+  }, [step, displayName, handle, handleEdited, pronouns, dobYear, dobMonth, dobDay, marketingOptIn, readOnly]);
 
   // The suggestion follows the name until the member edits the handle.
   useEffect(() => {

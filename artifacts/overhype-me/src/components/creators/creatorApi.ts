@@ -41,7 +41,10 @@ export async function fetchCreatorItems(handle: string, kind: CreatorListKind, b
   const q = before ? `?before=${encodeURIComponent(before)}` : "";
   const res = await fetch(`/api/creators/${encodeURIComponent(handle)}/${kind}${q}`, { credentials: "include" });
   if (!res.ok) throw new Error("We couldn't load these.");
-  return (await res.json()) as CreatorPage;
+  const body = (await res.json()) as Partial<CreatorPage> & { redirectTo?: string };
+  // The server serves a list under an old handle; any other shape is not list data.
+  if (!Array.isArray(body.items)) throw new Error("We couldn't load these.");
+  return body as CreatorPage;
 }
 
 export type HandleCheck =

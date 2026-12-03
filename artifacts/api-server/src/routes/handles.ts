@@ -95,10 +95,10 @@ router.post("/admin/users/:id/handle/reassign", requireAdmin, async (req: Reques
  * alike. Never cached: an item made private, or an account suspended, leaves
  * the page on the next load.
  */
-async function creatorOf(req: Request, res: Response): Promise<string | null> {
+async function creatorOf(req: Request, res: Response, opts: { followRedirect: boolean }): Promise<string | null> {
   setNoStore(res);
   const resolved = await resolveHandle(String(req.params["handle"] ?? ""));
-  if (resolved.kind === "account") return resolved.userId;
+  if (resolved.kind === "account" || (resolved.kind === "redirect" && opts.followRedirect)) return resolved.userId;
   if (resolved.kind === "redirect") res.json({ redirectTo: resolved.handle });
   else res.status(404).json({ error: "Not found" });
   return null;
@@ -106,7 +106,8 @@ async function creatorOf(req: Request, res: Response): Promise<string | null> {
 
 // GET /creators/:handle — the page's header.
 router.get("/creators/:handle", async (req: Request, res: Response) => {
-  const userId = await creatorOf(req, res);
+  // The header answers an old handle with where it went, so the page moves its address.
+  const userId = await creatorOf(req, res, { followRedirect: false });
   if (!userId) return;
   const header = await loadCreatorHeader(userId);
   if (!header) { res.status(404).json({ error: "Not found" }); return; }
@@ -120,7 +121,9 @@ router.get("/creators/:handle", async (req: Request, res: Response) => {
 router.get("/creators/:handle/:kind", async (req: Request, res: Response) => {
   const kind = req.params["kind"];
   if (kind !== "memes" && kind !== "overhypes" && kind !== "facts") { res.status(404).json({ error: "Not found" }); return; }
-  const userId = await creatorOf(req, res);
+  // A list under an old handle still in its hold is the account's list, as the
+  // preview card is: a page opened before a rename keeps working (PR #1543 round 1).
+  const userId = await creatorOf(req, res, { followRedirect: true });
   if (!userId) return;
   const before = parseCursor(req.query["before"]);
   if (kind === "memes") { res.json({ kind, ...(await listCreatorMemes(userId, before)) }); return; }

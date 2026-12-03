@@ -26,6 +26,7 @@ import handlesRouter from "../routes/handles.js";
 import ogRouter from "../routes/og.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { publicHandleOf } from "../lib/contentVisibility.js";
+import { runRetentionWindowJobs } from "../lib/dataLifecycle.js";
 import { withCast } from "./helpers/gagCast.js";
 
 const PREFIX = "t-hdl-";
@@ -172,6 +173,26 @@ describe("changes", () => {
     assert.ok((await claimHandle(other, h("one"), { mode: "first", now: after })).ok);
   });
 
+  // PR #1543 round 1: a held handle "cannot be claimed" for 30 days (plan §5),
+  // by its former owner too, so going back and forth can never undo a counted change.
+  it("a former owner cannot take back a held handle, and every change stays counted", async () => {
+    const t0 = new Date();
+    const me = await user({ handle: h("aa") });
+    assert.ok((await claimHandle(me, h("bb"), { mode: "change", now: t0 })).ok);
+    const back = await claimHandle(me, h("aa"), { mode: "change", now: new Date(t0.getTime() + 1000) });
+    assert.ok(!back.ok && back.reason === "taken", "the former owner is refused while it is held");
+    assert.deepEqual(await judgeHandle(h("aa"), me, new Date(t0.getTime() + 1000)), back.ok ? null : { ok: false, reason: "taken", message: back.message });
+    assert.ok((await claimHandle(me, h("cc"), { mode: "change", now: new Date(t0.getTime() + 2000) })).ok);
+    const third = await claimHandle(me, h("dd"), { mode: "change", now: new Date(t0.getTime() + 3000) });
+    assert.ok(!third.ok && third.reason === "limit", "two real changes exhaust the allowance");
+    // The cleanup cannot reopen it: a change's row lives for its 30-day hold, past the 14-day window.
+    await runRetentionWindowJobs(new Date(t0.getTime() + 13 * DAY));
+    assert.equal((await handleAllowance(me, new Date(t0.getTime() + 13 * DAY))).changesLeft, 0);
+    // After its hold the old handle is free to anyone, its former owner included.
+    const after = new Date(t0.getTime() + (HANDLE_HOLD_DAYS + 1) * DAY);
+    assert.ok((await claimHandle(me, h("aa"), { mode: "change", now: after })).ok);
+  });
+
   it("an admin's reassignment does not count, and its old handle redirects nowhere but is held", async () => {
     const admin = await user({ isAdmin: true });
     const me = await user({ handle: h("rude") });
@@ -244,9 +265,16 @@ describe("routes", () => {
       const [row] = await db.select({ handle: publicHandleOf() }).from(usersTable).where(eq(usersTable.id, id));
       assert.equal(row!.handle, null, "a name never links to a hidden page");
     }
-    // An old handle in its hold answers with the current one.
+    // An old handle in its hold: the header answers with the current one, and
+    // the lists keep serving the account, so a page opened before the rename
+    // keeps working (PR #1543 round 1).
     await claimHandle(shown, h("shown2"), { mode: "change" });
     assert.deepEqual((await request(app(null)).get(`/api/creators/${h("shown")}`)).body, { redirectTo: h("shown2") });
+    for (const kind of ["memes", "overhypes", "facts"]) {
+      const list = await request(app(null)).get(`/api/creators/${h("shown")}/${kind}`);
+      assert.equal(list.status, 200, kind);
+      assert.ok(Array.isArray(list.body.items), `${kind}: a list, never a redirect`);
+    }
   });
 
   it("lists approved facts newest first, a page at a time, to the end", async () => {

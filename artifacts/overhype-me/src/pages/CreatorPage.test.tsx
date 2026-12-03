@@ -80,6 +80,13 @@ describe("the creator page", () => {
     expect(await screen.findByTestId("creator-name")).toBeTruthy();
   });
 
+  // PR #1543 round 1: a list answer that is not a list is never read as items.
+  it("a list answered with a redirect shows the list's error, not a crashed page", async () => {
+    renderAt("/@chuck", (url) => (url === "/api/creators/chuck" ? ok({ creator: creator() }) : ok({ redirectTo: "newchuck" })));
+    expect(await screen.findByTestId("creator-list-error")).toBeTruthy();
+    expect(screen.getByTestId("creator-name")).toBeTruthy();
+  });
+
   it("the route matches a handle, and not a path under it or a non-handle", () => {
     expect(PATTERN.test("/@chuck")).toBe(true);
     expect(PATTERN.test("/@chuck.norris_2/")).toBe(true);
