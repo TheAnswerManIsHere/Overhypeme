@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-03
+version: 2026-12-03.2
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -28,8 +28,8 @@ Overhype.me is offered only in the places listed in our [Terms](/terms) and only
 
 - **Content you create**: facts, comments, votes, reactions, the memes and pictures you make, and searches you run.
 - **Photos you upload.** A photo is a picture of your face. We use it only to make the pictures and memes you ask for, and to show it as your profile photo if you choose.
-- **A photo of someone else.** When you make an Overhype of someone else, you choose a photo of them, a new upload or one already in your photos, give their name and pronouns, and confirm that they agreed. A new upload is used only for that Overhype: it is never kept with your photos or used for anything else, and it is deleted soon after. A photo you choose from your photos stays there until you delete it. Either way, the copy we give fal.ai to draw from is deleted once the Overhype is made, as the table below says. We keep the name and pronouns with the Overhype, because they are part of it.
-- **The marks on an Overhype.** Every Overhype carries a small "Made with AI" mark drawn into the picture, and the overhype.me mark unless a member who may remove it chose not to. The picture the image model returned is kept unchanged alongside, privately, so we can trace a picture back to how it was made.
+- **A photo of someone else.** When you make an Overhype of someone else, you choose a photo of them, a new upload or one already in your photos, give their name and pronouns, and confirm that you know them personally, that they agreed and that they're 18 or older. We keep a record of that confirmation (your account ID, the Overhype, which confirmation you gave and the wording you saw, never the photo) for 3 years, even if your account, the Overhype or its fact is deleted first, as the table below says. We do not make an Overhype from a photo that plainly shows a child, of you or of anyone else. We ask search engines not to list an Overhype of someone else, or a meme made from one; anyone you share its link with can still see it. A new upload is used only for that Overhype: it is never kept with your photos or used for anything else, and it is deleted soon after. A photo you choose from your photos stays there until you delete it. Either way, the copy we give fal.ai to draw from is deleted once the Overhype is made, as the table below says. We keep the name and pronouns with the Overhype, because they are part of it.
+- **The marks on an Overhype.** Every Overhype carries a small "Made with AI" mark drawn into the picture and a standard label in the file saying it was made by AI, and the overhype.me mark unless a member who may remove it chose not to. The picture the image model returned is kept unchanged alongside, privately, so we can trace a picture back to how it was made.
 - **Payments**: if you buy a membership, Stripe collects your card details directly; we receive your Stripe customer reference, what you bought and its status, never your full card number.
 - **Messages you send us**, and records of reports and safety reviews.
 

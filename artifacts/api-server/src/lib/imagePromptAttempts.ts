@@ -14,6 +14,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, imagePromptAttemptsTable, type ImagePromptAttempt } from "@workspace/db";
+import { someonePermissionEventsTable } from "@workspace/db/schema";
 import type {
   GagRenderInput,
   IdentityPolicy,
@@ -127,7 +128,7 @@ export interface BuildImagePromptAttemptArgs {
     /** Who is drawn, in full (plan PLAN_OVERHYPE_WHO.md, C2). */
     subject?: { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null } | null;
     /** The Someone Else attestation, and the friend's photo it draws from (C1, C3). */
-    consent?: { wording: "person" | "pet"; at: string } | null;
+    consent?: { wording: "person" | "pet"; at: string; version?: string } | null;
     friendUpload?: string | null;
     /** The tracked engine copy of a stored photo drawn as Someone Else (plan PLAN_OVERHYPE_WHO_2.md). */
     referenceUrl?: string | null;
@@ -287,6 +288,19 @@ export async function buildAndEnqueueImagePromptAttempt(
       memberPacing,
     })
     .returning({ id: imagePromptAttemptsTable.id });
+
+  // A Someone Else Overhype's permission event, in the transaction that
+  // admits it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 6; Q47: 1): its
+  // one home, kept 3 years whatever happens to the account or the picture.
+  if (member?.subject?.kind === "someone" && member.consent?.version) {
+    await tx.insert(someonePermissionEventsTable).values({
+      userId: args.userId!,
+      attemptId: attempt!.id,
+      wording: member.consent.wording,
+      wordingVersion: member.consent.version,
+      createdAt: new Date(member.consent.at),
+    });
+  }
 
   // A member's picture spends its credit first, so its jobs carry what funded
   // it (launch Phase 11): paid only when the lot drawn was bought, decided

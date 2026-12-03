@@ -33,6 +33,8 @@ import { logger } from "../logger";
 import { withCostKind } from "../costLedger/context";
 import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
 import { SOMEONE_ELSE_REFUSALS, someoneElseRefusal } from "./someoneElse";
+import { SOMEONE_TICK } from "../photoConfirmationWording";
+import { sanitizeAndValidatePersonalName } from "../validators/personalName";
 
 /**
  * Paid AI work is paused (launch Phase 11, increment 4): refused before any
@@ -57,6 +59,8 @@ type MemberPictureErrorCode =
   | "photo_check_failed"
   | "private_not_allowed"
   | "consent_required"
+  | "name_not_allowed"
+  | "consent_outdated"
   | "consent_mismatch"
   | "friend_photo_required"
   | "friend_photo_closed"
@@ -100,7 +104,11 @@ export interface MemberPictureCommand {
   subject:
     | { kind: "me" }
     | { kind: "pet"; name: string; pronouns: string | null }
-    | { kind: "someone"; name: string; pronouns: string | null; consent: "person" | "pet" | null };
+    | {
+      kind: "someone"; name: string; pronouns: string | null; consent: "person" | "pet" | null;
+      /** The tick's wording version the page showed (`SOMEONE_TICK.version`); absent from an older page, which is refused. */
+      consentVersion?: string | null;
+    };
   aspectRatio: MemberPictureShape;
   /**
    * The name and pronouns the meme's caption is meant to carry (plan
@@ -151,6 +159,8 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
   const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, country: _c, ...asked } = cmd;
+  // The subject carries the tick's wording version when the page sent one
+  // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5), so it is fingerprinted with it.
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
   // Appended only when sent, so a command from a client that predates them
   // keeps the fingerprint it had. Each is tagged, so one cannot stand in for another.
@@ -214,6 +224,11 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   if (cmd.subject.kind === "someone") {
     const refusal = await someoneElseRefusal(cmd.country ?? null);
     if (refusal) throw new MemberPictureError(SOMEONE_ELSE_REFUSALS[refusal].error, SOMEONE_ELSE_REFUSALS[refusal].message, 403);
+    // The friend's name passes the same personal-name screen a profile name
+    // does, denylist included, before any photo is read or credit spent
+    // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 3).
+    const named = await sanitizeAndValidatePersonalName(cmd.subject.name);
+    if (!named.ok) throw new MemberPictureError("name_not_allowed", "That name can't be used. Try their first name.", 422);
   }
   // While paid AI work is paused no new picture is admitted, so no credit is
   // spent on one. A picture admitted just before a pause ends at its draw and
@@ -229,6 +244,12 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   let friend = false;
   if (someone) {
     if (!someone.consent) throw new MemberPictureError("consent_required", "Confirm you have permission to use this photo.", 422);
+    // The tick the page showed must be the current one (plan
+    // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5): an older page never
+    // records today's wording on the member's behalf.
+    if (someone.consentVersion !== SOMEONE_TICK.version) {
+      throw new MemberPictureError("consent_outdated", "The permission wording changed since this page loaded. Reload and tick it again.", 409);
+    }
     const state = await friendPhotoState(cmd.uploadKey, cmd.userId);
     if (state === "closed") throw friendPhotoRefusal("closed");
     if (state === "open") friend = true;
@@ -348,7 +369,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
         memberPicture: {
           requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: cmd.isPublic ?? null,
           subject,
-          consent: someone?.consent ? { wording: someone.consent, at: new Date().toISOString() } : null,
+          consent: someone?.consent ? { wording: someone.consent, at: new Date().toISOString(), version: SOMEONE_TICK.version } : null,
           friendUpload: friend ? cmd.uploadKey : null,
           referenceUrl: storedSomeone ? referenceImageUrl : null,
           watermark: cmd.watermark ?? null,

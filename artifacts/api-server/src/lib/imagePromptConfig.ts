@@ -37,6 +37,7 @@ For each input image (provided as an image content block), determine:
 - subjectDescription: one short sentence describing the dominant subject (color, type, distinctive features).
 - suggestedRenderMode: human_identity_i2i when subjectKind=human_face and hasUsableHumanFace=true; nonhuman_subject_i2i for an animal subject with hasUsableSubject=true; t2i_fallback otherwise.
 - warnings: array of short strings describing concerns (multiple subjects, no clear subject, person without usable face, low confidence, etc.). Empty array if none.
+- plainlyChild: true ONLY when the dominant subject is a person who plainly and unmistakably appears to be a child (clearly under 18 — an infant, a young child, or an obvious pre-teen or young teen). When the person could reasonably be an adult, or the age is uncertain, answer false; never guess. Always false for an animal or no clear subject. Do not estimate an age and do not describe identifying features for this field.
 
 Return ONLY the JSON object. Do not include any explanation outside it.`;
 

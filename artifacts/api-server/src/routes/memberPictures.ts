@@ -64,6 +64,8 @@ const commandBody = z.object({
       name: z.string().trim().min(1).max(40),
       pronouns: simplePronounPair.nullable().optional(),
       consent: z.enum(["person", "pet"]).nullable().optional(),
+      // The tick's wording version the page showed (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5).
+      consentVersion: z.string().trim().min(1).max(40).optional(),
     }),
   ]),
   aspectRatio: z.enum(["landscape", "square", "portrait"]).optional(),
@@ -292,7 +294,10 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
       subject: body.data.subject.kind === "pet"
         ? { kind: "pet", name: body.data.subject.name, pronouns: body.data.subject.pronouns?.trim().toLowerCase() ?? null }
         : body.data.subject.kind === "someone"
-          ? { kind: "someone", name: body.data.subject.name, pronouns: body.data.subject.pronouns?.trim().toLowerCase() ?? null, consent: body.data.subject.consent ?? null }
+          ? {
+            kind: "someone", name: body.data.subject.name, pronouns: body.data.subject.pronouns?.trim().toLowerCase() ?? null, consent: body.data.subject.consent ?? null,
+            ...(body.data.subject.consentVersion ? { consentVersion: body.data.subject.consentVersion } : {}),
+          }
           : { kind: "me" },
       aspectRatio: body.data.aspectRatio ?? "portrait",
       caption: body.data.caption

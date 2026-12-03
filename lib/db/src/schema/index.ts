@@ -38,4 +38,5 @@ export * from "./adminActions";
 export * from "./factReadings";
 export * from "./legalAcceptances";
 export * from "./storedFileDeletions";
+export * from "./someonePermissionEvents";
 export * from "./emailChoices";

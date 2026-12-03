@@ -56,6 +56,8 @@ import { ENGINE_REFUSED_ERROR_CODE, NoPhotoRenderRefusedError } from "./imagePro
 import { buildImageRequestSettings, ImageRequestBuildError, type ImageRequestPurpose, type ImageRequestSettings } from "./imageRequestBuilder";
 import { compileDirect, type DirectCompileArgs } from "./imagePrompt/compilers/nanoBanana2";
 import { directGagInput, DirectGagInputError } from "./imagePrompt/directInput";
+import { isSomeoneSubject } from "./imagePrompt/likenessRule";
+import { SOMEONE_ENGINE_SAFETY } from "./imagePrompt/someoneEngineSafety";
 import { engineFamilyOf, recipeById } from "./imagePrompt/recipeStore";
 import type { ResolvedRecipe } from "./imagePrompt/recipe";
 import type { CompiledImagePrompt } from "./imagePrompt/types";
@@ -291,7 +293,10 @@ export async function persistCompiledPromptAndEnqueueGeneration(args: {
  * this run. Only bookkeeping that came after it (its error, its stored path, timestamps) is left out.
  */
 function attemptLineage(attempt: ImagePromptAttempt, requestSettings: ImageRequestSettings): Record<string, unknown> {
-  const { error: _error, errorCode: _errorCode, generatedImageObjectPath: _path, createdAt: _c, updatedAt: _u, ...lineage } =
+  // The Someone Else tick is not lineage: its one home is the permission
+  // record, kept 3 years, never this indefinite snapshot (plan
+  // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 6; Q47: 1; migration 0202).
+  const { error: _error, errorCode: _errorCode, generatedImageObjectPath: _path, createdAt: _c, updatedAt: _u, memberConsent: _consent, ...lineage } =
     attempt as ImagePromptAttempt & Record<string, unknown>;
   return { ...lineage, requestSettings };
 }
@@ -380,6 +385,10 @@ export const imageGenerationHandler: JobHandler = {
       aspectRatio: renderControls.aspectRatio,
       referenceImageUrl: compiled.referenceImageUrl,
     });
+    // A Someone Else picture: each engine's safety control at its strictest,
+    // decided from the stored attempt so every retry builds the same input
+    // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 3).
+    if (isSomeoneSubject(attempt.memberSubject)) Object.assign(pipelineParams, SOMEONE_ENGINE_SAFETY);
     logger.info(
       { attemptId: p.attemptId, engineId, generationMode, requestSettings },
       "[imagePromptJobs] submitting image_generation",
@@ -937,6 +946,9 @@ async function directArgsForAttempt(
     renderControls,
     referenceImageUrl: extractReferenceImageUrl(attempt),
     renderedSubject,
+    // A Someone Else picture carries the likeness rule on every compile,
+    // first and fallback alike (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 3).
+    someone: isSomeoneSubject(attempt.memberSubject),
   };
 }
 

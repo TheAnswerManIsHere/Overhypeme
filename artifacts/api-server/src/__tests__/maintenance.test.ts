@@ -29,7 +29,7 @@ const ZERO_PURGE = { selected: 0, purged: 0, skipped: 0, failed: 0 };
 const OK_RESULTS: Record<JobName, unknown> = {
   "expired-sessions": { deleted: 0, batches: 1, budgetExhausted: false },
   "expired-sign-in-states": { deleted: 0, pendingIdentitiesDeleted: 0 },
-  "retention-windows": { expiredEmailTokensDeleted: 0, expiredPasswordTokensDeleted: 0, oldSearchHistoryDeleted: 0, oldGenerationCostsDeleted: 0, oldWebhookAuditDeleted: 0, oldProcessedEventsDeleted: 0 },
+  "retention-windows": { expiredEmailTokensDeleted: 0, expiredPasswordTokensDeleted: 0, oldSearchHistoryDeleted: 0, oldGenerationCostsDeleted: 0, oldWebhookAuditDeleted: 0, oldProcessedEventsDeleted: 0, oldPermissionEventsDeleted: 0, oldAttemptConsentsCleared: 0 },
   "finished-jobs": { deleted: { email: 0 } },
   "transient-renders": { deleted: 0, retentionDays: 7, cutoff: "2026-11-11T00:00:00.000Z" },
   "image-provenance": { retentionDays: 0, deletedRecords: 0, deletedRequests: 0 },

@@ -252,6 +252,18 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
 
+  // ── Someone Else's permission (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md) ──
+  someone_permission_events: {
+    personal: "an account id, the picture it ticked for, which tick and its wording version; never the photo, a name or an email",
+    // David, Q47: 1, 2026-12-03: kept 3 years from creation in this one
+    // record, surviving the account's purge and the picture's and fact's
+    // deletion (plain ids, no foreign key); nothing else deletes it.
+    rules: [
+      { kind: "job", job: "retention-windows", window: "36 months" },
+      { kind: "kept", reason: "survives account purge and content deletion until its 3 years are up (Q47: 1, decisions.md 2026-12-03)" },
+    ],
+  },
+
   // ── How pictures were made ───────────────────────────────────────────────
   image_provenance: {
     personal: "the account id and email of whoever made a picture",

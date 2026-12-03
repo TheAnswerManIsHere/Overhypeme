@@ -77,11 +77,6 @@ export interface AiPictureFlowProps {
 const POLL_MS = 2500;
 const PHOTO_POLL_MS = 3000;
 const PET_LINE = "Pet detected! So cute - Now tell us their name so we can Overhype them.";
-/** The confirmation Someone Else asks for, by what the photo shows (Q30, Q33). */
-const CONSENT_WORDS = {
-  person: "I have their permission, and they're 18 or older.",
-  pet: "I have permission from their owner to use this photo.",
-} as const;
 
 function newRequestId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -182,6 +177,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // so, and never once they say otherwise, so a link asking for it lands on Me.
   const someoneElse = options.data?.someoneElse;
   const someoneOffered = someoneElse?.available === true;
+  // The tick's words as the server serves them, and the version sent back with
+  // the request (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5); the page
+  // keeps no copy of its own, so it can never show one version and send another.
+  const tick = someoneElse?.tick;
   const who: "me" | "someone" = whoChosen === "someone" && someoneOffered ? "someone" : "me";
   const uploadKey = (who === "me" ? photo?.objectPath : (someoneStored?.objectPath ?? friendPhoto?.objectPath)) ?? null;
   const chooseWho = (next: "me" | "someone") => {
@@ -347,6 +346,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
     if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
     if (!canAfford) return "You have no credits left for an Overhype.";
+    if (someone && !tick) return "Loading the permission wording…";
     if (someone && !consent) return "Tick the box to confirm you have permission.";
     return null;
   })();
@@ -363,7 +363,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         uploadKey,
         lookStyleId,
         subject: someone
-          ? { kind: "someone", name: drawn.name, pronouns: simplePronouns(drawn.pronouns), consent: subject }
+          ? { kind: "someone", name: drawn.name, pronouns: simplePronouns(drawn.pronouns), consent: subject, consentVersion: tick?.version }
           : isPet ? { kind: "pet", name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } : { kind: "me" },
         aspectRatio: shape,
         isPublic: isPublic || !canSetPrivate,
@@ -632,10 +632,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 <>Costs {cost}. {canAfford ? `${credits - 1} ${credits - 1 === 1 ? "credit" : "credits"} left after.` : ""}</>
               ) : null}
             </p>
-            {someone && subject && (
+            {someone && subject && tick && (
               <label className="flex items-start gap-2 text-sm" data-testid="ai-picture-consent">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" data-testid="ai-picture-consent-box" />
-                <span>{CONSENT_WORDS[subject]}</span>
+                <span>{tick?.[subject]}</span>
               </label>
             )}
             {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
