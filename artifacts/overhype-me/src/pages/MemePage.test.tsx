@@ -98,7 +98,7 @@ describe("MemePage — Make your own (#851; launch Phase 6, increment 3)", () =>
     const location = renderAt("/m/abc");
     const [button] = await screen.findAllByTestId("make-your-own");
     fireEvent.click(button);
-    expect(location.history.at(-1)).toBe(`/login?from=${encodeURIComponent("/facts/42/meme")}`);
+    expect(location.history.at(-1)).toBe(`/signup?from=${encodeURIComponent("/facts/42/meme")}`);
   });
 });
 
@@ -336,7 +336,7 @@ describe("MemePage — what the meme is, who is looking, and the next step", () 
 
   it.each([
     ["signed in", { id: "viewer-1" }, "/facts/42/overhype"],
-    ["signed out", null, `/login?from=${encodeURIComponent("/facts/42/overhype")}`],
+    ["signed out", null, `/signup?from=${encodeURIComponent("/facts/42/overhype")}`],
   ])("a visitor %s on a meme built on an Overhype: Make your own leads to the fact's Overhype page (Q4: 1)", async (_l, who, href) => {
     user = who;
     role = who ? "registered" : "anonymous";

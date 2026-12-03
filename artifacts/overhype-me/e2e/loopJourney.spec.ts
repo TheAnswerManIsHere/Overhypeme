@@ -89,9 +89,12 @@ async function copiedLink(page: Page): Promise<string> {
  * where the sign-up recorded.
  */
 async function registerConfirmOnboard(page: Page, email: string, name: string, prefilled = ""): Promise<void> {
-  await expect(page).toHaveURL(/\/login\?from=/);
+  // Issue #1541: the button lands on Create account, already selected, with
+  // Sign in beside it; nothing is clicked to get there.
+  await expect(page).toHaveURL(/\/signup\?from=/);
+  await expect(page.getByRole("tab", { name: "Create account" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Sign in" })).toBeVisible();
   const registeredAt = new Date();
-  await page.getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByPlaceholder(/How facts will address you/), "what the sign-up form starts from").toHaveValue(prefilled);
   await page.getByPlaceholder("your@email.com").fill(email);
   await page.getByPlaceholder(/How facts will address you/).fill(name);
@@ -218,12 +221,25 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
     await page.goto(url.pathname + url.search);
     await page.getByTestId("fact-make-meme").click();
     await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
-    await page.getByRole("button", { name: "Sign up or sign in" }).click();
+    // The photo panel's own button: a sign-in gate on the same page shares its words (Issue #1541).
+    await page.getByTestId("guest-photo-signup").click();
     // The link's name personalises this browser (identity flow) and pre-fills
     // the sign-up form; the account takes whatever the person submits.
     await registerConfirmOnboard(page, `loop-fact+${Date.now()}@example.test`, "Casey", "Sam");
     await expectBuilderOnFact(page);
     expect((await currentUser(page))?.["displayName"], "the account carries the name the person gave, not the link's").toBe("Casey");
+    await page.context().close();
+  });
+
+  test("on a browser that has signed in before, reacting on a shared meme still opens Create account (Issue #1541)", async ({ browser, baseURL }) => {
+    test.skip(!memeLink, "needs the sender's link");
+    const page = await freshVisitor(browser, baseURL, senderId);
+    // This device remembers an earlier sign-in, which alone would open Sign in.
+    await page.addInitScript(() => window.localStorage.setItem("overhype.lastSignInMethod", "password"));
+    await page.goto(new URL(memeLink).pathname);
+    await page.getByTestId("reaction-like").filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/signup\?from=/);
+    await expect(page.getByRole("tab", { name: "Create account" })).toHaveAttribute("aria-selected", "true");
     await page.context().close();
   });
 });
