@@ -105,6 +105,25 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(calls.filter((c) => c.url === "/api/stripe/checkout").some((c) => (c.body as { priceId: string }).priceId === "price_pack")).toBe(false);
   });
 
+  it("a buyer whose subscription can still bill is told they already have a membership, and Manage billing opens the portal in this tab (Phase 10, section D)", async () => {
+    // The page still offers Legendary: the purchase is minutes old and our records lag; Stripe, asked by the server, refuses.
+    signIn("registered");
+    routes["/api/member-pictures"] = { body: { credits: 0 } };
+    routes["/api/stripe/checkout"] = { status: 409, body: { error: "You already have a membership.", code: "membership_already_active" } };
+    routes["/api/stripe/portal"] = { body: { url: "https://billing.stripe.test/session" } };
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, set href(v: string) { assign(v); } });
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("pricing-join"));
+    const notice = await screen.findByTestId("pricing-already-member");
+    expect(notice.textContent).toContain("You already have a membership.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByTestId("pricing-already-member-manage"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://billing.stripe.test/session"));
+    expect(calls.some((c) => c.url === "/api/stripe/portal")).toBe(true);
+  });
+
   it("sends a signed-out buyer to sign-up (a device with no sign-in history, Issue #1541), and starts no checkout", async () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());

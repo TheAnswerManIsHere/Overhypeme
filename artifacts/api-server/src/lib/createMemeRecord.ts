@@ -13,6 +13,7 @@
  * persisted row. Callers translate errors into HTTP status codes.
  */
 
+import { PROFILE_PHOTO_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
 import { unconfirmedRefusalFor } from "./photoConfirmation";
 import { createHash } from "crypto";
 import { generatePermalinkSlug } from "./permalinkSlug";
@@ -219,6 +220,9 @@ export async function createMemeRecord(
       throw new CreateMemeError(400, { error: "Add a profile photo to create an identity meme." });
     }
     const uploadKey = profileUrl.slice(PROFILE_PREFIX.length);
+    // A restricted photo is not reusable, as the profile photo too (Q8: 1;
+    // Codex, PR #1517 round 2).
+    if (await isRestricted("photo", uploadKey)) throw new CreateMemeError(403, PROFILE_PHOTO_HIDDEN);
     imageSource = { type: "upload", uploadKey };
   }
 
@@ -299,7 +303,7 @@ export async function createMemeRecord(
   const [fact] = await db
     .select({ id: factsTable.id, text: factsTable.text, canonicalText: factsTable.canonicalText })
     .from(factsTable)
-    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+    .where(and(eq(factsTable.id, factId), factPublic()))
     .limit(1);
   if (!fact) {
     throw new CreateMemeError(404, { error: "Fact not found" });

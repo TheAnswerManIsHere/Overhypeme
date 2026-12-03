@@ -60,6 +60,7 @@ export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
   // The Safety screen (launch Phase 14, increment 7) has no section of its
   // own until the batched harvest; chapter 3's legal-and-safety section is it.
   "/admin/safety": { chapter: "3-moderation", anchor: "the-other-moderation-system-legal-and-safety" },
+  "/admin/reports": { chapter: "3-moderation", anchor: "the-other-moderation-system-legal-and-safety" },
   "/admin/queue-health": { chapter: "12-background-work", anchor: "worker-liveness-and-the-queue-health-surface" },
   "/admin/features": { chapter: "11-admin-console", anchor: "tuning-how-the-product-behaves" },
   "/admin/config": { chapter: "11-admin-console", anchor: "tuning-how-the-product-behaves" },

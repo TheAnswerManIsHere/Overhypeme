@@ -48,6 +48,10 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /stripe/portal": { allowed: true, why: "opens Stripe's billing page, where a member can cancel or fix payment" },
   // Q7: 1 — the contact form keeps working, so a member can reach a person during a pause.
   "POST /support/contact": { allowed: true, why: "a support request (Q7: 1)" },
+  // Launch Phase 9, increment 2: a legal report is a legal notice and is
+  // taken whatever the site's state; an ordinary report waits.
+  "POST /reports/legal": { allowed: true, why: "a legal report (intimate image, a minor, copyright)" },
+  "POST /reports": { allowed: false, why: "an ordinary report: a member action" },
   // Q11: 1 — a member may save a name and pronouns, and nothing else (checked on the body below).
   "PATCH /users/me": { allowed: true, why: "a name and pronouns only (Q11); any other field is refused" },
   // Launch Phase 12: list email keeps going during a pause (background jobs run,

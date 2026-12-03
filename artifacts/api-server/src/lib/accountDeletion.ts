@@ -2,6 +2,9 @@
  * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
+import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
+import { queueStoredFileDeletions } from "./storedFileDeletions";
+import { keyOf } from "./reports/restrictions";
 import { commentVisibleRaw } from "./comments/visibility";
 import { db } from "@workspace/db";
 import {
@@ -24,12 +27,12 @@ import {
   type AccountDeletionStage,
   type ReactionTargetType,
 } from "@workspace/db/schema";
-import { and, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { acquireAdminPopulationLock, assertAdminPopulationSurvives } from "./adminLockoutGuard";
 import { isReachableAdminSql } from "./adminIdentity";
 import { revokeUserSessions } from "./auth";
-import { aiImageIsOwnersOwn, lockOwnerContent } from "./contentVisibility";
+import { aiImageIsOwnersOwn, deletionStamp, lockOwnerContent } from "./contentVisibility";
 import {
   buildAccountDeletionCancelledEmail,
   buildAccountDeletionScheduledEmail,
@@ -44,6 +47,7 @@ import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
 import { aiImageObjectPaths } from "./objectAccess";
 import { blankRequestIdsForAccount } from "./costLedger/record";
+import { BILLABLE_SUBSCRIPTION_STATUSES } from "./billableSubscriptions";
 
 
 /** The cooling-off before a self-service deletion is purged (David, pick 1). */
@@ -58,8 +62,6 @@ export const CLEARED_PHOTO_DESCRIPTION = { cleared: "account deleted" } as const
 /** At most this many never-onboarded accounts are scheduled per worker run; the next run takes the rest. */
 const NEVER_ONBOARDED_BATCH = 100;
 
-/** Subscription states that still bill or can resume billing: each is cancelled at acceptance (the gap `past_due` left open). */
-const CANCELLABLE_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"];
 
 const adr = accountDeletionRequestsTable;
 
@@ -330,7 +332,7 @@ async function cancelSubscriptions(userId: string): Promise<void> {
     .where(and(
       eq(membershipEntitlementsTable.userId, userId),
       eq(membershipEntitlementsTable.sourceType, "stripe_subscription"),
-      inArray(membershipEntitlementsTable.lifecycleStatus, CANCELLABLE_SUBSCRIPTION_STATUSES),
+      inArray(membershipEntitlementsTable.lifecycleStatus, [...BILLABLE_SUBSCRIPTION_STATUSES]),
     ));
   if (subs.length === 0) return;
   // From the first cancel until every source has caught up, the engine owes a
@@ -401,7 +403,7 @@ async function settleBilling(userId: string): Promise<void> {
     .where(and(
       eq(membershipEntitlementsTable.userId, userId),
       eq(membershipEntitlementsTable.sourceType, "stripe_subscription"),
-      inArray(membershipEntitlementsTable.lifecycleStatus, CANCELLABLE_SUBSCRIPTION_STATUSES),
+      inArray(membershipEntitlementsTable.lifecycleStatus, [...BILLABLE_SUBSCRIPTION_STATUSES]),
     ));
   // `marker.version` was read before any observation: a cancel returning
   // meanwhile bumps it, and the clear below then does not land.
@@ -598,9 +600,10 @@ async function purgeAccount(userId: string): Promise<void> {
   const paths = await ownedObjects(userId);
   // A few at a time: each delete is a preserve-then-delete round trip, most
   // of a meme's candidate keys are absent, and the admin purge-now waits on it.
-  for (let i = 0; i < paths.length; i += 8) {
-    await Promise.all(paths.slice(i, i + 8).map((path) => storage.deleteObject(path)));
-  }
+  // Through the preservation boundary (launch Phase 9, increment 2): a file an
+  // unsatisfied claim protects is kept, and the claim still names it after
+  // the rows below are gone.
+  const { kept } = await destroyFiles(storage, paths);
   await beforePurgeTransaction?.(userId);
 
   await db.transaction(async (tx) => {
@@ -613,6 +616,31 @@ async function purgeAccount(userId: string): Promise<void> {
     const [still] = await tx.select({ stage: adr.stage, requestedBy: adr.requestedBy }).from(adr).where(and(active(userId), eq(adr.stage, "purging"))).for("update");
     if (!still) return;
     const removedByAdmin = still.requestedBy === "admin";
+    // The files a claim kept are still the departed account's: they are queued
+    // to go once no claim names them, since the rows that would find them go
+    // below (Codex, PR #1517 round 9). The queue deletes through the same
+    // preservation boundary, so a file child safety holds stays.
+    await queueStoredFileDeletions(tx, kept, "account_purge_preserved");
+
+    // Material an unsatisfied preservation claim names (launch Phase 9,
+    // increment 2) is not destroyed with the account: its meme and photo rows
+    // are kept, without an owner, marked deleted so they stay off the site
+    // and the content purger takes them once the claim is satisfied. Their
+    // files were kept above.
+    await holdBoundaryShared(tx);
+    const keptMemeIds = (await tx.select({ id: memesTable.id }).from(memesTable)
+      .where(and(eq(memesTable.createdById, userId), preservationBlockedSql("meme", keyOf.meme())))).map((m) => m.id);
+    const keptPhotoPaths = (await tx.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable)
+      .where(and(eq(uploadImageMetadataTable.userId, userId), preservationBlockedSql("photo", keyOf.photo())))).map((u) => u.p);
+    const stamp = await deletionStamp();
+    if (keptMemeIds.length > 0) {
+      await tx.update(memesTable).set({ createdById: null, deletedAt: sql`COALESCE(${memesTable.deletedAt}, ${stamp.deletedAt})`, purgeAfter: stamp.deletedAt })
+        .where(inArray(memesTable.id, keptMemeIds));
+    }
+    if (keptPhotoPaths.length > 0) {
+      await tx.update(uploadImageMetadataTable).set({ userId: null, deletedAt: sql`COALESCE(${uploadImageMetadataTable.deletedAt}, ${stamp.deletedAt})`, purgeAfter: stamp.deletedAt })
+        .where(inArray(uploadImageMetadataTable.objectPath, keptPhotoPaths));
+    }
 
     // The reactions the person cast. Kept without their name, so no total
     // moves; or, on an admin's removal, deleted and each surviving target
@@ -623,6 +651,12 @@ async function purgeAccount(userId: string): Promise<void> {
       ? (await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId)))
           .map((t) => ({ type: t.type as ReactionTargetType, id: t.id }))
       : [];
+    // The account's own memes and comments are held too, in the same one
+    // order (launch Phase 9, increment 2): their reactions are deleted below.
+    const ownMemeIds = (await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.createdById, userId))).map((m) => m.id);
+    const ownCommentIds = removedByAdmin
+      ? (await tx.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.authorId, userId))).map((c) => c.id)
+      : [];
     // The facts the person's heat events credit: on an admin's removal those
     // events go and each fact is recomputed from what remains. When the person
     // leaves on their own the events stay, credited to no one (the foreign key
@@ -632,7 +666,12 @@ async function purgeAccount(userId: string): Promise<void> {
     const heatFacts = removedByAdmin
       ? (await tx.selectDistinct({ factId: heatEventsTable.factId }).from(heatEventsTable).where(eq(heatEventsTable.userId, userId))).map((r) => r.factId)
       : [];
-    await lockReactionTargets(tx, [...targets, ...heatFacts.map((id) => ({ type: "fact" as const, id }))]);
+    await lockReactionTargets(tx, [
+      ...targets,
+      ...heatFacts.map((id) => ({ type: "fact" as const, id })),
+      ...ownMemeIds.map((id) => ({ type: "meme" as const, id })),
+      ...ownCommentIds.map((id) => ({ type: "comment" as const, id })),
+    ]);
     if (removedByAdmin) {
       await tx.delete(heatEventsTable).where(eq(heatEventsTable.userId, userId));
       await recomputeHeat(tx, heatFacts);
@@ -675,6 +714,8 @@ async function purgeAccount(userId: string): Promise<void> {
       `);
     }
     await tx.execute(sql`UPDATE pending_reviews SET reviewed_by_id = NULL WHERE reviewed_by_id = ${userId}`);
+    // A legal report keeps the account it was made from only in its form: it goes with the account (Codex, PR #1517 round 7).
+    await tx.execute(sql`UPDATE content_reports SET form = form - 'signedInAs' WHERE form->>'signedInAs' = ${userId}`);
     await tx.execute(sql`UPDATE pending_reviews SET production_rejected_by_id = NULL WHERE production_rejected_by_id = ${userId}`);
     await tx.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId));
     await tx.delete(userAiImagesTable).where(eq(userAiImagesTable.userId, userId));

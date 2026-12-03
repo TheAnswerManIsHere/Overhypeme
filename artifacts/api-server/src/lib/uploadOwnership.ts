@@ -2,6 +2,7 @@
  * @purpose The one answer to "may this account build an image from this upload" (and, for an AI picture, "from this picture of theirs"): the upload's metadata row must exist, be live, and belong to the account. Used wherever the server reads a user-named upload into an image it makes, the render routes and saving a meme, so no route can pull bytes the caller does not own.
  * @subsystem meme-studio
  */
+import { rowNotRestricted } from "./reports/restrictions";
 import { db } from "@workspace/db";
 import { uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
@@ -22,7 +23,8 @@ export async function userOwnsUpload(uploadKey: string, userId: string | null): 
   const [row] = await db
     .select({ userId: uploadImageMetadataTable.userId })
     .from(uploadImageMetadataTable)
-    .where(and(eq(uploadImageMetadataTable.objectPath, uploadKey), liveContent(uploadImageMetadataTable), isNull(uploadImageMetadataTable.purpose)))
+    // A restricted photo is not reusable (launch Phase 9, increment 2; Q8: 1).
+    .where(and(eq(uploadImageMetadataTable.objectPath, uploadKey), liveContent(uploadImageMetadataTable), isNull(uploadImageMetadataTable.purpose), rowNotRestricted("photo")))
     .limit(1);
   return !!row && row.userId === userId;
 }
@@ -45,6 +47,8 @@ export async function ownedAiPicturePath(aiImageId: number, userId: string | nul
       eq(userAiImagesTable.factId, factId),
       isNotNull(userAiImagesTable.attemptId),
       liveContent(userAiImagesTable),
+      // A restricted Overhype is not reusable (launch Phase 9, increment 2).
+      rowNotRestricted("overhype"),
     ))
     .limit(1);
   return row?.storagePath ?? null;

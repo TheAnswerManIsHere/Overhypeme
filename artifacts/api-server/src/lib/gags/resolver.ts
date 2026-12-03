@@ -12,6 +12,7 @@
  * Every gag follows the same rules whatever its slot. The default gag is the
  * available gag in the lowest slot; it is derived here and never stored.
  */
+import { factPublic } from "../reports/restrictions";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   db,
@@ -161,7 +162,7 @@ async function readPublishedGags(factId: number, executor: Executor): Promise<Av
     .innerJoin(factsTable, eq(factsTable.id, factGagsTable.factId))
     .where(and(
       eq(factGagsTable.factId, factId),
-      eq(factsTable.isActive, true),
+      factPublic(),
       isNull(factGagsTable.removedAt),
       sql`${factGagsTable.approvedContent} IS NOT NULL`,
     ))

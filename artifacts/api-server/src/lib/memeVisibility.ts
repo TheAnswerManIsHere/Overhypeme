@@ -7,6 +7,7 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import { memesTable, userAiImagesTable } from "@workspace/db/schema";
 import { db } from "@workspace/db";
 import { liveContent } from "./contentVisibility";
+import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 
 /** The fields of an item needed to decide who is its audience. */
 export interface MemeVisibility {
@@ -46,16 +47,23 @@ export interface ItemState extends MemeVisibility {
   status: string | null;
   /** An Overhype's fact must be active. Null for a meme, which has its own life once baked. */
   factIsActive: boolean | null;
+  /**
+   * Restricted by a report (launch Phase 9, increment 2; `rowRestricted`):
+   * not found to every viewer on every ordinary surface, its owner and
+   * admins included (admin handling reads through its own path). Passed
+   * explicitly, never folded into `isLive`.
+   */
+  restricted: boolean;
 }
 
 /** A meme row, as the rule reads it. */
-export function memeItem(m: { isPublic: boolean; createdById: string | null; isLive: boolean; status: string }): ItemState {
-  return { isPublic: m.isPublic, createdById: m.createdById, isLive: m.isLive, status: m.status, factIsActive: null };
+export function memeItem(m: { isPublic: boolean; createdById: string | null; isLive: boolean; status: string; restricted: boolean }): ItemState {
+  return { isPublic: m.isPublic, createdById: m.createdById, isLive: m.isLive, status: m.status, factIsActive: null, restricted: m.restricted };
 }
 
 /** An Overhype, as the rule reads it. */
-export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: boolean; factIsActive: boolean }): ItemState {
-  return { isPublic: o.isPublic, createdById: o.ownerId, isLive: o.isLive, status: null, factIsActive: o.factIsActive };
+export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: boolean; factIsActive: boolean; restricted: boolean }): ItemState {
+  return { isPublic: o.isPublic, createdById: o.ownerId, isLive: o.isLive, status: null, factIsActive: o.factIsActive, restricted: o.restricted };
 }
 
 /**
@@ -83,6 +91,7 @@ export type ItemAccess = "viewable" | "private" | "removed" | "not_found";
 
 export function itemAccess(item: ItemState | null | undefined, req: Request): ItemAccess {
   if (!item) return "not_found";
+  if (item.restricted) return "not_found";
   if (item.status !== null && item.status !== "live") return "not_found";
   if (item.factIsActive === false) return "not_found";
   if (!canViewMeme(item, req)) return item.isLive ? "private" : "not_found";
@@ -102,7 +111,7 @@ export function itemAccess(item: ItemState | null | undefined, req: Request): It
  */
 export async function memeForRequest(slug: string, req: Request): Promise<{ id: number | null; access: ItemAccess }> {
   const [meme] = await db
-    .select({ id: memesTable.id, isLive: liveContent(memesTable), isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status })
+    .select({ id: memesTable.id, isLive: liveContent(memesTable), isPublic: memesTable.isPublic, createdById: memesTable.createdById, status: memesTable.status, restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -123,7 +132,12 @@ export function itemByteAccess(item: ItemState | null | undefined, req: Request)
  * a listing of Overhypes adds `factsTable.isActive`.
  */
 export function publiclyListable(table: typeof memesTable | typeof userAiImagesTable): SQL {
-  return and(eq(table.isPublic, true), liveContent(table), table === memesTable ? eq(memesTable.status, "live") : undefined)!;
+  return and(
+    eq(table.isPublic, true),
+    liveContent(table),
+    table === memesTable ? eq(memesTable.status, "live") : undefined,
+    rowNotRestricted(table === memesTable ? "meme" : "overhype"),
+  )!;
 }
 
 /**
@@ -134,5 +148,5 @@ export function publiclyListable(table: typeof memesTable | typeof userAiImagesT
  * #1491), so a link never leads to "not found"; change it with `itemAccess`.
  */
 export function overhypeOpenableByOwner(factIsActive: SQL): SQL<boolean> {
-  return sql<boolean>`(${liveContent(userAiImagesTable)} AND ${factIsActive} IS TRUE)`;
+  return sql<boolean>`(${liveContent(userAiImagesTable)} AND ${factIsActive} IS TRUE AND ${rowNotRestricted("overhype")})`;
 }

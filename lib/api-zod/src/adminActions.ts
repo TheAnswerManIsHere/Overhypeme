@@ -44,6 +44,15 @@ export const ADMIN_ACTION_VALUES = [
   "import",
   // A member's meme or photo taken down (image-surface audit R9, #875)
   "content_takedown",
+  // Launch Phase 9, increment 2: a report decided on the Reports page, a
+  // restriction lifted, the one audited view of a minor report, and its
+  // hand-off to child safety or release. None destroys content.
+  "report_upheld",
+  "report_dismissed",
+  "report_assess_view",
+  "report_child_safety",
+  "report_not_child_safety",
+  "restriction_lifted",
   // A missed Stripe event replayed from the admin Billing page (Issue #1244)
   "stripe_event_replayed",
   // A look's site-wide sample set from an engine-evaluation picture (launch Phase 7, increment 6)

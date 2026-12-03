@@ -1,0 +1,202 @@
+/**
+ * @purpose Report something (launch Phase 9, increment 2): one page for every report, reachable from the footer by anyone. A signed-in member can report spam, harassment or hate, sexual or violent content, or something else; anyone, signed in or not, can report something involving a minor, a picture of themselves (or about them) without permission, or copyright, each with the statements the law and our published policy require. The item is named by its link; `?link=` prefills it.
+ * @subsystem community
+ */
+import { useRef, useState, type FormEvent } from "react";
+import { Link, useSearch } from "wouter";
+import { useAuth } from "@workspace/replit-auth-web";
+import { Flag } from "lucide-react";
+import { Layout } from "@/components/layout/Layout";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/textarea";
+import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
+import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/reportLink";
+import { loginHrefHere } from "@/lib/safe-return-to";
+
+type Category = "spam" | "harassment" | "sexual_violent" | "other" | "minor" | "about_me" | "copyright";
+const LEGAL = new Set<Category>(["minor", "about_me", "copyright"]);
+
+const CATEGORIES: Array<{ id: Category; label: string; membersOnly: boolean }> = [
+  { id: "spam", label: "Spam", membersOnly: true },
+  { id: "harassment", label: "Harassment or hate", membersOnly: true },
+  { id: "sexual_violent", label: "Sexual or violent content", membersOnly: true },
+  { id: "minor", label: "Involves a minor", membersOnly: false },
+  { id: "about_me", label: "It's a picture of me, or about me, without my permission", membersOnly: false },
+  { id: "copyright", label: "Copyright", membersOnly: false },
+  { id: "other", label: "Something else", membersOnly: true },
+];
+
+/** The copyright statements, in the published Copyright Policy's words (docs/legal/copyright.md). */
+const COPYRIGHT_GOOD_FAITH = "I have a good-faith belief that the use is not authorised by the copyright owner, its agent, or the law.";
+const COPYRIGHT_ACCURATE = "The information in this notice is accurate and, under penalty of perjury, I am the owner or am authorised to act for the owner.";
+
+export default function Report() {
+  const { user } = useAuth();
+  const search = useSearch();
+  const [link, setLink] = useState(() => new URLSearchParams(search).get("link") ?? "");
+  const [category, setCategory] = useState<Category | null>(null);
+  const [details, setDetails] = useState("");
+  const [intimate, setIntimate] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [onBehalfOf, setOnBehalfOf] = useState("");
+  const [work, setWork] = useState("");
+  const [signature, setSignature] = useState("");
+  const [goodFaith, setGoodFaith] = useState(false);
+  const [accurate, setAccurate] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaRef = useRef<TurnstileHandle>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<{ reference: string; legal: boolean } | null>(null);
+
+  const target: ReportTarget | null = parseReportLink(link);
+  const legal = category !== null && LEGAL.has(category);
+  const available = CATEGORIES.filter((c) => user || !c.membersOnly);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!target) { setError("Paste the link to the meme, Overhype, fact or photo."); return; }
+    if (!category) { setError("Choose what is wrong with it."); return; }
+    // Text kept from another category can be longer than this one takes (Codex, PR #1517 round 8).
+    const limit = reportDetailsLimit(category);
+    if (details.trim().length > limit) { setError(`Shorten what you wrote to ${limit.toLocaleString("en-US")} characters or fewer.`); return; }
+    if (legal && !captchaToken) { setError("Complete the challenge first."); return; }
+    setBusy(true);
+    try {
+      const body = legal
+        ? {
+            kind: target.kind, key: target.key, category, details: details || undefined, captchaToken,
+            name: name || undefined, email: email || undefined, goodFaith,
+            ...(category === "about_me" ? { intimate, onBehalfOf: onBehalfOf || undefined, signature } : {}),
+            ...(category === "copyright" ? { work, signature, accurate } : {}),
+          }
+        : { kind: target.kind, key: target.key, category, details: details || undefined };
+      const res = await fetch(legal ? "/api/reports/legal" : "/api/reports", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reference?: string; error?: string; code?: string };
+      if (res.status === 409 && data.code === "already_reported") { setError("You've already reported this. We'll look at it."); return; }
+      if (res.status === 429) { setError("Too many reports from here. Please try again later."); return; }
+      if (!res.ok) { setError(data.error ?? "Your report could not be sent. Please try again."); captchaRef.current?.reset(); setCaptchaToken(""); return; }
+      setDone({ reference: data.reference ?? "", legal });
+    } catch {
+      setError("Your report could not be sent. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <Layout>
+        <div className="max-w-xl mx-auto px-4 py-12 space-y-4" data-testid="report-done">
+          <h1 className="text-2xl font-display font-bold uppercase">Thank you</h1>
+          <p>We've received your report{done.reference ? ` (reference ${done.reference})` : ""}.</p>
+          {done.legal && email
+            ? <p className="text-muted-foreground">We'll email you at {email} when we've decided.</p>
+            : <p className="text-muted-foreground">We review every report. You won't hear back about this one.</p>}
+          <Link href="/" className="text-primary underline">Back to Overhype.me</Link>
+        </div>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <form onSubmit={submit} className="max-w-xl mx-auto px-4 py-12 space-y-6" noValidate>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-display font-bold uppercase flex items-center gap-2"><Flag className="w-6 h-6" />Report something</h1>
+          {!user && (
+            <p className="text-sm text-muted-foreground">
+              Anyone can report something involving a minor, a picture of themselves, or copyright. <Link href={loginHrefHere()} className="underline">Sign in</Link> to report anything else.
+            </p>
+          )}
+        </div>
+
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">Link to what you're reporting</span>
+          <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://overhype.me/m/…" aria-invalid={link !== "" && !target} />
+          {link !== "" && !target && <span className="text-xs text-destructive">That isn't a link to a meme, Overhype, fact or photo here.</span>}
+        </label>
+
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">What's wrong with it?</legend>
+          {available.map((c) => (
+            <label key={c.id} className="flex items-start gap-2 text-sm">
+              <input type="radio" name="category" value={c.id} checked={category === c.id} onChange={() => setCategory(c.id)} className="mt-1" />
+              <span>{c.label}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        {category === "about_me" && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={intimate} onChange={(e) => setIntimate(e.target.checked)} className="mt-1" />
+            <span>It's intimate or sexual. <span className="text-muted-foreground">We hide it at once and decide within 48 hours.</span></span>
+          </label>
+        )}
+
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">Anything we should know {category === "copyright" ? "(where the original is)" : "(optional)"}</span>
+          <Textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={reportDetailsLimit(category)} rows={4} />
+        </label>
+
+        {legal && (
+          <div className="space-y-4 rounded-sm border-2 border-border p-4">
+            <label className="block space-y-1">
+              <span className="text-sm font-medium">Your name{category === "minor" ? " (optional)" : ""}</span>
+              <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-sm font-medium">Your email{category === "minor" ? " (optional; we'll tell you the outcome)" : " (we'll tell you the outcome)"}</span>
+              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            </label>
+            {category === "about_me" && (
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">If you're reporting for someone else, who (optional)</span>
+                <Input value={onBehalfOf} onChange={(e) => setOnBehalfOf(e.target.value)} />
+              </label>
+            )}
+            {category === "copyright" && (
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">The work you say is copied</span>
+                <Textarea value={work} onChange={(e) => setWork(e.target.value)} rows={3} maxLength={2000} />
+              </label>
+            )}
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={goodFaith} onChange={(e) => setGoodFaith(e.target.checked)} className="mt-1" />
+              <span>
+                {category === "copyright"
+                  ? COPYRIGHT_GOOD_FAITH
+                  : category === "about_me"
+                    ? "I believe in good faith that this shows me, or the person I act for, without permission, and what I've said is true."
+                    : "I believe in good faith that this involves a minor, and what I've said is true."}
+              </span>
+            </label>
+            {category === "copyright" && (
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={accurate} onChange={(e) => setAccurate(e.target.checked)} className="mt-1" />
+                <span>{COPYRIGHT_ACCURATE}</span>
+              </label>
+            )}
+            {(category === "about_me" || category === "copyright") && (
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">Signature: type your full name</span>
+                <Input value={signature} onChange={(e) => setSignature(e.target.value)} />
+              </label>
+            )}
+            <Turnstile ref={captchaRef} theme="dark" onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />
+          </div>
+        )}
+
+        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+        <Button type="submit" disabled={busy || !category || !target} data-testid="report-submit">
+          {busy ? "Sending…" : "Send report"}
+        </Button>
+      </form>
+    </Layout>
+  );
+}
