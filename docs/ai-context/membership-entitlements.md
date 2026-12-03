@@ -634,7 +634,7 @@ other, save that a paid membership invoice will grant credits (increment 5).
   because a membership's credits arrive with the `invoice.paid` webhook, after
   the checkout confirmation. The words for every kind are one list,
   `CREDIT_KIND_WORDS` in `@workspace/api-zod`, read by the admin Users page
-  too; `statement.ts` asserts at compile time that its kinds equal
+  too; that file asserts at compile time that its kinds equal
   `CREDIT_LEDGER_KINDS`.
 
 ## The admin surfaces are entitlements, not fake payments or a tier field
