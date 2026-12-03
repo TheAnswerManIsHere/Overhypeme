@@ -98,14 +98,11 @@ export async function servePublicCached(request: Request, url: string, deps: Edg
   const cleaned = new Response(origin.body, origin);
   cleaned.headers.delete("Set-Cookie");
 
-  if (opts.bypass) {
-    deps.log?.(`edge-cache BYPASS ${path} ${cleaned.status}`);
-    return finish(cleaned, "BYPASS", head);
-  }
-  const intent = head ? null : storableIntent(cleaned);
+  const intent = head || opts.bypass ? null : storableIntent(cleaned);
   if (!intent) {
-    deps.log?.(`edge-cache MISS-UNCACHEABLE ${path} ${cleaned.status}`);
-    return finish(cleaned, "MISS-UNCACHEABLE", head);
+    const state = opts.bypass ? "BYPASS" : "MISS-UNCACHEABLE";
+    deps.log?.(`edge-cache ${state} ${path} ${cleaned.status}`);
+    return finish(cleaned, state, head);
   }
   cleaned.headers.set("Cache-Control", cappedCacheControl(intent));
   deps.waitUntil(deps.cache.put(key, cleaned.clone()));

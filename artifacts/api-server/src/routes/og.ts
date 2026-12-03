@@ -23,6 +23,7 @@ import { memesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@w
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
+import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
@@ -100,6 +101,15 @@ ${noRedirect ? "" : `<meta http-equiv="refresh" content="0;url=${esc(redirectTo)
 `;
 }
 
+/** The generic not-found card: the site's title and picture, nothing of the item asked for. */
+function notFoundCard(baseUrl: string, canonicalUrl: string, noRedirect: boolean, title = `Not found · ${SITE_NAME}`): OgShellInput {
+  return {
+    title, description: SITE_TAGLINE,
+    imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
+    canonicalUrl, redirectTo: "/", noRedirect,
+  };
+}
+
 function aspectRatioToDims(ar: string | null | undefined): { width: number; height: number } {
   switch (ar) {
     case "portrait":  return { width: 1080, height: 1920 };
@@ -138,17 +148,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   const canonicalUrl = `${baseUrl}/m/${slug}`;
 
   if (!slug) {
-    res.status(404).send(renderOgShell({
-      title: SITE_NAME,
-      description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
-      imageWidth: 1200,
-      imageHeight: 630,
-      imageAlt: SITE_NAME,
-      canonicalUrl: baseUrl,
-      redirectTo: "/",
-      noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect, SITE_NAME)));
     return;
   }
 
@@ -159,17 +159,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     .limit(1);
 
   if (!meme) {
-    res.status(404).send(renderOgShell({
-      title: `Not found · ${SITE_NAME}`,
-      description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
-      imageWidth: 1200,
-      imageHeight: 630,
-      imageAlt: SITE_NAME,
-      canonicalUrl,
-      redirectTo: "/",
-      noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
 
@@ -182,17 +172,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   const access = itemAccess(memeItem(meme), req);
   if (access === "private" || access === "not_found") {
     setNoStore(res);
-    res.status(404).send(renderOgShell({
-      title: `Not found · ${SITE_NAME}`,
-      description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
-      imageWidth: 1200,
-      imageHeight: 630,
-      imageAlt: SITE_NAME,
-      canonicalUrl,
-      redirectTo: "/",
-      noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
 
@@ -287,11 +267,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   const access = await overhypeForRequest(slug, req);
   if (access.status !== "viewable" || !access.overhype.isPublic) {
     setNoStore(res);
-    res.status(404).send(renderOgShell({
-      title: `Not found · ${SITE_NAME}`, description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
-      canonicalUrl, redirectTo: "/", noRedirect,
-    }));
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
   const o = access.overhype;
@@ -313,18 +289,24 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
   }));
 });
 
-/** The longest pronouns string a fact card reads (the share route's limit). */
-const FACT_CARD_PRONOUNS_MAX = 120;
-
-/** The recipient a fact link names, if any: a name the name rule admits, and pronouns of sane length. */
+/** The recipient a fact link names, if any: a name the share route's name rule admits, and its pronouns. */
 function factCardRecipient(req: Request): { name: string; pronouns: string | null } | null {
   const raw = req.query["displayName"];
   if (typeof raw !== "string" || !raw.trim()) return null;
   const checked = checkPersonalName(raw);
-  if (!checked.ok) return null;
-  const p = req.query["pronouns"];
-  const pronouns = typeof p === "string" && p.trim() && p.trim().length <= FACT_CARD_PRONOUNS_MAX ? p.trim() : null;
-  return { name: checked.value, pronouns };
+  return checked.ok ? { name: checked.value, pronouns: recipientPronouns(req.query["pronouns"]) } : null;
+}
+
+/** The picture a fact card shows: its default gag's approved example at its own shape, else the site card. */
+async function factCardImage(factId: number, baseUrl: string): Promise<{ url: string; width: number; height: number }> {
+  const exampleId = (await availableGags(factId))[0]?.examples.male ?? null;
+  if (exampleId == null) return { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
+  const [attempt] = await db
+    .select({ aspect: sql<string | null>`${imagePromptAttemptsTable.requestSettings}->>'aspectRatio'` })
+    .from(imagePromptAttemptsTable)
+    .where(eq(imagePromptAttemptsTable.id, exampleId))
+    .limit(1);
+  return { url: `${baseUrl}${exampleImagePath(exampleId)}`, ...aspectRatioToDims(attempt?.aspect) };
 }
 
 /**
@@ -341,45 +323,30 @@ router.get("/og/facts/:factId", async (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   const noRedirect = req.query["noredirect"] === "1";
   const baseUrl = getSiteBaseUrl();
-  const idParam = String(req.params["factId"] ?? "");
-  const factId = /^\d{1,9}$/.test(idParam) ? Number(idParam) : null;
-  const [fact] = factId == null ? [] : await db
-    .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
-    .from(factsTable)
-    .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
-    .limit(1);
-  if (!fact || factId == null) {
+  const notFound = () => {
     setNoStore(res);
-    res.status(404).send(renderOgShell({
-      title: `Not found · ${SITE_NAME}`, description: SITE_TAGLINE,
-      imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, imageWidth: 1200, imageHeight: 630, imageAlt: SITE_NAME,
-      canonicalUrl: baseUrl, redirectTo: "/", noRedirect,
-    }));
-    return;
-  }
+    res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect)));
+  };
+  const idParam = String(req.params["factId"] ?? "");
+  if (!/^\d{1,9}$/.test(idParam)) return notFound();
+  const factId = Number(idParam);
+  // Independent reads: the picture's comes back empty for an inactive fact.
+  const [[fact], image] = await Promise.all([
+    db.select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
+      .from(factsTable)
+      .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+      .limit(1),
+    factCardImage(factId, baseUrl),
+  ]);
+  if (!fact) return notFound();
 
   const recipient = factCardRecipient(req);
   const text = recipient
     ? renderPersonalized(fact.text ?? fact.canonicalText ?? "", recipient.name, recipient.pronouns)
     : (fact.canonicalText ?? fact.text ?? "");
   const factLine = firstLine(text, 110);
+  const path = recipient ? `/facts/${factId}?${recipientQuery(recipient.name, recipient.pronouns)}` : `/facts/${factId}`;
 
-  const exampleId = (await availableGags(factId))[0]?.examples.male ?? null;
-  let image = { url: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`, width: 1200, height: 630 };
-  if (exampleId != null) {
-    const [attempt] = await db
-      .select({ aspect: sql<string | null>`${imagePromptAttemptsTable.requestSettings}->>'aspectRatio'` })
-      .from(imagePromptAttemptsTable)
-      .where(eq(imagePromptAttemptsTable.id, exampleId))
-      .limit(1);
-    const dims = aspectRatioToDims(attempt?.aspect);
-    image = { url: `${baseUrl}${exampleImagePath(exampleId)}`, ...dims };
-  }
-
-  const query = recipient
-    ? `?${new URLSearchParams({ displayName: recipient.name, ...(recipient.pronouns ? { pronouns: recipient.pronouns } : {}) })}`
-    : "";
-  const path = `/facts/${factId}${query}`;
   if (recipient) setNoStore(res);
   else setPublicCache(res, CACHE.OG_SHELL);
   res.status(200).send(renderOgShell({

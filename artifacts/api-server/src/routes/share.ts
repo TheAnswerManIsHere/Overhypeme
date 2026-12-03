@@ -8,6 +8,7 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
+import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { memeForRequest } from "../lib/memeVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
 
@@ -26,7 +27,6 @@ const RECENT_FINGERPRINT_WINDOW_MS = 10 * 60 * 1000;
 // a /share/ path no page has, so every real invite was refused.
 const SHARE_PATH = /^\/(?:facts\/[1-9][0-9]{0,9})?$/;
 const ITEM_PATH = /^\/(m|o)\/([A-Za-z0-9]{1,16})$/;
-const SHARE_PRONOUNS_MAX = 120;
 
 type Bucket = { count: number; resetAt: number };
 const routeRateLimiter = new Map<string, Bucket>();
@@ -79,8 +79,7 @@ export function shareTargetOf(value: string): ShareTarget | null {
   const item = ITEM_PATH.exec(path);
   if (item) return { kind: item[1] === "m" ? "meme" : "overhype", path, slug: item[2]! };
   if (!SHARE_PATH.test(path)) return null;
-  const pronouns = parsed.searchParams.get("pronouns")?.trim();
-  return { kind: "page", path, pronouns: pronouns && pronouns.length <= SHARE_PRONOUNS_MAX ? pronouns : null };
+  return { kind: "page", path, pronouns: recipientPronouns(parsed.searchParams.get("pronouns")) };
 }
 
 /**
@@ -97,10 +96,7 @@ export function canonicalShareUrl(target: ShareTarget, recipientName: string | n
 }
 
 function pageUrl(target: Extract<ShareTarget, { kind: "page" }>, recipientName: string): string {
-  const { path, pronouns } = target;
-  const params = new URLSearchParams({ displayName: recipientName });
-  if (pronouns) params.set("pronouns", pronouns);
-  return `${getSiteBaseUrl()}${path}?${params.toString()}`;
+  return `${getSiteBaseUrl()}${target.path}?${recipientQuery(recipientName, target.pronouns)}`;
 }
 
 /**
