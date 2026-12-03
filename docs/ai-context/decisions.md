@@ -13,6 +13,21 @@
 
 ---
 
+### 2026-12-03 · Launch Phase 10: the check against Stripe is automatic, repairs what it can and escalates the rest; removals above five members per run wait for David (Issue #1494, Q3: 1, Q4: 1, Q5: 1)
+- **Decision:** David approved `docs/plans/PLAN_PHASE10_MEMBERSHIP_MONEY.md` on 2026-12-03.
+  - **The reconciliation is automatic, overriding the 2026-07-30 deferral and the launch plan's "operator-run, weekly" line.** David: *"It is unreasonable to expect an admin to check the Billing page and click a Check now button on any regular basis. Requiring a human in the loop for this is unacceptable. This must be an automated check with escalation if something can't be fixed automatically."* A daily leased job compares Stripe with our records in both directions, repairs every repairable finding through the webhook's own verified paths, replays missed events it can, and escalates the rest: a push per newly found item, and the payments component of the combined health check, which pages on going unhealthy and on recovery.
+  - **Q5: 1.** If one run would remove access or credits from more than five members, all those removals are held and David is alerted to confirm them; restorations and grants continue. Five is an admin setting and a judgement, not a measured boundary.
+  - **Q3: 1.** Outside the published deployment no live-mode Stripe client is constructed; the dev app refuses live mode.
+  - **Q4: 1.** The three "- Test" membership products in the live Stripe account were archived on 2026-12-03; Replit's sandbox-to-live sync toggle is to be turned off.
+  - **Payment issues on the admin dashboard** (David, on approving): items waiting on him in the dashboard's "Needs you" list and the last week's automatic repairs beside it; Phase 13 (Issue #1507) owns the dashboard, and whichever lands second wires them.
+  - Credits bought in one Stripe mode, with every ledger row naming their lot, are invisible in the other; free and admin-granted lots count in both, so a used one stays used.
+- **Why:** a control that depends on someone remembering to press a button is a weak one; Claude had kept the operator-run screen only because the launch plan named it. The brake exists because, with no person approving each change, a fault that makes many wrong removals look individually right is visible only as a pattern.
+- **Dissent:** none outstanding. Claude had recommended the operator-run screen before David's instruction; Astra reviewed the automatic design over four assessments and supported offering Q5: 1.
+- **Reference:** Issue #1494; the plan above; `docs/ai-context/membership-entitlements.md`, *Known, accepted gaps*, item 1.
+- **Revisit if:** a run is held by the brake for a legitimate backlog more than once, or the account grows too large for a daily full read.
+
+---
+
 ### 2026-12-03 · Launch Phase 9: comments, reports and takedown (Issue #1488)
 - **Decision:** David approved `docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md` (sha256 `e4c0f80a74b31c7a7686616b366f4794f8d1c760c713d1ba3d0f29a048db0b34`) on 2026-12-03 (*"q8 1. q10 1. q11 1. q12 1. q13 1. approved"*). His answers on Issue #1488:
   - **Q1: 2.** A member's first 3 comments are held for his approval; after that a comment posts unless the AI screen holds it.

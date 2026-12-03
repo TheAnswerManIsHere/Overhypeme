@@ -628,6 +628,12 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
 
 ### Phase 10 — Membership and money
 
+> **Pointer, 2026-12-03** (no new version of this plan): Phase 10 is
+> planned in `docs/plans/PLAN_PHASE10_MEMBERSHIP_MONEY.md` (Issue #1494).
+> David made the reconciliation **automatic**, with escalation for what it
+> cannot fix, replacing the operator-run weekly runbook below and in the
+> hardening line for Phase 10 (`decisions.md`, 2026-12-03).
+
 > **Pointer, 2026-11-25** (no new version of this plan): the credit pack and
 > membership credits are built in Phase 7 (David's Q3: 1 on
 > `docs/plans/PLAN_PHASE7_IMAGE_OFFERING.md`); the monthly-only line below is
