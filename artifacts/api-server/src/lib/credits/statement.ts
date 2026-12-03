@@ -8,10 +8,14 @@
  *   - the four deficit kinds are not lines (David, Q2: 1). Each repayment is written as a pair that nets to
  *     zero, so the running sum of the lines still ends at the ledger's sum;
  *   - "balance after" is the running sum of the lines as shown, in order, over the whole history (David, Q6: 1);
- *   - the newest `limit` lines are cut only after all of that; there is no ceiling on `limit` (scope C5).
+ *   - the newest `limit` lines are cut only after all of that; there is no ceiling on `limit` (scope C5);
+ *   - an Overhype's line carries its page's slug only when its owner could open that page (#1491, Q8: 1):
+ *     the member's own Overhype for that exact attempt, live and of a live fact, as `accessOf` in
+ *     ../overhypes.ts answers its owner. A link never changes a line's state, amount or order.
  */
 import { sql } from "drizzle-orm";
 import { db, type CreditLedgerKind } from "@workspace/db";
+import { userAiImagesTable } from "@workspace/db/schema";
 import {
   CREDIT_BOOKKEEPING_KINDS,
   CREDIT_PICTURE_KINDS,
@@ -22,6 +26,8 @@ import {
   type MemberPictureCreditState,
 } from "@workspace/api-zod";
 import type { Executor } from "../visualConceptOwner";
+import { liveContent } from "../contentVisibility";
+import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 
 // The words list in api-zod and the ledger's kinds are one list: a kind added
 // to either without the other does not compile.
@@ -37,7 +43,7 @@ interface RawLine {
   created_at: string;
   returned: boolean;
   delivered: boolean;
-  fact_id: number | null;
+  slug: string | null;
 }
 
 export async function memberCreditStatement(userId: string, limit: number, executor: Executor = db): Promise<MemberCreditStatement> {
@@ -73,12 +79,15 @@ export async function memberCreditStatement(userId: string, limit: number, execu
           'created_at', n.created_at, 'returned', n.returned,
           -- Delivered is the attempt's own record, as settlement.ts's isDelivered reads it: never the member's copy alone.
           'delivered', (a.generated_image_object_path IS NOT NULL OR EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = a.id)),
-          'fact_id', CASE WHEN f.is_active THEN f.id END
+          -- The page's own rule for its owner (accessOf in ../overhypes.ts): live, and its fact live. Change both together.
+          'slug', CASE WHEN ${liveContent(userAiImagesTable)} AND f.is_active THEN user_ai_images.permalink_slug END
         ) ORDER BY n.id DESC)
         FROM newest n
         LEFT JOIN image_prompt_attempts a
           ON n.kind = 'picture' AND a.id = NULLIF(substring(n.ref FROM '^picture:([0-9]+)$'), '')::bigint AND a.user_id = ${userId}
-        LEFT JOIN facts f ON f.id = a.fact_id
+        LEFT JOIN user_ai_images
+          ON user_ai_images.attempt_id = a.id AND user_ai_images.user_id = ${userId} AND user_ai_images.image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
+        LEFT JOIN facts f ON f.id = user_ai_images.fact_id
       ), '[]'::json) AS lines
   `);
   const row = result.rows[0] as { balance: number; lines: RawLine[] };
@@ -97,6 +106,6 @@ function toLine(r: RawLine): MemberCreditLine {
     credits: r.credits,
     balanceAfter: r.balance_after,
     createdAt: new Date(r.created_at).toISOString(),
-    picture: r.kind === "picture" ? { state: pictureState(r), factId: r.fact_id } : null,
+    picture: r.kind === "picture" ? { state: pictureState(r), slug: r.slug } : null,
   };
 }

@@ -1,5 +1,5 @@
 /**
- * @purpose The Profile page's Credits card (Issue #1461): the balance and each change in plain words with its signed amount and balance after it, the below-zero note, the empty, loading and failed states, Show more replacing what is shown with one fresh reading, a failed Show more keeping the loaded lines, and a re-read while on screen bringing a late membership grant.
+ * @purpose The Profile page's Credits card (Issue #1461; Overhype wording and link, #1491): the balance and each change in plain words with its signed amount and balance after it, the below-zero note, the empty, loading and failed states, Show more replacing what is shown with one fresh reading, a failed Show more keeping the loaded lines, and a re-read while on screen bringing a late membership grant.
  * @subsystem membership
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,11 +38,11 @@ function stub(answer: (limit: number, call: number) => Answer) {
 const texts = () => screen.getAllByTestId("profile-credits-line").map((li) => li.textContent);
 
 describe("CreditsCard", () => {
-  it("shows the balance and every change in words, with its amount and the balance after it", async () => {
+  it("shows the balance and every change in words, with its amount and the balance after it; an Overhype's line opens its own page (#1491)", async () => {
     stub(() => ({
       balance: 5, hasOlder: false, lines: [
-        line(5, "picture", 0, 5, { state: "returned", factId: null }),
-        line(4, "picture", -1, 5, { state: "delivered", factId: 42 }),
+        line(5, "picture", 0, 5, { state: "returned", slug: null }),
+        line(4, "picture", -1, 5, { state: "delivered", slug: "abc123" }),
         line(3, "admin_debit", -1, 6),
         line(2, "pack_grant", 6, 7),
         line(1, "free_grant", 1, 1),
@@ -51,9 +51,10 @@ describe("CreditsCard", () => {
     renderCard();
     expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("5 credits");
     const t = texts();
-    expect(t[0]).toContain("Picture didn't render — credit returned");
+    expect(t[0]).toContain("Overhype didn't render — credit returned");
     expect(t[0]).toContain("±0");
-    expect(t[1]).toContain("Picture");
+    expect(t[1]).toContain("Overhype");
+    expect(t[1]).not.toContain("Picture");
     expect(t[1]).toContain("−1");
     expect(t[2]).toContain("Removed by Overhype support");
     expect(t[3]).toContain("Credit pack");
@@ -61,7 +62,7 @@ describe("CreditsCard", () => {
     expect(t[3]).toContain("balance 7");
     expect(t[4]).toContain("Free credit for verifying your account");
     const link = within(screen.getAllByTestId("profile-credits-line")[1]!).getByRole("link");
-    expect(link.getAttribute("href")).toBe("/facts/42");
+    expect(link.getAttribute("href")).toBe("/o/abc123");
     expect(within(screen.getAllByTestId("profile-credits-line")[0]!).queryByRole("link")).toBeNull();
     expect(screen.queryByTestId("profile-credits-below-zero")).toBeNull();
     expect(screen.queryByText("Show more")).toBeNull();
@@ -70,7 +71,7 @@ describe("CreditsCard", () => {
   it("explains a balance below zero", async () => {
     stub(() => ({ balance: -2, hasOlder: false, lines: [line(2, "reversal", -5, -2), line(1, "pack_grant", 3, 3)] }));
     renderCard();
-    expect((await screen.findByTestId("profile-credits-below-zero")).textContent).toMatch(/refund or payment dispute/);
+    expect((await screen.findByTestId("profile-credits-below-zero")).textContent).toMatch(/refund or payment dispute.*a new Overhype waits/);
     expect(texts()[0]).toContain("Taken back after a refund or payment dispute");
   });
 
