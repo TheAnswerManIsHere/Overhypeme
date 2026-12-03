@@ -601,6 +601,13 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.quarantinedMemesTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecReportsTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecSafetyAuditLogTable, "child-safety", "the child-safety boundary"),
+  // Launch Phase 9, increment 2 (0200): reports name people and hold legal
+  // reporters' contact details; handling copies point at restricted copies
+  // of reported material, some of it child-safety evidence.
+  exclude(s.contentReportsTable, "child-safety", "reports, legal reporters' contact details and minor reports, written from 0200 on"),
+  exclude(s.contentRestrictionsTable, "child-safety", "what reports keep hidden, written from 0200 on; meaningless without the reports"),
+  exclude(s.preservationClaimsTable, "child-safety", "preservation claims on reported material, written from 0200 on"),
+  exclude(s.handlingCopiesTable, "child-safety", "copies of reported material for handling, written from 0200 on"),
   exclude(s.stripeProcessedEventsTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeWebhookAuditTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeCheckoutRequestLedgerTable, "payment-obligation", "Stripe checkout session ids"),

@@ -21,6 +21,7 @@ import {
   ToggleLeft,
   ShieldAlert,
   Siren,
+  Flag,
   Undo2,
   Mail,
   Menu,
@@ -43,6 +44,7 @@ const NAV_ITEMS = [
   { href: "/admin/facts", label: "Facts", icon: FileText, badge: false as const },
   { href: "/admin/users", label: "Users", icon: Users, badge: false as const },
   { href: "/admin/moderation", label: "Moderation", icon: ShieldAlert, badge: "moderation" as const },
+  { href: "/admin/reports", label: "Reports", icon: Flag, badge: "reports" as const },
   { href: "/admin/safety", label: "Safety", icon: Siren, badge: false as const },
   { href: "/admin/eval", label: "Eval", icon: FlaskConical, badge: false as const },
   { href: "/admin/billing", label: "Billing", icon: CreditCard, badge: false as const },
@@ -85,6 +87,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   const signOut = useSignOut();
   const [pendingReviews, setPendingReviews] = useState(0);
   const [pendingComments, setPendingComments] = useState(0);
+  const [openReports, setOpenReports] = useState(0);
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(COLLAPSED_KEY) === "true"; } catch { return false; }
   });
@@ -113,6 +116,10 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
     fetch("/api/admin/comments/pending/count", { credentials: "include" })
       .then((cr) => cr.json())
       .then((d: { total?: number }) => setPendingComments(d.total ?? 0))
+      .catch(() => {});
+    fetch("/api/admin/reports/count", { credentials: "include" })
+      .then((cr) => cr.json())
+      .then((d: { count?: number }) => setOpenReports(d.count ?? 0))
       .catch(() => {});
   }, [isLoading, isAdmin]);
 
@@ -191,14 +198,16 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
     );
   }
 
-  const totalBadge = pendingReviews + pendingComments;
+  const moderationBadge = pendingReviews + pendingComments;
+  // The menu button's dot counts everything waiting on David.
+  const totalBadge = moderationBadge + openReports;
 
   function renderNav(forMobile: boolean) {
     return (
       <nav className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
         {NAV_ITEMS.map(({ href, label, icon: Icon, exact, badge }) => {
           const active = isAdminNavItemActive(location, href, exact);
-          const badgeCount = badge === "moderation" ? totalBadge : 0;
+          const badgeCount = badge === "moderation" ? moderationBadge : badge === "reports" ? openReports : 0;
           const compact = !forMobile && collapsed;
           return (
             <Link key={href} href={href}>

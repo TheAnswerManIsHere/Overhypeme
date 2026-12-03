@@ -1,4 +1,5 @@
 import { isInFlight, type MemberPictureState } from "@/components/ai-picture/pictureApi";
+import { HiddenForReviewCard } from "@/components/library/HiddenForReviewCard";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
@@ -49,6 +50,8 @@ interface UploadItem {
   createdAt: string;
   /** Your current profile photo, which can't be deleted (#875, R5). */
   isProfile?: boolean;
+  /** Hidden while a report is reviewed (Q8: 1). */
+  restricted?: boolean;
 }
 
 
@@ -61,6 +64,8 @@ interface AiImageItem {
   createdAt: string;
   /** An Overhype's own page slug; null for other image types. */
   permalinkSlug?: string | null;
+  /** Hidden while a report is reviewed (Q8: 1). */
+  restricted?: boolean;
 }
 
 type DeletedItem =
@@ -122,6 +127,8 @@ interface MyMemeItem {
   uploadFileSizeBytes: number | null;
   heartCount: number;
   viewerHasHearted: boolean;
+  /** Hidden while a report is reviewed (Q8: 1). */
+  restricted?: boolean;
 }
 
 export default function Library() {
@@ -382,6 +389,12 @@ export default function Library() {
             }>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {(memberPictures.items ?? []).map((img) => {
+                  if (img.restricted) {
+                    return (
+                      <HiddenForReviewCard key={img.id} aspectRatio="aspect-[3/4]" onDelete={() => deleteAiImage(img.id)}
+                        deleteConfirmMessage={`Delete this Overhype? It moves to Recently deleted, where you can restore it for ${windowDays} days. Its credit is not returned.`} />
+                    );
+                  }
                   const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
                   return (
                     <ImageCard
@@ -421,6 +434,13 @@ export default function Library() {
                 <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {uploads.items.map((upload) => {
+                    if (upload.restricted) {
+                      return (
+                        <HiddenForReviewCard key={upload.objectPath}
+                          onDelete={upload.isProfile ? undefined : () => deleteUpload(upload.objectPath)}
+                          deleteConfirmMessage={`Delete this photo? It moves to Recently deleted, where you can restore it for ${windowDays} days.`} />
+                      );
+                    }
                     const imgUrl = `${BASE_URL}api/storage${upload.objectPath}`;
                     const permalink = `${window.location.origin}${BASE_URL}api/storage${upload.objectPath}`;
                     return (
@@ -478,6 +498,12 @@ export default function Library() {
                     <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                       {aiImages.items!.map((img) => {
+                        if (img.restricted) {
+                          return (
+                            <HiddenForReviewCard key={img.id} onDelete={() => deleteAiImage(img.id)}
+                              deleteConfirmMessage={`Delete this image? It moves to Recently deleted, where you can restore it for ${windowDays} days.`} />
+                          );
+                        }
                         const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
                         return (
                           <ImageCard
@@ -520,6 +546,12 @@ export default function Library() {
                 <>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   {myMemes.items.map(meme => {
+                    if (meme.restricted) {
+                      return (
+                        <HiddenForReviewCard key={meme.id} aspectRatio="aspect-video" onDelete={() => deleteMeme(meme.permalinkSlug)}
+                          deleteConfirmMessage={`Delete this meme? It moves to Recently deleted, where you can restore it for ${windowDays} days.`} />
+                      );
+                    }
                     const memePermalink = `${window.location.origin}/m/${meme.permalinkSlug}`;
                     return (
                       <div key={meme.id} className="space-y-1.5">
