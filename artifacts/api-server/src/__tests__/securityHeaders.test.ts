@@ -78,7 +78,7 @@ describe("securityHeaders — baseline (all responses)", () => {
 });
 
 describe("securityHeaders — production env", () => {
-  it("JSON: strict default-src 'none' + frame-ancestors, DENY frame, HSTS", async () => {
+  it("JSON: strict default-src 'none' + frame-ancestors, DENY frame, and no HSTS of its own", async () => {
     const res = await request(makeApp("prod")).get("/api/foo");
     const csp = res.headers["content-security-policy"];
     assert.equal(
@@ -86,13 +86,13 @@ describe("securityHeaders — production env", () => {
       "default-src 'none'; base-uri 'none'; form-action 'none'; style-src-attr 'unsafe-inline'; frame-ancestors 'none'; report-uri /api/csp-report/api",
     );
     assert.equal(res.headers["x-frame-options"], "DENY");
-    assert.match(res.headers["strict-transport-security"] ?? "", /max-age=\d+/);
-    assert.doesNotMatch(res.headers["strict-transport-security"] ?? "", /includeSubDomains|preload/);
+    // Replit's front end sends the site's one HSTS header (Phase 15, 3e; Q21 → 1).
+    assert.equal(res.headers["strict-transport-security"], undefined, "the app adds no second HSTS header");
   });
 
-  it("REPLIT_DEPLOYMENT=1 alone is treated as production (HSTS on)", async () => {
+  it("REPLIT_DEPLOYMENT=1 alone is treated as production (frame refused, still no HSTS of its own)", async () => {
     const res = await request(makeApp("prod-via-deployment")).get("/api/foo");
-    assert.ok(res.headers["strict-transport-security"], "HSTS expected when REPLIT_DEPLOYMENT=1");
+    assert.equal(res.headers["strict-transport-security"], undefined, "the app adds no HSTS header in the deployment");
     assert.equal(res.headers["x-frame-options"], "DENY");
   });
 

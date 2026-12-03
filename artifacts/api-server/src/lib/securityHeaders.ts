@@ -22,9 +22,12 @@
  *    (SPA *and* API) runs inside the Replit "webview" iframe, so we OMIT the
  *    frame headers when `REPLIT_DEV_DOMAIN` is set — a blanket DENY would break
  *    the preview.
- *  - **HSTS is production-only** (dev/preview may be plain HTTP), with a
- *    conservative max-age and NO `includeSubDomains`/`preload` yet — those are a
- *    deliberate follow-up once every *.overhype.me subdomain is confirmed HTTPS.
+ *  - **The app sends no HSTS header.** Replit's front end already sends one on
+ *    every response (`max-age=63072000; includeSubDomains`), and it is the one
+ *    header the site carries (launch Phase 15, increment 3e; David, Q21 → 1).
+ *    The app used to add a weaker second copy on API responses.
+ *    `scripts/check-cloudflare.mjs` fails if the header disappears, weakens or
+ *    doubles.
  *  - **CORP is decided by actual visibility, not by path.** helmet's default
  *    `same-origin` is the safe baseline set here; the `cross-origin` relaxation
  *    is applied by `setPublicCors()` (lib/cacheHeaders.ts) — which routes call
@@ -39,7 +42,7 @@
  *    on a JSON/redirect surface. COEP stays off (helmet default) — requiring it
  *    would break cross-origin embeds.
  *
- * @purpose The security-header chain app.ts mounts first on every response: helmet baselines, a route-class-aware enforced CSP (JSON, OG shell, and the OAuth popup callback's nonce policy) that reports to lib/cspReport.ts, an env-aware frame policy and production-only HSTS; the public cross-origin relaxation lives in cacheHeaders instead.
+ * @purpose The security-header chain app.ts mounts first on every response: helmet baselines, a route-class-aware enforced CSP (JSON, OG shell, and the OAuth popup callback's nonce policy) that reports to lib/cspReport.ts, an env-aware frame policy and no HSTS of its own (Replit's front end sends the one header); the public cross-origin relaxation lives in cacheHeaders instead.
  * @subsystem security
  */
 import { randomBytes } from "node:crypto";
@@ -117,12 +120,9 @@ export function securityHeaders(): RequestHandler[] {
     crossOriginResourcePolicy: { policy: "same-origin" },
     // Never require COEP (helmet default is already off) — would break embeds.
     crossOriginEmbedderPolicy: false,
-    // Production-only HSTS; conservative — explicitly NO includeSubDomains/preload
-    // yet (helmet defaults includeSubDomains to true), until every *.overhype.me
-    // subdomain is confirmed HTTPS. See file header.
-    hsts: isProduction
-      ? { maxAge: 15_552_000, includeSubDomains: false, preload: false }
-      : false,
+    // No HSTS from the app: Replit's front end sends the site's one header.
+    // See file header.
+    hsts: false,
     // DENY in production; omitted in Replit preview (webview iframe).
     frameguard: isProduction ? { action: "deny" } : false,
     referrerPolicy: { policy: "no-referrer" },

@@ -84,11 +84,16 @@ overhypeme.replit.app /  strict-transport-security: max-age=63072000; includeSub
 ```
 
 The two-year header is **Replit's**, not Cloudflare's. The second header on
-the API path is the API's own (helmet's default), which increment 3e removes.
-The plan's settled decision reads "HSTS from Cloudflare alone", which assumed
-the edge's header was Cloudflare's. Increment 3e takes that to David with the
-measurement: keep Replit's as the one header, or have Cloudflare strip the
-origin's and send its own.
+the API path was the API's own (helmet's), removed by increment 3e.
+
+**Replit's header is the one HSTS header** (David, Q21 → 1, 2026-12-03). This
+overrides the plan's "HSTS from Cloudflare alone", which assumed the edge's
+header was Cloudflare's. Cloudflare's HSTS setting stays off. Replit owns the
+header, so `scripts/check-cloudflare.mjs` checks it from outside: exactly one on
+the web and API paths, at least a year, with `includeSubDomains`. The daily
+workflow `.github/workflows/cloudflare-check.yml` runs those outside checks.
+If Phase 20 chooses preload, Cloudflare takes the header over then, since
+preload needs a header we can edit.
 
 ## Security
 
@@ -224,7 +229,7 @@ Each setting the product depends on, proven from outside or on the origin
 | `CF-IPCountry` reaches the app | the edge's own view: `/cdn-cgi/trace` → `loc=US`; at the app, a signed-in `GET /api/auth/onboarding` reading `marketingDefault: true` from the US | edge proven; the app read is part of David's signed-in walk on the real origin (Issue #1306) |
 | The rate-limit rule refuses past its threshold, on every path spelling | `node scripts/check-cloudflare.mjs --burst`: GETs to `/api/render-download` every 250 ms until refused, then `/api/render-preview`, `/api/render-preview/`, `/api/render-download`, `/api/render-download/`, `/api/Render-Download` inside the block | each refused with Cloudflare's 429 (`retry-after: 10`; body `error code: 1015` to curl, Cloudflare's error-1015 page to Node); `check:cloudflare: Cloudflare matches docs/cloudflare-configuration.md.` |
 | A crawler is served the OG shell | `curl -A "Twitterbot/1.0" https://overhype.me/m/<slug>` | the shell (`<meta property="og:site_name" …>`); a Chrome user agent gets the app (`<title>Overhype.me</title>`, 200) |
-| HSTS counted on the apex | see *HSTS* | web path 1 (Replit's); API path 2 until 3e |
+| HSTS counted on the apex | see *HSTS* | web path 1 (Replit's); API path 2 until the publish carrying 3e, then 1 |
 | A Turnstile challenge completes on `overhype.me` | the support page in a real browser | David's browser; a headless browser here cannot reach `challenges.cloudflare.com` (Issue #1306) |
 | The geography rule refuses a blocked country | `https://overhype.me/?geo-probe=gb` fetched from a UK address (Firecrawl, `location: GB`) | final URL `https://overhype.me/unavailable`, 200, "Overhype.me isn't available where you are" |
 | No Cloudflare script in the page | a browser-like `GET /`, `/unavailable`, `/privacy` | no `cloudflareinsights` and no `email-decode` (after the changes) |

@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-03 · Replit's front end sends the site's one HSTS header; the app sends none (Issue #1306, Q21: 1)
+- **Decision:** the "always use HTTPS" header (HSTS) comes from Replit's front end alone, `max-age=63072000; includeSubDomains`. The API's own weaker copy is removed (Launch Phase 15, increment 3e), and Cloudflare's HSTS setting stays off.
+- **Why:** increment 1 measured that the two-year header was Replit's, not Cloudflare's, so the plan's settled decision "HSTS from Cloudflare alone" rested on a false premise. Visitors are protected the same either way. Replit's header needs nothing configured, while Cloudflare owning it would need a rule to strip Replit's copy and its own setting, kept in step.
+- **Rejected:** Cloudflare strips Replit's header and sends its own (Q21 option 2). It is ready for preload and survives a move off Replit, but protects no better today.
+- **The cost and its guard:** Replit can change its header without notice. `scripts/check-cloudflare.mjs` fails on a missing, weakened, narrowed or doubled header, and `.github/workflows/cloudflare-check.yml` runs it daily from outside.
+- **Next:** preload is Phase 20's question. Choosing it moves the header to Cloudflare, since preload needs a header we can edit.
+- **Supersedes:** the plan's settled decision "HSTS from Cloudflare alone" (`PLAN_PHASE15_SECURITY_HARDENING.md`), as David's override in words.
+
 ### 2026-12-03 · Launch Phase 9: comments, reports and takedown (Issue #1488)
 - **Decision:** David approved `docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md` (sha256 `e4c0f80a74b31c7a7686616b366f4794f8d1c760c713d1ba3d0f29a048db0b34`) on 2026-12-03 (*"q8 1. q10 1. q11 1. q12 1. q13 1. approved"*). His answers on Issue #1488:
   - **Q1: 2.** A member's first 3 comments are held for his approval; after that a comment posts unless the AI screen holds it.
