@@ -527,8 +527,12 @@ break the SPA's inline scripts. Deliberate, env/route-aware choices:
 - **Frame policy is env-aware** — `X-Frame-Options: DENY` + `frame-ancestors
   'none'` in production, **omitted when `REPLIT_DEV_DOMAIN` is set** because the
   app runs inside the Replit webview iframe in dev.
-- **HSTS is production-only**, conservative (no `includeSubDomains`/`preload`
-  until every `*.overhype.me` subdomain is confirmed HTTPS).
+- **HSTS comes from Replit's front end alone** (Phase 15, increment 3e;
+  David, Q21 → 1): `max-age=63072000; includeSubDomains` on every response.
+  Neither app server and not Cloudflare sends one. `scripts/check-cloudflare.mjs`
+  fails if the header disappears, drops below a year, loses `includeSubDomains`
+  or doubles, and a daily workflow (`cloudflare-check.yml`) runs that check from
+  outside. Preload, which needs a header we can edit, is Phase 20's question.
 - **CORP is classified by visibility, not path** — `setPublicCors()`
   (`cacheHeaders.ts`) sets `cross-origin` and is called *only* after a response
   is confirmed public; private responses call `setNoStore` and keep helmet's

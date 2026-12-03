@@ -51,11 +51,14 @@ export const EXPECTED_SETTINGS = {
 };
 
 /**
- * HSTS header counts on overhype.me. The web path carries only Replit's
- * two-year header (Cloudflare's HSTS setting is off). The API path also
- * carries the app's own until increment 3e removes it; 3e changes 2 to 1.
+ * HSTS on overhype.me: exactly one header on each path, Replit's two-year
+ * header with includeSubDomains (Cloudflare's HSTS setting is off, and the app
+ * sends none since increment 3e; David, Q21 → 1). Replit owns that header, so
+ * this check is how its disappearing, weakening or doubling is noticed.
  */
-export const EXPECTED_HSTS = { web: 1, api: 2 };
+export const EXPECTED_HSTS = { web: 1, api: 1 };
+/** The weakest HSTS the record accepts: one year. Replit sends two. */
+export const MIN_HSTS_MAX_AGE = 31_536_000;
 
 /**
  * Lower-cased, with and without the trailing slash: the API's router is
@@ -107,7 +110,7 @@ export function settingsFailures(settings) {
     if (got !== want) failures.push(`zone setting ${id} is ${JSON.stringify(got)}, the record says ${JSON.stringify(want)}`);
   }
   const hsts = byId.get("security_header")?.strict_transport_security;
-  if (hsts?.enabled) failures.push("Cloudflare's HSTS setting is on; the record has it off (Replit already sends one, so on means two until increment 3e settles which one stays)");
+  if (hsts?.enabled) failures.push("Cloudflare's HSTS setting is on; the record has it off (Replit's front end sends the site's one header, so on means two; Q21 → 1)");
   return failures;
 }
 
@@ -184,6 +187,18 @@ export function hstsCount(headerValue) {
   return headerValue ? (headerValue.match(/max-age=/gi) ?? []).length : 0;
 }
 
+/** What is wrong with one path's HSTS header(s): the count, then the strength of a single header. */
+export function hstsFailures(path, headerValue, expected) {
+  const count = hstsCount(headerValue);
+  if (count !== expected) return [`HSTS on the ${path} path: ${count} header(s), the record says ${expected}`];
+  if (count === 0) return [];
+  const maxAge = Number(/max-age=(\d+)/i.exec(headerValue)?.[1] ?? 0);
+  const failures = [];
+  if (maxAge < MIN_HSTS_MAX_AGE) failures.push(`HSTS on the ${path} path has max-age=${maxAge}, under the one year the record requires`);
+  if (!/includeSubDomains/i.test(headerValue)) failures.push(`HSTS on the ${path} path no longer covers subdomains (includeSubDomains is gone)`);
+  return failures;
+}
+
 // ── Live checks ──────────────────────────────────────────────────────────────
 
 async function head(url, init = {}) {
@@ -203,10 +218,8 @@ async function outsideFailures() {
 
   const web = await head("https://overhype.me/");
   const api = await head("https://overhype.me/api/healthz");
-  const counts = { web: hstsCount(web.headers.get("strict-transport-security")), api: hstsCount(api.headers.get("strict-transport-security")) };
-  for (const k of ["web", "api"]) {
-    if (counts[k] !== EXPECTED_HSTS[k]) failures.push(`HSTS on the ${k} path: ${counts[k]} header(s), the record says ${EXPECTED_HSTS[k]}`);
-  }
+  failures.push(...hstsFailures("web", web.headers.get("strict-transport-security"), EXPECTED_HSTS.web));
+  failures.push(...hstsFailures("api", api.headers.get("strict-transport-security"), EXPECTED_HSTS.api));
 
   const bot = await fetch("https://overhype.me/m/zz-check-cloudflare", { headers: { "user-agent": "Twitterbot/1.0" } });
   if (!(await bot.text()).includes('property="og:site_name"')) failures.push("a crawler on /m/:slug did not get the OG shell");
