@@ -1,267 +1,208 @@
-import { useEffect, useRef, useState } from "react";
+/**
+ * @purpose The admin dashboard: what needs the admin now, most urgent first, with the status strip, the moderation pipeline, spending today and the week's numbers.
+ * @subsystem admin-console
+ *
+ * Launch Phase 13, increment 1 (plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md;
+ * the mock-up David approved, Q4 "as drawn", Q5: 1). Every section says when it
+ * could not be read; a source that failed never reads as empty, and "Nothing
+ * needs you right now" shows only once every source answered.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "wouter";
 import { AdminLayout } from "@/components/admin/AdminLayout";
-import { CollapsibleSection } from "@/components/CollapsibleSection";
-import { FileText, Users, TrendingUp, Shield, Zap, Settings, Bug } from "lucide-react";
-import { Sentry, markNextEventAsDebugTest } from "@/lib/sentry";
-import { getFeedback } from "@sentry/react";
+import { Loader2, RefreshCw } from "lucide-react";
+import {
+  type DashboardData,
+  type NumbersData,
+  type Section,
+  ago,
+  money,
+  needsRows,
+  numberTiles,
+  pipelineColumns,
+  stripTiles,
+} from "./dashboardModel";
 
-interface BackendSentryStatus {
-  dsnConfigured: boolean;
-  environment: string;
-  release: string;
+const REFRESH_MS = 60_000;
+
+function useJson<T>(url: string): { data: T | null; error: string | null; loadedAt: Date | null; reload: () => void } {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const reload = useCallback(() => {
+    fetch(url, { credentials: "include" })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${r.status}`);
+        return r.json() as Promise<T>;
+      })
+      .then((d) => { setData(d); setError(null); setLoadedAt(new Date()); })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, [url]);
+  useEffect(() => {
+    reload();
+    const t = setInterval(() => { if (document.visibilityState === "visible") reload(); }, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [reload]);
+  return { data, error, loadedAt, reload };
 }
 
-interface Stats {
-  totalFacts: number;
-  totalUsers: number;
+function Card({ title, note, children, testId }: { title: string; note?: string; children: React.ReactNode; testId?: string }) {
+  return (
+    <section className="bg-card border border-border rounded-lg p-4 sm:p-5 mb-5" data-testid={testId}>
+      <h2 className="font-display uppercase tracking-wide text-lg mb-3 flex flex-wrap items-baseline gap-x-3">
+        {title}
+        {note && <span className="font-sans normal-case tracking-normal text-xs text-muted-foreground">{note}</span>}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+const Unavailable = ({ what }: { what: string }) => (
+  <span className="text-amber-500 text-sm">Couldn't load {what}.</span>
+);
+
+function StatusStrip({ data }: { data: DashboardData }) {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-5" data-testid="dashboard-strip">
+      {stripTiles(data.strip).map((t) => (
+        <div key={t.key} className="bg-card border border-border rounded-md px-3 py-2">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{t.label}</div>
+          <div className="font-semibold text-sm flex items-center gap-2">
+            <span aria-hidden className={`inline-block w-2 h-2 rounded-full ${t.tone === "good" ? "bg-green-400" : t.tone === "warn" ? "bg-amber-400" : t.tone === "bad" ? "bg-red-400" : "bg-muted-foreground"}`} />
+            {t.text}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const TAG = {
+  now: "bg-red-950 text-red-200",
+  today: "bg-amber-950 text-amber-200",
+  free: "bg-muted text-muted-foreground",
+} as const;
+const TAG_WORDS = { now: "Now", today: "Today", free: "When free" } as const;
+
+function NeedsYou({ data }: { data: DashboardData }) {
+  const { rows, unavailable, allAnswered } = needsRows(data.needsYou);
+  return (
+    <Card title="Needs you" note="most urgent first · a row disappears when it is done" testId="dashboard-needs-you">
+      {rows.length === 0 && allAnswered && <p className="text-sm text-muted-foreground" data-testid="needs-you-empty">Nothing needs you right now.</p>}
+      <ul>
+        {rows.map((r) => (
+          <li key={r.key} className="grid grid-cols-[76px_1fr] sm:grid-cols-[86px_1fr_160px_150px] gap-3 items-center py-3 border-t border-border first:border-t-0" data-testid={`needs-${r.key}`}>
+            <span className={`text-[10.5px] font-semibold uppercase tracking-wider text-center rounded px-1.5 py-1 ${TAG[r.urgency]}`}>{TAG_WORDS[r.urgency]}</span>
+            <div>
+              <div className="font-semibold text-sm">{r.title}</div>
+              {r.detail && <div className="text-xs text-muted-foreground">{r.detail}</div>}
+            </div>
+            <span className={`font-mono text-xs ${r.hot ? "text-red-400" : "text-muted-foreground"} col-start-2 sm:col-start-auto`}>{r.when}</span>
+            <Link href={r.href}>
+              <span className={`inline-block text-center text-xs rounded-md px-3 py-1.5 cursor-pointer col-start-2 sm:col-start-auto ${r.primary ? "bg-primary text-primary-foreground font-semibold" : "bg-muted border border-border"}`}>{r.action}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {unavailable.length > 0 && (
+        <p className="text-xs text-amber-500 mt-3" data-testid="needs-you-unavailable">
+          Couldn't check: {unavailable.join(", ")}. These may need you; open their screens to see.
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function Pipeline({ data }: { data: DashboardData }) {
+  if (data.pipeline.status !== "ok") return <Card title="Moderation pipeline"><Unavailable what="the pipeline" /></Card>;
+  return (
+    <Card title="Moderation pipeline" note="where every submitted fact is now · orange is your turn" testId="dashboard-pipeline">
+      <div className="grid grid-cols-2 sm:grid-cols-6 gap-y-3">
+        {pipelineColumns(data.pipeline.data, data.needsYou.stuck).map((c) => (
+          <Link key={c.key} href={c.href}>
+            <div className="px-3 sm:border-l border-border first:border-l-0 cursor-pointer hover:bg-muted/40 rounded-sm" data-testid={`pipeline-${c.key}`}>
+              <div className={`font-display text-3xl ${c.tone === "yours" ? "text-primary" : c.tone === "bad" ? "text-red-400" : ""}`}>{c.count}</div>
+              <div className="text-xs text-muted-foreground">{c.label}</div>
+              <div className="font-mono text-[11px] text-muted-foreground">{c.sub}</div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function Numbers() {
+  const { data, error } = useJson<NumbersData>("/api/admin/dashboard/numbers");
+  return (
+    <Card title="The numbers" note={data ? `last 7 days (UTC, ${data.windows.current.from} to ${data.windows.current.to}), with the 7 before` : "last 7 days, with the 7 before"} testId="dashboard-numbers">
+      {!data && !error && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+      {!data && error && <Unavailable what="the numbers" />}
+      {data && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {numberTiles(data).map((t) => (
+            <div key={t.key} data-testid={`number-${t.key}`}>
+              <div className="text-xs text-muted-foreground">{t.label}</div>
+              <div className="font-display text-2xl">{t.value}</div>
+              <div className="font-mono text-[11px] text-muted-foreground">{t.sub}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Spending({ section }: { section: Section<DashboardData["spending"] extends Section<infer T> ? T : never> }) {
+  return (
+    <Card title="Spending today" testId="dashboard-spending">
+      {section.status !== "ok" ? <Unavailable what="spending" /> : (
+        <dl className="text-sm">
+          {[
+            ["AI spend today", money(section.data.todayUsd)],
+            ["Unpaid spend against the tripwire", `${money(section.data.unpaidTodayUsd)} of ${money(section.data.tripwireTodayUsd)}`],
+            ["Month so far", `${money(section.data.monthUsd)}${section.data.monthIncomplete ? " (some bills not read yet)" : ""}`],
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between py-1.5 border-t border-border first:border-t-0">
+              <dt>{k}</dt><dd className="font-mono">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </Card>
+  );
 }
 
 export default function AdminDashboard() {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [backendSentryStatus, setBackendSentryStatus] = useState<"idle" | "loading" | "sent" | "error">("idle");
-  const [backendStatus, setBackendStatus] = useState<BackendSentryStatus | null>(null);
-  const [backendStatusError, setBackendStatusError] = useState<string | null>(null);
-  const [handledStatus, setHandledStatus] = useState<"idle" | "sent">("idle");
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [throwForBoundary, setThrowForBoundary] = useState(false);
-
-  if (throwForBoundary) {
-    markNextEventAsDebugTest();
-    throw new Error("Sentry frontend test triggered by admin");
-  }
-
-  async function triggerBackendSentry() {
-    setBackendSentryStatus("loading");
-    try {
-      const res = await fetch("/api/admin/_debug/sentry", { method: "POST", credentials: "include" });
-      if (res.status === 500 || res.ok) {
-        setBackendSentryStatus("sent");
-      } else {
-        setBackendSentryStatus("error");
-      }
-    } catch {
-      setBackendSentryStatus("error");
-    }
-  }
-
-  const handledTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (handledTimeoutRef.current) clearTimeout(handledTimeoutRef.current); }, []);
-
-  function sendHandledFrontendException() {
-    markNextEventAsDebugTest();
-    Sentry.captureException(new Error("Sentry frontend handled-exception smoke test"));
-    setHandledStatus("sent");
-    if (handledTimeoutRef.current) clearTimeout(handledTimeoutRef.current);
-    handledTimeoutRef.current = setTimeout(() => setHandledStatus("idle"), 4000);
-  }
-
-  function openFeedbackWidget() {
-    setFeedbackError(null);
-    const feedback = getFeedback();
-    if (!feedback) {
-      setFeedbackError("Feedback integration not loaded. Is VITE_SENTRY_DSN set?");
-      return;
-    }
-    const form = feedback.createForm();
-    form.then((f) => {
-      f.appendToDom();
-      f.open();
-    }).catch((err: unknown) => {
-      setFeedbackError(err instanceof Error ? err.message : String(err));
-    });
-  }
-
-  useEffect(() => {
-    fetch("/api/admin/sentry-status", { credentials: "include" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<BackendSentryStatus>;
-      })
-      .then((data) => { setBackendStatus(data); setBackendStatusError(null); })
-      .catch((err: unknown) => {
-        setBackendStatus(null);
-        setBackendStatusError(err instanceof Error ? err.message : String(err));
-      });
-  }, []);
-
-  useEffect(() => {
-    fetch("/api/admin/stats", { credentials: "include" })
-      .then((r) => r.json())
-      .then((data: Stats) => setStats(data))
-      .catch(() => {});
-  }, []);
-
-  const cards = [
-    {
-      label: "Total Facts",
-      value: stats?.totalFacts ?? "—",
-      icon: FileText,
-      color: "text-primary",
-    },
-    {
-      label: "Total Users",
-      value: stats?.totalUsers ?? "—",
-      icon: Users,
-      color: "text-blue-400",
-    },
-    {
-      label: "Admin Access",
-      value: "Active",
-      icon: Shield,
-      color: "text-green-400",
-    },
-    {
-      label: "Platform Status",
-      value: "Online",
-      icon: TrendingUp,
-      color: "text-orange-400",
-    },
-  ];
-
+  const { data, error, loadedAt, reload } = useJson<DashboardData>("/api/admin/dashboard");
   return (
     <AdminLayout title="Dashboard">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {cards.map(({ label, value, icon: Icon, color }) => (
-          <div
-            key={label}
-            className="bg-card border border-border rounded-lg p-5 flex items-center gap-4"
-          >
-            <div className={`p-3 rounded-lg bg-muted ${color}`}>
-              <Icon className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-muted-foreground text-xs uppercase tracking-wide font-medium">
-                {label}
-              </p>
-              <p className="text-2xl font-bold text-foreground">{value}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <CollapsibleSection
-          title="Quick Actions"
-          icon={<Zap className="w-4 h-4 text-primary" />}
-          description="Common admin tasks and shortcuts."
-          storageKey="admin_section_dashboard_quick_actions"
-        >
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            <li>
-              <a href="/admin/facts" className="text-primary hover:underline">
-                → Import facts in bulk
-              </a>
-            </li>
-            <li>
-              <a href="/admin/users" className="text-primary hover:underline">
-                → Manage users and admin roles
-              </a>
-            </li>
-            <li>
-              <a href="/admin/billing" className="text-primary hover:underline">
-                → Billing overview
-              </a>
-            </li>
-          </ul>
-        </CollapsibleSection>
-
-        <CollapsibleSection
-          title="Setup Notes"
-          icon={<Settings className="w-4 h-4 text-primary" />}
-          description="One-time configuration reminders for this deployment."
-          storageKey="admin_section_dashboard_setup"
-        >
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            <li>
-              Set <code className="text-primary bg-muted px-1 rounded">ADMIN_USER_IDS</code> env
-              var to your Replit user ID to grant instant admin access.
-            </li>
-            <li>
-              Set <code className="text-primary bg-muted px-1 rounded">TURNSTILE_SECRET_KEY</code> (and <code className="text-primary bg-muted px-1 rounded">VITE_TURNSTILE_SITE_KEY</code>) for
-              production bot protection.
-            </li>
-            <li>Stripe integration available in the Billing section once ready.</li>
-          </ul>
-        </CollapsibleSection>
-      </div>
-
-      <div className="border-t border-border pt-4">
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-3 flex items-center gap-1.5">
-          <Bug className="w-3.5 h-3.5" /> Diagnostics
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+        <p className="text-sm text-muted-foreground" data-testid="dashboard-updated">
+          {loadedAt ? `Updated ${ago(loadedAt.toISOString())}` : "Reading the current state…"}
+          {error && data && <span className="text-amber-500"> · refreshing failed, showing the last reading</span>}
         </p>
-        <CollapsibleSection
-          title="Sentry diagnostics"
-          icon={<Bug className="w-4 h-4 text-red-400" />}
-          description="Verify error reporting end-to-end. Issues land in the Issues tab; user feedback lands in the User Feedback tab."
-          storageKey="admin_section_dashboard_sentry"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 text-xs">
-            <div className="border border-border rounded p-2 bg-muted/30">
-              <div className="font-semibold text-foreground mb-1">Frontend</div>
-              <div className="flex justify-between"><span className="text-muted-foreground">DSN</span><span className={import.meta.env.VITE_SENTRY_DSN ? "text-green-400" : "text-red-400"}>{import.meta.env.VITE_SENTRY_DSN ? "configured" : "missing"}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">environment</span><span className="font-mono">{import.meta.env.PROD ? "production" : "development"}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">release</span><span className="font-mono truncate ml-2" title={String(import.meta.env.VITE_SENTRY_RELEASE ?? "dev")}>{String(import.meta.env.VITE_SENTRY_RELEASE ?? "dev")}</span></div>
-            </div>
-            <div className="border border-border rounded p-2 bg-muted/30">
-              <div className="font-semibold text-foreground mb-1">Backend</div>
-              {backendStatus === null ? (
-                backendStatusError ? (
-                  <div className="text-red-400">Failed to load: {backendStatusError}</div>
-                ) : (
-                  <div className="text-muted-foreground">Loading…</div>
-                )
-              ) : (
-                <>
-                  <div className="flex justify-between"><span className="text-muted-foreground">DSN</span><span className={backendStatus.dsnConfigured ? "text-green-400" : "text-red-400"}>{backendStatus.dsnConfigured ? "configured" : "missing"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">environment</span><span className="font-mono">{backendStatus.environment}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">release</span><span className="font-mono truncate ml-2" title={backendStatus.release}>{backendStatus.release}</span></div>
-                </>
-              )}
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground mb-3">
-            Each button below produces a different kind of Sentry event. After clicking, refresh
-            the corresponding Sentry project page (filter by <code className="bg-muted px-1 rounded">debug:sentry-test</code>)
-            to confirm it arrived. The feedback widget reports go to the <strong>User Feedback</strong> tab,
-            not the Issues tab.
-          </p>
-          <div className="flex flex-col gap-2">
-            <button
-              onClick={() => setThrowForBoundary(true)}
-              className="w-full text-left px-3 py-2 rounded bg-muted border border-border text-sm hover:bg-red-950 hover:border-red-700 transition-colors"
-            >
-              1. Throw frontend exception (caught by ErrorBoundary, shows fallback UI)
-            </button>
-            <button
-              onClick={sendHandledFrontendException}
-              className="w-full text-left px-3 py-2 rounded bg-muted border border-border text-sm hover:bg-red-950 hover:border-red-700 transition-colors"
-            >
-              {handledStatus === "sent"
-                ? "2. Handled exception sent — check Sentry (frontend project)"
-                : "2. Send handled frontend exception (Sentry.captureException)"}
-            </button>
-            <button
-              onClick={() => triggerBackendSentry()}
-              disabled={backendSentryStatus === "loading"}
-              className="w-full text-left px-3 py-2 rounded bg-muted border border-border text-sm hover:bg-red-950 hover:border-red-700 disabled:opacity-50 transition-colors"
-            >
-              {backendSentryStatus === "loading" && "3. Sending…"}
-              {backendSentryStatus === "sent" && "3. Backend error sent — check Sentry (backend project)"}
-              {backendSentryStatus === "error" && "3. Request failed — check credentials"}
-              {backendSentryStatus === "idle" && "3. Trigger backend exception (POST /api/admin/_debug/sentry)"}
-            </button>
-            <button
-              onClick={openFeedbackWidget}
-              className="w-full text-left px-3 py-2 rounded bg-muted border border-border text-sm hover:bg-blue-950 hover:border-blue-700 transition-colors"
-            >
-              4. Open feedback widget (sends to Sentry → User Feedback tab)
-            </button>
-            {feedbackError && (
-              <p className="text-xs text-red-400">{feedbackError}</p>
-            )}
-          </div>
-        </CollapsibleSection>
+        <button onClick={reload} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
+          <RefreshCw className="w-3 h-3" /> Refresh
+        </button>
       </div>
+      {!data && error && (
+        <div className="rounded-md border border-destructive p-3 text-sm mb-5" data-testid="dashboard-load-error">
+          Could not read the dashboard ({error}). This is not a reading that nothing needs you.
+        </div>
+      )}
+      {!data && !error && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
+      {data && (
+        <>
+          <StatusStrip data={data} />
+          <NeedsYou data={data} />
+          <Pipeline data={data} />
+          <Numbers />
+          <Spending section={data.spending} />
+        </>
+      )}
     </AdminLayout>
   );
 }
+

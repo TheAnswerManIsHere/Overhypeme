@@ -1,0 +1,245 @@
+/**
+ * @purpose The admin dashboard's view model: the server's sections turned into the strip's tiles, the "Needs you" rows in David's order, the pipeline's columns and the eight numbers — pure, so every wording and order is tested without rendering.
+ * @subsystem admin-console
+ *
+ * Launch Phase 13, increment 1 (plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md).
+ * The order of "Needs you" is David's (Q4, "as drawn"): child-safety cases,
+ * urgent reports, payment disputes, payment problems, facts needing a first
+ * pass, renders to approve, facts stuck, other reports and held comments,
+ * failed emails. Reports and payment problems have no source on this build;
+ * their rows are absent until their sources exist, never shown as empty.
+ */
+
+export type Section<T> = { status: "ok"; data: T } | { status: "unavailable" };
+export interface CountRow { count: number; oldest: string | null }
+type Capped = CountRow & { capped: boolean };
+
+export interface DashboardData {
+  checkedAt: string;
+  strip: {
+    site: Section<{ healthy: boolean; ongoingIncidents: number | null }>;
+    readOnly: Section<{ enforcing: "on" | "off"; status: "ok" | "stale" | "unavailable" }>;
+    ai: Section<{ enforcing: "paused" | "running" | "unconfirmed"; paused: boolean }>;
+    background: Section<{ stuckQueues: number; heldJobs: number; failedEmails: number; judged: boolean }>;
+    stripe: Section<{ mode: "live" | "test"; paymentsHealthy: boolean | null }>;
+  };
+  needsYou: {
+    safety: Section<CountRow>;
+    disputes: Section<{ source: "stripe" | "records"; count: number; nextDueBy: string | null }>;
+    triage: Section<CountRow>;
+    rendersAwaiting: Section<Capped>;
+    readyToPublish: Section<Capped>;
+    stuck: Section<Capped>;
+    heldComments: Section<CountRow>;
+    failedEmails: Section<{ count: number; since: string | null }>;
+  };
+  pipeline: Section<{ stages: Record<"triage" | "reading" | "gags" | "test_renders", CountRow>; liveThisWeek: number }>;
+  spending: Section<{ todayUsd: number; unpaidTodayUsd: number; tripwireTodayUsd: number; monthUsd: number; monthIncomplete: boolean }>;
+}
+
+interface Pair { current: number; previous: number }
+interface MoneyWindow { revenue: Array<{ currency: string; netMinor: number }>; aiUsd: number; incomplete: boolean; testMode: boolean }
+export interface NumbersData {
+  windows: { current: { from: string; to: string }; previous: { from: string; to: string }; timeZone: "UTC" };
+  newMembers: Section<Pair>;
+  factsSubmitted: Section<Pair>;
+  memesMade: Section<Pair>;
+  shares: Section<Pair>;
+  linkOpens: Section<{ current: number | null; previous: number | null }>;
+  overhypes: Section<Pair>;
+  payingMembers: Section<{ now: number; mode: "live" | "test"; joined: number; cancelled: number }>;
+  money: Section<{ current: MoneyWindow; previous: MoneyWindow }>;
+}
+
+// ─── Words ──────────────────────────────────────────────────────────────────
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "42m ago", "14h ago", "3d ago"; "just now" under a minute. */
+export function ago(iso: string, now = new Date()): string {
+  const ms = now.getTime() - new Date(iso).getTime();
+  const m = Math.floor(ms / 60_000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+/** "due in 6 days", "due in 19h", "overdue". */
+export function until(iso: string, now = new Date()): string {
+  const ms = new Date(iso).getTime() - now.getTime();
+  if (ms <= 0) return "overdue";
+  const h = Math.floor(ms / 3_600_000);
+  if (h < 48) return `due in ${Math.max(h, 1)}h`;
+  return `due in ${Math.floor(h / 24)} days`;
+}
+
+export function money(usd: number): string {
+  return `$${usd.toFixed(2)}`;
+}
+
+// ─── The strip ──────────────────────────────────────────────────────────────
+
+export interface StripTile { key: string; label: string; text: string; tone: "good" | "warn" | "bad" | "unknown" }
+
+export function stripTiles(s: DashboardData["strip"]): StripTile[] {
+  const tile = <T,>(key: string, label: string, sec: Section<T>, f: (d: T) => Pick<StripTile, "text" | "tone">): StripTile =>
+    sec.status === "ok" ? { key, label, ...f(sec.data) } : { key, label, text: "Couldn't check", tone: "unknown" };
+  return [
+    tile("site", "Site", s.site, (d) =>
+      d.healthy ? { text: "Healthy", tone: "good" }
+      : { text: d.ongoingIncidents ? plural(d.ongoingIncidents, "incident open", "incidents open") : "Something is unhealthy", tone: "bad" }),
+    tile("readOnly", "Read-only mode", s.readOnly, (d) =>
+      d.status === "unavailable" ? { text: "Not confirmed", tone: "warn" }
+      : d.enforcing === "on" ? { text: "On", tone: "warn" } : { text: d.status === "stale" ? "Off (not refreshed)" : "Off", tone: d.status === "stale" ? "warn" : "good" }),
+    tile("ai", "Paid AI work", s.ai, (d) =>
+      d.enforcing === "unconfirmed" ? { text: "Not confirmed", tone: "warn" }
+      : d.enforcing === "paused" ? { text: "Paused", tone: "bad" } : { text: "Running", tone: "good" }),
+    tile("background", "Background work", s.background, (d) => {
+      const parts: string[] = [];
+      if (d.stuckQueues + d.heldJobs > 0) parts.push(plural(d.stuckQueues + d.heldJobs, "job stuck", "jobs stuck"));
+      if (d.failedEmails > 0) parts.push(plural(d.failedEmails, "email failed", "emails failed"));
+      if (!d.judged) parts.push("jobs not checked");
+      return parts.length ? { text: parts.join(" · "), tone: d.stuckQueues + d.heldJobs > 0 ? "bad" : "warn" } : { text: "Running", tone: "good" };
+    }),
+    tile("stripe", "Stripe", s.stripe, (d) => {
+      const mode = d.mode === "live" ? "Live" : "Test mode";
+      if (d.paymentsHealthy === null) return { text: `${mode} · webhooks not checked`, tone: "warn" };
+      return d.paymentsHealthy ? { text: `${mode} · webhooks OK`, tone: d.mode === "live" ? "good" : "warn" } : { text: `${mode} · webhooks behind`, tone: "bad" };
+    }),
+  ];
+}
+
+// ─── Needs you ──────────────────────────────────────────────────────────────
+
+export interface NeedsRow {
+  key: string;
+  urgency: "now" | "today" | "free";
+  title: string;
+  detail?: string;
+  when: string;
+  hot?: boolean;
+  href: string;
+  action: string;
+  primary?: boolean;
+}
+
+/** David's order (Q4). A key absent from the build has no row at all. */
+export const NEEDS_ORDER = ["safety", "reports-urgent", "disputes", "payment-problems", "triage", "renders", "publish", "stuck", "reports-other", "comments", "emails"] as const;
+
+const SOURCE_NAMES: Record<keyof DashboardData["needsYou"], string> = {
+  safety: "child-safety cases",
+  disputes: "payment disputes",
+  triage: "facts at triage",
+  rendersAwaiting: "renders to approve",
+  readyToPublish: "facts ready to publish",
+  stuck: "facts stuck in preparation",
+  heldComments: "held comments",
+  failedEmails: "failed emails",
+};
+
+export function needsRows(n: DashboardData["needsYou"], now = new Date()): { rows: NeedsRow[]; unavailable: string[]; allAnswered: boolean } {
+  const rows: NeedsRow[] = [];
+  const unavailable = (Object.keys(SOURCE_NAMES) as Array<keyof typeof SOURCE_NAMES>).filter((k) => n[k].status !== "ok").map((k) => SOURCE_NAMES[k]);
+  const atLeast = (c: { count: number; capped?: boolean }) => (c.capped ? `at least ${c.count}` : String(c.count));
+
+  if (n.safety.status === "ok" && n.safety.data.count > 0) {
+    const d = n.safety.data;
+    rows.push({ key: "safety", urgency: "now", title: `${plural(d.count, "child-safety case needs", "child-safety cases need")} filing`, detail: "Waiting on you on the Safety screen", when: d.oldest ? `waiting ${ago(d.oldest, now).replace(" ago", "")}` : "", hot: true, href: "/admin/safety", action: "Open Safety", primary: true });
+  }
+  if (n.disputes.status === "ok" && n.disputes.data.count > 0) {
+    const d = n.disputes.data;
+    rows.push({
+      key: "disputes", urgency: "today",
+      title: `${plural(d.count, "payment dispute needs", "payment disputes need")} a response`,
+      detail: d.source === "records" ? "Stripe not reachable — from our records, no deadlines" : "Memberships and credit packs; Stripe's deadline applies",
+      when: d.nextDueBy ? until(d.nextDueBy, now) : d.source === "records" ? "deadline not available" : "",
+      hot: !!d.nextDueBy && new Date(d.nextDueBy).getTime() - now.getTime() < 48 * 3_600_000,
+      href: "/admin/refunds-disputes", action: "Open disputes",
+    });
+  }
+  if (n.triage.status === "ok" && n.triage.data.count > 0) {
+    const d = n.triage.data;
+    rows.push({ key: "triage", urgency: "today", title: `${plural(d.count, "fact needs", "facts need")} a first pass`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=triage", action: "Start reviewing", primary: true });
+  }
+  if (n.rendersAwaiting.status === "ok" && n.rendersAwaiting.data.count > 0) {
+    const d = n.rendersAwaiting.data;
+    rows.push({ key: "renders", urgency: "today", title: `${atLeast(d)} ${d.count === 1 ? "fact has" : "facts have"} test renders ready to approve`, detail: "Approving a render does not make the fact live", when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=test_renders", action: "Review renders" });
+  }
+  if (n.readyToPublish.status === "ok" && n.readyToPublish.data.count > 0) {
+    const d = n.readyToPublish.data;
+    rows.push({ key: "publish", urgency: "today", title: `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} ready to publish`, detail: "Every gag has its approved example; publishing makes them live", when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=test_renders", action: "Publish" });
+  }
+  if (n.stuck.status === "ok" && n.stuck.data.count > 0) {
+    const d = n.stuck.data;
+    rows.push({ key: "stuck", urgency: "today", title: `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} stuck in preparation`, detail: "A reading, the gag ideas or a fill failed; retry or reject", when: d.oldest ? `since ${ago(d.oldest, now)}` : "", href: "/admin/moderation", action: "See what failed" });
+  }
+  if (n.heldComments.status === "ok" && n.heldComments.data.count > 0) {
+    const d = n.heldComments.data;
+    rows.push({ key: "comments", urgency: "free", title: `${plural(d.count, "comment held", "comments held")}`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation", action: "Open" });
+  }
+  if (n.failedEmails.status === "ok" && n.failedEmails.data.count > 0) {
+    const d = n.failedEmails.data;
+    rows.push({ key: "emails", urgency: "free", title: `${plural(d.count, "email failed", "emails failed")} to send`, when: d.since ? `since ${ago(d.since, now)}` : "", href: "/admin/email-queue", action: "Email queue" });
+  }
+  rows.sort((a, b) => NEEDS_ORDER.indexOf(a.key as (typeof NEEDS_ORDER)[number]) - NEEDS_ORDER.indexOf(b.key as (typeof NEEDS_ORDER)[number]));
+  return { rows, unavailable, allAnswered: unavailable.length === 0 };
+}
+
+// ─── Pipeline ───────────────────────────────────────────────────────────────
+
+export interface PipelineColumn { key: string; label: string; count: number | string; sub: string; tone: "yours" | "bad" | "plain"; href: string }
+
+export function pipelineColumns(p: { stages: Record<"triage" | "reading" | "gags" | "test_renders", CountRow>; liveThisWeek: number }, stuck: Section<Capped>, now = new Date()): PipelineColumn[] {
+  const oldest = (c: CountRow) => (c.oldest ? `oldest ${ago(c.oldest, now).replace(" ago", "")}` : "none waiting");
+  return [
+    { key: "triage", label: "Needs first pass", count: p.stages.triage.count, sub: oldest(p.stages.triage), tone: "yours", href: "/admin/moderation?stage=triage" },
+    { key: "reading", label: "Reading", count: p.stages.reading.count, sub: oldest(p.stages.reading), tone: "yours", href: "/admin/moderation?stage=reading" },
+    { key: "gags", label: "Gags", count: p.stages.gags.count, sub: oldest(p.stages.gags), tone: "yours", href: "/admin/moderation?stage=gags" },
+    { key: "test_renders", label: "Test renders", count: p.stages.test_renders.count, sub: oldest(p.stages.test_renders), tone: "yours", href: "/admin/moderation?stage=test_renders" },
+    { key: "stuck", label: "Stuck", count: stuck.status === "ok" ? stuck.data.count : "?", sub: stuck.status === "ok" ? "needs you" : "couldn't check", tone: "bad", href: "/admin/moderation" },
+    { key: "live", label: "Went live", count: p.liveThisWeek, sub: "this week", tone: "plain", href: "/admin/facts" },
+  ];
+}
+
+// ─── The eight numbers ──────────────────────────────────────────────────────
+
+export interface NumberTile { key: string; label: string; value: string; sub: string }
+
+function revenueWords(m: MoneyWindow): string {
+  if (m.revenue.length === 0) return "$0.00";
+  return m.revenue.map((r) => (r.currency.toLowerCase() === "usd" ? money(r.netMinor / 100) : `${(r.netMinor / 100).toFixed(2)} ${r.currency.toUpperCase()}`)).join(" + ");
+}
+
+export function numberTiles(d: NumbersData): NumberTile[] {
+  const pairTile = (key: string, label: string, s: Section<Pair>): NumberTile =>
+    s.status === "ok" ? { key, label, value: String(s.data.current), sub: `was ${s.data.previous}` } : { key, label, value: "—", sub: "couldn't load" };
+  const opens: NumberTile = d.linkOpens.status !== "ok"
+    ? { key: "linkOpens", label: "Friend links opened", value: "—", sub: "couldn't load" }
+    : d.linkOpens.data.current === null
+      ? { key: "linkOpens", label: "Friend links opened", value: "—", sub: "not yet collected" }
+      : { key: "linkOpens", label: "Friend links opened", value: String(d.linkOpens.data.current), sub: d.linkOpens.data.previous === null ? "opens, not people · week before not collected" : `opens, not people · was ${d.linkOpens.data.previous}` };
+  const paying: NumberTile = d.payingMembers.status !== "ok"
+    ? { key: "paying", label: "Paying members", value: "—", sub: "couldn't load" }
+    : { key: "paying", label: d.payingMembers.data.mode === "test" ? "Paying members (test mode)" : "Paying members", value: String(d.payingMembers.data.now), sub: `+${d.payingMembers.data.joined} · ${d.payingMembers.data.cancelled} cancelled` };
+  const moneyTile: NumberTile = d.money.status !== "ok"
+    ? { key: "money", label: "Money in − AI cost", value: "—", sub: "couldn't load" }
+    : (() => {
+        const c = d.money.data.current;
+        const usd = c.revenue.find((r) => r.currency.toLowerCase() === "usd");
+        const net = usd ? money(usd.netMinor / 100 - c.aiUsd) : "—";
+        const flags = [c.testMode ? "test mode" : null, c.incomplete ? "some AI bills not read yet" : null].filter(Boolean).join(" · ");
+        return { key: "money", label: "Money in − AI cost", value: `${revenueWords(c)} − ${money(c.aiUsd)}`, sub: `net ${net}${flags ? ` · ${flags}` : ""}` };
+      })();
+  return [
+    pairTile("newMembers", "New members", d.newMembers),
+    pairTile("factsSubmitted", "Facts submitted", d.factsSubmitted),
+    pairTile("memesMade", "Memes made", d.memesMade),
+    pairTile("shares", "Shared with a friend", d.shares),
+    opens,
+    pairTile("overhypes", "Overhypes made", d.overhypes),
+    paying,
+    moneyTile,
+  ];
+}

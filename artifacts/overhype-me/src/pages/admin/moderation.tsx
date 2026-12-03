@@ -107,7 +107,15 @@ interface ReviewsResponse {
   limit: number;
 }
 
-function useReviews(status: string, page: number, query: string) {
+/** The pending stages the queue can be narrowed to. */
+export type ModerationStageFilter = "triage" | "reading" | "gags" | "test_renders";
+const STAGE_FILTER_LABELS: Record<ModerationStageFilter, string> = { triage: "Triage", reading: "Reading", gags: "Gags", test_renders: "Test Renders" };
+export function stageFromSearch(search: string): ModerationStageFilter | null {
+  const s = new URLSearchParams(search).get("stage");
+  return s && s in STAGE_FILTER_LABELS ? (s as ModerationStageFilter) : null;
+}
+
+function useReviews(status: string, page: number, query: string, stage: ModerationStageFilter | null = null) {
   const [data, setData] = useState<ReviewsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -121,7 +129,8 @@ function useReviews(status: string, page: number, query: string) {
     setLoading(true);
     setError("");
     try {
-      const r = await fetch(`/api/admin/reviews?status=${status}&page=${page}&limit=20&q=${encodeURIComponent(query)}`, {
+      const stageParam = stage ? `&stage=${stage}` : "";
+      const r = await fetch(`/api/admin/reviews?status=${status}&page=${page}&limit=20&q=${encodeURIComponent(query)}${stageParam}`, {
         credentials: "include",
       });
       if (!r.ok) throw new Error("Failed to load reviews");
@@ -132,7 +141,7 @@ function useReviews(status: string, page: number, query: string) {
     } finally {
       if (requestId === latestRequest.current) setLoading(false);
     }
-  }, [status, page, query]);
+  }, [status, page, query, stage]);
 
   return { data, loading, error, load };
 }
@@ -1056,7 +1065,10 @@ function FactReviewsPanel() {
   const [search, setSearch] = useState("");
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
   const [actionMsg, setActionMsg] = useState("");
-  const { data, loading, error, load } = useReviews(statusFilter, page, search);
+  // A stage named in the address (the dashboard's pipeline links, launch
+  // Phase 13, increment 1) narrows the pending queue to that stage.
+  const [stageFilter, setStageFilter] = useState<ModerationStageFilter | null>(() => stageFromSearch(typeof window !== "undefined" ? window.location.search : ""));
+  const { data, loading, error, load } = useReviews(statusFilter, page, search, statusFilter === "pending" ? stageFilter : null);
 
   useEffect(() => {
     const trimmed = searchInput.trim();
@@ -1148,6 +1160,13 @@ function FactReviewsPanel() {
           Refresh
         </button>
       </div>
+
+      {stageFilter && statusFilter === "pending" && (
+        <div className="p-2 rounded-sm text-sm bg-muted flex items-center gap-2" data-testid="moderation-stage-filter">
+          Showing facts at {STAGE_FILTER_LABELS[stageFilter]} only.
+          <button className="underline text-xs" onClick={() => { setStageFilter(null); setPage(1); setInitialized(false); }}>Show every stage</button>
+        </div>
+      )}
 
       {preppingCount > 0 && (
         <div className="p-3 rounded-sm text-sm bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center gap-2">

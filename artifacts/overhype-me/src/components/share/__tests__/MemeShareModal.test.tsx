@@ -31,6 +31,8 @@ import { MemeShareModal } from "@/components/share/MemeShareModal";
 // ── Test fixtures ─────────────────────────────────────────────────────────
 const SLUG = "abc123";
 const FALLBACK = "https://example.test/m/abc123";
+/** The link a share hands out: the permalink with the share marker (launch Phase 13, increment 1). */
+const SHARED = `${FALLBACK}?s=1`;
 
 // ── navigator mocking helpers ─────────────────────────────────────────────
 function withWebShare(impl: (data: ShareData) => Promise<void>) {
@@ -190,7 +192,7 @@ describe("MemeShareModal — email goes through the invite route", () => {
     });
     await waitFor(() => expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "email" }]));
     const [, init] = fetchSpy.mock.calls.find(([u]) => u === "/api/share/invite")!;
-    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ recipientEmail: "pat@example.com", shareUrl: FALLBACK });
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ recipientEmail: "pat@example.com", shareUrl: SHARED });
   });
 
   it("records nothing when the invite is refused", async () => {
@@ -225,7 +227,7 @@ describe("MemeShareModal — Web Share button", () => {
     expect(shareSpy).toHaveBeenCalledWith({
       title: "Raena on overhype.me",
       text: "did a thing",
-      url: FALLBACK,
+      url: SHARED,
     });
     expect(trackSpy).toHaveBeenCalledWith("share", { platform: "web_share" });
     expect(onClose).toHaveBeenCalled();
@@ -325,7 +327,7 @@ describe("MemeShareModal — Copy Link button", () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId("share-modal-copy-link"));
     });
-    await waitFor(() => expect(writeSpy).toHaveBeenCalledWith(FALLBACK));
+    await waitFor(() => expect(writeSpy).toHaveBeenCalledWith(SHARED));
 
     expect(toastSpy).toHaveBeenCalled();
     const payload = toastSpy.mock.calls[0]?.[0] as { title?: string };
@@ -391,7 +393,7 @@ describe("MemeShareModal — calls the browser API inside the tap (#854)", () =>
     await renderOpen();
     const fetchesBefore = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/share-copy/")).length;
     fireEvent.click(screen.getByTestId("share-modal-web-share"));
-    expect(shareSpy).toHaveBeenCalledWith({ title: "Raena on overhype.me", text: "did a thing", url: FALLBACK });
+    expect(shareSpy).toHaveBeenCalledWith({ title: "Raena on overhype.me", text: "did a thing", url: SHARED });
     const fetchesAfter = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/share-copy/")).length;
     expect(fetchesAfter).toBe(fetchesBefore);
   });
@@ -402,7 +404,7 @@ describe("MemeShareModal — calls the browser API inside the tap (#854)", () =>
     neverResolvingCopy();
     await renderOpen();
     fireEvent.click(screen.getByTestId("share-modal-web-share"));
-    expect(shareSpy).toHaveBeenCalledWith({ title: "overhype.me", text: "Where legends are made up.", url: FALLBACK });
+    expect(shareSpy).toHaveBeenCalledWith({ title: "overhype.me", text: "Where legends are made up.", url: SHARED });
   });
 
   it("Twitter / X opens its window synchronously in the tap while the copy request is slow", async () => {
@@ -423,6 +425,6 @@ describe("MemeShareModal — calls the browser API inside the tap (#854)", () =>
     neverResolvingCopy();
     await renderOpen();
     fireEvent.click(screen.getByTestId("share-modal-copy-link"));
-    expect(writeSpy).toHaveBeenCalledWith(FALLBACK);
+    expect(writeSpy).toHaveBeenCalledWith(SHARED);
   });
 });

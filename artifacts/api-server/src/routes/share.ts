@@ -13,6 +13,7 @@ import { checkPersonalName } from "@workspace/api-zod";
 import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { memeForRequest } from "../lib/memeVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
+import { SHARE_MARKER, recordShareOpen } from "../lib/shareOpens";
 
 const router: IRouter = Router();
 
@@ -92,13 +93,15 @@ export function shareTargetOf(value: string): ShareTarget | null {
  * carries nothing, since it shows the same thing to everyone.
  */
 export function canonicalShareUrl(target: ShareTarget, recipientName: string | null): string | null {
-  if (target.kind !== "page") return `${getSiteBaseUrl()}${target.path}`;
+  // Every shared link carries the share marker, so its opening is counted
+  // (launch Phase 13, increment 1); it identifies nobody.
+  if (target.kind !== "page") return `${getSiteBaseUrl()}${target.path}?${SHARE_MARKER.key}=${SHARE_MARKER.value}`;
   if (!recipientName) return null;
   return pageUrl(target, recipientName);
 }
 
 function pageUrl(target: Extract<ShareTarget, { kind: "page" }>, recipientName: string): string {
-  return `${getSiteBaseUrl()}${target.path}?${recipientQuery(recipientName, target.pronouns)}`;
+  return `${getSiteBaseUrl()}${target.path}?${recipientQuery(recipientName, target.pronouns)}&${SHARE_MARKER.key}=${SHARE_MARKER.value}`;
 }
 
 /**
@@ -118,10 +121,33 @@ function audit(event: Record<string, unknown>): void {
 
 export function __resetShareInviteGuardsForTests(): void {
   routeRateLimiter.clear();
+  openLimiter.clear();
   recipientLimiter.clear();
   originLimiter.clear();
   seenFingerprints.clear();
 }
+
+/**
+ * A shared link was opened (launch Phase 13, increment 1): the page that loaded
+ * with the share marker sends this once per browser session. It takes no body
+ * and stores nothing about the visitor: its one effect is a per-day count, so
+ * abuse inflates one internal number and nothing else.
+ */
+const openLimiter = new Map<string, Bucket>();
+const OPENS_PER_IP_PER_HOUR = 30;
+router.post("/share/opened", async (req: Request, res: Response) => {
+  if (!checkBucket(openLimiter, getClientIp(req), OPENS_PER_IP_PER_HOUR, 60 * 60 * 1000)) {
+    res.status(429).json({ error: "Too many requests" });
+    return;
+  }
+  try {
+    await recordShareOpen();
+    res.status(204).end();
+  } catch (err) {
+    logger.warn({ err }, "[share] an open could not be counted");
+    res.status(204).end();
+  }
+});
 
 router.post("/share/invite", async (req: Request, res: Response) => {
   const { recipientEmail, recipientName, shareUrl, captchaToken, hpField, formStartedAt } = req.body as {

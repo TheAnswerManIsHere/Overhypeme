@@ -284,7 +284,13 @@ router.get("/admin/reviews", requireAdmin, async (req: Request, res: Response) =
         idMatch ? eq(pendingReviewsTable.id, parseInt(idMatch[1]!, 10)) : undefined,
       );
   const statusClause = status === "all" ? undefined : eq(pendingReviewsTable.status, status);
-  const whereClause = and(statusClause, searchClause);
+  // Optional stage (the dashboard's pipeline links, launch Phase 13, increment 1);
+  // anything else named is ignored rather than guessed at.
+  const stageParam = String(req.query["stage"] ?? "");
+  const stageClause = (["triage", "reading", "gags", "test_renders"] as const).includes(stageParam as "triage")
+    ? eq(pendingReviewsTable.workflowStage, stageParam as "triage" | "reading" | "gags" | "test_renders")
+    : undefined;
+  const whereClause = and(statusClause, searchClause, stageClause);
 
   const [reviews, [{ total }]] = await Promise.all([
     db.select().from(pendingReviewsTable)
