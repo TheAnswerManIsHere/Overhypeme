@@ -4,7 +4,7 @@
  * Three responsibilities (the third, the daily maintenance call, is the
  * `scheduled` handler; src/maintenance.ts):
  *
- *   1. /m/:slug, /o/:slug and /facts/:id — bot-vs-human routing. A known
+ *   1. /m/:slug, /o/:slug, /facts/:id and /@handle — bot-vs-human routing. A known
  *      crawler gets the OG shell from `/api/og/...` (a fact's carrying the
  *      recipient its link names, never cached); everyone
  *      else passes through to the SPA, whose client-side router handles the
@@ -19,7 +19,7 @@
  *      nothing is kept more than five minutes (David, Q1, 2026-11-30).
  */
 /**
- * @purpose Cloudflare Worker in front of overhype.me: serves known crawlers the OG shell for /m/:slug, /o/:slug and /facts/:id permalinks, passes everyone else through to the SPA, and serves meme images, Overhype images and OG shells cookie-free, from a five-minute edge cache when the origin declares them public.
+ * @purpose Cloudflare Worker in front of overhype.me: serves known crawlers the OG shell for /m/:slug, /o/:slug and /facts/:id permalinks and /@handle creator pages, passes everyone else through to the SPA, and serves meme images, Overhype images and OG shells cookie-free, from a five-minute edge cache when the origin declares them public.
  * @subsystem worker
  */
 import { callDailyMaintenance, type MaintenanceEnv } from "./maintenance";

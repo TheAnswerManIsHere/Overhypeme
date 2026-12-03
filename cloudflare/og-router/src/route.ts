@@ -1,5 +1,5 @@
 /**
- * @purpose The worker's request routing, free of Worker globals so `node --test` can drive it: edge-cached images and OG shells, crawlers to the OG shell for /m, /o and /facts permalinks, everyone else straight through.
+ * @purpose The worker's request routing, free of Worker globals so `node --test` can drive it: edge-cached images and OG shells, crawlers to the OG shell for /m, /o and /facts permalinks and /@handle creator pages, everyone else straight through.
  * @subsystem worker
  */
 import { isbot } from "isbot";
@@ -22,7 +22,7 @@ export async function route(request: Request, deps: RouteDeps): Promise<Response
   // (plan PLAN_PHASE6_THE_LOOP.md, Proposed Design 2), whatever the origin says.
   if (EDGE_PATH_RE.test(url.pathname)) return serveShellOrImage(request, new URL(edgeUrl(url)), deps);
 
-  // ── Bot-vs-human routing for /m/:slug, /o/:slug and /facts/:id ──────
+  // ── Bot-vs-human routing for /m/:slug, /o/:slug, /facts/:id and /@handle
   // The user agent first: a person never pays for building a shell address.
   if (!isbot(request.headers.get("user-agent") ?? "")) return deps.passThrough(request);
   const shellUrl = ogShellUrl(url);

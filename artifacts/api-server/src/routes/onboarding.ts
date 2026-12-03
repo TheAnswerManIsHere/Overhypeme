@@ -12,8 +12,9 @@ import { verifyCaptcha } from "../lib/captcha";
 import { MINIMUM_AGE, ageInYears } from "../lib/eligibility";
 import { checkAcceptance, recordLegalAcceptance } from "../lib/legalAcceptance";
 import { ipFromRequest } from "../lib/transientRenderLog";
-import { REFUSAL_CODE } from "../middlewares/requireEligibleActor";
+import { requireVerifiedAccount } from "../lib/verifiedAccount";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
+import { assignFirstHandle, claimHandle, judgeHandle } from "../lib/handles";
 
 const router: IRouter = Router();
 
@@ -43,6 +44,8 @@ export function consentMethod(optIn: boolean, defaultChecked: boolean): "default
 
 interface DraftBody {
   displayName?: unknown;
+  /** The handle the member left on the screen (launch Phase 6, increment 5); absent means take the suggestion. */
+  handle?: unknown;
   pronouns?: unknown;
   dobYear?: unknown;
   dobMonth?: unknown;
@@ -53,6 +56,7 @@ interface DraftBody {
 /** The draft as stored: only the fields the form has, each as the visitor typed it. */
 interface OnboardingDraft {
   displayName?: string;
+  handle?: string;
   pronouns?: string;
   dobYear?: string;
   dobMonth?: string;
@@ -72,6 +76,8 @@ function toDraft(body: DraftBody): OnboardingDraft {
   // rule at completion (identity-flow Phase 2).
   const displayName = shortString(body.displayName, 200);
   if (displayName) draft.displayName = displayName;
+  const handle = shortString(body.handle, 40);
+  if (handle) draft.handle = handle;
   const pronouns = shortString(body.pronouns, 80);
   if (pronouns) draft.pronouns = pronouns;
   const y = shortString(body.dobYear, 4);
@@ -107,19 +113,7 @@ function refuseUnderAge(res: Response): void {
  * an un-onboarded account here; this is the route's own check.
  */
 function requireVerified(req: Request, res: Response): req is Request & { user: NonNullable<Request["user"]> } {
-  if (!req.isAuthenticated()) {
-    res.status(401).json({ error: "Not authenticated" });
-    return false;
-  }
-  if (!req.user.emailVerified) {
-    res.status(403).json({ error: "Verify your email address to continue.", code: "EMAIL_VERIFICATION_REQUIRED" });
-    return false;
-  }
-  if (req.user.eligibility === "suspended" || req.user.eligibility === "deletion_pending" || req.user.eligibility === "underage") {
-    res.status(403).json({ error: "This account cannot be set up now.", code: REFUSAL_CODE[req.user.eligibility] });
-    return false;
-  }
-  return true;
+  return requireVerifiedAccount(req, res, "This account cannot be set up now.");
 }
 
 // What the form starts from. The pronoun suggestion from the name is the
@@ -234,6 +228,16 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
     res.status(400).json({ error: pronouns.error, field: "pronouns" });
     return;
   }
+  // The handle the member left on the screen, judged before the challenge is
+  // spent; claimed again under its lock inside the completion, where a race
+  // lost since this check is reported the same way.
+  if (draft.handle !== undefined) {
+    const verdict = await judgeHandle(draft.handle, req.user.id);
+    if (!verdict.ok) {
+      res.status(400).json({ error: verdict.message, code: `HANDLE_${verdict.reason.toUpperCase()}`, field: "handle" });
+      return;
+    }
+  }
   if (typeof draft.marketingOptIn !== "boolean") {
     res.status(400).json({ error: "marketingOptIn is required", field: "marketingOptIn" });
     return;
@@ -256,7 +260,13 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
   const now = new Date();
   const method = consentMethod(draft.marketingOptIn, marketingDefaultFor(req));
   const userId = req.user.id;
-  await db.transaction(async (tx) => {
+  // A chosen handle is claimed first, under its lock, and nothing else is
+  // written when it has gone since the check above.
+  const refused = await db.transaction(async (tx) => {
+    if (draft.handle !== undefined) {
+      const claimed = await claimHandle(userId, draft.handle, { mode: "first", tx, now });
+      if (!claimed.ok) return claimed;
+    }
     const completed = await tx
       .update(usersTable)
       .set({
@@ -273,6 +283,9 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
       .returning({ id: usersTable.id, email: usersTable.email });
     // The acceptance is recorded only with the completion it belongs to.
     if (completed.length > 0) {
+      // The handle (launch Phase 6, increment 5): the suggestion from the
+      // display name when the member left none of their own.
+      if (draft.handle === undefined) await assignFirstHandle(userId, displayName.value, tx, now);
       await recordLegalAcceptance(tx, userId, now);
       // The sign-up answer as both starting list choices (launch Phase 12,
       // Q2: 1), with their history, in the same transaction as the record of
@@ -283,7 +296,12 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
       // and none if the completion rolls back.
       await queueWelcomeEmail(tx, { id: userId, email: completed[0]!.email, displayName: displayName.value });
     }
+    return null;
   });
+  if (refused) {
+    res.status(400).json({ error: refused.message, code: `HANDLE_${refused.reason.toUpperCase()}`, field: "handle" });
+    return;
+  }
 
   res.json({ completed: true });
 });

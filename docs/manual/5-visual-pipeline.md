@@ -51,7 +51,7 @@ concepts, not just fragments, each usable regardless of which [render mode](../a
 the fact ends up using. Picking one adopts it whole; nothing from a
 candidate gets partially merged into what's already there, so a moderator
 is never left guessing which half of a scene came from where. See
-[`3-moderation.md`](./3-moderation.md#for-the-moderator-three-steps) for what
+[`3-moderation.md`](./3-moderation.md#for-the-moderator-four-steps) for what
 picking, editing, or writing a concept actually looks like from the review
 screen.
 

@@ -68,6 +68,7 @@ export type GagErrorCode =
   | "RETIRED_FIELD"
   | "REVIEW_NOT_EDITABLE"
   | "RENDER_NOT_APPROVABLE"
+  | "PICK_CHANGED"
   | "RENDER_NOT_FOUND"
   | "RENDER_IN_USE"
   | "RENDER_RUNNING"
@@ -344,7 +345,19 @@ export async function saveGagContent(factId: number, gagId: number, rawContent: 
  * are copied into the draft, and the pick replaces that kind's copy, so what
  * members are offered changes only at the next publish.
  */
-export async function approveGagRender(factId: number, gagId: number, attemptId: number, actor: GagActor): Promise<FactGag> {
+/**
+ * What the approving admin saw, checked under the same locks as the approval
+ * (launch Phase 13, increment 2: batch render approval). `pickAttemptId` is the
+ * kind's current pick as shown — the draft's pick when the gag has a draft
+ * change, else the published one — or null for none. Content edits are
+ * already refused as CONTENT_CHANGED; this refuses a render another approval
+ * has overtaken, which the content check alone would let replace that pick.
+ */
+export interface GagApprovalExpectation {
+  pickAttemptId: number | null;
+}
+
+export async function approveGagRender(factId: number, gagId: number, attemptId: number, actor: GagActor, expect?: GagApprovalExpectation): Promise<FactGag> {
   return db.transaction(async (tx) => {
     await lockFact(tx, factId);
     await resolveScope(tx, factId, actor);
@@ -369,6 +382,22 @@ export async function approveGagRender(factId: number, gagId: number, attemptId:
     const drew = drewGagOf(attempt.factEnrichmentSnapshot);
     if (!target || drew == null || !sameRenderedGag(drew, target)) {
       throw new GagError("CONTENT_CHANGED", "This render was made from different content than the gag holds now. Run its test renders again.");
+    }
+    if (expect) {
+      const [pick] = await tx.select({ attemptId: factGagExamplesTable.attemptId }).from(factGagExamplesTable)
+        .where(and(
+          eq(factGagExamplesTable.gagId, gagId),
+          eq(factGagExamplesTable.subjectKind, kind),
+          eq(factGagExamplesTable.stage, gag.pendingContent == null ? "approved" : "pending"),
+        ))
+        .limit(1);
+      const current = pick?.attemptId ?? null;
+      if (current === attemptId) {
+        throw new GagError("PICK_CHANGED", "This render is already the approved example.");
+      }
+      if (current !== expect.pickAttemptId) {
+        throw new GagError("PICK_CHANGED", "Another render was approved for this kind since you looked. Review it again.");
+      }
     }
     const now = new Date();
     if (gag.pendingContent == null) {

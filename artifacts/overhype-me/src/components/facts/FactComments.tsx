@@ -2,6 +2,7 @@
  * @purpose A fact's comment list and composer in two variants, the compact feed form on expanded cards and the hero and the full form on the fact page, with optimistic adds, captcha gating and draft persistence.
  * @subsystem community
  */
+import { CreatorName } from "@/components/creators/CreatorName";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
@@ -310,7 +311,7 @@ export function FactComments({
         </div>
         <div className="flex-1 pt-1.5">
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <span className="text-foreground font-semibold">{c.authorName ?? "Anonymous"}</span>{" "}
+            <CreatorName name={c.authorName ?? "Anonymous"} handle={"authorHandle" in c ? c.authorHandle : null} className="text-foreground font-semibold" />{" "}
             {c.text}
           </p>
           {isPending && (
@@ -363,7 +364,7 @@ export function FactComments({
           <div className="flex items-center gap-3">
             {/* The author's picture: their uploaded photo, or their initial. */}
             <UserAvatar avatarUrl={c.authorImage ?? null} fallbackInitial={c.authorName?.trim()[0]?.toUpperCase()} size="md" />
-            <span className="font-bold text-primary">{c.authorName || "ANONYMOUS"}</span>
+            <CreatorName name={c.authorName || "ANONYMOUS"} handle={c.authorHandle} className="font-bold text-primary" testId="comment-author" />
           </div>
           <span className="text-xs text-muted-foreground font-medium">{format(new Date(c.createdAt), "MMM dd, yyyy")}</span>
         </div>

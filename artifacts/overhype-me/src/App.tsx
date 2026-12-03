@@ -27,6 +27,7 @@ import { isCreditsArrival } from "@/lib/creditsLanding";
 // Pages — lazy-loaded so each route is its own JS chunk
 const Home = lazy(() => import("@/pages/Home"));
 const Search = lazy(() => import("@/pages/Search"));
+const CreatorPage = lazy(() => import("@/pages/CreatorPage"));
 const FactDetail = lazy(() => import("@/pages/FactDetail"));
 const SubmitFact = lazy(() => import("@/pages/SubmitFact"));
 const Profile = lazy(() => import("@/pages/Profile"));
@@ -323,6 +324,8 @@ function Router() {
         <Route path="/activity" component={ActivityFeed} />
         <Route path="/m/:slug" component={MemePage} />
         <Route path="/o/:slug" component={OverhypePage} />
+        {/* A creator page, /@handle (launch Phase 6, increment 5): a pattern, since "@:handle" is not a parameter to wouter. */}
+        <Route path={/^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/} component={CreatorPage} />
         <Route path="/pricing" component={Pricing} />
         <Route path="/login" component={Login} />
         <Route path="/signup" component={Login} />

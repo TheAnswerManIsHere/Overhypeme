@@ -52,6 +52,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   // taken whatever the site's state; an ordinary report waits.
   "POST /reports/legal": { allowed: true, why: "a legal report (intimate image, a minor, copyright)" },
   "POST /reports": { allowed: false, why: "an ordinary report: a member action" },
+  "PUT /users/me/handle": { allowed: false, why: "changes a member's public handle and the address of their page" },
   // Q11: 1 — a member may save a name and pronouns, and nothing else (checked on the body below).
   "PATCH /users/me": { allowed: true, why: "a name and pronouns only (Q11); any other field is refused" },
   // Launch Phase 12: list email keeps going during a pause (background jobs run,
