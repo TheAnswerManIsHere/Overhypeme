@@ -22,7 +22,7 @@ import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { useAskBefore, useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { isReadOnlyNow, isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { accountHrefFrom } from "@/lib/safe-return-to";
+import { accountHrefFrom } from "@/lib/account-entry";
 
 type FormState = "idle" | "submitting" | "error";
 

@@ -19,7 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { patchHeroPick } from "@/hooks/use-hero-fact";
 import { pictureKeys } from "@/components/ai-picture/pictureApi";
 import { cn } from "@/lib/utils";
-import { accountHrefFrom } from "@/lib/safe-return-to";
+import { accountHrefFrom } from "@/lib/account-entry";
 
 type Reaction = NonNullable<ViewerReaction>;
 type Counted = keyof ReactionCounts;

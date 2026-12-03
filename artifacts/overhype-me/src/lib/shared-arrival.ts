@@ -3,6 +3,8 @@
  * @subsystem accounts-auth
  */
 
+import { isLandingExceptionPath } from "@/lib/identity";
+
 const STORAGE_KEY = "overhype.sharedArrival";
 
 type TabStorage = Pick<Storage, "getItem" | "setItem">;
@@ -15,12 +17,6 @@ function tabStorage(): TabStorage | null {
   }
 }
 
-/** Whether a landing path is a shared item's own page. */
-export function isSharedLandingPath(path: string): boolean {
-  const clean = path.split(/[?#]/)[0] ?? "";
-  return /^\/(m|o)\/[^/]+\/?$/.test(clean);
-}
-
 // The page load's own signal, kept for when the tab's storage is unavailable.
 let thisLoadArrived = false;
 
@@ -30,7 +26,7 @@ let thisLoadArrived = false;
  * marks the tab; anything else leaves an earlier mark in place.
  */
 export function recordSharedArrival(landingPath: string, personalisedLink: boolean, storage: TabStorage | null = tabStorage()): void {
-  if (!personalisedLink && !isSharedLandingPath(landingPath)) return;
+  if (!personalisedLink && !isLandingExceptionPath(landingPath)) return;
   thisLoadArrived = true;
   try {
     storage?.setItem(STORAGE_KEY, "1");

@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { isSharedArrival, isSharedLandingPath, recordSharedArrival, resetSharedArrivalForTests } from "./shared-arrival";
+import { isSharedArrival, recordSharedArrival, resetSharedArrivalForTests } from "./shared-arrival";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -13,14 +13,8 @@ function memoryStorage() {
 afterEach(() => resetSharedArrivalForTests());
 
 describe("shared arrival (Issue #1541)", () => {
-  it("knows a shared item's page", () => {
-    expect(isSharedLandingPath("/m/abc")).toBe(true);
-    expect(isSharedLandingPath("/o/xyz?x=1")).toBe(true);
-    for (const p of ["/facts/1", "/", "/m", "/m/abc/edit", "/login"]) expect(isSharedLandingPath(p)).toBe(false);
-  });
-
   it("marks the tab for a shared meme, a shared Overhype or a personalised link, and not otherwise", () => {
-    for (const [path, personalised, expected] of [["/m/abc", false, true], ["/o/abc", false, true], ["/facts/1", true, true], ["/facts/1", false, false]] as const) {
+    for (const [path, personalised, expected] of [["/m/abc", false, true], ["/o/abc?x=1", false, true], ["/facts/1", true, true], ["/facts/1", false, false], ["/m/abc/edit", false, false], ["/", false, false]] as const) {
       resetSharedArrivalForTests();
       const store = memoryStorage();
       recordSharedArrival(path, personalised, store);

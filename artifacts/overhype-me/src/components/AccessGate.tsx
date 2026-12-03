@@ -4,7 +4,7 @@
  */
 import { Lock, ShieldAlert } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { accountHrefFrom, accountHrefHere } from "@/lib/safe-return-to";
+import { accountHrefFrom, accountHrefHere } from "@/lib/account-entry";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 

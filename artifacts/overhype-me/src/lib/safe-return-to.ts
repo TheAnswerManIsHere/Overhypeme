@@ -27,12 +27,9 @@
  * than `"/"`, so callers can tell "no destination given" from "a destination
  * was given and it was rejected" and keep their existing null-handling.
  *
- * @purpose Client-side twin of the server's getSafeReturnTo: reduces a redirect target to a same-origin path by the same rules, returning null rather than / on a miss so callers can tell no destination from a rejected one; and builds the links to the sign-in page's two sides, Sign in (/login) and Create account (/signup), plus the one for a caller that doesn't know which (Issue #1541).
+ * @purpose Client-side twin of the server's getSafeReturnTo: reduces a redirect target to a same-origin path by the same rules, returning null rather than / on a miss so callers can tell no destination from a rejected one; and builds the links to the sign-in page's two sides, Sign in (/login) and Create account (/signup) (Issue #1541); the link for a caller that doesn't know which side is `lib/account-entry.ts`.
  * @subsystem security
  */
-import { isSharedArrival } from "@/lib/shared-arrival";
-import { lastSignInMethod } from "@/lib/lastSignIn";
-
 export function getSafeReturnTo(value: unknown): string | null {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
     return null;
@@ -68,7 +65,7 @@ function authHrefFrom(base: string, location: string): string {
   return `${base}?from=${encodeURIComponent(safe)}`;
 }
 
-function here(): string | null {
+export function here(): string | null {
   return typeof window === "undefined" ? null : window.location.pathname + window.location.search;
 }
 
@@ -98,35 +95,6 @@ export function signupHrefFrom(location: string): string {
 export function signupHrefHere(): string {
   const loc = here();
   return loc === null ? SIGN_UP_PATH : signupHrefFrom(loc);
-}
-
-/** What decides the side for a caller that doesn't know (Issue #1541, Q7: 1). */
-export interface AccountSideSignals {
-  /** This tab's visit began on something shared. */
-  sharedArrival: boolean;
-  /** This device has signed in before. */
-  signedInBefore: boolean;
-}
-
-function currentSignals(): AccountSideSignals {
-  return { sharedArrival: isSharedArrival(), signedInBefore: lastSignInMethod() !== null };
-}
-
-/**
- * For a caller that just needs an account (react, comment, a sign-in gate):
- * Create account when the visit began on something shared, otherwise Sign in
- * when this device has signed in before, and Create account when it has not.
- */
-export function accountHrefFrom(location: string, signals: AccountSideSignals = currentSignals()): string {
-  const signUp = signals.sharedArrival || !signals.signedInBefore;
-  return signUp ? signupHrefFrom(location) : loginHrefFrom(location);
-}
-
-/** The same, returning to the page you are on now. */
-export function accountHrefHere(signals?: AccountSideSignals): string {
-  const loc = here();
-  if (loc === null) return SIGN_UP_PATH;
-  return accountHrefFrom(loc, signals);
 }
 
 /** The safe `returnTo` from a query string, or `/`. */

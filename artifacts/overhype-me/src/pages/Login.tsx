@@ -142,6 +142,16 @@ export default function Login() {
   const firstNameTouched = useRef(false);
   const lastNameTouched  = useRef(false);
 
+  // Any change of side — the switch, the header's Sign in, Back or Forward —
+  // restarts the name auto-fill (declared first, so the auto-fill below sees it)
+  // and clears the last side's error.
+  useEffect(() => {
+    firstNameTouched.current = false;
+    lastNameTouched.current = false;
+    setError("");
+    setErrorCode(null);
+  }, [mode]);
+
   // Parse displayName into First / Last name while the user hasn't manually edited each field
   useEffect(() => {
     if (mode !== "register") return;
@@ -175,12 +185,6 @@ export default function Login() {
   const authErrorSuspended = new URLSearchParams(window.location.search).get("error") === "account_suspended";
 
   const selectSide = (side: "login" | "register") => {
-    setError("");
-    setErrorCode(null);
-    if (side === "register") {
-      firstNameTouched.current = false;
-      lastNameTouched.current = false;
-    }
     setLocation(`${side === "register" ? SIGN_UP_PATH : SIGN_IN_PATH}${window.location.search}`, { replace: true });
   };
 

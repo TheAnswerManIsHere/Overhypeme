@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { accountHrefFrom, getSafeReturnTo, loginHrefFrom, onboardAfterVerify, signupHrefFrom } from "./safe-return-to";
+import { accountHrefFrom } from "./account-entry";
+import { getSafeReturnTo, loginHrefFrom, onboardAfterVerify, signupHrefFrom } from "./safe-return-to";
 
 describe("getSafeReturnTo", () => {
   it("passes through a plain same-origin path", () => {

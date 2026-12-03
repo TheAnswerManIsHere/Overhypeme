@@ -8,7 +8,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
-import { accountHrefHere } from "@/lib/safe-return-to";
+import { accountHrefHere } from "@/lib/account-entry";
 
 const PENDING = "Your credits will arrive as soon as Stripe confirms the payment.";
 
