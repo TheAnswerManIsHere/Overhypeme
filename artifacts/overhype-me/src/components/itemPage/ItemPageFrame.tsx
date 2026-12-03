@@ -1,0 +1,70 @@
+/**
+ * @purpose The one frame a meme's page and an Overhype's page are built in (plan docs/plans/PLAN_ITEM_PAGES.md): the picture on the left, whole and as large as its column and the window allow; on the right, in one order on both pages, the fact, who made it and when, reactions, the primary button, the next step, the maker's own controls and the link to the fact. A phone shows the same order, stacked.
+ * @subsystem public-site
+ */
+import { useState, type ReactNode } from "react";
+
+interface Slots {
+  /** `meme` or `overhype`: the prefix of every test id the frame sets. */
+  prefix: string;
+  picture: { src: string; alt: string; overlay?: ReactNode };
+  /** Under the picture: admin media info, on the meme page. */
+  belowPicture?: ReactNode;
+  fact: ReactNode;
+  byline: ReactNode;
+  reactions: ReactNode;
+  actions: ReactNode;
+  footer: ReactNode;
+}
+
+export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, reactions, actions, footer }: Slots) {
+  return (
+    <div
+      // --item-chrome: what the header and this page's own padding take from the window's height.
+      className="mx-auto grid max-w-6xl gap-6 px-4 py-6 [--item-chrome:9rem] md:grid-cols-[3fr_2fr] md:gap-10 md:py-10 md:[--item-chrome:13rem]"
+      data-testid={`${prefix}-page`}
+    >
+      <div className="flex min-w-0 flex-col items-center md:items-start">
+        <ItemPicture prefix={prefix} {...picture} />
+        {belowPicture}
+      </div>
+      <div className="min-w-0 space-y-5">
+        <p className="font-display text-2xl leading-snug" data-testid={`${prefix}-fact`}>{fact}</p>
+        {byline && <p className="text-sm text-muted-foreground" data-testid={`${prefix}-byline`}>{byline}</p>}
+        {reactions}
+        {actions}
+        <div className="text-sm">{footer}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The picture at its own proportions, never cropped: as wide as its column
+ * unless that would make it taller than the window less the page's chrome,
+ * in which case as tall as that. The box hugs the picture, so its corners and
+ * shadow are the picture's. Before the picture has loaded its proportions are
+ * unknown, so it is only kept within its column.
+ */
+function ItemPicture({ prefix, src, alt, overlay }: { prefix: string; src: string; alt: string; overlay?: ReactNode }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  return (
+    <div
+      className="relative max-w-full"
+      style={ratio ? { width: `min(100%, calc((100svh - var(--item-chrome)) * ${ratio}))` } : undefined}
+    >
+      <img
+        src={src}
+        alt={alt}
+        loading="eager"
+        className="block h-auto w-full max-w-full rounded-lg shadow-lg"
+        onLoad={(e) => {
+          const img = e.currentTarget;
+          if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight);
+        }}
+        data-testid={`${prefix}-image`}
+      />
+      {overlay}
+    </div>
+  );
+}

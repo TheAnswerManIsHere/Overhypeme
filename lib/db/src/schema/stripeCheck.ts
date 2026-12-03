@@ -4,7 +4,7 @@ import { usersTable } from "./auth";
 
 /**
  * The automatic check against Stripe (launch Phase 10, increment 4; plan
- * `docs/plans/PLAN_PHASE10_MEMBERSHIP_MONEY.md`, section E; migration 0204).
+ * `docs/plans/PLAN_PHASE10_MEMBERSHIP_MONEY.md`, section E; migration 0205).
  *
  * Two tables, both the check's own and neither an authority for access or
  * credits: every repair re-reads Stripe, and nothing derives a tier or a

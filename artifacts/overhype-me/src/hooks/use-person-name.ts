@@ -6,6 +6,7 @@
 import { createContext, useCallback, useContext, useRef, useState, useEffect, ReactNode, createElement } from "react";
 import { displayPronouns, DEFAULT_PRONOUNS } from "@/lib/pronouns";
 import { trackPersonaliseOnce } from "@/lib/analytics";
+import { recordSharedArrival } from "@/lib/shared-arrival";
 
 const STORAGE_KEY_NAME     = "fact_db_name";
 const STORAGE_KEY_PRONOUNS = "fact_db_pronouns";
@@ -164,6 +165,10 @@ export const LANDING_LOCATION = (() => {
   const path = window.location.pathname;
   return base && path.startsWith(base) ? path.slice(base.length) || "/" : path;
 })();
+
+// Marks the tab when this load began on something shared, before the share
+// parameters are stripped (Issue #1541): sign-up then opens on Create account.
+if (_hasWindow) recordSharedArrival(LANDING_LOCATION, _SHARE_LINK);
 
 /** Removes the share-link parameters from the address bar once applied. */
 function stripShareParams() {

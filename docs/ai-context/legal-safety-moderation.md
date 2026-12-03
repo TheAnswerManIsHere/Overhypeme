@@ -392,6 +392,32 @@ sooner into the alerted manual fallback rather than losing it
 (`asyncJobs.ts:285-288`; recorded on Issue #1030, not fixed). The code
 comment at `ncmecConfig.ts:56-75` predates this.
 
+## A friend's photo: the protections (plan `PLAN_FRIEND_PHOTO_PROTECTIONS.md`)
+
+Increment 1 built the switch and the United States limit
+(`memberPictures/someoneElse.ts`). Increment 2 adds, without detection
+specifics (they live in code beside the logic):
+
+- **The likeness rule and strict engine safety** on every Someone Else
+  picture (`visual-pipeline.md`).
+- **The child refusal**: the photo check returns one more reading, and a photo
+  that plainly shows a child is unusable for Me and Someone Else alike, new
+  and stored (a stored check without the reading is checked again at its
+  next use). An ordinary refusal: no credit, never a child-safety case; it
+  touches none of the scanning layers or quarantine above. Where the line
+  sits is the classifier prompt's (`imagePromptConfig.ts`).
+- **The tick and the permission event**: the wording is versioned in
+  `photoConfirmationWording.ts` (`SOMEONE_TICK`, digest-locked); the page
+  sends the version it showed and the server refuses any other. Each
+  Someone Else Overhype writes one `someone_permission_events` row (plain
+  ids, no foreign key), kept 3 years by `retention-windows`, which also
+  clears the attempt's own copy then; provenance snapshots no longer carry
+  consent (migration 0204 stripped existing ones).
+- **Search exclusion**: `memberPictures/searchExclusion.ts` sets
+  `X-Robots-Tag` on a Someone Else Overhype's page data, picture and preview
+  card and on any meme embedding one; the edge worker keeps the origin's
+  header, cached copies included.
+
 ## Relationship to content-quality review
 
 **Strictly separate; they do not touch.** `quarantined_memes` and

@@ -39,7 +39,12 @@ export interface AnalysisVerdictFields {
   warnings?: string[] | null;
   /** Set on a check that did not run: "lasting" when the failure is about this photo (Issue #1204). */
   checkFailure?: SourceImageAnalysis["checkFailure"] | null;
+  /** The child reading; absent on an analysis stored before it existed. */
+  plainlyChild?: boolean | null;
 }
+
+/** What a member reads when a photo plainly shows a child. */
+export const CHILD_PHOTO_REASON = "This photo looks like it shows a child. Overhypes can only be made from photos of adults (or pets). Use a different photo.";
 
 /**
  * The verdict a stored analysis means, or null when it is no verdict (the
@@ -48,6 +53,10 @@ export interface AnalysisVerdictFields {
  */
 export function verdictOf(analysis: AnalysisVerdictFields | null | undefined): Extract<StoredSubjectCheck, { state: "checked" }> | null {
   if (!analysis || analysis.classificationMethod === "not_analyzed") return null;
+  // A photo that plainly shows a child is never drawn, for Me or for Someone
+  // Else (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 4; Q44: 1): an ordinary
+  // "can't use this photo", never a child-safety case.
+  if (analysis.plainlyChild === true) return { state: "checked", subject: "unusable", reason: CHILD_PHOTO_REASON };
   if (analysis.suggestedRenderMode === "nonhuman_subject_i2i") return { state: "checked", subject: "pet" };
   if (analysis.suggestedRenderMode === "human_identity_i2i") return { state: "checked", subject: "person" };
   const why = analysis.warnings?.length ? `: ${analysis.warnings.join("; ")}` : "";
@@ -73,7 +82,8 @@ export const SUBJECT_CHECK_COLUMNS = {
     'classificationMethod', ${t.sourceImageAnalysis}->'classificationMethod',
     'suggestedRenderMode', ${t.sourceImageAnalysis}->'suggestedRenderMode',
     'warnings', ${t.sourceImageAnalysis}->'warnings',
-    'checkFailure', ${t.sourceImageAnalysis}->'checkFailure') END`,
+    'checkFailure', ${t.sourceImageAnalysis}->'checkFailure',
+    'plainlyChild', ${t.sourceImageAnalysis}->'plainlyChild') END`,
 };
 
 /**

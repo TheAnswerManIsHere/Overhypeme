@@ -23,6 +23,7 @@ import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { useAskBefore, useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { isReadOnlyNow, isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { accountHrefFrom } from "@/lib/account-entry";
 
 type FormState = "idle" | "submitting" | "error";
 
@@ -229,7 +230,7 @@ export function FactComments({
     e.preventDefault();
     // A form can still be submitted from the keyboard; while paused it is a no-op (#1109).
     if (isReadOnlyNow()) return;
-    askBeforeSignedIn(`/login?from=/facts/${fact.id}`, submitComment);
+    askBeforeSignedIn(accountHrefFrom(`/facts/${fact.id}`), submitComment);
   };
 
   const submitComment = () => {
@@ -405,8 +406,8 @@ export function FactComments({
     if (!isAuthenticated) {
       return (
         <div className="mb-4 text-center py-2">
-          <Link href={`/login?from=/facts/${fact.id}`} className="text-xs font-semibold text-primary hover:underline">
-            Sign in to comment
+          <Link href={accountHrefFrom(`/facts/${fact.id}`)} className="text-xs font-semibold text-primary hover:underline">
+            Sign up or sign in to comment
           </Link>
         </div>
       );

@@ -1,5 +1,5 @@
 /**
- * @purpose Sign-in page: email/password login or registration (no pronoun question of its own: a choice the browser already holds is sent, and onboarding asks — identity-flow Phase 2), Google and Apple sign-in, a resend-verification prompt, and the reset-success and OAuth error notices; a local sign-in returns to the safe from path.
+ * @purpose Sign-in page, one page with two sides (Issue #1541): `/login` opens on Sign in and `/signup` on Create account, with a Sign in | Create account switch always at the top of the card; email/password login or registration (no pronoun question of its own: a choice the browser already holds is sent, and onboarding asks — identity-flow Phase 2), Google and Apple sign-in, a resend-verification prompt, and the reset-success and OAuth error notices; a local sign-in returns to the safe from path.
  * @subsystem accounts-auth
  */
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { LogIn, UserPlus, ArrowLeft, Mail, Eye, EyeOff } from "lucide-react";
 import { isMobileDevice } from "@/lib/utils";
-import { getSafeReturnTo } from "@/lib/safe-return-to";
+import { getSafeReturnTo, SIGN_IN_PATH, SIGN_UP_PATH } from "@/lib/safe-return-to";
 import { usePersonName } from "@/hooks/use-person-name";
 import { track } from "@/lib/analytics";
 import { resendVerification } from "@/lib/resendVerification";
@@ -86,10 +86,44 @@ function getBackDestination(): { path: string; label: string } {
   return { path: from, label: "GO BACK" };
 }
 
+/**
+ * The Sign in | Create account switch (Issue #1541, Q7: 1). Both sides are
+ * always in view; each is an address, so selecting one replaces the address
+ * and the side follows the route.
+ */
+function SideSwitch({ mode, onSelect }: { mode: "login" | "register"; onSelect: (side: "login" | "register") => void }) {
+  const tab = (side: "login" | "register", label: string, testId: string) => {
+    const selected = mode === side;
+    return (
+      <button
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        data-testid={testId}
+        onClick={() => { if (!selected) onSelect(side); }}
+        className={`flex-1 rounded-lg px-3 py-2 font-display text-sm font-bold uppercase tracking-wider transition-colors ${
+          selected ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        {label}
+      </button>
+    );
+  };
+  return (
+    <div role="tablist" aria-label="Sign in or create an account" className="mb-6 flex gap-1 rounded-xl border border-border bg-secondary/40 p-1">
+      {tab("login", "Sign in", "auth-side-signin")}
+      {tab("register", "Create account", "auth-side-signup")}
+    </div>
+  );
+}
+
 export default function Login() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const backDest = getBackDestination();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  // The side follows the address (Issue #1541): one mounted page across both
+  // routes, so a switch keeps what was typed and the header's Sign in, Back
+  // and Forward all move the side through the same route.
+  const mode: "login" | "register" = location === SIGN_UP_PATH ? "register" : "login";
   // Read once: this device's last successful sign-in method (Issue #846).
   const [lastUsed] = useState(() => lastSignInMethod());
   const [email, setEmail] = useState("");
@@ -107,6 +141,16 @@ export default function Login() {
   // Track whether each name field has been manually edited — stop auto-filling if so
   const firstNameTouched = useRef(false);
   const lastNameTouched  = useRef(false);
+
+  // Any change of side — the switch, the header's Sign in, Back or Forward —
+  // restarts the name auto-fill (declared first, so the auto-fill below sees it)
+  // and clears the last side's error.
+  useEffect(() => {
+    firstNameTouched.current = false;
+    lastNameTouched.current = false;
+    setError("");
+    setErrorCode(null);
+  }, [mode]);
 
   // Parse displayName into First / Last name while the user hasn't manually edited each field
   useEffect(() => {
@@ -139,6 +183,10 @@ export default function Login() {
   const resetSuccess = getResetSuccess();
   const authError = getAuthError();
   const authErrorSuspended = new URLSearchParams(window.location.search).get("error") === "account_suspended";
+
+  const selectSide = (side: "login" | "register") => {
+    setLocation(`${side === "register" ? SIGN_UP_PATH : SIGN_IN_PATH}${window.location.search}`, { replace: true });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -275,6 +323,8 @@ export default function Login() {
     <div className="min-h-[80vh] flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="bg-card border border-primary/25 rounded-2xl p-8 shadow-[0_0_40px_rgba(249,115,22,0.12),inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <SideSwitch mode={mode} onSelect={selectSide} />
+
           {authError && (
             <div className="mb-6 bg-destructive/10 text-destructive border border-destructive/20 rounded-sm px-4 py-3 text-sm font-medium">
               {authError}
@@ -435,38 +485,6 @@ export default function Login() {
             </PausedWhenReadOnly>
             {mode === "register" && <LegalNotice />}
           </form>
-
-          <div className="mt-4 text-center">
-            {mode === "login" ? (
-              <p className="text-sm text-muted-foreground">
-                Don't have an account?{" "}
-                <button
-                  onClick={() => {
-                    setMode("register");
-                    setError("");
-                    firstNameTouched.current = false;
-                    lastNameTouched.current  = false;
-                  }}
-                  className="text-primary font-bold hover:underline"
-                >
-                  Sign up
-                </button>
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Already have an account?{" "}
-                <button
-                  onClick={() => {
-                    setMode("login");
-                    setError("");
-                  }}
-                  className="text-primary font-bold hover:underline"
-                >
-                  Sign in
-                </button>
-              </p>
-            )}
-          </div>
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">

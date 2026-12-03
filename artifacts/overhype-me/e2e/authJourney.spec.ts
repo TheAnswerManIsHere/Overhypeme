@@ -59,7 +59,7 @@ test("a production-mode account: register, verify, act, sign out, recover the pa
   // Register through the real form.
   const registeredAt = new Date();
   await page.goto("/login");
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByRole("tab", { name: "Create account" }).click();
   await page.getByPlaceholder("your@email.com").fill(email);
   await page.getByPlaceholder(/How facts will address you/).fill("Journey Tester");
   await page.getByPlaceholder("First").fill("Journey");
@@ -67,7 +67,7 @@ test("a production-mode account: register, verify, act, sign out, recover the pa
   await page.getByPlaceholder("Min 8 characters").fill(FIRST_PASSWORD);
   await page.getByRole("button", { name: /create account/i }).click();
   await expect(page.getByRole("heading", { name: "CHECK YOUR EMAIL" })).toBeVisible();
-  expect(new URL(page.url()).pathname, "registering shows the notice in place, with no redirect").toBe("/login");
+  expect(new URL(page.url()).pathname, "registering shows the notice in place, with no redirect").toBe("/signup");
 
   // The production session cookie — Secure, SameSite=None, HttpOnly — is kept on a local origin.
   const sid = (await context.cookies()).find((c) => c.name === "sid");
@@ -192,7 +192,7 @@ test("an email sign-up from a page returns there after confirming in a fresh bro
 
   const registeredAt = new Date();
   await page.goto(`/login?from=${encodeURIComponent(startPage)}`);
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByRole("tab", { name: "Create account" }).click();
   await page.getByPlaceholder("your@email.com").fill(email);
   await page.getByPlaceholder(/How facts will address you/).fill("Return Tester");
   await page.getByPlaceholder("First").fill("Return");

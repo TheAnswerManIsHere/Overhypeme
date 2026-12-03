@@ -1,10 +1,10 @@
 /**
- * @purpose exportUserData returns one user's row, sessions, search history and membership history; runRetentionWindowJobs deletes expired email-verification and password-reset tokens, search history over 90 days old, what pictures cost after 13 months, and Stripe webhook audit rows and processed-event ids after 90 days, and is run hourly while the process is up (index.ts) and daily by the maintenance call (lib/maintenance.ts).
+ * @purpose exportUserData returns one user's row, sessions, search history and membership history; runRetentionWindowJobs deletes expired email-verification and password-reset tokens, search history over 90 days old, what pictures cost after 13 months, Stripe webhook audit rows and processed-event ids after 90 days, and Someone Else permission events (and the attempt's own copy of the tick) after 3 years, and is run hourly while the process is up (index.ts) and daily by the maintenance call (lib/maintenance.ts).
  * @subsystem accounts-auth
  */
 import { db, usersTable, sessionsTable, emailVerificationTokensTable, passwordResetTokensTable } from "@workspace/db";
-import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable } from "@workspace/db/schema";
-import { and, eq, lt, ne } from "drizzle-orm";
+import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { and, eq, isNotNull, lt, ne } from "drizzle-orm";
 
 export async function exportUserData(userId: string) {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
@@ -24,6 +24,8 @@ export interface RetentionWindowResult {
   oldGenerationCostsDeleted: number;
   oldWebhookAuditDeleted: number;
   oldProcessedEventsDeleted: number;
+  oldPermissionEventsDeleted: number;
+  oldAttemptConsentsCleared: number;
   /** handle_history rows past their hold, except admin reassignments (0203). */
   releasedHandlesDeleted: number;
 }
@@ -57,6 +59,14 @@ export const WEBHOOK_AUDIT_RETENTION_DAYS = 90;
  * alone rolls forward into the next month, which would delete a row before its
  * window is up (PR #1048 round 2).
  */
+/**
+ * A Someone Else permission event, in months from the day it was made (David,
+ * Q47: 1, 2026-12-03): the event is deleted then, and the attempt's own copy
+ * of the tick cleared, so no live stored copy outlives it. Stated in the
+ * retention schedule too, and a test holds the two equal.
+ */
+export const SOMEONE_PERMISSION_RETENTION_MONTHS = 36;
+
 export function monthsBefore(now: Date, months: number): Date {
   const total = now.getUTCFullYear() * 12 + now.getUTCMonth() - months;
   const year = Math.floor(total / 12);
@@ -83,6 +93,13 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
   const auditCutoff = new Date(now.getTime() - WEBHOOK_AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const oldAudit = await db.delete(stripeWebhookAuditTable).where(lt(stripeWebhookAuditTable.createdAt, auditCutoff)).returning({ id: stripeWebhookAuditTable.id });
   const oldEvents = await db.delete(stripeProcessedEventsTable).where(lt(stripeProcessedEventsTable.processedAt, auditCutoff)).returning({ id: stripeProcessedEventsTable.eventId });
+  // The Someone Else tick: the event, and the attempt's own copy (which lets a
+  // replay answer and a render draw), both gone at 3 years (Q47: 1).
+  const permissionCutoff = monthsBefore(now, SOMEONE_PERMISSION_RETENTION_MONTHS);
+  const oldPermissions = await db.delete(someonePermissionEventsTable).where(lt(someonePermissionEventsTable.createdAt, permissionCutoff)).returning({ id: someonePermissionEventsTable.id });
+  const oldConsents = await db.update(imagePromptAttemptsTable).set({ memberConsent: null })
+    .where(and(isNotNull(imagePromptAttemptsTable.memberConsent), lt(imagePromptAttemptsTable.createdAt, permissionCutoff)))
+    .returning({ id: imagePromptAttemptsTable.id });
   // A handle a member let go of, once its 30-day hold is over (0203): it no
   // longer redirects or counts against a change, so the row says nothing. An
   // admin's reassignment row is its audit record and is kept.
@@ -102,6 +119,8 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     oldGenerationCostsDeleted: oldCosts.length,
     oldWebhookAuditDeleted: oldAudit.length,
     oldProcessedEventsDeleted: oldEvents.length,
+    oldPermissionEventsDeleted: oldPermissions.length,
+    oldAttemptConsentsCleared: oldConsents.length,
     releasedHandlesDeleted: releasedHandles.length,
   };
 }

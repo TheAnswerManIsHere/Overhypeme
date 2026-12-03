@@ -43,9 +43,9 @@ describe("an editorial legal version asks nobody again (Q24: 2)", () => {
   it("the Privacy page's current version is editorial, after the substantive 2026-11-20.3", () => {
     // Two editorial versions now follow it: the Overhype rename (Q24: 2) and the
     // friend's-photo wording (PLAN_OVERHYPE_WHO.md, Q32: 2, no re-acceptance before seed).
-    assert.equal(CURRENT_LEGAL_VERSIONS.privacy, "2026-12-03.2", "the Fact of the Day line, the kept-suppression row (launch Phase 12), the reports row (launch Phase 9) and the old-handles row (launch Phase 6) are editorial too");
-    assert.deepEqual(acceptedLegalVersions().privacy, ["2026-11-20.3", "2026-11-28", "2026-11-28.2", "2026-11-30", "2026-12-02", "2026-12-03", "2026-12-03.1", "2026-12-03.2"]);
-    assert.deepEqual(acceptedLegalVersions().terms, ["2026-11-18", "2026-11-28", "2026-11-30", "2026-11-30.2", "2026-12-03"], "the Terms' friend's-photo versions, the credits line (launch Phase 7, increment 5) and Someone Else's United States limit are editorial too (PLAN_OVERHYPE_WHO.md, PLAN_OVERHYPE_WHO_2.md, PLAN_PHASE7_IMAGE_OFFERING.md, PLAN_FRIEND_PHOTO_PROTECTIONS.md)");
+    assert.equal(CURRENT_LEGAL_VERSIONS.privacy, "2026-12-03.3", "the Fact of the Day line, the kept-suppression row (launch Phase 12), the reports row (launch Phase 9), the old-handles row (launch Phase 6) and the friend's-photo protections (PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 2) are editorial too");
+    assert.deepEqual(acceptedLegalVersions().privacy, ["2026-11-20.3", "2026-11-28", "2026-11-28.2", "2026-11-30", "2026-12-02", "2026-12-03", "2026-12-03.1", "2026-12-03.2", "2026-12-03.3"]);
+    assert.deepEqual(acceptedLegalVersions().terms, ["2026-11-18", "2026-11-28", "2026-11-30", "2026-11-30.2", "2026-12-03", "2026-12-03.2"], "the Terms' friend's-photo versions, the credits line (launch Phase 7, increment 5), Someone Else's United States limit and its protections are editorial too (PLAN_OVERHYPE_WHO.md, PLAN_OVERHYPE_WHO_2.md, PLAN_PHASE7_IMAGE_OFFERING.md, PLAN_FRIEND_PHOTO_PROTECTIONS.md)");
   });
 
   it("an account that accepted 2026-11-20.3 stays accepted, and no row is written for it", async () => {

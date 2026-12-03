@@ -1,14 +1,15 @@
 /**
  * The sign-in page's word to a suspended account (#1099; launch Phase 16 plan, design E).
  *
- * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link.
+ * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541).
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
+const route = vi.hoisted(() => ({ path: "/login", navigate: vi.fn() }));
 vi.mock("wouter", () => ({
-  useLocation: () => ["/login", vi.fn()],
+  useLocation: () => [route.path, route.navigate],
   Link: ({ href, children, className, ...rest }: { href: string; children: React.ReactNode; className?: string }) => <a href={href} className={className} {...rest}>{children}</a>,
 }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
@@ -25,6 +26,8 @@ beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => {
+  route.path = "/login";
+  route.navigate.mockReset();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
@@ -71,10 +74,10 @@ describe("Login — a suspended account can reach support (#1099)", () => {
 
 describe("Login — an email sign-up carries the page it started from (Issue #1203)", () => {
   async function registerFrom(search: string) {
-    window.history.replaceState(null, "", `/login${search}`);
+    window.history.replaceState(null, "", `/signup${search}`);
+    route.path = "/signup";
     fetchMock.mockReturnValue(answer(201, { user: { id: "u1", email: "alex@example.com" } }));
     render(<Login />);
-    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
     fireEvent.change(screen.getByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
     fireEvent.change(screen.getByPlaceholderText("First"), { target: { value: "Alex" } });
     fireEvent.change(screen.getByPlaceholderText("Last"), { target: { value: "Franklin" } });
@@ -96,5 +99,51 @@ describe("Login — an email sign-up carries the page it started from (Issue #12
 
   it("sends no page for an off-site `from`", async () => {
     expect((await registerFrom("?from=https%3A%2F%2Fevil.com")).returnTo).toBeUndefined();
+  });
+});
+
+describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
+  function selected(): string | null {
+    return screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")?.textContent ?? null;
+  }
+
+  it("opens /signup on Create account, its fields shown", () => {
+    route.path = "/signup";
+    render(<Login />);
+    expect(selected()).toBe("Create account");
+    expect(screen.getByRole("heading", { name: "CREATE ACCOUNT" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Min 8 characters")).toBeTruthy();
+  });
+
+  it("opens /login on Sign in", () => {
+    render(<Login />);
+    expect(selected()).toBe("Sign in");
+    expect(screen.getByRole("heading", { name: "SIGN IN" })).toBeTruthy();
+  });
+
+  it("shows both sides on both pages, and no longer hides sign-up behind a small link", () => {
+    for (const path of ["/login", "/signup"]) {
+      route.path = path;
+      const { unmount } = render(<Login />);
+      expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Sign in", "Create account"]);
+      expect(screen.queryByText(/Don't have an account\?/)).toBeNull();
+      expect(screen.queryByText(/Already have an account\?/)).toBeNull();
+      expect(screen.getByText(/CONTINUE WITH GOOGLE/)).toBeTruthy();
+      expect(screen.getByText(/CONTINUE WITH APPLE/)).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("switching sides replaces the address and keeps `from`", () => {
+    window.history.replaceState(null, "", "/login?from=%2Ffacts%2F7%2Fmeme");
+    render(<Login />);
+    fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    expect(route.navigate).toHaveBeenCalledWith("/signup?from=%2Ffacts%2F7%2Fmeme", { replace: true });
+  });
+
+  it("keeps the reset and sign-in notices on /login", () => {
+    window.history.replaceState(null, "", "/login?reset=success");
+    render(<Login />);
+    expect(screen.getByText(/password has been reset/)).toBeTruthy();
   });
 });

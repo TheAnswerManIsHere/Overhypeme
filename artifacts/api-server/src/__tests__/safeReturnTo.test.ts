@@ -10,7 +10,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { getSafeReturnTo } from "../lib/safeReturnTo.js";
+import { getSafeReturnTo, getSafeSignupReturnTo } from "../lib/safeReturnTo.js";
 
 describe("getSafeReturnTo", () => {
   it("passes through a plain same-origin path", () => {
@@ -98,5 +98,14 @@ describe("getSafeReturnTo", () => {
 
   it("still resolves a percent-encoded dot-segment path that normalizes same-origin", () => {
     assert.equal(getSafeReturnTo("/a/%2e%2e/evil.com"), "/evil.com");
+  });
+});
+
+// Issue #1541: `/signup` is the sign-in page's Create account side, so like
+// `/login` it is never a page a sign-up returns to.
+describe("getSafeSignupReturnTo — the sign-in page's two sides", () => {
+  it("stores no return page for /login or /signup, and keeps an ordinary page", () => {
+    for (const p of ["/login", "/login?from=%2Fx", "/signup", "/signup?from=%2Fx"]) assert.equal(getSafeSignupReturnTo(p), null);
+    assert.equal(getSafeSignupReturnTo("/facts/7/meme"), "/facts/7/meme");
   });
 });

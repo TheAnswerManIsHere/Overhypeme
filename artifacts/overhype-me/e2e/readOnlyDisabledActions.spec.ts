@@ -277,7 +277,7 @@ test("read-only mode on a touch screen: a tap explains and does nothing else; si
 
     await page.goto("/login");
     await expect(page.getByRole("button", { name: /sign in/i }).and(page.locator('[type="submit"]'))).toBeEnabled();
-    await page.getByRole("button", { name: /^sign up$/i }).tap();
+    await page.getByRole("tab", { name: "Create account" }).tap();
     await expect(paused(page, /create account/i)).toBeVisible();
   } finally {
     await switchOff(admin);
