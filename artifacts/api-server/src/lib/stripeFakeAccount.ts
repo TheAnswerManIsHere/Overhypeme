@@ -29,8 +29,8 @@
  * Signatures use Stripe's documented scheme (`t=…,v1=` HMAC-SHA256 over
  * `${t}.${payload}`) with the fake's placeholder signing secret.
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
 import type Stripe from "stripe";
+import { signFakeStripePayload } from "./stripeFakeSignature.js";
 import { MEMBERSHIP_PRODUCT_METADATA_KEY } from "./membershipPricing.js";
 import { STRIPE_APP_TAG } from "./stripeAppTag.js";
 import { MEMBERSHIP_CREDITS_KEYS, membershipSnapshotFor } from "./credits/membership.js";
@@ -40,7 +40,7 @@ import { CREDIT_PACK_CREDITS_KEY, CREDIT_PACK_METADATA_KEY, PACK_SESSION_KEYS } 
 export const FAKE_MEMBER_PRODUCT_ID = "prod_fake_member";
 export const FAKE_MEMBER_MONTHLY_PRICE_ID = "price_fake_member_monthly";
 export const FAKE_MEMBER_ANNUAL_PRICE_ID = "price_fake_member_annual";
-export const FAKE_LIFETIME_PRICE_ID = "price_fake_member_lifetime";
+const FAKE_LIFETIME_PRICE_ID = "price_fake_member_lifetime";
 export const FAKE_PACK_PRODUCT_ID = "prod_fake_pack";
 export const FAKE_PACK_PRICE_ID = "price_fake_pack";
 export const FAKE_MONTHLY_CREDITS = 40;
@@ -48,54 +48,8 @@ export const FAKE_ANNUAL_CREDITS = 400;
 export const FAKE_PACK_CREDITS = 30;
 
 const DAY = 86_400;
-const SIGNATURE_TOLERANCE_SECONDS = 300;
 
 type Obj = { id: string };
-
-export interface FakeSignatureVerificationError extends Error {
-  type: "StripeSignatureVerificationError";
-}
-
-function signatureError(message: string): FakeSignatureVerificationError {
-  return Object.assign(new Error(message), { type: "StripeSignatureVerificationError" as const });
-}
-
-/** Stripe's documented signature scheme, with a given secret and time. */
-export function signFakeStripePayload(payload: string, secret: string, timestamp: number): string {
-  const v1 = createHmac("sha256", secret).update(`${timestamp}.${payload}`, "utf8").digest("hex");
-  return `t=${timestamp},v1=${v1}`;
-}
-
-/**
- * `webhooks.constructEventAsync`, as the SDK does it: the header's timestamp
- * must be within tolerance and one `v1` signature must match; otherwise a
- * signature-verification error, never a parsed event.
- */
-export async function constructFakeEvent(
-  payload: string | Buffer,
-  header: string | string[] | Buffer,
-  secret: string,
-  now: number = Math.floor(Date.now() / 1000),
-): Promise<Stripe.Event> {
-  const body = Buffer.isBuffer(payload) ? payload.toString("utf8") : payload;
-  const text = Buffer.isBuffer(header) ? header.toString("utf8") : Array.isArray(header) ? header[0] ?? "" : header;
-  const parts = text.split(",").map((p) => p.split("="));
-  const t = Number(parts.find(([k]) => k === "t")?.[1]);
-  const signatures = parts.filter(([k]) => k === "v1").map(([, v]) => v ?? "");
-  if (!Number.isFinite(t) || signatures.length === 0) {
-    throw signatureError("Unable to extract timestamp and signatures from header");
-  }
-  const expected = Buffer.from(signFakeStripePayload(body, secret, t).split("v1=")[1]!, "hex");
-  const ok = signatures.some((s) => {
-    const given = Buffer.from(s, "hex");
-    return given.length === expected.length && timingSafeEqual(given, expected);
-  });
-  if (!ok) throw signatureError("No signatures found matching the expected signature for payload");
-  if (Math.abs(now - t) > SIGNATURE_TOLERANCE_SECONDS) {
-    throw signatureError("Timestamp outside the tolerance zone");
-  }
-  return JSON.parse(body) as Stripe.Event;
-}
 
 /** A signed delivery of one event: the raw body and the `Stripe-Signature` header the webhook route reads. */
 export interface FakeDelivery {
@@ -130,6 +84,8 @@ export class FakeStripeAccount {
   readonly disputes = new Map<string, Stripe.Dispute>();
   /** Every event the account has created, oldest first. */
   readonly events: Stripe.Event[] = [];
+  /** Reads due to fail, by kind (`failNextReads`). */
+  private readonly faults = new Map<string, number>();
 
   constructor(opts: { livemode?: boolean; now?: number; run?: string } = {}) {
     this.livemode = opts.livemode ?? false;
@@ -188,8 +144,8 @@ export class FakeStripeAccount {
   }
 
   /** The metadata the membership checkout route writes on a subscription: app tag, user, and the price's credit snapshot. */
-  private membershipMetadata(userId: string, priceId: string): Record<string, string> {
-    return { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId, ...membershipSnapshotFor(this.expandedPrice(priceId)) };
+  private membershipMetadata(userId: string, price: Stripe.Price): Record<string, string> {
+    return { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId, ...membershipSnapshotFor(price) };
   }
 
   // ── Events ─────────────────────────────────────────────────────────────────
@@ -218,35 +174,28 @@ export class FakeStripeAccount {
 
   // ── Money ──────────────────────────────────────────────────────────────────
 
-  private charge(customer: string, amount: number, paid: boolean): { pi: Stripe.PaymentIntent; charge: Stripe.Charge } {
-    const piId = this.id("pi");
-    const chargeId = this.id("ch");
+  /** A charge on a PaymentIntent, recorded, and made the intent's latest. */
+  private makeCharge(piId: string, customer: string, amount: number, paid: boolean): Stripe.Charge {
     const charge = {
-      id: chargeId, object: "charge", amount, amount_captured: paid ? amount : 0, amount_refunded: 0,
+      id: this.id("ch"), object: "charge", amount, amount_captured: paid ? amount : 0, amount_refunded: 0,
       captured: paid, created: this.now, currency: "usd", customer, disputed: false, livemode: this.livemode,
       metadata: {}, paid, payment_intent: piId, refunded: false, status: paid ? "succeeded" : "failed",
     } as unknown as Stripe.Charge;
-    const pi = {
-      id: piId, object: "payment_intent", amount, amount_received: paid ? amount : 0, created: this.now,
-      currency: "usd", customer, latest_charge: chargeId, livemode: this.livemode, metadata: {},
-      status: paid ? "succeeded" : "requires_payment_method",
-    } as unknown as Stripe.PaymentIntent;
-    this.charges.set(chargeId, charge);
-    this.paymentIntents.set(piId, pi);
-    return { pi, charge };
+    this.charges.set(charge.id, charge);
+    const pi = this.paymentIntents.get(piId);
+    if (pi) pi.latest_charge = charge.id;
+    return charge;
   }
 
-  /** A failed further attempt on an existing PaymentIntent (dunning retry). */
-  private failAgain(piId: string): Stripe.Charge {
-    const pi = this.paymentIntents.get(piId)!;
-    const charge = {
-      id: this.id("ch"), object: "charge", amount: pi.amount, amount_captured: 0, amount_refunded: 0,
-      captured: false, created: this.now, currency: "usd", customer: pi.customer, disputed: false,
-      livemode: this.livemode, metadata: {}, paid: false, payment_intent: piId, refunded: false, status: "failed",
-    } as unknown as Stripe.Charge;
-    this.charges.set(charge.id, charge);
-    pi.latest_charge = charge.id;
-    return charge;
+  /** A new PaymentIntent and its first charge, paid or failed. */
+  private charge(customer: string, amount: number, paid: boolean): { pi: Stripe.PaymentIntent; charge: Stripe.Charge } {
+    const pi = {
+      id: this.id("pi"), object: "payment_intent", amount, amount_received: paid ? amount : 0, created: this.now,
+      currency: "usd", customer, latest_charge: null, livemode: this.livemode, metadata: {},
+      status: paid ? "succeeded" : "requires_payment_method",
+    } as unknown as Stripe.PaymentIntent;
+    this.paymentIntents.set(pi.id, pi);
+    return { pi, charge: this.makeCharge(pi.id, customer, amount, paid) };
   }
 
   // ── Scenarios ──────────────────────────────────────────────────────────────
@@ -269,18 +218,18 @@ export class FakeStripeAccount {
   subscribe(customerId: string, userId: string, priceId: string = FAKE_MEMBER_MONTHLY_PRICE_ID): {
     subscription: Stripe.Subscription; session: Stripe.Checkout.Session; invoice: Stripe.Invoice; events: Stripe.Event[];
   } {
-    const price = this.prices.get(priceId)!;
+    const price = this.expandedPrice(priceId);
     const period = price.recurring?.interval === "year" ? 365 * DAY : 30 * DAY;
     const subId = this.id("sub");
     const item = {
       id: this.id("si"), object: "subscription_item", created: this.now, current_period_start: this.now,
-      current_period_end: this.now + period, metadata: {}, price: this.expandedPrice(priceId), quantity: 1,
+      current_period_end: this.now + period, metadata: {}, price, quantity: 1,
       subscription: subId,
     } as unknown as Stripe.SubscriptionItem;
     const subscription = {
       id: subId, object: "subscription", cancel_at: null, cancel_at_period_end: false, canceled_at: null,
       created: this.now, customer: customerId, ended_at: null, latest_invoice: null, livemode: this.livemode,
-      metadata: this.membershipMetadata(userId, priceId), status: "active",
+      metadata: this.membershipMetadata(userId, price), status: "active",
       items: { object: "list", data: [item], has_more: false, url: `/v1/subscription_items?subscription=${subId}` },
     } as unknown as Stripe.Subscription;
     this.subscriptions.set(subId, subscription);
@@ -291,17 +240,16 @@ export class FakeStripeAccount {
     const session = {
       id: this.id("cs"), object: "checkout.session", amount_total: price.unit_amount, created: this.now,
       currency: "usd", customer: customerId, livemode: this.livemode,
-      metadata: this.membershipMetadata(userId, priceId), mode: "subscription", payment_intent: null,
+      metadata: this.membershipMetadata(userId, price), mode: "subscription", payment_intent: null,
       payment_status: "paid", status: "complete", subscription: subId, invoice: invoice.id,
     } as unknown as Stripe.Checkout.Session;
     this.sessions.set(session.id, session);
-    this.sessionLines.set(session.id, [this.lineItem(priceId)]);
+    this.sessionLines.set(session.id, [this.lineItem(price)]);
     const completed = this.emit("checkout.session.completed", session);
     return { subscription, session, invoice, events: [created, ...invoiceEvents, completed] };
   }
 
-  private lineItem(priceId: string): Stripe.LineItem {
-    const price = this.expandedPrice(priceId);
+  private lineItem(price: Stripe.Price): Stripe.LineItem {
     return {
       id: this.id("li"), object: "item", amount_subtotal: price.unit_amount, amount_total: price.unit_amount,
       currency: "usd", description: (price.product as Stripe.Product).name, price, quantity: 1,
@@ -316,7 +264,7 @@ export class FakeStripeAccount {
     const price = item.price;
     const amount = price.unit_amount ?? 0;
     const customer = subscription.customer as string;
-    const { pi, charge } = this.charge(customer, amount, opts.paid);
+    const { pi } = this.charge(customer, amount, opts.paid);
     const invoiceId = this.id("in");
     const line = {
       id: this.id("il"), object: "line_item", amount, currency: "usd", livemode: this.livemode, quantity: 1,
@@ -353,7 +301,6 @@ export class FakeStripeAccount {
     } else {
       events.push(this.emit("invoice.payment_failed", invoice));
     }
-    void charge;
     return { invoice, events };
   }
 
@@ -378,8 +325,9 @@ export class FakeStripeAccount {
   /** A further failed attempt on an open invoice (Stripe's dunning retry). */
   retryFails(invoiceId: string): Stripe.Event[] {
     const invoice = this.invoices.get(invoiceId)!;
-    const pi = this.invoicePayments.get(invoiceId)![0]!.payment.payment_intent as string;
-    this.failAgain(pi);
+    const piId = this.paymentIntentOfInvoice(invoiceId);
+    const pi = this.paymentIntents.get(piId)!;
+    this.makeCharge(piId, pi.customer as string, pi.amount, false);
     (invoice as { attempt_count: number }).attempt_count += 1;
     return [this.emit("invoice.payment_failed", invoice)];
   }
@@ -390,13 +338,8 @@ export class FakeStripeAccount {
     const payment = this.invoicePayments.get(invoiceId)![0]!;
     const piId = payment.payment.payment_intent as string;
     const pi = this.paymentIntents.get(piId)!;
-    const charge = {
-      id: this.id("ch"), object: "charge", amount: pi.amount, amount_captured: pi.amount, amount_refunded: 0,
-      captured: true, created: this.now, currency: "usd", customer: pi.customer, disputed: false,
-      livemode: this.livemode, metadata: {}, paid: true, payment_intent: piId, refunded: false, status: "succeeded",
-    } as unknown as Stripe.Charge;
-    this.charges.set(charge.id, charge);
-    Object.assign(pi, { status: "succeeded", amount_received: pi.amount, latest_charge: charge.id });
+    this.makeCharge(piId, pi.customer as string, pi.amount, true);
+    Object.assign(pi, { status: "succeeded", amount_received: pi.amount });
     Object.assign(invoice, { status: "paid", amount_paid: invoice.amount_due, amount_remaining: 0 });
     Object.assign(payment, { status: "paid", amount_paid: invoice.amount_due });
     const subId = (invoice.parent as { subscription_details: { subscription: string } }).subscription_details.subscription;
@@ -444,7 +387,7 @@ export class FakeStripeAccount {
       payment_status: "paid", status: "complete", subscription: null,
     } as unknown as Stripe.Checkout.Session;
     this.sessions.set(session.id, session);
-    this.sessionLines.set(session.id, [this.lineItem(priceId)]);
+    this.sessionLines.set(session.id, [this.lineItem(this.expandedPrice(priceId))]);
     const events = [this.emit("payment_intent.succeeded", pi), this.emit("checkout.session.completed", session)];
     return { session, paymentIntent: pi, charge, events };
   }
@@ -504,7 +447,6 @@ export class FakeStripeAccount {
    * `"payment_intent"`, …) with a Stripe API error, as a Stripe outage
    * mid-processing would. The fake driver consults it on every retrieve.
    */
-  private readonly faults = new Map<string, number>();
   failNextReads(kind: string, times = 1): void {
     this.faults.set(kind, (this.faults.get(kind) ?? 0) + times);
   }

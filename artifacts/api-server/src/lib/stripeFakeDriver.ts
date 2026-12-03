@@ -49,7 +49,8 @@ import type { StripeDriver } from "./stripeDriverTypes.js";
 import { StripeFakeUnsupportedError } from "./stripeFakeErrors.js";
 import { FAKE_ACCOUNT_ID, FAKE_PRICES, FAKE_PRODUCTS } from "./stripeFakeFixture.js";
 import { getSiteBaseUrl } from "./siteUrl.js";
-import { constructFakeEvent, type FakeStripeAccount } from "./stripeFakeAccount.js";
+import type { FakeStripeAccount } from "./stripeFakeAccount.js";
+import { constructFakeEvent } from "./stripeFakeSignature.js";
 
 /** A placeholder, not a credential: it identifies the fake and reaches no account. */
 export const FAKE_SECRET_KEY = "sk_test_fake_double_reaches_no_account";
@@ -111,9 +112,6 @@ function list<T extends { id: string }>(items: readonly T[], params?: unknown): 
 /** An empty list of `T` — true of an account with no customers, invoices or charges. */
 const empty = <T extends { id: string }>(params?: unknown) => list<T>([], params);
 
-/** A retrieve for a resource the fake holds none of: Stripe's own 404. */
-const noneById = (kind: string) => (id: string) => Promise.reject(resourceMissing(kind, id));
-
 // ── State ───────────────────────────────────────────────────────────────────
 
 /**
@@ -172,7 +170,6 @@ export function __setFakeStripeAccountForTests(next: FakeStripeAccount | null): 
   account_ = next;
 }
 
-type ListParams = Record<string, unknown> | undefined;
 const asParams = (p?: unknown): Record<string, unknown> => ((p ?? {}) as Record<string, unknown>);
 
 function listEvents(params?: unknown): Stripe.ApiListPromise<Stripe.Event> {
@@ -187,29 +184,37 @@ function retrieveEvent(id: string): Promise<Stripe.Response<Stripe.Event>> {
   return findById(account_ ? account_.events : fakeEvents, "event", id);
 }
 
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** Stripe's 500, when the installed account has a read of `kind` due to fail (`failNextReads`). */
+function fault(kind: string, id: string): Error | null {
+  return account_?.takeFault(kind)
+    ? Object.assign(new Error(`Fake Stripe outage reading ${kind} '${id}'`), { type: "StripeAPIError", rawType: "api_error", statusCode: 500 })
+    : null;
+}
+
 /** A retrieve answered from the installed account's map, else Stripe's 404. */
 function fromAccount<T extends { id: string }>(kind: string, pick: (a: FakeStripeAccount) => Map<string, T>) {
   return (id: string): Promise<Stripe.Response<T>> => {
-    if (account_?.takeFault(kind)) {
-      return Promise.reject(Object.assign(new Error(`Fake Stripe outage reading ${kind} '${id}'`), {
-        type: "StripeAPIError", rawType: "api_error", statusCode: 500,
-      }));
-    }
+    const failed = fault(kind, id);
+    if (failed) return Promise.reject(failed);
     const found = account_ ? pick(account_).get(id) : undefined;
-    return found ? respond(JSON.parse(JSON.stringify(found)) as T) : Promise.reject(resourceMissing(kind, id));
+    return found ? respond(clone(found)) : Promise.reject(resourceMissing(kind, id));
   };
 }
 
 /** A list answered from the installed account, else empty. */
 function listFrom<T extends { id: string }>(read: (a: FakeStripeAccount, p: Record<string, unknown>) => T[]) {
   return (params?: unknown): Stripe.ApiListPromise<T> =>
-    list(account_ ? read(account_, asParams(params)).map((x) => JSON.parse(JSON.stringify(x)) as T) : [], params as ListParams);
+    list(account_ ? read(account_, asParams(params)).map(clone) : [], params);
 }
 
 /** A price, with its product expanded when the caller asks for `expand: ["product"]`, as Stripe does. */
 async function retrievePrice(id: string, params?: unknown): Promise<Stripe.Response<Stripe.Price>> {
+  const failed = fault("price", id);
+  if (failed) throw failed;
   const own = account_?.prices.get(id);
-  const price = own ? JSON.parse(JSON.stringify(own)) as Stripe.Price : await findById(FAKE_PRICES, "price", id);
+  const price = own ? clone(own) : await findById(FAKE_PRICES, "price", id);
   const expand = (asParams(params).expand ?? []) as string[];
   if (expand.includes("product") && typeof price.product === "string") {
     return respond({ ...price, product: await retrieveProduct(price.product) } as Stripe.Price);
@@ -218,8 +223,10 @@ async function retrievePrice(id: string, params?: unknown): Promise<Stripe.Respo
 }
 
 function retrieveProduct(id: string): Promise<Stripe.Response<Stripe.Product>> {
+  const failed = fault("product", id);
+  if (failed) return Promise.reject(failed);
   const own = account_?.products.get(id);
-  return own ? respond(own) : findById(FAKE_PRODUCTS, "product", id);
+  return own ? respond(clone(own)) : findById(FAKE_PRODUCTS, "product", id);
 }
 
 function findById<T extends { id: string }>(items: readonly T[], kind: string, id: string): Promise<Stripe.Response<T>> {
@@ -325,9 +332,6 @@ const librarySurface = {
   paymentIntents: { list: listFrom((a) => [...a.paymentIntents.values()]) },
   taxIds: { list: empty },
   creditNotes: { list: empty },
-  // `disputes.list` and `refunds.list` are the application surface's, which
-  // answer from the installed account: listed here as well, a library entry
-  // would win the merge below and answer empty.
   radar: { earlyFraudWarnings: { list: empty } },
 };
 
@@ -376,7 +380,9 @@ function guarded(target: Surface, path: string): Surface {
   });
 }
 
-const fakeClient = guarded(merge(appSurface as unknown as Surface, librarySurface), "") as unknown as StripeApi;
+// The application surface is laid over the library's, so where both name a
+// member the application's (account-backed) one answers.
+const fakeClient = guarded(merge(librarySurface, appSurface as unknown as Surface), "") as unknown as StripeApi;
 
 // ── The driver ──────────────────────────────────────────────────────────────
 
