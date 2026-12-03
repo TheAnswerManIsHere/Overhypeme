@@ -27,9 +27,12 @@
  * than `"/"`, so callers can tell "no destination given" from "a destination
  * was given and it was rejected" and keep their existing null-handling.
  *
- * @purpose Client-side twin of the server's getSafeReturnTo: reduces a redirect target to a same-origin path by the same rules, returning null rather than / on a miss so callers can tell no destination from a rejected one.
+ * @purpose Client-side twin of the server's getSafeReturnTo: reduces a redirect target to a same-origin path by the same rules, returning null rather than / on a miss so callers can tell no destination from a rejected one; and builds the links to the sign-in page's two sides, Sign in (/login) and Create account (/signup), plus the one for a caller that doesn't know which (Issue #1541).
  * @subsystem security
  */
+import { isSharedArrival } from "@/lib/shared-arrival";
+import { lastSignInMethod } from "@/lib/lastSignIn";
+
 export function getSafeReturnTo(value: unknown): string | null {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
     return null;
@@ -48,29 +51,82 @@ export function getSafeReturnTo(value: unknown): string | null {
 /**
  * Pages that are themselves part of signing in: coming back to one after
  * signing in would be a dead end, so a sign-in link from them carries no
- * destination and lands on the home page as before.
+ * destination and lands on the home page as before. Mirrors the server's
+ * list (`artifacts/api-server/src/lib/safeReturnTo.ts`); keep the two in step.
  */
-const SIGN_IN_FLOW_ROOTS = ["/login", "/sign-in/connect", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"];
+const SIGN_IN_FLOW_ROOTS = ["/login", "/signup", "/sign-in/connect", "/forgot-password", "/reset-password", "/check-email", "/verify-email", "/onboard"];
+
+/** The sign-in page's two sides (Issue #1541): one page, two addresses. */
+export const SIGN_IN_PATH = "/login";
+export const SIGN_UP_PATH = "/signup";
+
+function authHrefFrom(base: string, location: string): string {
+  const safe = getSafeReturnTo(location);
+  if (!safe || safe === "/") return base;
+  const path = safe.split(/[?#]/)[0] ?? safe;
+  if (SIGN_IN_FLOW_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return base;
+  return `${base}?from=${encodeURIComponent(safe)}`;
+}
+
+function here(): string | null {
+  return typeof window === "undefined" ? null : window.location.pathname + window.location.search;
+}
 
 /**
  * The sign-in link that brings you back to `location` afterwards (David, Q6,
  * Issue #1132: every sign-in returns to the page you were on). `location` is
  * a same-site path with its query; anything `getSafeReturnTo` refuses, the
  * home page, and a sign-in-flow page all give plain `/login`. Login reads the
- * destination from `from`.
+ * destination from `from`. Opens on the Sign in side.
  */
 export function loginHrefFrom(location: string): string {
-  const safe = getSafeReturnTo(location);
-  if (!safe || safe === "/") return "/login";
-  const path = safe.split(/[?#]/)[0] ?? safe;
-  if (SIGN_IN_FLOW_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return "/login";
-  return `/login?from=${encodeURIComponent(safe)}`;
+  return authHrefFrom(SIGN_IN_PATH, location);
 }
 
 /** The sign-in link that brings you back to the page you are on now. */
 export function loginHrefHere(): string {
-  if (typeof window === "undefined") return "/login";
-  return loginHrefFrom(window.location.pathname + window.location.search);
+  const loc = here();
+  return loc === null ? SIGN_IN_PATH : loginHrefFrom(loc);
+}
+
+/** The same page opened on Create account (Issue #1541), for a caller that means sign up. */
+export function signupHrefFrom(location: string): string {
+  return authHrefFrom(SIGN_UP_PATH, location);
+}
+
+/** Sign-up, returning to the page you are on now. */
+export function signupHrefHere(): string {
+  const loc = here();
+  return loc === null ? SIGN_UP_PATH : signupHrefFrom(loc);
+}
+
+/** What decides the side for a caller that doesn't know (Issue #1541, Q7: 1). */
+export interface AccountSideSignals {
+  /** This tab's visit began on something shared. */
+  sharedArrival: boolean;
+  /** This device has signed in before. */
+  signedInBefore: boolean;
+}
+
+function currentSignals(): AccountSideSignals {
+  return { sharedArrival: isSharedArrival(), signedInBefore: lastSignInMethod() !== null };
+}
+
+/**
+ * For a caller that just needs an account (react, comment, a sign-in gate):
+ * Create account when the visit began on something shared, otherwise Sign in
+ * when this device has signed in before, and Create account when it has not.
+ */
+export function accountHrefFrom(location: string, signals: AccountSideSignals = currentSignals()): string {
+  const signUp = signals.sharedArrival || !signals.signedInBefore;
+  return signUp ? signupHrefFrom(location) : loginHrefFrom(location);
+}
+
+/** The same, returning to the page you are on now. */
+export function accountHrefHere(signals?: AccountSideSignals): string {
+  const loc = here();
+  if (loc === null) return SIGN_UP_PATH;
+  return accountHrefFrom(loc, signals);
 }
 
 /** The safe `returnTo` from a query string, or `/`. */

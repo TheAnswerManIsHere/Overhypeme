@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { patchHeroPick } from "@/hooks/use-hero-fact";
 import { pictureKeys } from "@/components/ai-picture/pictureApi";
 import { cn } from "@/lib/utils";
+import { accountHrefFrom } from "@/lib/safe-return-to";
 
 type Reaction = NonNullable<ViewerReaction>;
 type Counted = keyof ReactionCounts;
@@ -135,7 +136,7 @@ export function ReactionRow({
     // One save at a time: a second choice could overtake the first and leave
     // the row showing one reaction while the other is the one stored.
     if (pending) return;
-    askBeforeSignedIn(`/login?from=${encodeURIComponent(window.location.pathname)}`, () => {
+    askBeforeSignedIn(accountHrefFrom(window.location.pathname), () => {
       const prevCounts = counts;
       const prev = mine;
       // Tapping your own reaction clears it.

@@ -8,7 +8,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
-import { loginHrefHere } from "@/lib/safe-return-to";
+import { accountHrefHere } from "@/lib/safe-return-to";
 
 const PENDING = "Your credits will arrive as soon as Stripe confirms the payment.";
 
@@ -80,7 +80,7 @@ export function useCheckoutStart(endpoint: "/api/stripe/credit-pack/checkout" | 
 
   const start = useCallback(async (priceId: string) => {
     if (isReadOnlyNow()) return; // purchases are paused while the site is read-only (#1109)
-    if (!isAuthenticated) { setLocation(loginHrefHere()); return; }
+    if (!isAuthenticated) { setLocation(accountHrefHere()); return; }
     setLoadingPriceId(priceId);
     setError(null);
     try {

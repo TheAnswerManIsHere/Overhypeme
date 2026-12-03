@@ -1,13 +1,16 @@
+import { signupHrefHere } from "@/lib/safe-return-to";
+
 /**
  * Shown in the image step when the viewer is unregistered: their own photo is
  * the only source (stock photos went with Pexels, launch Phase 4, removal 6),
  * so the step invites them to sign in, or to sign up if they have no account
- * (Issue #880). The one button goes to `/login`, which opens on sign-in and
- * offers sign-up, carrying `from` so either path returns them to the builder.
+ * (Issue #880). The one button goes to `/signup`, which opens on Create
+ * account with Sign in beside it (Issue #1541, Q7: 1), carrying `from` so
+ * either path returns them to the builder.
  */
 export function GuestPhotoSignupPanel() {
-  const goToSignIn = () => {
-    window.location.href = `/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+  const goToSignUp = () => {
+    window.location.href = signupHrefHere();
   };
 
   return (
@@ -20,7 +23,7 @@ export function GuestPhotoSignupPanel() {
       </p>
       <button
         type="button"
-        onClick={goToSignIn}
+        onClick={goToSignUp}
         className="w-full rounded-full bg-[#ff6b35] px-6 py-3 text-sm font-bold uppercase tracking-widest text-white transition-opacity hover:opacity-90 active:opacity-80"
       >
         Sign up or sign in

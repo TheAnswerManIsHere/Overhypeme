@@ -29,7 +29,7 @@ function ask(over: Partial<IdentityDecisionInput>): boolean {
 }
 
 describe("isSuppressedPath", () => {
-  it.each(["/login", "/onboard", "/forgot-password", "/reset-password", "/verify-email", "/admin", "/admin/facts", "/login?x=1", "/account/deletion", "/account/deletion?scheduled=x", "/terms", "/privacy", "/copyright", "/guidelines", "/support", "/support?category=account"])(
+  it.each(["/login", "/signup", "/signup?from=%2Fx", "/onboard", "/forgot-password", "/reset-password", "/verify-email", "/admin", "/admin/facts", "/login?x=1", "/account/deletion", "/account/deletion?scheduled=x", "/terms", "/privacy", "/copyright", "/guidelines", "/support", "/support?category=account"])(
     "suppresses %s",
     (p) => expect(isSuppressedPath(p)).toBe(true),
   );

@@ -286,7 +286,8 @@ test.describe("Public described screens", () => {
     const action = page.getByRole("button", { name: "Sign up or sign in", exact: true });
     await expect(action).toBeVisible();
     await action.click();
-    await page.waitForURL((url) => url.pathname === "/login");
+    // Issue #1541: the guest photo panel opens sign-up on Create account.
+    await page.waitForURL((url) => url.pathname === "/signup");
     expect(new URL(page.url()).searchParams.get("from")).toBe("/facts/40/meme?ref=e2e");
   });
 

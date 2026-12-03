@@ -116,7 +116,7 @@ describe("an Overhype's own page", () => {
   it("a signed-out visitor's Make your own is sign-up with this fact's Overhype page, not the Overhype, as the return-to", async () => {
     user = null;
     renderAt("/o/rex01", () => ok({ ...owned, isOwner: false, aiImageId: undefined, drawnAs: undefined }));
-    expect((await screen.findByTestId("make-your-own")).getAttribute("href")).toBe(`/login?from=${encodeURIComponent("/facts/42/overhype")}`);
+    expect((await screen.findByTestId("make-your-own")).getAttribute("href")).toBe(`/signup?from=${encodeURIComponent("/facts/42/overhype")}`);
   });
 
   it("its owner gets no Make your own", async () => {

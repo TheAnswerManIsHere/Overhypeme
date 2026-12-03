@@ -322,6 +322,7 @@ function Router() {
         <Route path="/o/:slug" component={OverhypePage} />
         <Route path="/pricing" component={Pricing} />
         <Route path="/login" component={Login} />
+        <Route path="/signup" component={Login} />
         <Route path="/sign-in/connect" component={SignInConnect} />
         <Route path="/forgot-password" component={ForgotPassword} />
         <Route path="/support" component={Support} />

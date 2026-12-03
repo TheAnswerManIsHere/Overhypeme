@@ -4,7 +4,7 @@
  */
 import { Lock, ShieldAlert } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { loginHrefFrom, loginHrefHere } from "@/lib/safe-return-to";
+import { accountHrefFrom, accountHrefHere } from "@/lib/safe-return-to";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +32,9 @@ export interface AccessGateProps {
 }
 
 function loginHref(returnTo?: string) {
-  return returnTo ? loginHrefFrom(returnTo) : loginHrefHere();
+  // A gate doesn't know whether you have an account (Issue #1541): shared
+  // arrival, then this device's history, picks the side.
+  return returnTo ? accountHrefFrom(returnTo) : accountHrefHere();
 }
 
 /**
@@ -63,7 +65,7 @@ export function AccessGate({
         ? "You must be signed in to access this page."
         : "This page requires a Legendary membership.";
     const actionLabel =
-      reason === "login" ? "Sign In to Continue" : "Go Legendary";
+      reason === "login" ? "Sign up or sign in" : "Go Legendary";
     const actionHref =
       reason === "login" ? loginHref(returnTo) : "/pricing";
 
@@ -106,7 +108,7 @@ export function AccessGate({
     reason === "login"
       ? "Sign in to access this feature."
       : "This feature is exclusive to Legendary members.";
-  const actionLabel = reason === "login" ? "Sign In" : "Go Legendary";
+  const actionLabel = reason === "login" ? "Sign up or sign in" : "Go Legendary";
   const actionHref = reason === "login" ? loginHref(returnTo) : "/pricing";
 
   const innerBox = (
