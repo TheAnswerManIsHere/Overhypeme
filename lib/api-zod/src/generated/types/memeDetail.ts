@@ -18,6 +18,11 @@ export interface MemeDetail {
   createdAt: Date;
   /** @nullable */
   createdByName?: string | null;
+  /**
+   * The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+   * @nullable
+   */
+  createdByHandle?: string | null;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;

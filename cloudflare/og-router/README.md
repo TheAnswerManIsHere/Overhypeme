@@ -1,7 +1,7 @@
 # overhype-og-router
 
 Cloudflare Worker on overhype.me (routes in `wrangler.toml`). It routes social
-crawlers on `/m/*`, `/o/*` and `/facts/*` to the api-server's OG shell and passes people
+crawlers on `/m/*`, `/o/*`, `/facts/*` and `/@*` (creator pages) to the api-server's OG shell and passes people
 through to the SPA. It also serves meme images, Overhype images and OG shells
 without Google's `GAESA` cookie, from a five-minute edge cache when the origin
 declares them public (`src/edgeCache.ts`, Issue #596 Phase Two). Plus the daily
@@ -28,6 +28,9 @@ maintenance call (below).
   launch Phase 6) never touches the cache, read or write: its shell is fetched
   with those two parameters and no other, so a stray query makes no new key,
   and only the nameless card is stored (`src/route.ts`, `namesRecipient`).
+- **A creator card** (`/@handle`, launch Phase 6 increment 5) is fetched from
+  `/api/og/creators/<handle lowercased>`; the origin answers it no-store, so
+  it is never kept at the edge and a suspended account's card goes with its page.
 - **`/api/memes/ai-user/image`** (a member's own reference picture) never
   enters this path.
 - **Diagnostics:** every response from this path carries `X-Edge-Cache: HIT |

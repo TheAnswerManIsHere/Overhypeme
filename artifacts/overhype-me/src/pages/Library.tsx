@@ -1,4 +1,6 @@
 import { isInFlight, type MemberPictureState } from "@/components/ai-picture/pictureApi";
+import { creatorKeys, fetchMyHandle } from "@/components/creators/creatorApi";
+import { creatorHref } from "@/components/creators/CreatorName";
 import { HiddenForReviewCard } from "@/components/library/HiddenForReviewCard";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -135,6 +137,7 @@ interface MyMemeItem {
 
 export default function Library() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const myHandle = useQuery({ queryKey: creatorKeys.myHandle, queryFn: fetchMyHandle, enabled: isAuthenticated, retry: false });
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
 
@@ -303,6 +306,12 @@ export default function Library() {
             <p className="text-sm md:text-base text-muted-foreground mt-2">
               Everything you've made, liked, and saved.
             </p>
+            {/* Their public creator page (launch Phase 6, increment 5): what anyone sees of what they made public. */}
+            {myHandle.data?.handle && (
+              <Link href={creatorHref(myHandle.data.handle)} className="mt-1 inline-block text-sm underline text-muted-foreground hover:text-foreground" data-testid="library-public-page">
+                See your public page (@{myHandle.data.handle})
+              </Link>
+            )}
           </div>
           {/* Persistent submit entry point — Submit a Fact is no longer in
               chrome, so the Library page (the natural home for "stuff I've

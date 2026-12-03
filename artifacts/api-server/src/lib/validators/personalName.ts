@@ -103,6 +103,16 @@ export async function sanitizeAndValidatePersonalName(
 }
 
 /**
+ * Whether text matches the admin's name denylist (admin_config
+ * `name_denylist_patterns`). A handle is public text a member chose, so it
+ * passes the same policy a display name passes (launch Phase 6, increment 5).
+ */
+export async function matchesNameDenylist(text: string): Promise<boolean> {
+  const patterns = await loadDenyPatterns();
+  return patterns.some((re) => re.test(text));
+}
+
+/**
  * A name the visitor did not type here — a Google or Apple first or last name —
  * accepted only whole and only past the denylist, exactly like a typed one; null
  * otherwise. Never a refusal: sign-in proceeds without the name, and onboarding

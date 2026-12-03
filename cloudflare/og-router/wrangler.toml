@@ -23,7 +23,7 @@ compatibility_date = "2025-01-15"
 account_id = "975a348dc75f2f3849507caefab3862e"
 
 # Bind the worker to:
-#   /m/*, /o/*, /facts/*
+#   /m/*, /o/*, /facts/*, /@*
 #                      → bot-vs-human OG shell routing (a crawler's shell is
 #                        served through the edge cache, src/edgeCache.ts)
 #   /api/memes/*/image, /api/overhypes/*/image, /api/og/*
@@ -39,6 +39,7 @@ routes = [
   { pattern = "overhype.me/api/og/*",     zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/o/*",          zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/facts/*",      zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
+  { pattern = "overhype.me/@*",           zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
   { pattern = "overhype.me/api/overhypes/*", zone_id = "759edc0f6744c981b16d648f1a9ffa12" },
 ]
 
