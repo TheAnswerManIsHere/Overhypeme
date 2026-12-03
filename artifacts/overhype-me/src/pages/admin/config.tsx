@@ -1,6 +1,6 @@
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
-import { Settings, Loader2, DollarSign, Shield, Mail, Clock, ClipboardList } from "lucide-react";
+import { Settings, Loader2, DollarSign, Shield, Mail, Clock, ClipboardList, Flame } from "lucide-react";
 import {
   ConfigPageContext,
   ConfigPageCtx,
@@ -38,6 +38,15 @@ const EMAIL_KEYS = new Set([
 // PLAN_DUPLICATE_VERDICT.md): triage shows the duplicate verdict instead. The
 // section shows again if a moderation setting is added here.
 const MODERATION_KEYS = new Set<string>([]);
+
+// Heat (launch Phase 6, migration 0200): what Trending, the home page's random
+// fact and Trending Topics follow. Saving one recomputes every fact's heat.
+const HEAT_KEYS = new Set([
+  "heat_weight_reaction",
+  "heat_weight_share",
+  "heat_weight_made",
+  "heat_half_life_days",
+]);
 
 // Keys that belong elsewhere (Billing tab) or are removed from this page
 const BILLING_ONLY_KEYS = new Set([
@@ -135,12 +144,15 @@ export default function AdminConfig() {
   const limitRows   = rows.filter((r) => LIMIT_KEYS.has(r.key));
   const emailRows   = rows.filter((r) => EMAIL_KEYS.has(r.key));
   const moderationRows = rows.filter((r) => MODERATION_KEYS.has(r.key));
+  // In the setting's own order (reaction, share, made, half-life), not by key.
+  const heatRows = [...HEAT_KEYS].flatMap((k) => rows.filter((r) => r.key === k));
   const genericRows = rows.filter((r) =>
     !r.key.startsWith("style_suffix_") &&
     !BUDGET_KEYS.has(r.key) &&
     !LIMIT_KEYS.has(r.key) &&
     !EMAIL_KEYS.has(r.key) &&
     !MODERATION_KEYS.has(r.key) &&
+    !HEAT_KEYS.has(r.key) &&
     !BILLING_ONLY_KEYS.has(r.key)
   );
 
@@ -209,6 +221,20 @@ export default function AdminConfig() {
                   <div className="space-y-3">
                     {emailRows.map((row) => <ConfigCard key={row.key} row={row} />)}
                     <RetryTimelinePanel />
+                  </div>
+                </CollapsibleSection>
+              )}
+
+              {/* Heat — collapsible section */}
+              {heatRows.length > 0 && (
+                <CollapsibleSection
+                  title="Heat"
+                  icon={<Flame className="w-4 h-4 text-muted-foreground" />}
+                  description="What Trending, the home page's random fact and Trending Topics follow: how much heat each verified member's action gives a fact, and how fast it fades. Saving any of these recomputes every fact's heat at once."
+                  storageKey="admin_section_config_heat"
+                >
+                  <div className="space-y-3">
+                    {heatRows.map((row) => <ConfigCard key={row.key} row={row} />)}
                   </div>
                 </CollapsibleSection>
               )}

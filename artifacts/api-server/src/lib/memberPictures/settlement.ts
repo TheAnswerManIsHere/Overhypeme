@@ -20,6 +20,7 @@ import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
 import { generatePermalinkSlug } from "../permalinkSlug";
 import { isConstraintViolation } from "../webhookHandlers";
 import { closeFriendPhoto } from "./friendPhoto";
+import { creditHeatBestEffort, holdHeatLock, lockFact } from "../heat";
 
 
 /** What a member's picture row in My content records it as. */
@@ -127,6 +128,11 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     // PLAN_DRAWING_SHOW.md): written here, once, and nowhere else.
     .set({ generatedImageObjectPath: storedPath, error: null, errorCode: null, memberDeliveredAt: new Date(), updatedAt: new Date() })
     .where(eq(imagePromptAttemptsTable.id, attemptId));
+  // The heat lock and the fact's row before the Overhype's insert, whose
+  // foreign key would otherwise share-lock the fact first and let two
+  // deliveries on one fact deadlock at the credit below (lib/heat.ts).
+  await holdHeatLock(tx, "shared");
+  await lockFact(tx, attempt.factId);
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
   // Every delivered picture is an Overhype with its own link (plan
   // PLAN_PHASE7_OVERHYPES.md §2), with the visibility its request chose,
@@ -157,6 +163,11 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // A friend's photo closes when its Overhype is delivered; cleanup follows
   // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
   if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);
+  // Making an Overhype heats its fact, once per person per fact across memes
+  // and Overhypes (Q10; lib/heat.ts), in its own savepoint: a failed credit
+  // never fails the delivery.
+  await creditHeatBestEffort(tx as never, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
+    (err) => logger.warn({ err, attemptId }, "[memberPictures] could not credit the fact's heat"));
   return "delivered";
 }
 

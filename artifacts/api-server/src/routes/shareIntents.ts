@@ -12,6 +12,7 @@
  * The client calls this when the share is handed off — after a successful
  * copy, after the share sheet resolves, on opening a platform's window, after
  * an invite email is accepted — and never lets it block the share itself.
+ * A signed-in member's first share of an item heats its fact (lib/heat.ts).
  * A signed-out visitor's share is not recorded here (Q9: it earns no heat);
  * a fact's share counter (`POST /facts/:id/share`) is separate and unchanged.
  * Returning 204 on success matches that fire-and-forget use.
@@ -26,6 +27,7 @@ import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { memeForRequest } from "../lib/memeVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
+import { creditHeatBestEffort, factOfItem } from "../lib/heat";
 
 const router: IRouter = Router();
 
@@ -100,8 +102,25 @@ router.post("/share-intents", async (req: Request, res: Response) => {
     return;
   }
 
+  const userId = req.user.id;
   try {
-    await db.insert(shareIntentsTable).values({ ...target.values, userId: req.user.id, platform });
+    // The record, and the item's first share by this member heating its fact
+    // (lib/heat.ts; once per person per item, so a tenth share adds nothing).
+    // Only an eligible account reaches this write (requireEligibleActor), so
+    // only verified members earn heat (Q9). A failed credit costs the credit
+    // alone, never the record.
+    // The credit runs first: it holds the fact's row, and the record's foreign
+    // key then holds the meme's or Overhype's, the order lib/heat.ts keeps.
+    await db.transaction(async (tx) => {
+      const { itemKind, memeId, overhypeId, factId } = target.values;
+      const itemId = (memeId ?? overhypeId ?? factId)!;
+      const creditedFact = await factOfItem(tx, itemKind, itemId);
+      if (creditedFact !== null) {
+        await creditHeatBestEffort(tx, { userId, factId: creditedFact, kind: "share", itemKind, itemId },
+          (err) => logger.warn({ err, kind, id, userId }, "share_heat_credit_failed"));
+      }
+      await tx.insert(shareIntentsTable).values({ ...target.values, userId, platform });
+    });
   } catch (err) {
     // Best-effort: the share already happened on the client. Recorded
     // server-side for visibility; 204 keeps the client's logic simple.

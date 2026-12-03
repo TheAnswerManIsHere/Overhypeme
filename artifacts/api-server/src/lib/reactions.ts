@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row's one write path and its reads: sets, switches or clears a person's one reaction on a fact, meme, Overhype or comment, holding the target's row so no two writers on one target interleave, and derives the target's stored counts (and, on a fact, Wilson's up and down by Q8) from the reaction rows in the same transaction; bulk-reads a viewer's reactions for list responses.
+ * @purpose The reaction row's one write path and its reads: sets, switches or clears a person's one reaction on a fact, meme, Overhype or comment, holding the target's row so no two writers on one target interleave, and derives the target's stored counts (and, on a fact, Wilson's up and down by Q8) from the reaction rows in the same transaction, and credits a first counted reaction to the fact's heat (lib/heat.ts); bulk-reads a viewer's reactions for list responses.
  * @subsystem community
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -11,7 +11,9 @@ import {
   type ReactionCounts,
   type ReactionTargetType,
   type ReactionType,
+  type HeatItemKind,
 } from "@workspace/db/schema";
+import { creditHeat, factOfItem, holdHeatLock, lockFact } from "./heat";
 
 /**
  * Wilson score lower bound (95%) for `up` successes in `up + down` trials:
@@ -111,7 +113,9 @@ export interface ReactionState {
  * Set, switch or clear `userId`'s one reaction on a target. The target must
  * exist (the caller has already decided the person may view it); returns null
  * when it vanished meanwhile. Switching replaces the row, so a count moves
- * rather than adds; clearing deletes it.
+ * rather than adds; clearing deletes it. A first counted reaction on a fact,
+ * meme or Overhype credits the fact's heat in the same transaction; a switch,
+ * a clear and a re-reaction credit nothing more (one event per person per item).
  */
 export async function setReaction(
   userId: string,
@@ -120,6 +124,16 @@ export async function setReaction(
   reaction: ReactionType | null,
 ): Promise<ReactionState | null> {
   return db.transaction(async (tx) => {
+    // A first counted reaction to a fact, a meme or an Overhype heats the fact
+    // (lib/heat.ts); a 👎 and a comment reaction heat nothing (Q11, Q12). The
+    // heat lock and the fact's row are taken before the target's, the order
+    // every holder of both keeps.
+    const heated = reaction !== null && reaction !== "dislike" && targetType !== "comment";
+    const factId = heated ? await factOfItem(tx, targetType, targetId) : null;
+    if (factId !== null) {
+      await holdHeatLock(tx, "shared");
+      await lockFact(tx, factId);
+    }
     if (!(await lockReactionTarget(tx, targetType, targetId))) return null;
     if (reaction === null) {
       await tx.delete(reactionsTable).where(and(
@@ -135,6 +149,9 @@ export async function setReaction(
           target: [reactionsTable.userId, reactionsTable.targetType, reactionsTable.targetId],
           set: { reactionType: reaction, createdAt: new Date() },
         });
+    }
+    if (factId !== null) {
+      await creditHeat(tx, { userId, factId, kind: "reaction", itemKind: targetType as HeatItemKind, itemId: targetId });
     }
     const { counts, total } = await refreshTargetCounts(tx, targetType, targetId);
     return { counts, total, viewerReaction: reaction };
