@@ -107,6 +107,7 @@ router.get("/users/me", async (req: Request, res: Response) => {
       googleLinked: usersTable.googleLinked,
       appleLinked: usersTable.appleLinked,
       passwordHash: usersTable.passwordHash,
+      stripeCustomerId: usersTable.stripeCustomerId,
       isAdmin: usersTable.isAdmin,
       adminNotifications: usersTable.adminNotifications,
       disputeNotifications: usersTable.disputeNotifications,
@@ -175,6 +176,10 @@ router.get("/users/me", async (req: Request, res: Response) => {
       ...(userRow?.appleLinked ? ["apple"] : []),
     ],
     hasPassword: !!(userRow?.passwordHash),
+    // Whether the billing portal can open for this account (POST /stripe/portal
+    // needs a Stripe customer). Only the fact: the customer id is never sent
+    // (plan PLAN_PROFILE_REDESIGN.md, Security).
+    hasBillingAccount: !!userRow?.stripeCustomerId,
     ...(isAdmin && {
       adminNotifications: userRow?.adminNotifications ?? true,
       disputeNotifications: userRow?.disputeNotifications ?? true,

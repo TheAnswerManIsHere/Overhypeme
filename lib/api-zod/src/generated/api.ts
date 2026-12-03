@@ -817,6 +817,11 @@ export const GetMyProfileResponse = zod.object({
     .describe(
       "Whether the account has a local password set (true for email+password and merged accounts, false for OAuth-only).",
     ),
+  hasBillingAccount: zod
+    .boolean()
+    .describe(
+      "Whether the account has a billing account (a Stripe customer), so the billing portal can open for it. Only this fact is sent, never the customer id.",
+    ),
   membershipTier: zod
     .enum(["unregistered", "registered", "legendary"])
     .optional()

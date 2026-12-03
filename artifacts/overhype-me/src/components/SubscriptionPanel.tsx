@@ -7,6 +7,7 @@ import { Star, CreditCard, Zap, ExternalLink, AlertCircle, RefreshCw, ArrowUpCir
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { planIntervalOf } from "@/lib/membershipPlan";
 import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
+import { PROFILE_SECTIONS, PROFILE_SECTION_ANCHOR } from "@/lib/profileLanding";
 
 interface Subscription {
   id: string;
@@ -134,7 +135,12 @@ function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, l
   );
 }
 
-export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown } = {}) {
+/**
+ * `hasBillingAccount` is the profile read's fact (plan PLAN_PROFILE_REDESIGN.md):
+ * the one billing action is Manage billing when the account has a billing
+ * account for the portal to open, and Go Legendary when it has none.
+ */
+export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refetchTrigger?: unknown; hasBillingAccount: boolean }) {
   const [currentPath, setLocation] = useLocation();
   const [subData, setSubData] = useState<SubscriptionResponse | null | undefined>(undefined);
   const [history, setHistory] = useState<PaymentRecord[]>([]);
@@ -224,7 +230,7 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
 
     const params = new URLSearchParams(window.location.search);
     if (params.get("from_portal") === "1") {
-      setLocation(currentPath, { replace: true });
+      setLocation(currentPath + window.location.hash, { replace: true });
       const delays = [2000, 4000, 7000, 12000];
       const timers = delays.map((ms) => setTimeout(() => void fetchSubData(), ms));
       return () => timers.forEach(clearTimeout);
@@ -498,8 +504,10 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
   const annualPriceAvailable = findAnnualPriceId(plans, price?.id) !== null;
   const savingsPercent = getAnnualSavingsPercent(plans, price?.id);
 
-  // Show the portal button for any paid member or anyone with payment history
-  const showPortalButton = history.length > 0 || isLegendary;
+  // The billing action follows the account's billing account, not its payment
+  // history or tier: history missed a customer whose purchase had not completed,
+  // and the tier offered the portal to an admin-granted member with no customer,
+  // whose click the portal route refuses.
 
   // Show cancel/reactivate/switch controls for active recurring legendary
   // subscribers (not lifetime).
@@ -520,7 +528,7 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
   const showSubscriptionControls = isLegendary && !isLifetime && (!!appSub || !!sub);
 
   return (
-    <div className="bg-card border-2 border-border rounded-sm p-6 mb-8">
+    <div id={PROFILE_SECTIONS.membership} className={`bg-card border-2 border-border rounded-sm p-6 mb-8 ${PROFILE_SECTION_ANCHOR}`}>
       <div className="flex items-center gap-2 mb-5">
         <Star className="w-5 h-5 text-primary" />
         <h2 className="font-display text-xl uppercase tracking-wide text-foreground">Membership</h2>
@@ -559,13 +567,13 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
               </div>
             </div>
             <Link href="/pricing">
-              <Button size="sm">Go Legendary</Button>
+              <Button size="sm" data-testid="membership-go-legendary">Go Legendary</Button>
             </Link>
           </div>
-          {history.length > 0 && (
-            <Button variant="outline" size="sm" onClick={openPortal} disabled={portalLoading} className="gap-2 self-start">
+          {hasBillingAccount && (
+            <Button variant="outline" size="sm" onClick={openPortal} disabled={portalLoading} className="gap-2 self-start" data-testid="membership-manage-billing">
               <ExternalLink className="w-4 h-4" />
-              {portalLoading ? "Opening..." : "View Charge History"}
+              {portalLoading ? "Opening..." : "Manage billing & receipts"}
             </Button>
           )}
         </div>
@@ -653,12 +661,16 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
             </div>
           )}
 
-          {/* Portal link as secondary option */}
-          {showPortalButton && (
-            <Button variant="outline" size="sm" onClick={openPortal} disabled={portalLoading} className="gap-2">
+          {/* The billing action: the portal when there is a billing account to open it on, else Go Legendary. */}
+          {hasBillingAccount ? (
+            <Button variant="outline" size="sm" onClick={openPortal} disabled={portalLoading} className="gap-2" data-testid="membership-manage-billing">
               <ExternalLink className="w-4 h-4" />
               {portalLoading ? "Opening..." : "Manage billing & receipts"}
             </Button>
+          ) : (
+            <Link href="/pricing">
+              <Button size="sm" data-testid="membership-go-legendary">Go Legendary</Button>
+            </Link>
           )}
 
           {/* Payment history — rendered last, matching original placement */}

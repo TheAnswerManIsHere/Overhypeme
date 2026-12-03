@@ -32,6 +32,8 @@ export interface UserProfile {
   linkedProviders?: string[];
   /** Whether the account has a local password set (true for email+password and merged accounts, false for OAuth-only). */
   hasPassword?: boolean;
+  /** Whether the account has a billing account (a Stripe customer), so the billing portal can open for it. Only this fact is sent, never the customer id. */
+  hasBillingAccount: boolean;
   /** The user's current membership tier. Clients should derive paid/legendary access from this field rather than a separate flag. */
   membershipTier?: UserProfileMembershipTier;
   /** Admin only: whether this admin receives moderation alert emails. Omitted for non-admins. */

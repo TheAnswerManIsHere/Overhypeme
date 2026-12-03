@@ -158,6 +158,26 @@ describe("GET /users/me", () => {
     assert.equal(res.body.disputeNotifications, true);
   });
 
+  it("says whether the caller has a billing account, exactly when the Stripe customer column is set, and never sends the id (plan PLAN_PROFILE_REDESIGN.md)", async () => {
+    // Free and admin-granted Legendary with no customer: false. Free and Legendary with one: true.
+    const cases: Array<{ tier: "registered" | "legendary"; customer: string | null; expected: boolean }> = [
+      { tier: "registered", customer: null, expected: false },
+      { tier: "legendary", customer: null, expected: false },
+      { tier: "registered", customer: `cus_${randomUUID().slice(0, 8)}`, expected: true },
+      { tier: "legendary", customer: `cus_${randomUUID().slice(0, 8)}`, expected: true },
+    ];
+    for (const c of cases) {
+      const userId = await createTestUser({ membershipTier: c.tier });
+      if (c.customer) await db.update(usersTable).set({ stripeCustomerId: c.customer }).where(eq(usersTable.id, userId));
+      const sid = await bearerForUser(userId);
+      const res = await request(makeApp()).get("/users/me").set("authorization", `Bearer ${sid}`);
+      assert.equal(res.status, 200);
+      assert.equal(res.body.hasBillingAccount, c.expected, `${c.tier}, customer ${c.customer ? "set" : "unset"}`);
+      assert.equal("stripeCustomerId" in res.body, false);
+      if (c.customer) assert.doesNotMatch(JSON.stringify(res.body), new RegExp(c.customer));
+    }
+  });
+
   it("returns membershipTier='legendary' for legendary users (no isPremium field)", async () => {
     const userId = await createTestUser({ membershipTier: "legendary" });
     const sid = await bearerForUser(userId);

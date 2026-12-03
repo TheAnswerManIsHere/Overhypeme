@@ -26,6 +26,7 @@ import { uploadUserImage } from "@/lib/image-upload";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { hasUploadedProfilePhoto } from "@/lib/profile-photo";
+import { PROFILE_SECTIONS, PROFILE_SECTION_ANCHOR, useProfileSectionLanding } from "@/lib/profileLanding";
 import { STRIPE_UNVERIFIED_CODE, STRIPE_UNVERIFIED_CONFIRM_MESSAGE } from "@workspace/api-zod";
 import { confirmNotReadOnly, isReadOnlyNow, isReadOnlyRefusal, noteReadOnlyRefusal, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
 
@@ -149,6 +150,8 @@ export default function Profile() {
   const [currentPath, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, login, role, realRole, refreshUser } = useAuth();
   const signOut = useSignOut();
+  // `/profile#<section>` lands at that section once it exists (Issue #1531).
+  useProfileSectionLanding();
   // `realRole` is the toggle-INDEPENDENT admin status; `role` is the
   // preview-aware effective one. Round 6 of PR #425's review found this page
   // aliasing `isRealAdmin` to `role === "admin"`, which meant every admin
@@ -302,16 +305,16 @@ export default function Profile() {
       const sid = params.get("session_id");
       if (sid?.startsWith("cs_")) setCheckoutSessionId(sid);
       setCheckoutBanner("success");
-      setLocation(currentPath, { replace: true });
+      setLocation(currentPath + window.location.hash, { replace: true });
     }
     if (params.get("emailVerified") === "1") {
       setEmailVerifiedBanner(true);
-      setLocation(currentPath, { replace: true });
+      setLocation(currentPath + window.location.hash, { replace: true });
     }
     if (params.get("linked") === "1") {
       setLinkSuccess("Sign-in method linked successfully.");
       queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }).catch(() => {});
-      setLocation(currentPath, { replace: true });
+      setLocation(currentPath + window.location.hash, { replace: true });
     }
     const linkErr = params.get("link_error");
     if (linkErr) {
@@ -326,7 +329,7 @@ export default function Profile() {
         account_suspended: "This account is suspended.",
       };
       setLinkError(messages[linkErr] ?? "Failed to link sign-in method. Please try again.");
-      setLocation(currentPath, { replace: true });
+      setLocation(currentPath + window.location.hash, { replace: true });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -757,7 +760,7 @@ export default function Profile() {
   if (!isAuthenticated) {
     return (
       <Layout>
-        <AccessGate variant="page" reason="login" returnTo="/profile" description="You must authenticate to access personnel records." />
+        <AccessGate variant="page" reason="login" returnTo={`/profile${window.location.hash}`} description="You must authenticate to access personnel records." />
       </Layout>
     );
   }
@@ -782,6 +785,9 @@ export default function Profile() {
   return (
     <Layout>
       <div className="max-w-5xl mx-auto px-4 py-12 md:py-20">
+
+        {/* Landing target for the You group: the photo, name and pronouns start here. */}
+        <div id={PROFILE_SECTIONS.you} className={PROFILE_SECTION_ANCHOR} aria-hidden="true" />
 
         {/* ── Identity-first card ─────────────────────────────────────
             The profile photo + display name are the user's reusable
@@ -1393,7 +1399,7 @@ export default function Profile() {
           const hasPassword = profile?.hasPassword ?? false;
           const linkedProviders = profile?.linkedProviders ?? [];
           return (
-            <div className="bg-card border-2 border-border p-6 rounded-sm shadow mb-8">
+            <div id={PROFILE_SECTIONS.account} className={`bg-card border-2 border-border p-6 rounded-sm shadow mb-8 ${PROFILE_SECTION_ANCHOR}`}>
               <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-primary" /> Sign-in Methods
               </h2>
@@ -1610,7 +1616,7 @@ export default function Profile() {
         )}
 
         {/* Subscription Panel */}
-        <SubscriptionPanel refetchTrigger={checkoutConfirmed || undefined} />
+        <SubscriptionPanel refetchTrigger={checkoutConfirmed || undefined} hasBillingAccount={profile.hasBillingAccount} />
 
         {/* Delete your account — last, and deliberately hard to reach by accident */}
         {profile && (
