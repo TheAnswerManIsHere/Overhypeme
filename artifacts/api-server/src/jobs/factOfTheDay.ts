@@ -61,7 +61,7 @@ export function buildFactOfTheDayEmail(
     `"${factText}"`,
     "",
     `Send this to a friend: ${sendToFriendUrl}`,
-    `Make it about someone: ${makeAboutSomeoneUrl}`,
+    `Overhype It: ${makeAboutSomeoneUrl}`,
     "",
     "— The Overhype.me Team",
     "",
@@ -81,7 +81,7 @@ export function buildFactOfTheDayEmail(
   </tr>
 </table>
 ${ctaButton(sendToFriendUrl, "Send this to a friend")}
-${secondaryButton(makeAboutSomeoneUrl, "Make it about someone")}
+${secondaryButton(makeAboutSomeoneUrl, "Overhype It")}
 ${divider()}
 <p style="margin:0;font-size:12px;color:#888888;line-height:1.7;font-family:'Inter',-apple-system,sans-serif;">Keep&nbsp;submitting. Every legend needs&nbsp;material.</p>`;
 

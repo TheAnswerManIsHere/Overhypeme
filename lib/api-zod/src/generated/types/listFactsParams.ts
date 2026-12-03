@@ -10,6 +10,7 @@ import type { ListFactsSort } from "./listFactsSort";
 export type ListFactsParams = {
   search?: string;
   hashtag?: string;
+  /** top is all-time Wilson; trending is decayed heat, what is hot now (Wilson breaks ties); newest is by creation time. */
   sort?: ListFactsSort;
   /**
    * @minimum 1

@@ -36,6 +36,13 @@ export const factsTable = pgTable("facts", {
   shareCount: integer("share_count").notNull().default(0),
   /** The five counted reactions' counts (0199). */
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
+  /**
+   * Heat (0200): the cache of the definition in lib/heat.ts, the decayed sum of
+   * the fact's credited events, as a value brought up to date at `heatAt`. A
+   * read decays it from `heatAt`; never order by it undecayed.
+   */
+  heat: doublePrecision("heat").notNull().default(0),
+  heatAt: timestamp("heat_at", { withTimezone: true }).notNull().defaultNow(),
   hasPronouns: boolean("has_pronouns").notNull().default(false),
   // Facts are born INACTIVE (Phase 2 fact-lifecycle closure): the only transition
   // to active is the moderation activation chokepoint (activateFact, reached only
@@ -162,6 +169,6 @@ export const factsTable = pgTable("facts", {
   ),
 ]);
 
-export const insertFactSchema = createInsertSchema(factsTable).omit({ id: true, upvotes: true, downvotes: true, score: true, wilsonScore: true, commentCount: true, shareCount: true, reactionCounts: true, createdAt: true, updatedAt: true });
+export const insertFactSchema = createInsertSchema(factsTable).omit({ id: true, upvotes: true, downvotes: true, score: true, wilsonScore: true, commentCount: true, shareCount: true, reactionCounts: true, heat: true, heatAt: true, createdAt: true, updatedAt: true });
 export type InsertFact = z.infer<typeof insertFactSchema>;
 export type Fact = typeof factsTable.$inferSelect;

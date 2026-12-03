@@ -642,6 +642,36 @@ other, save that a paid membership invoice will grant credits (increment 5).
   `artifacts/api-server/src/lib/memeVisibility.ts`, the SQL form of what
   `itemAccess` answers an owner); otherwise it shows no link and never falls
   back to the fact (Issue #1491, Q8: 1).
+- **Credits follow the Stripe mode** (launch Phase 10, increment 2; plan
+  `PLAN_PHASE10_MEMBERSHIP_MONEY.md` section B). A lot paid for in one mode,
+  and every row that names it, is invisible in the other; every other row is
+  visible in both, so the free credit and admin adjustments count in both and
+  a neutral credit used in one mode is used in both. A lot's mode is its
+  purchase's `credit_purchases.livemode` through `lot_id` — no copy on the
+  ledger, nothing written at a switch, so a switch back restores the earlier
+  view exactly. One SQL rule, `visibleInMode` in
+  `artifacts/api-server/src/lib/credits/mode.ts`, binds the balance, spend
+  selection, admin debits, refund and dispute reversals, deficit settlement
+  and its release, the member's statement, the admin Credits panel and what
+  deletion loses. **Settlement runs only among the lots the active mode
+  shows**: a hidden debt is neither collected nor paid while hidden, and a
+  debt outstanding at a switch waits, frozen, in its own mode (its purchase's
+  later events reach only that mode's endpoint). A picture's credit returned
+  after a switch goes back to the lot it came from, and so to that lot's mode.
+  When the mode hides one half of a repayment pair (a free credit that
+  covered a test-mode debt, seen in live), the statement shows the visible
+  half as its own line (`CREDIT_COVER_LINE_KINDS`: "Moved to cover a balance
+  below zero", and its return), so the lines still end at the balance shown.
+  The mode is read strictly (`readStripeLiveModeStrict`), never through
+  `isLiveMode()`, which answers "test" for a failed read: an unreadable mode
+  refuses a spend or an adjustment (`CreditModeUnreadableError`; the picture
+  route answers 503 "temporarily unavailable") and is never guessed. **The
+  per-account spending backstop (`budgetGate.ts`) is deliberately not split by
+  mode** (decision of 2026-11-25): it compares every credit ever granted with
+  every cost on record, and a test lot cannot pay for a live picture anyway,
+  because spend selection never sees it. The suggested refund on the admin
+  Refunds page is per purchase, from that lot's own rows, so it reads the same
+  in either mode.
 
 ## The admin surfaces are entitlements, not fake payments or a tier field
 
@@ -723,6 +753,16 @@ them without archaeology:
    paths) is not filtered. A purchase already mid-write when the mode is
    switched can finish under the old mode after its user was recomputed; saving
    the mode again repairs it.
+   Credits bought in the other mode are left out the same way, by reading the
+   purchase's mode, with nothing to recompute (*Credits*, above; launch Phase
+   10, increment 2). **The dev app never uses live mode**: outside the
+   published deployment (`isPublishedDeployment`, `REPLIT_DEPLOYMENT === "1"`;
+   never `NODE_ENV`) `stripeClient.ts` hands out no live-mode credential on the
+   real driver, so no live client or sync is ever built there, and the mode
+   toggle answers `LIVE_STRIPE_REFUSED_OUTSIDE_PUBLISHED` (Issue #1234, Q3: 1).
+   The fake driver is unaffected, and a test can have it answer as a
+   live-mode account (`__setFakeLiveModeForTests`), which is how the switch is
+   proven in CI in both directions (`phase10.modeSwitch.test.ts`).
 
 The **grace sweep** (`membershipGraceSweep.ts`, hourly by default —
 `grace_sweep_interval_seconds`, operator-configurable) is not a mitigation for

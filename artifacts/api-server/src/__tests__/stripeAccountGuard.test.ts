@@ -29,7 +29,7 @@ import {
   readStripeLiveModeStrict,
   verifyStripeAccount,
 } from "../lib/stripeAccountGuard.js";
-import { clearStripeEnv, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
+import { asPublishedDeployment, clearStripeEnv, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
 import {
   STRIPE_UNVERIFIED_CODE as SHARED_STRIPE_UNVERIFIED_CODE,
   STRIPE_UNVERIFIED_CLIENT_MESSAGE as SHARED_STRIPE_UNVERIFIED_CLIENT_MESSAGE,
@@ -98,6 +98,8 @@ function configureMatchingTestMode(accountId = "acct_expected"): { retrievals: s
 describe("the Stripe account guard", () => {
 beforeEach(async () => {
   restoreEnv = clearStripeEnv();
+  // Live mode on the real driver is the published app's alone (launch Phase 10, increment 2).
+  restores.push(asPublishedDeployment());
   __resetVerificationStateForTests();
   __resetStripeInitForTests();
   invalidateStripeSync();

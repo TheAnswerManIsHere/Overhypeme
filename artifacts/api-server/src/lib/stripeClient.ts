@@ -10,6 +10,7 @@ import {
   verifyStripeAccount,
 } from "./stripeAccountGuard.js";
 import { StripeUnverifiedError } from "./stripeVerificationErrors.js";
+import { isPublishedDeployment } from "./env.js";
 
 export async function isLiveMode(): Promise<boolean> {
   try {
@@ -94,9 +95,38 @@ export function closeManagedWebhooks<T extends { processWebhook: (payload: Buffe
   return build;
 }
 
-/** Both keys for a mode, from the active driver. Throws when either is absent. */
+/** What an operator is told when live mode is asked for outside the published app (Issue #1234). */
+export const LIVE_STRIPE_REFUSED_OUTSIDE_PUBLISHED =
+  "Live Stripe mode is refused here: only the published app may use the live Stripe account, and this is not the published app. Use test mode for development.";
+
+/** Live mode was asked for outside the published deployment, so no live credential was handed out. */
+export class StripeLiveModeRefusedError extends Error {
+  constructor() {
+    super(LIVE_STRIPE_REFUSED_OUTSIDE_PUBLISHED);
+    this.name = "StripeLiveModeRefusedError";
+  }
+}
+
+/**
+ * Outside the published deployment no live-mode credential leaves this module
+ * against real Stripe (launch Phase 10, increment 2; plan section C; Q3: 1;
+ * Issue #1234). Every Stripe client and every `StripeSync` — checkout,
+ * webhooks, the admin routes, boot, the mode toggle, a dev database that
+ * already stores live mode — is built from a key `getCredentials` returns, so
+ * refusing here is refusing them all. `isPublishedDeployment` decides, never
+ * `NODE_ENV`, which a dev build can set to `production` (`env.ts`). The fake
+ * driver is unaffected: it holds no credential and reaches no account.
+ */
+function refuseLiveOutsidePublished(liveMode: boolean): void {
+  if (liveMode && stripeDriver().kind === "real" && !isPublishedDeployment()) {
+    throw new StripeLiveModeRefusedError();
+  }
+}
+
+/** Both keys for a mode, from the active driver. Throws when either is absent, or for live mode outside the published app. */
 async function getCredentials(liveMode?: boolean) {
   const useLive = liveMode !== undefined ? liveMode : await isLiveMode();
+  refuseLiveOutsidePublished(useLive);
   return stripeDriver().credentials(useLive);
 }
 

@@ -336,7 +336,7 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
 
 // ── Fact of the Day's two buttons (launch Phase 12, increment 2) ────────────
 // "Send this to a friend" lands on the fact's page with ?share=1, and
-// "Make it about someone" on its Overhype page with ?who=someone; each must
+// "Overhype It" on its Overhype page with ?who=someone; each must
 // work signed out and signed in (plan *Fact of the Day*). The email's campaign
 // tags ride along and must survive.
 const TAGS = "utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day";
@@ -359,7 +359,7 @@ for (const signedIn of [false, true]) {
     await expect(page.getByText("Who are you sharing with?")).toHaveCount(0);
   });
 
-  test(`Fact of the Day's "Make it about someone" opens the Overhype page on Someone Else for ${who}`, async ({ page }) => {
+  test(`Fact of the Day's "Overhype It" opens the Overhype page on Someone Else for ${who}`, async ({ page }) => {
     if (signedIn) await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     else await seedIdentity(page);
     await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
@@ -378,7 +378,7 @@ for (const signedIn of [false, true]) {
   });
 }
 
-test("Fact of the Day's \"Make it about someone\" lands on Me while Someone Else is switched off (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", async ({ page }) => {
+test("Fact of the Day's \"Overhype It\" lands on Me while Someone Else is switched off (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", async ({ page }) => {
   await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
   await stubOverhypes(page, { someoneElse: { available: false, reason: "off", message: null } });

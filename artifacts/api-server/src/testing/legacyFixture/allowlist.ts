@@ -230,6 +230,9 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     shareCount: "keep",
     // 0199: derived from the reaction rows, by 0199's replay at load.
     reactionCounts: "drop",
+    // 0200: heat starts at zero; the fixture predates heat_events, so none is credited.
+    heat: "drop",
+    heatAt: "drop",
     hasPronouns: "fact-derived",
     isActive: "keep",
     // 0152: whether the fact was ever approved. The committed fixture predates
@@ -615,6 +618,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.transientRendersTable, "runtime-state", "IP-hash-keyed abuse log"),
   exclude(s.searchHistoryTable, "telemetry", "free-text search queries"),
   exclude(s.shareIntentsTable, "telemetry", "per-visitor share events"),
+  exclude(s.heatEventsTable, "telemetry", "who reacted to, shared or made what, written from 0200 on; the committed fixture predates it, so its facts start at zero heat"),
   exclude(s.shareLinkOpenDaysTable, "telemetry", "per-day counts of opened share links, written from 0201 on"),
   exclude(s.userSignInIdentitiesTable, "not-catalogue", "which Google or Apple account opens which account, written from 0183 on; the committed fixture predates it, and its people's older links convert at their next sign-in"),
   exclude(s.legalAcceptancesTable, "not-catalogue", "each account's acceptance of the Terms and Privacy page, written from 0162 on; the committed fixture predates it, and its people are asked once like every existing account"),

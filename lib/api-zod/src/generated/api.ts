@@ -173,7 +173,10 @@ export const ListFactsQueryParams = zod.object({
   hashtag: zod.coerce.string().optional(),
   sort: zod
     .enum(["top", "newest", "trending"])
-    .default(listFactsQuerySortDefault),
+    .default(listFactsQuerySortDefault)
+    .describe(
+      "top is all-time Wilson; trending is decayed heat, what is hot now (Wilson breaks ties); newest is by creation time.",
+    ),
   limit: zod.coerce
     .number()
     .int()
@@ -246,13 +249,15 @@ export const ListFactsResponse = zod.object({
 });
 
 /**
- * @summary Weighted-random hero fact (top ~50 Wilson-ranked, with optional exclusions)
+ * @summary Weighted-random hero fact (the top 50 live facts by heat, the same for everyone; unseen ones preferred)
  */
 export const GetHeroFactQueryParams = zod.object({
   exclude: zod.coerce
     .string()
     .optional()
-    .describe("Comma-separated list of fact IDs to exclude from selection."),
+    .describe(
+      "Comma-separated list of fact IDs the visitor has seen; unseen facts in the pool are preferred, and any of the pool is drawn when every one has been seen.",
+    ),
 });
 
 export const getHeroFactResponseFactReactionCountsLikeMin = 0;
@@ -308,7 +313,9 @@ export const GetHeroFactResponse = zod.object({
   }),
   poolSize: zod
     .int()
-    .describe("Size of the candidate pool the pick was drawn from."),
+    .describe(
+      "Size of the hero pool (at most 50), before the visitor's seen facts are set aside.",
+    ),
 });
 
 /**

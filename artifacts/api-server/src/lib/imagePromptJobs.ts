@@ -594,8 +594,11 @@ export const imageGenerationHandler: JobHandler = {
       // PLAN_PHASE7_IMAGE_OFFERING.md §2). Nothing is filed in the fact's
       // shared gallery. A picture whose credit the recovery pass already
       // returned is not delivered. It is drawn for a live fact, which no purge
-      // or render delete touches, so it takes no fact lock: members drawing
-      // the same fact never queue behind each other.
+      // or render delete touches, so it takes no fact lock of its own: members
+      // drawing the same fact never queue behind each other. Only a member's
+      // first Overhype or meme of a fact holds the fact's row, briefly, for its
+      // heat credit (lib/heat.ts), FOR NO KEY UPDATE, which no foreign-key
+      // insert waits on.
       const outcome = await fencedTransaction(db, (tx) => deliverMemberPicture(p.attemptId, storedPath, tx, markedPath));
       if (outcome === "returned") {
         logger.warn({ attemptId: p.attemptId }, "[imagePromptJobs] member picture finished after its credit was returned; not delivered");

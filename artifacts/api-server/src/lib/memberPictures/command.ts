@@ -22,6 +22,7 @@ import { userOwnsUpload } from "../uploadOwnership";
 import { clampPronouns, PROMPT_IDENTITY_SNAPSHOT_VERSION, reducePromptName, type PromptIdentitySnapshot } from "../imagePrompt/promptIdentity";
 import { creditBalance } from "../credits/ledger";
 import { NoCreditError } from "../credits/pictures";
+import { CreditModeUnreadableError } from "../credits/mode";
 import { getConfigInt } from "../adminConfig";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
 import { recordCost } from "../budgetGate";
@@ -180,6 +181,10 @@ const friendPhotoRefusal = (reason: FriendPhotoUnavailableError["reason"]) => re
   : new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
 
 const noCredit = (balance: number) => new MemberPictureError("no_credit", new NoCreditError(balance).message, 402);
+/** Which credits count could not be read (the stored Stripe mode): refused, never guessed, and nothing spent. Anything else is returned as it is, to be thrown. */
+function unreadableModeRefusal(err: unknown): unknown {
+  return err instanceof CreditModeUnreadableError ? new MemberPictureError("temporarily_unavailable", err.message, 503) : err;
+}
 
 /** Who is drawn, in full (plan PLAN_OVERHYPE_WHO.md, C2): the server's snapshot, frozen on the attempt. */
 export interface MemberSubjectSnapshot { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null }
@@ -266,7 +271,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   // Cheap refusals before any paid call: no credit, nothing to pay with. The
   // credit may be gone because this same command's first copy just spent it,
   // so its identity is read again before refusing.
-  const balance = await creditBalance(cmd.userId);
+  const balance = await creditBalance(cmd.userId).catch((err: unknown) => { throw unreadableModeRefusal(err); });
   if (balance < 1) {
     const first = await existingHandle(cmd);
     if (first) return first;
@@ -365,7 +370,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       }
       if (err instanceof NoCreditError) throw noCredit(err.balance);
       if (err instanceof TooManyPicturesInProgressError) throw new MemberPictureError("too_many_in_progress", err.message, 429);
-      throw err;
+      throw unreadableModeRefusal(err);
     }
   } finally {
     if (!referenceRecorded && trackedCopy) {

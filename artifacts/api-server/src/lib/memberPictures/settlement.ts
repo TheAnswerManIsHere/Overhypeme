@@ -20,6 +20,7 @@ import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
 import { generatePermalinkSlug } from "../permalinkSlug";
 import { isConstraintViolation } from "../webhookHandlers";
 import { closeFriendPhoto } from "./friendPhoto";
+import { creditHeatBestEffort } from "../heat";
 
 
 /** What a member's picture row in My content records it as. */
@@ -157,6 +158,13 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // A friend's photo closes when its Overhype is delivered; cleanup follows
   // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
   if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);
+  // Making an Overhype heats its fact, once per person per fact across memes
+  // and Overhypes (Q10; lib/heat.ts), in its own savepoint: a failed credit
+  // never fails the delivery. Only a first "made" by this member takes the
+  // fact's row (FOR NO KEY UPDATE, which the Overhype's foreign key above does
+  // not conflict with); a repeat is answered without a lock.
+  await creditHeatBestEffort(tx, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
+    (err) => logger.warn({ err, attemptId }, "[memberPictures] could not credit the fact's heat"));
   return "delivered";
 }
 

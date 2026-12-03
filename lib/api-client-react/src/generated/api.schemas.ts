@@ -248,7 +248,7 @@ export interface RecordFactShareResponse {
 
 export interface HeroFactResponse {
   fact: FactSummary;
-  /** Size of the candidate pool the pick was drawn from. */
+  /** Size of the hero pool (at most 50), before the visitor's seen facts are set aside. */
   poolSize: number;
 }
 
@@ -667,6 +667,7 @@ export type HandleBrowserLoginCallbackParams = {
 export type ListFactsParams = {
   search?: string;
   hashtag?: string;
+  /** top is all-time Wilson; trending is decayed heat, what is hot now (Wilson breaks ties); newest is by creation time. */
   sort?: ListFactsSort;
   /**
    * @minimum 1
@@ -686,7 +687,7 @@ export const ListFactsSort = {
 } as const;
 
 export type GetHeroFactParams = {
-  /** Comma-separated list of fact IDs to exclude from selection. */
+  /** Comma-separated list of fact IDs the visitor has seen; unseen facts in the pool are preferred, and any of the pool is drawn when every one has been seen. */
   exclude?: string;
 };
 

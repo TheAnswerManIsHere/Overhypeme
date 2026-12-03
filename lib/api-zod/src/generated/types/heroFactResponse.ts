@@ -9,6 +9,6 @@ import type { FactSummary } from "./factSummary";
 
 export interface HeroFactResponse {
   fact: FactSummary;
-  /** Size of the candidate pool the pick was drawn from. */
+  /** Size of the hero pool (at most 50), before the visitor's seen facts are set aside. */
   poolSize: number;
 }

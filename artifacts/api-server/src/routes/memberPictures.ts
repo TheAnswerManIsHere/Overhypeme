@@ -21,6 +21,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { creditLedgerTable, db, imagePromptAttemptsTable, imageGenerationRequestsTable, userAiImagesTable } from "@workspace/db";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { creditBalance, nextPictureIsFree } from "../lib/credits/ledger";
+import { readCreditMode } from "../lib/credits/mode";
 import { returnedPictures } from "../lib/credits/pictures";
 import { MEMBER_PICTURE_IN_PROGRESS } from "../lib/imagePromptAttempts";
 import { checkMemberPhoto, MemberPictureError, requestMemberPicture, type MemberPictureShape } from "../lib/memberPictures/command";
@@ -214,8 +215,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const factId = idParam.safeParse(req.params["factId"]);
   if (!factId.success) { res.status(400).json({ error: "Invalid fact" }); return; }
+  const live = await readCreditMode(db); // one read for both credit readers
   const [gags, credits, nextIsFree, someoneElse] = await Promise.all([
-    availableGags(factId.data), creditBalance(req.user.id), nextPictureIsFree(req.user.id), someoneElseAvailability(req),
+    availableGags(factId.data), creditBalance(req.user.id, db, live), nextPictureIsFree(req.user.id, db, live), someoneElseAvailability(req),
   ]);
   res.json({
     gags: gags.map((g) => ({

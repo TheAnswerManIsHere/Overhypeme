@@ -13,6 +13,7 @@ import {
   usersTable,
   factsTable,
   memesTable,
+  heatEventsTable,
 } from "@workspace/db/schema";
 import { eq, like, inArray } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -143,6 +144,12 @@ describe("createMemeRecord (photos in the local storage double)", () => {
       assert.equal(row.factId, factId);
       assert.equal(row.createdById, userId);
       assert.equal(row.aspectRatio, "landscape");
+
+      // Making a meme heats its fact, once per person per fact (Q10; lib/heat.ts).
+      const made = await db.select().from(heatEventsTable).where(eq(heatEventsTable.factId, factId));
+      assert.deepEqual(made.map((e) => [e.kind, e.itemKind, e.itemId, e.userId]), [["made", "fact", factId, userId]]);
+      const [fact] = await db.select({ heat: factsTable.heat }).from(factsTable).where(eq(factsTable.id, factId));
+      assert.ok(fact!.heat > 4.99, `the fact gained the made weight (heat ${fact!.heat})`);
     });
 
     // Launch Phase 6, increment 3 (Q15): a meme captioned for a friend
