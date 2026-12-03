@@ -9,13 +9,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { GAG_EXAMPLE_KINDS, KIND_LABEL, type FactGagsView, type GagExample, type GagView, type PerKind } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, KIND_LABEL, pickSet, type FactGagsView } from "@workspace/api-zod";
 import { gagApi } from "./gagApi";
-
-/** The picks production approval would publish for a gag. */
-export function approvedPicks(g: Pick<GagView, "pendingContent" | "pendingExamples" | "approvedExamples">): PerKind<GagExample | null> {
-  return g.pendingContent != null ? g.pendingExamples : g.approvedExamples;
-}
 
 export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: number; reloadKey?: number; onView?: (v: FactGagsView) => void }) {
   const [view, setView] = useState<FactGagsView | null>(null);
@@ -44,7 +39,7 @@ export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: num
       <p className="text-sm font-bold text-foreground uppercase tracking-wide">Approved renders</p>
       {gags.length === 0 && <p className="text-xs text-muted-foreground">No visual gags yet.</p>}
       {gags.map((g) => {
-        const picks = approvedPicks(g);
+        const picks = pickSet(g);
         const hero = picks.male;
         return (
           <div key={g.id} className="rounded-sm border-2 border-border bg-card p-3 space-y-2" data-testid="approved-gag" data-gag-slot={g.slot}>

@@ -1084,10 +1084,11 @@ function FactReviewsPanel() {
     }).spinner,
   );
   useEffect(() => {
-    if (!anyActive) return;
+    // A batch view replaces the list: nothing to keep fresh behind it.
+    if (!anyActive || batchView) return;
     const h = setInterval(() => { void load(); }, 2500);
     return () => clearInterval(h);
-  }, [anyActive, load]);
+  }, [anyActive, batchView, load]);
 
   const handleFilterChange = (f: typeof statusFilter) => {
     setStatusFilter(f);

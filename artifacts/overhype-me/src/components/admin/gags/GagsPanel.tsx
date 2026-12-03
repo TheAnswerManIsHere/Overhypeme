@@ -26,6 +26,7 @@ import {
   REST_KINDS,
   REQUIRED_GAG_EXAMPLE_KINDS,
   joinWithAnd,
+  pickSet,
   type FactGagsView,
   type GagExample,
   type GagExampleKind,
@@ -506,7 +507,7 @@ function useGagSave(factId: number, subjectNames: string[]) {
 
 /** The draft's picks for a gag: its draft change's, else its published version's. */
 function examplePicks(g: GagView): PerKind<GagExample | null> {
-  return g.pendingContent != null ? g.pendingExamples : g.approvedExamples;
+  return pickSet(g);
 }
 
 function stateWords(g: GagView): string {
@@ -794,9 +795,8 @@ function WorkbenchRender({ gag, kind, onKind, factLive, readOnly, locked, dirty,
         pickId={picks[kind]?.attemptId ?? null}
         factLive={factLive}
         canAct={!locked}
-        readOnly
+        readOnly={readOnly}
         onApprove={onApprove}
-        onDraw={() => undefined}
       />
     </div>
   );
@@ -1160,7 +1160,8 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
   canAct: boolean;
   readOnly: boolean;
   onApprove: (card: RenderScenarioCard) => void;
-  onDraw: () => void;
+  /** Its own draw button; the workbench draws through "Save and draw" instead and passes none. */
+  onDraw?: () => void;
 }) {
   const card = roles.working;
   const workingId = card?.latestAttemptId ?? null;
@@ -1231,7 +1232,7 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
             <CheckCircle2 className="w-3.5 h-3.5" /> Approve this render
           </button>
         )}
-        {!readOnly && !inFlight && (
+        {!readOnly && !inFlight && onDraw && (
           <button type="button" onClick={onDraw} disabled={!canAct} data-testid="gag-redraw-render"
             className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 text-[11px] border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">
             {card != null && status !== "missing" ? <><RefreshCw className="w-3 h-3" /> Draw again</> : <><Play className="w-3 h-3" /> Draw this render</>}

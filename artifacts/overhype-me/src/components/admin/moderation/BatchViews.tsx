@@ -17,10 +17,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Rocket, XCircle } from "lucide-react";
-import { KIND_LABEL, type GagExampleKind } from "@workspace/api-zod";
-
-export const APPROVE_BATCH_MAX = 50;
-export const PUBLISH_BATCH_MAX = 25;
+import { APPROVE_BATCH_MAX, KIND_LABEL, PUBLISH_BATCH_MAX, type GagExampleKind } from "@workspace/api-zod";
+import { request } from "../gags/gagApi";
 
 interface RenderToReview {
   reviewId: number;
@@ -45,28 +43,6 @@ interface ReadyFact {
 }
 
 type Outcome = { outcome: "approved" | "published" | "refused" | "failed"; reason?: string };
-
-async function getJson<T>(url: string): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-  try {
-    const r = await fetch(url, { credentials: "include" });
-    const d = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
-    if (!r.ok || !d) return { ok: false, error: d?.error ?? `Request failed (${r.status}).` };
-    return { ok: true, data: d };
-  } catch {
-    return { ok: false, error: "Network error." };
-  }
-}
-
-async function postJson<T>(url: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-  try {
-    const r = await fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const d = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
-    if (!r.ok || !d) return { ok: false, error: d?.error ?? `Request failed (${r.status}).` };
-    return { ok: true, data: d };
-  } catch {
-    return { ok: false, error: "Network error: nothing was confirmed. Refresh to see what changed." };
-  }
-}
 
 function OutcomeBadge({ o }: { o: Outcome | undefined }) {
   if (!o) return null;
@@ -101,7 +77,7 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
   const { picked, setPicked, toggle } = useSelection<number>();
 
   const load = useCallback(async () => {
-    const r = await getJson<{ renders: RenderToReview[]; capped: boolean }>("/api/admin/gags/renders-to-review");
+    const r = await request<{ renders: RenderToReview[]; capped: boolean }>("GET", "/api/admin/gags/renders-to-review");
     if (r.ok) { setData(r.data); setError(null); } else setError(r.error);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -112,7 +88,7 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
 
   const approve = async () => {
     setBusy(true); setSummary(null);
-    const r = await postJson<{ results: Array<{ attemptId: number } & Outcome> }>("/api/admin/gags/approve-batch", {
+    const r = await request<{ results: Array<{ attemptId: number } & Outcome> }>("POST", "/api/admin/gags/approve-batch", {
       renders: selected.map(({ reviewId, factId, gagId, attemptId, pickAttemptId }) => ({ reviewId, factId, gagId, attemptId, pickAttemptId })),
     });
     setBusy(false);
@@ -182,7 +158,7 @@ export function ReadyToPublish({ onChanged }: { onChanged?: () => void }) {
   const { picked, setPicked, toggle } = useSelection<number>();
 
   const load = useCallback(async () => {
-    const r = await getJson<{ facts: ReadyFact[]; capped: boolean }>("/api/admin/reviews/ready-to-publish");
+    const r = await request<{ facts: ReadyFact[]; capped: boolean }>("GET", "/api/admin/reviews/ready-to-publish");
     if (r.ok) { setData(r.data); setError(null); } else setError(r.error);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -194,7 +170,7 @@ export function ReadyToPublish({ onChanged }: { onChanged?: () => void }) {
   const publish = async () => {
     if (!window.confirm(`Publish ${selected.length} ${selected.length === 1 ? "fact" : "facts"}? Each goes live for members.`)) return;
     setBusy(true); setSummary(null);
-    const r = await postJson<{ results: Array<{ reviewId: number } & Outcome> }>("/api/admin/reviews/publish-batch", {
+    const r = await request<{ results: Array<{ reviewId: number } & Outcome> }>("POST", "/api/admin/reviews/publish-batch", {
       facts: selected.map((f) => ({ reviewId: f.reviewId, revision: f.revision })),
     });
     setBusy(false);

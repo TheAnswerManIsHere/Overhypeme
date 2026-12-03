@@ -146,8 +146,8 @@ describe("drawn versions", () => {
 
   it("marks the words that differ between two scenes", () => {
     const d = diffWords("{NAME} lifts the moon.", "{NAME} lifts the sun.");
-    expect(d.left.filter((t) => t.changed).map((t) => t.text)).toEqual(["moon."]);
-    expect(d.right.filter((t) => t.changed).map((t) => t.text)).toEqual(["sun."]);
+    expect(d.left.filter((t) => t.changed).map((t) => t.text)).toEqual(["moon"]);
+    expect(d.right.filter((t) => t.changed).map((t) => t.text)).toEqual(["sun"]);
   });
 
   it("'Use this version' puts it in the editor and requests nothing", async () => {

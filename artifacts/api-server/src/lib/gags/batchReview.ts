@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { db } from "@workspace/db";
 import { factsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
-import { GAG_EXAMPLE_KINDS, type FactGagsView, type GagExampleKind, type GagView, type VisualPromptStrategyOverride } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, pickSet, type FactGagsView, type GagExampleKind, type GagView, type VisualPromptStrategyOverride } from "@workspace/api-zod";
 
 import { buildFactGagsView } from "./gagView";
 import { approveGagRender, GagError } from "./gagStore";
@@ -24,16 +24,13 @@ import { stableStringify } from "../factRenderScenarios";
 
 /** How many reviews at Test Renders the list reads; past this it says it is partial. */
 export const RENDERS_REVIEW_SCAN = 200;
-/** The most renders one batch approval takes. */
-export const APPROVE_BATCH_MAX = 50;
 
 /**
  * The kind's current pick, by the rule the approval checks under its locks:
  * the draft's pick when the gag has a draft change, else the published one.
  */
 export function currentPick(gag: Pick<GagView, "pendingContent" | "pendingExamples" | "approvedExamples">, kind: GagExampleKind): number | null {
-  const set = gag.pendingContent != null ? gag.pendingExamples : gag.approvedExamples;
-  return set[kind]?.attemptId ?? null;
+  return pickSet(gag)[kind]?.attemptId ?? null;
 }
 
 export interface RenderToReview {
@@ -51,9 +48,11 @@ export interface RenderToReview {
   pickAttemptId: number | null;
 }
 
+export interface AwaitingRender { gag: GagView; kind: GagExampleKind; attemptId: number; imageUrl: string | null; pickAttemptId: number | null }
+
 /** The renders of one fact's view that await approval. */
-export function rendersToReviewOf(view: Pick<FactGagsView, "gags">): Array<{ gag: GagView; kind: GagExampleKind; attemptId: number; imageUrl: string | null; pickAttemptId: number | null }> {
-  const out: Array<{ gag: GagView; kind: GagExampleKind; attemptId: number; imageUrl: string | null; pickAttemptId: number | null }> = [];
+export function rendersToReviewOf(view: Pick<FactGagsView, "gags">): AwaitingRender[] {
+  const out: AwaitingRender[] = [];
   for (const gag of view.gags) {
     if (gag.draftRemoved) continue;
     for (const kind of GAG_EXAMPLE_KINDS) {
@@ -72,16 +71,16 @@ function sceneOf(content: VisualPromptStrategyOverride | null): string | null {
 }
 
 /** Reviews at Test Renders with their fact, oldest first, at most `RENDERS_REVIEW_SCAN`. */
-async function reviewsAtTestRenders(): Promise<{ rows: Array<{ reviewId: number; factId: number; factText: string }>; capped: boolean }> {
+async function reviewsAtTestRenders(): Promise<{ rows: Array<{ reviewId: number; factId: number; factText: string; hashtags: unknown }>; capped: boolean }> {
   const rows = await db
-    .select({ reviewId: pendingReviewsTable.id, factId: pendingReviewsTable.stagingFactId, factText: factsTable.text })
+    .select({ reviewId: pendingReviewsTable.id, factId: pendingReviewsTable.stagingFactId, factText: factsTable.text, hashtags: pendingReviewsTable.hashtags })
     .from(pendingReviewsTable)
     .innerJoin(factsTable, eq(factsTable.id, pendingReviewsTable.stagingFactId))
     .where(and(eq(pendingReviewsTable.status, "pending"), eq(pendingReviewsTable.workflowStage, "test_renders"), isNotNull(pendingReviewsTable.stagingFactId)))
     .orderBy(asc(pendingReviewsTable.createdAt), asc(pendingReviewsTable.id))
     .limit(RENDERS_REVIEW_SCAN + 1);
   return {
-    rows: rows.slice(0, RENDERS_REVIEW_SCAN).map((r) => ({ reviewId: r.reviewId, factId: r.factId!, factText: r.factText })),
+    rows: rows.slice(0, RENDERS_REVIEW_SCAN).map((r) => ({ reviewId: r.reviewId, factId: r.factId!, factText: r.factText, hashtags: r.hashtags })),
     capped: rows.length > RENDERS_REVIEW_SCAN,
   };
 }
@@ -117,6 +116,14 @@ export interface ApproveBatchItem {
   gagId: number;
   attemptId: number;
   pickAttemptId: number | null;
+}
+
+export type BatchOutcomeKind = "approved" | "published" | "refused" | "failed";
+
+/** A batch's aggregate line: how many items ended each way. */
+export function tallyOutcomes(results: Array<{ outcome: BatchOutcomeKind }>): Record<BatchOutcomeKind, number> {
+  const n = (o: BatchOutcomeKind) => results.filter((r) => r.outcome === o).length;
+  return { approved: n("approved"), published: n("published"), refused: n("refused"), failed: n("failed") };
 }
 
 export type BatchOutcome =
@@ -158,9 +165,6 @@ export async function approveRenderBatch(items: ApproveBatchItem[], adminId: str
 
 // ─── Batch publishing ───────────────────────────────────────────────────────
 
-/** The most facts one batch publish takes. */
-export const PUBLISH_BATCH_MAX = 25;
-
 /**
  * What an admin saw of a fact ready to publish, as one token: the wording, the
  * hashtags, and each gag's content and picks. A fact whose token differs at
@@ -190,18 +194,12 @@ export interface ReadyToPublish {
 /** Facts at Test Renders whose every offered gag has its approved male example (the draft passes the go-live rule). */
 export async function listReadyToPublish(): Promise<{ facts: ReadyToPublish[]; capped: boolean }> {
   const { rows, capped } = await reviewsAtTestRenders();
-  const tags = new Map(
-    rows.length
-      ? (await db.select({ id: pendingReviewsTable.id, hashtags: pendingReviewsTable.hashtags }).from(pendingReviewsTable)
-        .where(inArray(pendingReviewsTable.id, rows.map((r) => r.reviewId)))).map((r) => [r.id, r.hashtags ?? []] as const)
-      : [],
-  );
   const views = await Promise.all(rows.map((r) => buildFactGagsView(r.factId)));
   const facts: ReadyToPublish[] = [];
   rows.forEach((r, i) => {
     const view = views[i];
     if (!view?.draftReady.ok) return;
-    const hashtags = (tags.get(r.reviewId) ?? []).filter((t): t is string => typeof t === "string");
+    const hashtags = (Array.isArray(r.hashtags) ? r.hashtags : []).filter((t): t is string => typeof t === "string");
     facts.push({
       reviewId: r.reviewId,
       factId: r.factId,
@@ -209,7 +207,7 @@ export async function listReadyToPublish(): Promise<{ facts: ReadyToPublish[]; c
       hashtags,
       revision: publishRevision(r.factText, hashtags, view),
       gags: view.gags.filter((g) => !g.draftRemoved).sort((a, b) => a.slot - b.slot).map((g) => {
-        const set = g.pendingContent != null ? g.pendingExamples : g.approvedExamples;
+        const set = pickSet(g);
         return { gagId: g.id, slot: g.slot, examples: Object.fromEntries(GAG_EXAMPLE_KINDS.map((k) => [k, set[k]?.imageUrl ?? null])) as Record<GagExampleKind, string | null> };
       }),
     });

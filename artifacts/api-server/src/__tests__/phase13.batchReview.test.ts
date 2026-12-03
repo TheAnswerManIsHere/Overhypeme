@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 
 import request from "supertest";
 import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable } from "@workspace/db";
-import { imagePromptAttemptsTable, pendingReviewsTable } from "@workspace/db/schema";
+import { activityFeedTable, imagePromptAttemptsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment, type VisualPromptStrategyOverride } from "@workspace/api-zod";
 
@@ -26,6 +26,7 @@ import reviewsRouter from "../routes/reviews.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { withCast } from "./helpers/gagCast.js";
 import { giveExampleSet, giveReviewedDescription, insertExampleRender } from "./helpers/gagExampleSets.js";
+import { __setDescriptionDrafterForTest } from "../lib/gags/descriptions.js";
 
 const RUN = randomUUID().slice(0, 8);
 const scene = (text: string): VisualPromptStrategyOverride => withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: text });
@@ -54,6 +55,8 @@ const pickOf = async (gagId: number) =>
     .where(and(eq(factGagExamplesTable.gagId, gagId), eq(factGagExamplesTable.subjectKind, "male"), eq(factGagExamplesTable.stage, "pending"))))[0]?.attemptId ?? null;
 
 before(async () => {
+  // A gag save starts the description drafter; no model is called here.
+  __setDescriptionDrafterForTest(async () => "{NAME} does it.");
   adminId = `t-batch-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
   gags = buildTestApp({ kind: "authenticated", userId: adminId }, gagsRouter);
@@ -61,6 +64,7 @@ before(async () => {
 });
 
 after(async () => {
+  __setDescriptionDrafterForTest(null);
   if (factIds.length) {
     await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
     await db.delete(pendingReviewsTable).where(inArray(pendingReviewsTable.stagingFactId, factIds));
@@ -68,6 +72,8 @@ after(async () => {
     await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.factId, factIds));
     await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   }
+  // Publishing notifies the submitter, who here is the admin.
+  await db.delete(activityFeedTable).where(eq(activityFeedTable.userId, adminId));
   await db.delete(usersTable).where(eq(usersTable.id, adminId));
 });
 
