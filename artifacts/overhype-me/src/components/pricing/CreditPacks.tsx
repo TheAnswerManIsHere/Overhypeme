@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useQueryClient } from "@tanstack/react-query";
+import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { loginHrefHere } from "@/lib/safe-return-to";
 
@@ -22,6 +24,7 @@ export type PackConfirming = { state: "idle" } | { state: "confirming" } | { sta
  */
 export function usePackCheckout() {
   const { isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
   const search = new URLSearchParams(useSearch());
   const returnedSession = search.get("pack") === "success" ? search.get("session_id") : null;
   const [confirming, setConfirming] = useState<PackConfirming>({ state: "idle" });
@@ -42,7 +45,12 @@ export function usePackCheckout() {
             body: JSON.stringify({ sessionId: returnedSession }),
           });
           const body = (await r.json().catch(() => ({}))) as { credits?: number; error?: string };
-          if (r.ok && typeof body.credits === "number") { if (!cancelled) setConfirming({ state: "done", balance: body.credits }); return; }
+          if (r.ok && typeof body.credits === "number") {
+            // The header chip and the Credits card read the new balance now, not at their next interval (#1502).
+            void queryClient.invalidateQueries({ queryKey: MY_CREDITS_QUERY_KEY });
+            if (!cancelled) setConfirming({ state: "done", balance: body.credits });
+            return;
+          }
           message = body.error ?? PENDING;
           if (r.status !== 400) break;
         } catch {
@@ -52,7 +60,7 @@ export function usePackCheckout() {
       if (!cancelled) setConfirming({ state: "pending", message });
     })();
     return () => { cancelled = true; };
-  }, [returnedSession, isAuthenticated]);
+  }, [returnedSession, isAuthenticated, queryClient]);
 
   return { buy, loadingPriceId, error, confirming };
 }

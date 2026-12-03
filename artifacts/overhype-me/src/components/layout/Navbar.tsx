@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { useState } from "react";
 import { NameTag } from "@/components/NameTag";
 import { AccountMenuAvatarTrigger } from "@/components/layout/AccountMenu";
+import { CreditsChip } from "@/components/layout/CreditsChip";
 import { usePersonName } from "@/hooks/use-person-name";
 import { useAskBefore } from "@/hooks/use-identity-gate";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
@@ -144,7 +145,10 @@ export function Navbar() {
               <Search className="w-5 h-5" />
             </button>
             {isAuthenticated && !authLoading ? (
-              <AccountMenuAvatarTrigger avatarUrl={navAvatarUrl} fallbackInitial={accountFallbackInitial} onClick={() => setLocation("/profile")} />
+              <>
+                <CreditsChip />
+                <AccountMenuAvatarTrigger avatarUrl={navAvatarUrl} fallbackInitial={accountFallbackInitial} onClick={() => setLocation("/profile")} />
+              </>
             ) : !isColdMobile ? (
               <button onClick={() => setLocation(loginHrefHere())} className="w-8 h-8 rounded-full bg-secondary border border-border flex items-center justify-center text-muted-foreground" aria-label="Sign in">
                 <User className="w-4 h-4" />
@@ -214,13 +218,16 @@ export function Navbar() {
             {/* Avatar / login — chrome contains navigation only; SHARE / SUBMIT
                 / LEGENDARY no longer live here. The avatar opens Profile,
                 which carries Edit Profile, Admin Panel, Exit/Resume Admin,
-                Forget Me and Sign Out in both layouts — Membership only on
-                desktop and only for non-Legendary members; Submit lives on
-                /library. (There is no avatar dropdown — see AccountMenu.tsx
+                Forget Me and Sign Out in both layouts, and Go Legendary for
+                non-members; the credits chip beside it opens the credit pack
+                (#1502); Submit lives on /library. (There is no avatar dropdown — see AccountMenu.tsx
                 for the two destinations Profile does not cover.) */}
             <div className="flex items-center gap-3">
               {!authLoading && (isAuthenticated ? (
-                <AccountMenuAvatarTrigger avatarUrl={navAvatarUrl} fallbackInitial={accountFallbackInitial} onClick={() => setLocation("/profile")} />
+                <>
+                  <CreditsChip />
+                  <AccountMenuAvatarTrigger avatarUrl={navAvatarUrl} fallbackInitial={accountFallbackInitial} onClick={() => setLocation("/profile")} />
+                </>
               ) : (
                 <Button variant="primary" size="sm" onClick={() => setLocation(loginHrefHere())} className="gap-2 whitespace-nowrap">
                   <LogIn className="w-4 h-4" /> SIGN IN

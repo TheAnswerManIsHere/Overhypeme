@@ -12,12 +12,13 @@
  * Five of its seven items are on the Profile page the avatar now opens, in
  * BOTH the desktop and mobile action blocks: Edit Profile, Admin Panel,
  * Exit/Resume Admin, Forget Me, Sign Out. The other two are not universally
- * reachable, and neither gap is created by this deletion — the menu never
+ * reachable, and neither gap was created by this deletion — the menu never
  * rendered, so both have been unreachable all along. Recorded on #565:
  *
- *   - **Membership** (`/pricing`) is on Profile's DESKTOP block only, behind
- *     `!isLegendaryMember` — so an existing Legendary member has no link on
- *     desktop, and no one has one below the `md` breakpoint at all.
+ *   - **Membership** (`/pricing`): closed by #1502. Profile shows Go
+ *     Legendary in both blocks for non-members, the header's credits chip and
+ *     Profile's Credits card lead every signed-in visitor to the credit pack,
+ *     and the site footer links Pricing.
  *   - **Invite friends** opened a global `ShareModal` with no fact context.
  *     No other surface offers that; `FactActionCluster` mounts the same modal
  *     but only ever to share one fact.

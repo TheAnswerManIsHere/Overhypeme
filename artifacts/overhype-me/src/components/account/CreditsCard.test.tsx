@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MemberCreditLine, MemberCreditStatement } from "@workspace/api-zod";
-import { CreditsCard, CREDITS_REFRESH_MS } from "./CreditsCard";
+import { CreditsCard } from "./CreditsCard";
+import { CREDITS_REFRESH_MS } from "./creditsQuery";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -123,5 +124,25 @@ describe("CreditsCard", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
     await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 credits"));
     expect(texts()[0]).toContain("Membership credits");
+  });
+
+  it("offers Get more credits, to the credit pack, while loading, after a failed read and once loaded (#1502)", async () => {
+    const link = () => screen.getByTestId("profile-credits-get-more");
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const loading = renderCard();
+    expect(link().getAttribute("href")).toBe("/pricing#credits");
+    loading.unmount();
+
+    stub(() => ({ status: 500 }));
+    const failed = renderCard();
+    await screen.findByText("Couldn't load your credits.");
+    expect(link().getAttribute("href")).toBe("/pricing#credits");
+    failed.unmount();
+
+    stub(() => ({ balance: 3, hasOlder: false, lines: [] }));
+    renderCard();
+    await screen.findByTestId("profile-credits-balance");
+    expect(link().getAttribute("href")).toBe("/pricing#credits");
+    expect(link().textContent).toContain("Get more credits");
   });
 });
