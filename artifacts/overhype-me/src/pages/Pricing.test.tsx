@@ -3,8 +3,9 @@
  * @subsystem membership
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
 
 const auth = vi.hoisted(() => ({ value: { isAuthenticated: false, user: null as null | Record<string, unknown>, isLoading: false, role: "anonymous" } }));
 const search = vi.hoisted(() => ({ value: "" }));
@@ -16,6 +17,11 @@ vi.mock("wouter", async (orig) => ({ ...(await orig<typeof import("wouter")>()),
 vi.mock("@/lib/readOnlyNotice", async (orig) => ({ ...(await orig<typeof import("@/lib/readOnlyNotice")>()), isReadOnlyNow: () => readOnly.value }));
 
 import Pricing from "./Pricing";
+
+// The pack confirmation refreshes the shared credits read (#1502), so the page needs a query client.
+function render(ui: ReactElement) {
+  return rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+}
 
 const membership = (meta: Record<string, string> = { overhype_credits_monthly: "40", overhype_credits_annual: "400" }) => ({
   id: "prod_legendary", name: "Legendary", description: null, metadata: { overhype_membership: "true", ...meta },
@@ -241,6 +247,18 @@ describe("Pricing — the return from a pack checkout", () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("credit-pack-confirmed").textContent).toContain("You now have 31 credits."));
     expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have 31 credits");
+  });
+
+  it("a confirmed pack refreshes the shared credits read, so the header chip and the Credits card show it now (#1502)", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    signIn("registered");
+    search.value = "pack=success&session_id=cs_1";
+    routes["/api/member-pictures"] = { body: { credits: 1 } };
+    routes["/api/stripe/checkout/confirm"] = { body: { credits: 31 } };
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("credit-pack-confirmed")).toBeTruthy());
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-credits"] });
+    invalidate.mockRestore();
   });
 });
 

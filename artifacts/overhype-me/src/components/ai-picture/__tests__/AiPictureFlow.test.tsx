@@ -387,6 +387,17 @@ describe("the Overhype page", () => {
     expect(sent()[1]!["requestId"], "a refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
   });
 
+  it("a started Overhype refreshes the shared credits read, so the header chip shows the spend now (#1502)", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
+    renderFlow();
+    await ready();
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["my-credits"] });
+    fireEvent.click(confirm());
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-credits"] }), S);
+    invalidate.mockRestore();
+  });
+
   it("a member who may remove it can untick it, and the request says so", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow({ canRemoveWatermark: true });

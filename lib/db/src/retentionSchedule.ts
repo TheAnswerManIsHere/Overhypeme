@@ -205,8 +205,14 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   email_address_tokens: {
     personal: "an email address and the random token its unsubscribe links carry",
     rules: [
-      { kind: "kept", reason: "while the account exists: every list email's unsubscribe link must keep working (plan PLAN_PHASE12_EMAIL_AND_LIST.md)" },
+      { kind: "kept", reason: "while the account exists: every list email's unsubscribe link must keep working (plan PLAN_PHASE12_EMAIL_AND_LIST.md); an invite token, issued for a bare address with no account, is kept so every invite's block link keeps working" },
       { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
+  email_suppressions: {
+    personal: "an email address, and whether it bounced, reported our email as spam, or asked for no more invites",
+    rules: [
+      { kind: "kept", reason: "so a bounce, a spam report or an invite block goes on being honoured, including after the account that used the address is deleted: it holds the bare address and the reason only (plan PLAN_PHASE12_EMAIL_AND_LIST.md, increment 4)" },
     ],
   },
   support_requests: {
@@ -361,6 +367,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   stored_file_deletions: systemKept("picture files still to delete, and the record of each one removed (migration 0174); a storage path, no person"),
   fact_gag_fold_archive: systemKept("the reversal record of the gag fold (migration 0147)"),
   reference_research_cache: systemKept("cached research about a fact"),
+  email_webhook_events: systemKept("the id and type of each email-provider report already processed (migration 0198), so a redelivered report changes nothing; no address"),
   fact_of_the_day_sends: systemKept("which fact Fact of the Day sent on each New York day and how many emails it queued (migration 0195): the picker's 30-day memory; no person"),
   fal_pricing_cache: systemKept("engine prices"),
   entitlement_grid_revision: systemKept("a version counter"),

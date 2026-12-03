@@ -1,5 +1,5 @@
 /**
- * Migration 0198 (launch Phase 6, increment 4; plan
+ * Migration 0199 (launch Phase 6, increment 4; plan
  * docs/plans/PLAN_PHASE6_THE_LOOP.md, Data Model and Migration Impact): the
  * reaction row's vocabulary, one row per person per item, and stored counts.
  *
@@ -25,9 +25,9 @@ import { pool } from "@workspace/db";
 import { computeWilsonScore } from "../lib/reactions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const M0198 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0198_reactions_row.sql"), "utf8");
+const M0199 = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0199_reactions_row.sql"), "utf8");
 
-describe("migration 0198: the reaction row", () => {
+describe("migration 0199: the reaction row", () => {
   it("converts the vocabulary, keeps one row per person per item, derives every count, and is idempotent", async () => {
     const client = await pool.connect();
     try {
@@ -44,7 +44,7 @@ describe("migration 0198: the reaction row", () => {
       await client.query(`ALTER TABLE facts DROP COLUMN reaction_counts`);
       await client.query(`ALTER TABLE user_ai_images DROP COLUMN reaction_counts, DROP COLUMN reaction_total`);
 
-      const tag = `m0198-${randomUUID().slice(0, 8)}`;
+      const tag = `m0199-${randomUUID().slice(0, 8)}`;
       const a = `${tag}-a`, b = `${tag}-b`;
       for (const u of [a, b]) await client.query(`INSERT INTO users (id, email) VALUES ($1, $2)`, [u, `${u}@example.test`]);
       const factId = Number((await client.query<{ id: string }>(`INSERT INTO facts (text, is_active, upvotes, downvotes) VALUES ($1, false, 9, 9) RETURNING id`, [tag])).rows[0]!.id);
@@ -71,7 +71,7 @@ describe("migration 0198: the reaction row", () => {
       // The facts just inserted queued the deferred live-fact trigger, and an
       // ALTER refuses a table with pending trigger events: run those first.
       await client.query("SET CONSTRAINTS ALL IMMEDIATE");
-      await client.query(M0198);
+      await client.query(M0199);
 
       const rows = async () => (await client.query<{ user_id: string | null; target_type: string; target_id: number; reaction_type: string }>(
         `SELECT user_id, target_type, target_id, reaction_type FROM reactions WHERE target_id = ANY($1) AND (user_id IN ($2, $3) OR user_id IS NULL) ORDER BY target_type, user_id NULLS LAST, reaction_type`,
@@ -105,7 +105,7 @@ describe("migration 0198: the reaction row", () => {
       const snapshot = async () => JSON.stringify([await rows(), await fact(factId), await fact(quietFact),
         (await client.query(`SELECT reaction_total, reaction_counts FROM memes WHERE id = $1`, [memeId])).rows]);
       const before = await snapshot();
-      await client.query(M0198);
+      await client.query(M0199);
       assert.equal(await snapshot(), before, "a re-run is a no-op");
     } finally {
       await client.query("ROLLBACK").catch(() => undefined);

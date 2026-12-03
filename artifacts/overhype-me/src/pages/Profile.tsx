@@ -13,7 +13,8 @@ import { ShieldAlert, ShieldCheck, ShieldOff, LogOut, Clock, ThumbsUp, FileText,
 import { ImageCard } from "@/components/ui/ImageCard";
 import { Link, useLocation } from "wouter";
 import { useInfiniteQuery, useQueryClient, useQuery } from "@tanstack/react-query";
-import { CreditsCard, MY_CREDITS_QUERY_KEY } from "@/components/account/CreditsCard";
+import { CreditsCard } from "@/components/account/CreditsCard";
+import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { AccessGate } from "@/components/AccessGate";
@@ -1114,6 +1115,12 @@ export default function Profile() {
             {!editing && (
               <Button variant="outline" onClick={openEditor} className="gap-2">
                 <Pencil className="w-4 h-4" /> Edit Profile
+              </Button>
+            )}
+            {/* The mobile block's Go Legendary, matching the desktop block's (#1502). */}
+            {!isLegendaryMember && (
+              <Button onClick={() => setLocation("/pricing")} className="gap-2" data-testid="profile-go-legendary-mobile">
+                <Crown className="w-4 h-4" /> Go Legendary
               </Button>
             )}
             {isRealAdmin && isAdminModeOn && (

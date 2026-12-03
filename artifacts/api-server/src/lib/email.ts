@@ -42,7 +42,7 @@ import {
 } from "./asyncJobs";
 import { fencedTransaction } from "./jobFence";
 import { emailClassOf, type EmailKind } from "./emailKinds";
-import { listDeliveryBlock, type ListSkipReason } from "./emailChoices";
+import { listDeliveryBlock, suppressionBlock, type ListSkipReason, type SUPPRESSED_SKIP_REASON } from "./emailChoices";
 import { tagEmailLinks } from "./emailLinks";
 // NOTE: Do NOT add a static import of ./adminNotify here. adminNotify imports
 // sendEmail from this file, so a static import would create a circular module
@@ -550,7 +550,7 @@ export function effectiveEmailKind(ep: Pick<EmailJobPayload, "kind" | "subject">
 export const RECIPIENT_SUSPENDED_SKIP = { skipped: true, reason: "recipient_suspended" } as const;
 
 /** Why a job is held back at delivery: the suspension rule's reason, or a list email's (launch Phase 12). */
-type HoldReason = typeof RECIPIENT_SUSPENDED_SKIP.reason | ListSkipReason;
+type HoldReason = typeof RECIPIENT_SUSPENDED_SKIP.reason | typeof SUPPRESSED_SKIP_REASON | ListSkipReason;
 
 /** The address a job will actually send to: its frozen message's, else the payload's. */
 function recipientOf(ep: EmailJobPayload): string {
@@ -617,6 +617,12 @@ async function runEmailJob(ep: EmailJobPayload, row: ClaimedJobRow): Promise<Han
   const listTopic = emailClass.class === "list" ? emailClass.topic : null;
   const holdReason = async (executor: Parameters<typeof listDeliveryBlock>[0], lock: boolean): Promise<HoldReason | null> => {
     if (suppressible && await recipientSuspended(executor, recipient, lock)) return RECIPIENT_SUSPENDED_SKIP.reason;
+    // Launch Phase 12, increment 4: a list or invite email to a bounced,
+    // complained or (for an invite) blocked address. Account mail never asks.
+    if (emailClass.class !== "account") {
+      const suppressed = await suppressionBlock(executor, emailClass.class, recipient, lock);
+      if (suppressed) return suppressed;
+    }
     return listTopic ? listDeliveryBlock(executor, ep.memberId, listTopic, recipient, lock) : null;
   };
   const heldBack = (reason: HoldReason): HandlerResult => {
@@ -1229,14 +1235,26 @@ ${divider()}
   return { subject, text, html };
 }
 
+/** The share invite's "Don't send me these" line (launch Phase 12, increment 4), in the footer; nothing when no link was issued. */
+function inviteBlockFooter(blockUrl: string | null): string {
+  if (!blockUrl) return "";
+  return `<br />Don&#39;t want these? <a href="${escapeHtml(blockUrl)}" style="color:${BRAND_ORANGE};text-decoration:none;">Don&#39;t send me these</a>`;
+}
+
+function inviteBlockText(blockUrl: string | null): string[] {
+  return blockUrl ? ["", `Don't want these? Don't send me these: ${blockUrl}`] : [];
+}
+
 export function buildShareInviteEmail(
   recipientName: string | null,
   shareUrl: string,
   senderName: string | null,
   /** A personalised page (the default), or a meme or an Overhype, which is the same for everyone (launch Phase 6, increment 2). */
   kind: "page" | "meme" | "overhype" = "page",
+  /** The recipient's "Don't send me these" link (launch Phase 12, increment 4), when one was issued. */
+  blockUrl: string | null = null,
 ): Pick<EmailPayload, "subject" | "text" | "html"> {
-  if (kind !== "page") return buildItemShareEmail(recipientName, shareUrl, senderName, kind);
+  if (kind !== "page") return buildItemShareEmail(recipientName, shareUrl, senderName, kind, blockUrl);
   const name = recipientName ?? "you";
   const fromPhrase = senderName ? `${senderName} thinks` : "Someone thinks";
   const subject = `${fromPhrase} you deserve to be hyped`;
@@ -1251,6 +1269,7 @@ export function buildShareInviteEmail(
     shareUrl,
     "",
     "— The Overhype.me Team",
+    ...inviteBlockText(blockUrl),
   ].join("\n");
 
   const siteUrl = getSiteBaseUrl();
@@ -1269,7 +1288,7 @@ ${divider()}
 
   const html = buildEmailShell(
     body,
-    "You&#39;re receiving this because someone shared Overhype.me with you.",
+    `You&#39;re receiving this because someone shared Overhype.me with you.${inviteBlockFooter(blockUrl)}`,
   );
 
   return { subject, text, html };
@@ -1281,6 +1300,7 @@ function buildItemShareEmail(
   shareUrl: string,
   senderName: string | null,
   kind: "meme" | "overhype",
+  blockUrl: string | null,
 ): Pick<EmailPayload, "subject" | "text" | "html"> {
   const what = kind === "meme" ? "a meme" : "an Overhype";
   const from = senderName ?? "Someone";
@@ -1295,6 +1315,7 @@ function buildItemShareEmail(
     shareUrl,
     "",
     "— The Overhype.me Team",
+    ...inviteBlockText(blockUrl),
   ].join("\n");
   const siteUrl = getSiteBaseUrl();
   const body = `
@@ -1304,7 +1325,7 @@ ${ctaButton(shareUrl, "See it")}
 ${linkFallback(shareUrl)}
 ${divider()}
 <p style="margin:0;font-size:12px;color:#888888;line-height:1.7;font-family:'Inter',-apple-system,sans-serif;">Not sure what Overhype.me is? <a href="${siteUrl}" target="_blank" style="color:${BRAND_ORANGE};text-decoration:none;">Find out here.</a> If you didn&#39;t expect this, you can safely ignore&nbsp;it.</p>`;
-  const html = buildEmailShell(body, "You&#39;re receiving this because someone shared something on Overhype.me with you.");
+  const html = buildEmailShell(body, `You&#39;re receiving this because someone shared something on Overhype.me with you.${inviteBlockFooter(blockUrl)}`);
   return { subject, text, html };
 }
 

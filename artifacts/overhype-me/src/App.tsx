@@ -21,6 +21,7 @@ import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
 import SentryFallback from "@/components/SentryFallback";
+import { isCreditsArrival } from "@/lib/creditsLanding";
 
 // Pages — lazy-loaded so each route is its own JS chunk
 const Home = lazy(() => import("@/pages/Home"));
@@ -256,6 +257,8 @@ function GAPageTracker() {
 function ScrollToTop() {
   const [location] = useLocation();
   useEffect(() => {
+    // The credit pack's own landing owns this one destination (#1502).
+    if (isCreditsArrival(window.location.pathname, window.location.hash)) return;
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
   return null;

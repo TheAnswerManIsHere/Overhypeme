@@ -112,6 +112,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   maintenance_runs: { class: "runtime" },
   // Which fact Fact of the Day sent on each New York day (0195, launch Phase 12 increment 2).
   fact_of_the_day_sends: { class: "runtime" },
+  email_webhook_events: { class: "runtime" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },
@@ -194,6 +195,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   email_list_choices: { class: "product" },
   email_list_choice_history: { class: "product" },
   email_address_tokens: { class: "product" },
+  email_suppressions: { class: "product" },
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },
   user_fact_preferences: { class: "product" },

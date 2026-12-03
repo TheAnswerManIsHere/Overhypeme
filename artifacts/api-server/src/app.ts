@@ -24,6 +24,8 @@ import { securityHeaders } from "./lib/securityHeaders";
 import { cspReportRouter } from "./lib/cspReport";
 import { createGlobalLimiter, globalLimiterLogLevel, type GlobalRateLimiterOverrides } from "./lib/rateLimit";
 import { emailUnsubscribeRouter } from "./routes/emailUnsubscribe";
+import { resendWebhookHandler } from "./routes/emailWebhook";
+import { RESEND_WEBHOOK_PATH } from "./lib/emailWebhook";
 import { healthzHandler } from "./routes/health";
 import { devPreviewGate } from "./middlewares/devPreviewGate";
 
@@ -32,6 +34,7 @@ const CSRF_COOKIE = "csrf_token";
 const CSRF_HEADER = "x-csrf-token";
 const ORIGIN_EXEMPT_PATHS = new Set([
   "/api/stripe/webhook",
+  RESEND_WEBHOOK_PATH,
   // Apple Sign In uses response_mode=form_post: Apple's servers POST the
   // authorization code from appleid.apple.com, which is not in our allowed
   // origins list. CSRF protection for this route is provided by Apple's own
@@ -260,6 +263,12 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
   // body-scrubbing are in routes/emailUnsubscribe.ts.
   app.use("/api", emailUnsubscribeRouter());
 
+  // Resend's bounce and complaint reports (launch Phase 12, increment 4):
+  // verified on the raw body, so ahead of express.json(), and behind the
+  // global limiter (PR #1506 round 1, CodeQL): an unsigned flood stops there.
+  // A throttled report gets a 429, which Resend retries; it is applied once.
+  app.post(RESEND_WEBHOOK_PATH, express.raw({ type: "application/json", limit: "256kb" }), resendWebhookHandler);
+
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: true }));
@@ -362,6 +371,7 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     "/api/stripe/portal",
     "/api/stripe/subscription",
     "/api/stripe/webhook",
+    RESEND_WEBHOOK_PATH,
     "/api/share",
     "/api/storage/uploads",
     "/api/storage/upload-avatar",

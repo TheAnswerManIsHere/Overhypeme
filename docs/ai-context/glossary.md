@@ -976,7 +976,7 @@ tapping their own clears it. For a fact's all-time standing (Wilson, which
 drives [Top Facts](#top-facts) and a fact's rank) any of the five counts as up
 and 👎 as down. Search does **not** factor reactions in. Replaced the fact
 **rating** (up or down) and the meme and comment **heart** in launch Phase 6
-(migration 0198: an up became 👍, a heart ❤️, a down 👎).
+(migration 0199: an up became 👍, a heart ❤️, a down 👎).
 → [community-and-engagement](./community-and-engagement.md)
 
 ### Rating

@@ -141,6 +141,8 @@
             body: JSON.stringify(payload),
           }).then(function (res) {
             if (res.status === 404) return { invalid: true };
+            // A list can't be turned back on while a spam report or a bounce stands for the address (launch Phase 12, increment 4).
+            if (res.status === 409) return { blocked: true };
             if (!res.ok) throw new Error("status " + res.status);
             return res.json();
           });
@@ -229,6 +231,11 @@
             pending = null;
             setBusy(false);
             if (out.invalid) return show("invalid");
+            if (out.blocked) {
+              render();
+              note("We can't send list emails to this address any more: it bounced, or someone reported our email as spam. To change that, write to support@overhype.me.", false);
+              return;
+            }
             state.choices = copy(out.choices);
             state.address = out.address;
             state.action = p.action;

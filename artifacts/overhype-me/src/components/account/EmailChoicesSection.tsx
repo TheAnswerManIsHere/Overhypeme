@@ -1,5 +1,5 @@
 /**
- * @purpose Profile → Email (launch Phase 12, increment 1): the member's two list-email switches, Fact of the Day and Product news, read from and saved to /api/users/me/email-choices. Loading, per-switch saving, saved, and failed-with-retry states; works during a read-only pause, since list email keeps sending then.
+ * @purpose Profile → Email (launch Phase 12, increment 1): the member's two list-email switches, Fact of the Day and Product news, read from and saved to /api/users/me/email-choices. Loading, per-switch saving, saved, and failed-with-retry states; works during a read-only pause, since list email keeps sending then. While a spam report or a hard bounce stands for the member's address (increment 4), the switches say so and cannot be turned on.
  * @subsystem accounts-auth
  */
 import { useState } from "react";
@@ -14,16 +14,20 @@ const EMAIL_CHOICES_QUERY_KEY = ["users", "me", "email-choices"] as const;
 
 type Topic = "fact_of_the_day" | "product_news";
 type Choices = Record<Topic, boolean>;
+/** Why list email can't be turned on for this address, in the server's words, or null. */
+type Blocked = { reason: "complaint" | "hard_bounce"; message: string } | null;
+type EmailChoices = { choices: Choices; blocked: Blocked };
 
 const TOPICS: { topic: Topic; name: string; line: string }[] = [
   { topic: "fact_of_the_day", name: "Fact of the Day", line: "One fact a day, made about you. Daily." },
   { topic: "product_news", name: "Product news", line: "What's new on Overhype.me. Occasional — none yet." },
 ];
 
-async function fetchChoices(): Promise<Choices> {
+async function fetchChoices(): Promise<EmailChoices> {
   const res = await fetch(ENDPOINT, { credentials: "include", cache: "no-store" });
   if (!res.ok) throw new Error(`status ${res.status}`);
-  return ((await res.json()) as { choices: Choices }).choices;
+  const data = (await res.json()) as { choices: Choices; blocked?: Blocked };
+  return { choices: data.choices, blocked: data.blocked ?? null };
 }
 
 export function EmailChoicesSection() {
@@ -44,12 +48,17 @@ export function EmailChoicesSection() {
         credentials: "include",
         body: JSON.stringify({ topic, subscribed }),
       });
-      const data = (await res.json().catch(() => ({}))) as { choices?: Choices; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { choices?: Choices; blocked?: Blocked; error?: string };
+      if (res.status === 409 && data.blocked) {
+        // Refused: the address is blocked. The notice says why; there is nothing to retry.
+        queryClient.setQueryData<EmailChoices>(EMAIL_CHOICES_QUERY_KEY, (prev) => prev && { ...prev, blocked: data.blocked ?? null });
+        return;
+      }
       if (!res.ok || !data.choices) {
         setFailed({ topic, subscribed, message: data.error ?? "That didn't save." });
         return;
       }
-      queryClient.setQueryData(EMAIL_CHOICES_QUERY_KEY, data.choices);
+      queryClient.setQueryData<EmailChoices>(EMAIL_CHOICES_QUERY_KEY, { choices: data.choices, blocked: data.blocked ?? null });
       setSaved(topic);
     } catch {
       setFailed({ topic, subscribed, message: "Network error." });
@@ -78,10 +87,16 @@ export function EmailChoicesSection() {
         </div>
       )}
 
+      {query.data?.blocked && (
+        <p className="text-sm text-destructive font-medium mb-4" role="status" data-testid="email-choices-blocked">{query.data.blocked.message}</p>
+      )}
+
       {query.data && (
         <div className="space-y-4">
           {TOPICS.map(({ topic, name, line }) => {
-            const on = query.data[topic];
+            const on = query.data.choices[topic];
+            // Blocked: an off switch stays off (turning it on would not deliver); an on one can still be turned off.
+            const locked = !!query.data.blocked && !on;
             return (
               <div key={topic} className="flex items-center justify-between gap-4">
                 <div>
@@ -94,7 +109,7 @@ export function EmailChoicesSection() {
                     checked={on}
                     onCheckedChange={(next) => { void save(topic, next); }}
                     aria-labelledby={`email-choice-${topic}-label`}
-                    disabled={saving !== null}
+                    disabled={saving !== null || locked}
                     data-testid={`email-choice-${topic}`}
                   />
                 </div>

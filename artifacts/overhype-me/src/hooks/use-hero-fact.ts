@@ -43,6 +43,16 @@ function writeSessionPick(fact: FactSummary | null) {
   } catch { /* ignore */ }
 }
 
+/**
+ * Patch the stored hero pick when its fact changes elsewhere (a reaction), so
+ * the Home hero, which keeps its pick for the tab's life outside the query
+ * cache, does not bring back a stale value on return. Another fact: no-op.
+ */
+export function patchHeroPick(factId: number, patch: Partial<FactSummary>): void {
+  const pick = readSessionPick();
+  if (pick && pick.id === factId) writeSessionPick({ ...pick, ...patch });
+}
+
 interface UseHeroFactReturn {
   fact:      FactSummary | null;
   isLoading: boolean;

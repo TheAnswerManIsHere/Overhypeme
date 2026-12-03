@@ -45,7 +45,7 @@ BEGIN
   )
   DELETE FROM reactions r USING ranked WHERE r.id = ranked.id AND ranked.rn > 1;
   GET DIAGNOSTICS removed = ROW_COUNT;
-  RAISE NOTICE '0198: % duplicate reaction row(s) removed (one row per person per item)', removed;
+  RAISE NOTICE '0199: % duplicate reaction row(s) removed (one row per person per item)', removed;
 END $$;
 --> statement-breakpoint
 DO $$
@@ -54,7 +54,7 @@ BEGIN
   UPDATE reactions SET reaction_type = CASE reaction_type WHEN 'up' THEN 'like' WHEN 'heart' THEN 'love' WHEN 'down' THEN 'dislike' END
    WHERE reaction_type IN ('up', 'heart', 'down');
   GET DIAGNOSTICS converted = ROW_COUNT;
-  RAISE NOTICE '0198: % reaction row(s) converted to the new vocabulary', converted;
+  RAISE NOTICE '0199: % reaction row(s) converted to the new vocabulary', converted;
 END $$;
 --> statement-breakpoint
 DROP INDEX IF EXISTS "UQ_reactions_user_target_type";
@@ -154,5 +154,5 @@ BEGIN
   UPDATE comments c SET reaction_counts = agg.counts, reaction_total = agg.total FROM agg WHERE c.id = agg.id;
   GET DIAGNOSTICS n_comments = ROW_COUNT;
 
-  RAISE NOTICE '0198: recounted % fact(s), % meme(s), % Overhype row(s), % comment(s)', n_facts, n_memes, n_overhypes, n_comments;
+  RAISE NOTICE '0199: recounted % fact(s), % meme(s), % Overhype row(s), % comment(s)', n_facts, n_memes, n_overhypes, n_comments;
 END $$;

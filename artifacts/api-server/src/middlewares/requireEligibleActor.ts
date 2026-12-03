@@ -66,7 +66,7 @@ const SUPPORT: readonly RouteKey[] = ["POST /support/contact"];
 // from every account state (plan: a member held at a sign-in step, or
 // suspended, can still unsubscribe). These routes are mounted ahead of the
 // gate (app.ts), so the entries record the decision rather than enforce it.
-const UNSUBSCRIBE: readonly RouteKey[] = ["POST /email/unsubscribe", "POST /email/unsubscribe/one-click"];
+const UNSUBSCRIBE: readonly RouteKey[] = ["POST /email/unsubscribe", "POST /email/unsubscribe/one-click", "POST /email/unsubscribe/invites"];
 
 /**
  * State → the routes that state may still write through. One exported table,

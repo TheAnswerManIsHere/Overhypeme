@@ -21,7 +21,7 @@ import express, { type Express } from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { usersTable, asyncJobsTable, memesTable, factsTable } from "@workspace/db/schema";
+import { usersTable, asyncJobsTable, memesTable, factsTable, emailAddressTokensTable, emailSuppressionsTable } from "@workspace/db/schema";
 import { eq, like, sql, and } from "drizzle-orm";
 
 type EmailJobPayload = { to: string; subject: string; text: string; html?: string | null; kind?: string | null };
@@ -72,6 +72,8 @@ async function cleanup(): Promise<void> {
     sql`${asyncJobsTable.payload}->>'to' LIKE ${`${RECIPIENT_PREFIX}%`}`,
   ));
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
+  await db.delete(emailAddressTokensTable).where(like(emailAddressTokensTable.addressNormalized, `${RECIPIENT_PREFIX}%`));
+  await db.delete(emailSuppressionsTable).where(like(emailSuppressionsTable.addressNormalized, `${RECIPIENT_PREFIX}%`));
 }
 
 const validBody = () => ({
@@ -236,6 +238,25 @@ describe("POST /share/invite", () => {
     // Rebuilt on the site's own address, whatever host the client sent.
     assert.match(p.text ?? "", /https:\/\/overhype\.me\/facts\/12\?displayName=Alex&pronouns=they%2Fthem/);
     assert.doesNotMatch(p.text ?? "", /replit\.dev/);
+  });
+
+  it("carries the recipient's \"Don't send me these\" link, and answers a blocked recipient exactly as any other (launch Phase 12, increment 4)", async () => {
+    const body = validBody();
+    const res = await request(makeApp()).post("/share/invite").send(body);
+    assert.equal(res.status, 200);
+    const [token] = await db.select({ token: emailAddressTokensTable.token }).from(emailAddressTokensTable)
+      .where(and(eq(emailAddressTokensTable.kind, "invite"), eq(emailAddressTokensTable.addressNormalized, body.recipientEmail)));
+    assert.ok(token, "an invite token was issued for the address");
+    const [row] = await db.select().from(asyncJobsTable).where(whereEmailTo(body.recipientEmail));
+    const p = emailPayload(row!);
+    assert.ok((p.text ?? "").includes(`/stop-invites`) && (p.text ?? "").includes(`#t=${token.token}`), "the text carries the block link");
+    assert.ok((p.html ?? "").includes(`#t=${token.token}`), "the HTML carries the block link");
+
+    await db.insert(emailSuppressionsTable).values({ addressNormalized: body.recipientEmail, reason: "invite_block" });
+    __resetShareInviteGuardsForTests();
+    const again = await request(makeApp()).post("/share/invite").send({ ...body, shareUrl: "https://overhype.me/" });
+    assert.equal(again.status, 200);
+    assert.deepEqual(again.body, { success: true }, "the sender cannot tell the address blocked invites");
   });
 
   it("uses authed displayName as sender", async () => {

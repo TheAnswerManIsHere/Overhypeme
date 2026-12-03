@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 
 /**
- * The reaction row (launch Phase 6, increment 4; migration 0198): one row per
+ * The reaction row (launch Phase 6, increment 4; migration 0199): one row per
  * person per item, holding one of six reactions, on a fact, a meme, an
  * Overhype or a comment. Switching replaces the row; clearing deletes it.
  * Each target stores the counts derived from these rows (lib/reactions.ts).

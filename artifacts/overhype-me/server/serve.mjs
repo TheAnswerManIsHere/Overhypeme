@@ -85,6 +85,8 @@ const EXPLANATION_FILE = "/unavailable.html";
 /** The standalone unsubscribe page (launch Phase 12): served outside the app, like the explanation page. Same path as the API's lib/emailLinks.ts. */
 const UNSUBSCRIBE_PATH = "/unsubscribe";
 const UNSUBSCRIBE_FILE = "/unsubscribe.html";
+const INVITE_BLOCK_PATH = "/stop-invites";
+const INVITE_BLOCK_FILE = "/stop-invites.html";
 
 /** Cache-Control for a content-hashed build file; matches CACHE.STATIC_IMMUTABLE in the API's lib/cacheHeaders.ts. */
 export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
@@ -272,8 +274,8 @@ export function createHandler(root, options = {}) {
       const page = fileAt(absoluteRoot, EXPLANATION_FILE);
       if (page) return send(req, res, page, base, denyFraming);
     }
-    if (urlPath === UNSUBSCRIBE_PATH) {
-      const page = fileAt(absoluteRoot, UNSUBSCRIBE_FILE);
+    if (urlPath === UNSUBSCRIBE_PATH || urlPath === INVITE_BLOCK_PATH) {
+      const page = fileAt(absoluteRoot, urlPath === UNSUBSCRIBE_PATH ? UNSUBSCRIBE_FILE : INVITE_BLOCK_FILE);
       // No caching: the page is tiny, and an old copy must never outlive a fix.
       if (page) return send(req, res, page, base, denyFraming, "no-store");
     }

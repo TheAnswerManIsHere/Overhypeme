@@ -14,9 +14,9 @@ export const commentsTable = pgTable("comments", {
   status: varchar("status", { length: 20 }).notNull().default("pending"),
   flagged: boolean("flagged").notNull().default(false),
   flagReason: text("flag_reason"),
-  /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0198). */
+  /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0199). */
   reactionTotal: integer("reaction_total").notNull().default(0),
-  /** The five counted reactions' counts (0198). */
+  /** The five counted reactions' counts (0199). */
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
   /** When the author deleted their account (0119): the comment stays, credited to a former member. */
   authorDeletedAt: timestamp("author_deleted_at", { withTimezone: true }),

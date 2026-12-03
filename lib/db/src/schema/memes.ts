@@ -55,9 +55,9 @@ export const memesTable = pgTable("memes", {
   aspectRatio: varchar("aspect_ratio", { length: 20 }).notNull().default("landscape"),
   /** Fact text as rendered at creation time (frozen — preserves the creator's name/pronouns forever). */
   renderedFactText: text("rendered_fact_text"),
-  /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0198). */
+  /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0199). */
   reactionTotal: integer("reaction_total").notNull().default(0),
-  /** The five counted reactions' counts, `{ like, fire, laugh, love, mindblown }`, absent keys zero (0198). */
+  /** The five counted reactions' counts, `{ like, fire, laugh, love, mindblown }`, absent keys zero (0199). */
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
   /** Moderation lifecycle: `live` (visible), `quarantined` (held back by automated checks), `rejected` (creation blocked). */
   status: varchar("status", { length: 20 }).notNull().default("live"),

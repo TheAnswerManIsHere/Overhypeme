@@ -3,14 +3,20 @@
  * @subsystem membership
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
 
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false, user: null, isLoading: false, role: "anonymous" }) }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("wouter", async (orig) => ({ ...(await orig<typeof import("wouter")>()), useSearch: () => "" }));
 
 import Pricing from "./Pricing";
+
+// The pack confirmation refreshes the shared credits read (#1502), so the page needs a query client.
+function render(ui: ReactElement) {
+  return rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+}
 
 const plan = (metadata: Record<string, string>) => [{
   id: "prod_legendary", name: "Legendary", description: null, metadata: { overhype_membership: "true", ...metadata },

@@ -48,7 +48,7 @@ export const userAiImagesTable = pgTable("user_ai_images", {
    * before it, which serve the original.
    */
   markedPath: text("marked_path"),
-  /** An Overhype's reactions (0198): the sum of the five counted ones, and each one's count. */
+  /** An Overhype's reactions (0199): the sum of the five counted ones, and each one's count. */
   reactionTotal: integer("reaction_total").notNull().default(0),
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
 }, (table) => [

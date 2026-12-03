@@ -31,6 +31,13 @@ vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated
 
 const reactMutate = vi.fn();
 vi.mock("@workspace/api-client-react", () => ({ useSetReaction: () => ({ mutate: reactMutate }) }));
+// The reaction row's cache upkeep and its one-save-at-a-time rule need a query
+// client; this suite is about who is asked first, so both are inert here.
+vi.mock("@tanstack/react-query", async (orig) => ({
+  ...(await orig<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useIsMutating: () => 0,
+}));
 vi.mock("@/components/ShareModal", () => ({
   ShareModal: ({ open }: { open: boolean }) => (open ? <div data-testid="share-modal-open" /> : null),
 }));

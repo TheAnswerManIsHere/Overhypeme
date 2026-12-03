@@ -100,3 +100,40 @@ export const factOfTheDaySendsTable = pgTable("fact_of_the_day_sends", {
 }, (t) => [
   index("idx_fact_of_the_day_sends_fact").on(t.factId, t.sendDay),
 ]);
+
+/** Why an address is blocked (launch Phase 12, increment 4). Kept in sync with the SQL CHECK. */
+export const EMAIL_SUPPRESSION_REASONS = ["hard_bounce", "complaint", "invite_block"] as const;
+export type EmailSuppressionReason = (typeof EMAIL_SUPPRESSION_REASONS)[number];
+
+/**
+ * The one source of whether an address is blocked (launch Phase 12, increment
+ * 4), keyed by normalised address, not by member: it covers invite recipients
+ * with no account and survives an email change. `hard_bounce` and `complaint`
+ * withhold list and invite mail; `invite_block` withholds invites only. None
+ * withholds account mail. Kept after the address's account is deleted, so a
+ * spam report goes on being honoured. Migration 0198.
+ */
+export const emailSuppressionsTable = pgTable("email_suppressions", {
+  id: serial("id").primaryKey(),
+  addressNormalized: varchar("address_normalized", { length: 320 }).notNull(),
+  reason: varchar("reason", { length: 16 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("UQ_email_suppressions_address_reason").on(t.addressNormalized, t.reason),
+  check("email_suppressions_reason_check", sql`(${t.reason})::text = ANY (ARRAY['hard_bounce'::text, 'complaint'::text, 'invite_block'::text])`),
+]);
+
+/**
+ * Each provider webhook event already processed, by the provider's event id
+ * (Resend's `svix-id`), so a redelivered event changes nothing. Holds no
+ * address. Migration 0198.
+ */
+export const emailWebhookEventsTable = pgTable("email_webhook_events", {
+  id: serial("id").primaryKey(),
+  eventId: varchar("event_id", { length: 128 }).notNull(),
+  eventType: varchar("event_type", { length: 64 }).notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("UQ_email_webhook_events_event_id").on(t.eventId),
+  index("idx_email_webhook_events_received").on(t.receivedAt),
+]);

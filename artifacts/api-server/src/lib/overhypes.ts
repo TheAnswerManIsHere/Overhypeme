@@ -32,7 +32,7 @@ export interface OverhypeRecord {
    */
   servedPath: string;
   createdAt: Date;
-  /** Its five counted reactions' stored counts (migration 0198). */
+  /** Its five counted reactions' stored counts (migration 0199). */
   reactionCounts: ReactionCounts;
   shape: OverhypeShape;
   /** The name and pronouns it was drawn with: its frozen prompt identity. Null when the attempt recorded none. */

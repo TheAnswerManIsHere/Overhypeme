@@ -3,9 +3,12 @@
  * @subsystem community
  */
 import { useEffect, useState } from "react";
+import { useIsMutating, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   useSetReaction,
+  getGetMyProfileQueryKey,
   type ReactionCounts,
+  type ReactionState,
   type ReactionTargetType,
   type ViewerReaction,
 } from "@workspace/api-client-react";
@@ -13,6 +16,8 @@ import { useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
+import { patchHeroPick } from "@/hooks/use-hero-fact";
+import { pictureKeys } from "@/components/ai-picture/pictureApi";
 import { cn } from "@/lib/utils";
 
 type Reaction = NonNullable<ViewerReaction>;
@@ -46,6 +51,34 @@ export function applyReaction(counts: ReactionCounts, prev: ViewerReaction, next
 
 const totalOf = (c: ReactionCounts) => COUNTED.reduce((s, r) => s + (c[r.key] ?? 0), 0);
 
+/** One write in flight per item, across every copy of its row on screen. */
+const reactionKey = (targetType: ReactionTargetType, targetId: number) => ["setReaction", targetType, targetId] as const;
+
+const firstKeyPart = (key: readonly unknown[]) => (typeof key[0] === "string" ? key[0] : "");
+
+/**
+ * After a reaction is saved, every cached view that shows the item's
+ * reactions is refreshed, so returning to one never brings back the previous
+ * choice. Runs at the mutation level, so it happens even when the row that
+ * started the write has unmounted.
+ */
+export function syncAfterReaction(queryClient: QueryClient, targetType: ReactionTargetType, targetId: number, res: ReactionState): void {
+  const invalidate = (predicate: (key: readonly unknown[]) => boolean) =>
+    void queryClient.invalidateQueries({ predicate: (q) => predicate(q.queryKey) });
+  if (targetType === "fact") {
+    // Fact lists, the fact, related facts, and the profile's liked facts.
+    invalidate((k) => /^\/api\/facts(\/\d+)?(\/related)?$/.test(firstKeyPart(k)));
+    void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+    patchHeroPick(targetId, { reactionCounts: res.reactionCounts, reactionTotal: res.reactionTotal, viewerReaction: res.viewerReaction });
+  } else if (targetType === "comment") {
+    invalidate((k) => /^\/api\/facts\/\d+\/comments$/.test(firstKeyPart(k)));
+  } else if (targetType === "meme") {
+    for (const key of ["listFactMemes", "meme-page", "profile-my-memes"]) void queryClient.invalidateQueries({ queryKey: [key] });
+  } else {
+    void queryClient.invalidateQueries({ queryKey: [pictureKeys.overhype("")[0]] });
+  }
+}
+
 interface Props {
   targetType: ReactionTargetType;
   targetId: number;
@@ -71,7 +104,15 @@ export function ReactionRow({
 }: Props) {
   const askBeforeSignedIn = useAskBeforeSignedIn();
   const { toast } = useToast();
-  const mutation = useSetReaction();
+  const queryClient = useQueryClient();
+  const mutation = useSetReaction({
+    mutation: {
+      mutationKey: reactionKey(targetType, targetId),
+      onSuccess: (res, vars) => syncAfterReaction(queryClient, vars.targetType, vars.targetId, res),
+    },
+  });
+  // A save for this item is in flight, from this row or another copy of it.
+  const pending = useIsMutating({ mutationKey: reactionKey(targetType, targetId) }) > 0;
   const [counts, setCounts] = useState<ReactionCounts>(initialCounts);
   const [mine, setMine] = useState<ViewerReaction>(initialViewerReaction);
   const [open, setOpen] = useState(false);
@@ -91,6 +132,9 @@ export function ReactionRow({
 
   const choose = (e: React.MouseEvent, r: Reaction) => {
     stop(e);
+    // One save at a time: a second choice could overtake the first and leave
+    // the row showing one reaction while the other is the one stored.
+    if (pending) return;
     askBeforeSignedIn(`/login?from=${encodeURIComponent(window.location.pathname)}`, () => {
       const prevCounts = counts;
       const prev = mine;
@@ -130,6 +174,7 @@ export function ReactionRow({
             type="button"
             onClick={(e) => choose(e, key)}
             aria-pressed={active}
+            aria-disabled={pending || undefined}
             aria-label={`${label}${n ? `, ${n}` : ""}${active ? " (your reaction)" : ""}`}
             title={label}
             data-testid={`reaction-${key}`}
@@ -151,6 +196,7 @@ export function ReactionRow({
         type="button"
         onClick={(e) => choose(e, DISLIKE.key)}
         aria-pressed={mine === "dislike"}
+        aria-disabled={pending || undefined}
         aria-label={`${DISLIKE.label}${mine === "dislike" ? " (your reaction)" : ""}`}
         title={DISLIKE.label}
         data-testid="reaction-dislike"
@@ -175,7 +221,9 @@ export function ReactionRow({
         <PopoverTrigger asChild>
           <button
             type="button"
-            onClick={stop}
+            // Only stop the event: cancelling it would also cancel the
+            // trigger's own toggle, and the picker would never open.
+            onClick={(e) => { if (stopPropagation) e.stopPropagation(); }}
             aria-label={`Reactions${total ? `, ${total}` : ""}`}
             data-testid="reaction-open"
             className={cn(
