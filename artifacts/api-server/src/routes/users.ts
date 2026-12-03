@@ -22,7 +22,7 @@ import {
   reactionsTable, searchHistoryTable, usersTable, emailVerificationTokensTable,
   userGenerationCostsTable, uploadImageMetadataTable,
 } from "@workspace/db/schema";
-import { getViewerFactRatings, getViewerReactionTargetIds } from "../lib/reactions";
+import { getViewerReactions, reactionFields, COUNTED_REACTIONS } from "../lib/reactions";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
@@ -72,13 +72,12 @@ async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], use
   const hMap = new Map<number, string[]>();
   for (const r of fhRows) { if (!hMap.has(r.factId)) hMap.set(r.factId, []); hMap.get(r.factId)!.push(r.name); }
 
-  const rMap = userId ? await getViewerFactRatings(userId, ids) : new Map<number, string>();
+  const rMap = await getViewerReactions(userId, "fact", ids);
 
   return facts.map((f) => ({
-    id: f.id, text: f.text, upvotes: f.upvotes, downvotes: f.downvotes, score: f.score,
+    id: f.id, text: f.text, ...reactionFields(f.reactionCounts, rMap.get(f.id)),
     commentCount: f.commentCount, hashtags: hMap.get(f.id) ?? [],
     submittedBy: null, submittedByImage: null,
-    userRating: userId ? (rMap.get(f.id) ?? null) : null,
     createdAt: f.createdAt.toISOString(),
   }));
 }
@@ -118,7 +117,7 @@ router.get("/users/me", async (req: Request, res: Response) => {
     .where(and(
       eq(reactionsTable.userId, userId),
       eq(reactionsTable.targetType, "fact"),
-      eq(reactionsTable.reactionType, "up"),
+      inArray(reactionsTable.reactionType, [...COUNTED_REACTIONS]),
     ));
   const likedIds = likedRatings.map((r) => r.factId);
   const likedFacts = likedIds.length ? await db.select().from(factsTable).where(and(inArray(factsTable.id, likedIds), eq(factsTable.isActive, true))).limit(50) : [];
@@ -506,12 +505,7 @@ router.get("/users/me/memes", async (req: Request, res: Response) => {
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
   const page = await listMemesPage(req.user.id, { cursor, limit: MY_MEMES_PAGE });
 
-  const heartedIds = await getViewerReactionTargetIds(
-    req.user.id,
-    "meme",
-    "heart",
-    page.items.map((m) => m.id),
-  );
+  const viewerReactions = await getViewerReactions(req.user.id, "meme", page.items.map((m) => m.id));
 
   res.json({
     memes: page.items.map(m => ({
@@ -520,8 +514,7 @@ router.get("/users/me/memes", async (req: Request, res: Response) => {
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
       uploadFileSizeBytes: m.uploadFileSizeBytes ?? null,
-      heartCount: m.heartCount ?? 0,
-      viewerHasHearted: heartedIds.has(m.id),
+      ...reactionFields(m.reactionCounts, viewerReactions.get(m.id)),
     })),
     nextCursor: page.nextCursor,
   });

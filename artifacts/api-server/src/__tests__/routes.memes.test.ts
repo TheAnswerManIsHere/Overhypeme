@@ -72,7 +72,7 @@ async function insertMeme(opts: {
   imageUrl?: string;
   isPublic?: boolean;
   deletedAt?: Date | null;
-  heartCount?: number;
+  reactionTotal?: number;
   createdAt?: Date;
 }): Promise<{ id: number; permalinkSlug: string }> {
   const [row] = await db
@@ -85,7 +85,7 @@ async function insertMeme(opts: {
       createdById: opts.createdById,
       isPublic: opts.isPublic ?? true,
       deletedAt: opts.deletedAt ?? null,
-      ...(opts.heartCount !== undefined ? { heartCount: opts.heartCount } : {}),
+      ...(opts.reactionTotal !== undefined ? { reactionTotal: opts.reactionTotal } : {}),
       ...(opts.createdAt !== undefined ? { createdAt: opts.createdAt } : {}),
     })
     .returning();
@@ -214,14 +214,14 @@ describe("GET /facts/:factId/memes", () => {
     assert.ok(!ids.includes(privateMeme.id), "the private meme is omitted");
   });
 
-  it("defaults to top sort: orders memes by heartCount desc, createdAt desc tiebreak", async () => {
+  it("defaults to top sort: orders memes by reactionTotal desc, createdAt desc tiebreak", async () => {
     const userId = await createTestUser();
     const factId = await insertFact("seed", { submittedById: userId });
     const oldDate = new Date("2025-01-01T00:00:00Z");
     const newDate = new Date("2025-06-01T00:00:00Z");
-    const a = await insertMeme({ factId, heartCount: 1, createdAt: oldDate });
-    const b = await insertMeme({ factId, heartCount: 5, createdAt: oldDate });
-    const c = await insertMeme({ factId, heartCount: 5, createdAt: newDate });
+    const a = await insertMeme({ factId, reactionTotal: 1, createdAt: oldDate });
+    const b = await insertMeme({ factId, reactionTotal: 5, createdAt: oldDate });
+    const c = await insertMeme({ factId, reactionTotal: 5, createdAt: newDate });
 
     const res = await request(makeApp()).get(`/facts/${factId}/memes`);
     assert.equal(res.status, 200);
@@ -237,9 +237,9 @@ describe("GET /facts/:factId/memes", () => {
     const t1 = new Date("2025-02-01T00:00:00Z");
     const t2 = new Date("2025-03-01T00:00:00Z");
     // Insert popular-but-old first to prove sort=new ignores heart count.
-    const popularOld = await insertMeme({ factId, heartCount: 99, createdAt: t0 });
-    const middle = await insertMeme({ factId, heartCount: 0, createdAt: t1 });
-    const newest = await insertMeme({ factId, heartCount: 0, createdAt: t2 });
+    const popularOld = await insertMeme({ factId, reactionTotal: 99, createdAt: t0 });
+    const middle = await insertMeme({ factId, reactionTotal: 0, createdAt: t1 });
+    const newest = await insertMeme({ factId, reactionTotal: 0, createdAt: t2 });
 
     const res = await request(makeApp())
       .get(`/facts/${factId}/memes`)

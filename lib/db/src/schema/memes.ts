@@ -2,6 +2,7 @@ import { pgTable, text, serial, integer, varchar, timestamp, jsonb, boolean, ind
 import { isNotNull, isNull, sql } from "drizzle-orm";
 import { factsTable } from "./facts";
 import { usersTable } from "./auth";
+import type { ReactionCounts } from "./reactions";
 
 export const memesTable = pgTable("memes", {
   id: serial("id").primaryKey(),
@@ -54,8 +55,10 @@ export const memesTable = pgTable("memes", {
   aspectRatio: varchar("aspect_ratio", { length: 20 }).notNull().default("landscape"),
   /** Fact text as rendered at creation time (frozen — preserves the creator's name/pronouns forever). */
   renderedFactText: text("rendered_fact_text"),
-  /** Precomputed count of heart reactions on this meme. Maintained by the reactions write path. */
-  heartCount: integer("heart_count").notNull().default(0),
+  /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0198). */
+  reactionTotal: integer("reaction_total").notNull().default(0),
+  /** The five counted reactions' counts, `{ like, fire, laugh, love, mindblown }`, absent keys zero (0198). */
+  reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
   /** Moderation lifecycle: `live` (visible), `quarantined` (held back by automated checks), `rejected` (creation blocked). */
   status: varchar("status", { length: 20 }).notNull().default("live"),
   /** Free-form reason populated when status flips to `quarantined` (audit aid only). */
@@ -81,7 +84,7 @@ export const memesTable = pgTable("memes", {
   artifactType: varchar("artifact_type", { length: 10 }).notNull().default("image"),
 }, (table) => [
   index("IDX_memes_deleted_at").on(table.deletedAt).where(isNull(table.deletedAt)),
-  index("IDX_memes_heart_count").on(table.heartCount),
+  index("IDX_memes_reaction_total").on(table.reactionTotal),
   index("IDX_memes_status").on(table.status),
   index("IDX_memes_artifact_type").on(table.artifactType),
   index("IDX_memes_purge_after").on(table.purgeAfter).where(isNotNull(table.purgeAfter)),

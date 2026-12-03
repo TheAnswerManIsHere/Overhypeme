@@ -13,6 +13,7 @@ import { db } from "@workspace/db";
 import { userAiImagesTable } from "@workspace/db/schema";
 import { loadOverhype, overhypeForRequest } from "../lib/overhypes";
 import { liveContent } from "../lib/contentVisibility";
+import { getViewerReactions, reactionFields } from "../lib/reactions";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { CACHE, checkConditional, setNoStore, setPublicCache, setPublicCors } from "../lib/cacheHeaders";
 import { ObjectStorageService } from "../lib/objectStorage";
@@ -31,7 +32,10 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   if (access.status === "private") { res.status(403).json({ private: true, error: "This Overhype is private" }); return; }
   const o = access.overhype;
   const isOwner = req.user?.id === o.ownerId;
+  const viewerReaction = (await getViewerReactions(req.user?.id, "overhype", [o.id])).get(o.id);
   res.json({
+    // The reaction row's target id (PUT /reactions/overhype/:id).
+    id: o.id,
     slug: o.slug,
     factId: o.factId,
     factText: o.factText,
@@ -44,6 +48,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     isPublic: o.isPublic,
     ownerName: o.ownerName,
     createdAt: o.createdAt.toISOString(),
+    ...reactionFields(o.reactionCounts, viewerReaction),
     isOwner,
     // The owner's own controls, from the same rules the switch enforces.
     ...(isOwner ? {

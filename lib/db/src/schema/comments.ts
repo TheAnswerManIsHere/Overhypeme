@@ -1,4 +1,5 @@
-import { pgTable, serial, text, integer, varchar, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, varchar, boolean, timestamp, index, jsonb } from "drizzle-orm/pg-core";
+import type { ReactionCounts } from "./reactions";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { sql } from "drizzle-orm";
@@ -13,8 +14,10 @@ export const commentsTable = pgTable("comments", {
   status: varchar("status", { length: 20 }).notNull().default("pending"),
   flagged: boolean("flagged").notNull().default(false),
   flagReason: text("flag_reason"),
-  /** Precomputed count of heart reactions on this comment. Maintained by the reactions write path. */
-  heartCount: integer("heart_count").notNull().default(0),
+  /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0198). */
+  reactionTotal: integer("reaction_total").notNull().default(0),
+  /** The five counted reactions' counts (0198). */
+  reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
   /** When the author deleted their account (0119): the comment stays, credited to a former member. */
   authorDeletedAt: timestamp("author_deleted_at", { withTimezone: true }),
   /**
@@ -40,6 +43,6 @@ export const commentsTable = pgTable("comments", {
   index("idx_comments_author_pending").on(t.authorId, t.factId).where(sql`status = 'pending'`),
 ]);
 
-export const insertCommentSchema = createInsertSchema(commentsTable).omit({ id: true, status: true, flagged: true, flagReason: true, heartCount: true, authorDeletedAt: true, approval: true, approvedBy: true, approvedAt: true, holdReason: true, aiSuggestion: true, aiReason: true, aiAssessedAt: true, createdAt: true });
+export const insertCommentSchema = createInsertSchema(commentsTable).omit({ id: true, status: true, flagged: true, flagReason: true, reactionTotal: true, reactionCounts: true, authorDeletedAt: true, approval: true, approvedBy: true, approvedAt: true, holdReason: true, aiSuggestion: true, aiReason: true, aiAssessedAt: true, createdAt: true });
 export type InsertComment = z.infer<typeof insertCommentSchema>;
 export type Comment = typeof commentsTable.$inferSelect;

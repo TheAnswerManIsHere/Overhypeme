@@ -354,7 +354,7 @@ router.delete("/admin/users/:id", requireAdmin, async (req: Request, res: Respon
     try {
       assertNotSelfDemotion(req.user?.id, id);
       // An admin's removal: a request the member already made becomes the
-      // admin's, so their comments, submissions, votes and hearts go too.
+      // admin's, so their comments, submissions and reactions go too.
       const outcome = await adminPurgeNow(id, { takeOver: true });
       if (outcome.status === "not_found") { res.status(404).json({ error: "User not found" }); return; }
       res.json(purgeNowBody(outcome.stage));

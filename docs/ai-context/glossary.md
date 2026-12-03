@@ -966,25 +966,33 @@ the tag `pre-cut/merch`.
 
 ## Community and engagement
 
+### Reaction
+
+One of 👍 🔥 😂 ❤️ 🤯, shown with its count, or the small 👎, which is never
+counted or shown to anyone but admins. Every fact, meme, Overhype and comment
+takes the row, and any content a person can have an opinion about will. A
+verified member holds one reaction per item: tapping another switches it,
+tapping their own clears it. For a fact's all-time standing (Wilson, which
+drives [Top Facts](#top-facts) and a fact's rank) any of the five counts as up
+and 👎 as down. Search does **not** factor reactions in. Replaced the fact
+**rating** (up or down) and the meme and comment **heart** in launch Phase 6
+(migration 0198: an up became 👍, a heart ❤️, a down 👎).
+→ [community-and-engagement](./community-and-engagement.md)
+
 ### Rating
 
-A simple up or down on a fact — not a star scale — and a toggle: tapping your
-existing rating removes it, tapping the other flips it. Feeds a fact's standing
-instantly, which drives [Top Facts](#top-facts) and the
-[spotlight](#spotlight). Search does **not** factor rating in.
-→ [community-and-engagement](./community-and-engagement.md)
+**Retired** (launch Phase 6): the fact's up or down, now a [reaction](#reaction).
 
 ### Heart
 
-A single-tap approval of a meme or a comment. Hearting a meme and hearting a
-comment are the **same mechanism** pointed at different content types.
-→ [community-and-engagement](./community-and-engagement.md)
+**Retired** (launch Phase 6): the meme and comment heart, now a ❤️
+[reaction](#reaction).
 
 ### Activity feed
 
 A signed-in user's personal record of what happened to things *they* submitted
 — a fact or comment approved or rejected. It deliberately never reports
-reactions *received*: a heart or rating someone gave your content never appears
+reactions *received*: a reaction someone gave your content never appears
 there.
 → [community-and-engagement](./community-and-engagement.md)
 

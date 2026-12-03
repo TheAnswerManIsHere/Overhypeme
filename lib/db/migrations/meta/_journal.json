@@ -1387,6 +1387,13 @@
       "when": 1792900100000,
       "tag": "0197_comment_trust",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1792900200000,
+      "tag": "0198_reactions_row",
+      "breakpoints": true
     }
   ]
 }

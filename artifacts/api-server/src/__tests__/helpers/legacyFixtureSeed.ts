@@ -241,8 +241,8 @@ const [quarantined] = await db.insert(t.memesTable).values(meme("QuarantSlug1", 
 await db.insert(t.quarantinedMemesTable).values({ memeId: quarantined!.id, userId, evidenceObjectPath: S.quarantineEvidence, source: "arachnid" });
 await db.insert(t.ncmecReportsTable).values({ matchSource: "arachnid", evidenceUri: S.ncmecEvidence, userId });
 await db.insert(t.reactionsTable).values([
-  { userId, targetType: "meme", targetId: legacyMeme!.id, reactionType: "heart" },
-  { userId, targetType: "meme", targetId: quarantined!.id, reactionType: "heart" },
+  { userId, targetType: "meme", targetId: legacyMeme!.id, reactionType: "love" },
+  { userId, targetType: "meme", targetId: quarantined!.id, reactionType: "love" },
 ]);
 
 await db.insert(t.commentsTable).values({ factId: activeFact!.id, authorId: userId, text: S.comment, flagged: true, flagReason: S.flagReason });

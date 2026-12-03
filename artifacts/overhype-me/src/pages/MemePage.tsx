@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetFact, getGetFactQueryKey } from "@workspace/api-client-react";
+import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
@@ -15,7 +16,7 @@ import {
   getMimeTypeFromUrl,
   useImageDimensions,
 } from "@/components/ui/AdminMediaInfo";
-import { MemeHeartButton } from "@/components/memes/MemeHeartButton";
+import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { resolveViewerCell } from "@/pages/memePage/useViewerCell";
 import {
   CTABarAnonOther,
@@ -47,8 +48,9 @@ interface MemeData {
   originalWidth: number | null;
   originalHeight: number | null;
   uploadFileSizeBytes: number | null;
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionCounts: ReactionCounts;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction;
   isNsfw: boolean;
   imageTransform: string | null;
   imageSource: StoredImageSource | null;
@@ -316,10 +318,11 @@ export default function MemePage() {
           <img src={meme.imageUrl} alt="Meme" className="w-full object-cover" loading="eager" />
         </div>
         <div className="mb-5 flex items-center">
-          <MemeHeartButton
-            memeId={meme.id}
-            initialHeartCount={meme.heartCount}
-            initialViewerHasHearted={meme.viewerHasHearted}
+          <ReactionRow
+            targetType="meme"
+            targetId={meme.id}
+            initialCounts={meme.reactionCounts}
+            initialViewerReaction={meme.viewerReaction}
           />
         </div>
 
@@ -379,10 +382,11 @@ export default function MemePage() {
             <img src={meme.imageUrl} alt="Meme" className="w-full object-cover" />
           </div>
           <div className="w-full max-w-[520px] mt-3 flex items-center">
-            <MemeHeartButton
-              memeId={meme.id}
-              initialHeartCount={meme.heartCount}
-              initialViewerHasHearted={meme.viewerHasHearted}
+            <ReactionRow
+              targetType="meme"
+              targetId={meme.id}
+              initialCounts={meme.reactionCounts}
+              initialViewerReaction={meme.viewerReaction}
             />
           </div>
 

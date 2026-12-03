@@ -3,6 +3,7 @@ import { pgTable, text, serial, timestamp, varchar, integer, doublePrecision, cu
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./auth";
+import type { ReactionCounts } from "./reactions";
 
 const vector = customType<{ data: number[]; driverData: string; config: { dimensions: number } }>({
   dataType(config) {
@@ -25,12 +26,16 @@ export const factsTable = pgTable("facts", {
   submittedById: varchar("submitted_by_id").references(() => usersTable.id),
   /** When the submitter's account was purged and `submitted_by_id` nulled (launch Phase 5, 0117): "a former member", not "no submitter". */
   submitterDeletedAt: timestamp("submitter_deleted_at", { withTimezone: true }),
+  /** Wilson's up: the sum of the five counted reactions (Q8; 0198). */
   upvotes: integer("upvotes").notNull().default(0),
+  /** Wilson's down: the 👎 count. Never sent to a client that is not an admin. */
   downvotes: integer("downvotes").notNull().default(0),
   score: integer("score").notNull().default(0),
   wilsonScore: doublePrecision("wilson_score").notNull().default(0),
   commentCount: integer("comment_count").notNull().default(0),
   shareCount: integer("share_count").notNull().default(0),
+  /** The five counted reactions' counts (0198). */
+  reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
   hasPronouns: boolean("has_pronouns").notNull().default(false),
   // Facts are born INACTIVE (Phase 2 fact-lifecycle closure): the only transition
   // to active is the moderation activation chokepoint (activateFact, reached only
@@ -157,6 +162,6 @@ export const factsTable = pgTable("facts", {
   ),
 ]);
 
-export const insertFactSchema = createInsertSchema(factsTable).omit({ id: true, upvotes: true, downvotes: true, score: true, wilsonScore: true, commentCount: true, shareCount: true, createdAt: true, updatedAt: true });
+export const insertFactSchema = createInsertSchema(factsTable).omit({ id: true, upvotes: true, downvotes: true, score: true, wilsonScore: true, commentCount: true, shareCount: true, reactionCounts: true, createdAt: true, updatedAt: true });
 export type InsertFact = z.infer<typeof insertFactSchema>;
 export type Fact = typeof factsTable.$inferSelect;

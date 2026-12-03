@@ -54,7 +54,7 @@ export default function TopFacts() {
                       <div className="text-right">
                         <p className="text-xs font-bold tracking-[0.14em] text-primary uppercase font-display">#1 All time</p>
                         <p className="text-[11px] text-muted-foreground">
-                          <strong className="text-foreground">{(topFact.upvotes / 1000).toFixed(1)}k</strong> hypes
+                          <strong className="text-foreground">{(topFact.reactionTotal / 1000).toFixed(1)}k</strong> hypes
                         </p>
                       </div>
                     </div>

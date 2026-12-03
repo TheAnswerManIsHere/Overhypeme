@@ -1,5 +1,5 @@
 /**
- * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their votes and hearts kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
+ * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
 import { commentVisibleRaw } from "./comments/visibility";
@@ -37,7 +37,7 @@ import {
 } from "./email";
 import { logger } from "./logger";
 import { ObjectStorageService } from "./objectStorage";
-import { refreshTargetCounts } from "./reactions";
+import { lockReactionTargets, refreshTargetCounts } from "./reactions";
 import { getSiteBaseUrl } from "./siteUrl";
 import { memeObjectPaths } from "./storageKeys";
 import { aiImageObjectPaths } from "./objectAccess";
@@ -585,7 +585,7 @@ async function ownedObjects(userId: string): Promise<string[]> {
  */
 /**
  * What the purge keeps (David, 2026-11-02): when the person leaves on their own
- * (or an unfinished sign-up is cleaned up), the votes and hearts they cast stay
+ * (or an unfinished sign-up is cleaned up), the reactions they cast stay
  * in every total without their name, and their comments, submissions awaiting
  * review and links stay, credited to a former member — like their facts. When
  * an admin removes the account, the likely-abuse case, those are deleted and
@@ -609,12 +609,16 @@ async function purgeAccount(userId: string): Promise<void> {
     if (!still) return;
     const removedByAdmin = still.requestedBy === "admin";
 
-    // The votes and hearts the person cast. Kept without their name, so no
-    // total moves; or, on an admin's removal, deleted and each surviving
-    // target recounted below.
+    // The reactions the person cast. Kept without their name, so no total
+    // moves; or, on an admin's removal, deleted and each surviving target
+    // recounted below. The targets are held first, in one fixed order, as
+    // every reaction write holds its target before touching its rows
+    // (lib/reactions.ts), so this recount cannot interleave with one.
     const targets = removedByAdmin
-      ? await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId))
+      ? (await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId)))
+          .map((t) => ({ type: t.type as ReactionTargetType, id: t.id }))
       : [];
+    await lockReactionTargets(tx, targets);
     if (removedByAdmin) await tx.delete(reactionsTable).where(eq(reactionsTable.userId, userId));
     else await tx.update(reactionsTable).set({ userId: null }).where(eq(reactionsTable.userId, userId));
 
@@ -668,7 +672,7 @@ async function purgeAccount(userId: string): Promise<void> {
 
     for (const t of targets) {
       if ((t.type === "meme" && memeIds.includes(t.id)) || (t.type === "comment" && commentIds.includes(t.id))) continue;
-      await refreshTargetCounts(tx, t.type as ReactionTargetType, t.id);
+      await refreshTargetCounts(tx, t.type, t.id);
     }
 
     // Records that would otherwise outlive the account (David, Q15 and Q17,

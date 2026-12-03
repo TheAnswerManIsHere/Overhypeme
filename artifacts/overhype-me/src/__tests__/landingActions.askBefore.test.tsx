@@ -29,10 +29,8 @@ vi.mock("wouter", () => ({ useLocation: () => ["/facts/7", setLocation], Link: (
 let isAuthenticated = false;
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated }) }));
 
-const rateMutate = vi.fn();
-vi.mock("@/hooks/use-mutations", () => ({ useAppMutations: () => ({ rateFact: { mutate: rateMutate, isPending: false } }) }));
-const heartMutate = vi.fn();
-vi.mock("@workspace/api-client-react", () => ({ useHeartMeme: () => ({ mutate: heartMutate }) }));
+const reactMutate = vi.fn();
+vi.mock("@workspace/api-client-react", () => ({ useSetReaction: () => ({ mutate: reactMutate }) }));
 vi.mock("@/components/ShareModal", () => ({
   ShareModal: ({ open }: { open: boolean }) => (open ? <div data-testid="share-modal-open" /> : null),
 }));
@@ -41,17 +39,16 @@ vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 
 import { FactActionCluster } from "@/components/facts/FactActionCluster";
-import { MemeHeartButton } from "@/components/memes/MemeHeartButton";
+import { ReactionRow, EMPTY_COUNTS } from "@/components/reactions/ReactionRow";
 import { ImageCard } from "@/components/ui/ImageCard";
 
-const fact = { id: 7, text: "{NAME} wins.", upvotes: 1, downvotes: 0, commentCount: 0, shareCount: 0, userRating: null } as never;
+const fact = { id: 7, text: "{NAME} wins.", reactionCounts: { like: 1, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 1, viewerReaction: null, commentCount: 0, shareCount: 0 } as never;
 
 beforeEach(() => {
   resetIdentityGateForTest();
   mustWait(false);
   setLocation.mockClear();
-  rateMutate.mockClear();
-  heartMutate.mockClear();
+  reactMutate.mockClear();
   isAuthenticated = false;
 });
 
@@ -104,42 +101,42 @@ describe("the fact card's actions", () => {
     expect(onCommentClick).toHaveBeenCalledTimes(1);
   });
 
-  it("a signed-out vote goes straight to sign-in without asking (P3-1)", () => {
+  it("a signed-out reaction goes straight to sign-in without asking (P3-1)", () => {
     render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
-    fireEvent.click(screen.getByTitle("Upvote"));
-    expect(setLocation).toHaveBeenCalledWith("/login?from=/facts/7");
+    fireEvent.click(screen.getByTitle("Like"));
+    expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?from=/));
     expect(takePendingActionForTest()).toBeNull();
-    expect(rateMutate).not.toHaveBeenCalled();
+    expect(reactMutate).not.toHaveBeenCalled();
   });
 
-  it("a signed-in vote goes through askBefore", () => {
+  it("a signed-in reaction goes through askBefore", () => {
     isAuthenticated = true;
     mustWait(true);
     render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
-    fireEvent.click(screen.getByTitle("Upvote"));
-    expect(rateMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTitle("Like"));
+    expect(reactMutate).not.toHaveBeenCalled();
     runWaiting();
-    expect(rateMutate).toHaveBeenCalledTimes(1);
+    expect(reactMutate).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("hearts", () => {
-  it("a signed-out heart goes straight to sign-in without asking (P3-1)", () => {
-    render(<MemeHeartButton memeId={3} initialHeartCount={0} initialViewerHasHearted={false} />);
-    fireEvent.click(screen.getByRole("button"));
+describe("a meme's reaction row", () => {
+  it("a signed-out reaction goes straight to sign-in without asking (P3-1)", () => {
+    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReaction={null} />);
+    fireEvent.click(screen.getByTitle("Fire"));
     expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?from=/));
     expect(takePendingActionForTest()).toBeNull();
-    expect(heartMutate).not.toHaveBeenCalled();
+    expect(reactMutate).not.toHaveBeenCalled();
   });
 
-  it("a signed-in heart goes through askBefore", () => {
+  it("a signed-in reaction goes through askBefore", () => {
     isAuthenticated = true;
     mustWait(true);
-    render(<MemeHeartButton memeId={3} initialHeartCount={0} initialViewerHasHearted={false} />);
-    fireEvent.click(screen.getByRole("button"));
-    expect(heartMutate).not.toHaveBeenCalled();
+    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReaction={null} />);
+    fireEvent.click(screen.getByTitle("Fire"));
+    expect(reactMutate).not.toHaveBeenCalled();
     runWaiting();
-    expect(heartMutate).toHaveBeenCalledTimes(1);
+    expect(reactMutate).toHaveBeenCalledWith({ targetType: "meme", targetId: 3, data: { reaction: "fire" } }, expect.anything());
   });
 });
 
