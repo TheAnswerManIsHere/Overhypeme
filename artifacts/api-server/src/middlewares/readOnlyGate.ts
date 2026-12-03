@@ -87,7 +87,6 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /storage/upload-meme": { allowed: false, why: "uploads a photo" },
   "POST /ai/check-duplicate": { allowed: false, why: "part of submitting a fact" },
   "POST /ai/tokenize-fact": { allowed: false, why: "part of submitting a fact" },
-  "POST /ai/suggest-pronouns": { allowed: false, why: "part of submitting a fact" },
   "POST /ai/suggest-hashtags": { allowed: false, why: "part of submitting a fact" },
   "POST /facts/submit-review": { allowed: false, why: "submits a fact" },
   "POST /facts/:factId/rating": { allowed: false, why: "rates a fact" },

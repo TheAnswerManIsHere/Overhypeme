@@ -6,7 +6,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { Layout } from "@/components/layout/Layout";
-import { AlertCircle, Ban, ArrowLeft, Lock } from "lucide-react";
+import { AlertCircle, Ban, ArrowLeft, Lock, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Link } from "wouter";
 import {
@@ -257,6 +257,16 @@ export default function MemePage() {
     window.location.href = upgradeDestination("registered", window.location.pathname + window.location.search).href;
   };
 
+  // Anyone who can view a meme may share it (launch Phase 6, increment 2): its
+  // owner shares from the owner's bar; everyone else, signed out included
+  // (Q13), from this. A meme someone else can see is public, so its link is
+  // the plain permalink.
+  const shareForOthers = cell === "own" || !meme.isPublic ? null : (
+    <Button variant="secondary" className="w-full gap-2 mt-3" onClick={() => setShareOpen(true)} data-testid="meme-share">
+      <Share2 className="h-4 w-4" /> Share
+    </Button>
+  );
+
   let ctaBar: React.ReactNode = null;
   switch (cell) {
     case "anon-other":
@@ -331,6 +341,7 @@ export default function MemePage() {
           </h2>
         </div>
         {ctaBar}
+        {shareForOthers}
 
         <p className="text-xs text-muted-foreground text-center mt-4" data-testid="meme-made-on">
           {meme.createdByName && (
@@ -414,7 +425,7 @@ export default function MemePage() {
             {new Date(meme.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
           </p>
 
-          <div className="max-w-md w-full">{ctaBar}</div>
+          <div className="max-w-md w-full">{ctaBar}{shareForOthers}</div>
 
           {fact && (
             <Link
