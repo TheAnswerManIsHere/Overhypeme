@@ -18,6 +18,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import memesRouter from "../routes/memes.js";
+import reactionsRouter from "../routes/reactions.js";
 import usersRouter from "../routes/users.js";
 import storageRouter from "../routes/storage.js";
 import ogRouter from "../routes/og.js";
@@ -58,7 +59,7 @@ async function cleanup(): Promise<void> {
 /** One app with every router a content path runs through, signed in as `userId` (or no one). */
 function app(userId: string | null): express.Express {
   const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-  const a = buildTestApp(auth, express.Router().use(usersRouter, memesRouter, storageRouter, shareIntentsRouter));
+  const a = buildTestApp(auth, express.Router().use(usersRouter, memesRouter, reactionsRouter, storageRouter, shareIntentsRouter));
   a.use(ogRouter);
   return a;
 }
@@ -193,7 +194,7 @@ describe("content visibility (T4)", () => {
     assert.ok(!(await mine()).includes(slug), "gone from My content");
     assert.equal((await request(app(null)).get(`/og/m/${slug}`)).status, 410, "the link preview is the removed card");
     assert.equal((await request(app(owner)).post("/api/share-intents").send({ memeId: slug, platform: "copy_link" })).status, 410, "it cannot be shared");
-    assert.equal((await request(app(other)).post(`/api/memes/${await memeId(slug)}/heart`)).status, 404, "nor hearted");
+    assert.equal((await request(app(other)).put(`/api/reactions/meme/${await memeId(slug)}`).send({ reaction: "love" })).status, 404, "nor reacted to");
     assert.ok(await userOwnsUpload(uploadKey, owner), "its photo is untouched (S14)");
 
     assert.equal((await request(app(other)).post(`/api/memes/${slug}/restore`)).status, 404, "only its creator restores it");

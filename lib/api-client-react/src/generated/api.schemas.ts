@@ -150,23 +150,45 @@ export interface HashtagListResponse {
 }
 
 /**
+ * The five counted reactions' counts. The 👎 count is never sent.
+ */
+export interface ReactionCounts {
+  /** @minimum 0 */
+  like: number;
+  /** @minimum 0 */
+  fire: number;
+  /** @minimum 0 */
+  laugh: number;
+  /** @minimum 0 */
+  love: number;
+  /** @minimum 0 */
+  mindblown: number;
+}
+
+/**
+ * The caller's own reaction, or null.
  * @nullable
  */
-export type FactSummaryUserRating =
-  | (typeof FactSummaryUserRating)[keyof typeof FactSummaryUserRating]
+export type ViewerReaction =
+  | (typeof ViewerReaction)[keyof typeof ViewerReaction]
   | null;
 
-export const FactSummaryUserRating = {
-  up: "up",
-  down: "down",
+export const ViewerReaction = {
+  like: "like",
+  fire: "fire",
+  laugh: "laugh",
+  love: "love",
+  mindblown: "mindblown",
+  dislike: "dislike",
 } as const;
 
 export interface FactSummary {
   id: number;
   text: string;
-  upvotes: number;
-  downvotes: number;
-  score?: number;
+  reactionCounts: ReactionCounts;
+  /** @minimum 0 */
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
   commentCount: number;
   /** @minimum 0 */
   shareCount: number;
@@ -175,8 +197,6 @@ export interface FactSummary {
   submittedBy?: string | null;
   /** @nullable */
   submittedByImage?: string | null;
-  /** @nullable */
-  userRating?: FactSummaryUserRating;
   createdAt: string;
 }
 
@@ -232,38 +252,6 @@ export interface HeroFactResponse {
   poolSize: number;
 }
 
-export type RateFactRequestRating =
-  (typeof RateFactRequestRating)[keyof typeof RateFactRequestRating];
-
-export const RateFactRequestRating = {
-  up: "up",
-  down: "down",
-  none: "none",
-} as const;
-
-export interface RateFactRequest {
-  rating: RateFactRequestRating;
-}
-
-/**
- * @nullable
- */
-export type RatingResultUserRating =
-  | (typeof RatingResultUserRating)[keyof typeof RatingResultUserRating]
-  | null;
-
-export const RatingResultUserRating = {
-  up: "up",
-  down: "down",
-} as const;
-
-export interface RatingResult {
-  upvotes: number;
-  downvotes: number;
-  /** @nullable */
-  userRating: RatingResultUserRating;
-}
-
 /**
  * On the create response only.
  */
@@ -299,9 +287,10 @@ export interface Comment {
   /** @nullable */
   authorImage?: string | null;
   createdAt: string;
+  reactionCounts: ReactionCounts;
   /** @minimum 0 */
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
   /** On the create response only. */
   status?: CommentStatus;
   /** The viewer's own comment, waiting for review (shown only to its author). */
@@ -313,10 +302,60 @@ export interface Comment {
   holdReason?: CommentHoldReason;
 }
 
-export interface HeartResult {
+export type ReactionTargetType =
+  (typeof ReactionTargetType)[keyof typeof ReactionTargetType];
+
+export const ReactionTargetType = {
+  fact: "fact",
+  meme: "meme",
+  overhype: "overhype",
+  comment: "comment",
+} as const;
+
+/**
+ * 👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.
+ */
+export type ReactionType = (typeof ReactionType)[keyof typeof ReactionType];
+
+export const ReactionType = {
+  like: "like",
+  fire: "fire",
+  laugh: "laugh",
+  love: "love",
+  mindblown: "mindblown",
+  dislike: "dislike",
+} as const;
+
+/**
+ * The reaction to hold, or null to clear it.
+ * @nullable
+ */
+export type SetReactionRequestReaction =
+  | (typeof SetReactionRequestReaction)[keyof typeof SetReactionRequestReaction]
+  | null;
+
+export const SetReactionRequestReaction = {
+  like: "like",
+  fire: "fire",
+  laugh: "laugh",
+  love: "love",
+  mindblown: "mindblown",
+  dislike: "dislike",
+} as const;
+
+export interface SetReactionRequest {
+  /**
+   * The reaction to hold, or null to clear it.
+   * @nullable
+   */
+  reaction: SetReactionRequestReaction;
+}
+
+export interface ReactionState {
+  reactionCounts: ReactionCounts;
   /** @minimum 0 */
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
 }
 
 export interface CommentListResponse {
@@ -584,9 +623,10 @@ export interface MemeRecord {
   imageUrl: string;
   permalinkSlug: string;
   createdAt: string;
+  reactionCounts: ReactionCounts;
   /** @minimum 0 */
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
 }
 
 export interface MemeDetail {
@@ -599,9 +639,10 @@ export interface MemeDetail {
   createdAt: string;
   /** @nullable */
   createdByName?: string | null;
+  reactionCounts: ReactionCounts;
   /** @minimum 0 */
-  heartCount: number;
-  viewerHasHearted: boolean;
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
 }
 
 export interface MemeListResponse {
@@ -661,7 +702,7 @@ export type ListCommentsParams = {
   limit?: number;
   offset?: number;
   /**
-   * Result ordering. `top` (default) ranks by heart count, then
+   * Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then
    * createdAt as tiebreak. `new` orders strictly by createdAt
    * descending.
    */
@@ -768,7 +809,7 @@ export type CheckDuplicate200 = {
 
 export type ListFactMemesParams = {
   /**
-   * Result ordering. `top` (default) ranks by heart count, then
+   * Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then
    * createdAt as tiebreak. `new` orders strictly by createdAt
    * descending.
    */

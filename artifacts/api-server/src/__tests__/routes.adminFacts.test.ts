@@ -67,7 +67,12 @@ before(async () => {
       canonicalText: "Alex bench-presses the Earth",
       splitTokenIndex: 2,
       upvotes: 11, downvotes: 3, score: 8, wilsonScore: 0.61,
-      commentCount: 5, shareCount: 7,
+      // Zero, as a fact with no comments truly has: since migration 0197
+      // (launch Phase 9), facts.comment_count equals the visible comments, and
+      // comments.phase9.test.ts re-runs 0197's recount over every fact, so a
+      // stored count with no comments behind it is reset under it when the two
+      // files share a shard.
+      commentCount: 0, shareCount: 7,
       submittedById: adminId,
       enrichment: ENRICHMENT,
       enrichmentStatus: "ok",
@@ -95,7 +100,7 @@ describe("GET /admin/facts/:id — fact detail for the Facts editor", () => {
     assert.equal(body.downvotes, 3);
     assert.equal(body.score, 8);
     assert.equal(body.wilsonScore, 0.61);
-    assert.equal(body.commentCount, 5);
+    assert.equal(body.commentCount, 0);
     assert.equal(body.shareCount, 7);
     assert.equal(body.submittedById, adminId);
     for (const retired of ["parentId", "useCase"]) assert.equal(retired in body, false, `${retired} is gone with variants`);

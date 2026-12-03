@@ -574,7 +574,7 @@ export default function AdminUsers() {
                   . This cannot be reversed.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  If they asked to delete their account themselves, this overrides that request: their comments, pending submissions, votes and hearts are deleted too, rather than kept as a former member's.
+                  If they asked to delete their account themselves, this overrides that request: their comments, pending submissions and reactions are deleted too, rather than kept as a former member's.
                 </p>
                 <div className="flex gap-3">
                   <Button

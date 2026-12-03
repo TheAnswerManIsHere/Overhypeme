@@ -23,7 +23,7 @@ vi.mock("@workspace/api-client-react", () => ({
 vi.mock("@/components/layout/Layout", () => ({
   Layout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock("@/components/memes/MemeHeartButton", () => ({ MemeHeartButton: () => null }));
+vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => null }));
 vi.mock("@/components/share/MemeShareModal", () => ({ MemeShareModal: () => null }));
 const toastSpy = vi.fn();
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: toastSpy }) }));
@@ -35,8 +35,9 @@ const meme = {
   factText: "Raena fought a bear and won.",
   imageUrl: "https://example.test/m.jpg",
   createdById: "creator-9",
-  heartCount: 0,
-  viewerHasHearted: false,
+  reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
+  reactionTotal: 0,
+  viewerReaction: null,
   originalWidth: 1080,
   originalHeight: 1080,
   createdAt: "2026-11-20T12:00:00.000Z",

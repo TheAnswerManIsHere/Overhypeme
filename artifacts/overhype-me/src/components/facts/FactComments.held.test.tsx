@@ -46,7 +46,7 @@ vi.mock("@/hooks/use-identity-gate", () => ({
   useAskBefore: () => (_to: string, fn: () => void) => fn(),
   useAskBeforeSignedIn: () => (_to: string, fn: () => void) => fn(),
 }));
-vi.mock("@/components/comments/CommentHeartButton", () => ({ CommentHeartButton: () => <span>heart</span> }));
+vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => <span>heart</span> }));
 vi.mock("@/components/AccessGate", () => ({ AccessGate: () => null }));
 vi.mock("wouter", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
@@ -93,7 +93,7 @@ describe("a held comment says why it waits", () => {
 });
 
 describe("own comments", () => {
-  const base = { factId: 7, authorName: "x", authorImage: null, createdAt: new Date().toISOString(), heartCount: 0, viewerHasHearted: false };
+  const base = { factId: 7, authorName: "x", authorImage: null, createdAt: new Date().toISOString(), reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReaction: null };
 
   it("shows my waiting comment marked, without a heart, and Delete only on mine", () => {
     listed = [

@@ -16,7 +16,7 @@
  * held by the API suite (`createMemeRecord.test.ts`).
  */
 import { expect, test, type Browser, type Page, type Route } from "@playwright/test";
-import { factDetail, memeDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { NO_REACTIONS, factDetail, memeDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } from "./helpers/testAccounts";
@@ -45,6 +45,7 @@ function savedMeme(createdById: string) {
 const overhype = {
   slug: OVERHYPE_SLUG, factId: FACT_ID, factText: "Rex taught a shark to apologise.", imageUrl: `/api/overhypes/${OVERHYPE_SLUG}/image`,
   aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-12-01T00:00:00Z", isOwner: false, marked: true,
+  id: 9301, ...NO_REACTIONS,
 };
 
 const upload = {

@@ -478,13 +478,15 @@ describe("the fake Stripe driver and the database partition", () => {
       }
     });
 
-    it("refuses webhook processing by name, before any event is handled (the event channel is next)", async () => {
+    it("refuses a delivery whose signature does not verify, before any event is handled", async () => {
+      // The event channel (launch Phase 10, increment 1) verifies signatures as
+      // Stripe's SDK does; a delivery it cannot verify is refused, never parsed.
       useFake();
       partitionAnswers(FAKE_OWNED);
       const sync = await getStripeSync();
       await assert.rejects(
-        sync.processWebhook(Buffer.from(JSON.stringify({ id: "evt_fake", type: "charge.refunded" })), "t=1,v1=x"),
-        (err: unknown) => err instanceof StripeFakeUnsupportedError && err.member === "webhooks.constructEventAsync",
+        sync.processWebhook(Buffer.from(JSON.stringify({ id: "evt_fake", type: "charge.refunded" })), "t=1,v1=00"),
+        (err: unknown) => (err as { type?: string }).type === "StripeSignatureVerificationError",
       );
     });
 
@@ -539,10 +541,10 @@ describe("the fake Stripe driver and the database partition", () => {
     it("refuses an unimplemented member by its dotted name, at any depth", async () => {
       const client = fakeStripeDriver.createClient(FAKE_SECRET_KEY) as unknown as {
         products: { search: () => Promise<unknown> };
-        webhooks: { constructEventAsync: () => Promise<unknown> };
+        billingPortal: { configurations: { list: () => Promise<unknown> } };
       };
       await assert.rejects(client.products.search(), /does not support products\.search/);
-      await assert.rejects(client.webhooks.constructEventAsync(), /does not support webhooks\.constructEventAsync/);
+      await assert.rejects(client.billingPortal.configurations.list(), /does not support billingPortal\.configurations\.list/);
     });
 
     it("accepts only its own placeholder key", () => {
@@ -594,7 +596,11 @@ describe("the fake Stripe driver and the database partition", () => {
           }
           if (spec !== undefined) {
             assert.notEqual(spec, "<computed>", `${file} has a computed dynamic import`);
-            if (spec.startsWith("./")) visit(spec.replace(/^\.\//, "").replace(/\.js$/, ".ts"));
+            // Relative imports, resolved from the importing file, kept inside lib.
+            if (spec.startsWith("./") || spec.startsWith("../")) {
+              const resolved = path.normalize(path.join(path.dirname(file), spec)).replace(/\.js$/, "");
+              if (!resolved.startsWith("..")) visit(`${resolved}.ts`);
+            }
           }
           ts.forEachChild(node, walk);
         };

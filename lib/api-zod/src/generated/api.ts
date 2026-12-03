@@ -187,6 +187,18 @@ export const ListFactsQueryParams = zod.object({
     .default(listFactsQueryOffsetDefault),
 });
 
+export const listFactsResponseFactsItemReactionCountsLikeMin = 0;
+
+export const listFactsResponseFactsItemReactionCountsFireMin = 0;
+
+export const listFactsResponseFactsItemReactionCountsLaughMin = 0;
+
+export const listFactsResponseFactsItemReactionCountsLoveMin = 0;
+
+export const listFactsResponseFactsItemReactionCountsMindblownMin = 0;
+
+export const listFactsResponseFactsItemReactionTotalMin = 0;
+
 export const listFactsResponseFactsItemShareCountMin = 0;
 
 export const ListFactsResponse = zod.object({
@@ -194,17 +206,39 @@ export const ListFactsResponse = zod.object({
     zod.object({
       id: zod.int(),
       text: zod.string(),
-      upvotes: zod.int(),
-      downvotes: zod.int(),
-      score: zod.int().optional(),
+      reactionCounts: zod
+        .object({
+          like: zod.int().min(listFactsResponseFactsItemReactionCountsLikeMin),
+          fire: zod.int().min(listFactsResponseFactsItemReactionCountsFireMin),
+          laugh: zod
+            .int()
+            .min(listFactsResponseFactsItemReactionCountsLaughMin),
+          love: zod.int().min(listFactsResponseFactsItemReactionCountsLoveMin),
+          mindblown: zod
+            .int()
+            .min(listFactsResponseFactsItemReactionCountsMindblownMin),
+        })
+        .describe(
+          "The five counted reactions' counts. The 👎 count is never sent.",
+        ),
+      reactionTotal: zod.int().min(listFactsResponseFactsItemReactionTotalMin),
+      viewerReaction: zod
+        .union([
+          zod.literal("like"),
+          zod.literal("fire"),
+          zod.literal("laugh"),
+          zod.literal("love"),
+          zod.literal("mindblown"),
+          zod.literal("dislike"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe("The caller's own reaction, or null."),
       commentCount: zod.int(),
       shareCount: zod.int().min(listFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
       submittedBy: zod.string().nullish(),
       submittedByImage: zod.string().nullish(),
-      userRating: zod
-        .union([zod.literal("up"), zod.literal("down"), zod.literal(null)])
-        .nullish(),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -221,23 +255,55 @@ export const GetHeroFactQueryParams = zod.object({
     .describe("Comma-separated list of fact IDs to exclude from selection."),
 });
 
+export const getHeroFactResponseFactReactionCountsLikeMin = 0;
+
+export const getHeroFactResponseFactReactionCountsFireMin = 0;
+
+export const getHeroFactResponseFactReactionCountsLaughMin = 0;
+
+export const getHeroFactResponseFactReactionCountsLoveMin = 0;
+
+export const getHeroFactResponseFactReactionCountsMindblownMin = 0;
+
+export const getHeroFactResponseFactReactionTotalMin = 0;
+
 export const getHeroFactResponseFactShareCountMin = 0;
 
 export const GetHeroFactResponse = zod.object({
   fact: zod.object({
     id: zod.int(),
     text: zod.string(),
-    upvotes: zod.int(),
-    downvotes: zod.int(),
-    score: zod.int().optional(),
+    reactionCounts: zod
+      .object({
+        like: zod.int().min(getHeroFactResponseFactReactionCountsLikeMin),
+        fire: zod.int().min(getHeroFactResponseFactReactionCountsFireMin),
+        laugh: zod.int().min(getHeroFactResponseFactReactionCountsLaughMin),
+        love: zod.int().min(getHeroFactResponseFactReactionCountsLoveMin),
+        mindblown: zod
+          .int()
+          .min(getHeroFactResponseFactReactionCountsMindblownMin),
+      })
+      .describe(
+        "The five counted reactions' counts. The 👎 count is never sent.",
+      ),
+    reactionTotal: zod.int().min(getHeroFactResponseFactReactionTotalMin),
+    viewerReaction: zod
+      .union([
+        zod.literal("like"),
+        zod.literal("fire"),
+        zod.literal("laugh"),
+        zod.literal("love"),
+        zod.literal("mindblown"),
+        zod.literal("dislike"),
+        zod.literal(null),
+      ])
+      .nullable()
+      .describe("The caller's own reaction, or null."),
     commentCount: zod.int(),
     shareCount: zod.int().min(getHeroFactResponseFactShareCountMin),
     hashtags: zod.array(zod.string()),
     submittedBy: zod.string().nullish(),
     submittedByImage: zod.string().nullish(),
-    userRating: zod
-      .union([zod.literal("up"), zod.literal("down"), zod.literal(null)])
-      .nullish(),
     createdAt: zod.coerce.date(),
   }),
   poolSize: zod
@@ -252,23 +318,53 @@ export const GetFactParams = zod.object({
   factId: zod.coerce.number().int(),
 });
 
+export const getFactResponseOneReactionCountsLikeMin = 0;
+
+export const getFactResponseOneReactionCountsFireMin = 0;
+
+export const getFactResponseOneReactionCountsLaughMin = 0;
+
+export const getFactResponseOneReactionCountsLoveMin = 0;
+
+export const getFactResponseOneReactionCountsMindblownMin = 0;
+
+export const getFactResponseOneReactionTotalMin = 0;
+
 export const getFactResponseOneShareCountMin = 0;
 
 export const GetFactResponse = zod
   .object({
     id: zod.int(),
     text: zod.string(),
-    upvotes: zod.int(),
-    downvotes: zod.int(),
-    score: zod.int().optional(),
+    reactionCounts: zod
+      .object({
+        like: zod.int().min(getFactResponseOneReactionCountsLikeMin),
+        fire: zod.int().min(getFactResponseOneReactionCountsFireMin),
+        laugh: zod.int().min(getFactResponseOneReactionCountsLaughMin),
+        love: zod.int().min(getFactResponseOneReactionCountsLoveMin),
+        mindblown: zod.int().min(getFactResponseOneReactionCountsMindblownMin),
+      })
+      .describe(
+        "The five counted reactions' counts. The 👎 count is never sent.",
+      ),
+    reactionTotal: zod.int().min(getFactResponseOneReactionTotalMin),
+    viewerReaction: zod
+      .union([
+        zod.literal("like"),
+        zod.literal("fire"),
+        zod.literal("laugh"),
+        zod.literal("love"),
+        zod.literal("mindblown"),
+        zod.literal("dislike"),
+        zod.literal(null),
+      ])
+      .nullable()
+      .describe("The caller's own reaction, or null."),
     commentCount: zod.int(),
     shareCount: zod.int().min(getFactResponseOneShareCountMin),
     hashtags: zod.array(zod.string()),
     submittedBy: zod.string().nullish(),
     submittedByImage: zod.string().nullish(),
-    userRating: zod
-      .union([zod.literal("up"), zod.literal("down"), zod.literal(null)])
-      .nullish(),
     createdAt: zod.coerce.date(),
   })
   .and(
@@ -340,6 +436,18 @@ export const ListRelatedFactsQueryParams = zod.object({
     .default(listRelatedFactsQueryLimitDefault),
 });
 
+export const listRelatedFactsResponseFactsItemReactionCountsLikeMin = 0;
+
+export const listRelatedFactsResponseFactsItemReactionCountsFireMin = 0;
+
+export const listRelatedFactsResponseFactsItemReactionCountsLaughMin = 0;
+
+export const listRelatedFactsResponseFactsItemReactionCountsLoveMin = 0;
+
+export const listRelatedFactsResponseFactsItemReactionCountsMindblownMin = 0;
+
+export const listRelatedFactsResponseFactsItemReactionTotalMin = 0;
+
 export const listRelatedFactsResponseFactsItemShareCountMin = 0;
 
 export const ListRelatedFactsResponse = zod.object({
@@ -347,17 +455,47 @@ export const ListRelatedFactsResponse = zod.object({
     zod.object({
       id: zod.int(),
       text: zod.string(),
-      upvotes: zod.int(),
-      downvotes: zod.int(),
-      score: zod.int().optional(),
+      reactionCounts: zod
+        .object({
+          like: zod
+            .int()
+            .min(listRelatedFactsResponseFactsItemReactionCountsLikeMin),
+          fire: zod
+            .int()
+            .min(listRelatedFactsResponseFactsItemReactionCountsFireMin),
+          laugh: zod
+            .int()
+            .min(listRelatedFactsResponseFactsItemReactionCountsLaughMin),
+          love: zod
+            .int()
+            .min(listRelatedFactsResponseFactsItemReactionCountsLoveMin),
+          mindblown: zod
+            .int()
+            .min(listRelatedFactsResponseFactsItemReactionCountsMindblownMin),
+        })
+        .describe(
+          "The five counted reactions' counts. The 👎 count is never sent.",
+        ),
+      reactionTotal: zod
+        .int()
+        .min(listRelatedFactsResponseFactsItemReactionTotalMin),
+      viewerReaction: zod
+        .union([
+          zod.literal("like"),
+          zod.literal("fire"),
+          zod.literal("laugh"),
+          zod.literal("love"),
+          zod.literal("mindblown"),
+          zod.literal("dislike"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe("The caller's own reaction, or null."),
       commentCount: zod.int(),
       shareCount: zod.int().min(listRelatedFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
       submittedBy: zod.string().nullish(),
       submittedByImage: zod.string().nullish(),
-      userRating: zod
-        .union([zod.literal("up"), zod.literal("down"), zod.literal(null)])
-        .nullish(),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -381,25 +519,6 @@ export const RecordFactShareResponse = zod.object({
 });
 
 /**
- * @summary Rate a fact (upvote or downvote)
- */
-export const RateFactParams = zod.object({
-  factId: zod.coerce.number().int(),
-});
-
-export const RateFactBody = zod.object({
-  rating: zod.enum(["up", "down", "none"]),
-});
-
-export const RateFactResponse = zod.object({
-  upvotes: zod.int(),
-  downvotes: zod.int(),
-  userRating: zod
-    .union([zod.literal("up"), zod.literal("down"), zod.literal(null)])
-    .nullable(),
-});
-
-/**
  * @summary List comments for a fact
  */
 export const ListCommentsParams = zod.object({
@@ -417,11 +536,21 @@ export const ListCommentsQueryParams = zod.object({
     .enum(["top", "new"])
     .default(listCommentsQuerySortDefault)
     .describe(
-      "Result ordering. `top` (default) ranks by heart count, then\ncreatedAt as tiebreak. `new` orders strictly by createdAt\ndescending.\n",
+      "Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then\ncreatedAt as tiebreak. `new` orders strictly by createdAt\ndescending.\n",
     ),
 });
 
-export const listCommentsResponseCommentsItemHeartCountMin = 0;
+export const listCommentsResponseCommentsItemReactionCountsLikeMin = 0;
+
+export const listCommentsResponseCommentsItemReactionCountsFireMin = 0;
+
+export const listCommentsResponseCommentsItemReactionCountsLaughMin = 0;
+
+export const listCommentsResponseCommentsItemReactionCountsLoveMin = 0;
+
+export const listCommentsResponseCommentsItemReactionCountsMindblownMin = 0;
+
+export const listCommentsResponseCommentsItemReactionTotalMin = 0;
 
 export const ListCommentsResponse = zod.object({
   comments: zod.array(
@@ -433,8 +562,42 @@ export const ListCommentsResponse = zod.object({
       authorName: zod.string().nullish(),
       authorImage: zod.string().nullish(),
       createdAt: zod.coerce.date(),
-      heartCount: zod.int().min(listCommentsResponseCommentsItemHeartCountMin),
-      viewerHasHearted: zod.boolean(),
+      reactionCounts: zod
+        .object({
+          like: zod
+            .int()
+            .min(listCommentsResponseCommentsItemReactionCountsLikeMin),
+          fire: zod
+            .int()
+            .min(listCommentsResponseCommentsItemReactionCountsFireMin),
+          laugh: zod
+            .int()
+            .min(listCommentsResponseCommentsItemReactionCountsLaughMin),
+          love: zod
+            .int()
+            .min(listCommentsResponseCommentsItemReactionCountsLoveMin),
+          mindblown: zod
+            .int()
+            .min(listCommentsResponseCommentsItemReactionCountsMindblownMin),
+        })
+        .describe(
+          "The five counted reactions' counts. The 👎 count is never sent.",
+        ),
+      reactionTotal: zod
+        .int()
+        .min(listCommentsResponseCommentsItemReactionTotalMin),
+      viewerReaction: zod
+        .union([
+          zod.literal("like"),
+          zod.literal("fire"),
+          zod.literal("laugh"),
+          zod.literal("love"),
+          zod.literal("mindblown"),
+          zod.literal("dislike"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe("The caller's own reaction, or null."),
       status: zod
         .enum(["published", "held"])
         .optional()
@@ -473,7 +636,17 @@ export const AddCommentBody = zod.object({
   captchaToken: zod.string(),
 });
 
-export const addCommentResponseHeartCountMin = 0;
+export const addCommentResponseReactionCountsLikeMin = 0;
+
+export const addCommentResponseReactionCountsFireMin = 0;
+
+export const addCommentResponseReactionCountsLaughMin = 0;
+
+export const addCommentResponseReactionCountsLoveMin = 0;
+
+export const addCommentResponseReactionCountsMindblownMin = 0;
+
+export const addCommentResponseReactionTotalMin = 0;
 
 export const AddCommentResponse = zod.object({
   id: zod.int(),
@@ -483,8 +656,30 @@ export const AddCommentResponse = zod.object({
   authorName: zod.string().nullish(),
   authorImage: zod.string().nullish(),
   createdAt: zod.coerce.date(),
-  heartCount: zod.int().min(addCommentResponseHeartCountMin),
-  viewerHasHearted: zod.boolean(),
+  reactionCounts: zod
+    .object({
+      like: zod.int().min(addCommentResponseReactionCountsLikeMin),
+      fire: zod.int().min(addCommentResponseReactionCountsFireMin),
+      laugh: zod.int().min(addCommentResponseReactionCountsLaughMin),
+      love: zod.int().min(addCommentResponseReactionCountsLoveMin),
+      mindblown: zod.int().min(addCommentResponseReactionCountsMindblownMin),
+    })
+    .describe(
+      "The five counted reactions' counts. The 👎 count is never sent.",
+    ),
+  reactionTotal: zod.int().min(addCommentResponseReactionTotalMin),
+  viewerReaction: zod
+    .union([
+      zod.literal("like"),
+      zod.literal("fire"),
+      zod.literal("laugh"),
+      zod.literal("love"),
+      zod.literal("mindblown"),
+      zod.literal("dislike"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe("The caller's own reaction, or null."),
   status: zod
     .enum(["published", "held"])
     .optional()
@@ -516,34 +711,6 @@ export const DeleteOwnCommentParams = zod.object({
 export const DeleteOwnCommentResponse = zod.void();
 
 /**
- * @summary Toggle a heart reaction on a comment
- */
-export const HeartCommentParams = zod.object({
-  id: zod.coerce.number().int(),
-});
-
-export const heartCommentResponseHeartCountMin = 0;
-
-export const HeartCommentResponse = zod.object({
-  heartCount: zod.int().min(heartCommentResponseHeartCountMin),
-  viewerHasHearted: zod.boolean(),
-});
-
-/**
- * @summary Toggle a heart reaction on a meme
- */
-export const HeartMemeParams = zod.object({
-  id: zod.coerce.number().int(),
-});
-
-export const heartMemeResponseHeartCountMin = 0;
-
-export const HeartMemeResponse = zod.object({
-  heartCount: zod.int().min(heartMemeResponseHeartCountMin),
-  viewerHasHearted: zod.boolean(),
-});
-
-/**
  * @summary List all hashtags with fact counts
  */
 export const listHashtagsQueryLimitDefault = 50;
@@ -566,6 +733,18 @@ export const ListHashtagsResponse = zod.object({
 /**
  * @summary Get the current user's profile
  */
+export const getMyProfileResponseLikedFactsItemReactionCountsLikeMin = 0;
+
+export const getMyProfileResponseLikedFactsItemReactionCountsFireMin = 0;
+
+export const getMyProfileResponseLikedFactsItemReactionCountsLaughMin = 0;
+
+export const getMyProfileResponseLikedFactsItemReactionCountsLoveMin = 0;
+
+export const getMyProfileResponseLikedFactsItemReactionCountsMindblownMin = 0;
+
+export const getMyProfileResponseLikedFactsItemReactionTotalMin = 0;
+
 export const getMyProfileResponseLikedFactsItemShareCountMin = 0;
 
 export const GetMyProfileResponse = zod.object({
@@ -617,9 +796,42 @@ export const GetMyProfileResponse = zod.object({
     zod.object({
       id: zod.int(),
       text: zod.string(),
-      upvotes: zod.int(),
-      downvotes: zod.int(),
-      score: zod.int().optional(),
+      reactionCounts: zod
+        .object({
+          like: zod
+            .int()
+            .min(getMyProfileResponseLikedFactsItemReactionCountsLikeMin),
+          fire: zod
+            .int()
+            .min(getMyProfileResponseLikedFactsItemReactionCountsFireMin),
+          laugh: zod
+            .int()
+            .min(getMyProfileResponseLikedFactsItemReactionCountsLaughMin),
+          love: zod
+            .int()
+            .min(getMyProfileResponseLikedFactsItemReactionCountsLoveMin),
+          mindblown: zod
+            .int()
+            .min(getMyProfileResponseLikedFactsItemReactionCountsMindblownMin),
+        })
+        .describe(
+          "The five counted reactions' counts. The 👎 count is never sent.",
+        ),
+      reactionTotal: zod
+        .int()
+        .min(getMyProfileResponseLikedFactsItemReactionTotalMin),
+      viewerReaction: zod
+        .union([
+          zod.literal("like"),
+          zod.literal("fire"),
+          zod.literal("laugh"),
+          zod.literal("love"),
+          zod.literal("mindblown"),
+          zod.literal("dislike"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe("The caller's own reaction, or null."),
       commentCount: zod.int(),
       shareCount: zod
         .int()
@@ -627,9 +839,6 @@ export const GetMyProfileResponse = zod.object({
       hashtags: zod.array(zod.string()),
       submittedBy: zod.string().nullish(),
       submittedByImage: zod.string().nullish(),
-      userRating: zod
-        .union([zod.literal("up"), zod.literal("down"), zod.literal(null)])
-        .nullish(),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -757,6 +966,18 @@ export const ListMySubmissionsQueryParams = zod.object({
   cursor: zod.coerce.string().max(listMySubmissionsQueryCursorMax).optional(),
 });
 
+export const listMySubmissionsResponseItemsItemFactOneReactionCountsLikeMin = 0;
+
+export const listMySubmissionsResponseItemsItemFactOneReactionCountsFireMin = 0;
+
+export const listMySubmissionsResponseItemsItemFactOneReactionCountsLaughMin = 0;
+
+export const listMySubmissionsResponseItemsItemFactOneReactionCountsLoveMin = 0;
+
+export const listMySubmissionsResponseItemsItemFactOneReactionCountsMindblownMin = 0;
+
+export const listMySubmissionsResponseItemsItemFactOneReactionTotalMin = 0;
+
 export const listMySubmissionsResponseItemsItemFactOneShareCountMin = 0;
 
 export const ListMySubmissionsResponse = zod.object({
@@ -793,9 +1014,52 @@ export const ListMySubmissionsResponse = zod.object({
             zod.object({
               id: zod.int(),
               text: zod.string(),
-              upvotes: zod.int(),
-              downvotes: zod.int(),
-              score: zod.int().optional(),
+              reactionCounts: zod
+                .object({
+                  like: zod
+                    .int()
+                    .min(
+                      listMySubmissionsResponseItemsItemFactOneReactionCountsLikeMin,
+                    ),
+                  fire: zod
+                    .int()
+                    .min(
+                      listMySubmissionsResponseItemsItemFactOneReactionCountsFireMin,
+                    ),
+                  laugh: zod
+                    .int()
+                    .min(
+                      listMySubmissionsResponseItemsItemFactOneReactionCountsLaughMin,
+                    ),
+                  love: zod
+                    .int()
+                    .min(
+                      listMySubmissionsResponseItemsItemFactOneReactionCountsLoveMin,
+                    ),
+                  mindblown: zod
+                    .int()
+                    .min(
+                      listMySubmissionsResponseItemsItemFactOneReactionCountsMindblownMin,
+                    ),
+                })
+                .describe(
+                  "The five counted reactions' counts. The 👎 count is never sent.",
+                ),
+              reactionTotal: zod
+                .int()
+                .min(listMySubmissionsResponseItemsItemFactOneReactionTotalMin),
+              viewerReaction: zod
+                .union([
+                  zod.literal("like"),
+                  zod.literal("fire"),
+                  zod.literal("laugh"),
+                  zod.literal("love"),
+                  zod.literal("mindblown"),
+                  zod.literal("dislike"),
+                  zod.literal(null),
+                ])
+                .nullable()
+                .describe("The caller's own reaction, or null."),
               commentCount: zod.int(),
               shareCount: zod
                 .int()
@@ -803,13 +1067,6 @@ export const ListMySubmissionsResponse = zod.object({
               hashtags: zod.array(zod.string()),
               submittedBy: zod.string().nullish(),
               submittedByImage: zod.string().nullish(),
-              userRating: zod
-                .union([
-                  zod.literal("up"),
-                  zod.literal("down"),
-                  zod.literal(null),
-                ])
-                .nullish(),
               createdAt: zod.coerce.date(),
             }),
             zod.null(),
@@ -953,7 +1210,17 @@ export const CreateMemeBody = zod.object({
     .optional(),
 });
 
-export const createMemeResponseHeartCountMin = 0;
+export const createMemeResponseReactionCountsLikeMin = 0;
+
+export const createMemeResponseReactionCountsFireMin = 0;
+
+export const createMemeResponseReactionCountsLaughMin = 0;
+
+export const createMemeResponseReactionCountsLoveMin = 0;
+
+export const createMemeResponseReactionCountsMindblownMin = 0;
+
+export const createMemeResponseReactionTotalMin = 0;
 
 export const CreateMemeResponse = zod.object({
   id: zod.int(),
@@ -962,8 +1229,30 @@ export const CreateMemeResponse = zod.object({
   imageUrl: zod.string(),
   permalinkSlug: zod.string(),
   createdAt: zod.coerce.date(),
-  heartCount: zod.int().min(createMemeResponseHeartCountMin),
-  viewerHasHearted: zod.boolean(),
+  reactionCounts: zod
+    .object({
+      like: zod.int().min(createMemeResponseReactionCountsLikeMin),
+      fire: zod.int().min(createMemeResponseReactionCountsFireMin),
+      laugh: zod.int().min(createMemeResponseReactionCountsLaughMin),
+      love: zod.int().min(createMemeResponseReactionCountsLoveMin),
+      mindblown: zod.int().min(createMemeResponseReactionCountsMindblownMin),
+    })
+    .describe(
+      "The five counted reactions' counts. The 👎 count is never sent.",
+    ),
+  reactionTotal: zod.int().min(createMemeResponseReactionTotalMin),
+  viewerReaction: zod
+    .union([
+      zod.literal("like"),
+      zod.literal("fire"),
+      zod.literal("laugh"),
+      zod.literal("love"),
+      zod.literal("mindblown"),
+      zod.literal("dislike"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe("The caller's own reaction, or null."),
 });
 
 /**
@@ -973,7 +1262,17 @@ export const GetMemeBySlugParams = zod.object({
   slug: zod.coerce.string(),
 });
 
-export const getMemeBySlugResponseHeartCountMin = 0;
+export const getMemeBySlugResponseReactionCountsLikeMin = 0;
+
+export const getMemeBySlugResponseReactionCountsFireMin = 0;
+
+export const getMemeBySlugResponseReactionCountsLaughMin = 0;
+
+export const getMemeBySlugResponseReactionCountsLoveMin = 0;
+
+export const getMemeBySlugResponseReactionCountsMindblownMin = 0;
+
+export const getMemeBySlugResponseReactionTotalMin = 0;
 
 export const GetMemeBySlugResponse = zod.object({
   id: zod.int(),
@@ -984,8 +1283,30 @@ export const GetMemeBySlugResponse = zod.object({
   factText: zod.string(),
   createdAt: zod.coerce.date(),
   createdByName: zod.string().nullish(),
-  heartCount: zod.int().min(getMemeBySlugResponseHeartCountMin),
-  viewerHasHearted: zod.boolean(),
+  reactionCounts: zod
+    .object({
+      like: zod.int().min(getMemeBySlugResponseReactionCountsLikeMin),
+      fire: zod.int().min(getMemeBySlugResponseReactionCountsFireMin),
+      laugh: zod.int().min(getMemeBySlugResponseReactionCountsLaughMin),
+      love: zod.int().min(getMemeBySlugResponseReactionCountsLoveMin),
+      mindblown: zod.int().min(getMemeBySlugResponseReactionCountsMindblownMin),
+    })
+    .describe(
+      "The five counted reactions' counts. The 👎 count is never sent.",
+    ),
+  reactionTotal: zod.int().min(getMemeBySlugResponseReactionTotalMin),
+  viewerReaction: zod
+    .union([
+      zod.literal("like"),
+      zod.literal("fire"),
+      zod.literal("laugh"),
+      zod.literal("love"),
+      zod.literal("mindblown"),
+      zod.literal("dislike"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe("The caller's own reaction, or null."),
 });
 
 /**
@@ -1002,11 +1323,21 @@ export const ListFactMemesQueryParams = zod.object({
     .enum(["top", "new"])
     .default(listFactMemesQuerySortDefault)
     .describe(
-      "Result ordering. `top` (default) ranks by heart count, then\ncreatedAt as tiebreak. `new` orders strictly by createdAt\ndescending.\n",
+      "Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then\ncreatedAt as tiebreak. `new` orders strictly by createdAt\ndescending.\n",
     ),
 });
 
-export const listFactMemesResponseMemesItemHeartCountMin = 0;
+export const listFactMemesResponseMemesItemReactionCountsLikeMin = 0;
+
+export const listFactMemesResponseMemesItemReactionCountsFireMin = 0;
+
+export const listFactMemesResponseMemesItemReactionCountsLaughMin = 0;
+
+export const listFactMemesResponseMemesItemReactionCountsLoveMin = 0;
+
+export const listFactMemesResponseMemesItemReactionCountsMindblownMin = 0;
+
+export const listFactMemesResponseMemesItemReactionTotalMin = 0;
 
 export const ListFactMemesResponse = zod.object({
   memes: zod.array(
@@ -1017,8 +1348,104 @@ export const ListFactMemesResponse = zod.object({
       imageUrl: zod.string(),
       permalinkSlug: zod.string(),
       createdAt: zod.coerce.date(),
-      heartCount: zod.int().min(listFactMemesResponseMemesItemHeartCountMin),
-      viewerHasHearted: zod.boolean(),
+      reactionCounts: zod
+        .object({
+          like: zod
+            .int()
+            .min(listFactMemesResponseMemesItemReactionCountsLikeMin),
+          fire: zod
+            .int()
+            .min(listFactMemesResponseMemesItemReactionCountsFireMin),
+          laugh: zod
+            .int()
+            .min(listFactMemesResponseMemesItemReactionCountsLaughMin),
+          love: zod
+            .int()
+            .min(listFactMemesResponseMemesItemReactionCountsLoveMin),
+          mindblown: zod
+            .int()
+            .min(listFactMemesResponseMemesItemReactionCountsMindblownMin),
+        })
+        .describe(
+          "The five counted reactions' counts. The 👎 count is never sent.",
+        ),
+      reactionTotal: zod
+        .int()
+        .min(listFactMemesResponseMemesItemReactionTotalMin),
+      viewerReaction: zod
+        .union([
+          zod.literal("like"),
+          zod.literal("fire"),
+          zod.literal("laugh"),
+          zod.literal("love"),
+          zod.literal("mindblown"),
+          zod.literal("dislike"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe("The caller's own reaction, or null."),
     }),
   ),
+});
+
+/**
+ * @summary Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+ */
+export const SetReactionParams = zod.object({
+  targetType: zod.enum(["fact", "meme", "overhype", "comment"]),
+  targetId: zod.coerce.number().int(),
+});
+
+export const SetReactionBody = zod.object({
+  reaction: zod
+    .union([
+      zod.literal("like"),
+      zod.literal("fire"),
+      zod.literal("laugh"),
+      zod.literal("love"),
+      zod.literal("mindblown"),
+      zod.literal("dislike"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe("The reaction to hold, or null to clear it."),
+});
+
+export const setReactionResponseReactionCountsLikeMin = 0;
+
+export const setReactionResponseReactionCountsFireMin = 0;
+
+export const setReactionResponseReactionCountsLaughMin = 0;
+
+export const setReactionResponseReactionCountsLoveMin = 0;
+
+export const setReactionResponseReactionCountsMindblownMin = 0;
+
+export const setReactionResponseReactionTotalMin = 0;
+
+export const SetReactionResponse = zod.object({
+  reactionCounts: zod
+    .object({
+      like: zod.int().min(setReactionResponseReactionCountsLikeMin),
+      fire: zod.int().min(setReactionResponseReactionCountsFireMin),
+      laugh: zod.int().min(setReactionResponseReactionCountsLaughMin),
+      love: zod.int().min(setReactionResponseReactionCountsLoveMin),
+      mindblown: zod.int().min(setReactionResponseReactionCountsMindblownMin),
+    })
+    .describe(
+      "The five counted reactions' counts. The 👎 count is never sent.",
+    ),
+  reactionTotal: zod.int().min(setReactionResponseReactionTotalMin),
+  viewerReaction: zod
+    .union([
+      zod.literal("like"),
+      zod.literal("fire"),
+      zod.literal("laugh"),
+      zod.literal("love"),
+      zod.literal("mindblown"),
+      zod.literal("dislike"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe("The caller's own reaction, or null."),
 });

@@ -107,7 +107,7 @@ test("read-only mode grays out every action that saves, explains why, and gives 
     // Fresh load while paused: write controls grayed, with the explanation on hover; nothing navigates.
     await member.goto(`/facts/${FACT.id}`);
     for (const control of ["MAKE A MEME OF THIS", "POST COMMENT"]) await expect(paused(member, control).first()).toBeVisible();
-    await expect(paused(member, String(FACT.upvotes ?? 0)).first()).toBeVisible(); // the vote pill
+    await expect(paused(member, "👍").first()).toBeVisible(); // the reaction row
     await paused(member, "MAKE A MEME OF THIS").first().hover();
     await expect(member.getByTestId("read-only-explanation")).toHaveText(EXPLANATION);
     // A person can still tap it; the test forces the click Playwright would refuse on a disabled control.
@@ -145,7 +145,7 @@ async function stubMyMeme(page: Page): Promise<void> {
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ memes: [{ id: 9101, factId: FACT.id, templateId: "t", imageUrl: image, permalinkSlug: "e2e-toes", isPublic: true,
-      createdAt: new Date().toISOString(), originalWidth: 1, originalHeight: 1, uploadFileSizeBytes: 1, heartCount: 0, viewerHasHearted: false }], nextCursor: null }),
+      createdAt: new Date().toISOString(), originalWidth: 1, originalHeight: 1, uploadFileSizeBytes: 1, reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReaction: null }], nextCursor: null }),
   }));
   await page.route((url) => url.pathname === image, (route) => route.fulfill({ status: 200, contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=", "base64") }));

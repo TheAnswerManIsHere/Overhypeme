@@ -23,7 +23,7 @@ vi.mock("@workspace/api-client-react", () => ({
 }));
 vi.mock("@/hooks/use-mutations", () => ({ useAppMutations: () => ({ addComment: { mutate: vi.fn() } }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("@/components/comments/CommentHeartButton", () => ({ CommentHeartButton: () => null }));
+vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => null }));
 vi.mock("@/components/AccessGate", () => ({ AccessGate: () => null }));
 vi.mock("wouter", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,

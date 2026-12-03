@@ -181,6 +181,10 @@ export async function loadFixtureRows(
     // enrichment versions are not loaded: 0160 dropped their table, and with it
     // the history rows 0159 made from them are not reproduced here.
     await client.query(migrationSql("0160_taxonomy_drops"));
+    // 0199 again, whole: the fixture's reactions are in the retired vocabulary
+    // (up, heart, down); they convert, and every target's stored counts are
+    // derived from them, as on a migrated database.
+    await client.query(migrationSql("0199_reactions_row"));
     await client.query(
       `SELECT setval('membership_source_state_seq', GREATEST(COALESCE((SELECT max(source_state_as_of) FROM public.membership_entitlements), 0), 1), (SELECT count(*) > 0 FROM public.membership_entitlements))`,
     );
