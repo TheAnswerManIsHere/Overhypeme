@@ -40,8 +40,11 @@
  *     naming the member, which is how a library upgrade that calls something new
  *     fails loudly instead of quietly.
  *
- * Test mode only: live mode is "unconfigured", so the existing toggle refusal
- * applies (plan decision 8).
+ * Test mode only by default: live mode is "unconfigured", so the existing
+ * toggle refusal applies (plan decision 8). A test can have it answer as a
+ * live-mode account too (`__setFakeLiveModeForTests`; launch Phase 10,
+ * increment 2, plan section C), with live placeholders of its own, so a switch
+ * between the modes is proven in CI with no credential.
  */
 import type Stripe from "stripe";
 import type { StripeApi } from "./stripeApi.js";
@@ -59,6 +62,22 @@ const FAKE_PUBLISHABLE_KEY = "pk_test_fake_double";
 export const FAKE_WEBHOOK_SECRET = "whsec_fake_double_placeholder";
 /** The endpoint the fake account's "operator" provisioned, named as an operator names theirs. */
 export const FAKE_WEBHOOK_ENDPOINT_ID = "we_fake_operator_provisioned";
+/** Live mode's placeholders, answered only while a test has the fake answer as a live-mode account. */
+export const FAKE_LIVE_SECRET_KEY = "sk_fake_live_double_reaches_no_account";
+const FAKE_LIVE_PUBLISHABLE_KEY = "pk_fake_live_double";
+export const FAKE_LIVE_WEBHOOK_SECRET = "whsec_fake_double_live_placeholder";
+export const FAKE_LIVE_WEBHOOK_ENDPOINT_ID = "we_fake_operator_provisioned_live";
+
+/**
+ * Whether the fake also answers as a live-mode account. Off unless a test turns
+ * it on: the dev app and CI otherwise see a test-mode-only fake, as before.
+ */
+let answersLive = false;
+export function __setFakeLiveModeForTests(on: boolean): () => void {
+  const previous = answersLive;
+  answersLive = on;
+  return () => { answersLive = previous; };
+}
 
 const NEXT_INCREMENT = "payment flows on the fake arrive with the event-channel increment (#566 next)";
 
@@ -147,7 +166,9 @@ function operatorEndpoint(): Stripe.WebhookEndpoint | null {
 }
 
 function retrieveWebhookEndpoint(id: string): Promise<Stripe.Response<Stripe.WebhookEndpoint>> {
-  const found = id === FAKE_WEBHOOK_ENDPOINT_ID ? operatorEndpoint() : null;
+  const live = answersLive && id === FAKE_LIVE_WEBHOOK_ENDPOINT_ID;
+  const endpoint = id === FAKE_WEBHOOK_ENDPOINT_ID || live ? operatorEndpoint() : null;
+  const found = endpoint && live ? { ...endpoint, id, livemode: true } : endpoint;
   return found ? respond(found) : Promise.reject(resourceMissing("webhook_endpoint", id));
 }
 
@@ -387,11 +408,16 @@ const fakeClient = guarded(merge(librarySurface, appSurface as unknown as Surfac
 // ── The driver ──────────────────────────────────────────────────────────────
 
 function testModeOnly(liveMode: boolean): void {
-  if (liveMode) {
+  if (liveMode && !answersLive) {
     throw new Error(
       "Stripe credentials not configured — the fake Stripe driver is test-mode only (active mode: live).",
     );
   }
+}
+
+/** One of the fake's own placeholders: the live one only while the fake answers as a live-mode account. */
+function isFakeKey(secretKey: string): boolean {
+  return secretKey === FAKE_SECRET_KEY || (answersLive && secretKey === FAKE_LIVE_SECRET_KEY);
 }
 
 export const fakeStripeDriver: StripeDriver = {
@@ -408,37 +434,42 @@ export const fakeStripeDriver: StripeDriver = {
   },
 
   configuredSecretKey(liveMode) {
-    return liveMode ? undefined : FAKE_SECRET_KEY;
+    if (!liveMode) return FAKE_SECRET_KEY;
+    return answersLive ? FAKE_LIVE_SECRET_KEY : undefined;
   },
 
   credentials(liveMode) {
     testModeOnly(liveMode);
-    return { secretKey: FAKE_SECRET_KEY, publishableKey: FAKE_PUBLISHABLE_KEY };
+    return liveMode
+      ? { secretKey: FAKE_LIVE_SECRET_KEY, publishableKey: FAKE_LIVE_PUBLISHABLE_KEY }
+      : { secretKey: FAKE_SECRET_KEY, publishableKey: FAKE_PUBLISHABLE_KEY };
   },
 
   webhookSecret(liveMode) {
-    return liveMode ? null : FAKE_WEBHOOK_SECRET;
+    if (!liveMode) return FAKE_WEBHOOK_SECRET;
+    return answersLive ? FAKE_LIVE_WEBHOOK_SECRET : null;
   },
 
   webhookEndpointId(liveMode) {
-    return liveMode ? null : FAKE_WEBHOOK_ENDPOINT_ID;
+    if (!liveMode) return FAKE_WEBHOOK_ENDPOINT_ID;
+    return answersLive ? FAKE_LIVE_WEBHOOK_ENDPOINT_ID : null;
   },
 
   expectedAccountId(liveMode) {
-    return liveMode ? undefined : FAKE_ACCOUNT_ID;
+    return !liveMode || answersLive ? FAKE_ACCOUNT_ID : undefined;
   },
 
   createClient(secretKey) {
-    // Only ever its own placeholder: a fake that was somehow handed a real key
+    // Only ever its own placeholders: a fake that was somehow handed a real key
     // refuses rather than pretending that key belongs to the fake account.
-    if (secretKey !== FAKE_SECRET_KEY) {
+    if (!isFakeKey(secretKey)) {
       throw new StripeFakeUnsupportedError("createClient", "the fake driver accepts only its own placeholder key");
     }
     return fakeClient;
   },
 
   async buildSync({ secretKey, webhookSecret }) {
-    if (secretKey !== FAKE_SECRET_KEY) {
+    if (!isFakeKey(secretKey)) {
       throw new StripeFakeUnsupportedError("buildSync", "the fake driver accepts only its own placeholder key");
     }
     const { StripeSync } = await import("stripe-replit-sync");
@@ -458,13 +489,13 @@ export const fakeStripeDriver: StripeDriver = {
   credentialPresence() {
     return {
       secretKeyTest: true,
-      secretKeyLive: false,
+      secretKeyLive: answersLive,
       publishableKeyTest: true,
-      publishableKeyLive: false,
+      publishableKeyLive: answersLive,
       webhookSecretTest: true,
-      webhookSecretLive: false,
+      webhookSecretLive: answersLive,
       webhookEndpointTest: true,
-      webhookEndpointLive: false,
+      webhookEndpointLive: answersLive,
     };
   },
 };

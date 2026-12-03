@@ -11,6 +11,7 @@ import { and, eq, inArray, sql, type SQL, type AnyColumn } from "drizzle-orm";
 import { creditLedgerTable, usersTable } from "@workspace/db";
 import type { Executor } from "../visualConceptOwner";
 import { creditBalance, openLots } from "./ledger";
+import { readCreditMode } from "./mode";
 
 /** A picture's ledger ref: how its spend and return rows name it. */
 export const pictureRef = (attemptId: number): string => `picture:${attemptId}`;
@@ -49,13 +50,17 @@ export async function lockAccountForSpend(userId: string, tx: Executor): Promise
 }
 
 /**
- * Refuse unless the account can pay: a balance of at least one and a lot with
- * a credit left. The caller holds the account lock (`lockAccountForSpend`).
+ * Refuse unless the account can pay in the active Stripe mode: a balance of at
+ * least one and a lot with a credit left, both as that mode shows them
+ * (`./mode.ts`), so a lot paid for in the other mode is never drawn on. A mode
+ * that cannot be read refuses (`CreditModeUnreadableError`), never guesses. The
+ * caller holds the account lock (`lockAccountForSpend`).
  */
 export async function assertCanSpendPicture(userId: string, tx: Executor): Promise<number> {
-  const balance = await creditBalance(userId, tx);
+  const live = await readCreditMode();
+  const balance = await creditBalance(userId, tx, live);
   if (balance < 1) throw new NoCreditError(balance);
-  const lots = await openLots(userId, tx);
+  const lots = await openLots(userId, live, tx);
   if (lots.length === 0) throw new NoCreditError(0);
   return lots[0]!.lotId;
 }
@@ -76,7 +81,10 @@ export async function spendPictureCredit(userId: string, attemptId: number, tx: 
 }
 
 /**
- * Return this picture's credit to the lot it came from. Inside the caller's
+ * Return this picture's credit to the lot it came from. The return names that
+ * lot, so it shares the lot's Stripe mode (`./mode.ts`): a credit drawn from a
+ * live lot and returned after a switch to test is back on the live lot, unseen
+ * in test, as the spend was. Inside the caller's
  * transaction, which holds the lock on the attempt row. True when a return was
  * written now; false when there was nothing to return or it was already
  * returned. Refused by the database if the picture was delivered.

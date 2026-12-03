@@ -40,7 +40,14 @@ export function creditKindWords(kind: string): string {
   return (CREDIT_KIND_WORDS as Record<string, string>)[kind] ?? kind;
 }
 
-/** The kinds a member's statement never shows: bookkeeping that never moves the balance (David, 2026-12-02, Q2). */
+/**
+ * The kinds a member's statement never shows as such: bookkeeping that never
+ * moves the balance (David, 2026-12-02, Q2). Each repayment is a pair that nets
+ * to zero; when the Stripe mode hides one half of a pair (launch Phase 10,
+ * increment 2: a free credit that covered a test-mode debt, seen in live), the
+ * visible half does move the balance shown, and is a line in its own words
+ * (`CREDIT_COVER_LINE_KINDS`).
+ */
 export const CREDIT_BOOKKEEPING_KINDS = ["deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return"] as const;
 
 /** An Overhype's two ledger kinds (stored as `picture_*`), which a member's statement shows as one line. */
@@ -56,13 +63,24 @@ export const MEMBER_PICTURE_WORDS: Record<MemberPictureCreditState, string> = {
   returned: "Overhype didn't render — credit returned",
 };
 
-/** The kinds a member's statement line can be: every kind but bookkeeping, with a picture's two as one. */
+/**
+ * The line a repayment's visible half is shown as, when the other half is
+ * hidden by the Stripe mode: the cover moved from a credit (`deficit_repay`),
+ * or given back to it (`deficit_repay_return`). Never shown when both halves are.
+ */
+export const CREDIT_COVER_LINE_KINDS = ["deficit_repay", "deficit_repay_return"] as const;
+
+/** The kinds a member's statement line can be: every kind but bookkeeping, with a picture's two as one, and a repayment's visible half. */
 export const MEMBER_CREDIT_LINE_KINDS = [
   "free_grant", "pack_grant", "membership_grant", "admin_grant", "admin_debit", "reversal", "reversal_release", "picture",
+  ...CREDIT_COVER_LINE_KINDS,
 ] as const;
 export type MemberCreditLineKind = (typeof MEMBER_CREDIT_LINE_KINDS)[number];
-// Every ledger kind but bookkeeping and the picture pair is a member line kind: a kind added without being placed does not compile.
-type ExpectedLineKind = Exclude<CreditKind, (typeof CREDIT_BOOKKEEPING_KINDS)[number] | (typeof CREDIT_PICTURE_KINDS)[number]> | "picture";
+// Every ledger kind but bookkeeping and the picture pair is a member line kind, as are the two cover lines: a kind added without being placed does not compile.
+type ExpectedLineKind =
+  | Exclude<CreditKind, (typeof CREDIT_BOOKKEEPING_KINDS)[number] | (typeof CREDIT_PICTURE_KINDS)[number]>
+  | "picture"
+  | (typeof CREDIT_COVER_LINE_KINDS)[number];
 const lineKindsComplete: [ExpectedLineKind] extends [MemberCreditLineKind] ? ([MemberCreditLineKind] extends [ExpectedLineKind] ? true : never) : never = true;
 void lineKindsComplete;
 

@@ -12,10 +12,14 @@
  *   - releasing undoes in reverse: a release goes to the purchase's own lot; once that lot is above zero again,
  *     repayments it received go back to the lots that paid them, newest first (`deficit_settle_return`,
  *     `deficit_repay_return`), so the member is back to the full later grant.
+ *   - settlement runs only among the lots the active Stripe mode shows (`./mode.ts`, launch Phase 10 increment 2):
+ *     a hidden lot's debt is neither collected nor paid while hidden, so a test debt is never repaid by a live
+ *     lot, nor a live debt by a test lot. A debt outstanding at a switch waits, frozen, in its own mode.
  */
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { creditLedgerTable } from "@workspace/db";
 import { lotsWithRemaining } from "./lots";
+import { readCreditMode } from "./mode";
 import type { Executor } from "../visualConceptOwner";
 
 /** One rounding rule, on the cumulative amount returned (plan §1): two half refunds equal one whole. */
@@ -64,10 +68,10 @@ export async function takenBack(providerRef: string, lotId: number, tx: Executor
  * next ledger event (Fable, PR #1413 round 1), so the render worker's return
  * path takes no account lock.
  */
-export async function settleDeficits(userId: string, tx: Executor): Promise<void> {
-  await returnSurplusRepayments(userId, tx);
+export async function settleDeficits(userId: string, tx: Executor, live: boolean): Promise<void> {
+  await returnSurplusRepayments(userId, tx, live);
   for (;;) {
-    const lots = await lotsWithRemaining(userId, tx);
+    const lots = await lotsWithRemaining(userId, live, tx);
     const inDeficit = lots.find((l) => l.remaining < 0);
     if (!inDeficit) return;
     const payers = lots.filter((l) => l.remaining > 0 && l.lotId !== inDeficit.lotId);
@@ -131,10 +135,10 @@ async function returnRepayments(userId: string, lotId: number, surplus: number, 
  * chain of repayments). Each return moves credits back along an edge that was
  * paid, so the total outstanding repayment strictly falls and the loop ends.
  */
-async function returnSurplusRepayments(userId: string, tx: Executor): Promise<void> {
+async function returnSurplusRepayments(userId: string, tx: Executor, live: boolean): Promise<void> {
   for (;;) {
     let moved = 0;
-    for (const lot of await lotsWithRemaining(userId, tx)) {
+    for (const lot of await lotsWithRemaining(userId, live, tx)) {
       if (lot.remaining > 0) moved += await returnRepayments(userId, lot.lotId, lot.remaining, tx);
     }
     if (moved === 0) return;
@@ -151,6 +155,7 @@ async function returnSurplusRepayments(userId: string, tx: Executor): Promise<vo
 export async function reconcileTakeback(
   input: { userId: string; providerRef: string; lotId: number; target: number },
   tx: Executor,
+  live: boolean,
 ): Promise<number> {
   const applied = await takenBack(input.providerRef, input.lotId, tx);
   const delta = input.target - applied;
@@ -161,7 +166,7 @@ export async function reconcileTakeback(
   } else {
     await tx.insert(creditLedgerTable).values({ userId: input.userId, kind: "reversal_release", credits: -delta, ref, lotId: input.lotId });
   }
-  await settleDeficits(input.userId, tx);
+  await settleDeficits(input.userId, tx, live);
   return delta;
 }
 
@@ -171,20 +176,23 @@ export async function unspentOfLot(lotId: number, tx: Executor): Promise<number>
 }
 
 /**
- * The credits an account paid for (packs and membership invoices) that are
- * still unspent and unowed: what deleting the account loses (plan §5, Q8: 1),
- * and the base of a suggested refund. A lot in deficit counts as none.
+ * The credits an account paid for (packs and membership invoices) in the
+ * Stripe mode `live` (the stored mode when none is given) that are still unspent and unowed: what deleting the
+ * account loses (plan §5, Q8: 1), and the base of a suggested refund. A lot in
+ * deficit counts as none; a purchase in the other mode is not shown
+ * (`./mode.ts`).
  */
-export async function unspentPaidCredits(userId: string, tx: Executor): Promise<number> {
+export async function unspentPaidCredits(userId: string, tx: Executor, live?: boolean): Promise<number> {
+  const mode = live ?? (await readCreditMode());
   const rows = await tx.execute<{ unspent: number }>(sql`
     SELECT COALESCE(SUM(GREATEST(0, l.credits + COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = l.id), 0))), 0)::int AS unspent
     FROM credit_purchases p JOIN credit_ledger l ON l.id = p.lot_id
-    WHERE p.user_id = ${userId}`);
+    WHERE p.user_id = ${userId} AND p.livemode = ${mode}`);
   return Number(rows.rows[0]?.unspent ?? 0);
 }
 
-/** Whether any lot of the account is in deficit. */
-export async function hasDeficit(userId: string, tx: Executor): Promise<boolean> {
-  return (await lotsWithRemaining(userId, tx)).some((l) => l.remaining < 0);
+/** Whether any lot of the account the mode `live` shows is in deficit. */
+export async function hasDeficit(userId: string, tx: Executor, live: boolean): Promise<boolean> {
+  return (await lotsWithRemaining(userId, live, tx)).some((l) => l.remaining < 0);
 }
 

@@ -49,6 +49,22 @@ export function clearStripeEnv(): () => void {
 }
 
 /**
+ * Run as the published deployment (`REPLIT_DEPLOYMENT=1`), returning a restore
+ * function. Live-mode credentials are handed out only there (launch Phase 10,
+ * increment 2; `stripeClient.ts`, `refuseLiveOutsidePublished`), so a suite
+ * that exercises live mode on the real driver stands in for the published app;
+ * the refusal outside it has its own suite (`phase10.modeSwitch.test.ts`).
+ */
+export function asPublishedDeployment(): () => void {
+  const previous = process.env.REPLIT_DEPLOYMENT;
+  process.env.REPLIT_DEPLOYMENT = "1";
+  return () => {
+    if (previous === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = previous;
+  };
+}
+
+/**
  * Stub the guard's account read, returning a restore function.
  *
  * `answer` receives the secret key the guard presented — the same thing

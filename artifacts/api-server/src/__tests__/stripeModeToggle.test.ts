@@ -37,7 +37,7 @@ import {
   verifyStripeAccount,
   VERIFY_THROTTLE_MS,
 } from "../lib/stripeAccountGuard.js";
-import { clearStripeEnv, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
+import { asPublishedDeployment, clearStripeEnv, stubAccountRetriever } from "./helpers/stripeGuardHarness.js";
 import {
   __discardedBuildsForTests,
   __stripeSyncBuildsForTests,
@@ -153,6 +153,8 @@ after(async () => {
 
 beforeEach(async () => {
   restoreEnv = clearStripeEnv();
+  // Live mode on the real driver is the published app's alone (launch Phase 10, increment 2).
+  restores.push(asPublishedDeployment());
   __resetVerificationStateForTests();
   __resetStripeInitForTests();
   _resetSyncRunnerForTests();
