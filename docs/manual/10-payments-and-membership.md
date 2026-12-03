@@ -12,8 +12,9 @@
 ## What it does
 
 Overhype.me has two tiers: **[Registered](../ai-context/glossary.md#registered)** (free — the default for anyone who signs up) and
-**Legendary** (paid — unlocks private memes, no CAPTCHAs, higher rate limits
-and no ads; your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); its AI identity memes went with PuLID in launch
+**Legendary** (paid — credits every month, no Overhype.me watermark on your
+memes, private memes and no CAPTCHAs when you comment, the list the pricing
+page shows; your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); its AI identity memes went with PuLID in launch
 Phase 4, ledger [`docs/retired/README.md`](../retired/README.md)).
 Legendary can be bought as a recurring subscription or a one-time "Legendary
 for Life" purchase, and an admin can comp it to someone directly.

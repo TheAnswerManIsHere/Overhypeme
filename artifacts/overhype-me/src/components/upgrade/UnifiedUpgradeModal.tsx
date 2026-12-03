@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { pageNavigation } from "@/lib/navigation";
+import { LEGENDARY_CREDITS_PERK, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 
 export type UpgradeModalContext =
   | "private-meme"
@@ -50,11 +51,8 @@ const CONTEXT_HEADLINES: Record<UpgradeModalContext, string> = {
   "detail-upsell": "Go Legendary to unlock the full kit.",
 };
 
-const VALUE_PROPS = [
-  "Private memes only you can see",
-  "No CAPTCHAs, and higher posting limits",
-  "No ads",
-];
+// What Legendary gives, worded as the pricing page words it (#1483).
+const VALUE_PROPS = [LEGENDARY_CREDITS_PERK, ...LEGENDARY_PERKS];
 
 export function UnifiedUpgradeModal({ open, onClose, context, headline }: Props) {
   const title = headline ?? CONTEXT_HEADLINES[context];

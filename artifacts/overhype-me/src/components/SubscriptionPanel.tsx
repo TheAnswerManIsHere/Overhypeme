@@ -6,6 +6,7 @@ import { formatAmount, findAnnualPriceId, getAnnualSavingsPercent } from "@/comp
 import { Star, CreditCard, Zap, ExternalLink, AlertCircle, RefreshCw, ArrowUpCircle, XCircle, CheckCircle2 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { planIntervalOf } from "@/lib/membershipPlan";
+import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
 
 interface Subscription {
   id: string;
@@ -544,7 +545,7 @@ export function SubscriptionPanel({ refetchTrigger }: { refetchTrigger?: unknown
               </div>
               <div>
                 <p className="font-bold text-foreground">Free Plan</p>
-                <p className="text-sm text-muted-foreground">Go Legendary for private memes and no CAPTCHAs</p>
+                <p className="text-sm text-muted-foreground" data-testid="free-plan-legendary-gist">Go Legendary. {LEGENDARY_GIST}</p>
               </div>
             </div>
             <Link href="/pricing">

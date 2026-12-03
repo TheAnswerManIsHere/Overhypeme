@@ -11,6 +11,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PackConfirmation, useCheckoutStart, usePackCheckout } from "@/components/pricing/CreditPacks";
+import { LEGENDARY_GIST, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
 
@@ -175,7 +176,7 @@ export default function Pricing() {
   const legendaryLead = shownInterval === "year"
     ? (credits ? `${credits} credits up front, billed yearly.` : "Billed yearly.")
     : (credits ? `${credits} credits every month.` : "Billed monthly.");
-  const legendaryGist = membershipOffer ? `${legendaryLead} No watermark, private memes.` : "Credits every month, no watermark, private memes.";
+  const legendaryGist = membershipOffer ? `${legendaryLead} No watermark, private memes.` : LEGENDARY_GIST;
 
   const anyPurchasable = !!packOffer || !!membershipOffer;
 
@@ -294,9 +295,7 @@ export default function Pricing() {
             ...(offers?.monthly?.credits ? [`${offers.monthly.credits} credits every month on Monthly`] : []),
             ...(offers?.annual?.credits ? [`${offers.annual.credits} credits up front on Annual`] : []),
             ...(!offers?.monthly?.credits && !offers?.annual?.credits ? ["Credits with every payment"] : []),
-            "No Overhype.me watermark on your memes (“Made with AI” always stays)",
-            "Private memes, only you can see them",
-            "No CAPTCHAs when you comment",
+            ...LEGENDARY_PERKS,
           ]} />
         </section>
 
