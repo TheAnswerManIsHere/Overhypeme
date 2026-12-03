@@ -411,13 +411,48 @@ paths:
               $ref: "#/components/schemas/AddCommentRequest"
       responses:
         "201":
-          description: Comment created
+          description: |
+            Comment created. `status` says whether it was published at once or
+            is held for review; a held comment carries `holdReason`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Comment"
         "401":
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many comments; `retryAfterSeconds` says when to try again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /comments/{id}:
+    delete:
+      operationId: deleteOwnComment
+      tags: [comments]
+      summary: Delete your own comment, for everyone (not reversible)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such comment of yours
           content:
             application/json:
               schema:
@@ -761,53 +796,11 @@ paths:
         "429":
           description: Rate limit exceeded
 
-  /admin/comments/flagged:
-    get:
-      operationId: getAdminFlaggedComments
-      tags: [comments]
-      summary: List AI-flagged comments (admin only)
-      security:
-        - SessionCookie: []
-      responses:
-        "200":
-          description: Flagged comments list
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [comments]
-                properties:
-                  comments:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, factId, text, createdAt]
-                      properties:
-                        id:
-                          type: integer
-                        factId:
-                          type: integer
-                        text:
-                          type: string
-                        authorId:
-                          type: string
-                          nullable: true
-                        flagReason:
-                          type: string
-                          nullable: true
-                        createdAt:
-                          type: string
-                          format: date-time
-        "401":
-          description: Authentication required
-        "403":
-          description: Forbidden
-
   /admin/comments/{id}/approve:
     post:
       operationId: approveAdminComment
       tags: [comments]
-      summary: Approve (unflag) a flagged comment (admin only)
+      summary: Approve a waiting comment (admin only); it counts toward its author's trust
       security:
         - SessionCookie: []
       parameters:
@@ -1314,6 +1307,18 @@ components:
           minimum: 0
         viewerHasHearted:
           type: boolean
+        status:
+          type: string
+          enum: [published, held]
+          description: On the create response only.
+        pending:
+          type: boolean
+          description: The viewer's own comment, waiting for review (shown only to its author).
+        holdReason:
+          type: string
+          enum: [new_member, screen_held, screen_unavailable]
+          nullable: true
+          description: Why a waiting comment waits.
 
     HeartResult:
       type: object

@@ -93,6 +93,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /facts/:factId/rating": { allowed: false, why: "rates a fact" },
   "POST /facts/:factId/comments": { allowed: false, why: "posts a comment" },
   "POST /comments/:id/heart": { allowed: false, why: "hearts a comment" },
+  "DELETE /comments/:id": { allowed: false, why: "deletes a member's own comment" },
   "POST /memes": { allowed: false, why: "makes a meme" },
   "POST /facts/:factId/member-pictures": { allowed: false, why: "makes an AI picture, spending a credit" },
   "POST /member-pictures/photo-check": { allowed: false, why: "runs the paid person-or-pet check on a photo" },

@@ -203,7 +203,7 @@ describe("the published web server's Replit-address redirect (launch Phase 14, i
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("<title>unsubscribe</title>");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(res.headers.get("content-security-policy-report-only")).toMatch(/script-src 'self' 'sha256-/);
+    expect(res.headers.get("content-security-policy")).toMatch(/script-src 'self' 'sha256-/);
   });
 
   it("does not redirect unless told to, as in development", async () => {

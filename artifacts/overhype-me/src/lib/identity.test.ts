@@ -40,11 +40,11 @@ describe("isSuppressedPath", () => {
 });
 
 describe("isLandingExceptionPath", () => {
-  it.each(["/m/abc", "/m/abc?x=1"])("treats %s as a landing page", (p) =>
+  it.each(["/m/abc", "/m/abc?x=1", "/o/abc", "/o/abc?x=1"])("treats %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(true),
   );
   // Phase 4 (David, 2026-11-04): a fact page is not a landing page.
-  it.each(["/facts/7", "/facts/7?ref=share", "/facts/7/meme", "/m", "/m/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
+  it.each(["/facts/7", "/facts/7?ref=share", "/facts/7/meme", "/facts/7/overhype", "/m", "/m/abc/x", "/o", "/o/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(false),
   );
 });

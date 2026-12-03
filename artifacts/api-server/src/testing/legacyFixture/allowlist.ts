@@ -503,6 +503,10 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep", flagged: "keep",
     flagReason: "prose", heartCount: "keep", authorDeletedAt: "keep", createdAt: "keep",
+    // 0197: how a comment became visible, why it waits, the screen's suggestion;
+    // the fixture predates them (its approvals are unattributed).
+    approval: "drop", approvedBy: "map-user", approvedAt: "drop", holdReason: "drop",
+    aiSuggestion: "drop", aiReason: "drop", aiAssessedAt: "drop",
   }),
   include(
     s.reactionsTable,
@@ -613,8 +617,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.emailListChoicesTable, "not-catalogue", "each account's list-email choices, written from 0192 on; the committed fixture predates it, and its people get theirs from the sign-up backfill at start"),
   exclude(s.emailListChoiceHistoryTable, "not-catalogue", "every change of an account's list-email choices, written from 0192 on"),
   exclude(s.emailAddressTokensTable, "not-catalogue", "the random tokens unsubscribe links carry, with the addresses they were issued for, written from 0192 on"),
-  exclude(s.emailSuppressionsTable, "not-catalogue", "blocked addresses and why, written from 0197 on"),
-  exclude(s.emailWebhookEventsTable, "not-catalogue", "the ids of processed email-provider reports, written from 0197 on"),
+  exclude(s.emailSuppressionsTable, "not-catalogue", "blocked addresses and why, written from 0198 on"),
+  exclude(s.emailWebhookEventsTable, "not-catalogue", "the ids of processed email-provider reports, written from 0198 on"),
   exclude(s.factOfTheDaySendsTable, "not-catalogue", "which fact went out on each New York day, written from 0195 on; the committed fixture predates it"),
   exclude(s.activityFeedTable, "telemetry", "per-user notification prose"),
   exclude(s.adminActionsTable, "telemetry", "who did what to which fact: admin identities and their edits, written from 0152 on"),

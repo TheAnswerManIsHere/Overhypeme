@@ -13,6 +13,23 @@
 
 ---
 
+### 2026-12-03 · Launch Phase 9: comments, reports and takedown (Issue #1488)
+- **Decision:** David approved `docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md` (sha256 `e4c0f80a74b31c7a7686616b366f4794f8d1c760c713d1ba3d0f29a048db0b34`) on 2026-12-03 (*"q8 1. q10 1. q11 1. q12 1. q13 1. approved"*). His answers on Issue #1488:
+  - **Q1: 2.** A member's first 3 comments are held for his approval; after that a comment posts unless the AI screen holds it.
+  - **Q2: 1.** Report categories: Spam; Harassment or hate; Sexual or violent content; Involves a minor; It's a picture of me, or about me, without my permission (with an "intimate or sexual" tick); Copyright; Something else.
+  - **Q3: 1, and Q6: 1.** Only intimate images carry a published time: 48 hours, in clock hours, weekends included, as the TAKE IT DOWN Act requires (David asked for "business hours"; the law's clock prevailed on Q6). Everything else says "promptly".
+  - **Q4: 2.** Anyone may report in the legal categories (picture of me, copyright, involves a minor); members only for the rest.
+  - **Q5: 1.** Only intimate-image and involves-a-minor reports hide the item at once; a comment hides itself after 3 different members report it.
+  - **Q7: 1.** When the AI screen is unavailable, a trusted member's comment is held and the member is told.
+  - **Q8: 1.** A hidden item stays in its owner's library, marked, and cannot be opened, shared or reused.
+  - **Q10: 1.** Legal reporters who leave an address are told the outcome; ordinary reports get an on-screen thank-you.
+  - **Q11: 1.** Only pre-existing comments with a recorded human approval count toward trust; all stay visible.
+  - **Q12: 1.** A confirmed involves-a-minor report is preserved straight into manual handling and filed by hand; automated filing stays scanner-only.
+  - **Q13: 1.** Legal reporters' contact details are kept 3 years after the matter closes; handling copies 30 days after an intimate-image or picture-of-me matter closes and 12 months after a copyright removal, unless another open matter needs them.
+- **Why:** the launch inventory's C6 and C9; Astra's scope exchange and two assessments shaped the reversible restrictions, preservation at intake and the child-safety boundary. No choice was settled over a dissent.
+- **Reference:** Issue #1488; `docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md`.
+- **Revisit if:** counsel advises that hiding is not removal under the TAKE IT DOWN Act, or report-originated child-safety cases become more than rare.
+
 ### 2026-12-02 · The unsubscribe page shows the address it acts for, offers one-click "Unsubscribe from all", and its Oops restores what the server had (Issue #1471, Q10: recommended, Q11: 1)
 - **Decision:** David, 2026-12-02, after failing UAT step T3 of PR #1453 (Launch Phase 12, increment 1: email choices and unsubscribe) on friendliness. The standalone `/unsubscribe` page:
   - shows the member's current email address in every confirmed state;

@@ -111,7 +111,7 @@ export type EmailSuppressionReason = (typeof EMAIL_SUPPRESSION_REASONS)[number];
  * with no account and survives an email change. `hard_bounce` and `complaint`
  * withhold list and invite mail; `invite_block` withholds invites only. None
  * withholds account mail. Kept after the address's account is deleted, so a
- * spam report goes on being honoured. Migration 0197.
+ * spam report goes on being honoured. Migration 0198.
  */
 export const emailSuppressionsTable = pgTable("email_suppressions", {
   id: serial("id").primaryKey(),
@@ -126,7 +126,7 @@ export const emailSuppressionsTable = pgTable("email_suppressions", {
 /**
  * Each provider webhook event already processed, by the provider's event id
  * (Resend's `svix-id`), so a redelivered event changes nothing. Holds no
- * address. Migration 0197.
+ * address. Migration 0198.
  */
 export const emailWebhookEventsTable = pgTable("email_webhook_events", {
   id: serial("id").primaryKey(),

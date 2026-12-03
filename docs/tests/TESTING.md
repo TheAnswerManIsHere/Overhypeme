@@ -379,7 +379,20 @@ cookie on a local origin, verify through the captured link, a protected action,
 sign out, recover the password through the captured reset link, the old
 password refused and the new one accepted, and the dev-admin login absent. CI
 gives it its own database (`overhype_e2e_auth`), so the dev server's queue
-worker can never claim its email. To run it locally:
+worker can never claim its email.
+
+The loop journey (`e2e/loopJourney.spec.ts`, `e2e:loop`; launch Phase 6,
+increment 3) runs on the same stack, in its own CI step: a sender captions a
+meme for a friend and shares it and a fact through the real share control; a
+fresh browser opens each shared link, taps "Make your own" (or a fact's Make a
+meme), registers, confirms through the captured link, onboards, and must land
+on the builder that makes what was shared, with the fact chosen. That stack's
+database holds no facts, memes or Overhypes, so those reads and the meme save
+are typed stubs in the spec; the sign-up, the stored return-to, the email and
+onboarding are the real server's. Run it locally exactly as below, with
+`run e2e:loop` in place of `run e2e:auth`.
+
+To run it locally:
 
 ```sh
 createdb overhype_e2e_auth
@@ -408,10 +421,14 @@ the launcher's allowlist, which is never committed. CI needs neither. The
 launcher accepts only Cloudflare's published Turnstile **test** secrets.
 `pkill -f productionModeLauncher` kills the calling shell (the pattern is in
 its own command line); kill by PID.
+(Measured 2026-12-03: `node --use-openssl-ca --import tsx/esm …` with the
+launcher's allowlist untouched reached siteverify through the sandbox's
+transparent proxy, and the loop journey passed; try that before editing the
+allowlist.)
 
 The journey fails, rather than skipping, when `E2E_MAIL_SINK_DIR` is unset — so
 a plain `playwright test` against the dev stack reports it red. Run the named
-suites (`e2e:smoke`, `e2e:surfaces`, `e2e:accounts`, `e2e:auth`) instead.
+suites (`e2e:smoke`, `e2e:surfaces`, `e2e:accounts`, `e2e:auth`, `e2e:loop`) instead.
 
 ---
 
@@ -722,8 +739,11 @@ outright (`docs/ai-context/decisions.md`).
 - **`E2E Smoke`** — the Playwright suites against the real dev stack
   (api-server + Vite): route-load smoke (the regression net for the
   crash/reload-loop bug class), admin surfaces, described screens, test
-  accounts, Billing sync, the production-mode account journey and the UAT
-  capture set. They run as four parallel shards (`E2E Smoke (<shard>)`, the
+  accounts, Billing sync, the production-mode account journey, the UAT
+  capture set, and the journeys under the published site's enforced web CSP
+  (the `enforced-csp` shard: the production build served by `serve.mjs`
+  through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
+  increment 3f). They run as five parallel shards (`E2E Smoke (<shard>)`, the
   `e2e-shard` job), each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 

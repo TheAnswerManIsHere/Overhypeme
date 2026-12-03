@@ -3,8 +3,8 @@
  * The published web server's browser protections (launch Phase 15,
  * increment 3a): every response carries nosniff and a referrer policy; the
  * published deployment also refuses framing; every HTML page carries the web
- * app's CSP as report-only, admitting exactly the inline scripts the build
- * shipped and reporting to the API's collector.
+ * app's CSP, enforced since increment 3f, admitting exactly the inline scripts
+ * the build shipped and reporting to the API's collector.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createServer } from "node:http";
@@ -84,6 +84,12 @@ describe("the web policy", () => {
     expect(WEB_REPORT_URL).toBe("/api/csp-report/web");
   });
 
+  it("lets Google Analytics 4 send its hits, which go to www.google.com as well as the analytics hosts (increment 3f)", () => {
+    const d = directives(buildWebCsp());
+    expect(d["connect-src"]).toContain("https://www.google.com");
+    expect(d["connect-src"]).toContain("https://*.google-analytics.com");
+  });
+
   it("names frame-ancestors only when framing is refused", () => {
     expect(directives(buildWebCsp())["frame-ancestors"]).toBeUndefined();
     expect(directives(buildWebCsp({ denyFraming: true }))["frame-ancestors"]).toEqual(["'none'"]);
@@ -91,13 +97,13 @@ describe("the web policy", () => {
 });
 
 describe("the published deployment's headers", () => {
-  it("sends the app page a report-only policy with its own inline-script hashes, never an enforced one", async () => {
+  it("sends the app page an enforced policy with its own inline-script hashes, never a report-only one (increment 3f)", async () => {
     const base = await serve({ denyFraming: true });
     for (const p of ["/", "/facts/12"]) {
       const res = await fetch(`${base}${p}`);
       expect(res.status, p).toBe(200);
-      expect(res.headers.get("content-security-policy"), p).toBeNull();
-      const policy = res.headers.get("content-security-policy-report-only");
+      expect(res.headers.get("content-security-policy-report-only"), p).toBeNull();
+      const policy = res.headers.get("content-security-policy");
       expect(policy, p).toBeTruthy();
       const d = directives(policy);
       expect(d["script-src"]).toContain(sha(HISTORY));
@@ -110,7 +116,7 @@ describe("the published deployment's headers", () => {
   it("sends the explanation page the policy too", async () => {
     const base = await serve({ denyFraming: true });
     const res = await fetch(`${base}/unavailable`);
-    expect(res.headers.get("content-security-policy-report-only")).toContain("default-src 'self'");
+    expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
 
   it("refuses framing and sniffing, and sets a referrer policy, on every kind of response", async () => {
@@ -129,6 +135,7 @@ describe("the published deployment's headers", () => {
   it("puts no policy on a script or other non-HTML file", async () => {
     const base = await serve({ denyFraming: true });
     const res = await fetch(`${base}/assets/index-abc.js`);
+    expect(res.headers.get("content-security-policy")).toBeNull();
     expect(res.headers.get("content-security-policy-report-only")).toBeNull();
   });
 });
@@ -138,7 +145,7 @@ describe("outside the published deployment", () => {
     const base = await serve({});
     const res = await fetch(`${base}/`);
     expect(res.headers.get("x-frame-options")).toBeNull();
-    expect(directives(res.headers.get("content-security-policy-report-only"))["frame-ancestors"]).toBeUndefined();
+    expect(directives(res.headers.get("content-security-policy"))["frame-ancestors"]).toBeUndefined();
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });

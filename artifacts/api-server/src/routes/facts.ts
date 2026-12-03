@@ -2,7 +2,6 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
-import { moderateComment, checkDuplicateInternal } from "./ai";
 import { logActivity } from "../lib/activity";
 import { db } from "@workspace/db";
 import {
@@ -13,8 +12,8 @@ import {
 } from "@workspace/db/schema";
 import { setFactRating, getViewerFactRatings, toggleHeart, getViewerReactionTargetIds } from "../lib/reactions";
 import { stripeStorage } from "../lib/stripeStorage";
-import { notifyAdmins } from "../lib/adminNotify";
-import { getSiteBaseUrl } from "../lib/siteUrl";
+import { commentVisible } from "../lib/comments/visibility";
+import { postComment, deleteComment } from "../lib/comments/lifecycle";
 import { logger } from "../lib/logger";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { verifyCaptcha } from "../lib/captcha";
@@ -392,6 +391,12 @@ router.post("/facts/:factId/rating", async (req: AuthenticatedRequest, res: Resp
   res.json(result);
 });
 
+/** Per-account comment limits: [counter, how many, in how long]. */
+const COMMENT_LIMITS: ReadonlyArray<readonly [string, number, number]> = [
+  ["comments-10m", 5, 10 * 60_000],
+  ["comments-24h", 30, 24 * 60 * 60_000],
+];
+
 // GET /facts/:factId/comments
 router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
   const paramsParsed = ListCommentsParams.safeParse(req.params);
@@ -403,17 +408,27 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
   const rawSort = req.query["sort"] as string | undefined;
   const sort: "top" | "new" = rawSort === "new" ? "new" : "top";
 
-  const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(commentsTable)
-    .where(and(eq(commentsTable.factId, factId), eq(commentsTable.status, "approved"), eq(commentsTable.flagged, false)));
-
   const orderBy = sort === "new"
     ? [desc(commentsTable.createdAt)]
     : [desc(commentsTable.heartCount), desc(commentsTable.createdAt)];
-  const rows = await db.select().from(commentsTable)
-    .where(and(eq(commentsTable.factId, factId), eq(commentsTable.status, "approved"), eq(commentsTable.flagged, false)))
-    .orderBy(...orderBy).limit(limit).offset(offset);
+  const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
 
-  const authorIds = [...new Set(rows.filter((r) => r.authorId).map((r) => r.authorId!))];
+  // The viewer's own comments still waiting for review are shown to them, and
+  // only to them, marked as waiting (first page only; never counted in total).
+  const [[{ count }], rows, ownWaiting] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(commentsTable)
+      .where(and(eq(commentsTable.factId, factId), commentVisible())),
+    db.select().from(commentsTable)
+      .where(and(eq(commentsTable.factId, factId), commentVisible()))
+      .orderBy(...orderBy).limit(limit).offset(offset),
+    viewerId && offset === 0
+      ? db.select().from(commentsTable)
+        .where(and(eq(commentsTable.factId, factId), eq(commentsTable.authorId, viewerId), eq(commentsTable.status, "pending")))
+        .orderBy(desc(commentsTable.createdAt)).limit(10)
+      : Promise.resolve([] as (typeof commentsTable.$inferSelect)[]),
+  ]);
+
+  const authorIds = [...new Set([...rows, ...ownWaiting].filter((r) => r.authorId).map((r) => r.authorId!))];
   const aMap = new Map<string, { displayName: string | null; avatarUrl: string | null }>();
   if (authorIds.length) {
     // Same projection as the submitter map above.
@@ -428,12 +443,11 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     }
   }
 
-  const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
   const heartedIds = viewerId
     ? await getViewerReactionTargetIds(viewerId, "comment", "heart", rows.map((c) => c.id))
     : new Set<number>();
 
-  const comments = rows.map((c) => ({
+  const toItem = (c: typeof rows[number], waiting: boolean) => ({
     id: c.id, factId: c.factId, text: c.text,
     authorId: c.authorId ?? null,
     // A comment whose author deleted their account stays, credited to a former member.
@@ -442,7 +456,9 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     createdAt: c.createdAt.toISOString(),
     heartCount: c.heartCount ?? 0,
     viewerHasHearted: heartedIds.has(c.id),
-  }));
+    ...(waiting ? { pending: true, holdReason: c.holdReason ?? null } : {}),
+  });
+  const comments = [...ownWaiting.map((c) => toItem(c, true)), ...rows.map((c) => toItem(c, false))];
   res.json({ comments, total: count });
 });
 
@@ -476,34 +492,52 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
     }
   }
 
-  const [comment] = await db.insert(commentsTable).values({ factId, authorId: req.user.id, text, status: "pending" }).returning();
+  // At most 5 comments in 10 minutes and 30 a day per account; admins exempt
+  // (plan, Settled Decisions). Counted per attempt, before anything is written.
+  if (!req.user.isAdmin) {
+    for (const [endpoint, limit, windowMs] of COMMENT_LIMITS) {
+      const rl = await checkSharedRateLimit({ endpoint, userId: req.user.id, ip: "any" }, { limit, windowMs });
+      if (!rl.allowed) {
+        const retryAfterSeconds = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
+        res.setHeader("Retry-After", String(retryAfterSeconds));
+        res.status(429).json({ error: "You're commenting faster than we allow.", retryAfterSeconds });
+        return;
+      }
+    }
+  }
+
+  const comment = await postComment({ factId, authorId: req.user.id, text, isAdmin: !!req.user.isAdmin });
+  const published = comment.status === "approved";
 
   void logActivity({
     userId: req.user.id,
     actionType: "comment_posted",
-    message: "Your comment was submitted and is pending review.",
+    message: published ? "Your comment was posted." : "Your comment was submitted and is waiting for review.",
     metadata: { commentId: comment.id, factId },
   });
 
-  void notifyAdmins({
-    type: "comment",
-    submitterName: req.user.displayName ?? req.user.email ?? "Unknown",
-    submitterId: req.user.id,
-    submitterEmail: req.user.email,
-    itemText: text,
-    reviewUrl: `${getSiteBaseUrl()}/admin/facts/${factId}`,
-  });
-
   res.status(201).json({
-    id: comment.id, factId: comment.factId, text: comment.text, status: "pending",
+    id: comment.id, factId: comment.factId, text: comment.text, status: published ? "published" : "held",
     authorId: req.user.id, authorName: req.user.displayName ?? null,
     // The third picture projection: the echo of the comment just created.
     authorImage: profilePictureUrl(req.user.profileImageUrl),
     createdAt: comment.createdAt.toISOString(),
     heartCount: 0,
     viewerHasHearted: false,
-    pending: true,
+    pending: !published,
+    holdReason: comment.holdReason,
   });
+});
+
+// DELETE /comments/:id — a member deletes their own comment, for everyone; not reversible
+router.delete("/comments/:id", async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const commentId = parseInt(String(req.params["id"] ?? ""), 10);
+  if (isNaN(commentId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const result = await deleteComment(commentId, { authorId: req.user.id });
+  // Someone else's comment answers exactly like a missing one.
+  if (!result.ok) { res.status(404).json({ error: "Comment not found" }); return; }
+  res.status(204).end();
 });
 
 // POST /comments/:id/heart — toggle heart reaction on a comment
@@ -514,7 +548,7 @@ router.post("/comments/:id/heart", async (req: AuthenticatedRequest, res: Respon
 
   const [exists] = await db.select({ id: commentsTable.id })
     .from(commentsTable)
-    .where(and(eq(commentsTable.id, commentId), eq(commentsTable.status, "approved"), eq(commentsTable.flagged, false)))
+    .where(and(eq(commentsTable.id, commentId), commentVisible()))
     .limit(1);
   if (!exists) { res.status(404).json({ error: "Comment not found" }); return; }
 

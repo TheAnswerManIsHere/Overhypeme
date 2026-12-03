@@ -264,6 +264,30 @@ export interface RatingResult {
   userRating: RatingResultUserRating;
 }
 
+/**
+ * On the create response only.
+ */
+export type CommentStatus = (typeof CommentStatus)[keyof typeof CommentStatus];
+
+export const CommentStatus = {
+  published: "published",
+  held: "held",
+} as const;
+
+/**
+ * Why a waiting comment waits.
+ * @nullable
+ */
+export type CommentHoldReason =
+  | (typeof CommentHoldReason)[keyof typeof CommentHoldReason]
+  | null;
+
+export const CommentHoldReason = {
+  new_member: "new_member",
+  screen_held: "screen_held",
+  screen_unavailable: "screen_unavailable",
+} as const;
+
 export interface Comment {
   id: number;
   factId: number;
@@ -278,6 +302,15 @@ export interface Comment {
   /** @minimum 0 */
   heartCount: number;
   viewerHasHearted: boolean;
+  /** On the create response only. */
+  status?: CommentStatus;
+  /** The viewer's own comment, waiting for review (shown only to its author). */
+  pending?: boolean;
+  /**
+   * Why a waiting comment waits.
+   * @nullable
+   */
+  holdReason?: CommentHoldReason;
 }
 
 export interface HeartResult {
@@ -731,21 +764,6 @@ export type CheckDuplicate200 = {
    * @nullable
    */
   matchingReviewId?: number | null;
-};
-
-export type GetAdminFlaggedComments200CommentsItem = {
-  id: number;
-  factId: number;
-  text: string;
-  /** @nullable */
-  authorId?: string | null;
-  /** @nullable */
-  flagReason?: string | null;
-  createdAt: string;
-};
-
-export type GetAdminFlaggedComments200 = {
-  comments: GetAdminFlaggedComments200CommentsItem[];
 };
 
 export type ListFactMemesParams = {

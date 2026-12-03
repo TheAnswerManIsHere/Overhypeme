@@ -573,6 +573,11 @@ jobs:
             billing: true
             prodmode: true
             capture: true
+          # The journeys under the published site's enforced web CSP (launch
+          # Phase 15, increment 3f): the production build served by
+          # server/serve.mjs, not Vite, which sends no policy.
+          - shard: enforced-csp
+            enforcedcsp: true
 
     permissions:
       contents: read
@@ -666,7 +671,7 @@ jobs:
       # email queue). It gets its own database so the dev server's queue worker
       # can never claim its email.
       - name: Prepare production-mode database
-        if: matrix.prodmode
+        if: matrix.prodmode || matrix.enforcedcsp
         env:
           AUTH_DB: postgres://overhype:overhype@localhost:5432/overhype_e2e_auth
         run: |
@@ -705,7 +710,7 @@ jobs:
           FAKE_STRIPE_DB: postgres://overhype:overhype@localhost:5432/overhype_stripe_fake
         run: |
           (cd artifacts/api-server && PORT=8080 NODE_ENV=development ENABLE_DEV_ADMIN_LOGIN=true CRON_SECRET=ci-smoke-dummy \
-            ALLOWED_ORIGINS=http://localhost:5173 \
+            ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5175 \
             STRIPE_BACKEND=fake-double DATABASE_URL="$FAKE_STRIPE_DB" \
             pnpm exec tsx src/index.ts > /tmp/api-server.log 2>&1 &)
           (cd artifacts/overhype-me && PORT=5173 BASE_PATH=/ \
@@ -741,6 +746,63 @@ jobs:
             wait_for_url http://localhost:5174/ "production-mode Vite" /tmp/vite-prodmode.log
           fi
 
+      # The enforced-CSP lane (launch Phase 15, increment 3f). The production
+      # build, with the same test analytics IDs as the production-mode Vite, is
+      # served by the published web server's own handler through
+      # e2e/servers/builtSite.mjs: the enforced policy on every page, /api sent
+      # on to an API on the same origin as Replit's router sends it, and every
+      # CSP report the browser files written to a log. Two sites: 5175 in front
+      # of the dev stack, 5176 in front of a production-mode server of its own
+      # (this shard boots no other), whose email links and origin name 5176.
+      - name: Build the web app and start the enforced-CSP sites
+        if: matrix.enforcedcsp
+        env:
+          AUTH_DB: postgres://overhype:overhype@localhost:5432/overhype_e2e_auth
+        run: |
+          (cd artifacts/overhype-me && BASE_PATH=/ PORT=5175 \
+            VITE_GA_MEASUREMENT_ID=G-E2ETEST VITE_POSTHOG_KEY=phc_e2etest \
+            pnpm run build > /tmp/web-build.log 2>&1) \
+            || { echo "::error::the web build failed"; tail -50 /tmp/web-build.log; exit 1; }
+          (cd artifacts/api-server && env -i PATH="$PATH" HOME="$HOME" \
+            DATABASE_URL="$AUTH_DB" PORT=8081 NODE_ENV=production CRON_SECRET=ci-auth-dummy \
+            IP_HASH_SALT=ci-auth-journey-salt-0123456789abcdef \
+            SITE_BASE_URL=http://localhost:5176 ALLOWED_ORIGINS=http://localhost:5176 \
+            E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink \
+            TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA \
+            E2E_FAKE_OAUTH_PORT=8199 \
+            node --import tsx/esm src/testing/productionModeLauncher.ts > /tmp/api-server-prodmode.log 2>&1 &)
+          (cd artifacts/overhype-me && PORT=5175 API_PROXY_TARGET=http://localhost:8080 \
+            CSP_REPORT_LOG=/tmp/csp-reports-dev.jsonl node e2e/servers/builtSite.mjs > /tmp/site-dev.log 2>&1 &)
+          (cd artifacts/overhype-me && PORT=5176 API_PROXY_TARGET=http://localhost:8081 \
+            CSP_REPORT_LOG=/tmp/csp-reports-auth.jsonl node e2e/servers/builtSite.mjs > /tmp/site-auth.log 2>&1 &)
+          wait_for_url() {
+            timeout 90 bash -c "until curl -sf $1 > /dev/null; do sleep 2; done" \
+              || { echo "::error::$2 never became healthy"; tail -50 "$3"; exit 1; }
+          }
+          wait_for_url http://localhost:5175/api/config "enforced-CSP site (dev stack)" /tmp/site-dev.log
+          wait_for_url http://localhost:5176/api/config "enforced-CSP site (production-mode server)" /tmp/api-server-prodmode.log
+
+      - name: Run the journeys under the enforced web CSP (dev stack)
+        if: matrix.enforcedcsp
+        run: |
+          E2E_BASE_URL=http://localhost:5175 CSP_REPORT_LOG=/tmp/csp-reports-dev.jsonl \
+            pnpm --filter @workspace/overhype-me run e2e:csp
+
+      # Its own step, run even when the one above failed, so a red build
+      # still names whether the account journeys pass under the policy.
+      - name: Run the account journeys under the enforced web CSP (production-mode server)
+        if: ${{ !cancelled() && matrix.enforcedcsp }}
+        run: |
+          E2E_BASE_URL=http://localhost:5176 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink \
+            pnpm --filter @workspace/overhype-me run e2e:csp-auth
+
+      # Any violation is a resource the enforced policy blocked during a journey,
+      # whether or not the journey noticed; only the probe page's planted one is
+      # expected. Runs even when a journey failed, so a red build names the block.
+      - name: Fail on any CSP violation under the enforced policy
+        if: ${{ !cancelled() && matrix.enforcedcsp }}
+        run: node artifacts/overhype-me/e2e/servers/assertNoCspReports.mjs /tmp/csp-reports-dev.jsonl /tmp/csp-reports-auth.jsonl
+
       - name: Run route-load smoke suite
         if: matrix.smoke
         run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:smoke
@@ -773,6 +835,13 @@ jobs:
       - name: Run production-mode account journey
         if: matrix.prodmode
         run: E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink pnpm --filter @workspace/overhype-me run e2e:auth
+
+      # The loop journey (launch Phase 6, increment 3): share, "Make your own",
+      # sign up, confirm, onboard, land ready to make one. It needs the real
+      # sign-up, return-to and captured email, so it runs on this stack.
+      - name: Run the loop journey
+        if: matrix.prodmode
+        run: E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink pnpm --filter @workspace/overhype-me run e2e:loop
 
       # The UAT capture set (#631 increment 8, plan D5): the shots a UAT
       # `capture` step is read from, produced through the acceptance launcher's

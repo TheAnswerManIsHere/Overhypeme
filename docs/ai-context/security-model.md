@@ -544,13 +544,21 @@ break the SPA's inline scripts. Deliberate, env/route-aware choices:
   `X-Content-Type-Options: nosniff` and `Referrer-Policy:
   strict-origin-when-cross-origin` on every response, `X-Frame-Options: DENY`
   and `frame-ancestors 'none'` in the deployment, and on every HTML page the web
-  app's CSP as **report-only**. Its `script-src` admits `'self'`, the sha256 of
+  app's CSP, **enforced** since Phase 15, increment 3f (report-only from
+  2026-11-26 until then). Its `script-src` admits `'self'`, the sha256 of
   each inline script in the served `index.html` (computed from the file, so a
   rebuilt page is always matched), and the named third-party script hosts; no
-  `'unsafe-inline'` or `'unsafe-eval'` for scripts. It reports by `report-uri
-  /api/csp-report/web`. Enforcing it is increment 3f, a separate PR whose
-  trigger is a 7-day clean window of deployed reports plus the journeys run
-  under enforcement.
+  `'unsafe-inline'` or `'unsafe-eval'` for scripts. Its `connect-src` names
+  `https://www.google.com` beside the analytics hosts, because Google
+  Analytics 4 sends page views to `www.google.com/g/collect` (measured under
+  enforcement, 3f). It still reports every violation by `report-uri
+  /api/csp-report/web`.
+- **A third-party host is added to the policy in the change that starts
+  loading it**, or the browser blocks it. The `enforced-csp` E2E shard is the
+  guard: it serves the production build through `serve.mjs` (Vite sends no
+  policy) via `e2e/servers/builtSite.mjs`, runs the journeys there, proves a
+  disallowed script is blocked (`enforcedWebCsp.spec.ts`), and fails on any
+  report the browser files (`assertNoCspReports.mjs`).
 - **`report-uri` only, never `report-to`**, on both servers: Chromium ignores
   `report-uri` whenever `report-to` is present, and measured on 2026-11-25 in
   headless Chromium the `report-to` path delivered nothing in 75 seconds while

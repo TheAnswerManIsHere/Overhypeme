@@ -9,6 +9,9 @@ export const PRONOUN_PRESETS = ["he/him", "she/her", "they/them"] as const;
 
 /** Default pronouns used when no preference has been set. */
 export const DEFAULT_PRONOUNS = "he/him";
+
+/** Someone Else's pronouns until the member picks theirs (the Overhype page and the meme builder). */
+export const FRIEND_PRONOUNS_DEFAULT = "they/them";
 export type PronounPreset = typeof PRONOUN_PRESETS[number];
 
 /** All five grammatical forms + verb conjugation flag for a pronoun set. */

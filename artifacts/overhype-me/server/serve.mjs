@@ -20,10 +20,11 @@
  * deployment it also refuses to be framed (`X-Frame-Options: DENY` and
  * `frame-ancestors 'none'`), which the workspace preview, a Replit iframe
  * running Vite, never reaches. Every HTML page carries the web app's Content
- * Security Policy as **report-only**, reporting to the API's collector
- * (`/api/csp-report/web`, artifacts/api-server/src/lib/cspReport.ts). It is
- * enforced in a later, separate change, once a measured window of real
- * traffic has reported clean (the plan's increment 3f).
+ * Security Policy, **enforced** (launch Phase 15, increment 3f, after a
+ * report-only window of deployed traffic from 2026-11-26), and still reporting
+ * every violation to the API's collector (`/api/csp-report/web`,
+ * artifacts/api-server/src/lib/cspReport.ts), so a page the policy breaks is
+ * seen, not only felt.
  *
  * Caching (Issue #596, Phase One): a file under /assets/ whose name carries
  * Vite's content hash (`index-WhbB9sA6.js`) is cached by the browser for a
@@ -116,8 +117,9 @@ export const WEB_REPORT_URL = "/api/csp-report/web";
  * in src/ (or index.html): Turnstile (sign-up), Google Analytics 4 and
  * PostHog (src/lib/analytics.ts), Sentry (src/lib/sentry.ts, DSN host
  * supplied at build), AdSense (index.html, only when built with a publisher
- * id). Anything missing here shows up as a report, which is the point of the
- * report-only window.
+ * id). Anything missing here is blocked in the browser and shows up as a
+ * report; a new third-party host is added here, in the same change that
+ * starts loading it.
  */
 const THIRD_PARTY = {
   script: [
@@ -131,6 +133,10 @@ const THIRD_PARTY = {
     "https://us-assets.i.posthog.com",
     "https://*.google-analytics.com",
     "https://*.analytics.google.com",
+    // Google Analytics 4 also sends its hits to www.google.com/g/collect
+    // (measured under the enforced policy, increment 3f: every page view on
+    // the built site was blocked there until this host was named).
+    "https://www.google.com",
     "https://www.googletagmanager.com",
     "https://*.ingest.sentry.io",
     "https://*.ingest.us.sentry.io",
@@ -218,7 +224,7 @@ function send(req, res, { file, stat }, base, denyFraming, cacheControl = "priva
     "last-modified": stat.mtime.toUTCString(),
   };
   if (contentType.startsWith("text/html")) {
-    headers["content-security-policy-report-only"] = policyFor(file, stat, denyFraming);
+    headers["content-security-policy"] = policyFor(file, stat, denyFraming);
   }
   res.writeHead(200, headers);
   if (req.method === "HEAD") return res.end();

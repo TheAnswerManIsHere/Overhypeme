@@ -34,7 +34,6 @@ import type {
   ErrorEnvelope,
   FactDetail,
   FactListResponse,
-  GetAdminFlaggedComments200,
   GetHeroFactParams,
   GetMySubmissionCountsParams,
   HandleBrowserLoginCallbackParams,
@@ -2232,6 +2231,97 @@ export const useAddComment = <
   return useMutation(getAddCommentMutationOptions(options), queryClient);
 };
 
+export const getDeleteOwnCommentUrl = (id: number) => {
+  return `/api/comments/${id}`;
+};
+
+/**
+ * @summary Delete your own comment, for everyone (not reversible)
+ */
+export const deleteOwnComment = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteOwnCommentUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteOwnCommentMutationKey = () =>
+  ["deleteOwnComment"] as const;
+
+export const getDeleteOwnCommentMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOwnComment>>,
+    TError,
+    DeleteOwnCommentMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteOwnComment>>,
+  TError,
+  DeleteOwnCommentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteOwnCommentMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteOwnComment>>,
+    DeleteOwnCommentMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteOwnComment(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteOwnCommentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteOwnComment>>
+>;
+
+export type DeleteOwnCommentMutationError = ErrorType<ErrorEnvelope>;
+export type DeleteOwnCommentMutationVariables = { id: number };
+
+/**
+ * @summary Delete your own comment, for everyone (not reversible)
+ */
+export const useDeleteOwnComment = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteOwnComment>>,
+      TError,
+      DeleteOwnCommentMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteOwnComment>>,
+  TError,
+  DeleteOwnCommentMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteOwnCommentMutationOptions(options), queryClient);
+};
+
 export const getHeartCommentUrl = (id: number) => {
   return `/api/comments/${id}/heart`;
 };
@@ -3541,171 +3631,12 @@ export const useCheckDuplicate = <TError = ErrorType<void>, TContext = unknown>(
   return useMutation(getCheckDuplicateMutationOptions(options), queryClient);
 };
 
-export const getGetAdminFlaggedCommentsUrl = () => {
-  return `/api/admin/comments/flagged`;
-};
-
-/**
- * @summary List AI-flagged comments (admin only)
- */
-export const getAdminFlaggedComments = async (
-  options?: Parameters<typeof customFetch>[1],
-): Promise<GetAdminFlaggedComments200> => {
-  return customFetch<GetAdminFlaggedComments200>(
-    getGetAdminFlaggedCommentsUrl(),
-    {
-      ...options,
-      method: "GET",
-    },
-  );
-};
-
-export const getGetAdminFlaggedCommentsQueryKey = () => {
-  return [`/api/admin/comments/flagged`] as const;
-};
-
-export const getGetAdminFlaggedCommentsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-  TError = ErrorType<void>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<
-      Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-      TError,
-      TData
-    >
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey =
-    queryOptions?.queryKey ?? getGetAdminFlaggedCommentsQueryKey();
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getAdminFlaggedComments>>
-  > = ({ signal }) => getAdminFlaggedComments({ signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetAdminFlaggedCommentsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getAdminFlaggedComments>>
->;
-export type GetAdminFlaggedCommentsQueryError = ErrorType<void>;
-
-export function useGetAdminFlaggedComments<
-  TData = Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-  TError = ErrorType<void>,
->(
-  options: {
-    query: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-          TError,
-          Awaited<ReturnType<typeof getAdminFlaggedComments>>
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetAdminFlaggedComments<
-  TData = Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-  TError = ErrorType<void>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-          TError,
-          Awaited<ReturnType<typeof getAdminFlaggedComments>>
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useGetAdminFlaggedComments<
-  TData = Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-  TError = ErrorType<void>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-/**
- * @summary List AI-flagged comments (admin only)
- */
-
-export function useGetAdminFlaggedComments<
-  TData = Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-  TError = ErrorType<void>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<typeof getAdminFlaggedComments>>,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-} {
-  const queryOptions = getGetAdminFlaggedCommentsQueryOptions(options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-    TData,
-    TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const getApproveAdminCommentUrl = (id: number) => {
   return `/api/admin/comments/${id}/approve`;
 };
 
 /**
- * @summary Approve (unflag) a flagged comment (admin only)
+ * @summary Approve a waiting comment (admin only); it counts toward its author's trust
  */
 export const approveAdminComment = async (
   id: number,
@@ -3766,7 +3697,7 @@ export type ApproveAdminCommentMutationError = ErrorType<void>;
 export type ApproveAdminCommentMutationVariables = { id: number };
 
 /**
- * @summary Approve (unflag) a flagged comment (admin only)
+ * @summary Approve a waiting comment (admin only); it counts toward its author's trust
  */
 export const useApproveAdminComment = <
   TError = ErrorType<void>,

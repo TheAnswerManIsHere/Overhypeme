@@ -1,7 +1,7 @@
 /**
- * The meme page's "Make this fact about me" (#851).
+ * The meme page's "Make your own" (#851; launch Phase 6, increment 3).
  *
- * @purpose Proves that a signed-in visitor's "Make this fact about me" on someone else's meme opens the standard meme builder on the fact's own builder route, with that fact already chosen, and that the meme page no longer opens a separate builder of its own.
+ * @purpose Proves that a visitor's "Make your own" on someone else's meme opens the standard meme builder on the fact's own builder route, with that fact already chosen — directly when signed in, and through sign-up with that builder as the return-to when signed out — and that the meme page no longer opens a separate builder of its own.
  * @subsystem public-site
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -57,7 +57,7 @@ function renderAt(path: string) {
   return location;
 }
 
-describe("MemePage — Make this fact about me (#851)", () => {
+describe("MemePage — Make your own (#851; launch Phase 6, increment 3)", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
@@ -66,6 +66,8 @@ describe("MemePage — Make this fact about me (#851)", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    role = "registered";
+    user = { id: "viewer-1" };
   });
 
   it.each(["registered", "legendary"])(
@@ -73,14 +75,24 @@ describe("MemePage — Make this fact about me (#851)", () => {
     async (r) => {
       role = r;
       const location = renderAt("/m/abc");
-      const [button] = await screen.findAllByTestId("make-this-about-me");
-      await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+      const [button] = await screen.findAllByTestId("make-your-own");
+      expect(button.textContent).toMatch(/make your own/i);
+      expect(button.textContent).toMatch(/about you or a friend/i);
       fireEvent.click(button);
       expect(location.history.at(-1)).toBe("/facts/42/meme");
       // The meme page's own builder, with its own header, is gone.
       expect(screen.queryByText(/make this fact about you/i)).toBeNull();
     },
   );
+
+  it("a signed-out visitor goes to sign-up with the builder, not the meme page, as the return-to (Q3: 3)", async () => {
+    role = "anonymous";
+    user = null;
+    const location = renderAt("/m/abc");
+    const [button] = await screen.findAllByTestId("make-your-own");
+    fireEvent.click(button);
+    expect(location.history.at(-1)).toBe(`/login?from=${encodeURIComponent("/facts/42/meme")}`);
+  });
 });
 
 // Image-surface audit R8 (#875): the meme page says when the meme was made, on

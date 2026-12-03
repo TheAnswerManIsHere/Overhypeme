@@ -277,6 +277,7 @@ re-gather it when the work is scheduled.
     doesn't block.
   - **Revisit trigger.** UAT confirms zero CSP violations in Report-Only.
   - **Progress (2026-11-30 `/maintenance`).** Phase 15 has landed half of it: the web app sends its own report-only policy with a report collector (PR #1317), and the API's policy is enforced, with the OAuth popup callback on its own nonce policy (PR #1319). Still open: enforcing the web app's policy once its reports are clean. The trigger has not fired; the entry closes with Phase 15 as placed.
+  - **Progress (2026-12-03, Phase 15 increment 3f).** The web app's policy is enforced in the code on `main`, after its report-only window and the journeys run under enforcement in the new `enforced-csp` E2E shard; production carries it from the next publish. Nothing of this entry remains open; it closes with Phase 15 as placed.
 
 - **HSTS `includeSubDomains` / `preload`.**
   - **CLOSED (David, 2026-10-13).** Measured on the live site: Cloudflare already sends `max-age=63072000; includeSubDomains`, and the API adds a weaker duplicate. Phase 15 makes Cloudflare the single source and drops the API's; whether to join the preload list is decided at Phase 20. The one non-HTTPS-ready host, `www.overhype.me` (it returned a 525), now redirects to the apex with path and query kept (verified 2026-10-13).

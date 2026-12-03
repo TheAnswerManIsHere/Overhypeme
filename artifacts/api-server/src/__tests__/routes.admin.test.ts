@@ -14,7 +14,6 @@
  *   GET /admin/users
  *   GET /admin/facts
  *   GET /admin/comments/pending   (moderation)
- *   GET /admin/comments/flagged   (moderation)
  *
  * Prefix uses `-` (not `_`) so SQL LIKE wildcards in cleanup cannot
  * accidentally match other test files' rows during parallel runs. See
@@ -377,32 +376,6 @@ describe("GET /admin/comments/pending", () => {
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.body.comments), "comments should be an array");
     assert.equal(typeof res.body.total, "number");
-  });
-});
-
-// ── GET /admin/comments/flagged (moderation) ──────────────────────────────────
-
-describe("GET /admin/comments/flagged", () => {
-  it("returns 401 with no credentials", async () => {
-    const res = await request(makeApp()).get("/admin/comments/flagged");
-    assert.equal(res.status, 401);
-    assert.equal(res.body.error, "Unauthorized");
-  });
-
-  it("returns 403 admin_required for a non-admin user", async () => {
-    const res = await request(makeApp())
-      .get("/admin/comments/flagged")
-      .set("authorization", `Bearer ${userSid}`);
-    assert.equal(res.status, 403);
-    assert.equal(res.body.error, "admin_required");
-  });
-
-  it("returns 200 with comments array for an admin", async () => {
-    const res = await request(makeApp())
-      .get("/admin/comments/flagged")
-      .set("authorization", `Bearer ${adminSid}`);
-    assert.equal(res.status, 200);
-    assert.ok(Array.isArray(res.body.comments), "comments should be an array");
   });
 });
 

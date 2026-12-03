@@ -118,6 +118,7 @@ const KIND_LABELS: Record<string, string> = {
   embeddings: "Duplicate fingerprints",
   reference_research: "Reference research",
   submission_helper: "Sign-up and submission helpers",
+  comment_screening: "Comment screening",
   admin_analysis: "Admin analysis",
   unlabelled: "Unlabelled work",
 };

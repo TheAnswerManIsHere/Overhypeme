@@ -267,6 +267,76 @@ describe("MemeBuilderWizard", () => {
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
     });
 
+    // Launch Phase 6, increment 3 (Q15: "just like with the Overhype"): the
+    // caption's name is the account's by default, or someone else's.
+    describe("whose name the caption carries", () => {
+      it("a signed-in builder opens on Me, and saves the account's name and pronouns", async () => {
+        openStep2WithPhoto("registered", false);
+        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        expect(screen.getByTestId("caption-who-me").getAttribute("aria-checked")).toBe("true");
+        expect(screen.queryByTestId("caption-someone")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+        await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
+        expect(memeBodies[0]).toMatchObject({ name: "Alex", pronouns: "they/them" });
+      });
+
+      it("Someone Else asks for their name before the meme can be made, then saves that name and pronouns", async () => {
+        openStep2WithPhoto("registered", false);
+        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        fireEvent.click(screen.getByTestId("caption-who-someone"));
+        const make = screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement;
+        expect(make.disabled).toBe(true);
+        expect(screen.getByTestId("caption-someone-needed").textContent).toMatch(/give their name/i);
+        fireEvent.change(screen.getByTestId("caption-someone-name"), { target: { value: "Sam" } });
+        fireEvent.change(screen.getByTestId("caption-someone-pronouns"), { target: { value: "she/her" } });
+        expect(make.disabled).toBe(false);
+        await waitFor(() => expect(storedDraft()).toMatchObject({ name: "Sam", pronouns: "she/her" }), S2);
+        fireEvent.click(make);
+        await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
+        expect(memeBodies[0]).toMatchObject({ name: "Sam", pronouns: "she/her" });
+        // Only the meme carries it: no request touches the account.
+        const calls = (fetch as unknown as { mock: { calls: Array<[RequestInfo | URL, RequestInit?]> } }).mock.calls;
+        expect(calls.filter(([u, i]) => /\/api\/(users\/me|auth)/.test(String(u)) && i?.method && i.method !== "GET")).toEqual([]);
+      });
+
+      it("switching back to Me restores the account's name, and Someone Else keeps what was typed", async () => {
+        openStep2WithPhoto("registered", false);
+        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        fireEvent.click(screen.getByTestId("caption-who-someone"));
+        fireEvent.change(screen.getByTestId("caption-someone-name"), { target: { value: "Sam" } });
+        fireEvent.click(screen.getByTestId("caption-who-me"));
+        await waitFor(() => expect(storedDraft().name).toBe("Alex"), S2);
+        fireEvent.click(screen.getByTestId("caption-who-someone"));
+        expect((screen.getByTestId("caption-someone-name") as HTMLInputElement).value).toBe("Sam");
+      });
+
+      it("a draft whose caption names someone else reopens on Someone Else with that name", async () => {
+        captureWizardState({
+          schemaVersion: 3,
+          capturedAt: Date.now(),
+          factId: "fact-42",
+          entryFlow: "fact-detail",
+          source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } },
+          name: "Sam",
+          pronouns: "she/her",
+        });
+        renderWizard({ viewerContext: { ...VIEWER, tier: "registered" } });
+        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        expect(screen.getByTestId("caption-who-someone").getAttribute("aria-checked")).toBe("true");
+        expect((screen.getByTestId("caption-someone-name") as HTMLInputElement).value).toBe("Sam");
+        expect((screen.getByTestId("caption-someone-pronouns") as HTMLSelectElement).value).toBe("she/her");
+        fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+        await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
+        expect(memeBodies[0]).toMatchObject({ name: "Sam", pronouns: "she/her" });
+      });
+
+      it("a signed-out builder offers no choice", async () => {
+        renderWizard({ viewerContext: { ...VIEWER, tier: "unregistered" } });
+        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        expect(screen.queryByTestId("caption-who")).toBeNull();
+      });
+    });
+
     it("closing the upgrade modal leaves Public selected and the in-progress meme intact, and saving it then sends Public", async () => {
       const { onComplete } = openStep2WithPhoto("registered", false);
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
