@@ -15,7 +15,8 @@ let user: { id: string } | null = { id: "owner-1" };
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user }) }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/share/MemeShareModal", () => ({ MemeShareModal: () => null }));
-vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+const { toastSpy } = vi.hoisted(() => ({ toastSpy: vi.fn() }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: toastSpy }) }));
 vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => <div data-testid="reaction-row" /> }));
 
 const owned = {
@@ -65,11 +66,12 @@ describe("an Overhype's own page", () => {
     expect(fact.querySelectorAll(".text-primary")).toHaveLength(0);
   });
 
-  it("Delete marks the builder's list and the Library's Overhypes and Recently deleted stale, then lands on Recently deleted", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("Delete asks once in place, then marks the builder's list and the Library's Overhypes and Recently deleted stale, and lands on Recently deleted", async () => {
     const { location, invalidated } = renderAt("/o/rex01", (url, init) =>
       init?.method === "DELETE" ? ok({ ok: true }) : ok(owned));
     fireEvent.click(await screen.findByTestId("overhype-delete"));
+    expect(screen.getByTestId("overhype-delete-message").textContent).toMatch(/Recently deleted/);
+    fireEvent.click(screen.getByTestId("overhype-delete-confirm"));
     await waitFor(() => expect(location.history.at(-1)).toBe("/library?tab=deleted"));
     expect(invalidated).toEqual(expect.arrayContaining([
       ["member-pictures", "finished", "42"], ["my-member-pictures"], ["my-recently-deleted"],
@@ -165,5 +167,58 @@ describe("an Overhype's own page", () => {
     renderAt("/o/rex01", () => ok({ ...owned, isOwner: false, aiImageId: undefined, canMakePrivate: undefined }));
     await screen.findByTestId("overhype-share");
     expect(screen.queryByTestId("overhype-what-now")).toBeNull();
+  });
+});
+
+// One design for both item pages (plan docs/plans/PLAN_ITEM_PAGES.md).
+describe("an Overhype's page — who sees which buttons", () => {
+  it("its maker: Share first, Turn this into a meme next, then Download, the switch and Delete", async () => {
+    renderAt("/o/rex01", () => ok(owned));
+    const share = await screen.findByTestId("overhype-share");
+    const turn = screen.getByTestId("overhype-turn-into-meme");
+    expect(share.compareDocumentPosition(turn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const id of ["overhype-download", "meme-visibility", "overhype-delete", "overhype-what-now"]) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(screen.queryByTestId("overhype-make-public")).toBeNull();
+  });
+
+  it("its maker, while private: Make it public to share, which publishes and nothing else", async () => {
+    const calls: Array<{ init?: RequestInit }> = [];
+    renderAt("/o/rex01", (url, init) => { calls.push({ init }); return init?.method === "PATCH" ? ok({ isPublic: true }) : ok({ ...owned, isPublic: false }); });
+    fireEvent.click(await screen.findByTestId("overhype-make-public"));
+    await waitFor(() => expect(calls.find((c) => c.init?.method === "PATCH")?.init?.body).toBe(JSON.stringify({ isPublic: true })));
+    expect(screen.queryByTestId("overhype-share")).toBeNull();
+  });
+
+  it.each([
+    ["a server refusal", () => ok({ error: "Private Overhypes are a Legendary feature", upgradeRequired: true }, 403), "Private Overhypes are a Legendary feature"],
+    ["a request that never completes", () => { throw new TypeError("Failed to fetch"); }, /couldn't change/i],
+  ] as const)("a failed Make it public (%s) says why, gives the button back and leaves it private", async (_label, fail, message) => {
+    toastSpy.mockClear();
+    renderAt("/o/rex01", (url, init) => (init?.method === "PATCH" ? fail() : ok({ ...owned, isPublic: false })));
+    fireEvent.click(await screen.findByTestId("overhype-make-public"));
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(message), variant: "destructive" })));
+    await waitFor(() => expect((screen.getByTestId("overhype-make-public") as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByTestId("overhype-share")).toBeNull();
+  });
+
+  it("anyone else signed in: Make your own, then Share; none of the maker's controls", async () => {
+    user = { id: "stranger-2" };
+    renderAt("/o/rex01", () => ok({ ...owned, isOwner: false }));
+    const make = await screen.findByTestId("make-your-own");
+    expect(make.compareDocumentPosition(screen.getByTestId("overhype-share")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const id of ["overhype-owner", "overhype-download", "overhype-turn-into-meme", "overhype-sign-up"]) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it("signed out: Make your own with the free sign-up line, then Share", async () => {
+    user = null;
+    renderAt("/o/rex01", () => ok({ ...owned, isOwner: false }));
+    expect((await screen.findByTestId("overhype-sign-up")).textContent).toMatch(/Free to sign up\. Your first Overhype is on us\./);
+    expect(screen.getByTestId("overhype-share")).toBeTruthy();
+  });
+
+  it("says who made it and when, to everyone", async () => {
+    user = null;
+    renderAt("/o/rex01", () => ok({ ...owned, isOwner: false }));
+    expect((await screen.findByTestId("overhype-byline")).textContent).toMatch(/Overhyped by Pat · .*2026/);
   });
 });

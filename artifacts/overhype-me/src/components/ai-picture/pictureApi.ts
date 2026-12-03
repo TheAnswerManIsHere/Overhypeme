@@ -227,12 +227,23 @@ export async function fetchOverhype(slug: string): Promise<OverhypeView | "priva
 
 /** The owner's visibility switch. */
 export function setOverhypeVisibility(slug: string, isPublic: boolean): Promise<{ isPublic: boolean }> {
+  const failed = "We couldn't change who can see this Overhype.";
   return fetch(`/api/overhypes/${encodeURIComponent(slug)}/visibility`, {
     method: "PATCH",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ isPublic }),
-  }).then((r) => readJson<{ isPublic: boolean }>(r, "We couldn't change who can see this Overhype."));
+  }).catch(() => {
+    // The request never completed: nothing changed, and the member is told so.
+    throw new PictureRequestError(0, null, `${failed} Check your connection and try again.`);
+  }).then(async (r) => {
+    // This route's refusals, and the read-only pause's, carry their reason for
+    // the member in `error`, where `readJson` expects a code: show it, never
+    // the generic line over a reason the server gave (plan PLAN_ITEM_PAGES.md, C3).
+    if (r.ok) return readJson<{ isPublic: boolean }>(r, "");
+    const b = (await r.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new PictureRequestError(r.status, null, b?.message ?? b?.error ?? failed);
+  });
 }
 
 /** The owner's delete: today's soft-delete of a member picture, by its id. */

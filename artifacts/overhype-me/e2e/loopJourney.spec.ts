@@ -169,7 +169,7 @@ test.describe("the loop journey (launch Phase 6, increment 3)", () => {
       .toEqual({ displayName: sender?.["displayName"], pronouns: sender?.["pronouns"] });
 
     // The real share control on the meme, then on the fact, named for Sam.
-    await page.getByTestId("own-custom-share").filter({ visible: true }).click();
+    await page.getByTestId("meme-share").click();
     memeLink = await copiedLink(page);
     expect(new URL(memeLink).pathname).toBe(`/m/${MEME_SLUG}`);
     await page.keyboard.press("Escape");

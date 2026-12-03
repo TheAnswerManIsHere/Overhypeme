@@ -17,6 +17,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { NO_REACTIONS, factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
+import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 
 const FACT_ID = 1331;
 const FACT_TEXT = "{NAME} out-lifted the forklift.";
@@ -389,7 +390,7 @@ test("Fact of the Day's \"Overhype It\" lands on Me while Someone Else is switch
   await expect(page.getByText("What name and pronoun should we use?")).toHaveCount(0);
 });
 
-test("an older Overhype's \"Made with AI\" label sits on the picture's lower-left corner, at an iPad's width and a phone's, landscape or portrait, for its owner (#1472)", async ({ page }) => {
+test("an older Overhype's \"Made with AI\" label sits on the picture's lower-left corner, and the picture fills its space, at a laptop's, an iPad's and a phone's width, landscape or portrait, for its owner (#1472; plan PLAN_ITEM_PAGES.md)", async ({ page }) => {
   // A picture made before drawn marks (no `marked`), so the page lays the label over it. The owner's
   // column (Share, What now?, the meme button, the switch, Delete) is taller than a landscape picture
   // at an iPad's width: the label must follow the picture, not the row.
@@ -400,7 +401,7 @@ test("an older Overhype's \"Made with AI\" label sits on the picture's lower-lef
   await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
   await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
 
-  for (const viewport of [{ width: 820, height: 1180 }, { width: 390, height: 844 }]) {
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 820, height: 1180 }, { width: 390, height: 844 }]) {
     for (const shape of [{ w: 1600, h: 1200 }, { w: 1024, h: 1536 }]) {
       size = shape;
       await page.setViewportSize(viewport);
@@ -419,6 +420,7 @@ test("an older Overhype's \"Made with AI\" label sits on the picture's lower-lef
       expect(tag.x - pic.x, `the label hugs the picture's left edge, ${where}`).toBeGreaterThanOrEqual(0);
       expect(tag.x - pic.x, `the label hugs the picture's left edge, ${where}`).toBeLessThan(16);
       expect(pic.x + pic.width, `the picture stays within the page, ${where}`).toBeLessThanOrEqual(viewport.width);
+      await expectPictureFillsItsSpace(page, "overhype", shape, where);
     }
   }
 });
