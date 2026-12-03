@@ -367,6 +367,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   stored_file_deletions: systemKept("picture files still to delete, and the record of each one removed (migration 0174); a storage path, no person"),
   fact_gag_fold_archive: systemKept("the reversal record of the gag fold (migration 0147)"),
   reference_research_cache: systemKept("cached research about a fact"),
+  share_link_open_days: systemKept("a count of opened share links per day (migration 0201); nothing about any visitor"),
   email_webhook_events: systemKept("the id and type of each email-provider report already processed (migration 0198), so a redelivered report changes nothing; no address"),
   fact_of_the_day_sends: systemKept("which fact Fact of the Day sent on each New York day and how many emails it queued (migration 0195): the picker's 30-day memory; no person"),
   fal_pricing_cache: systemKept("engine prices"),

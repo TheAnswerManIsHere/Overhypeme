@@ -47,6 +47,8 @@ import {
   humorNoteSaveSchema,
   isUnresolvedSubmissionStage,
   CANDIDATE_SCENE_MAX_CHARS,
+  PENDING_REVIEW_STAGES,
+  type PendingReviewStage,
 } from "@workspace/api-zod";
 import { sanitizeHashtagsForPersistence, resolveFinalApprovalTags } from "../lib/hashtags";
 import { FACT_HASHTAG_LIMIT, attachHashtags } from "../lib/factHashtags";
@@ -284,7 +286,13 @@ router.get("/admin/reviews", requireAdmin, async (req: Request, res: Response) =
         idMatch ? eq(pendingReviewsTable.id, parseInt(idMatch[1]!, 10)) : undefined,
       );
   const statusClause = status === "all" ? undefined : eq(pendingReviewsTable.status, status);
-  const whereClause = and(statusClause, searchClause);
+  // Optional stage (the dashboard's pipeline links, launch Phase 13, increment 1);
+  // anything else named is ignored rather than guessed at.
+  const stageParam = String(req.query["stage"] ?? "");
+  const stageClause = (PENDING_REVIEW_STAGES as readonly string[]).includes(stageParam)
+    ? eq(pendingReviewsTable.workflowStage, stageParam as PendingReviewStage)
+    : undefined;
+  const whereClause = and(statusClause, searchClause, stageClause);
 
   const [reviews, [{ total }]] = await Promise.all([
     db.select().from(pendingReviewsTable)

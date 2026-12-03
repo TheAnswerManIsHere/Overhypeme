@@ -177,12 +177,12 @@ describe("GET /api/share-copy/:memeId/twitter", () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.platform, "twitter");
-    assert.equal(res.body.url, `https://overhype.me/m/${slug}`);
+    assert.equal(res.body.url, `https://overhype.me/m/${slug}?s=1`);
     assert.equal(res.body.text, "Raena fought a bear");
     assert.deepEqual(res.body.hashtags, ["overhype", "legendsaremadeup"]);
     assert.match(res.body.intentUrl, /^https:\/\/twitter\.com\/intent\/tweet\?/);
     assert.match(res.body.intentUrl, /text=Raena\+fought\+a\+bear/);
-    assert.match(res.body.intentUrl, new RegExp(`url=${encodeURIComponent(`https://overhype.me/m/${slug}`).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+    assert.match(res.body.intentUrl, new RegExp(`url=${encodeURIComponent(`https://overhype.me/m/${slug}?s=1`).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
     assert.match(res.body.intentUrl, /hashtags=overhype%2Clegendsaremadeup/);
   });
 
@@ -227,7 +227,7 @@ describe("GET /api/share-copy/:memeId/web_share", () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.platform, "web_share");
-    assert.equal(res.body.url, `https://overhype.me/m/${slug}`);
+    assert.equal(res.body.url, `https://overhype.me/m/${slug}?s=1`);
     assert.equal(res.body.title, "David on overhype.me");
     assert.equal(res.body.text, "David fought a bear");
   });
@@ -243,7 +243,7 @@ describe("GET /api/share-copy/:memeId/copy_link", () => {
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/copy_link`);
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { platform: "copy_link", url: `https://overhype.me/m/${slug}` });
+    assert.deepEqual(res.body, { platform: "copy_link", url: `https://overhype.me/m/${slug}?s=1` });
   });
 });
 

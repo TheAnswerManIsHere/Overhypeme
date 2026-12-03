@@ -35,6 +35,7 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
+import { withShareMarker } from "../lib/shareOpens";
 
 const router: IRouter = Router();
 
@@ -131,7 +132,7 @@ interface ResolvedMeme {
 
 async function resolveMeme(slug: string, req: Request): Promise<ResolvedMeme> {
   const baseUrl = getSiteBaseUrl();
-  const permalink = `${baseUrl}/m/${slug}`;
+  const permalink = withShareMarker(`${baseUrl}/m/${slug}`);
 
   const [meme] = await db
     .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable) })
@@ -261,7 +262,7 @@ router.get("/share-copy/o/:slug/:platform", async (req: Request, res: Response) 
   const access = await overhypeForRequest(slug, req);
   if (access.status !== "viewable") { res.status(404).json({ error: "Overhype not found" }); return; }
   const o = access.overhype;
-  const permalink = `${getSiteBaseUrl()}/o/${o.slug}`;
+  const permalink = withShareMarker(`${getSiteBaseUrl()}/o/${o.slug}`);
   await respondShareCopy(res, platform as ShareIntentPlatform, {
     name: o.drawnAs?.name || o.ownerName || "Someone",
     fact_text: o.factText,

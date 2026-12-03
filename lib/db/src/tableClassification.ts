@@ -113,6 +113,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // Which fact Fact of the Day sent on each New York day (0195, launch Phase 12 increment 2).
   fact_of_the_day_sends: { class: "runtime" },
   email_webhook_events: { class: "runtime" },
+  share_link_open_days: { class: "runtime" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },

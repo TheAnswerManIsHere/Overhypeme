@@ -19,11 +19,11 @@
 
 ## Page inventory
 
-Mounted routes, from `App.tsx` and `AdminLayout.tsx`'s 15 `NAV_ITEMS` (the Affiliate screen went with merch in launch Phase 4; ledger [`docs/retired/README.md`](../retired/README.md)):
+Mounted routes, from `App.tsx` and `AdminLayout.tsx`'s `NAV_GROUPS` (grouped Review, People, Money, System, Reference since launch Phase 13, increment 1) (the Affiliate screen went with merch in launch Phase 4; ledger [`docs/retired/README.md`](../retired/README.md)):
 
 | Route | File | What it's for |
 | --- | --- | --- |
-| `/admin` | `index.tsx` | Dashboard: fact/user counts, quick links, Sentry diagnostic triggers. (Its route-visit leaderboard was removed in launch Phase 4; [`docs/retired/README.md`](../retired/README.md).) |
+| `/admin` | `index.tsx`, `dashboardModel.ts` | Dashboard, the operations home (launch Phase 13, increment 1; plan `PLAN_PHASE13_ADMIN_CONSOLE.md`): the status strip, "Needs you" in David's order, the moderation pipeline by stage (each stage links to the queue narrowed with `?stage=`), the eight weekly numbers in UTC days, and spending today. Served by `GET /admin/dashboard` and `GET /admin/dashboard/numbers` (`artifacts/api-server/src/routes/adminDashboard.ts`, `artifacts/api-server/src/lib/adminDashboard.ts`). The Sentry diagnostics moved to Operations. |
 | `/admin/facts` | `facts.tsx` | Broad fact browse/search/edit/deactivate, the read-only AI taxonomy with Re-run, and a Utilities tab holding the gag fold — see below. |
 | `/admin/users` | `users.tsx` | User browse/search + everything not already covered in `accounts-and-auth.md` — see below. |
 | `/admin/billing` | `billing.tsx` | Stripe config/plan summary, live-mode toggle, test-event trigger, price-sync status. |
@@ -108,9 +108,11 @@ No separate admin login — admins sign in through the normal auth flow
 `AdminLayout` itself gates on the frontend `role`, showing an
 "Access Denied" panel with first-time-setup guidance (pointing at
 `ADMIN_USER_IDS`) otherwise. Nav is a persistent collapsible sidebar
-(collapse state in `localStorage`) plus a separate mobile drawer; one nav
-item ("Moderation") carries a live badge summing the fact-review count
-and the pending-comment count. Header has a "View Site" link back to the
+(collapse state in `localStorage`) plus a separate mobile drawer, grouped
+under headings. Moderation (pending reviews plus held comments), Safety,
+Refunds & Disputes and Email Queue carry counts, all from the dashboard's
+one read (`GET /admin/dashboard`, its `menu` field), so the menu and the
+dashboard cannot disagree. Header has a "View Site" link back to the
 public app and sign-out. **The admin "view as user" toggle does not live
 in this component** — that's the `isAdmin`/impersonation mechanic
 documented in `accounts-and-auth.md`.
@@ -210,11 +212,38 @@ review's Gags and Test Renders steps, and read-only in the Facts editor's
 purpose-built UI of its own — access is config-only, through the generic
 `admin_config` editor above.
 
+## The dashboard's sources
+
+Every "Needs you" row reads the function its own screen uses, and each
+section reports `unavailable` on its own rather than reading as zero:
+child-safety cases (`safetySummary`), disputes (every open candidate in
+the current Stripe mode, read from Stripe in groups of 25 for its status and
+evidence deadline, a pack payment's disputes followed through every page,
+cached ten minutes; our records, labelled, when any read fails), the pipeline
+(`pending_reviews` by stage), renders awaiting approval and ready-to-publish
+(`buildFactGagsView` per fact: the newest finished, current render of a
+picture that is not already the pick, and the draft set's `draftReady`),
+stuck facts (a failed reading, failed gag ideas, or a failed fill), held
+comments and failed emails. Renders, ready-to-publish and stuck are counted
+over the oldest 200 reviews at their stages; past that the count is shown as
+"at least", a zero as "partly checked", and "Nothing needs you" is withheld.
+"New members" counts people who signed themselves up
+(`users.registered_under_onboarding`), not accounts an admin added. The
+reports row and Phase 10's payment-problems row are absent until their
+sources exist. The money number is revenue minus AI spend
+(`ai.topLineUsd`), never the Costs report's whole-ledger `netUsd`.
+
+**Friend-link opens** are counted per UTC day in `share_link_open_days`
+(migration 0201): every share link carries `?s=1`
+(`artifacts/api-server/src/lib/shareOpens.ts` server side, `artifacts/overhype-me/src/lib/shareMarker.ts` in the app), and a
+page loaded with it sends `POST /share/opened` once per browser session and
+removes the marker. It counts opens, not people, and stores nothing about
+the visitor.
+
 ## Analytics and stats surfaces
 
 The dashboard
-(`/admin`) itself is a light analytics surface (fact and user counts; its
-route-visit leaderboard went with the counters in launch Phase 4); the Eval
+(`/admin`) is the weekly numbers surface (above); the Eval
 page (`/admin/eval`, blind engine and prompt evaluations and their results);
 queue health (`/admin/queue-health`, job-infra throughput); and refunds/
 disputes (`/admin/refunds-disputes`, an event log, not aggregate revenue

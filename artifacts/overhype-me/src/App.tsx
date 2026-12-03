@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef } from "react";
+import { reportShareOpen } from "@/lib/shareMarker";
 import { AuthFailedBanner } from "@/components/auth/AuthFailedBanner";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 import { AccountIdentityMirror } from "@/components/auth/AccountIdentityMirror";
@@ -96,6 +97,9 @@ function AdminModerationRedirect() {
  * - On logout (authenticated → unauthenticated): clears meme-builder drafts; the identity is kept, since this transition also follows a mere session expiry.
  */
 function AuthProfileSync() {
+  // A page loaded from a shared link counts one open (launch Phase 13, increment 1).
+  useEffect(() => { reportShareOpen(); }, []);
+
   const { isAuthenticated, isLoading, user } = useAuth();
   const prevAuthRef = useRef<boolean | null>(null);
 

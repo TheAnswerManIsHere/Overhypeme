@@ -38,25 +38,49 @@ interface AdminLayoutProps {
   title: string;
 }
 
-const NAV_ITEMS = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, badge: false as const },
-  { href: "/admin/facts", label: "Facts", icon: FileText, badge: false as const },
-  { href: "/admin/users", label: "Users", icon: Users, badge: false as const },
-  { href: "/admin/moderation", label: "Moderation", icon: ShieldAlert, badge: "moderation" as const },
-  { href: "/admin/safety", label: "Safety", icon: Siren, badge: false as const },
-  { href: "/admin/eval", label: "Eval", icon: FlaskConical, badge: false as const },
-  { href: "/admin/billing", label: "Billing", icon: CreditCard, badge: false as const },
-  { href: "/admin/costs", label: "Costs", icon: Receipt, badge: false as const },
-  { href: "/admin/refunds-disputes", label: "Refunds & Disputes", icon: Undo2, badge: false as const },
-  { href: "/admin/trace", label: "Trace an image", icon: ScanSearch, badge: false as const },
-  { href: "/admin/email-queue", label: "Email Queue", icon: Mail, badge: false as const },
-  { href: "/admin/operations", label: "Operations", icon: BellRing, badge: false as const },
-  { href: "/admin/queue-health", label: "Queue Health", icon: HeartPulse, badge: false as const },
-  { href: "/admin/features", label: "Features", icon: ToggleLeft, badge: false as const },
-  { href: "/admin/ai", label: "AI Settings", icon: Bot, badge: false as const },
-  { href: "/admin/config", label: "Configuration", icon: Settings, badge: false as const },
-  { href: "/admin/help", label: "Help", icon: BookOpen, badge: false as const },
+/** Which count a menu item carries, from the dashboard's one read (`GET /admin/dashboard`, `menu`). */
+type BadgeKey = "moderation" | "safety" | "refundsDisputes" | "emailQueue";
+
+interface NavItem { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean; badge: BadgeKey | false }
+
+/**
+ * The menu, grouped as in the dashboard mock-up David approved (launch Phase
+ * 13, increment 1): Review, People, Money, System, Reference. Counts show on
+ * the items that need action, from the same read as the dashboard, so the two
+ * cannot disagree.
+ */
+export const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
+  { heading: null, items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, badge: false }] },
+  { heading: "Review", items: [
+    { href: "/admin/moderation", label: "Moderation", icon: ShieldAlert, badge: "moderation" },
+    { href: "/admin/safety", label: "Safety", icon: Siren, badge: "safety" },
+    { href: "/admin/facts", label: "Facts", icon: FileText, badge: false },
+  ] },
+  { heading: "People", items: [
+    { href: "/admin/users", label: "Users", icon: Users, badge: false },
+  ] },
+  { heading: "Money", items: [
+    { href: "/admin/billing", label: "Billing", icon: CreditCard, badge: false },
+    { href: "/admin/costs", label: "Costs", icon: Receipt, badge: false },
+    { href: "/admin/refunds-disputes", label: "Refunds & Disputes", icon: Undo2, badge: "refundsDisputes" },
+  ] },
+  { heading: "System", items: [
+    { href: "/admin/operations", label: "Operations", icon: BellRing, badge: false },
+    { href: "/admin/queue-health", label: "Queue Health", icon: HeartPulse, badge: false },
+    { href: "/admin/email-queue", label: "Email Queue", icon: Mail, badge: "emailQueue" },
+    { href: "/admin/trace", label: "Trace an image", icon: ScanSearch, badge: false },
+  ] },
+  { heading: "Reference", items: [
+    { href: "/admin/eval", label: "Eval", icon: FlaskConical, badge: false },
+    { href: "/admin/ai", label: "AI Settings", icon: Bot, badge: false },
+    { href: "/admin/features", label: "Features", icon: ToggleLeft, badge: false },
+    { href: "/admin/config", label: "Configuration", icon: Settings, badge: false },
+    { href: "/admin/help", label: "Help", icon: BookOpen, badge: false },
+  ] },
 ];
+
+/** Every menu item, in menu order. */
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 const COLLAPSED_KEY = "admin_sidebar_collapsed";
 
@@ -83,8 +107,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   const [location] = useLocation();
   const { isAuthenticated, isLoading, role, realRole } = useAuth();
   const signOut = useSignOut();
-  const [pendingReviews, setPendingReviews] = useState(0);
-  const [pendingComments, setPendingComments] = useState(0);
+  const [menuCounts, setMenuCounts] = useState<Partial<Record<BadgeKey, number | null>>>({});
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(COLLAPSED_KEY) === "true"; } catch { return false; }
   });
@@ -106,13 +129,12 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
 
   useEffect(() => {
     if (isLoading || !isAdmin) return;
-    fetch("/api/admin/reviews/count", { credentials: "include" })
-      .then((cr) => cr.json())
-      .then((d: { total?: number }) => setPendingReviews(d.total ?? 0))
-      .catch(() => {});
-    fetch("/api/admin/comments/pending/count", { credentials: "include" })
-      .then((cr) => cr.json())
-      .then((d: { total?: number }) => setPendingComments(d.total ?? 0))
+    // The menu's counts come from the functions the dashboard's rows read, so
+    // the menu and the dashboard cannot disagree. A count that could not be
+    // read shows nothing.
+    fetch("/api/admin/dashboard/menu", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Partial<Record<BadgeKey, number | null>> | null) => setMenuCounts(d ?? {}))
       .catch(() => {});
   }, [isLoading, isAdmin]);
 
@@ -191,14 +213,21 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
     );
   }
 
-  const totalBadge = pendingReviews + pendingComments;
+  // The mobile menu button's dot: everything the menu's counts hold.
+  const totalBadge = Object.values(menuCounts).reduce<number>((acc, n) => acc + (n ?? 0), 0);
 
   function renderNav(forMobile: boolean) {
     return (
       <nav className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
-        {NAV_ITEMS.map(({ href, label, icon: Icon, exact, badge }) => {
+        {NAV_GROUPS.map((group) => (
+          <div key={group.heading ?? "top"} className="space-y-1">
+            {group.heading && !(!forMobile && collapsed) && (
+              <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">{group.heading}</div>
+            )}
+            {group.heading && !forMobile && collapsed && <div className="mx-2 my-2 border-t border-border" />}
+        {group.items.map(({ href, label, icon: Icon, exact, badge }) => {
           const active = isAdminNavItemActive(location, href, exact);
-          const badgeCount = badge === "moderation" ? totalBadge : 0;
+          const badgeCount = badge ? menuCounts[badge] ?? 0 : 0;
           const compact = !forMobile && collapsed;
           return (
             <Link key={href} href={href}>
@@ -236,6 +265,8 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             </Link>
           );
         })}
+          </div>
+        ))}
       </nav>
     );
   }

@@ -69,23 +69,23 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** The sidebar as it stood before PR288, plus Queue Health directly after Email Queue, less Engines (removed 2026-11-14) and Taxonomy Health (removed, PLAN_FACT_LIFECYCLE_REBUILD.md 2A). */
+/** The grouped sidebar (launch Phase 13, increment 1: Review, People, Money, System, Reference), Queue Health directly before Email Queue. */
 const SIDEBAR: [string, string][] = [
   ["Dashboard", "/admin"],
-  ["Facts", "/admin/facts"],
-  ["Users", "/admin/users"],
   ["Moderation", "/admin/moderation"],
   ["Safety", "/admin/safety"],
-  ["Eval", "/admin/eval"],
+  ["Facts", "/admin/facts"],
+  ["Users", "/admin/users"],
   ["Billing", "/admin/billing"],
   ["Costs", "/admin/costs"],
   ["Refunds & Disputes", "/admin/refunds-disputes"],
-  ["Trace an image", "/admin/trace"],
-  ["Email Queue", "/admin/email-queue"],
   ["Operations", "/admin/operations"],
   ["Queue Health", "/admin/queue-health"],
-  ["Features", "/admin/features"],
+  ["Email Queue", "/admin/email-queue"],
+  ["Trace an image", "/admin/trace"],
+  ["Eval", "/admin/eval"],
   ["AI Settings", "/admin/ai"],
+  ["Features", "/admin/features"],
   ["Configuration", "/admin/config"],
   ["Help", "/admin/help"],
 ];
@@ -239,11 +239,11 @@ test.describe("Admin · Queue Health", () => {
       /^All lanes are being scheduled\. Last checked \d{1,2}:\d{2}:\d{2}( [AP]M)?\.$/,
     );
 
-    // R4: every pre-existing item with its route, Queue Health right after Email Queue.
+    // R4: every item with its route, in the grouped menu's order.
     const sidebar = await page.locator("aside nav").first().locator("a").evaluateAll((as) =>
       as.map((a) => [a.querySelector("span.flex-1")?.textContent ?? "", a.getAttribute("href") ?? ""]),
     );
-    expect(sidebar, "PR288 R4: every sidebar item should be present with its route, Queue Health after Email Queue").toEqual(SIDEBAR);
+    expect(sidebar, "PR288 R4: every sidebar item should be present with its route, in the grouped order").toEqual(SIDEBAR);
 
     // Steps 5 and 6, row by row.
     const rows = await page.locator("button[aria-expanded]").evaluateAll((bs) =>

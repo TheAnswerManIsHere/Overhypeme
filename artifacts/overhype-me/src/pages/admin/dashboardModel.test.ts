@@ -1,0 +1,148 @@
+/**
+ * The dashboard's view model (launch Phase 13, increment 1):
+ *  - "Needs you" keeps David's order (Q4) whatever order the rows arrive in;
+ *  - a row appears only when it has something in it;
+ *  - "Nothing needs you" is possible only when every source answered — a
+ *    source that failed is named, never read as empty;
+ *  - a moderation count taken over only the oldest reviews (capped) is a
+ *    lower bound: a capped zero stays as "partly checked", blocks "Nothing
+ *    needs you", and the pipeline's Stuck column says "at least";
+ *  - friend-link opens before counting began read "not yet collected", not 0;
+ *  - the money number subtracts AI spend only;
+ *  - a paused AI or an unconfirmed read-only state is never shown as healthy.
+ */
+import { describe, it, expect } from "vitest";
+import { needsRows, numberTiles, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData } from "./dashboardModel";
+
+const ok = <T,>(data: T) => ({ status: "ok" as const, data });
+const NOW = new Date("2026-12-03T12:00:00Z");
+const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
+
+function needs(over: Partial<DashboardData["needsYou"]> = {}): DashboardData["needsYou"] {
+  return {
+    safety: ok({ count: 0, oldest: null }),
+    disputes: ok({ source: "stripe" as const, count: 0, nextDueBy: null }),
+    triage: ok({ count: 0, oldest: null }),
+    rendersAwaiting: ok({ count: 0, oldest: null, capped: false }),
+    readyToPublish: ok({ count: 0, oldest: null, capped: false }),
+    stuck: ok({ count: 0, oldest: null, capped: false }),
+    heldComments: ok({ count: 0, oldest: null }),
+    failedEmails: ok({ count: 0, since: null }),
+    ...over,
+  };
+}
+
+describe("needsRows", () => {
+  it("keeps David's order", () => {
+    const { rows } = needsRows(needs({
+      failedEmails: ok({ count: 2, since: hoursAgo(5) }),
+      triage: ok({ count: 9, oldest: hoursAgo(14) }),
+      safety: ok({ count: 1, oldest: hoursAgo(30) }),
+      heldComments: ok({ count: 4, oldest: hoursAgo(3) }),
+      disputes: ok({ source: "stripe" as const, count: 1, nextDueBy: new Date(NOW.getTime() + 6 * 86_400_000).toISOString() }),
+      rendersAwaiting: ok({ count: 3, oldest: hoursAgo(26), capped: false }),
+      stuck: ok({ count: 2, oldest: hoursAgo(20), capped: false }),
+    }), NOW);
+    expect(rows.map((r) => r.key)).toEqual(["safety", "disputes", "triage", "renders", "stuck", "comments", "emails"]);
+    const order = rows.map((r) => NEEDS_ORDER.indexOf(r.key as never));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("shows a row only when it has something in it, and says nothing needs you only when every source answered", () => {
+    expect(needsRows(needs(), NOW)).toEqual({ rows: [], unavailable: [], allAnswered: true });
+    const failed = needsRows(needs({ safety: { status: "unavailable" } }), NOW);
+    expect(failed.rows).toEqual([]);
+    expect(failed.allAnswered).toBe(false);
+    expect(failed.unavailable).toEqual(["child-safety cases"]);
+  });
+
+  it("words a dispute from our records as having no deadline", () => {
+    const { rows } = needsRows(needs({ disputes: ok({ source: "records" as const, count: 2, nextDueBy: null }) }), NOW);
+    expect(rows[0]!.detail).toMatch(/Stripe not reachable/);
+    expect(rows[0]!.when).toBe("deadline not available");
+  });
+
+  it("says approving a render does not publish", () => {
+    const { rows } = needsRows(needs({ rendersAwaiting: ok({ count: 1, oldest: hoursAgo(2), capped: false }) }), NOW);
+    expect(rows[0]!.detail).toMatch(/does not make the fact live/);
+  });
+
+  for (const key of ["rendersAwaiting", "readyToPublish", "stuck"] as const) {
+    it(`keeps a capped zero for ${key} as partly checked, never "nothing needs you"`, () => {
+      const { rows, allAnswered } = needsRows(needs({ [key]: ok({ count: 0, oldest: null, capped: true }) }), NOW);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.detail).toMatch(/Partly checked/);
+      expect(allAnswered).toBe(false);
+    });
+
+    it(`words a capped count for ${key} as a lower bound`, () => {
+      const { rows, allAnswered } = needsRows(needs({ [key]: ok({ count: 3, oldest: hoursAgo(5), capped: true }) }), NOW);
+      expect(rows[0]!.title).toMatch(/^at least 3 /);
+      expect(rows[0]!.detail).toMatch(/partly checked/);
+      expect(rows[0]!.when).toMatch(/of those checked/);
+      expect(allAnswered).toBe(false);
+    });
+  }
+});
+
+describe("pipelineColumns", () => {
+  const stages = { triage: { count: 0, oldest: null }, reading: { count: 0, oldest: null }, gags: { count: 0, oldest: null }, test_renders: { count: 0, oldest: null } };
+  it("shows a capped stuck count as at least", () => {
+    const col = pipelineColumns({ stages, liveThisWeek: 0 }, ok({ count: 4, oldest: null, capped: true }), NOW).find((c) => c.key === "stuck")!;
+    expect(col.count).toBe("4+");
+    expect(col.sub).toMatch(/at least 4/);
+  });
+  it("shows an uncapped stuck count as it is", () => {
+    const col = pipelineColumns({ stages, liveThisWeek: 0 }, ok({ count: 4, oldest: null, capped: false }), NOW).find((c) => c.key === "stuck")!;
+    expect(col.count).toBe(4);
+  });
+});
+
+function numbers(over: Partial<NumbersData> = {}): NumbersData {
+  const pair = ok({ current: 1, previous: 0 });
+  return {
+    windows: { current: { from: "2026-11-26", to: "2026-12-02" }, previous: { from: "2026-11-19", to: "2026-11-25" }, timeZone: "UTC" },
+    newMembers: pair, factsSubmitted: pair, memesMade: pair, shares: pair,
+    linkOpens: ok({ current: 4, previous: 2 }),
+    overhypes: pair,
+    payingMembers: ok({ now: 6, joined: 2, cancelled: 0 }),
+    money: ok({
+      current: { revenue: [{ currency: "usd", netMinor: 4100 }], aiUsd: 18, incomplete: false, testMode: false },
+      previous: { revenue: [], aiUsd: 0, incomplete: false, testMode: false },
+    }),
+    ...over,
+  };
+}
+
+describe("numberTiles", () => {
+  it("names AI pictures Overhypes and keeps the eight in order", () => {
+    expect(numberTiles(numbers()).map((t) => t.label)).toEqual([
+      "New members", "Facts submitted", "Memes made", "Shared with a friend", "Friend links opened", "Overhypes made", "Paying members", "Money in − AI cost",
+    ]);
+  });
+
+  it("reads opens before counting began as not yet collected, never zero", () => {
+    const tile = numberTiles(numbers({ linkOpens: ok({ current: null, previous: null }) })).find((t) => t.key === "linkOpens")!;
+    expect(tile.value).toBe("—");
+    expect(tile.sub).toBe("not yet collected");
+  });
+
+  it("subtracts AI spend only", () => {
+    const tile = numberTiles(numbers()).find((t) => t.key === "money")!;
+    expect(tile.value).toBe("$41.00 − $18.00");
+    expect(tile.sub).toBe("net $23.00");
+  });
+});
+
+describe("stripTiles", () => {
+  it("never shows a paused AI, an unconfirmed switch or a failed read as healthy", () => {
+    const tiles = stripTiles({
+      site: { status: "unavailable" },
+      readOnly: ok({ enforcing: "off" as const, status: "unavailable" as const }),
+      ai: ok({ enforcing: "paused" as const, paused: true }),
+      background: ok({ stuckQueues: 0, heldJobs: 0, failedEmails: 0, judged: false }),
+      stripe: ok({ mode: "test" as const, paymentsHealthy: true }),
+    });
+    for (const t of tiles) expect(t.tone, t.key).not.toBe("good");
+  });
+});

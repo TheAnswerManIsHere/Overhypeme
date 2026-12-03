@@ -2,6 +2,7 @@
  * @purpose The fact share dialog: first who it is for (their name and pronouns, the pronouns guessed in the browser by `inferPronounsFromName`), then the one set of share options (`share/ShareOptions`) with a link personalised for them. Launch Phase 6, increment 2 replaced its own buttons and its AI pronoun call (plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2).
  * @subsystem studio
  */
+import { withShareMarker } from "@/lib/shareMarker";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,7 +29,7 @@ function buildShareUrl(name: string, pronouns: string, path: string = "/"): stri
   const base = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/+$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const params = new URLSearchParams({ displayName: name, pronouns });
-  return `${base}${normalizedPath}?${params.toString()}`;
+  return withShareMarker(`${base}${normalizedPath}?${params.toString()}`);
 }
 
 const DEFAULT_SHARE_TEXT = (name: string) =>
