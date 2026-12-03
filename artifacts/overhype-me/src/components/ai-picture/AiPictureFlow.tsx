@@ -56,7 +56,7 @@ export interface AiPictureFlowProps {
   verified: boolean;
   /** A gag to start on (the fact page's examples lead here with one). */
   initialGagId: number | null;
-  /** Who to start on: "someone" when arriving from Fact of the Day's "Make it about someone" (launch Phase 12). */
+  /** Who to start on: "someone" when arriving from Fact of the Day's "Overhype It" (launch Phase 12). */
   initialWho?: "me" | "someone";
   /** The server's answer for `meme_private_visibility`. */
   canSetPrivate: boolean;
