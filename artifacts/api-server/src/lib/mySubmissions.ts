@@ -4,6 +4,7 @@
  */
 import { db } from "@workspace/db";
 import { commentsTable, factsTable, pendingReviewsTable } from "@workspace/db/schema";
+import { commentVisible } from "./comments/visibility";
 import type { Page } from "./myContent";
 import { likeContains } from "./sqlLike";
 import { and, asc, desc, eq, sql, type AnyColumn, type SQL } from "drizzle-orm";
@@ -50,7 +51,7 @@ const FACT_STATUS = {
 } as const;
 
 /** Visible on the site, wherever its fact stands: approved and not flagged. */
-const commentApprovedVisible = sql`(${c.status} = 'approved' AND NOT ${c.flagged})`;
+const commentApprovedVisible = commentVisible();
 const commentDeclined = sql`${c.status} = 'rejected'`;
 
 /**

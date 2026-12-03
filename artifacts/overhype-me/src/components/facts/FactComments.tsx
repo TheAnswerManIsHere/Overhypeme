@@ -6,9 +6,9 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
-import { Flame, Loader2, CheckCircle2, Crown } from "lucide-react";
+import { Flame, Loader2, CheckCircle2, Crown, Trash2, Clock } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
-import { FactSummary, useListComments, getListCommentsQueryKey } from "@workspace/api-client-react";
+import { FactSummary, useListComments, getListCommentsQueryKey, type CommentHoldReason } from "@workspace/api-client-react";
 import { useAppMutations } from "@/hooks/use-mutations";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
@@ -24,6 +24,33 @@ import { isReadOnlyNow, isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 
 type FormState = "idle" | "submitting" | "error";
+
+type HoldReason = NonNullable<CommentHoldReason>;
+
+/** What a member is told when their comment waits (launch Phase 9; Q1: 2, Q7: 1). */
+export function heldMessage(reason: HoldReason | null | undefined): string {
+  switch (reason) {
+    case "screen_held":
+      return "Your comment is waiting for a quick review before it appears.";
+    case "screen_unavailable":
+      return "Our automatic check isn't available right now, so a person will review your comment before it appears.";
+    default:
+      return "A person reviews a new member's first few comments before they appear. Yours is waiting for review.";
+  }
+}
+
+/** The wait a 429 asks for, in words. */
+function retryWords(err: unknown): string {
+  const secs = (err as { data?: { retryAfterSeconds?: unknown } })?.data?.retryAfterSeconds;
+  if (typeof secs !== "number" || secs <= 0) return "Try again in a few minutes.";
+  if (secs < 90) return "Try again in a minute.";
+  const mins = Math.ceil(secs / 60);
+  return mins < 90 ? `Try again in ${mins} minutes.` : `Try again in about ${Math.ceil(mins / 60)} hours.`;
+}
+
+function isRateLimited(err: unknown): boolean {
+  return (err as { status?: unknown })?.status === 429;
+}
 
 interface OptimisticComment {
   id: number;
@@ -76,7 +103,7 @@ export function FactComments({
   const { isAuthenticated, can, user } = useAuth();
   const askBefore = useAskBefore();
   const askBeforeSignedIn = useAskBeforeSignedIn();
-  const { addComment } = useAppMutations();
+  const { addComment, deleteComment, refreshFactComments } = useAppMutations();
   const { toast } = useToast();
 
   // The SAME entitlement the server gates on (facts.ts), so the control and
@@ -100,7 +127,48 @@ export function FactComments({
   const [text, setText] = useState(draft);
   const [captchaToken, setCaptchaToken] = useState("");
   const [optimisticComments, setOptimisticComments] = useState<OptimisticComment[]>([]);
-  const [submitted, setSubmitted] = useState(false);
+  // A held post replaces the composer with why it waits; set only by a post's answer.
+  const [heldReason, setHeldReason] = useState<HoldReason | null>(null);
+  const submitted = heldReason !== null;
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  // A member deletes their own comment, for everyone, after confirming.
+  const removeOwnComment = (commentId: number) => {
+    if (!window.confirm("Delete your comment? It will be removed for everyone, and this can't be undone.")) return;
+    setDeletingId(commentId);
+    deleteComment.mutate(
+      { id: commentId },
+      {
+        onSuccess: () => {
+          refreshFactComments(fact.id);
+          toast({ title: "Comment deleted", duration: 3000 });
+        },
+        onError: (err: unknown) => {
+          if (!isReadOnlyRefusal(err)) toast({ title: "Couldn't delete your comment", description: "Please try again.", variant: "destructive", duration: 4000 });
+        },
+        onSettled: () => setDeletingId(null),
+      },
+    );
+  };
+
+  // After a post: published comments appear in the list; a held one shows why it waits.
+  const afterPosted = (data: { status?: string; holdReason?: HoldReason | null }) => {
+    if (data.status === "published") {
+      setHeldReason(null);
+      toast({ title: "Comment posted", duration: 3000 });
+    } else {
+      setHeldReason(data.holdReason ?? "new_member");
+    }
+  };
+
+  const postFailed = (err: unknown) => {
+    if (isReadOnlyRefusal(err)) return; // it shows its own toast (Issue #1107)
+    if (isRateLimited(err)) {
+      toast({ title: "You're commenting fast", description: `To keep things friendly there's a limit on how often you can comment. ${retryWords(err)}`, variant: "destructive", duration: 6000 });
+      return;
+    }
+    toast({ title: "Failed to post comment", description: "Please try again.", variant: "destructive", duration: 4000 });
+  };
 
   // Persist the comment draft to localStorage (per user + fact, 24h TTL) so a
   // half-written comment survives a reload / tab close. The in-memory fast path
@@ -185,11 +253,11 @@ export function FactComments({
       addComment.mutate(
         { factId: fact.id, data: { text: trimmedText, captchaToken } },
         {
-          onSuccess: () => {
+          onSuccess: (data) => {
             setOptimisticComments((prev) => prev.filter((c) => c.id !== optimisticId));
             setFormState("idle");
             onDraftChange?.("");
-            setSubmitted(true);
+            afterPosted(data);
             resetCaptcha();
           },
           onError: (err: unknown) => {
@@ -197,8 +265,7 @@ export function FactComments({
             setText(trimmedText);
             resetCaptcha();
             onCommentError?.();
-            // A read-only refusal already shows its own toast saying why (Issue #1107).
-            if (!isReadOnlyRefusal(err)) toast({ title: "Failed to post comment", description: "Please try again.", variant: "destructive", duration: 4000 });
+            postFailed(err);
             setFormState("error");
           },
         },
@@ -211,18 +278,17 @@ export function FactComments({
     addComment.mutate(
       { factId: fact.id, data: { text: trimmedText, captchaToken } },
       {
-        onSuccess: () => {
+        onSuccess: (data) => {
           setText("");
           commentDraft.clear();
           setCaptchaToken("");
           setFormState("idle");
-          setSubmitted(true);
+          afterPosted(data);
           resetCaptcha();
         },
         onError: (err: unknown) => {
           resetCaptcha();
-          // A read-only refusal already shows its own toast saying why (Issue #1107).
-          if (!isReadOnlyRefusal(err)) toast({ title: "Failed to post comment", description: "Please try again.", variant: "destructive", duration: 4000 });
+          postFailed(err);
           setFormState("error");
         },
       },
@@ -247,23 +313,47 @@ export function FactComments({
             {c.text}
           </p>
           {isPending && (
-            <p className="text-[10px] text-muted-foreground/50 mt-0.5 italic">awaiting moderation</p>
+            <p className="text-[10px] text-muted-foreground/70 mt-0.5 italic">Waiting for review · only you can see this</p>
           )}
-          {!isPending && "heartCount" in c && (
-            <div className="mt-1">
+          <div className="mt-1 flex items-center gap-2">
+            {!isPending && "heartCount" in c && (
               <CommentHeartButton
                 commentId={c.id}
                 initialHeartCount={c.heartCount}
                 initialViewerHasHearted={c.viewerHasHearted}
               />
-            </div>
-          )}
+            )}
+            {"authorId" in c && isOwn(c) && renderDelete(c.id, "sm")}
+          </div>
         </div>
       </div>
     );
   }
 
+  function isOwn(c: { authorId?: string | null }): boolean {
+    return !!user?.id && c.authorId === user.id;
+  }
+
+  function renderDelete(commentId: number, size: "sm" | "md") {
+    const busy = deletingId === commentId;
+    return (
+      <PausedWhenReadOnly>
+        <button
+          type="button"
+          onClick={() => removeOwnComment(commentId)}
+          disabled={busy}
+          aria-label="Delete your comment"
+          className={`inline-flex items-center gap-1 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50 ${size === "sm" ? "text-[10px]" : "text-xs"}`}
+        >
+          {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+          {busy ? "Deleting…" : "Delete"}
+        </button>
+      </PausedWhenReadOnly>
+    );
+  }
+
   function renderDetailRow(c: (typeof comments)[number]) {
+    const waiting = !!c.pending;
     return (
       <div key={c.id} className="bg-card p-5 border-l-4 border-muted rounded-sm">
         <div className="flex items-center justify-between mb-3">
@@ -275,12 +365,20 @@ export function FactComments({
           <span className="text-xs text-muted-foreground font-medium">{format(new Date(c.createdAt), "MMM dd, yyyy")}</span>
         </div>
         <p className="text-foreground leading-relaxed">{c.text}</p>
-        <div className="mt-3 flex items-center">
-          <CommentHeartButton
-            commentId={c.id}
-            initialHeartCount={c.heartCount}
-            initialViewerHasHearted={c.viewerHasHearted}
-          />
+        {waiting && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground italic">
+            <Clock className="w-3 h-3" /> Waiting for review · only you can see this
+          </p>
+        )}
+        <div className="mt-3 flex items-center gap-4">
+          {!waiting && (
+            <CommentHeartButton
+              commentId={c.id}
+              initialHeartCount={c.heartCount}
+              initialViewerHasHearted={c.viewerHasHearted}
+            />
+          )}
+          {isOwn(c) && renderDelete(c.id, "md")}
         </div>
       </div>
     );
@@ -294,7 +392,7 @@ export function FactComments({
         <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-primary/10 border border-primary/20 px-4 py-3">
           <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
           <p className="text-xs text-foreground leading-relaxed">
-            Thanks for submitting your comment. Once it has been proven worthy by our review team, it will appear here.
+            {heldMessage(heldReason)}
           </p>
         </div>
       );
@@ -365,8 +463,8 @@ export function FactComments({
       return (
         <div className="bg-secondary p-6 rounded-sm border-2 border-border text-center space-y-3">
           <p className="font-display font-bold text-foreground uppercase tracking-wide">Comment Received</p>
-          <p className="text-sm text-muted-foreground">Your comment is pending review and will appear once approved.</p>
-          <Button variant="outline" size="sm" onClick={() => setSubmitted(false)}>Submit Another</Button>
+          <p className="text-sm text-muted-foreground">{heldMessage(heldReason)}</p>
+          <Button variant="outline" size="sm" onClick={() => setHeldReason(null)}>Submit Another</Button>
         </div>
       );
     }

@@ -64,14 +64,10 @@ export async function ensureSchema(): Promise<void> {
       label: "facts.canonical_text",
       ddl: `ALTER TABLE facts ADD COLUMN IF NOT EXISTS canonical_text text`,
     },
-    {
-      label: "comments.status",
-      ddl: `ALTER TABLE comments ADD COLUMN IF NOT EXISTS status varchar(20) NOT NULL DEFAULT 'pending'`,
-    },
-    {
-      label: "comments.status backfill approved",
-      ddl: `UPDATE comments SET status = 'approved' WHERE status = 'pending' AND flagged = false AND created_at < now() - interval '1 hour'`,
-    },
+    // The two `comments.status` steps that stood here are gone (launch Phase 9,
+    // increment 1; Issue #1497): the second approved every pending comment
+    // older than an hour on each boot, which released comments held for review
+    // and made "approved" no evidence that a person looked.
     {
       label: "users.display_name",
       ddl: `ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name varchar`,

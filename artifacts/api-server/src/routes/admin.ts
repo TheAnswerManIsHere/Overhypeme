@@ -27,7 +27,7 @@ import {
 } from "@workspace/api-zod";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { normalizeFactTemplateForStorage } from "../lib/normalizeFactTemplateForStorage";
-import { logActivity } from "../lib/activity";
+import { approveComment, rejectComment, deleteComment, TRUST_THRESHOLD } from "../lib/comments/lifecycle";
 import { recordAdminAction } from "../lib/adminActions";
 import { publishFactChanges, discardFactChanges, deactivateFact, reactivateFact, deleteFact, factHasUnpublishedChanges, type AttachedContent, type FactLifecycleResult } from "../lib/factLifecycle";
 import { FACT_HASHTAG_LIMIT, FACT_HISTORY_LIMIT, factHistory, factSheet, saveFactHashtags, saveFactHumorNote } from "../lib/factSheet";
@@ -1185,6 +1185,9 @@ router.get("/admin/comments/pending", requireAdmin, async (_req: Request, res: R
       text: commentsTable.text,
       authorId: commentsTable.authorId,
       createdAt: commentsTable.createdAt,
+      holdReason: commentsTable.holdReason,
+      aiSuggestion: commentsTable.aiSuggestion,
+      aiReason: commentsTable.aiReason,
     })
     .from(commentsTable)
     .where(eq(commentsTable.status, "pending"))
@@ -1209,6 +1212,8 @@ router.get("/admin/comments/pending", requireAdmin, async (_req: Request, res: R
       authorEmail: c.authorId ? (authorMap.get(c.authorId)?.email ?? null) : null,
     })),
     total: rows.length,
+    // How many approvals make a member trusted, so the page never restates it.
+    trustThreshold: TRUST_THRESHOLD,
   });
 });
 
@@ -1221,110 +1226,32 @@ router.get("/admin/comments/pending/count", requireAdmin, async (_req: Request, 
   res.json({ total });
 });
 
-// GET /admin/comments/flagged — approved comments that were later AI-flagged
-router.get("/admin/comments/flagged", requireAdmin, async (_req: Request, res: Response) => {
-  const rows = await db
-    .select({
-      id: commentsTable.id,
-      factId: commentsTable.factId,
-      text: commentsTable.text,
-      authorId: commentsTable.authorId,
-      flagReason: commentsTable.flagReason,
-      createdAt: commentsTable.createdAt,
-    })
-    .from(commentsTable)
-    .where(and(eq(commentsTable.status, "approved"), eq(commentsTable.flagged, true)))
-    .orderBy(desc(commentsTable.createdAt))
-    .limit(100);
-
-  const authorIds = [...new Set(rows.filter((r) => r.authorId).map((r) => r.authorId!))];
-  const authorMap = new Map<string, { displayName: string | null; email: string | null }>();
-  if (authorIds.length) {
-    const users = await db
-      .select({ id: usersTable.id, displayName: usersTable.displayName, email: usersTable.email })
-      .from(usersTable)
-      .where(inArray(usersTable.id, authorIds));
-    for (const u of users) authorMap.set(u.id, u);
-  }
-
-  res.json({
-    comments: rows.map((c) => ({
-      ...c,
-      createdAt: c.createdAt.toISOString(),
-      authorDisplayName: c.authorId ? (authorMap.get(c.authorId)?.displayName ?? null) : null,
-      authorEmail: c.authorId ? (authorMap.get(c.authorId)?.email ?? null) : null,
-    })),
-  });
-});
-
-// POST /admin/comments/:id/approve — approve a pending or flagged comment
+// POST /admin/comments/:id/approve — approve a waiting comment; it counts toward its author's trust
 router.post("/admin/comments/:id/approve", requireAdmin, async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
-  const [current] = await db
-    .select({ factId: commentsTable.factId, status: commentsTable.status, authorId: commentsTable.authorId })
-    .from(commentsTable)
-    .where(eq(commentsTable.id, id));
-  if (!current) { res.status(404).json({ error: "Comment not found" }); return; }
-  await db.update(commentsTable).set({ status: "approved", flagged: false, flagReason: null }).where(eq(commentsTable.id, id));
-  if (current.status === "pending") {
-    await db
-      .update(factsTable)
-      .set({ commentCount: sql`${factsTable.commentCount} + 1` })
-      .where(eq(factsTable.id, current.factId));
-  }
-  if (current.authorId) {
-    void logActivity({
-      userId: current.authorId,
-      actionType: "comment_approved",
-      message: "Your comment was approved and is now visible publicly.",
-      metadata: { commentId: id, factId: current.factId },
-    });
-  }
+  const result = await approveComment(id, (req as AuthenticatedRequest).user.id);
+  if (!result.ok) { res.status(404).json({ error: "Comment not found" }); return; }
   res.json({ success: true });
 });
 
-// POST /admin/comments/:id/reject — reject a pending or flagged comment (soft delete, sets status)
+// POST /admin/comments/:id/reject — hide a comment, with an optional note to its author
 router.post("/admin/comments/:id/reject", requireAdmin, async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = req.body as Record<string, unknown>;
-  const note = body["note"] && typeof body["note"] === "string" ? body["note"].trim() : null;
-  const [current] = await db
-    .select({ factId: commentsTable.factId, status: commentsTable.status, authorId: commentsTable.authorId })
-    .from(commentsTable)
-    .where(eq(commentsTable.id, id));
-  if (!current) { res.status(404).json({ error: "Comment not found" }); return; }
-  await db.update(commentsTable).set({ status: "rejected", flagged: true, flagReason: note || null }).where(eq(commentsTable.id, id));
-  if (current.status === "approved") {
-    await db
-      .update(factsTable)
-      .set({ commentCount: sql`GREATEST(0, ${factsTable.commentCount} - 1)` })
-      .where(eq(factsTable.id, current.factId));
-  }
-  if (current.authorId) {
-    const message = note
-      ? `Your comment was rejected. Reason: ${note}`
-      : "Your comment was rejected by a moderator.";
-    void logActivity({
-      userId: current.authorId,
-      actionType: "comment_rejected",
-      message,
-      metadata: { commentId: id, factId: current.factId, ...(note ? { note } : {}) },
-    });
-  }
+  const note = body["note"] && typeof body["note"] === "string" ? body["note"].trim() || null : null;
+  const result = await rejectComment(id, note);
+  if (!result.ok) { res.status(404).json({ error: "Comment not found" }); return; }
   res.json({ success: true });
 });
 
-// DELETE /admin/comments/:id — permanently delete any non-approved comment
+// DELETE /admin/comments/:id — permanently delete a comment and its reactions
 router.delete("/admin/comments/:id", requireAdmin, async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
-  const [deleted] = await db
-    .delete(commentsTable)
-    .where(eq(commentsTable.id, id))
-    .returning({ factId: commentsTable.factId });
-  if (!deleted) { res.status(404).json({ error: "Comment not found" }); return; }
+  const result = await deleteComment(id, { admin: true });
+  if (!result.ok) { res.status(404).json({ error: "Comment not found" }); return; }
   res.json({ success: true });
 });
 

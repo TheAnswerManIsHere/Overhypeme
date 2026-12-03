@@ -503,6 +503,10 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep", flagged: "keep",
     flagReason: "prose", heartCount: "keep", authorDeletedAt: "keep", createdAt: "keep",
+    // 0197: how a comment became visible, why it waits, the screen's suggestion;
+    // the fixture predates them (its approvals are unattributed).
+    approval: "drop", approvedBy: "map-user", approvedAt: "drop", holdReason: "drop",
+    aiSuggestion: "drop", aiReason: "drop", aiAssessedAt: "drop",
   }),
   include(
     s.reactionsTable,

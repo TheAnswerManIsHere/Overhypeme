@@ -5,6 +5,8 @@
  * API specification for Overhype.me
  * OpenAPI spec version: 0.1.0
  */
+import type { CommentHoldReason } from "./commentHoldReason";
+import type { CommentStatus } from "./commentStatus";
 
 export interface Comment {
   id: number;
@@ -20,4 +22,13 @@ export interface Comment {
   /** @minimum 0 */
   heartCount: number;
   viewerHasHearted: boolean;
+  /** On the create response only. */
+  status?: CommentStatus;
+  /** The viewer's own comment, waiting for review (shown only to its author). */
+  pending?: boolean;
+  /**
+   * Why a waiting comment waits.
+   * @nullable
+   */
+  holdReason?: CommentHoldReason;
 }

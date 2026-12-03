@@ -1,3 +1,4 @@
+import type { CommentHoldReason } from "@workspace/api-client-react";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Link } from "wouter";
@@ -1303,17 +1304,31 @@ interface PendingComment extends CommentAuthor {
   factId: number;
   text: string;
   createdAt: string;
+  /** Why it waits (launch Phase 9): a new member's, held by the AI screen, or the screen was unavailable. */
+  holdReason: CommentHoldReason | null;
+  /** The AI screen's suggestion and its reason; it never moves a comment by itself. */
+  aiSuggestion: "publish" | "hold" | null;
+  aiReason: string | null;
 }
 
-interface FlaggedComment extends CommentAuthor {
-  id: number;
-  factId: number;
-  text: string;
-  flagReason: string | null;
-  createdAt: string;
-}
+const HOLD_REASON_LABEL: Record<NonNullable<CommentHoldReason>, string> = {
+  new_member: "New member (one of their first few)",
+  screen_held: "Held by the AI screen",
+  screen_unavailable: "AI screen was unavailable",
+};
 
-type CommentTab = "pending" | "flagged";
+/** The AI's suggested verdict, or that it has none (plan: "AI unavailable"). */
+function AiSuggestion({ c }: { c: PendingComment }) {
+  if (!c.aiSuggestion) {
+    return <p className="text-xs text-muted-foreground mt-1.5">AI suggestion: unavailable</p>;
+  }
+  const publish = c.aiSuggestion === "publish";
+  return (
+    <p className={`text-xs mt-1.5 font-medium ${publish ? "text-green-600" : "text-orange-600"}`}>
+      AI suggests {publish ? "approving" : "rejecting"}{c.aiReason ? `: ${c.aiReason}` : ""}
+    </p>
+  );
+}
 
 interface RejectModalState {
   commentId: number;
@@ -1349,9 +1364,8 @@ function AuthorInfo({ comment }: { comment: CommentAuthor }) {
 }
 
 function CommentReviewsPanel() {
-  const [tab, setTab] = useState<CommentTab>("pending");
   const [pending, setPending] = useState<PendingComment[]>([]);
-  const [flagged, setFlagged] = useState<FlaggedComment[]>([]);
+  const [trustThreshold, setTrustThreshold] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rejectModal, setRejectModal] = useState<RejectModalState | null>(null);
@@ -1360,32 +1374,18 @@ function CommentReviewsPanel() {
     setLoading(true);
     setError(null);
     fetch("/api/admin/comments/pending", { credentials: "include" })
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<{ comments: PendingComment[] }>; })
-      .then((d) => setPending(d.comments))
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<{ comments: PendingComment[]; trustThreshold: number }>; })
+      .then((d) => { setPending(d.comments); setTrustThreshold(d.trustThreshold); })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Failed to load"))
       .finally(() => setLoading(false));
   }, []);
 
-  const loadFlagged = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    fetch("/api/admin/comments/flagged", { credentials: "include" })
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<{ comments: FlaggedComment[] }>; })
-      .then((d) => setFlagged(d.comments))
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Failed to load"))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    if (tab === "pending") loadPending();
-    else loadFlagged();
-  }, [tab, loadPending, loadFlagged]);
+  useEffect(() => { loadPending(); }, [loadPending]);
 
   const approve = async (id: number) => {
     const r = await fetch(`/api/admin/comments/${id}/approve`, { method: "POST", credentials: "include" });
     if (r.ok) {
       setPending((p) => p.filter((c) => c.id !== id));
-      setFlagged((p) => p.filter((c) => c.id !== id));
     } else {
       alert(`Failed to approve (${r.status})`);
     }
@@ -1402,7 +1402,6 @@ function CommentReviewsPanel() {
     });
     if (r.ok) {
       setPending((p) => p.filter((c) => c.id !== commentId));
-      setFlagged((p) => p.filter((c) => c.id !== commentId));
       setRejectModal(null);
     } else {
       alert(`Failed to reject (${r.status})`);
@@ -1410,16 +1409,15 @@ function CommentReviewsPanel() {
   };
 
   const deleteComment = async (id: number) => {
+    if (!window.confirm("Permanently delete this comment? This can't be undone.")) return;
     const r = await fetch(`/api/admin/comments/${id}`, { method: "DELETE", credentials: "include" });
     if (r.ok) {
       setPending((p) => p.filter((c) => c.id !== id));
-      setFlagged((p) => p.filter((c) => c.id !== id));
     } else {
       alert(`Failed to delete (${r.status})`);
     }
   };
 
-  const currentList = tab === "pending" ? pending : flagged;
 
   return (
     <div className="space-y-6">
@@ -1451,62 +1449,43 @@ function CommentReviewsPanel() {
         </div>
       )}
 
-      <div className="flex gap-1 border-b border-border">
-        <button onClick={() => setTab("pending")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
-            tab === "pending" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}>
-          <Clock className="w-3.5 h-3.5" />
-          Pending
-          {pending.length > 0 && (
-            <span className="bg-destructive text-destructive-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
-              {pending.length}
-            </span>
-          )}
-        </button>
-        <button onClick={() => setTab("flagged")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
-            tab === "flagged" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}>
-          <AlertTriangle className="w-3.5 h-3.5" />
-          Flagged
-          {flagged.length > 0 && (
-            <span className="bg-orange-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
-              {flagged.length}
-            </span>
-          )}
-        </button>
+      <div className="flex items-center gap-2 border-b border-border pb-2.5">
+        <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+        <span className="text-sm font-medium text-foreground">Waiting for review</span>
+        {pending.length > 0 && (
+          <span className="bg-destructive text-destructive-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
+            {pending.length}
+          </span>
+        )}
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {tab === "pending"
-          ? "New comments waiting for your approval before they appear publicly."
-          : "Previously approved comments that were later flagged by AI for spam or abuse."}
+        A new member's first {trustThreshold ?? "few"} comments wait here, and so does any later comment the AI screen held or could not check.
+        Everything else posts at once. Each approval counts toward the member's {trustThreshold ?? "first few"}.
       </p>
 
       {loading && <div className="text-muted-foreground text-sm">Loading…</div>}
       {error && <div className="text-destructive text-sm">Error: {error}</div>}
 
-      {!loading && !error && currentList.length === 0 && (
+      {!loading && !error && pending.length === 0 && (
         <div className="text-center py-16 text-muted-foreground">
           <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-30" />
-          <p className="text-lg font-medium">{tab === "pending" ? "No pending comments" : "No flagged comments"}</p>
-          <p className="text-sm mt-1">{tab === "pending" ? "All caught up." : "Nothing flagged by AI yet. Good sign."}</p>
+          <p className="text-lg font-medium">No comments waiting</p>
+          <p className="text-sm mt-1">All caught up.</p>
         </div>
       )}
 
-      {!loading && !error && currentList.length > 0 && (
+      {!loading && !error && pending.length > 0 && (
         <div className="space-y-4">
-          {currentList.map((c) => (
+          {pending.map((c) => (
             <div key={c.id} className="bg-card border border-border rounded-sm p-5 space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <p className="text-foreground">{c.text}</p>
-                  {"flagReason" in c && (c as FlaggedComment).flagReason && (
-                    <p className="text-xs text-destructive mt-1.5 font-medium">
-                      AI flag reason: {(c as FlaggedComment).flagReason}
-                    </p>
+                  {c.holdReason && (
+                    <p className="text-xs text-muted-foreground mt-1.5">Waiting because: {HOLD_REASON_LABEL[c.holdReason]}</p>
                   )}
+                  <AiSuggestion c={c} />
                   <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
                     <span>{new Date(c.createdAt).toLocaleString()}</span>
                     <span>·</span>
