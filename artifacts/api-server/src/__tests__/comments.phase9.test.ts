@@ -22,7 +22,7 @@ import path from "node:path";
 import express, { type Express } from "express";
 import request from "supertest";
 
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import {
@@ -337,16 +337,32 @@ describe("startup and the migration", () => {
 
     const here = path.dirname(fileURLToPath(import.meta.url));
     const migration = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0197_comment_trust.sql"), "utf8");
-    for (let run = 0; run < 2; run++) {
-      await db.execute(sql.raw(migration));
-      const rows = await db.select().from(commentsTable).where(eq(commentsTable.factId, fact));
-      const by = new Map(rows.map((r) => [r.id, r]));
-      assert.equal(by.get(evidenced.id)!.approval, "human", `run ${run + 1}`);
-      assert.equal(by.get(automatic.id)!.approval, "unattributed", `run ${run + 1}`);
-      assert.equal(by.get(waiting.id)!.approval, null);
-      assert.equal(by.get(waiting.id)!.status, "pending");
-      assert.equal(await storedCount(fact), 2, "recounted from the visible comments");
+    // 0197 recounts comment_count on every fact, so it runs in a transaction
+    // that is rolled back: committed, it reset other suites' seeded counts
+    // when they shared a CI shard (Issue #1516).
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (let run = 0; run < 2; run++) {
+        await client.query(migration);
+        const rows = (await client.query<{ id: number; approval: string | null; status: string }>(
+          `SELECT id, approval, status FROM comments WHERE fact_id = $1`, [fact],
+        )).rows;
+        const by = new Map(rows.map((r) => [Number(r.id), r]));
+        assert.equal(by.get(evidenced.id)!.approval, "human", `run ${run + 1}`);
+        assert.equal(by.get(automatic.id)!.approval, "unattributed", `run ${run + 1}`);
+        assert.equal(by.get(waiting.id)!.approval, null);
+        assert.equal(by.get(waiting.id)!.status, "pending");
+        const [{ comment_count }] = (await client.query<{ comment_count: number }>(`SELECT comment_count FROM facts WHERE id = $1`, [fact])).rows;
+        assert.equal(comment_count, 2, "recounted from the visible comments");
+      }
+      const [{ n }] = (await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM comments WHERE author_id = $1 AND approval = 'human'`, [member],
+      )).rows;
+      assert.equal(n, 1, "one evidenced human approval counts toward trust");
+    } finally {
+      await client.query("ROLLBACK").catch(() => undefined);
+      client.release();
     }
-    assert.equal(await humanApprovedCount(member), 1);
   });
 });
