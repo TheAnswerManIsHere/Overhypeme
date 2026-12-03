@@ -35,6 +35,7 @@ import { and, desc, eq, isNull, like, not, or, sql, type SQL } from "drizzle-orm
 import { db } from "@workspace/db";
 import { factsTable, type Fact, type HeatEventKind, type HeatItemKind } from "@workspace/db/schema";
 import { ADVISORY_LOCK_KEYS } from "./advisoryLockKeys";
+import { factPublic, factPublicRaw } from "./reports/restrictions";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Anything that can run a statement: the pool, or a transaction. */
@@ -215,7 +216,8 @@ export async function heroPool(executor: Pick<typeof db, "select"> = db): Promis
     .select({ fact: factsTable, heat: sql<number>`${decayedHeat()}::float8`.as("pool_heat") })
     .from(factsTable)
     .where(and(
-      eq(factsTable.isActive, true),
+      // Live and not hidden by a report (launch Phase 9, increment 2).
+      factPublic(),
       or(isNull(factsTable.submittedById), not(like(factsTable.submittedById, "t%"))),
     ))
     .orderBy(sql`pool_heat DESC`, desc(factsTable.wilsonScore), desc(factsTable.id))
@@ -252,7 +254,7 @@ export function pickHero(pool: HeroCandidate[], seen: ReadonlySet<number>, rando
  */
 export async function trendingHashtags(limit: number, search?: string): Promise<{ id: number; name: string; factCount: number }[]> {
   const rows = await db.execute<{ id: number; name: string; fact_count: number }>(sql`
-    WITH live AS (SELECT f.id, ${decayedHeat("f")} AS heat FROM facts f WHERE f.is_active = true AND f.heat > 0)
+    WITH live AS (SELECT f.id, ${decayedHeat("f")} AS heat FROM facts f WHERE ${factPublicRaw("f")} AND f.heat > 0)
     SELECT h.id, h.name, h.fact_count
       FROM hashtags h
       LEFT JOIN fact_hashtags fh ON fh.hashtag_id = h.id

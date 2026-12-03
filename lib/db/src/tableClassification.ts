@@ -114,7 +114,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   fact_of_the_day_sends: { class: "runtime" },
   email_webhook_events: { class: "runtime" },
   share_link_open_days: { class: "runtime" },
-  // Someone Else permission events (0202; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+  // Someone Else permission events (0203; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
   // intent 6): an audit trail of each tick, kept 3 years (Q47: 1).
   someone_permission_events: { class: "runtime" },
 
@@ -134,6 +134,15 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   ncmec_reports: { class: "excluded", excluded: "childSafety" },
   ncmec_safety_audit_log: { class: "excluded", excluded: "childSafety" },
   quarantined_memes: { class: "excluded", excluded: "childSafety" },
+  // Launch Phase 9, increment 2 (0202): reports (some about minors, with
+  // legal reporters' contact details), what they keep hidden, the claims on
+  // reported material and its handling copies. Never copied between
+  // environments: a report outlives what it names and copying one would
+  // restrict or preserve material that is not there.
+  content_reports: { class: "excluded", excluded: "childSafety" },
+  content_restrictions: { class: "excluded", excluded: "childSafety" },
+  preservation_claims: { class: "excluded", excluded: "childSafety" },
+  handling_copies: { class: "excluded", excluded: "childSafety" },
   entitlement_source_disputes: { class: "excluded", excluded: "payments" },
   membership_entitlements: { class: "excluded", excluded: "payments" },
   credit_ledger: { class: "excluded", excluded: "payments" },

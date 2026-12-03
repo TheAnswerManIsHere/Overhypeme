@@ -412,7 +412,7 @@ specifics (they live in code beside the logic):
   Someone Else Overhype writes one `someone_permission_events` row (plain
   ids, no foreign key), kept 3 years by `retention-windows`, which also
   clears the attempt's own copy then; provenance snapshots no longer carry
-  consent (migration 0202 stripped existing ones).
+  consent (migration 0203 stripped existing ones).
 - **Search exclusion**: `memberPictures/searchExclusion.ts` sets
   `X-Robots-Tag` on a Someone Else Overhype's page data, picture and preview
   card and on any meme embedding one; the edge worker keeps the origin's

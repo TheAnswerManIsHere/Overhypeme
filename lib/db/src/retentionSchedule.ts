@@ -371,6 +371,23 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   ncmec_reports: { personal: "the uploader's details a report needs", rules: [{ kind: "legal-hold", reason: "18 U.S.C. § 2258A; the case is the record of a report, kept after its evidence is deleted" }] },
   ncmec_safety_audit_log: { personal: "the admin who acted", rules: [{ kind: "legal-hold", reason: "the audit trail of the reports it records" }] },
 
+  // ── Reports (launch Phase 9, increment 2; Q13: 1) ──────────────────────────
+  content_reports: {
+    personal: "who reported what: a member's account, or a legal reporter's name and email, and a snapshot of what was reported and who owned it",
+    rules: [
+      { kind: "job", job: "reports-upkeep", window: "a legal reporter's name and email, and the form's signature, whom they act for and the account they were signed in as, 3 years after the report is closed" },
+      { kind: "kept", reason: "a report outlives the content and the accounts it names (Q13): it is the record of a takedown decision; the reporter's and owner's accounts are cleared from it by their foreign keys when deleted, and a legal reporter's account from its form" },
+    ],
+  },
+  content_restrictions: { personal: "the admin who placed or lifted a restriction", rules: [{ kind: "kept", reason: "the record of what a report kept hidden, and why it came back" }] },
+  preservation_claims: { personal: "the owner's account id, and a fact's or comment's text, held while a report needs it", rules: [{ kind: "kept", reason: "a claim is the record that reported material was preserved, and released" }] },
+  handling_copies: {
+    personal: "a copy of reported material and who owned it",
+    rules: [
+      { kind: "job", job: "reports-upkeep", window: "30 days after an intimate-image or picture-of-me matter closes, 12 months after a copyright one, never while another open report names the item; never one child safety governs" },
+    ],
+  },
+
   // ── Background work and runtime ──────────────────────────────────────────
   async_jobs: {
     personal: "what a job was given (an email job carries its recipient)",

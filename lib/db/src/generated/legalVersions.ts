@@ -26,6 +26,7 @@ export const ACCEPTED_LEGAL_VERSIONS: Readonly<Record<keyof typeof CURRENT_LEGAL
     "2026-11-30",
     "2026-12-02",
     "2026-12-03",
+    "2026-12-03.1",
     "2026-12-03.2"
   ],
   "copyright": [

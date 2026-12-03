@@ -1,5 +1,6 @@
 import { can, requireFeature } from "../lib/featureAccess";
 import { memeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
+import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { createHash } from "crypto";
@@ -214,7 +215,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   if (!slug) { res.status(400).json({ error: "Slug required" }); return; }
 
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable) })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -249,7 +250,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
     const [fact] = await db
       .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
       .from(factsTable)
-      .where(and(eq(factsTable.id, meme.factId), eq(factsTable.isActive, true)))
+      .where(and(eq(factsTable.id, meme.factId), factPublic()))
       .limit(1);
 
     let creatorPronouns: string | null = null;
@@ -460,7 +461,7 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   if (!slug) { res.status(400).end(); return; }
 
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable) })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);

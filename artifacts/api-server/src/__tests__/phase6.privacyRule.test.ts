@@ -2,6 +2,7 @@
  * @purpose Launch Phase 6, increment 1 (plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1, Issue #1423): one privacy rule for memes and Overhypes (lib/memeVisibility.ts), proven on every surface that can reach someone other than an item's owner. Table-driven: kind × audience × state × viewer, each surface's answer and cache intent derived from the rule's four outcomes. Plus the class detector: a route file that reads memes or Overhypes is on this suite's surface list or named owner-only with its reason.
  * @subsystem studio
  */
+import { liftRestrictions, placeRestriction } from "../lib/reports/restrictions";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -40,7 +41,12 @@ const RUN = randomUUID().slice(0, 6);
 
 type Viewer = "anon" | "other" | "owner" | "admin";
 const VIEWERS: Viewer[] = ["anon", "other", "owner", "admin"];
-type State = "live" | "deleted" | "leaving" | "quarantined";
+/**
+ * `restricted`: live, with an unlifted report restriction (launch Phase 9,
+ * increment 2); `lifted`: restricted and then lifted, so served again;
+ * `restricted_deleted`: owner-deleted while restricted.
+ */
+type State = "live" | "deleted" | "leaving" | "quarantined" | "restricted" | "lifted" | "restricted_deleted";
 type Access = "viewable" | "private" | "removed" | "not_found";
 
 /**
@@ -50,7 +56,9 @@ type Access = "viewable" | "private" | "removed" | "not_found";
 function expected(isPublic: boolean, state: State, viewer: Viewer): Access {
   const audience = isPublic || viewer === "owner" || viewer === "admin";
   if (state === "quarantined") return "not_found"; // to every viewer, admins included
-  const live = state === "live";
+  // A report restriction: refused on every surface to every viewer, its owner and admins included.
+  if (state === "restricted" || state === "restricted_deleted") return "not_found";
+  const live = state === "live" || state === "lifted";
   if (!audience) return live ? "private" : "not_found";
   return live ? "viewable" : "removed";
 }
@@ -103,7 +111,14 @@ async function user(name: string, isAdmin = false): Promise<string> {
   return id;
 }
 
-interface Item { slug: string; id: number; filePath?: string }
+interface Item { slug: string; id: number; filePath?: string; storagePath?: string }
+
+/** The restriction a state names, written as the reports subsystem writes it. */
+async function restrictFor(kind: "meme" | "overhype", id: number, state: State): Promise<void> {
+  if (state !== "restricted" && state !== "lifted" && state !== "restricted_deleted") return;
+  const restrictionId = await placeRestriction(db, { kind, key: id, cause: "report" });
+  if (state === "lifted") await liftRestrictions(db, { id: restrictionId }, { liftedBy: null, reason: "test" });
+}
 
 /** A meme whose file sits where a legacy meme's does, written with the public ACL legacy memes carried. */
 async function meme(ownerId: string, isPublic: boolean, state: State): Promise<Item> {
@@ -114,9 +129,10 @@ async function meme(ownerId: string, isPublic: boolean, state: State): Promise<I
   const [row] = await db.insert(memesTable).values({
     factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Owner Name lifts ${RUN}`, imageUrl: `/api/memes/${slug}/image`,
     permalinkSlug: slug, isPublic,
-    ...(state === "deleted" ? await deletionStamp() : {}),
+    ...(state === "deleted" || state === "restricted_deleted" ? await deletionStamp() : {}),
     ...(state === "quarantined" ? { status: "quarantined" } : {}),
   } as never).returning({ id: memesTable.id });
+  await restrictFor("meme", row!.id, state);
   return { slug, id: row!.id, filePath };
 }
 
@@ -132,9 +148,10 @@ async function overhype(ownerId: string, isPublic: boolean, state: State): Promi
   const slug = generatePermalinkSlug();
   const [row] = await db.insert(userAiImagesTable).values({
     userId: ownerId, factId, gender: "neutral", storagePath, imageType: "member_picture", attemptId: attempt!.id,
-    permalinkSlug: slug, isPublic, ...(state === "deleted" ? await deletionStamp() : {}),
+    permalinkSlug: slug, isPublic, ...(state === "deleted" || state === "restricted_deleted" ? await deletionStamp() : {}),
   }).returning({ id: userAiImagesTable.id });
-  return { slug, id: row!.id };
+  await restrictFor("overhype", row!.id, state);
+  return { slug, id: row!.id, storagePath };
 }
 
 const noStore = (res: request.Response) => /no-store/.test(String(res.headers["cache-control"])) && res.headers["x-origin-cache-control"] === undefined;
@@ -182,6 +199,9 @@ const CASES: Array<{ isPublic: boolean; state: State }> = [
   { isPublic: true, state: "live" }, { isPublic: false, state: "live" },
   { isPublic: true, state: "deleted" }, { isPublic: false, state: "deleted" },
   { isPublic: true, state: "leaving" }, { isPublic: false, state: "leaving" },
+  { isPublic: true, state: "restricted" }, { isPublic: false, state: "restricted" },
+  { isPublic: true, state: "lifted" }, { isPublic: false, state: "lifted" },
+  { isPublic: true, state: "restricted_deleted" },
 ];
 
 describe("the privacy rule holds on every meme surface", () => {
@@ -259,7 +279,7 @@ describe("the privacy rule holds on every meme surface", () => {
       for (const mode of ["public", "community"]) {
         const listed = await request(app("other")).get(`/api/facts/${factId}/memes?visibility=${mode}`);
         const slugs = (listed.body.memes as Array<{ permalinkSlug: string }>).map((x) => x.permalinkSlug);
-        assert.equal(slugs.includes(m.slug), c.isPublic && c.state === "live", `${mode} listing: ${label}`);
+        assert.equal(slugs.includes(m.slug), c.isPublic && (c.state === "live" || c.state === "lifted"), `${mode} listing: ${label}`);
       }
     });
   }
@@ -304,6 +324,15 @@ describe("the privacy rule holds on every Overhype surface", () => {
         const intent = await request(a).post("/api/share-intents").send({ kind: "overhype", id: o.slug, platform: "telegram" });
         assert.equal(intent.status, want === "viewable" ? 204 : 404, `share intent: ${who}`);
 
+        // The owner-only byte route (Recently deleted, the picker): a
+        // restricted Overhype is refused to its owner too (Q8: 1).
+        if (v === "owner") {
+          const own = await request(a).get(`/api/memes/ai-user/image?storagePath=${encodeURIComponent(o.storagePath!)}`);
+          const restricted = c.state === "restricted" || c.state === "restricted_deleted";
+          // The route answers anything not the caller's own as 403.
+          if (restricted) assert.equal(own.status, 403, `owner byte route refuses a restricted Overhype: ${who}`);
+          else assert.notEqual(own.status, 403, `owner byte route serves an unrestricted Overhype: ${who} got ${own.status}`);
+        }
         const reaction = await request(a).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "mindblown" });
         assert.equal(reaction.status, want === "viewable" ? 200 : 404, `reaction: ${who}`);
       }

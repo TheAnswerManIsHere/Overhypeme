@@ -61,7 +61,13 @@ const RECOVERY: readonly RouteKey[] = [
  * Asking for help works from every account state (launch Phase 16, increment
  * 5, plan design E): a suspended or stuck member is the one most likely to need it.
  */
-const SUPPORT: readonly RouteKey[] = ["POST /support/contact"];
+const SUPPORT: readonly RouteKey[] = [
+  "POST /support/contact",
+  // Launch Phase 9, increment 2: the legal report intake works from every
+  // account state (Product Intent 14; Q4: 2): a suspended member can still
+  // report a picture of themselves.
+  "POST /reports/legal",
+];
 // Launch Phase 12, increment 1: stopping list email by an email's link works
 // from every account state (plan: a member held at a sign-in step, or
 // suspended, can still unsubscribe). These routes are mounted ahead of the

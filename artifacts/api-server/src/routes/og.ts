@@ -17,6 +17,7 @@
  * setNoStore, and the generic not-found and removed cards declare nothing.
  */
 import { NO_INDEX, memeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
+import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { escapeHtml } from "../lib/htmlEscape";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
@@ -157,7 +158,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   }
 
   const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable) })
+    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
     .from(memesTable)
     .where(eq(memesTable.permalinkSlug, slug))
     .limit(1);
@@ -211,7 +212,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
       const [fact] = await db
         .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
         .from(factsTable)
-        .where(and(eq(factsTable.id, meme.factId), eq(factsTable.isActive, true)))
+        .where(and(eq(factsTable.id, meme.factId), factPublic()))
         .limit(1);
       const rawTemplate = fact?.text ?? fact?.canonicalText ?? "";
       factText = createdByName && rawTemplate
@@ -222,7 +223,7 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     const [fact] = await db
       .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
       .from(factsTable)
-      .where(and(eq(factsTable.id, meme.factId), eq(factsTable.isActive, true)))
+      .where(and(eq(factsTable.id, meme.factId), factPublic()))
       .limit(1);
     factText = fact?.canonicalText ?? fact?.text ?? "";
   }
@@ -343,7 +344,7 @@ router.get("/og/facts/:factId", async (req: Request, res: Response) => {
   const [[fact], image] = await Promise.all([
     db.select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
       .from(factsTable)
-      .where(and(eq(factsTable.id, factId), eq(factsTable.isActive, true)))
+      .where(and(eq(factsTable.id, factId), factPublic()))
       .limit(1),
     factCardImage(factId, baseUrl),
   ]);

@@ -11,6 +11,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { PackConfirmation, useCheckoutStart, usePackCheckout } from "@/components/pricing/CreditPacks";
+import { AlreadyMember } from "@/components/pricing/AlreadyMember";
 import { LEGENDARY_GIST, LEGENDARY_PERKS } from "@/components/pricing/legendaryPerks";
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
@@ -213,9 +214,10 @@ export default function Pricing() {
           </div>
         )}
 
-        {(pack.confirming.state !== "idle" || checkoutError) && (
+        {(pack.confirming.state !== "idle" || checkoutError || membershipCheckout.alreadyMember) && (
           <div className="mt-3 space-y-2">
             <PackConfirmation confirming={pack.confirming} />
+            {membershipCheckout.alreadyMember && <AlreadyMember />}
             {checkoutError && (
               <p className="rounded-[12px] border border-destructive/40 bg-destructive/20 p-3 text-sm text-destructive" role="alert">{checkoutError}</p>
             )}

@@ -608,6 +608,13 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.quarantinedMemesTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecReportsTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecSafetyAuditLogTable, "child-safety", "the child-safety boundary"),
+  // Launch Phase 9, increment 2 (0202): reports name people and hold legal
+  // reporters' contact details; handling copies point at restricted copies
+  // of reported material, some of it child-safety evidence.
+  exclude(s.contentReportsTable, "child-safety", "reports, legal reporters' contact details and minor reports, written from 0202 on"),
+  exclude(s.contentRestrictionsTable, "child-safety", "what reports keep hidden, written from 0202 on; meaningless without the reports"),
+  exclude(s.preservationClaimsTable, "child-safety", "preservation claims on reported material, written from 0202 on"),
+  exclude(s.handlingCopiesTable, "child-safety", "copies of reported material for handling, written from 0202 on"),
   exclude(s.stripeProcessedEventsTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeWebhookAuditTable, "payment-obligation", "Stripe webhook plumbing; the Stripe fake (#566) owns this evidence"),
   exclude(s.stripeCheckoutRequestLedgerTable, "payment-obligation", "Stripe checkout session ids"),
@@ -620,7 +627,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.shareIntentsTable, "telemetry", "per-visitor share events"),
   exclude(s.heatEventsTable, "telemetry", "who reacted to, shared or made what, written from 0200 on; the committed fixture predates it, so its facts start at zero heat"),
   exclude(s.shareLinkOpenDaysTable, "telemetry", "per-day counts of opened share links, written from 0201 on"),
-  exclude(s.someonePermissionEventsTable, "runtime-state", "Someone Else permission events, written from 0202 on: a 3-year legal record of each tick, never fixture data"),
+  exclude(s.someonePermissionEventsTable, "runtime-state", "Someone Else permission events, written from 0203 on: a 3-year legal record of each tick, never fixture data"),
   exclude(s.userSignInIdentitiesTable, "not-catalogue", "which Google or Apple account opens which account, written from 0183 on; the committed fixture predates it, and its people's older links convert at their next sign-in"),
   exclude(s.legalAcceptancesTable, "not-catalogue", "each account's acceptance of the Terms and Privacy page, written from 0162 on; the committed fixture predates it, and its people are asked once like every existing account"),
   exclude(s.supportRequestsTable, "telemetry", "support requests: private messages and the addresses that sent them, written from 0156 on"),

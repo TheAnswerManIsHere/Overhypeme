@@ -8,7 +8,9 @@ import { ADULTS_ONLY_PATH } from "@/lib/age-refusal";
 /** Where an account that cannot act yet may be without being sent on. */
 const SETUP_EXEMPT_ROOTS = ["/onboard", "/check-email", "/verify-email", "/login", "/forgot-password", "/reset-password", "/account/deletion", "/account/suspended", ADULTS_ONLY_PATH, "/account/terms",
   // Asking for help works from every account state (launch Phase 16, increment 5).
-  "/support", ...LEGAL_SLUGS.map((s) => `/${s}`)];
+  "/support",
+  // A legal report is open to every account state, as its server intake is (launch Phase 9, increment 2).
+  "/report", ...LEGAL_SLUGS.map((s) => `/${s}`)];
 
 /** The account states that cannot act yet, each sent to its own screen. */
 const REDIRECTED_STATES = new Set<string | null | undefined>(["suspended", "underage", "deletion_pending", "unverified", "unonboarded", "terms_unaccepted"]);

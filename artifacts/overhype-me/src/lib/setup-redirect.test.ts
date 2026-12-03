@@ -23,6 +23,9 @@ describe("setupRedirectFor", () => {
     for (const state of ["suspended", "underage", "deletion_pending", "unverified", "unonboarded", "terms_unaccepted"] as const) {
       expect(setupRedirectFor(state, "/support")).toBeNull();
       expect(setupRedirectFor(state, "/support?category=account")).toBeNull();
+      // A legal report is open from every account state (Codex, PR #1517 round 2).
+      expect(setupRedirectFor(state, "/report")).toBeNull();
+      expect(setupRedirectFor(state, "/report?link=%2Fm%2Fabc")).toBeNull();
     }
   });
   it("an eligible account, or one not signed in, is left where it is", () => {

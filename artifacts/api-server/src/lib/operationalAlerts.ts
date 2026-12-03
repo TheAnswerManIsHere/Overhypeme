@@ -37,6 +37,11 @@ const SOURCES = {
   ai_tripwire: { title: "Paid AI work paused: the day's unpaid AI spending passed its level", label: "AI paused (tripwire)", level: "error" },
   photo_check_failing: { title: "The photo check that decides every upload keeps failing", label: "Photo check failing", level: "error" },
   audit_boundary: { title: "The safety ledger's database protection is not in place", label: "Audit boundary", level: "error" },
+  // Launch Phase 9, increment 2: an intimate-image or involves-a-minor report
+  // (and its re-alerts at 24 and 40 hours while unresolved), and a report
+  // whose material could not yet be preserved or handed to child safety.
+  urgent_report: { title: "An urgent report needs you: an intimate image or a minor", label: "Urgent report", level: "error" },
+  report_attention: { title: "A report's preservation or child-safety hand-off is still pending", label: "Report pending", level: "error" },
 } as const satisfies Record<string, { title: string; label: string; level: "error" | "warning" }>;
 
 export type AlertSource = keyof typeof SOURCES;

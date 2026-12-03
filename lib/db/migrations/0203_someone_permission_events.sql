@@ -43,5 +43,5 @@ BEGIN
    WHERE jsonb_typeof("snapshot"->'attempt') = 'object'
      AND ("snapshot"->'attempt') ? 'memberConsent';
   GET DIAGNOSTICS stripped = ROW_COUNT;
-  RAISE NOTICE '0202: consent stripped from % provenance snapshot(s)', stripped;
+  RAISE NOTICE '0203: consent stripped from % provenance snapshot(s)', stripped;
 END $$;

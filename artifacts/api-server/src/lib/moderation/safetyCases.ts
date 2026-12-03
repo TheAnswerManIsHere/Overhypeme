@@ -183,13 +183,17 @@ export async function recoverChildSafetyCases(): Promise<RecoveryResult> {
  */
 export async function recoverMissingCaseRows(): Promise<number> {
   const inserted = await db.execute(sql`
-    INSERT INTO ncmec_reports (match_source, evidence_uri, user_id, request_metadata, reporter_snapshot, content_origin, quarantine_id, submission_status, created_at)
-    SELECT CASE WHEN quarantined_memes.source = 'arachnid' THEN 'arachnid' ELSE 'classifier' END,
+    INSERT INTO ncmec_reports (match_source, evidence_uri, user_id, request_metadata, reporter_snapshot, content_origin, quarantine_id, submission_status, created_at, manual_handling_since)
+    -- A human-confirmed case keeps its source and is recovered into manual
+    -- handling, so recovery never makes it one automated filing would try
+    -- (agreed with Phase 14 on Issue #1030, 2026-12-03).
+    SELECT CASE quarantined_memes.source WHEN 'arachnid' THEN 'arachnid' WHEN 'human_report' THEN 'human_report' ELSE 'classifier' END,
            quarantined_memes.evidence_object_path, quarantined_memes.user_id, quarantined_memes.request_metadata,
            quarantined_memes.reporter_snapshot, quarantined_memes.content_origin, quarantined_memes.id, 'pending',
            -- The case's time is the upload's, not the recovery's: the incident
            -- time NCMEC is given, the age the screen shows and the 90-day count.
-           quarantined_memes.created_at
+           quarantined_memes.created_at,
+           CASE WHEN quarantined_memes.source = 'human_report' THEN quarantined_memes.created_at END
       FROM quarantined_memes
      WHERE ${isReportOwedSql()}
        AND NOT EXISTS (SELECT 1 FROM ncmec_reports r WHERE r.quarantine_id = quarantined_memes.id)
@@ -566,6 +570,7 @@ export async function resumeAutomatic(reportId: number, reason: string, actor: S
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     if (!before.manualHandlingSince) throw new SafetyCaseError(409, "This case is not in manual handling.");
+    if (before.matchSource === "human_report") throw new SafetyCaseError(409, "A case confirmed from a member's report is filed by hand; it cannot go to automatic filing.");
     // The statuses taking it accepts, so a case can always come back the way
     // it went in. A failed case returns to failed: sending it again is Retry's
     // job (A13), never a side effect of undoing manual handling.

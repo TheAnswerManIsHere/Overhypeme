@@ -116,8 +116,18 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   },
   import: { title: "Imported" },
   content_takedown: { title: "A member's meme or photo taken down" },
-  stripe_event_replayed: { title: "Missed Stripe event replayed" },
+  stripe_event_replayed: {
+    title: "Missed Stripe event replayed",
+    // A replay whose type has no domain handler says so (launch Phase 10, section D); the full outcome line is #1275's.
+    detail: (d) => (d["outcome"] === "ignored_unhandled" ? `Recorded as ignored: no handler for ${str(d["eventType"]) ?? "this event type"}` : null),
+  },
   look_sample_set: { title: "Look sample set" },
+  report_upheld: { title: "A report upheld: kept hidden" },
+  report_dismissed: { title: "A report dismissed" },
+  report_assess_view: { title: "A report about a minor viewed once to assess" },
+  report_child_safety: { title: "A report handed to child safety" },
+  report_not_child_safety: { title: "A report about a minor found not a child-safety matter" },
+  restriction_lifted: { title: "A restriction lifted" },
 };
 
 /** What the record acted on, in words: "Gag 2 · pet picture" (Issue #1284). */

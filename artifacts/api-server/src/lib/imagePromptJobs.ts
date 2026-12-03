@@ -295,7 +295,7 @@ export async function persistCompiledPromptAndEnqueueGeneration(args: {
 function attemptLineage(attempt: ImagePromptAttempt, requestSettings: ImageRequestSettings): Record<string, unknown> {
   // The Someone Else tick is not lineage: its one home is the permission
   // record, kept 3 years, never this indefinite snapshot (plan
-  // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 6; Q47: 1; migration 0202).
+  // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 6; Q47: 1; migration 0203).
   const { error: _error, errorCode: _errorCode, generatedImageObjectPath: _path, createdAt: _c, updatedAt: _u, memberConsent: _consent, ...lineage } =
     attempt as ImagePromptAttempt & Record<string, unknown>;
   return { ...lineage, requestSettings };

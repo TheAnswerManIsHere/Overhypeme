@@ -38,7 +38,7 @@ import {
   ncmecSafetyAuditLogTable,
   type NcmecReport,
 } from "@workspace/db/schema";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
   asyncJobsTick,
   countClaimableJobs,
@@ -442,6 +442,9 @@ async function loadCase(caseId: number): Promise<NcmecReport | null> {
  * operator) picks it up again once the blocker clears.
  */
 function refusal(row: NcmecReport, mode: SubmissionMode, config: NcmecEligibilityConfig, env: NodeJS.ProcessEnv): string | null {
+  // Agreed with Phase 14 on Issue #1030 (2026-12-03): a case David confirmed
+  // from a member's report is filed by hand, never sent by this worker.
+  if (row.matchSource === "human_report") return "a case confirmed from a member's report is filed by hand";
   if (row.evidenceDeletedAt) return "the case's evidence was deleted";
   if (mode === "production") {
     const s = isSubmittable(row, config);
@@ -465,7 +468,7 @@ async function startAttempt(caseId: number): Promise<NcmecReport | null> {
     const [row] = await tx
       .update(ncmecReportsTable)
       .set({ attemptGeneration: sql`${ncmecReportsTable.attemptGeneration} + 1` })
-      .where(and(eq(ncmecReportsTable.id, caseId), isNonFinal, notInManualHandling))
+      .where(and(eq(ncmecReportsTable.id, caseId), isNonFinal, notInManualHandling, ne(ncmecReportsTable.matchSource, "human_report")))
       .returning();
     return row ?? null;
   });
