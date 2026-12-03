@@ -47,26 +47,34 @@ function enabled(b: Element): b is HTMLButtonElement {
 }
 
 /**
- * The button a key presses inside `root`: the enabled `data-shortcut` button
- * in the innermost `data-shortcut-scope` around `near` (what David last
- * clicked or focused) that has one — nothing while that one is disabled —
- * else, when nothing touched has the key, the only enabled one in `root`.
- * Two or more candidates and nothing touched presses nothing — a guess could
- * save or approve the wrong gag.
+ * The button a key presses inside `root`.
+ *
+ * A key a gag or a render owns (its scope lists it in `data-shortcut-owns`:
+ * a gag owns `s`, `d` and `e`, a render owns `e`) acts only inside the gag or
+ * render David last clicked or focused (`near`): the innermost scope around
+ * it that has the key's button, or that owns the key, decides — its one
+ * enabled button, or nothing when that button is disabled, absent (a render
+ * already approved), or one of several. Nothing touched, or a touched
+ * element since removed (the Approve button just clicked), presses nothing:
+ * such a key never reaches another picture or another gag.
+ *
+ * A key no scope owns (`a`, `p`) presses the only enabled button carrying it.
  */
 export function findShortcutButton(root: ParentNode, key: string, near: Element | null): HTMLButtonElement | null {
   const sel = `[data-shortcut="${key}"]`;
-  for (let scope = near?.closest("[data-shortcut-scope]") ?? null; scope; scope = scope.parentElement?.closest("[data-shortcut-scope]") ?? null) {
+  const owns = (el: Element) => (el.getAttribute("data-shortcut-owns") ?? "").split(/\s+/).includes(key);
+  const touched = near && near.isConnected && (!(root instanceof Node) || root.contains(near)) ? near : null;
+  for (let scope = touched?.closest("[data-shortcut-scope]") ?? null; scope; scope = scope.parentElement?.closest("[data-shortcut-scope]") ?? null) {
     if (root instanceof Node && !root.contains(scope)) break;
     const inScope = Array.from(scope.querySelectorAll(sel));
-    // The touched gag or render has this key: its one enabled button, or
-    // nothing while it is disabled or several could be meant (a gag showing
-    // three renders) — never another gag's.
     if (inScope.length) {
       const live = inScope.filter(enabled);
       return live.length === 1 ? live[0]! : null;
     }
+    if (owns(scope)) return null;
   }
+  const scoped = Array.from(root.querySelectorAll("[data-shortcut-owns]")).some(owns);
+  if (scoped) return null;
   const all = Array.from(root.querySelectorAll(sel)).filter(enabled);
   return all.length === 1 ? all[0]! : null;
 }

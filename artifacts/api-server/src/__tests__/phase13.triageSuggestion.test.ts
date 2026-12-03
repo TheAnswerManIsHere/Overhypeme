@@ -13,6 +13,7 @@
  *  - the queue's cost kind is "triage_suggestion";
  *  - the agreement count compares David's triage decision with the suggestion;
  *  - no route acts on it: routes only read it for display;
+ *  - the AI Settings page shows its parameters as the call sends them;
  *  - the open-report counts behind the dashboard's two report rows and the
  *    Reports menu split urgent from the rest and leave closed ones out.
  */
@@ -41,6 +42,8 @@ import { editTriageWording } from "../lib/reviewWording.js";
 import { AiPausedError } from "../lib/costLedger/pause.js";
 import { QUEUE_COST_KIND } from "../lib/costLedger/context.js";
 import { openReportCounts } from "../lib/reports/counts.js";
+import { __setUtilityLLMClientForTest } from "../lib/utilityLLM.js";
+import { aiSettingsView } from "../lib/aiSettingsView.js";
 
 const PREFIX = "ttriage-";
 let adminId = "";
@@ -211,5 +214,32 @@ describe("open reports, urgent and otherwise", () => {
     assert.equal(after.urgent.count - before.urgent.count, 2);
     assert.equal(after.other.count - before.other.count, 2);
     assert.ok(after.urgent.oldest && after.other.oldest);
+  });
+});
+
+describe("the AI Settings row", () => {
+  after(() => { __setUtilityLLMClientForTest(null); __setTriageSuggestionAskerForTest(null); });
+
+  it("shows the parameters the triage call actually sends", async () => {
+    const id = await review(`{NAME} is shown as sent ${randomUUID()}.`);
+    await requestSuggestionFor(id);
+    let sent: Record<string, unknown> | null = null;
+    __setTriageSuggestionAskerForTest(null);
+    __setUtilityLLMClientForTest({
+      chat: { completions: { create: async (body: Record<string, unknown>) => {
+        sent = body;
+        return { model: String(body.model), choices: [{ message: { content: JSON.stringify({ verdict: "accept", reason: "Specific." }) } }] };
+      } } },
+    } as never);
+    assert.equal(await runTriageSuggestion({ reviewId: id, input: (await row(id)).aiSuggestionInput! }), "stored");
+    assert.ok(sent, "the call was made");
+    const req = sent as Record<string, unknown>;
+    const shown = (await aiSettingsView()).steps.find((s) => s.step.startsWith("Triage suggestion"))!;
+    const value = (name: string) => shown.parameters.find((p) => p.name === name)?.value;
+    const asShown = (v: unknown) => (v === undefined ? "not sent" : String(v));
+    assert.equal(shown.model, req.model);
+    assert.equal(value("Reasoning effort"), asShown(req.reasoning_effort));
+    assert.equal(value("Token limit"), asShown(req.max_completion_tokens ?? req.max_tokens));
+    assert.equal(value("Temperature"), asShown(req.temperature));
   });
 });

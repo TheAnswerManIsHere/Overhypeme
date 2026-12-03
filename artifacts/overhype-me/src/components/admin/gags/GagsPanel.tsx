@@ -659,7 +659,7 @@ function GagCard({
   };
 
   return (
-    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-3" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag">
+    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-3" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e">
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="space-y-1">
           <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
@@ -1084,7 +1084,7 @@ function GagRendersCard({
   const restMissing = REST_KINDS.filter(needsDrawing);
 
   return (
-    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-2" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag">
+    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-2" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e">
       <div className="flex items-center justify-between gap-2 flex-wrap" data-testid="gag-renders">
         <p className="text-sm font-bold text-foreground">Visual gag {gag.slot}</p>
         {!readOnly && restMissing.length > 0 && (
@@ -1177,7 +1177,7 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
   // The official roles the working render holds, named once; a pick with no role of its own reads "Approved".
   const officialLabel = workingOfficial.map((o) => roleWords(o.role, factLive)).join(" · ") || (picked ? "Approved" : "");
   return (
-    <div className="rounded-sm border border-border bg-background p-2 space-y-2" data-testid="gag-render" data-kind={kind} data-shortcut-scope="render">
+    <div className="rounded-sm border border-border bg-background p-2 space-y-2" data-testid="gag-render" data-kind={kind} data-shortcut-scope="render" data-shortcut-owns="e">
       <p className="text-xs font-semibold text-foreground">{KIND_LABEL[kind]}</p>
       {separate.map(({ role, example }) => (
         <div key={role} className="rounded-sm border border-green-600/30 bg-green-600/5 p-1.5 space-y-1" data-testid="gag-render-official" data-role={role}>

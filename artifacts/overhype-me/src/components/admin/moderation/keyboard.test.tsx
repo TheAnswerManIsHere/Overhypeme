@@ -3,8 +3,9 @@
  * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, *Testing Plan*, Keyboard):
  *  - keys never act while typing in a field, as part of a modifier chord, or
  *    as a held key's repeats;
- *  - a key presses the enabled button carrying it nearest what was last
- *    touched, never a disabled one, and never another gag's in its place;
+ *  - a gag's or render's key acts only on the one last touched: never a
+ *    disabled or absent button's sibling, another gag's, or anything once
+ *    the touched button is gone; a key no gag owns presses its one button;
  *  - with two candidates and nothing touched, a key presses nothing;
  *  - the triage suggestion card shows each of its states, and a wording
  *    edit marks the suggestion as out of date.
@@ -63,13 +64,19 @@ describe("keys and fields", () => {
 });
 
 describe("which button a key presses", () => {
-  function twoGags(disableSecond = false) {
+  const GAG = `data-shortcut-scope="gag" data-shortcut-owns="s d e"`;
+  const RENDER = `data-shortcut-scope="render" data-shortcut-owns="e"`;
+  function mount(html: string) {
     const root = document.createElement("div");
-    root.innerHTML = `
-      <div data-shortcut-scope="gag" id="g1"><p id="t1">gag 1</p><button data-shortcut="s" id="s1">Save</button></div>
-      <div data-shortcut-scope="gag" id="g2"><p id="t2">gag 2</p><button data-shortcut="s" id="s2" ${disableSecond ? "disabled" : ""}>Save</button></div>`;
+    root.innerHTML = html;
     document.body.appendChild(root);
     return root;
+  }
+  function twoGags(disableSecond = false) {
+    return mount(`
+      <div ${GAG} id="g1"><p id="t1">gag 1</p><button data-shortcut="s" id="s1">Save</button></div>
+      <div ${GAG} id="g2"><p id="t2">gag 2</p><button data-shortcut="s" id="s2" ${disableSecond ? "disabled" : ""}>Save</button></div>
+      <button data-shortcut="a" id="accept">Accept</button>`);
   }
 
   it("presses the button in the gag last touched", () => {
@@ -80,28 +87,50 @@ describe("which button a key presses", () => {
   });
 
   it("presses nothing when the touched gag shows several renders, until one is touched", () => {
-    const root = document.createElement("div");
-    root.innerHTML = `
-      <div data-shortcut-scope="gag"><p id="title">gag 1</p>
-        <div data-shortcut-scope="render"><p id="male">male</p><button data-shortcut="e" id="em">Approve</button></div>
-        <div data-shortcut-scope="render"><p id="pet">pet</p><button data-shortcut="e" id="ep">Approve</button></div>
-      </div>`;
-    document.body.appendChild(root);
+    const root = mount(`
+      <div ${GAG}><p id="title">gag 1</p>
+        <div ${RENDER}><p id="male">male</p><button data-shortcut="e" id="em">Approve</button></div>
+        <div ${RENDER}><p id="pet">pet</p><button data-shortcut="e" id="ep">Approve</button></div>
+      </div>`);
     expect(findShortcutButton(root, "e", root.querySelector("#title"))).toBeNull();
     expect(findShortcutButton(root, "e", root.querySelector("#pet"))?.id).toBe("ep");
     root.remove();
   });
 
-  it("presses nothing with two candidates and nothing touched", () => {
-    const root = twoGags();
-    expect(findShortcutButton(root, "s", null)).toBeNull();
+  it("never approves a sibling or another gag's render when the touched render has no Approve", () => {
+    const root = mount(`
+      <div ${GAG}><p>gag 1</p>
+        <div ${RENDER}><p id="approved">male, already approved</p></div>
+        <div ${RENDER}><p>female</p><button data-shortcut="e" id="ef">Approve</button></div>
+      </div>
+      <div ${GAG}><p>gag 2</p><div ${RENDER}><p>male</p><button data-shortcut="e" id="other">Approve</button></div></div>`);
+    expect(findShortcutButton(root, "e", root.querySelector("#approved"))).toBeNull();
+    root.remove();
+  });
+
+  it("presses nothing once the touched Approve button is gone, nor with nothing touched", () => {
+    const root = mount(`
+      <div ${GAG}><p>gag 1</p><div ${RENDER}><button data-shortcut="e" id="clicked">Approve</button></div></div>
+      <div ${GAG}><p>gag 2</p><div ${RENDER}><button data-shortcut="e" id="other">Approve</button></div></div>`);
+    const clicked = root.querySelector("#clicked")!;
+    clicked.remove(); // approving unmounts the button
+    expect(findShortcutButton(root, "e", clicked), "a removed button is not a place to start from").toBeNull();
+    root.querySelector("#other")!.closest("[data-shortcut-scope=gag]")!.previousElementSibling!.remove();
+    expect(findShortcutButton(root, "e", null), "one candidate left, but nothing touched").toBeNull();
     root.remove();
   });
 
   it("never presses a disabled button, nor another gag's in its place", () => {
     const root = twoGags(true);
     expect(findShortcutButton(root, "s", root.querySelector("#t2")), "the touched gag's Save is disabled: nothing").toBeNull();
-    expect(findShortcutButton(root, "s", null)?.id, "nothing touched: the only enabled one").toBe("s1");
+    expect(findShortcutButton(root, "s", null), "nothing touched: a gag's key presses nothing").toBeNull();
+    root.remove();
+  });
+
+  it("presses the one button for a key no gag owns, wherever David last clicked", () => {
+    const root = twoGags();
+    expect(findShortcutButton(root, "a", null)?.id).toBe("accept");
+    expect(findShortcutButton(root, "a", root.querySelector("#t1"))?.id).toBe("accept");
     root.remove();
   });
 });

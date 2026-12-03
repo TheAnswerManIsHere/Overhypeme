@@ -233,9 +233,12 @@ sheet.
 
 - **A key presses a button already on screen**: a button carries
   `data-shortcut`, and the key clicks the enabled one inside the gag or
-  render (`data-shortcut-scope`) David last clicked or focused. A key that
-  could mean several buttons, or whose button is disabled, presses nothing —
-  never another gag's. So a key can never do what its button could not.
+  render (`data-shortcut-scope`) David last clicked or focused. A gag's keys
+  (`s`, `d`, `e`, listed in `data-shortcut-owns`) act only there: a key
+  whose button there is disabled, absent (a render already approved), one of
+  several, or gone (the Approve just clicked) presses nothing — never another
+  picture's or another gag's. So a key can never do what its button could
+  not.
 - **Keys never act while typing** in a field, nor with a modifier held, nor
   on a held key's repeats: only a deliberate press counts.
 - **A reject key confirms on a second press of the same key**; the first

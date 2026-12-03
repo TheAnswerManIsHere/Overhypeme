@@ -146,9 +146,12 @@ async function evidenceWords(review: ReviewRow): Promise<string> {
 
 type Asker = (system: string, user: string) => Promise<{ raw: string | null; model: string }>;
 
+/** The call's own token budget; the AI Settings page shows the request built from it. */
+export const TRIAGE_SUGGESTION_MAX_TOKENS = 200;
+
 const askModel: Asker = async (system, user) => {
   const response = await callUtilityLLM({
-    maxTokens: 200,
+    maxTokens: TRIAGE_SUGGESTION_MAX_TOKENS,
     reasoningEffort: JUDGEMENT_REASONING_EFFORT,
     responseFormat: { type: "json_object" },
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
