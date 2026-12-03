@@ -234,15 +234,15 @@ export interface TriageSuggestionView {
   note: string | null;
 }
 
-/** The suggestion as the triage view reads it; a pending one says when it is waiting for paid AI to resume. */
+/** The suggestion as the triage view reads it; a pending one stays pending while paid AI is paused, its note saying so. */
 export async function triageSuggestionView(review: Pick<ReviewRow, "aiSuggestion" | "aiSuggestionReason" | "aiSuggestionModel" | "aiSuggestionStatus" | "aiSuggestionNote" | "aiSuggestedAt">, paused?: boolean): Promise<TriageSuggestionView> {
   const base = { suggestion: null, reason: null, model: null, at: null };
   if (review.aiSuggestionStatus == null) return { status: "none", ...base, note: "No suggestion: submitted before suggestions." };
   if (review.aiSuggestionStatus === "pending") {
     const isPaused = paused ?? (await currentPauseRefusal()) != null;
-    return isPaused
-      ? { status: "unavailable", ...base, note: "Paid AI is paused; the suggestion waits for it." }
-      : { status: "pending", ...base, note: null };
+    // Still pending: the job finishes once paid AI resumes, so the screen
+    // keeps watching it, and says why it waits.
+    return { status: "pending", ...base, note: isPaused ? "Paid AI is paused; the suggestion waits for it." : null };
   }
   if (review.aiSuggestionStatus === "unavailable") return { status: "unavailable", ...base, note: review.aiSuggestionNote ?? "The suggestion is unavailable." };
   return {

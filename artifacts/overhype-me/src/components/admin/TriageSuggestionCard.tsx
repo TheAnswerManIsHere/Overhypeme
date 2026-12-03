@@ -28,6 +28,10 @@ export function TriageSuggestionCard({ view, wordingDirty = false }: { view: Tri
   if (!view || view.status === "none") {
     return <p className={`${shell} text-muted-foreground`} data-testid="triage-suggestion" data-status="none">{view?.note ?? "No suggestion."}</p>;
   }
+  if (view.status === "pending" && view.note) {
+    // Waiting on something else (paid AI paused): unavailable for now, still watched.
+    return <p className={`${shell} text-muted-foreground`} data-testid="triage-suggestion" data-status="pending" data-waiting="true">Suggestion unavailable: {view.note}</p>;
+  }
   if (view.status === "pending") {
     return <p className={`${shell} text-muted-foreground flex items-center gap-1.5`} data-testid="triage-suggestion" data-status="pending"><Loader2 className="w-3.5 h-3.5 animate-spin" /> AI suggestion being written…</p>;
   }

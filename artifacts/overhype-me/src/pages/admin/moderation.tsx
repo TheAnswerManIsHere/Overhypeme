@@ -373,9 +373,15 @@ function ReviewModal({
     view: wording.duplicate,
     canCheck: stage === "triage",
     onView: setDuplicate,
-    onChecked: onActionDone,
+    onChecked: () => { onActionDone(); setSuggestionInputsChanged((n) => n + 1); },
   });
   const duplicateSeq = duplicateCheck.seq;   // stable
+  // The suggestion belongs to the wording and duplicate verdict it judged: a
+  // save or a stored check replaces it on the server, so the shown one is put
+  // aside at once, and a detail request begun before the change cannot bring
+  // it back.
+  const [suggestionInputsChanged, setSuggestionInputsChanged] = useState(0);
+  const suggestionSeqRef = useRef(0);
 
   // The stored taxonomy, read-only and only for two conveniences: the fact's
   // characters (naming hints for a gag's cast) and its suggested hashtags. It
@@ -436,10 +442,11 @@ function ReviewModal({
 
   const loadDetail = useCallback(async () => {
     const seqAtStart = duplicateSeq();
+    const suggestionSeqAtStart = suggestionSeqRef.current;
     const r = await fetch(`/api/admin/reviews/${review.id}`, { credentials: "include" });
     if (!r.ok) return;
     const d = (await r.json()) as ReviewDetail;
-    setDetail(d);
+    setDetail((prev) => (suggestionSeqRef.current === suggestionSeqAtStart ? d : { ...d, triageSuggestion: prev?.triageSuggestion }));
     // The detail's verdict, unless the wording moved on or a newer check or
     // save replaced the verdict while this request was in flight.
     if (d.duplicate && duplicateSeq() === seqAtStart) {
@@ -453,6 +460,13 @@ function ReviewModal({
 
   useEffect(() => { void loadDetail(); }, [loadDetail]);
 
+  useEffect(() => {
+    if (suggestionInputsChanged === 0) return;
+    suggestionSeqRef.current += 1;
+    setDetail((d) => (d ? { ...d, triageSuggestion: { status: "pending", suggestion: null, reason: null, model: null, at: null, note: null } } : d));
+    void loadDetail();
+  }, [suggestionInputsChanged, loadDetail]);
+
   // Live reading polling (rule 8): while the reading run is in flight, poll
   // ~1.2s with NO timeout so the Reading step updates until it is terminal.
   const readingPending = isReading && detail?.reading?.latest?.status === "pending";
@@ -464,12 +478,14 @@ function ReviewModal({
 
   // The triage suggestion is written in the background: poll while it is on
   // its way, at triage only, and stop on any other state (rule 8, no timeout).
+  // While paid AI is paused it waits longer between reads.
   const suggestionPending = stage === "triage" && detail?.triageSuggestion?.status === "pending";
+  const suggestionWaiting = !!detail?.triageSuggestion?.note;
   useEffect(() => {
     if (!suggestionPending) return;
-    const h = setInterval(() => { void loadDetail(); }, 2000);
+    const h = setInterval(() => { void loadDetail(); }, suggestionWaiting ? 10_000 : 2000);
     return () => clearInterval(h);
-  }, [suggestionPending, loadDetail]);
+  }, [suggestionPending, suggestionWaiting, loadDetail]);
 
   // Finite candidate-concept polling: the concept job runs in the background,
   // so poll ONLY while its status is "pending" and
@@ -764,7 +780,7 @@ function ReviewModal({
           text={wording.submittedText}
           originalText={wording.submittedTextOriginal}
           editable={canEditWording(stage, review.status, review.stagingFactId != null)}
-          onSaved={(saved) => { duplicateCheck.supersede(); setWording(saved); setShowClosest(false); onActionDone(); }}
+          onSaved={(saved) => { duplicateCheck.supersede(); setWording(saved); setShowClosest(false); onActionDone(); setSuggestionInputsChanged((n) => n + 1); }}
           onDirtyChange={setWordingDirty}
         />
         {matchVisible && <DuplicateMatchPanel view={wording.duplicate} showClosest={showClosest} />}

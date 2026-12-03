@@ -9,7 +9,7 @@
  *    stopped run resumes after storing its answer;
  *  - an answer that is not a verdict with a reason is not stored;
  *  - a pause is the queue's to defer: the handler never swallows it;
- *  - while paid AI is paused, a pending suggestion reads unavailable, with why;
+ *  - while paid AI is paused, a pending suggestion stays pending and says why;
  *  - the queue's cost kind is "triage_suggestion";
  *  - the agreement count compares David's triage decision with the suggestion;
  *  - no route acts on it: routes only read it for display;
@@ -146,7 +146,7 @@ describe("the triage suggestion", () => {
     __setTriageSuggestionAskerForTest(async () => { throw new AiPausedError("admin" as never); });
     await assert.rejects(triageSuggestionJobHandler.run({ reviewId: id, input: (await row(id)).aiSuggestionInput }, {} as never), AiPausedError);
     const view = await triageSuggestionView(await row(id), true);
-    assert.equal(view.status, "unavailable");
+    assert.equal(view.status, "pending", "still pending, so the screen keeps watching it until paid AI resumes");
     assert.match(view.note ?? "", /paused/i);
     assert.equal(QUEUE_COST_KIND[TRIAGE_SUGGESTION_QUEUE], "triage_suggestion");
   });

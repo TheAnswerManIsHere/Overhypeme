@@ -87,7 +87,9 @@ for it).
   suggestion out of date while the wording is being edited.
 - **Its cost** is the `triage_suggestion` queue's, recorded under the ledger
   kind "Triage suggestions"; it stops while paid AI is paused, and the screen
-  then says the suggestion is unavailable, with why. The step is listed on
+  then says the suggestion is unavailable, with why, and keeps watching it
+  until it lands. A wording save or a stored duplicate check puts the shown
+  suggestion aside at once and shows its replacement when it lands. The step is listed on
   the read-only AI Settings page.
 - **Its record.** The queue's header shows how often David's decision
   matched it (`GET /admin/reviews/suggestion-agreement`: an accept matched
@@ -234,7 +236,8 @@ sheet.
   render (`data-shortcut-scope`) David last clicked or focused. A key that
   could mean several buttons, or whose button is disabled, presses nothing —
   never another gag's. So a key can never do what its button could not.
-- **Keys never act while typing** in a field, nor with a modifier held.
+- **Keys never act while typing** in a field, nor with a modifier held, nor
+  on a held key's repeats: only a deliberate press counts.
 - **A reject key confirms on a second press of the same key**; the first
   shows what will happen, and Esc or any other key cancels it. Past triage
   that second press is the confirmation the Reject button asks for.

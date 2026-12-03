@@ -1,7 +1,8 @@
 /**
  * Keyboard review (launch Phase 13, increment 3; plan
  * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, *Testing Plan*, Keyboard):
- *  - keys never act while typing in a field, or as part of a modifier chord;
+ *  - keys never act while typing in a field, as part of a modifier chord, or
+ *    as a held key's repeats;
  *  - a key presses the enabled button carrying it nearest what was last
  *    touched, never a disabled one, and never another gag's in its place;
  *  - with two candidates and nothing touched, a key presses nothing;
@@ -37,6 +38,15 @@ describe("keys and fields", () => {
     expect(onKey).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByTestId("plain"), { key: "a" });
     expect(onKey).toHaveBeenCalledWith("a", expect.anything());
+  });
+
+  it("ignores a held key's repeats", () => {
+    const onKey = vi.fn(() => true);
+    render(<Harness onKey={onKey} />);
+    fireEvent.keyDown(screen.getByTestId("plain"), { key: "2" });
+    fireEvent.keyDown(screen.getByTestId("plain"), { key: "2", repeat: true });
+    fireEvent.keyDown(screen.getByTestId("plain"), { key: "2", repeat: true });
+    expect(onKey).toHaveBeenCalledTimes(1);
   });
 
   it("reads a contenteditable as a field", () => {
@@ -114,6 +124,11 @@ describe("the triage suggestion card", () => {
     cleanup();
     render(<TriageSuggestionCard view={view({ status: "pending", suggestion: null })} />);
     expect(screen.getByTestId("triage-suggestion").dataset.status).toBe("pending");
+    cleanup();
+    render(<TriageSuggestionCard view={view({ status: "pending", suggestion: null, note: "Paid AI is paused; the suggestion waits for it." })} />);
+    const waiting = screen.getByTestId("triage-suggestion");
+    expect(waiting.dataset.status, "a paused suggestion is still watched").toBe("pending");
+    expect(waiting.textContent).toContain("Suggestion unavailable: Paid AI is paused");
   });
 
   it("marks a shown suggestion out of date while the wording is being edited", () => {

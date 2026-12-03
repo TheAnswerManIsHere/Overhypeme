@@ -78,7 +78,9 @@ export function useShortcutKeys(handler: (key: string, e: KeyboardEvent) => bool
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || isTypingTarget(e)) return;
+      // A held key repeats; only a deliberate press counts, so a held reject
+      // key can never confirm itself (nor a held save save twice).
+      if (e.defaultPrevented || e.repeat || isTypingTarget(e)) return;
       if (ref.current(e.key, e)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
