@@ -187,8 +187,8 @@ dashboard's "Needs you" rows link to them.
   transaction, so a partial batch is a normal outcome and nothing rolls back
   across facts.
 
-Both views report each item (approved or published, refused with its reason,
-failed) and one aggregate line; a refused item stays selectable.
+Both views report each submitted item (approved or published, refused with its reason,
+failed) and one aggregate line, from a snapshot of what was submitted, so an item that left the list keeps its result. Only the refreshed list is selectable: a refused item that is still eligible can be selected again.
 
 ## Admin UX expectations
 
