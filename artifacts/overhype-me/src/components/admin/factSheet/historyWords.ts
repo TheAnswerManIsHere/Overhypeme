@@ -128,6 +128,13 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   report_child_safety: { title: "A report handed to child safety" },
   report_not_child_safety: { title: "A report about a minor found not a child-safety matter" },
   restriction_lifted: { title: "A restriction lifted" },
+  copyright_notice_entered: { title: "A copyright notice entered by hand" },
+  copyright_counter_entered: { title: "A copyright counter-notice entered by hand" },
+  copyright_counter_accepted: { title: "A copyright counter-notice accepted: restoration scheduled" },
+  copyright_counter_rejected: { title: "A copyright counter-notice rejected" },
+  copyright_counter_posted: { title: "A copyright counter-notice sent by post" },
+  copyright_court_action: { title: "Court action reported: restoration cancelled" },
+  copyright_restored: { title: "Restored after a counter-notice: strike voided" },
 };
 
 /** What the record acted on, in words: "Gag 2 · pet picture" (Issue #1284). */

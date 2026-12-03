@@ -1429,6 +1429,20 @@
       "when": 1793300100000,
       "tag": "0203_handles",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1793300200000,
+      "tag": "0205_copyright_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1793300300000,
+      "tag": "0206_drop_comments_flagged",
+      "breakpoints": true
     }
   ]
 }

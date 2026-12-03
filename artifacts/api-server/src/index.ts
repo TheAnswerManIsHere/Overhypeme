@@ -279,6 +279,25 @@ function scheduleReportsUpkeep() {
   });
 }
 
+// Every fifteen minutes: copyright restorations that have come due (launch
+// Phase 9, increment 3; jobs/copyrightRestoration.ts). Safe on several
+// instances at once.
+function scheduleCopyrightRestoration() {
+  scheduleRecurringTask({
+    cadenceMs: 15 * 60_000,
+    steps: [
+      {
+        id: "copyright_restoration",
+        run: async () => {
+          const { runCopyrightRestorations } = await import("./jobs/copyrightRestoration");
+          await runCopyrightRestorations();
+        },
+        failureMessage: "copyright restoration failed",
+      },
+    ],
+  });
+}
+
 // Hourly: remove the photos, generated images and memes their owners deleted
 // more than the restore window ago (jobs/contentPurger.ts). Safe on several
 // instances at once: each row is claimed under its owner's lock and re-read.
@@ -744,6 +763,7 @@ scheduleMemberPictureSettlement();
 scheduleRateLimitCounterPurger();
 scheduleContentPurger();
 scheduleReportsUpkeep();
+scheduleCopyrightRestoration();
 scheduleRenderBillingFill();
 scheduleGagDescriptionSweep();
 scheduleAccountDeletionWorker();

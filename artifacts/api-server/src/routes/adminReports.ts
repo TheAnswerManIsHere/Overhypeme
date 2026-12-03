@@ -15,6 +15,7 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
 import { referenceFor } from "../lib/reports/mail";
 import { originalPaths } from "../lib/reports/targets";
+import { counterNoticesWaiting, strikeStanding, type StrikeStanding } from "../lib/reports/copyright";
 import {
   ReportActionError,
   assessMinorReport,
@@ -55,7 +56,7 @@ const Note = z.object({ note: z.string().trim().max(2000).optional() });
  * preview of an item child safety holds, whatever the report's category
  * (Codex, PR #1517 round 2): its one view is the audited "view to assess".
  */
-function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number }, childSafetyHolds: boolean) {
+function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number; ownerStrikes: StrikeStanding | null }, childSafetyHolds: boolean) {
   const minor = r.category === "minor";
   const snap = r.targetSnapshot;
   return {
@@ -90,8 +91,10 @@ router.get("/admin/reports/count", requireAdmin, async (_req, res) => {
     n: sql<number>`count(*)::int`,
     urgent: sql<number>`count(*) FILTER (WHERE ${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))::int`,
   }).from(contentReportsTable).where(ne(contentReportsTable.status, "closed"));
+  // Counter-notices waiting on David arrive after their notice's report closed (launch Phase 9, increment 3).
+  const counterNotices = await counterNoticesWaiting();
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ count: n, urgent });
+  res.json({ count: n + counterNotices, urgent, counterNotices });
 });
 
 /** How a report's material stands, from its claim. */
@@ -121,7 +124,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
   const targets = sql.join(rows.map((r) => sql`(${r.targetKind}, ${r.targetKey})`), sql`, `);
   const hashes = [...new Set(rows.map((r) => r.reporterAddressHash).filter((h): h is string => !!h))];
   const owners = [...new Set(rows.map((r) => str(r.targetSnapshot.ownerId)).filter((o): o is string => !!o))];
-  const [restrictions, claims, addressCounts, itemCounts, ownerCounts, held] = await Promise.all([
+  const [restrictions, claims, addressCounts, itemCounts, ownerCounts, held, standing] = await Promise.all([
     db.select({ id: contentRestrictionsTable.id, cause: contentRestrictionsTable.cause, reportId: contentRestrictionsTable.reportId, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey })
       .from(contentRestrictionsTable).where(and(isNull(contentRestrictionsTable.liftedAt), sql`(${contentRestrictionsTable.targetKind}, ${contentRestrictionsTable.targetKey}) IN (${targets})`)),
     db.select().from(preservationClaimsTable).where(inArray(preservationClaimsTable.reportId, ids)),
@@ -137,6 +140,8 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
     db.execute<{ k: string }>(sql`
       SELECT t.kind || ':' || t.key AS k FROM (VALUES ${targets}) AS t(kind, key)
       WHERE ${childSafetyHoldsTargetSql(sql`t.kind`, sql`t.key`)}`).then((r) => r.rows),
+    // The owner's copyright strikes: three in any twelve months shows "third strike" (launch Phase 9, increment 3).
+    strikeStanding(owners),
   ]);
   const heldItems = new Set(held.map((h) => h.k));
   const byAddress = new Map(addressCounts.map((a) => [a.h, a.n]));
@@ -158,6 +163,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
         addressDismissed: r.reporterAddressHash ? (byAddress.get(r.reporterAddressHash) ?? 0) : 0,
         itemReports: byItem.get(item) ?? 0,
         ownerReports: ownerId ? (byOwner.get(ownerId) ?? 0) : 0,
+        ownerStrikes: ownerId ? (standing.get(ownerId) ?? null) : null,
       }, heldItems.has(item));
     }),
   });

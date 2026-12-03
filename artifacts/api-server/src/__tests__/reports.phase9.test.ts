@@ -143,7 +143,7 @@ describe("intake", () => {
     const owner = await user();
     const m = await meme(owner, { isPublic: false });
     const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(reportsRouter));
-    const body = { category: "copyright", name: "A Rights Holder", email: "rights@test.local", work: "My photograph", signature: "A Rights Holder", goodFaith: true, accurate: true, captchaToken: "t" };
+    const body = { category: "copyright", name: "A Rights Holder", email: "rights@test.local", address: "1 Main St, Springfield", phone: "555-0100", work: "My photograph", signature: "A Rights Holder", goodFaith: true, accurate: true, captchaToken: "t" };
     const exists = await request(app).post("/api/reports/legal").send({ kind: "meme", key: m.slug, ...body });
     const missing = await request(app).post("/api/reports/legal").send({ kind: "meme", key: "nosuchslug01", ...body });
     assert.equal(exists.status, 201);

@@ -344,6 +344,9 @@ describe("startup and the migration", () => {
     // that is rolled back: what it did is asserted, and nothing outlives it.
     class Rollback extends Error {}
     await assert.rejects(db.transaction(async (tx) => {
+      // 0197 ran when comments still had `flagged`, which 0206 (launch Phase 9,
+      // increment 3) dropped: put it back, as it was, inside this transaction.
+      await tx.execute(sql`ALTER TABLE comments ADD COLUMN IF NOT EXISTS flagged boolean NOT NULL DEFAULT false`);
       for (let run = 0; run < 2; run++) {
         await tx.execute(sql.raw(migration));
         const rows = await tx.select().from(commentsTable).where(eq(commentsTable.factId, fact));

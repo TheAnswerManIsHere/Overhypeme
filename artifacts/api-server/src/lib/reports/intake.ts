@@ -16,6 +16,7 @@ import {
   contentReportsTable,
   contentRestrictionsTable,
   LEGAL_REPORT_CATEGORIES,
+  type CopyrightChannel,
   type ReportCategory,
   type ReportTargetKind,
 } from "@workspace/db/schema";
@@ -27,6 +28,7 @@ import { lockReportTarget, placeRestriction } from "./restrictions";
 import { findKnownCopies, resolveTarget } from "./targets";
 import { makeHandlingCopy } from "./handlingCopies";
 import { notifyOwner } from "./mail";
+import { registerNotice } from "./copyright";
 
 /** Intimate images carry 48 clock hours from receipt, weekends included (Q3: 1, Q6: 1). */
 const INTIMATE_DEADLINE_MS = 48 * 3_600_000;
@@ -56,6 +58,12 @@ export interface ReportSubmission {
   reporterEmail: string | null;
   addressHash: string | null;
   networkHash: string | null;
+  /**
+   * A copyright notice's true receipt and channel (launch Phase 9, increment
+   * 3): an email or letter David enters later carries the date it arrived.
+   * Absent: received now, by the form.
+   */
+  notice?: { receivedAt: Date; channel: CopyrightChannel; enteredBy: string | null };
 }
 
 export type IntakeResult =
@@ -118,6 +126,9 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       knownCopies: target.exists && intimate ? await findKnownCopies(target, tx) : [],
     }).onConflictDoNothing().returning({ id: contentReportsTable.id });
     if (!report) return { duplicate: true as const };
+    if (input.category === "copyright") {
+      await registerNotice(tx, report.id, input.notice ?? { receivedAt: now, channel: "form", enteredBy: null });
+    }
 
     // The preservation claim, for a legal report about existing material,
     // whether or not the report hides it (plan, *Preservation starts at intake*).
