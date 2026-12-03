@@ -503,3 +503,67 @@ describe("round 1 corrections (Codex, PR #1556)", () => {
     assert.equal(new Set(seen).size, seen.length, "no notice twice");
   });
 });
+
+describe("round 2 corrections (Codex, PR #1556)", () => {
+  /** Accept a notice about a comment and give it a known counter-notice token. */
+  async function acceptedComment(): Promise<{ commentId: number; noticeId: number; token: string }> {
+    const owner = await user();
+    const c = await postComment({ factId, authorId: owner, text: `held words ${RUN} ${randomUUID()}`, isAdmin: true });
+    const r = await submitReport(notice({ kind: "comment", key: String(c.id) }), asReq(null));
+    const reportId = parseInt((r as { reference: string }).reference.slice(2), 36);
+    await upholdReport(reportId, admin, null);
+    const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.reportId, reportId));
+    const token = `tok-${randomUUID()}`;
+    await db.update(copyrightNoticesTable).set({ counterTokenHash: hashCounterToken(token) }).where(eq(copyrightNoticesTable.id, n!.id));
+    return { commentId: c.id, noticeId: n!.id, token };
+  }
+
+  it("the counter-notice link shows nothing of an item a minor report holds or child safety governs, and still takes a counter-notice", async () => {
+    await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%copyright.%'`);
+    const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(copyrightRouter));
+    const a = await acceptedComment();
+    const key = String(a.commentId);
+    const look = async () => {
+      const res = await request(app).post("/api/copyright/counter-notice/lookup").send({ token: a.token });
+      assert.equal(res.status, 200);
+      return res.body as { reference: string; kind: string; removedOn: string | null; what: string | null; work: string | null; open: boolean };
+    };
+
+    const plain = await look();
+    assert.match(plain.what ?? "", /held words/, "an ordinary notice shows its item");
+
+    // A report that the comment involves a minor holds it.
+    await submitReport(notice({ kind: "comment", key, category: "minor", form: {} }), asReq(null));
+    const [{ held }] = (await db.execute<{ held: boolean }>(sql`SELECT EXISTS (SELECT 1 FROM preservation_claims WHERE target_kind = 'comment' AND target_key = ${key} AND kind = 'hold' AND released_at IS NULL) AS held`)).rows as [{ held: boolean }];
+    assert.equal(held, true, "the minor report holds the item");
+    const whileHeld = await look();
+    assert.equal(whileHeld.what, null, "no preview while a minor report holds it");
+    assert.deepEqual({ ...whileHeld, what: plain.what }, plain, "everything else is unchanged");
+
+    // Child safety governs it once the hold is released into a restriction.
+    await db.execute(sql`UPDATE preservation_claims SET released_at = now() WHERE target_kind = 'comment' AND target_key = ${key} AND kind = 'hold'`);
+    await placeRestriction(db, { kind: "comment", key: a.commentId, cause: "child_safety", placedBy: admin });
+    assert.equal((await look()).what, null, "no preview while child safety governs it");
+
+    const body = { token: a.token, name: "Poster Person", email: "poster@test.local", address: "2 Side St", phone: "555-0199", signature: "Poster Person", material: "my comment", mistake: true, jurisdiction: true, service: true };
+    assert.equal((await request(app).post("/api/copyright/counter-notice").send(body)).status, 201, "a counter-notice is still accepted");
+
+    await db.update(contentRestrictionsTable).set({ liftedAt: new Date() }).where(and(
+      eq(contentRestrictionsTable.targetKind, "comment"), eq(contentRestrictionsTable.targetKey, key), eq(contentRestrictionsTable.cause, "child_safety"),
+    ));
+    assert.match((await look()).what ?? "", /held words/, "the preview returns once nothing holds it");
+  });
+
+  it("a held picture's link is withheld too", async () => {
+    await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%copyright.%'`);
+    const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(copyrightRouter));
+    const owner = await user();
+    const m = await meme(owner);
+    const a = await accepted(m.slug);
+    const before = await request(app).post("/api/copyright/counter-notice/lookup").send({ token: a.token });
+    assert.match(before.body.what, new RegExp(m.slug));
+    await placeRestriction(db, { kind: "meme", key: m.id, cause: "child_safety", placedBy: admin });
+    const after = await request(app).post("/api/copyright/counter-notice/lookup").send({ token: a.token });
+    assert.equal(after.body.what, null);
+  });
+});

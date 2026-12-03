@@ -298,6 +298,15 @@ export function emailIdempotencyKey(jobId: number, nonce: string): string {
   return `overhype-email-${jobId}-${nonce}`;
 }
 
+/**
+ * The HTML body of a mail whose sender wrote none: its text, escaped, with its
+ * line breaks kept. Text can quote what someone else typed (a copyright notice
+ * or counter-notice), which must reach the recipient as words, never markup.
+ */
+export function textAsHtml(text: string): string {
+  return `<div style="white-space:pre-wrap">${escapeHtml(text)}</div>`;
+}
+
 /** Resolve the outgoing message from a job's payload and the current sender settings. */
 async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject" | "text" | "html" | "replyTo" | "headers">): Promise<OutgoingEmail> {
   const [from, replyTo] = await Promise.all([getFromAddress(), resolveReplyTo(ep.replyTo)]);
@@ -307,7 +316,7 @@ async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject"
     ...(replyTo ? { replyTo } : {}),
     subject: ep.subject,
     text: ep.text,
-    html: ep.html ?? ep.text,
+    html: ep.html ?? textAsHtml(ep.text),
     ...(ep.headers && Object.keys(ep.headers).length > 0 ? { headers: ep.headers } : {}),
   };
 }

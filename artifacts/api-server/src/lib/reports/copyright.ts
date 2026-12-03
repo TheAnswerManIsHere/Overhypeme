@@ -48,6 +48,7 @@ import {
   type RestoredState,
 } from "./copyrightMail";
 import { ownerEmailOf, referenceFor } from "./mail";
+import { childSafetyHoldsTargetSql } from "./preservation";
 import { isRestricted, liftRestrictions } from "./restrictions";
 import { positiveInt } from "./targets";
 
@@ -192,13 +193,18 @@ export async function counterNoticeContext(token: string): Promise<{ noticeId: n
   const found = await noticeWithReport(eq(copyrightNoticesTable.counterTokenHash, hashCounterToken(token)));
   if (!found) return null;
   const { notice, report } = found;
+  // The link shows nothing of an item a minor report holds or child safety
+  // governs, as the Reports page and the Copyright list don't.
+  const held = await db.execute<{ held: boolean }>(
+    sql`SELECT ${childSafetyHoldsTargetSql(sql`${report.targetKind}`, sql`${report.targetKey}`)} AS held`,
+  );
   return {
     noticeId: notice.id,
     context: {
       reference: referenceFor(report.id),
       kind: report.targetKind,
       removedOn: report.closedAt?.toISOString() ?? null,
-      what: describe(report),
+      what: held.rows[0]?.held ? null : describe(report),
       work: typeof report.form.work === "string" ? report.form.work : null,
       open: await counterOpen(notice, report),
     },
