@@ -40,6 +40,7 @@ import { isUnfiledSql } from "./moderation/ncmecJobs";
 import { isLiveMode, getVerifiedStripeClient } from "./stripeClient";
 import { qualifySource } from "./membershipState";
 import type { EntitlementSourceType } from "@workspace/db/schema";
+import { rendersToReviewOf } from "./gags/batchReview";
 import { buildFactGagsView } from "./gags/gagView";
 import { GAG_EXAMPLE_KINDS, type FactGagsView } from "@workspace/api-zod";
 import { fillState } from "./gags/prefill";
@@ -289,17 +290,8 @@ async function pendingAt(stages: PipelineStage[]): Promise<{ rows: ReviewRow[]; 
  * already the pick for that kind. Returns their attempt ids.
  */
 export function rendersAwaitingApproval(view: Pick<FactGagsView, "gags">): number[] {
-  const out: number[] = [];
-  for (const gag of view.gags) {
-    if (gag.draftRemoved) continue;
-    for (const kind of GAG_EXAMPLE_KINDS) {
-      const roles = gag.roles[kind];
-      const w = roles.working;
-      const pick = roles.approvedNext ?? roles.live;
-      if (w && w.status === "done" && !w.stale && w.latestAttemptId != null && w.latestAttemptId !== pick?.attemptId) out.push(w.latestAttemptId);
-    }
-  }
-  return out;
+  // The queue's "Renders to review" view reads the same rule (lib/gags/batchReview.ts).
+  return rendersToReviewOf(view).map((r) => r.attemptId);
 }
 
 /**

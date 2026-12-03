@@ -180,17 +180,30 @@ describe("the dashboard's reads that must be whole", () => {
 
 describe("rendersAwaitingApproval", () => {
   const card = (over: Record<string, unknown>) => ({ key: "male", label: "", purpose: "", referenceIdentityType: null, required: true, status: "done", stale: false, latestAttemptId: 1, imageUrl: null, message: null, ...over });
-  const roles = (working: unknown, pickId: number | null = null) => ({ live: pickId == null ? null : { attemptId: pickId, imageUrl: null, outOfDate: null }, approvedNext: null, working });
-  const gag = (male: unknown, extra: Record<string, unknown> = {}) => ({ draftRemoved: false, roles: { male, female: roles(null), pet: roles(null) }, ...extra });
+  const roles = (working: unknown) => ({ live: null, approvedNext: null, working });
+  const none = { male: null, female: null, pet: null };
+  /** A gag whose male picture's newest render is `male`, picked as `pick` in the draft (or published, with `published`). */
+  const gag = (male: unknown, opts: { pick?: number; published?: boolean; extra?: Record<string, unknown> } = {}) => {
+    const picks = { ...none, male: opts.pick == null ? null : { attemptId: opts.pick, imageUrl: null, outOfDate: null } };
+    return {
+      draftRemoved: false,
+      pendingContent: opts.published ? null : { coreSceneOverride: "x" },
+      pendingExamples: opts.published ? none : picks,
+      approvedExamples: opts.published ? picks : none,
+      roles: { male: roles(male), female: roles(null), pet: roles(null) },
+      ...opts.extra,
+    };
+  };
 
   it("counts a finished, current, unpicked newest render, and nothing else", () => {
     const view = (g: unknown) => ({ gags: [g] }) as never;
-    assert.deepEqual(rendersAwaitingApproval(view(gag(roles(card({ latestAttemptId: 7 }))))), [7]);
-    assert.deepEqual(rendersAwaitingApproval(view(gag(roles(card({ status: "failed" }))))), [], "a failed render is not approvable");
-    assert.deepEqual(rendersAwaitingApproval(view(gag(roles(card({ status: "rendering" }))))), [], "a render still drawing is not approvable");
-    assert.deepEqual(rendersAwaitingApproval(view(gag(roles(card({ stale: true }))))), [], "a render of an earlier version is not approvable");
-    assert.deepEqual(rendersAwaitingApproval(view(gag(roles(card({ latestAttemptId: 7 }), 7)))), [], "the pick itself is not waiting");
-    assert.deepEqual(rendersAwaitingApproval(view(gag(roles(card({ latestAttemptId: 8 }), 7)))), [8], "a newer render than the pick is waiting");
-    assert.deepEqual(rendersAwaitingApproval(view(gag(roles(card({})), { draftRemoved: true }))), [], "a gag the draft removes is not waiting");
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({ latestAttemptId: 7 })))), [7]);
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({ status: "failed" })))), [], "a failed render is not approvable");
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({ status: "rendering" })))), [], "a render still drawing is not approvable");
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({ stale: true })))), [], "a render of an earlier version is not approvable");
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({ latestAttemptId: 7 }), { pick: 7 }))), [], "the draft's pick itself is not waiting");
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({ latestAttemptId: 7 }), { pick: 7, published: true }))), [], "the published pick of an unchanged gag is not waiting");
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({ latestAttemptId: 8 }), { pick: 7 }))), [8], "a newer render than the pick is waiting");
+    assert.deepEqual(rendersAwaitingApproval(view(gag(card({}), { extra: { draftRemoved: true } }))), [], "a gag the draft removes is not waiting");
   });
 });

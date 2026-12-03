@@ -139,6 +139,48 @@ describe("Onboard screen", () => {
     expect((screen.getByRole("checkbox", { name: /Send me emails/ }) as HTMLInputElement).checked).toBe(true);
   });
 
+  // PR #1543 round 1: a typed handle is saved with the draft and comes back as
+  // the member's own after a reload; an untouched suggestion is never saved.
+  it("a typed handle is saved with the draft and comes back as theirs; a suggestion never is", async () => {
+    const drafts: unknown[] = [];
+    const posts: unknown[] = [];
+    let draftHandle: string | undefined = "my.handle";
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("api/auth/onboarding")) {
+        return new Response(JSON.stringify({
+          completed: false, emailVerified: true, marketingDefault: true, marketingWordingVersion: "v",
+          accountPronouns: null, displayName: "Raena", providerFirstName: null,
+          draft: { pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15", ...(draftHandle ? { handle: draftHandle } : {}) },
+        }), { status: 200 });
+      }
+      if (url.includes("/api/handles/check")) return new Response(JSON.stringify({ available: true, handle: "x" }), { status: 200 });
+      if (url.includes("/api/handles/suggest")) return new Response(JSON.stringify({ handle: "raena" }), { status: 200 });
+      if (url.endsWith("onboarding/draft")) { drafts.push(JSON.parse(String(init!.body))); return new Response("{}", { status: 200 }); }
+      if (url.endsWith("api/users/me/onboarding")) { posts.push(JSON.parse(String(init!.body))); return new Response(JSON.stringify({ completed: true }), { status: 200 }); }
+      return new Response("{}", { status: 200 });
+    }));
+    const first = render(<Onboard />);
+    const input = await screen.findByTestId("onboard-handle-field-input");
+    expect((input as HTMLInputElement).value).toBe("my.handle");
+    await waitFor(() => expect(screen.getByTestId("onboard-handle-field-status").dataset.state).toBe("available"));
+    fireEvent.click(screen.getByTestId("turnstile-pass"));
+    fireEvent.click(screen.getByTestId("onboard-legal-agree"));
+    fireEvent.click(screen.getByRole("button", { name: "Finish set-up" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect((posts[0] as { handle?: string }).handle).toBe("my.handle");
+    first.unmount();
+
+    // With no handle in the draft, the suggestion fills the field, and no draft save carries it.
+    draftHandle = undefined;
+    render(<Onboard />);
+    await waitFor(() => expect((screen.getByTestId("onboard-handle-field-input") as HTMLInputElement).value).toBe("raena"));
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "16" } });
+    await waitFor(() => expect(drafts.length).toBeGreaterThan(0), { timeout: 3000 });
+    expect(drafts.every((d) => !("handle" in (d as object)))).toBe(true);
+    fireEvent.change(screen.getByTestId("onboard-handle-field-input"), { target: { value: "typed.one" } });
+    await waitFor(() => expect(drafts.some((d) => (d as { handle?: string }).handle === "typed.one")).toBe(true), { timeout: 3000 });
+  });
+
   // Names-and-fonts plan: a Google or Apple name the rule can't hold is not
   // stored, so the name field asks for it in English letters.
   it("asks for the name in English letters", async () => {

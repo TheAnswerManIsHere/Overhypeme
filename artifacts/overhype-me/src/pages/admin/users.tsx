@@ -23,6 +23,8 @@ interface User {
   isActive: boolean;
   suspendedAt: string | null;
   suspendedReason: string | null;
+  /** The public handle, `/@handle` (launch Phase 6, increment 5); null before set-up. */
+  handle: string | null;
   membershipTier: "unregistered" | "registered" | "legendary";
   pronouns: string | null;
   stripeCustomerId: string | null;
@@ -515,6 +517,31 @@ export default function AdminUsers() {
     setDeleteSummary(null);
     setDeleteError(null);
     setDeleteErrorStage(null);
+  }
+
+  /**
+   * The handle's remedy (launch Phase 6, increment 5): a system-assigned
+   * handle replaces one that should not stand. The old one is held 30 days
+   * and redirects nowhere; the server records who did it.
+   */
+  const [reassigning, setReassigning] = useState(false);
+  async function reassignHandle() {
+    if (!selectedUser?.handle) return;
+    if (!window.confirm(`Replace @${selectedUser.handle} with a system-assigned handle? The old one stops working and nobody can take it for 30 days.`)) return;
+    setReassigning(true);
+    try {
+      const res = await fetch(`/api/admin/users/${selectedUser.id}/handle/reassign`, { method: "POST", credentials: "include" });
+      const data = (await res.json().catch(() => ({}))) as { to?: string; error?: string };
+      if (!res.ok || !data.to) throw new Error(data.error ?? "Reassigning the handle failed");
+      const updated: User = { ...selectedUser, handle: data.to };
+      setSelectedUser(updated);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setSaveResult({ type: "success", message: `Handle replaced: now @${data.to}.` });
+    } catch (err) {
+      setSaveResult({ type: "error", message: (err as Error).message });
+    } finally {
+      setReassigning(false);
+    }
   }
 
   /** Suspension (launch Phase 5, plan *Suspension*): the reason is admins' only; the person sees only that the account is suspended. */
@@ -1361,6 +1388,19 @@ export default function AdminUsers() {
               <Button variant="outline" onClick={clearSelection} className="flex-1">
                 Cancel
               </Button>
+            </div>
+
+            <div className="border-t border-border pt-3 flex items-center justify-between gap-2 text-xs" data-testid="admin-user-handle">
+              {selectedUser.handle ? (
+                <>
+                  <span>Handle: <a href={`/@${selectedUser.handle}`} target="_blank" rel="noreferrer" className="font-mono underline">@{selectedUser.handle}</a></span>
+                  <Button variant="outline" size="sm" onClick={() => void reassignHandle()} isLoading={reassigning} data-testid="admin-user-handle-reassign">
+                    Reassign handle
+                  </Button>
+                </>
+              ) : (
+                <span className="text-muted-foreground">No handle yet (set-up not finished).</span>
+              )}
             </div>
 
             <div className="border-t border-border pt-3 flex flex-col gap-2">

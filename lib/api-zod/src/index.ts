@@ -31,3 +31,4 @@ export * from "./adminActions";
 export * from "./factReading";
 export * from "./factAttention";
 export * from "./creditLedger";
+export * from "./handleRule";

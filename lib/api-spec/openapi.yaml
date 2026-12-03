@@ -1139,6 +1139,10 @@ components:
         submittedByImage:
           type: string
           nullable: true
+        submittedByHandle:
+          type: string
+          nullable: true
+          description: The handle of the creator page this name links to (/@handle); null when the account has no shown page.
         createdAt:
           type: string
           format: date-time
@@ -1229,6 +1233,10 @@ components:
         authorName:
           type: string
           nullable: true
+        authorHandle:
+          type: string
+          nullable: true
+          description: The handle of the creator page this name links to (/@handle); null when the account has no shown page.
         authorImage:
           type: string
           nullable: true
@@ -1694,6 +1702,10 @@ components:
         createdByName:
           type: string
           nullable: true
+        createdByHandle:
+          type: string
+          nullable: true
+          description: The handle of the creator page this name links to (/@handle); null when the account has no shown page.
         reactionCounts:
           $ref: "#/components/schemas/ReactionCounts"
         reactionTotal:

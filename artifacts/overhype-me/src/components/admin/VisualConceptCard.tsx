@@ -128,7 +128,7 @@ export function VisualConceptCard({
           </p>
         ) : (
           <p className="text-[11px] text-muted-foreground">
-            Saved with this gag. Saving draws nothing: draw its renders on Test Renders.
+            Saved with this gag. Saving draws nothing: "Save and draw" asks for a render.
           </p>
         )}
         <p className="text-[10px] text-muted-foreground shrink-0">

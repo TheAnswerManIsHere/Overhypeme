@@ -23,5 +23,10 @@ export interface FactSummary {
   submittedBy?: string | null;
   /** @nullable */
   submittedByImage?: string | null;
+  /**
+   * The handle of the creator page this name links to (/@handle); null when the account has no shown page.
+   * @nullable
+   */
+  submittedByHandle?: string | null;
   createdAt: Date;
 }

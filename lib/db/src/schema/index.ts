@@ -39,5 +39,6 @@ export * from "./factReadings";
 export * from "./legalAcceptances";
 export * from "./storedFileDeletions";
 export * from "./emailChoices";
+export * from "./handleHistory";
 export * from "./reports";
 export * from "./stripeCheck";

@@ -66,11 +66,11 @@ export function deriveModerationQueueState(review: {
     }
     case "test_renders": {
       const rs = review.renderReviewState;
-      if (rs === "ready") return { label: "Renders ready — needs review", spinner: false, actionStep: "render", tone: "ready" };
-      if (rs === "needs_attention") return { label: "Renders need attention", spinner: false, actionStep: "render", tone: "attention" };
+      if (rs === "ready") return { label: "Renders ready — needs review", spinner: false, actionStep: "concept", tone: "ready" };
+      if (rs === "needs_attention") return { label: "Renders need attention", spinner: false, actionStep: "concept", tone: "attention" };
       // "running" OR "not_started" (a just-forced batch whose attempts haven't
       // materialized yet) — both keep the row spinning + polling.
-      return { label: "Rendering test images…", spinner: true, actionStep: "render", tone: "working" };
+      return { label: "Rendering test images…", spinner: true, actionStep: "concept", tone: "working" };
     }
     default:
       // Terminal stages are unreachable while status === "pending"; fall back to
@@ -94,7 +94,7 @@ export function stageToWizardStep(stage: ReviewWorkflowStage): WizardStep | null
     case "gags":
       return "concept";
     case "test_renders":
-      return "render";
+      return "concept";
     default:
       return null;
   }
