@@ -280,6 +280,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["content_reports", "content_restrictions", "preservation_claims", "handling_copies"],
   },
   {
+    information: "Copyright notices, counter-notices and strikes",
+    howLong: "A notice, a counter-notice and a strike are kept as the record of what we removed and restored, and of an account's repeat-infringer standing. The name, email, postal address, telephone and signature in a notice or a counter-notice are deleted 3 years after the matter closes",
+    covers: ["copyright_notices", "copyright_counter_notices", "copyright_strikes"],
+  },
+  {
     information: "Child-safety evidence and reports",
     howLong: "As long as the law requires, and longer if we must preserve it",
     covers: ["quarantined_memes", "ncmec_reports", "ncmec_safety_audit_log"],

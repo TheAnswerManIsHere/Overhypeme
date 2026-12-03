@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 2026-12-03
+version: 2026-12-03.2
 editorial: true
 summary: The agreement between you and the company that runs Overhype.me.
 ---
@@ -31,7 +31,7 @@ Overhype.me is a collection of deliberately exaggerated, humorous "facts" that a
 - **Photos of you, and of someone else with their permission.** When you upload a photo you confirm that you have the right to use it, and that whoever it shows is you, your pet, or someone 18 or older who has agreed to it. When you make an Overhype of someone else, from a new photo or one in your photos, you confirm, each time, that they have given you permission and that they are 18 or older; for a pet, that its owner has given you permission. Never upload a photo of a child, or of anyone who has not agreed. A new photo of someone else uploaded for an Overhype is used only for that Overhype, is never kept with your photos, and is deleted soon after; a photo you choose from your photos stays there until you delete it. Our [Privacy Policy](/privacy) describes both. **Making an Overhype of someone else is offered only in the United States**, and we may pause it at any time.
 - **What happens to a photo.** To make a picture, your photo is sent to the image-generation services we use, as described in our [Privacy Policy](/privacy). Pictures are made by artificial intelligence.
 - **Do not use the Service to depict anyone in a sexual, degrading, harassing or deceptive way**, or to make a picture intended to be mistaken for a real photograph of a real event.
-- **If a picture shows you without your permission**, write to legal@overhype.me with a link to it, and we will review it and remove it where appropriate. If it is an intimate or sexual image of you shared without your consent, say so in your message; we treat those requests first and remove valid ones within any time the law requires.
+- **If a picture shows you without your permission**, report it on our [Report page](/report), signed in or not, or write to legal@overhype.me with a link to it, and we will review it and remove it where appropriate. If it is an intimate or sexual image of you shared without your consent, tick that box on the report (or say so in your message): we hide the picture at once while we review it, and we decide on a valid request, and remove the picture and the copies of it we know of here, within 48 hours of receiving it.
 
 ## 5. Acceptable use
 
@@ -58,7 +58,7 @@ The full list of what we allow is in our [Community Guidelines](/guidelines).
 
 ## 7. Copyright complaints
 
-We respond to notices of claimed copyright infringement as set out in our [Copyright Policy](/copyright), and we end the accounts of people who repeatedly infringe.
+We respond to notices of claimed copyright infringement, and to counter-notices, as set out in our [Copyright Policy](/copyright), and we end the accounts of people who repeatedly infringe.
 
 ## 8. Suspension and ending your account
 
