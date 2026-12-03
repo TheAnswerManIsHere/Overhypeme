@@ -133,7 +133,7 @@ test.describe("Identity flow, Phase 1", () => {
 
     // A new tab is a fresh visit; on a fact page that asks (Phase 4, David
     // 2026-11-04), and the original tab is unchanged.
-    const link = page.getByRole("link", { name: /view full fact/i }).filter({ visible: true }).first();
+    const link = page.getByRole("link", { name: /see the fact/i }).filter({ visible: true }).first();
     const [popup] = await Promise.all([page.context().waitForEvent("page"), link.click({ modifiers: ["Control"] })]);
     await popup.setViewportSize(DESKTOP);
     await stubPublicFacts(popup, { facts: [factDetail({ id: 551, text: "{NAME} makes onions cry." })] });

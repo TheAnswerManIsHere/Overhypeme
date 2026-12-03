@@ -8,30 +8,29 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { Layout } from "@/components/layout/Layout";
-import { AlertCircle, Ban, ArrowLeft, Lock, Share2 } from "lucide-react";
+import { AlertCircle, Ban, ArrowLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Link } from "wouter";
 import {
   AdminMediaInfoForUrl,
   getFileNameFromUrl,
   getMimeTypeFromUrl,
-  useImageDimensions,
 } from "@/components/ui/AdminMediaInfo";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
-import { resolveViewerCell } from "@/pages/memePage/useViewerCell";
-import {
-  CTABarAnonOther,
-  CTABarLegendaryOther,
-  CTABarOwn,
-  CTABarRegisteredOther,
-} from "@/pages/memePage/cta/CTABar";
 import { makeYourOwnHref } from "@/lib/loop-journey";
+import { overhypePagePath } from "@/components/ai-picture/pictureApi";
+import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
+import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
+import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
+import { downloadPicture } from "@/lib/download";
+import { formatShortDate } from "@/lib/formatDate";
+import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { useAskBefore } from "@/hooks/use-identity-gate";
 
+/** The meme's stored recipe: its own photo (`upload`, `identity`) or one of its maker's Overhypes (`ai_picture`). */
 interface StoredImageSource {
-  type?: "upload" | "identity";
-  templateId?: string;
+  type?: "upload" | "identity" | "ai_picture";
 }
 
 interface MemeData {
@@ -66,15 +65,9 @@ type MemeResult =
   // it is private, so its link reads as real rather than broken (#591).
   | { meme: null; deleted: false; private: true };
 
-function DimsFromUrl({ url }: { url: string }) {
-  const dims = useImageDimensions(url);
-  if (!dims) return <>…</>;
-  return <>{dims.width}×{dims.height}</>;
-}
-
 export default function MemePage() {
   const [, params] = useRoute("/m/:slug");
-  const { user, role, can } = useAuth();
+  const { user, can } = useAuth();
   const slug = params?.slug ?? "";
 
   const { data: memeResult, isLoading, error } = useQuery<MemeResult>({
@@ -104,6 +97,7 @@ export default function MemePage() {
   // sign-in and sign-up go straight there (P3-1).
   const askBefore = useAskBefore();
   const [shareOpen, setShareOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [ownerBusy, setOwnerBusy] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -180,42 +174,23 @@ export default function MemePage() {
     );
   }
 
-  const cell = resolveViewerCell({
-    role,
-    userId: user?.id ?? null,
-    meme: { createdById: meme.createdById },
-  });
+  // The one decision both item pages render (plan PLAN_ITEM_PAGES.md). Its
+  // maker is the signed-in account that made it, never a role: an admin who
+  // can open someone else's private meme is not its maker.
+  const kind = memeKind(meme.imageSource);
+  const viewer: ItemViewer = user && meme.createdById && user.id === meme.createdById ? "maker" : user ? "signed-in" : "signed-out";
+  const actions = itemActions({ kind, viewer, isPublic: meme.isPublic });
 
-  // The loop's one button, "Make your own" (launch Phase 6, increment 3):
-  // the meme builder on this meme's fact (Q3: 3), through sign-up with that
-  // builder as the return-to when signed out. It waits for the fact to load,
-  // so a fact that is gone never opens an empty builder (#851).
-  const makeHref = fact ? makeYourOwnHref("meme", meme.factId, !!user) : null;
-
-  const handleDownload = () => {
-    const url = meme.imageUrl;
-    const filename = `overhype-${slug}.jpg`;
-    if (!url) return;
-    fetch(url)
-      .then((r) => r.blob())
-      .then((blob) => {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = filename;
-        a.click();
-      })
-      .catch(() => {
-        // Browsers handle the download click gracefully; nothing useful to
-        // surface to the user on a network blip.
-      });
-  };
-
-  const handleCustomShare = () => {
-    setShareOpen(true);
-  };
+  // Both ways to make something from this meme wait for its fact, so a fact
+  // that is gone never opens an empty builder (#851, plan C2). Make your own
+  // goes to the meme builder on this fact, or, on a meme built on an Overhype,
+  // to the fact's Overhype page (Q4: 1), through sign-up when signed out.
+  const makeHref = fact ? makeYourOwnHref(makeYourOwnKind(kind), meme.factId, !!user) : null;
+  const overhypeItHref = fact ? overhypePagePath(meme.factId) : null;
 
   // #875 R3: visibility and delete from the meme's own page. The server's
-  // message (a read-only pause, the Legendary gate) is what the toast shows.
+  // message (a read-only pause, the Legendary gate) is what the toast shows;
+  // a request that never completes says so too, and leaves nothing changed (C3).
   const ownerRequest = async (path: string, init: RequestInit): Promise<boolean> => {
     setOwnerBusy(true);
     try {
@@ -226,6 +201,9 @@ export default function MemePage() {
         return false;
       }
       return true;
+    } catch {
+      toast({ title: "That didn't work. Check your connection and try again.", variant: "destructive" });
+      return false;
     } finally {
       setOwnerBusy(false);
     }
@@ -252,186 +230,66 @@ export default function MemePage() {
     setLocation("/library?tab=deleted");
   };
 
-  // Anyone who can view a meme may share it (launch Phase 6, increment 2): its
-  // owner shares from the owner's bar; everyone else, signed out included
-  // (Q13), from this. A meme someone else can see is public, so its link is
-  // the plain permalink.
-  const shareForOthers = cell === "own" || !meme.isPublic ? null : (
-    <Button variant="secondary" className="w-full gap-2 mt-3" onClick={() => setShareOpen(true)} data-testid="meme-share">
-      <Share2 className="h-4 w-4" /> Share
-    </Button>
-  );
-
-  let ctaBar: React.ReactNode = null;
-  switch (cell) {
-    case "anon-other":
-      ctaBar = (
-        <CTABarAnonOther makeHref={makeHref} />
-      );
-      break;
-    case "own":
-      ctaBar = (
-        <CTABarOwn
-          onDownload={() => askBefore(handleDownload)}
-          onCustomShare={() => askBefore(handleCustomShare)}
-          isPublic={meme.isPublic}
-          canMakePrivate={can("meme_private_visibility")}
-          onSetPublic={(next) => { void handleSetPublic(next); }}
-          onDelete={() => { void handleDelete(); }}
-          busy={ownerBusy}
-        />
-      );
-      break;
-    case "registered-other":
-      ctaBar = (
-        <CTABarRegisteredOther
-          makeHref={makeHref}
-        />
-      );
-      break;
-    case "legendary-other":
-      ctaBar = (
-        <CTABarLegendaryOther
-          makeHref={makeHref}
-        />
-      );
-      break;
-  }
+  const made = formatShortDate(meme.createdAt);
 
   return (
     <Layout>
-      {/* ── Mobile layout ─────────────────────────────────── */}
-      <div className="md:hidden px-4 pt-4 pb-10">
-        <div className="flex items-center gap-3 mb-4">
-          <span
-            data-testid="saved-chip"
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/16 text-green-400 text-[11px] font-bold tracking-[0.12em] font-display uppercase border border-green-500/30"
-          >
-            ✓ Saved
-          </span>
-          <span className="text-[11px] text-muted-foreground" data-testid="dims-meta">
-            {meme.originalWidth && meme.originalHeight
-              ? `${meme.originalWidth}×${meme.originalHeight}`
-              : <DimsFromUrl url={meme.imageUrl} />}{" "}
-            · ready
-          </span>
-        </div>
-
-        <div className="rounded-[20px] overflow-hidden mb-3 shadow-[0_12px_32px_rgba(0,0,0,0.4)]">
-          <img src={meme.imageUrl} alt="Meme" className="w-full object-cover" loading="eager" />
-        </div>
-        <div className="mb-5 flex items-center">
-          <ReactionRow
-            targetType="meme"
-            targetId={meme.id}
-            initialCounts={meme.reactionCounts}
-            initialViewerReaction={meme.viewerReaction}
-          />
-        </div>
-
-        <div className="mb-3">
-          <h2 className="font-display font-bold text-[18px] uppercase tracking-tight leading-tight">
-            What&apos;s <span className="text-primary">next</span>?
-          </h2>
-        </div>
-        {ctaBar}
-        {shareForOthers}
-
-        <p className="text-xs text-muted-foreground text-center mt-4" data-testid="meme-made-on">
-          {meme.createdByName && (
-            <>Generated by <CreatorName name={meme.createdByName} handle={meme.createdByHandle} className="text-primary font-bold" testId="meme-creator" /> · </>
-          )}
-          {new Date(meme.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
-        </p>
-
-        {fact && (
-          <div className="mt-4 text-center">
-            <Link
-              href={`/facts/${factId}`}
-              className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2"
-            >
-              View full fact →
-            </Link>
-          </div>
-        )}
-      </div>
-
-      {/* ── Desktop two-pane ──────────────────────────────── */}
-      {/* The left pane has a fixed height, so a portrait meme can be taller than it (#1328).
-          The picture's frame clips (overflow-hidden), which as a flex item lets it shrink
-          to fit and cut the picture's bottom off: shrink-0 keeps it whole, and safe
-          centering keeps its top reachable when the pane scrolls. */}
-      <div
-        className="hidden md:grid"
-        style={{ gridTemplateColumns: "1fr 1fr", height: "calc(100vh - 64px)" }}
-      >
-        <div className="bg-secondary border-r border-border flex flex-col items-center justify-center-safe p-12 overflow-auto">
-          <div className="flex items-center gap-3 mb-5 self-start">
-            <span
-              data-testid="saved-chip-desktop"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-500/16 text-green-400 text-[11px] font-bold tracking-[0.16em] font-display uppercase border border-green-500/30"
-            >
-              ✓ Saved
-            </span>
-            <span className="text-[12px] text-muted-foreground" data-testid="dims-meta-desktop">
-              {meme.originalWidth && meme.originalHeight
-                ? `${meme.originalWidth}×${meme.originalHeight}`
-                : <DimsFromUrl url={meme.imageUrl} />}{" "}
-              · ready to download
-            </span>
-          </div>
-
-          <div className="w-full max-w-[520px] shrink-0 rounded-[24px] overflow-hidden shadow-[0_30px_80px_rgba(0,0,0,0.5)]">
-            <img src={meme.imageUrl} alt="Meme" className="w-full object-cover" />
-          </div>
-          <div className="w-full max-w-[520px] mt-3 flex items-center">
-            <ReactionRow
-              targetType="meme"
-              targetId={meme.id}
-              initialCounts={meme.reactionCounts}
-              initialViewerReaction={meme.viewerReaction}
-            />
-          </div>
-
+      <ItemPageFrame
+        prefix="meme"
+        picture={{ src: meme.imageUrl, alt: "Meme" }}
+        belowPicture={
           <AdminMediaInfoForUrl
             url={meme.imageUrl}
             fileName={getFileNameFromUrl(meme.imageUrl)}
             fileSizeBytes={meme.uploadFileSizeBytes}
             mimeType={getMimeTypeFromUrl(meme.imageUrl)}
           />
-        </div>
-
-        <div className="p-14 overflow-auto flex flex-col">
-          <Link
-            href={factId ? `/facts/${factId}` : "/"}
-            className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground text-sm mb-8 transition-colors self-start"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to Fact
-          </Link>
-
-          <h1 className="font-display font-bold text-[42px] uppercase tracking-tight leading-[0.96] mb-2">
-            What&apos;s <span className="text-primary">next</span>?
-          </h1>
-          <p className="text-[15px] text-muted-foreground mb-2 leading-relaxed">
-            {meme.factText}
-          </p>
-          <p className="text-xs text-muted-foreground mb-8" data-testid="meme-made-on-desktop">
-            {meme.createdByName ? <>Generated by <CreatorName name={meme.createdByName} handle={meme.createdByHandle} className="text-primary font-bold" testId="meme-creator-desktop" /> · </> : null}
-            {new Date(meme.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
-          </p>
-
-          <div className="max-w-md w-full">{ctaBar}{shareForOthers}</div>
-
-          {fact && (
-            <Link
-              href={`/facts/${factId}`}
-              className="mt-6 text-sm text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2 self-start"
-            >
-              View full fact →
-            </Link>
-          )}
-        </div>
-      </div>
+        }
+        // The meme stores its sentence already written out, not the name in
+        // it, so the sentence is plain here (Q5: 1).
+        fact={meme.factText}
+        byline={meme.createdByName ? <>Made by <CreatorName name={meme.createdByName} handle={meme.createdByHandle} className="font-bold text-primary" testId="meme-creator" /> · {made}</> : made}
+        reactions={
+          <ReactionRow
+            targetType="meme"
+            targetId={meme.id}
+            initialCounts={meme.reactionCounts}
+            initialViewerReaction={meme.viewerReaction}
+            size="md"
+          />
+        }
+        actions={
+          <ItemActionsPanel
+            prefix="meme"
+            actions={actions}
+            makeHref={makeHref}
+            // Its maker's share and download ask for a missing name first (identity-flow Phase 3).
+            onShare={() => (viewer === "maker" ? askBefore(() => setShareOpen(true)) : setShareOpen(true))}
+            onMakePublic={() => { void handleSetPublic(true); }}
+            overhypeItHref={overhypeItHref}
+            busy={ownerBusy}
+            maker={{
+              whatNow: [
+                <span data-testid="meme-what-now-share">
+                  {meme.isPublic
+                    ? "Share it: anyone with the link can see it."
+                    : "It's private, so its link opens for you alone. Make it public to share it."}
+                </span>,
+                ...(kind === "meme-on-photo" ? ["Overhype it to see this fact drawn as an AI picture."] : []),
+                "Change who can see it, or delete it, below.",
+                <>It's kept in <Link href="/library?tab=memes" className="underline">Library → My Memes</Link>.</>,
+              ],
+              onDownload: () => askBefore(() => downloadPicture(meme.imageUrl, `overhype-${slug}.jpg`)),
+              isPublic: meme.isPublic,
+              canMakePrivate: can("meme_private_visibility"),
+              onSetPublic: (next) => { void handleSetPublic(next); },
+              onRequestUpgrade: () => setUpgradeOpen(true),
+              onDelete: () => { void handleDelete(); },
+            }}
+          />
+        }
+        footer={fact && <Link href={`/facts/${factId}`} className="underline">See the fact</Link>}
+      />
 
       <MemeShareModal
         open={shareOpen}
@@ -439,6 +297,7 @@ export default function MemePage() {
         slug={slug}
         fallbackPermalink={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${slug}`}
       />
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="private-meme" />
     </Layout>
   );
 }
