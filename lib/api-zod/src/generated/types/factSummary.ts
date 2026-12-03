@@ -5,14 +5,16 @@
  * API specification for Overhype.me
  * OpenAPI spec version: 0.1.0
  */
-import type { FactSummaryUserRating } from "./factSummaryUserRating";
+import type { ReactionCounts } from "./reactionCounts";
+import type { ViewerReaction } from "./viewerReaction";
 
 export interface FactSummary {
   id: number;
   text: string;
-  upvotes: number;
-  downvotes: number;
-  score?: number;
+  reactionCounts: ReactionCounts;
+  /** @minimum 0 */
+  reactionTotal: number;
+  viewerReaction: ViewerReaction | null;
   commentCount: number;
   /** @minimum 0 */
   shareCount: number;
@@ -21,7 +23,5 @@ export interface FactSummary {
   submittedBy?: string | null;
   /** @nullable */
   submittedByImage?: string | null;
-  /** @nullable */
-  userRating?: FactSummaryUserRating;
   createdAt: Date;
 }

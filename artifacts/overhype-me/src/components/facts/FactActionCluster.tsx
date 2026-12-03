@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { MessageSquare, ThumbsUp, ThumbsDown, Flame, Wand2 } from "lucide-react";
+import { MessageSquare, Flame, Wand2 } from "lucide-react";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { FactSummary } from "@workspace/api-client-react";
-import { useAppMutations } from "@/hooks/use-mutations";
-import { useAuth } from "@workspace/replit-auth-web";
+import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
 import { ShareModal } from "@/components/ShareModal";
-import { useAskBefore, useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
+import { useAskBefore } from "@/hooks/use-identity-gate";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 
 type Size = "sm" | "md" | "lg";
@@ -91,8 +90,6 @@ export function factShareText(text: string | null | undefined): string | undefin
 }
 
 export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAriaExpanded, commentAriaControls, showMakeMeme = true }: Props) {
-  const { rateFact } = useAppMutations();
-  const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const s = SIZES[size];
 
@@ -100,16 +97,7 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
   // A visitor without a complete identity is asked first, then the action
   // runs (identity-flow Phase 3).
   const askBefore = useAskBefore();
-  const askBeforeSignedIn = useAskBeforeSignedIn();
   const displayedShareCount = fact.shareCount ?? 0;
-
-  const handleRate = (e: React.MouseEvent, type: "up" | "down") => {
-    e.stopPropagation();
-    askBeforeSignedIn(`/login?from=/facts/${fact.id}`, () => {
-      const newRating = fact.userRating === type ? "none" : type;
-      rateFact.mutate({ factId: fact.id, data: { rating: newRating } });
-    });
-  };
 
   const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -141,39 +129,15 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
-        {/* Vote pill (up + down combined) — grayed out while the site is read-only (#1109) */}
-        <PausedWhenReadOnly>
-        <div className={cn(
-          "inline-flex items-center rounded-full border transition-colors",
-          s.pillH,
-          fact.userRating === "up"
-            ? "bg-primary/[0.14] border-primary text-primary"
-            : "bg-secondary border-border/80 text-foreground",
-        )}>
-          <button
-            onClick={(e) => handleRate(e, "up")}
-            disabled={rateFact.isPending}
-            className={cn("flex items-center gap-1.5 h-full", s.pillUpPad)}
-            title="Upvote"
-          >
-            <ThumbsUp className={cn(s.pillIcon, fact.userRating === "up" && "fill-current")} />
-            <span className={s.countText}>{fact.upvotes}</span>
-          </button>
-          <span className={cn("w-px bg-border/80 flex-shrink-0", s.divH)} />
-          <button
-            onClick={(e) => handleRate(e, "down")}
-            disabled={rateFact.isPending}
-            className={cn(
-              "flex items-center h-full transition-colors",
-              s.pillDownPad,
-              fact.userRating === "down" ? "text-destructive" : "text-muted-foreground/60 hover:text-muted-foreground",
-            )}
-            title="Downvote"
-          >
-            <ThumbsDown className={cn("w-3.5 h-3.5", fact.userRating === "down" && "fill-current")} />
-          </button>
-        </div>
-        </PausedWhenReadOnly>
+        {/* The reaction row (launch Phase 6, increment 4) — grayed out while the site is read-only (#1109) */}
+        <ReactionRow
+          targetType="fact"
+          targetId={fact.id}
+          initialCounts={fact.reactionCounts}
+          initialViewerReaction={fact.viewerReaction}
+          stopPropagation
+          size={size === "sm" ? "sm" : "md"}
+        />
 
         {/* Comments */}
         <button

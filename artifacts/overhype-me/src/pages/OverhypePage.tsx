@@ -1,5 +1,5 @@
 /**
- * @purpose An Overhype's own page, `/o/:slug` (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7): the image beside its share options, built from the meme page's share sheet, shown before any name is asked on a first landing (launch Phase 6, Q14). Its owner also gets the visibility switch, Delete and "Turn this into a meme"; a visitor sees the image, "Make your own" (to this fact's Overhype page, through sign-up when signed out) and the share options; someone else's private one says only that it is private.
+ * @purpose An Overhype's own page, `/o/:slug` (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7): the image beside its share options, built from the meme page's share sheet, shown before any name is asked on a first landing (launch Phase 6, Q14). Its owner also gets the visibility switch, Delete and "Turn this into a meme"; anyone may react with the reaction row; a visitor sees the image, "Make your own" (to this fact's Overhype page, through sign-up when signed out) and the share options; someone else's private one says only that it is private.
  * @subsystem studio
  *
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
@@ -14,6 +14,7 @@ import { Layout } from "@/components/layout/Layout";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { Button } from "@/components/ui/Button";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
+import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -143,6 +144,8 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
               : o.factText}
           </p>
           {o.ownerName && !o.isOwner && <p className="text-sm text-muted-foreground">Overhyped by {o.ownerName}</p>}
+
+          <ReactionRow targetType="overhype" targetId={o.id} initialCounts={o.reactionCounts} initialViewerReaction={o.viewerReaction} size="md" />
 
           {/* The loop's one button (launch Phase 6, increment 3; Q5): anyone
               but its owner goes to this fact's Overhype page to make their

@@ -39,7 +39,6 @@ import type {
   HandleBrowserLoginCallbackParams,
   HashtagListResponse,
   HealthStatus,
-  HeartResult,
   HeroFactResponse,
   ListCommentsParams,
   ListFactMemesParams,
@@ -52,11 +51,12 @@ import type {
   MemeRecord,
   MySubmissionCounts,
   MySubmissionPage,
-  RateFactRequest,
-  RatingResult,
+  ReactionState,
+  ReactionTargetType,
   RecordFactShareResponse,
   RecordSearchRequest,
   RelatedFactsResponse,
+  SetReactionRequest,
   UpdateNotificationsRequest,
   UpdateNotificationsResponse,
   UpdateProfileRequest,
@@ -1815,126 +1815,6 @@ export const useRecordFactShare = <
   return useMutation(getRecordFactShareMutationOptions(options), queryClient);
 };
 
-export const getRateFactUrl = (factId: number) => {
-  return `/api/facts/${factId}/rating`;
-};
-
-/**
- * @summary Rate a fact (upvote or downvote)
- */
-export const rateFact = async (
-  factId: number,
-  rateFactRequest: RateFactRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<RatingResult> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<RatingResult>(getRateFactUrl(factId), {
-    ...options,
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
-    body: JSON.stringify(rateFactRequest),
-  });
-};
-
-export const getRateFactMutationKey = () => ["rateFact"] as const;
-
-export const getRateFactMutationOptions = <
-  TError = ErrorType<ErrorEnvelope>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof rateFact>>,
-    TError,
-    RateFactMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof rateFact>>,
-  TError,
-  RateFactMutationVariables,
-  TContext
-> => {
-  const mutationKey = getRateFactMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof rateFact>>,
-    RateFactMutationVariables
-  > = (props) => {
-    const { factId, data } = props ?? {};
-
-    return rateFact(factId, data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type RateFactMutationResult = NonNullable<
-  Awaited<ReturnType<typeof rateFact>>
->;
-export type RateFactMutationBody = BodyType<RateFactRequest>;
-export type RateFactMutationError = ErrorType<ErrorEnvelope>;
-export type RateFactMutationVariables = {
-  factId: number;
-  data: BodyType<RateFactRequest>;
-};
-
-/**
- * @summary Rate a fact (upvote or downvote)
- */
-export const useRateFact = <
-  TError = ErrorType<ErrorEnvelope>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof rateFact>>,
-      TError,
-      RateFactMutationVariables,
-      TContext
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof rateFact>>,
-  TError,
-  RateFactMutationVariables,
-  TContext
-> => {
-  return useMutation(getRateFactMutationOptions(options), queryClient);
-};
-
 export const getListCommentsUrl = (
   factId: number,
   params?: ListCommentsParams,
@@ -2320,186 +2200,6 @@ export const useDeleteOwnComment = <
   TContext
 > => {
   return useMutation(getDeleteOwnCommentMutationOptions(options), queryClient);
-};
-
-export const getHeartCommentUrl = (id: number) => {
-  return `/api/comments/${id}/heart`;
-};
-
-/**
- * @summary Toggle a heart reaction on a comment
- */
-export const heartComment = async (
-  id: number,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<HeartResult> => {
-  return customFetch<HeartResult>(getHeartCommentUrl(id), {
-    ...options,
-    method: "POST",
-  });
-};
-
-export const getHeartCommentMutationKey = () => ["heartComment"] as const;
-
-export const getHeartCommentMutationOptions = <
-  TError = ErrorType<ErrorEnvelope>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof heartComment>>,
-    TError,
-    HeartCommentMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof heartComment>>,
-  TError,
-  HeartCommentMutationVariables,
-  TContext
-> => {
-  const mutationKey = getHeartCommentMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof heartComment>>,
-    HeartCommentMutationVariables
-  > = (props) => {
-    const { id } = props ?? {};
-
-    return heartComment(id, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type HeartCommentMutationResult = NonNullable<
-  Awaited<ReturnType<typeof heartComment>>
->;
-
-export type HeartCommentMutationError = ErrorType<ErrorEnvelope>;
-export type HeartCommentMutationVariables = { id: number };
-
-/**
- * @summary Toggle a heart reaction on a comment
- */
-export const useHeartComment = <
-  TError = ErrorType<ErrorEnvelope>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof heartComment>>,
-      TError,
-      HeartCommentMutationVariables,
-      TContext
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof heartComment>>,
-  TError,
-  HeartCommentMutationVariables,
-  TContext
-> => {
-  return useMutation(getHeartCommentMutationOptions(options), queryClient);
-};
-
-export const getHeartMemeUrl = (id: number) => {
-  return `/api/memes/${id}/heart`;
-};
-
-/**
- * @summary Toggle a heart reaction on a meme
- */
-export const heartMeme = async (
-  id: number,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<HeartResult> => {
-  return customFetch<HeartResult>(getHeartMemeUrl(id), {
-    ...options,
-    method: "POST",
-  });
-};
-
-export const getHeartMemeMutationKey = () => ["heartMeme"] as const;
-
-export const getHeartMemeMutationOptions = <
-  TError = ErrorType<ErrorEnvelope>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof heartMeme>>,
-    TError,
-    HeartMemeMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof heartMeme>>,
-  TError,
-  HeartMemeMutationVariables,
-  TContext
-> => {
-  const mutationKey = getHeartMemeMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof heartMeme>>,
-    HeartMemeMutationVariables
-  > = (props) => {
-    const { id } = props ?? {};
-
-    return heartMeme(id, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type HeartMemeMutationResult = NonNullable<
-  Awaited<ReturnType<typeof heartMeme>>
->;
-
-export type HeartMemeMutationError = ErrorType<ErrorEnvelope>;
-export type HeartMemeMutationVariables = { id: number };
-
-/**
- * @summary Toggle a heart reaction on a meme
- */
-export const useHeartMeme = <
-  TError = ErrorType<ErrorEnvelope>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof heartMeme>>,
-      TError,
-      HeartMemeMutationVariables,
-      TContext
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof heartMeme>>,
-  TError,
-  HeartMemeMutationVariables,
-  TContext
-> => {
-  return useMutation(getHeartMemeMutationOptions(options), queryClient);
 };
 
 export const getListHashtagsUrl = (params?: ListHashtagsParams) => {
@@ -4425,3 +4125,128 @@ export function useListFactMemes<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getSetReactionUrl = (
+  targetType: ReactionTargetType,
+  targetId: number,
+) => {
+  return `/api/reactions/${targetType}/${targetId}`;
+};
+
+/**
+ * @summary Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+ */
+export const setReaction = async (
+  targetType: ReactionTargetType,
+  targetId: number,
+  setReactionRequest: SetReactionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ReactionState> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<ReactionState>(getSetReactionUrl(targetType, targetId), {
+    ...options,
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(setReactionRequest),
+  });
+};
+
+export const getSetReactionMutationKey = () => ["setReaction"] as const;
+
+export const getSetReactionMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setReaction>>,
+    TError,
+    SetReactionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setReaction>>,
+  TError,
+  SetReactionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetReactionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setReaction>>,
+    SetReactionMutationVariables
+  > = (props) => {
+    const { targetType, targetId, data } = props ?? {};
+
+    return setReaction(targetType, targetId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetReactionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setReaction>>
+>;
+export type SetReactionMutationBody = BodyType<SetReactionRequest>;
+export type SetReactionMutationError = ErrorType<ErrorEnvelope>;
+export type SetReactionMutationVariables = {
+  targetType: ReactionTargetType;
+  targetId: number;
+  data: BodyType<SetReactionRequest>;
+};
+
+/**
+ * @summary Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+ */
+export const useSetReaction = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setReaction>>,
+      TError,
+      SetReactionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setReaction>>,
+  TError,
+  SetReactionMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetReactionMutationOptions(options), queryClient);
+};

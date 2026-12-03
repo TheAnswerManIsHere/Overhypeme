@@ -4,7 +4,7 @@ import {
   hashtagsTable,
   factHashtagsTable,
 } from "@workspace/db/schema";
-import { eq, sql, gt } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { SEED_FACTS } from "../data/seed-facts";
@@ -509,46 +509,6 @@ export async function ensureSchema(): Promise<void> {
   // Drop retired image-prompt config rows. The AI engine choices and system
   // prompts are set in code and no longer seeded (decisions.md 2026-11-14).
   await seedImagePromptConfig();
-}
-
-function computeWilsonScore(upvotes: number, downvotes: number): number {
-  const n = upvotes + downvotes;
-  if (n === 0) return 0;
-  const z = 1.96;
-  const pHat = upvotes / n;
-  const numerator =
-    pHat +
-    (z * z) / (2 * n) -
-    z * Math.sqrt((pHat * (1 - pHat)) / n + (z * z) / (4 * n * n));
-  const denominator = 1 + (z * z) / n;
-  return numerator / denominator;
-}
-
-export async function backfillWilsonScores(): Promise<void> {
-  const facts = await db
-    .select({
-      id: factsTable.id,
-      upvotes: factsTable.upvotes,
-      downvotes: factsTable.downvotes,
-      wilsonScore: factsTable.wilsonScore,
-    })
-    .from(factsTable)
-    .where(gt(sql`${factsTable.upvotes} + ${factsTable.downvotes}`, 0));
-
-  const toUpdate = facts.filter(
-    (f) => f.wilsonScore === 0 && f.upvotes + f.downvotes > 0,
-  );
-  if (!toUpdate.length) return;
-
-  logger.info({ count: toUpdate.length }, "[wilson] Backfilling Wilson scores");
-  for (const f of toUpdate) {
-    const wilsonScore = computeWilsonScore(f.upvotes, f.downvotes);
-    await db
-      .update(factsTable)
-      .set({ wilsonScore })
-      .where(eq(factsTable.id, f.id));
-  }
-  logger.info("[wilson] Backfill complete.");
 }
 
 export async function seedIfEmpty(): Promise<void> {

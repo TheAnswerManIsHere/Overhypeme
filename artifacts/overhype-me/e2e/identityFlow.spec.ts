@@ -343,7 +343,7 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await expectNoSheet(page);
   });
 
-  test("on a shared meme, a signed-out heart goes straight to sign-in without asking (P3-1)", async ({ page }) => {
+  test("on a shared meme, a signed-out reaction goes straight to sign-in without asking (P3-1)", async ({ page }) => {
     await stubPublicFacts(page, {
       facts: [factDetail({ id: 591, text: "{NAME} out-stared the sun." })],
       memeDetails: [memeDetail({ id: 5911, factId: 591, permalinkSlug: "e2e-heart", factText: "Alex out-stared the sun." })],
@@ -351,7 +351,7 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     });
     await page.goto("/m/e2e-heart");
     await expect(page.locator('img[alt="Meme"]').filter({ visible: true })).toBeVisible();
-    await page.getByRole("button", { name: /heart/i }).filter({ visible: true }).first().click();
+    await page.getByRole("button", { name: /^Love/ }).filter({ visible: true }).first().click();
     await page.waitForURL((u) => u.pathname === "/login");
     await expectNoSheet(page);
   });

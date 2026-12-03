@@ -37,7 +37,7 @@ vi.mock("@/hooks/use-identity-gate", () => ({
   useAskBefore: () => (_to: string, fn: () => void) => fn(),
   useAskBeforeSignedIn: () => (_to: string, fn: () => void) => fn(),
 }));
-vi.mock("@/components/comments/CommentHeartButton", () => ({ CommentHeartButton: () => null }));
+vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => null }));
 vi.mock("@/components/AccessGate", () => ({ AccessGate: () => null }));
 vi.mock("wouter", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,

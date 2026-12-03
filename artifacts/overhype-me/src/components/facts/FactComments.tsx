@@ -14,7 +14,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { useFormDraft } from "@/hooks/use-form-draft";
 import { createLocalStorageAdapter } from "@/lib/form-draft-storage";
-import { CommentHeartButton } from "@/components/comments/CommentHeartButton";
+import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Input";
 import { AccessGate } from "@/components/AccessGate";
@@ -316,11 +316,13 @@ export function FactComments({
             <p className="text-[10px] text-muted-foreground/70 mt-0.5 italic">Waiting for review · only you can see this</p>
           )}
           <div className="mt-1 flex items-center gap-2">
-            {!isPending && "heartCount" in c && (
-              <CommentHeartButton
-                commentId={c.id}
-                initialHeartCount={c.heartCount}
-                initialViewerHasHearted={c.viewerHasHearted}
+            {!isPending && "reactionCounts" in c && (
+              <ReactionRow
+                compact
+                targetType="comment"
+                targetId={c.id}
+                initialCounts={c.reactionCounts}
+                initialViewerReaction={c.viewerReaction}
               />
             )}
             {"authorId" in c && isOwn(c) && renderDelete(c.id, "sm")}
@@ -372,10 +374,12 @@ export function FactComments({
         )}
         <div className="mt-3 flex items-center gap-4">
           {!waiting && (
-            <CommentHeartButton
-              commentId={c.id}
-              initialHeartCount={c.heartCount}
-              initialViewerHasHearted={c.viewerHasHearted}
+            <ReactionRow
+              compact
+              targetType="comment"
+              targetId={c.id}
+              initialCounts={c.reactionCounts}
+              initialViewerReaction={c.viewerReaction}
             />
           )}
           {isOwn(c) && renderDelete(c.id, "md")}

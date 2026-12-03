@@ -228,6 +228,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     wilsonScore: "keep",
     commentCount: "keep",
     shareCount: "keep",
+    // 0199: derived from the reaction rows, by 0199's replay at load.
+    reactionCounts: "drop",
     hasPronouns: "fact-derived",
     isActive: "keep",
     // 0152: whether the fact was ever approved. The committed fixture predates
@@ -435,7 +437,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       bakedAt: "null",
       aspectRatio: "keep",
       renderedFactText: "rendered:meme",
-      heartCount: "keep",
+      // 0199: derived from the reaction rows, by 0199's replay at load.
+      reactionTotal: "drop", reactionCounts: "drop",
       status: "keep",
       quarantineReason: "drop",
       nsfwClassifierScore: "keep",
@@ -499,10 +502,11 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     attemptId: "drop", gagId: "drop", lookStyleId: "drop",
     // 0177: an Overhype's permalink and visibility; is_public takes its default (private).
     permalinkSlug: "drop", isPublic: "drop", markedPath: "drop",
+    reactionTotal: "drop", reactionCounts: "drop",
   }),
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep", flagged: "keep",
-    flagReason: "prose", heartCount: "keep", authorDeletedAt: "keep", createdAt: "keep",
+    flagReason: "prose", reactionTotal: "drop", reactionCounts: "drop", authorDeletedAt: "keep", createdAt: "keep",
     // 0197: how a comment became visible, why it waits, the screen's suggestion;
     // the fixture predates them (its approvals are unattributed).
     approval: "drop", approvedBy: "map-user", approvedAt: "drop", holdReason: "drop",

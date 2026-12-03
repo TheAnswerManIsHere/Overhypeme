@@ -14,7 +14,7 @@
  */
 import { confirmPhoto } from "./helpers/photoConfirmation";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { NO_REACTIONS, factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
 
@@ -45,6 +45,7 @@ const picture = (status: "drawing" | "done", sent: Record<string, unknown>) => (
 const overhypePage = (owner: boolean) => ({
   slug: SLUG, factId: FACT_ID, factText: "Rex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,
   aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
+  id: 77, ...NO_REACTIONS,
   ...(owner ? { aiImageId: 77, drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false } : {}),
 });
 
