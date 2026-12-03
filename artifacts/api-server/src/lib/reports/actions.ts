@@ -28,7 +28,7 @@ import { ObjectStorageService } from "../objectStorage";
 import { quarantineImage } from "../moderation/quarantine";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
-import { childSafetyGoverns, isRestricted, liftRestrictions, placeRestriction, type RestrictionInput } from "./restrictions";
+import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, placeRestriction, type RestrictionInput } from "./restrictions";
 import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStored } from "./handlingCopies";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
@@ -89,8 +89,36 @@ async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
   await placeRestriction(tx, input);
 }
 
+/**
+ * Hand the report's restrictions on its item to another open urgent report
+ * about the same item, before they would be lifted: an urgent report a repeat
+ * from one address restricted nothing for relies on the first one's (plan,
+ * *Security*), so deciding one never shows what another still holds hidden
+ * (Codex, PR #1517 round 3). A restriction the heir already has its own copy
+ * of is left to lift.
+ */
+async function handOverToOpenUrgent(tx: Tx, report: ContentReport): Promise<void> {
+  await lockReportTarget(tx, report.targetKind, report.targetKey);
+  const [heir] = await tx.select({ id: contentReportsTable.id }).from(contentReportsTable).where(and(
+    eq(contentReportsTable.targetKind, report.targetKind), eq(contentReportsTable.targetKey, report.targetKey),
+    ne(contentReportsTable.id, report.id), ne(contentReportsTable.status, "closed"),
+    sql`(${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))`,
+  )).orderBy(contentReportsTable.id).limit(1);
+  if (!heir) return;
+  await tx.execute(sql`
+    UPDATE content_restrictions x SET report_id = ${heir.id}
+    WHERE x.target_kind = ${report.targetKind} AND x.target_key = ${report.targetKey}
+      AND x.report_id = ${report.id} AND x.lifted_at IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM content_restrictions y
+        WHERE y.target_kind = x.target_kind AND y.target_key = x.target_key AND y.cause = x.cause
+          AND y.report_id = ${heir.id} AND y.lifted_at IS NULL
+      )`);
+}
+
 /** Lift, in `tx`, the restrictions one report placed (never a child-safety one), its confirmed copies' included. */
 async function liftForReport(tx: Tx, report: ContentReport, adminId: string, reason: string): Promise<void> {
+  await handOverToOpenUrgent(tx, report);
   const by = { liftedBy: adminId, reason };
   if (report.targetKind === "comment") {
     const id = positiveInt(report.targetKey);
@@ -160,7 +188,7 @@ export async function dismissReport(reportId: number, adminId: string, note: str
 
 /** Lift one restriction. A child-safety restriction is never lifted here. */
 export async function liftOneRestriction(restrictionId: number, adminId: string, reason: string): Promise<void> {
-  await db.transaction(async (tx) => {
+  const lifted = await db.transaction(async (tx) => {
     const [x] = await tx.select().from(contentRestrictionsTable).where(eq(contentRestrictionsTable.id, restrictionId)).for("update");
     if (!x || x.liftedAt) throw new ReportActionError(404, "No such restriction in force.");
     if (x.cause === "child_safety") throw new ReportActionError(409, "Child safety governs this item; it is released only through the Safety screen.");
@@ -172,7 +200,14 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
       factId: await auditFactId(tx, x.targetKind, x.targetKey), actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
     });
+    return x;
   });
+  // The owner told it was hidden or removed is told it is back, once nothing
+  // else keeps it hidden: lifting is how an upheld report is reversed (Codex,
+  // PR #1517 round 3).
+  if (lifted.reportId === null || (await isRestricted(lifted.targetKind, lifted.targetKey))) return;
+  const [report] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, lifted.reportId)).limit(1);
+  if (report?.ownerNotifiedAt) await notifyOwner(report, "restored");
 }
 
 // ─── Involves a minor (Q12: 1) ──────────────────────────────────────────────

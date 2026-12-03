@@ -12,7 +12,7 @@ import type { Request } from "express";
 import { db } from "@workspace/db";
 import {
   commentsTable, contentReportsTable, contentRestrictionsTable, factsTable, handlingCopiesTable, imageProvenanceTable,
-  memesTable, ncmecReportsTable, preservationClaimsTable, quarantinedMemesTable, usersTable,
+  memesTable, ncmecReportsTable, preservationClaimsTable, quarantinedMemesTable, uploadImageMetadataTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -90,6 +90,8 @@ async function resetLimits(): Promise<void> {
 
 before(async () => {
   await resetLimits();
+  // Earlier runs' open reports would crowd the queue's 200-row page: close them (test database only).
+  await db.execute(sql`UPDATE content_reports SET status = 'closed', closed_at = now() WHERE status <> 'closed'`);
   photos.setUp();
   const f = await insertLiveFact({ text: `${PREFIX}{NAME} reports ${RUN}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
   factId = f.id;
@@ -220,14 +222,14 @@ describe("comments and restrictions", () => {
     assert.equal(await isRestricted("comment", commentId), true, "the third member hides it");
     assert.equal(await commentCount(), start - 1, "the fact's count follows");
 
-    const [threshold] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKey, String(commentId)), eq(contentRestrictionsTable.cause, "member_threshold")));
+    const [threshold] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "comment"), eq(contentRestrictionsTable.targetKey, String(commentId)), eq(contentRestrictionsTable.cause, "member_threshold")));
     // A second, independent restriction on the same comment.
     const { setCommentRestriction } = await import("../lib/comments/lifecycle.js");
     await setCommentRestriction(commentId, { place: { cause: "report", placedBy: admin } });
     await liftOneRestriction(threshold!.id, admin, "reviewed the threshold");
     assert.equal(await isRestricted("comment", commentId), true, "the other restriction still holds");
     assert.equal(await commentCount(), start - 1);
-    const [other] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKey, String(commentId)), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt)));
+    const [other] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "comment"), eq(contentRestrictionsTable.targetKey, String(commentId)), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt)));
     await liftOneRestriction(other!.id, admin, "reviewed");
     assert.equal(await isRestricted("comment", commentId), false);
     assert.equal(await commentCount(), start, "visible again, counted again");
@@ -367,7 +369,7 @@ describe("the child-safety hand-off", () => {
     assert.ok(recovered!.manualHandlingSince, "recovered into manual handling");
 
     // Child safety governs: no ordinary lift releases it.
-    const [x] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKey, String(m.id)), eq(contentRestrictionsTable.cause, "child_safety")));
+    const [x] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "meme"), eq(contentRestrictionsTable.targetKey, String(m.id)), eq(contentRestrictionsTable.cause, "child_safety")));
     await assert.rejects(liftOneRestriction(x!.id, admin, "trying"), /Child safety governs/);
     assert.equal(await liftRestrictions(db, { reportId: reports[0]!.id }, { liftedBy: admin, reason: "trying" }), 1, "only the report's own restriction lifts");
     assert.equal(await isRestricted("meme", m.id), true, "still hidden");
@@ -497,14 +499,16 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
 describe("round 2 corrections (Codex, PR #1517)", () => {
   it("a decision on a report naming a fact that does not exist, or a key that is no fact id, still lands", async () => {
     for (const key of ["2000000000", "not-a-number"]) {
-      await submitReport(legal({ kind: "fact", key, category: "copyright", form: {} }), asReq(null));
-      const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "fact"), eq(contentReportsTable.targetKey, key)));
+      const addressHash = `addr-${randomUUID()}`;
+      await submitReport(legal({ kind: "fact", key, category: "copyright", addressHash, form: {} }), asReq(null));
+      const [r] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.reporterAddressHash, addressHash));
       await dismissReport(r!.id, admin, null);
       const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
       assert.equal(after!.resolution, "dismissed", key);
     }
-    await submitReport(legal({ kind: "comment", key: "abc", category: "about_me", intimate: true, form: {} }), asReq(null));
-    const [c] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "comment"), eq(contentReportsTable.targetKey, "abc")));
+    const commentAddress = `addr-${randomUUID()}`;
+    await submitReport(legal({ kind: "comment", key: "abc", category: "about_me", intimate: true, addressHash: commentAddress, form: {} }), asReq(null));
+    const [c] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.reporterAddressHash, commentAddress));
     await dismissReport(c!.id, admin, null);
   });
 
@@ -560,5 +564,69 @@ describe("round 2 corrections (Codex, PR #1517)", () => {
       assert.equal(res.status, 403, `${route} ${JSON.stringify(res.body)}`);
       assert.equal(res.body.error, "profile_photo_hidden", route);
     }
+  });
+});
+
+describe("round 3 corrections (Codex, PR #1517)", () => {
+  it("dismissing one urgent report never shows what another open urgent report from the same address relies on, either category first or the same category twice", async () => {
+    for (const [first, second] of [["about_me", "minor"], ["minor", "about_me"], ["about_me", "about_me"]] as const) {
+      const owner = await user();
+      const m = await meme(owner);
+      const addressHash = `addr-${randomUUID()}`;
+      await submitReport(legal({ kind: "meme", key: m.slug, category: first, intimate: first === "about_me", addressHash, form: {} }), asReq(null));
+      await submitReport(legal({ kind: "meme", key: m.slug, category: second, intimate: second === "about_me", addressHash, form: {} }), asReq(null));
+      const rows = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)))).orderBy(contentReportsTable.id);
+      const decide = (r: (typeof rows)[number]) => (r.category === "minor" ? notChildSafety(r.id, admin, "an adult") : dismissReport(r.id, admin, null));
+      await decide(rows[0]!);
+      assert.equal(await isRestricted("meme", m.id), true, `${first} then ${second}: still hidden for the open one`);
+      await decide(rows[1]!);
+      assert.equal(await isRestricted("meme", m.id), false, `${first} then ${second}: shown once both are decided`);
+    }
+  });
+
+  it("a hidden comment stays hidden, its count unchanged, when one of two urgent reports from one address is dismissed", async () => {
+    const author = await user();
+    const commentId = await visibleComment(author);
+    const before = await commentCount();
+    const addressHash = `addr-${randomUUID()}`;
+    for (let i = 0; i < 2; i++) await submitReport(legal({ kind: "comment", key: String(commentId), category: "about_me", intimate: true, addressHash, form: {} }), asReq(null));
+    assert.equal(await commentCount(), before - 1);
+    const rows = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "comment"), eq(contentReportsTable.targetKey, String(commentId)))).orderBy(contentReportsTable.id);
+    await dismissReport(rows[0]!.id, admin, null);
+    assert.equal(await isRestricted("comment", commentId), true);
+    assert.equal(await commentCount(), before - 1);
+    await dismissReport(rows[1]!.id, admin, null);
+    assert.equal(await isRestricted("comment", commentId), false);
+    assert.equal(await commentCount(), before);
+  });
+
+  it("a restricted friend's photo is not admitted, checked or used", async () => {
+    const id = await user();
+    const key = await photos.seed(id);
+    await db.update(uploadImageMetadataTable).set({ purpose: "friend", friendDeadline: new Date(Date.now() + 3_600_000) }).where(eq(uploadImageMetadataTable.objectPath, key));
+    const { friendPhotoState } = await import("../lib/memberPictures/friendPhoto.js");
+    assert.equal(await friendPhotoState(key, id), "open");
+    await db.transaction((tx) => placeRestriction(tx, { kind: "photo", key, cause: "report", reportId: null, placedBy: admin }));
+    assert.equal(await friendPhotoState(key, id), null);
+  });
+
+  it("lifting an upheld report's restriction after closure restores the item and tells its owner", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await upholdReport(r!.id, admin, null);
+    const [upheld] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
+    assert.ok(upheld!.ownerNotifiedAt, "the owner was told it was removed");
+    const [x] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.reportId, r!.id), isNull(contentRestrictionsTable.liftedAt)));
+    await liftOneRestriction(x!.id, admin, "reversed");
+    assert.equal(await isRestricted("meme", m.id), false);
+    const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
+    assert.ok(after!.ownerNotifiedAt! > upheld!.ownerNotifiedAt!, "the owner is told it is back");
+  });
+
+  it("every kind of report mail reaches a suspended address", async () => {
+    const { SUSPENSION_PERMITTED_KINDS } = await import("../lib/email.js");
+    for (const kind of ["report_owner_notice", "report_outcome"]) assert.ok(SUSPENSION_PERMITTED_KINDS.has(kind), kind);
   });
 });

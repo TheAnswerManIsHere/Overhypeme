@@ -214,7 +214,8 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
           {r.restrictions.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center gap-2">
               <Eye className="w-3 h-3" /> Hidden: {CAUSE[x.cause] ?? x.cause}
-              {x.cause !== "child_safety" && !closed && (
+              {/* Lifting outlives the report: it is how an upheld report is reversed (Codex, PR #1517 round 3). */}
+              {x.cause !== "child_safety" && (
                 <ConfirmedAction label="Lift this" testId={`lift-${x.id}`}
                   confirmText="Lifts only this restriction. Anything else keeping it hidden stays, and nothing deleted comes back."
                   onRun={async (note) => {

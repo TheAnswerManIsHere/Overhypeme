@@ -170,3 +170,11 @@ export function factPublicRaw(alias: string): SQL {
 
 /** The refusal when a member's profile photo is hidden while a report is reviewed. */
 export const PROFILE_PHOTO_HIDDEN = { error: "profile_photo_hidden", message: "Your profile photo is hidden while we review a report about it." } as const;
+
+/**
+ * Serialise, within `tx`, the decisions and intakes that change which report
+ * an item's urgent restriction belongs to (Codex, PR #1517 round 3).
+ */
+export async function lockReportTarget(tx: Executor, kind: ReportTargetKind, key: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`report-target:${kind}:${key}`}))`);
+}

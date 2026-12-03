@@ -23,7 +23,7 @@ import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { setCommentRestriction } from "../comments/lifecycle";
 import { holdBoundaryExclusive, placeClaim } from "./preservation";
-import { placeRestriction } from "./restrictions";
+import { lockReportTarget, placeRestriction } from "./restrictions";
 import { findKnownCopies, resolveTarget } from "./targets";
 import { makeHandlingCopy } from "./handlingCopies";
 import { notifyOwner } from "./mail";
@@ -138,6 +138,7 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
     // address is recorded and restricts nothing more.
     let restrict = false;
     if (urgent) {
+      await lockReportTarget(tx, input.kind, target.key);
       const repeat = input.addressHash ? await tx.execute<{ n: number }>(sql`
         SELECT count(*)::int AS n FROM content_restrictions x JOIN content_reports r ON r.id = x.report_id
         WHERE x.target_kind = ${input.kind} AND x.target_key = ${target.key} AND x.lifted_at IS NULL
