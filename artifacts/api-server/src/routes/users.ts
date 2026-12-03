@@ -19,10 +19,10 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import {
   factsTable, hashtagsTable, factHashtagsTable,
-  reactionsTable, searchHistoryTable, usersTable, emailVerificationTokensTable,
+  reactionsTable, COUNTED_REACTIONS, searchHistoryTable, usersTable, emailVerificationTokensTable,
   userGenerationCostsTable, uploadImageMetadataTable,
 } from "@workspace/db/schema";
-import { getViewerReactions, reactionFields, COUNTED_REACTIONS } from "../lib/reactions";
+import { getViewerReactions, reactionFields } from "../lib/reactions";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";

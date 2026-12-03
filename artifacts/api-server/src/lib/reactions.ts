@@ -8,14 +8,10 @@ import {
   reactionsTable,
   COUNTED_REACTIONS,
   REACTION_TYPES,
-  REACTION_TARGET_TYPES,
   type ReactionCounts,
   type ReactionTargetType,
   type ReactionType,
 } from "@workspace/db/schema";
-
-export { COUNTED_REACTIONS, REACTION_TYPES, REACTION_TARGET_TYPES };
-export type { ReactionCounts, ReactionTargetType, ReactionType };
 
 /**
  * Wilson score lower bound (95%) for `up` successes in `up + down` trials:
@@ -41,10 +37,7 @@ const TARGET_TABLE: Record<ReactionTargetType, string> = {
   comment: "comments",
 };
 
-export function isReactionTargetType(v: unknown): v is ReactionTargetType {
-  return typeof v === "string" && (REACTION_TARGET_TYPES as readonly string[]).includes(v);
-}
-export function isReactionType(v: unknown): v is ReactionType {
+function isReactionType(v: unknown): v is ReactionType {
   return typeof v === "string" && (REACTION_TYPES as readonly string[]).includes(v);
 }
 
@@ -67,6 +60,9 @@ export async function lockReactionTargets(tx: Tx, targets: { type: ReactionTarge
   for (const t of sorted) await lockReactionTarget(tx, t.type, t.id);
 }
 
+/** The sum of the five counted reactions: a target's reaction total. */
+export const sumCounts = (c: Required<ReactionCounts>): number => COUNTED_REACTIONS.reduce((s, k) => s + c[k], 0);
+
 /** The counts a target shows, as stored: the five, each present. */
 export function fullCounts(stored: ReactionCounts | null | undefined): Required<ReactionCounts> {
   const out = {} as Required<ReactionCounts>;
@@ -75,19 +71,22 @@ export function fullCounts(stored: ReactionCounts | null | undefined): Required<
 }
 
 /**
- * Recompute and persist a target's stored counts from its reaction rows. The
- * caller holds the target (`lockReactionTarget`); the count is this call's own
- * later statement. On a fact it also writes Wilson's inputs: up is the sum of
+ * Recompute and persist a target's stored counts from its reaction rows. It
+ * holds the target first (a row lock is re-entrant within a transaction, so a
+ * caller that already holds it pays nothing), and counts in a later statement.
+ * A caller recounting several targets holds them all first, in
+ * `lockReactionTargets`'s order. On a fact it also writes Wilson's inputs: up is the sum of
  * the five, down is 👎 (Q8). The 👎 count is stored for Wilson only.
  */
 export async function refreshTargetCounts(tx: Tx, targetType: ReactionTargetType, targetId: number): Promise<{ counts: Required<ReactionCounts>; total: number }> {
+  await lockReactionTarget(tx, targetType, targetId);
   const rows = await tx
     .select({ type: reactionsTable.reactionType, n: sql<number>`count(*)::int` })
     .from(reactionsTable)
     .where(and(eq(reactionsTable.targetType, targetType), eq(reactionsTable.targetId, targetId)))
     .groupBy(reactionsTable.reactionType);
   const counts = fullCounts(Object.fromEntries(rows.filter((r) => r.type !== "dislike").map((r) => [r.type, r.n])) as ReactionCounts);
-  const total = COUNTED_REACTIONS.reduce((s, k) => s + counts[k], 0);
+  const total = sumCounts(counts);
   const dislikes = rows.find((r) => r.type === "dislike")?.n ?? 0;
   const table = sql.identifier(TARGET_TABLE[targetType]);
   const json = JSON.stringify(counts);
@@ -170,7 +169,7 @@ export function reactionFields(stored: ReactionCounts | null | undefined, viewer
   const reactionCounts = fullCounts(stored);
   return {
     reactionCounts,
-    reactionTotal: COUNTED_REACTIONS.reduce((s, k) => s + reactionCounts[k], 0),
+    reactionTotal: sumCounts(reactionCounts),
     viewerReaction: viewerReaction ?? null,
   };
 }

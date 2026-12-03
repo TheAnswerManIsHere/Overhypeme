@@ -19,7 +19,7 @@ type Reaction = NonNullable<ViewerReaction>;
 type Counted = keyof ReactionCounts;
 
 /** The five counted reactions, in the row's order. */
-export const COUNTED: ReadonlyArray<{ key: Counted; emoji: string; label: string }> = [
+const COUNTED: ReadonlyArray<{ key: Counted; emoji: string; label: string }> = [
   { key: "like", emoji: "👍", label: "Like" },
   { key: "fire", emoji: "🔥", label: "Fire" },
   { key: "laugh", emoji: "😂", label: "Funny" },
@@ -27,6 +27,7 @@ export const COUNTED: ReadonlyArray<{ key: Counted; emoji: string; label: string
   { key: "mindblown", emoji: "🤯", label: "Mind blown" },
 ];
 const DISLIKE = { key: "dislike" as const, emoji: "👎", label: "Not for me" };
+const ALL: ReadonlyArray<{ key: Reaction; emoji: string; label: string }> = [...COUNTED, DISLIKE];
 
 export const EMPTY_COUNTS: ReactionCounts = { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 };
 
@@ -43,7 +44,7 @@ export function applyReaction(counts: ReactionCounts, prev: ViewerReaction, next
   return out;
 }
 
-export const totalOf = (c: ReactionCounts) => COUNTED.reduce((s, r) => s + (c[r.key] ?? 0), 0);
+const totalOf = (c: ReactionCounts) => COUNTED.reduce((s, r) => s + (c[r.key] ?? 0), 0);
 
 interface Props {
   targetType: ReactionTargetType;
@@ -75,16 +76,21 @@ export function ReactionRow({
   const [mine, setMine] = useState<ViewerReaction>(initialViewerReaction);
   const [open, setOpen] = useState(false);
 
-  // A different item (or a refetch of this one) resets the row.
+  // A different item (or a refetch of this one) resets the row. Counts arrive
+  // as a fresh object each render, so the effect reads their five values.
+  const { like, fire, laugh, love, mindblown } = initialCounts;
   useEffect(() => {
-    setCounts(initialCounts);
+    setCounts({ like, fire, laugh, love, mindblown });
     setMine(initialViewerReaction);
-    // Counts arrive as a fresh object each render, so they are compared by value.
-  }, [targetType, targetId, JSON.stringify(initialCounts), initialViewerReaction]);
+  }, [targetType, targetId, like, fire, laugh, love, mindblown, initialViewerReaction]);
 
-  const choose = (e: React.MouseEvent, r: Reaction) => {
+  const stop = (e: React.MouseEvent) => {
     e.preventDefault();
     if (stopPropagation) e.stopPropagation();
+  };
+
+  const choose = (e: React.MouseEvent, r: Reaction) => {
+    stop(e);
     askBeforeSignedIn(`/login?from=${encodeURIComponent(window.location.pathname)}`, () => {
       const prevCounts = counts;
       const prev = mine;
@@ -162,17 +168,14 @@ export function ReactionRow({
   if (!compact) return <PausedWhenReadOnly>{row}</PausedWhenReadOnly>;
 
   const total = totalOf(counts);
-  const shown = isCounted(mine) ? COUNTED.find((r) => r.key === mine)!.emoji : mine === "dislike" ? DISLIKE.emoji : "👍";
+  const shown = ALL.find((r) => r.key === mine)?.emoji ?? "👍";
   return (
     <PausedWhenReadOnly>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              if (stopPropagation) e.stopPropagation();
-            }}
+            onClick={stop}
             aria-label={`Reactions${total ? `, ${total}` : ""}`}
             data-testid="reaction-open"
             className={cn(
