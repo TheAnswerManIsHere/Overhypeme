@@ -284,6 +284,37 @@ async function nextSourceStateToken(tx: Db): Promise<number> {
 }
 
 /**
+ * The grace episode a subscription refresh writes, from the stored episode
+ * and the first failed attempt the refresh resolved from Stripe. One rule,
+ * shared by the writer below and the check against Stripe (launch Phase 10,
+ * section E), which must reach the same answer without applying it.
+ *
+ * Grace is an EPISODE: it starts on first entry to past_due, and duplicate
+ * events do not extend it — EXCEPT when the authoritative anchor identifies a
+ * strictly NEWER episode. A missed recovery webhook leaves the local row
+ * `past_due` with the previous episode's start; if Stripe has since recovered
+ * and entered a new delinquency, inheriting that stale start hands the new
+ * episode an already-expired deadline and revokes on the spot, when it is owed
+ * its own 14 days. "Newer than what we stored" is exactly the signal that the
+ * stored one belongs to a closed episode. Recovery clears it.
+ *
+ * When neither is available the first failed attempt was unresolvable, so NO
+ * deadline is derived — the source keeps qualifying and the case is reported.
+ * A guessed start can only be early, and early means revoking a paying customer.
+ */
+export function nextGraceEpisode(
+  lifecycleStatus: string,
+  stored: Date | null,
+  resolved: Date | null,
+): { graceStartedAt: Date | null; graceExpiresAt: Date | null } {
+  if (lifecycleStatus !== "past_due") return { graceStartedAt: null, graceExpiresAt: null };
+  const anchor = resolved && (!stored || resolved.getTime() > stored.getTime()) ? resolved : stored;
+  return anchor
+    ? { graceStartedAt: anchor, graceExpiresAt: new Date(anchor.getTime() + GRACE_WINDOW_MS) }
+    : { graceStartedAt: null, graceExpiresAt: null };
+}
+
+/**
  * Apply a refreshed subscription source.
  *
  * Writes only the cells a subscription refresh OWNS. Everything else — the
@@ -328,33 +359,11 @@ export async function applySubscriptionSource(
     )
     .limit(1);
 
-  let graceStartedAt: Date | null = null;
-  let graceExpiresAt: Date | null = null;
-
-  if (state.lifecycleStatus === "past_due") {
-    // Keep the episode already open, so duplicate `past_due` events cannot
-    // extend it — EXCEPT when the authoritative anchor identifies a strictly
-    // NEWER episode. A missed recovery webhook leaves the local row `past_due`
-    // with the previous episode's start; if Stripe has since recovered and
-    // entered a new delinquency, inheriting that stale start hands the new
-    // episode an already-expired deadline and revokes on the spot, when it is
-    // owed its own 14 days. The refresh resolved the new episode's first failure
-    // from the provider, so "newer than what we stored" is exactly the signal
-    // that the stored one belongs to a closed episode.
-    //
-    // When neither is available the first failed attempt was unresolvable, so NO
-    // deadline is derived — the source keeps qualifying and the case is
-    // reported. A guessed start can only be early, and early means revoking a
-    // paying customer.
-    const stored = existing?.graceStartedAt ?? null;
-    const resolved = opts.graceStartedAt ?? null;
-    const anchor =
-      resolved && (!stored || resolved.getTime() > stored.getTime()) ? resolved : stored;
-    if (anchor) {
-      graceStartedAt = anchor;
-      graceExpiresAt = new Date(anchor.getTime() + GRACE_WINDOW_MS);
-    }
-  }
+  const { graceStartedAt, graceExpiresAt } = nextGraceEpisode(
+    state.lifecycleStatus,
+    existing?.graceStartedAt ?? null,
+    opts.graceStartedAt ?? null,
+  );
 
   if (existing) {
     const result = await tx

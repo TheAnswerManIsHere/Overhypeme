@@ -1971,13 +1971,17 @@ router.get("/admin/stripe/sync/status", requireAdmin, async (_req: Request, res:
 router.get("/admin/stripe/missed-events", requireAdmin, async (_req: Request, res: Response) => {
   try {
     const { compareStripeEvents } = await import("../lib/operationalHealth");
-    const comparison = await compareStripeEvents();
+    const { readStripeLiveModeStrict } = await import("../lib/stripeModeRead");
+    // The mode the list is for, so the panel can name it (Issue #1275).
+    const [comparison, live] = await Promise.all([compareStripeEvents(), readStripeLiveModeStrict()]);
+    const mode = live ? "live" : "test";
     if (comparison.status !== "ok") {
-      res.json({ status: "unjudgeable", reason: comparison.reason });
+      res.json({ status: "unjudgeable", reason: comparison.reason, mode });
       return;
     }
     res.json({
       status: "ok",
+      mode,
       unprocessed: comparison.unprocessed,
       events: comparison.missing.map((e) => ({ id: e.id, type: e.type, created: e.created.toISOString() })),
     });
@@ -2005,6 +2009,48 @@ router.post("/admin/stripe/missed-events/:eventId/replay", requireAdmin, async (
   } catch (err) {
     logger.error({ err }, "[admin] missed Stripe event replay failed");
     res.status(500).json({ error: "The replay could not be started" });
+  }
+});
+
+// ─── The automatic check against Stripe (launch Phase 10, increment 4) ──────
+//
+// The check runs itself daily (lib/stripeCheck/run.ts). These two routes let
+// an admin read its newest run and open items, and start a run now; neither
+// is needed in normal operation. A run started here is the same job, queued
+// once however often the button is pressed, and refused for a few minutes
+// after a run finishes so the page cannot be used to hammer Stripe's API.
+
+/** How soon after a run finishes another may be started by hand. */
+const STRIPE_CHECK_MANUAL_GAP_MS = 5 * 60_000;
+
+router.get("/admin/stripe/check", requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const { readStripeCheckView } = await import("../lib/stripeCheck/panel");
+    res.json(await readStripeCheckView());
+  } catch (err) {
+    logger.error({ err }, "[admin] Stripe check read failed");
+    res.status(500).json({ error: "The check against Stripe could not be read" });
+  }
+});
+
+router.post("/admin/stripe/check/run", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { readStripeCheckView } = await import("../lib/stripeCheck/panel");
+    const { enqueueStripeCheck } = await import("../lib/stripeCheck/run");
+    const view = await readStripeCheckView();
+    if (!view.declared) { res.status(409).json({ error: "No Stripe account is declared for this mode, so the check cannot run.", code: "account_undeclared" }); return; }
+    if (view.running) { res.json({ started: false, alreadyRunning: true, jobId: view.running.jobId }); return; }
+    const last = view.lastRun ? new Date(view.lastRun.finishedAt).getTime() : 0;
+    const wait = last + STRIPE_CHECK_MANUAL_GAP_MS - Date.now();
+    if (wait > 0) {
+      res.status(429).json({ error: `A check finished moments ago. Another can start in ${Math.ceil(wait / 60_000)} minute(s).`, code: "too_soon", retryAfterMs: wait });
+      return;
+    }
+    const { jobId, alreadyRunning } = await enqueueStripeCheck({ kind: "admin", adminId: req.user!.id });
+    res.status(alreadyRunning ? 200 : 202).json({ started: !alreadyRunning, alreadyRunning, jobId });
+  } catch (err) {
+    logger.error({ err }, "[admin] Stripe check start failed");
+    res.status(500).json({ error: "The check against Stripe could not be started" });
   }
 });
 

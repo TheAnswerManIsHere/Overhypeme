@@ -126,5 +126,5 @@ BEGIN
    WHERE r.category = 'copyright' AND r.resolution = 'upheld'
      AND NOT EXISTS (SELECT 1 FROM copyright_strikes s JOIN copyright_notices n ON n.id = s.notice_id WHERE n.report_id = r.id);
 
-  RAISE NOTICE '0205: % copyright reports given a notice row; % upheld before strikes existed (no strike recorded)', added, upheld;
+  RAISE NOTICE '0206: % copyright reports given a notice row; % upheld before strikes existed (no strike recorded)', added, upheld;
 END $$;

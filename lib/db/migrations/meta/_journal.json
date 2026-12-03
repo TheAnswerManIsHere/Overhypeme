@@ -1441,14 +1441,21 @@
       "idx": 205,
       "version": "7",
       "when": 1793500100000,
-      "tag": "0205_copyright_notices",
+      "tag": "0205_stripe_check",
       "breakpoints": true
     },
     {
       "idx": 206,
       "version": "7",
       "when": 1793500200000,
-      "tag": "0206_drop_comments_flagged",
+      "tag": "0206_copyright_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1793500300000,
+      "tag": "0207_drop_comments_flagged",
       "breakpoints": true
     }
   ]

@@ -32,9 +32,20 @@ export interface DashboardData {
     stuck: Section<Capped>;
     heldComments: Section<CountRow>;
     failedEmails: Section<{ count: number; since: string | null }>;
+    /** The automatic check against Stripe (launch Phase 10, increment 4); absent from a server before it. */
+    paymentProblems?: Section<PaymentCheckData>;
   };
   pipeline: Section<{ stages: Record<"triage" | "reading" | "gags" | "test_renders", CountRow>; liveThisWeek: number }>;
   spending: Section<{ todayUsd: number; unpaidTodayUsd: number; tripwireTodayUsd: number; monthUsd: number; monthIncomplete: boolean }>;
+}
+
+export interface PaymentCheckData {
+  mode: "live" | "test";
+  open: number;
+  oldestOpenAt: string | null;
+  lastRun: { at: string; complete: boolean } | null;
+  overdue: boolean;
+  repairedThisWeek: { total: number; byKind: Record<string, number> };
 }
 
 interface Pair { current: number; previous: number }
@@ -129,7 +140,7 @@ export interface NeedsRow {
 /** David's order (Q4). A key absent from the build has no row at all. */
 export const NEEDS_ORDER = ["safety", "reports-urgent", "disputes", "payment-problems", "triage", "renders", "publish", "stuck", "reports-other", "comments", "emails"] as const;
 
-const SOURCE_NAMES: Record<keyof DashboardData["needsYou"], string> = {
+const SOURCE_NAMES: Record<Exclude<keyof DashboardData["needsYou"], "paymentProblems">, string> = {
   safety: "child-safety cases",
   disputes: "payment disputes",
   triage: "facts at triage",
@@ -142,7 +153,7 @@ const SOURCE_NAMES: Record<keyof DashboardData["needsYou"], string> = {
 
 export function needsRows(n: DashboardData["needsYou"], now = new Date()): { rows: NeedsRow[]; unavailable: string[]; allAnswered: boolean } {
   const rows: NeedsRow[] = [];
-  const unavailable = (Object.keys(SOURCE_NAMES) as Array<keyof typeof SOURCE_NAMES>).filter((k) => n[k].status !== "ok").map((k) => SOURCE_NAMES[k]);
+  const unavailable: string[] = (Object.keys(SOURCE_NAMES) as Array<keyof typeof SOURCE_NAMES>).filter((k) => n[k].status !== "ok").map((k) => SOURCE_NAMES[k]);
   const atLeast = (c: { count: number; capped?: boolean }) => (c.capped ? `at least ${c.count}` : String(c.count));
 
   if (n.safety.status === "ok" && n.safety.data.count > 0) {
@@ -159,6 +170,18 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
       hot: !!d.nextDueBy && new Date(d.nextDueBy).getTime() - now.getTime() < 48 * 3_600_000,
       href: "/admin/refunds-disputes", action: "Open disputes",
     });
+  }
+  // Payment problems: what the automatic check against Stripe could not fix,
+  // and a check that could not read Stripe (launch Phase 10, increment 4).
+  const p = n.paymentProblems;
+  if (p && p.status !== "ok") unavailable.push("payment problems");
+  if (p?.status === "ok") {
+    const d = p.data;
+    if (d.open > 0) {
+      rows.push({ key: "payment-problems", urgency: "today", title: `${plural(d.open, "payment mismatch needs", "payment mismatches need")} you`, detail: "Found by the automatic check against Stripe, which could not fix them", when: d.oldestOpenAt ? `oldest ${ago(d.oldestOpenAt, now).replace(" ago", "")}` : "", href: "/admin/billing", action: "Open Billing" });
+    } else if (d.overdue || (d.lastRun && !d.lastRun.complete)) {
+      rows.push({ key: "payment-problems", urgency: "today", title: "The check against Stripe could not finish", detail: d.overdue ? "No complete run for over a day" : "Its last run could not read everything", when: d.lastRun ? ago(d.lastRun.at, now) : "", href: "/admin/billing", action: "Open Billing" });
+    }
   }
   if (n.triage.status === "ok" && n.triage.data.count > 0) {
     const d = n.triage.data;
@@ -254,4 +277,19 @@ export function numberTiles(d: NumbersData): NumberTile[] {
     paying,
     moneyTile,
   ];
+}
+
+/**
+ * The line beside "Needs you" that shows the check against Stripe working:
+ * "Payments: 3 fixed automatically this week, nothing waiting". Null when the
+ * server sent nothing for it.
+ */
+export function paymentsLine(n: DashboardData["needsYou"]): string | null {
+  const p = n.paymentProblems;
+  if (!p || p.status !== "ok") return null;
+  const d = p.data;
+  const fixed = d.repairedThisWeek.total === 0 ? "nothing needed fixing this week" : `${plural(d.repairedThisWeek.total, "fixed", "fixed")} automatically this week`;
+  const waiting = d.open === 0 ? "nothing waiting" : `${d.open} waiting`;
+  const last = d.lastRun ? "" : " (the check has not run yet)";
+  return `Payments (${d.mode} mode): ${fixed}, ${waiting}${last}.`;
 }

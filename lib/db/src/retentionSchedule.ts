@@ -363,6 +363,15 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     // twice; Stripe stops redelivering within days.
     rules: [{ kind: "job", job: "retention-windows", window: "90 days" }],
   },
+  // The check against Stripe (launch Phase 10, increment 4).
+  stripe_check_items: {
+    personal: "the account, and the Stripe object ids and a sentence about a payment mismatch",
+    rules: [
+      { kind: "account-deletion", effect: "deleted" },
+      { kind: "job", job: "retention-windows", window: "90 days after the item is resolved" },
+    ],
+  },
+  stripe_check_coverage: systemKept("one row per Stripe account and mode: how far the check has read, and its newest run's counts"),
   stripe_webhook_audit: {
     // Its one writer is WebhookHandlers.audit (api-server lib/webhookHandlers.ts):
     // `detail` is set only on a failed delivery, to the first 400 characters

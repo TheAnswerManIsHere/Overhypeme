@@ -1,19 +1,19 @@
 /**
- * Migrations 0205 and 0206 (launch Phase 9, increment 3; plan
+ * Migrations 0206 and 0207 (launch Phase 9, increment 3; plan
  * docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md, Data Model and Migration
  * Impact; Issue #1551).
  *
- * 0205's row-state matrix: a copyright report with no notice row gets one,
+ * 0206's row-state matrix: a copyright report with no notice row gets one,
  * received when the report was made, by the form; one that has a notice row is
  * skipped; an upheld one gets no strike; other categories are untouched; a
  * second run changes nothing. Its rules: an accepted counter-notice must carry
  * its restoration window, and a notice has at most one accepted counter-notice
  * and one strike.
  *
- * 0206's: the column goes, a pending or rejected comment keeps its status, an
+ * 0207's: the column goes, a pending or rejected comment keeps its status, an
  * approved-and-flagged comment (which the drop would make visible) fails the
  * migration, and a second run is a no-op. The test database is already past
- * 0206, so the column is put back inside the transaction first.
+ * 0207, so the column is put back inside the transaction first.
  *
  * Everything runs in one transaction that is rolled back.
  */
@@ -28,8 +28,8 @@ import { pool } from "@workspace/db";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = path.resolve(__dirname, "../../../../lib/db/migrations");
-const M0205 = readFileSync(path.join(MIGRATIONS, "0205_copyright_notices.sql"), "utf8");
-const M0206 = readFileSync(path.join(MIGRATIONS, "0206_drop_comments_flagged.sql"), "utf8");
+const M0206 = readFileSync(path.join(MIGRATIONS, "0206_copyright_notices.sql"), "utf8");
+const M0207 = readFileSync(path.join(MIGRATIONS, "0207_drop_comments_flagged.sql"), "utf8");
 
 async function refused(client: PoolClient, query: string, params: unknown[], pattern: RegExp): Promise<void> {
   await client.query("SAVEPOINT s");
@@ -45,7 +45,7 @@ async function report(client: PoolClient, tag: string, category: string, resolut
   )).rows[0]!.id);
 }
 
-describe("migration 0205: copyright notices, counter-notices and strikes", () => {
+describe("migration 0206: copyright notices, counter-notices and strikes", () => {
   it("gives every copyright report one notice row, strikes nothing, enforces the window and the one-accepted rule, and is idempotent", async () => {
     const client = await pool.connect();
     try {
@@ -58,8 +58,8 @@ describe("migration 0205: copyright notices, counter-notices and strikes", () =>
       const had = await report(client, tag, "copyright", null);
       await client.query(`INSERT INTO copyright_notices (report_id, received_at, channel) VALUES ($1, now() - interval '9 days', 'post')`, [had]);
 
-      await client.query(M0205);
-      await client.query(M0205);
+      await client.query(M0206);
+      await client.query(M0206);
 
       const notices = (await client.query<{ report_id: string; channel: string; matches: boolean }>(
         `SELECT n.report_id, n.channel, n.received_at = r.created_at AS matches
@@ -98,7 +98,7 @@ describe("migration 0205: copyright notices, counter-notices and strikes", () =>
   });
 });
 
-describe("migration 0206: drop comments.flagged", () => {
+describe("migration 0207: drop comments.flagged", () => {
   it("drops the column, keeps every comment's status, refuses an approved-and-flagged comment, and is idempotent", async () => {
     const client = await pool.connect();
     try {
@@ -121,11 +121,11 @@ describe("migration 0206: drop comments.flagged", () => {
       const bad = Number((await client.query<{ id: string }>(
         `INSERT INTO comments (fact_id, author_id, text, status, flagged) VALUES ($1, $2, 'hidden', 'approved', true) RETURNING id`, [factId, userId],
       )).rows[0]!.id);
-      await refused(client, M0206, [], /approved and flagged/);
+      await refused(client, M0207, [], /approved and flagged/);
       await client.query(`DELETE FROM comments WHERE id = $1`, [bad]);
 
-      await client.query(M0206);
-      await client.query(M0206);
+      await client.query(M0207);
+      await client.query(M0207);
 
       const col = await client.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'comments' AND column_name = 'flagged' AND table_schema = current_schema()`);
       assert.equal(col.rowCount, 0, "the column is gone");

@@ -1,5 +1,5 @@
 /**
- * @purpose The one frame a meme's page and an Overhype's page are built in (plan docs/plans/PLAN_ITEM_PAGES.md): the picture on the left, whole and as large as its column and the window allow; on the right, in one order on both pages, the fact, who made it and when, reactions, the primary button, the next step, the maker's own controls and the link to the fact. A phone shows the same order, stacked.
+ * @purpose The one frame a meme's page and an Overhype's page are built in (plan docs/plans/PLAN_ITEM_PAGES.md): the picture on the left, whole and as large as its column and the window allow; on the right, in one order on both pages, the fact (where the picture does not already carry it), who made it and when, reactions, the primary button, the next step, the maker's own controls and the link to the fact. A phone shows the same order, stacked.
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -10,7 +10,8 @@ interface Slots {
   picture: { src: string; alt: string; overlay?: ReactNode };
   /** Under the picture: admin media info, on the meme page. */
   belowPicture?: ReactNode;
-  fact: ReactNode;
+  /** The fact beside the picture; left out where the picture already carries its words (a meme). */
+  fact?: ReactNode;
   byline: ReactNode;
   reactions: ReactNode;
   actions: ReactNode;
@@ -29,7 +30,7 @@ export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, rea
         {belowPicture}
       </div>
       <div className="min-w-0 space-y-5">
-        <p className="font-display text-2xl leading-snug" data-testid={`${prefix}-fact`}>{fact}</p>
+        {fact && <p className="font-display text-2xl leading-snug" data-testid={`${prefix}-fact`}>{fact}</p>}
         {byline && <p className="text-sm text-muted-foreground" data-testid={`${prefix}-byline`}>{byline}</p>}
         {reactions}
         {actions}

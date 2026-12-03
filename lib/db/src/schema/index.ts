@@ -43,3 +43,4 @@ export * from "./emailChoices";
 export * from "./handleHistory";
 export * from "./reports";
 export * from "./copyright";
+export * from "./stripeCheck";

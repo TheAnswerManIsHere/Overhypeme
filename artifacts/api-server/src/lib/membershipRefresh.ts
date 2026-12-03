@@ -1208,6 +1208,33 @@ export async function refreshSubscriptionSourceAfterMutation(
 }
 
 /**
+ * Whether a lifetime purchase's payment has been refunded in full, read from
+ * Stripe and writing nothing: the one question `refreshLifetimePaymentSource`
+ * asks before it writes, shared with the check against Stripe (launch Phase
+ * 10, section E), which must reach the same answer without applying it.
+ *
+ * `verified: false` means the answer could not be established: a negative
+ * conclusion ("not refunded") over an incomplete list is exactly the unsound one.
+ */
+export async function readLifetimeRefund(
+  stripe: StripeApi,
+  paymentIntentId: string,
+): Promise<{ verified: boolean; refunded: boolean }> {
+  const charges = await listAllCharges(stripe, paymentIntentId);
+  if (!charges.complete) {
+    logger.warn(
+      { paymentIntentId, reason: charges.reason },
+      "could not read every charge for a lifetime source — treating as unverified",
+    );
+    return { verified: false, refunded: false };
+  }
+  const fullyRefunded = charges.items.some(
+    (charge) => charge.refunded === true || charge.amount_refunded >= charge.amount,
+  );
+  return { verified: true, refunded: fullyRefunded };
+}
+
+/**
  * Bring a lifetime source's refund state up to date from Stripe.
  *
  * The counterpart to `refreshSubscriptionSource` for the other paid source type.
@@ -1222,22 +1249,8 @@ export async function refreshLifetimePaymentSource(
   stripe: StripeApi,
   paymentIntentId: string,
 ): Promise<{ verified: boolean; refunded: boolean }> {
-  const charges = await listAllCharges(stripe, paymentIntentId);
-  if (!charges.complete) {
-    // A negative conclusion ("not refunded") over an incomplete list is exactly
-    // the unsound one.
-    logger.warn(
-      { paymentIntentId, reason: charges.reason },
-      "could not read every charge for a lifetime source — treating as unverified",
-    );
-    return { verified: false, refunded: false };
-  }
-
-  const fullyRefunded = charges.items.some(
-    (charge) => charge.refunded === true || charge.amount_refunded >= charge.amount,
-  );
-
-  if (!fullyRefunded) return { verified: true, refunded: false };
+  const read = await readLifetimeRefund(stripe, paymentIntentId);
+  if (!read.verified || !read.refunded) return read;
 
   const lease = await claimLease("stripe_lifetime_payment", paymentIntentId);
   if (!lease) return { verified: false, refunded: true };

@@ -5,7 +5,7 @@ import { contentReportsTable } from "./reports";
 
 /**
  * Copyright notices, counter-notices and strikes (launch Phase 9, increment 3;
- * migration 0205). A notice is a copyright report (`content_reports`,
+ * migration 0206). A notice is a copyright report (`content_reports`,
  * category `copyright`) plus when it was truly received and how: the report
  * carries its target, the complainant, the preservation claim and David's
  * decision (`resolution` `upheld` = accepted, `dismissed` = rejected), so the

@@ -65,6 +65,8 @@ export const ADMIN_ACTION_VALUES = [
   "copyright_restored",
   // A missed Stripe event replayed from the admin Billing page (Issue #1244)
   "stripe_event_replayed",
+  // A run of the automatic check against Stripe, scheduled or started by an admin (launch Phase 10, increment 4)
+  "stripe_check_run",
   // A look's site-wide sample set from an engine-evaluation picture (launch Phase 7, increment 6)
   "look_sample_set",
 ] as const;

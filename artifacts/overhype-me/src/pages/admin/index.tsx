@@ -18,7 +18,7 @@ import {
   type Section,
   ago,
   money,
-  needsRows,
+  needsRows, paymentsLine,
   numberTiles,
   pipelineColumns,
   stripTiles,
@@ -106,6 +106,11 @@ function NeedsYou({ data }: { data: DashboardData }) {
           </li>
         ))}
       </ul>
+      {paymentsLine(data.needsYou) && (
+        <p className="text-xs text-muted-foreground mt-3" data-testid="needs-you-payments">
+          <Link href="/admin/billing"><span className="cursor-pointer hover:text-foreground">{paymentsLine(data.needsYou)}</span></Link>
+        </p>
+      )}
       {unavailable.length > 0 && (
         <p className="text-xs text-amber-500 mt-3" data-testid="needs-you-unavailable">
           Couldn't check: {unavailable.join(", ")}. These may need you; open their screens to see.
