@@ -71,9 +71,9 @@ describe("GET /og/facts/:id", () => {
 
   it("escapes what the link carries, and ignores a name the name rule refuses", async () => {
     const { id } = await fact("{NAME} once outran {POSS} own shadow.");
-    const hostile = await request(app).get(`/og/facts/${id}?displayName=${encodeURIComponent('<script>alert(1)</script>')}&pronouns=${encodeURIComponent('"><b>')}`);
+    const hostile = await request(app).get(`/og/facts/${id}?displayName=${encodeURIComponent('<ScRiPt>alert(1)</ScRiPt>')}&pronouns=${encodeURIComponent('"><b>')}`);
     assert.equal(hostile.status, 200);
-    assert.doesNotMatch(hostile.text, /<script>|"><b>/);
+    assert.doesNotMatch(hostile.text, /<script\b|"><b>/i);
     // The refused name leaves a nameless, public card.
     assert.match(hostile.headers["x-origin-cache-control"] ?? "", /^public/);
     const quoted = await request(app).get(`/og/facts/${id}?displayName=O%27Brien&pronouns=${encodeURIComponent('x"/><b')}`);
