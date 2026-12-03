@@ -36,8 +36,10 @@ import {
   gagSaveBodySchema,
   gagScopeBodySchema,
   gagDescriptionBodySchema,
+  APPROVE_BATCH_MAX,
+  pgIntIdSchema,
 } from "@workspace/api-zod";
-import type { z } from "zod";
+import { z } from "zod";
 import { requireAdmin } from "./admin";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { recordAdminAction } from "../lib/adminActions";
@@ -60,6 +62,7 @@ import { createRateLimiter } from "../lib/rateLimit";
 import { drawGagKinds } from "../lib/reviewRenderScenarios";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
+import { approveRenderBatch, listRendersToReview, tallyOutcomes } from "../lib/gags/batchReview";
 
 const router: IRouter = Router();
 // One model call per request, on a moderator's draft; the same ceiling as the tokenize route's.
@@ -291,6 +294,33 @@ router.get("/admin/gags/:gagId/renders/:renderJobId/image", requireAdmin, async 
     logger.error({ err, gagId, renderJobId }, "[gags] render image stream failed");
     res.status(500).json({ error: "image_stream_failed" });
   }
+});
+
+// ─── Batch render approval (launch Phase 13, increment 2) ────────────────────
+//
+// The queue's "Renders to review" view, and approving several renders at once.
+// Each approval is the single-render approval above, run server-side one at a
+// time with the pick the admin saw; approving examples publishes nothing.
+
+const approveBatchBodySchema = z.object({
+  renders: z.array(z.object({
+    reviewId: pgIntIdSchema,
+    factId: pgIntIdSchema,
+    gagId: pgIntIdSchema,
+    attemptId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    pickAttemptId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+  }).strict()).min(1).max(APPROVE_BATCH_MAX, `At most ${APPROVE_BATCH_MAX} renders at once.`),
+}).strict();
+
+router.get("/admin/gags/renders-to-review", requireAdmin, async (_req: Request, res: Response) => {
+  res.json(await listRendersToReview());
+});
+
+router.post("/admin/gags/approve-batch", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const body = parse(approveBatchBodySchema, req, res);
+  if (!body) return;
+  const results = await approveRenderBatch(body.renders, req.user.id);
+  res.json({ results, ...tallyOutcomes(results) });
 });
 
 export default router;
