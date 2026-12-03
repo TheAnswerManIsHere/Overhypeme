@@ -41,12 +41,13 @@ const MODERATION_KEYS = new Set<string>([]);
 
 // Heat (launch Phase 6, migration 0200): what Trending, the home page's random
 // fact and Trending Topics follow. Saving one recomputes every fact's heat.
-const HEAT_KEYS = new Set([
+// In the order the card shows them: reaction, share, made, half-life.
+const HEAT_KEYS = [
   "heat_weight_reaction",
   "heat_weight_share",
   "heat_weight_made",
   "heat_half_life_days",
-]);
+];
 
 // Keys that belong elsewhere (Billing tab) or are removed from this page
 const BILLING_ONLY_KEYS = new Set([
@@ -144,15 +145,14 @@ export default function AdminConfig() {
   const limitRows   = rows.filter((r) => LIMIT_KEYS.has(r.key));
   const emailRows   = rows.filter((r) => EMAIL_KEYS.has(r.key));
   const moderationRows = rows.filter((r) => MODERATION_KEYS.has(r.key));
-  // In the setting's own order (reaction, share, made, half-life), not by key.
-  const heatRows = [...HEAT_KEYS].flatMap((k) => rows.filter((r) => r.key === k));
+  const heatRows = HEAT_KEYS.flatMap((k) => rows.filter((r) => r.key === k));
   const genericRows = rows.filter((r) =>
     !r.key.startsWith("style_suffix_") &&
     !BUDGET_KEYS.has(r.key) &&
     !LIMIT_KEYS.has(r.key) &&
     !EMAIL_KEYS.has(r.key) &&
     !MODERATION_KEYS.has(r.key) &&
-    !HEAT_KEYS.has(r.key) &&
+    !HEAT_KEYS.includes(r.key) &&
     !BILLING_ONLY_KEYS.has(r.key)
   );
 

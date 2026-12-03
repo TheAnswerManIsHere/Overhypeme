@@ -20,7 +20,7 @@ import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
 import { generatePermalinkSlug } from "../permalinkSlug";
 import { isConstraintViolation } from "../webhookHandlers";
 import { closeFriendPhoto } from "./friendPhoto";
-import { creditHeatBestEffort, holdHeatLock, lockFact } from "../heat";
+import { creditHeatBestEffort, holdHeatFact } from "../heat";
 
 
 /** What a member's picture row in My content records it as. */
@@ -131,8 +131,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // The heat lock and the fact's row before the Overhype's insert, whose
   // foreign key would otherwise share-lock the fact first and let two
   // deliveries on one fact deadlock at the credit below (lib/heat.ts).
-  await holdHeatLock(tx, "shared");
-  await lockFact(tx, attempt.factId);
+  await holdHeatFact(tx, attempt.factId);
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
   // Every delivered picture is an Overhype with its own link (plan
   // PLAN_PHASE7_OVERHYPES.md §2), with the visibility its request chose,
@@ -166,7 +165,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // Making an Overhype heats its fact, once per person per fact across memes
   // and Overhypes (Q10; lib/heat.ts), in its own savepoint: a failed credit
   // never fails the delivery.
-  await creditHeatBestEffort(tx as never, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
+  await creditHeatBestEffort(tx, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
     (err) => logger.warn({ err, attemptId }, "[memberPictures] could not credit the fact's heat"));
   return "delivered";
 }

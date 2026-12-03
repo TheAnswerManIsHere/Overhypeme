@@ -13,7 +13,7 @@ import {
   type ReactionType,
   type HeatItemKind,
 } from "@workspace/db/schema";
-import { creditHeat, factOfItem, holdHeatLock, lockFact } from "./heat";
+import { creditHeat, factOfItem, holdHeatFact } from "./heat";
 
 /**
  * Wilson score lower bound (95%) for `up` successes in `up + down` trials:
@@ -130,10 +130,7 @@ export async function setReaction(
     // every holder of both keeps.
     const heated = reaction !== null && reaction !== "dislike" && targetType !== "comment";
     const factId = heated ? await factOfItem(tx, targetType, targetId) : null;
-    if (factId !== null) {
-      await holdHeatLock(tx, "shared");
-      await lockFact(tx, factId);
-    }
+    if (factId !== null) await holdHeatFact(tx, factId);
     if (!(await lockReactionTarget(tx, targetType, targetId))) return null;
     if (reaction === null) {
       await tx.delete(reactionsTable).where(and(

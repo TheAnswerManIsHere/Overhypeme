@@ -403,7 +403,6 @@ export default function Home() {
                 <FactCard
                   key={fact.id}
                   fact={fact}
-                  rank={idx + 1}
                   index={idx}
                 />
               ))}

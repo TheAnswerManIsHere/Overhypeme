@@ -30,7 +30,9 @@ import { ADVISORY_LOCK_KEYS } from "./advisoryLockKeys";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Anything that can run a statement: the pool, or a transaction. */
-type Executor = Pick<Tx, "execute">;
+type SqlRunner = Pick<Tx, "execute">;
+/** Anything that can open a savepoint (a transaction) or a transaction (the pool). */
+type TxOpener = Pick<Tx, "transaction">;
 
 /** The four `admin_config` rows (seeded by migration 0200), and the value each falls back to if its row is absent. */
 export const HEAT_CONFIG = {
@@ -77,18 +79,28 @@ export function decayedHeat(alias?: string): SQL {
 }
 
 /** Hold the heat lock for the transaction: shared by every credit and admin removal, exclusive for a settings change. */
-export async function holdHeatLock(tx: Executor, mode: "shared" | "exclusive"): Promise<void> {
+export async function holdHeatLock(tx: SqlRunner, mode: "shared" | "exclusive"): Promise<void> {
   if (mode === "shared") await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${ADVISORY_LOCK_KEYS.heat})`);
   else await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.heat})`);
 }
 
 /** Hold a fact's row for the transaction. Returns false when the fact does not exist. */
-export async function lockFact(tx: Executor, factId: number): Promise<boolean> {
+export async function lockFact(tx: SqlRunner, factId: number): Promise<boolean> {
   const rows = await tx.execute(sql`SELECT 1 FROM facts WHERE id = ${factId} FOR UPDATE`);
   return rows.rows.length > 0;
 }
 
-export interface HeatEvent {
+/**
+ * The heat lock (shared), then the fact's row: the first two locks of every
+ * credit, in the order every holder keeps. A caller that must hold other rows
+ * too calls this before taking them. Returns false when the fact does not exist.
+ */
+export async function holdHeatFact(tx: SqlRunner, factId: number): Promise<boolean> {
+  await holdHeatLock(tx, "shared");
+  return lockFact(tx, factId);
+}
+
+export interface HeatCredit {
   userId: string;
   factId: number;
   kind: HeatEventKind;
@@ -104,9 +116,14 @@ export interface HeatEvent {
  * other rows too takes these two first (see the lock order above). Returns
  * whether the event was new.
  */
-export async function creditHeat(tx: Executor, e: HeatEvent): Promise<boolean> {
-  await holdHeatLock(tx, "shared");
-  if (!(await lockFact(tx, e.factId))) return false;
+export async function creditHeat(tx: SqlRunner, e: HeatCredit): Promise<boolean> {
+  // Most calls repeat an event already credited (a switch, a tenth share, a
+  // second meme): answered without taking a lock. A race past this read is
+  // still caught by the unique index below.
+  const seen = await tx.execute(sql`SELECT 1 FROM heat_events
+    WHERE user_id = ${e.userId} AND kind = ${e.kind} AND item_kind = ${e.itemKind} AND item_id = ${e.itemId}`);
+  if (seen.rows.length > 0) return false;
+  if (!(await holdHeatFact(tx, e.factId))) return false;
   const rows = await tx.execute(sql`
     WITH ins AS (
       INSERT INTO heat_events (user_id, fact_id, kind, item_kind, item_id)
@@ -129,7 +146,7 @@ export async function creditHeat(tx: Executor, e: HeatEvent): Promise<boolean> {
  * share recorded). The savepoint rolls back the event and the value together,
  * so the cache still equals a rebuild.
  */
-export async function creditHeatBestEffort(tx: Tx, e: HeatEvent, log: (err: unknown) => void): Promise<void> {
+export async function creditHeatBestEffort(tx: TxOpener, e: HeatCredit, log: (err: unknown) => void): Promise<void> {
   try {
     await tx.transaction((sp) => creditHeat(sp, e));
   } catch (err) {
@@ -143,9 +160,10 @@ export async function creditHeatBestEffort(tx: Tx, e: HeatEvent, log: (err: unkn
  * settings change; shared, with the facts' rows held first, for an admin
  * removal). Returns how many facts were rewritten.
  */
-export async function recomputeHeat(tx: Executor, factIds: number[] | "all"): Promise<number> {
+export async function recomputeHeat(tx: SqlRunner, factIds: number[] | "all"): Promise<number> {
   if (Array.isArray(factIds) && factIds.length === 0) return 0;
-  const where = factIds === "all" ? sql`TRUE` : sql`f.id IN (${sql.join(factIds.map((id) => sql`${id}`), sql`, `)})`;
+  // "all" rewrites only facts that hold heat or have events; the rest are zero and stay so.
+  const where = factIds === "all" ? sql`(f.heat <> 0 OR EXISTS (SELECT 1 FROM heat_events e WHERE e.fact_id = f.id))` : sql`f.id IN (${sql.join(factIds.map((id) => sql`${id}`), sql`, `)})`;
   const rows = await tx.execute(sql`
     UPDATE facts f
        SET heat = COALESCE((
@@ -158,7 +176,7 @@ export async function recomputeHeat(tx: Executor, factIds: number[] | "all"): Pr
 }
 
 /** The fact a meme or an Overhype credits, or null when it is gone. */
-export async function factOfItem(tx: Executor, itemKind: HeatItemKind, itemId: number): Promise<number | null> {
+export async function factOfItem(tx: SqlRunner, itemKind: HeatItemKind, itemId: number): Promise<number | null> {
   if (itemKind === "fact") return itemId;
   const table = itemKind === "meme" ? sql`memes` : sql`user_ai_images`;
   const rows = await tx.execute<{ fact_id: number | null }>(sql`SELECT fact_id FROM ${table} WHERE id = ${itemId}`);
@@ -181,15 +199,14 @@ export interface HeroCandidate {
  * out so a running test suite never surfaces in the dev hero.
  */
 export async function heroPool(executor: Pick<typeof db, "select"> = db): Promise<HeroCandidate[]> {
-  const heat = decayedHeat();
   const rows = await executor
-    .select({ fact: factsTable, heat: sql<number>`${heat}::float8` })
+    .select({ fact: factsTable, heat: sql<number>`${decayedHeat()}::float8`.as("pool_heat") })
     .from(factsTable)
     .where(and(
       eq(factsTable.isActive, true),
       or(isNull(factsTable.submittedById), not(like(factsTable.submittedById, "t%"))),
     ))
-    .orderBy(desc(heat), desc(factsTable.wilsonScore), desc(factsTable.id))
+    .orderBy(sql`pool_heat DESC`, desc(factsTable.wilsonScore), desc(factsTable.id))
     .limit(HERO_POOL_SIZE);
   return rows.map((r) => ({ fact: r.fact, heat: Number(r.heat) }));
 }
@@ -222,15 +239,15 @@ export function pickHero(pool: HeroCandidate[], seen: ReadonlySet<number>, rando
  * list is unchanged). `search` filters by name, as before.
  */
 export async function trendingHashtags(limit: number, search?: string): Promise<{ id: number; name: string; factCount: number }[]> {
-  const heat = decayedHeat("f");
   const rows = await db.execute<{ id: number; name: string; fact_count: number }>(sql`
+    WITH live AS (SELECT f.id, ${decayedHeat("f")} AS heat FROM facts f WHERE f.is_active = true AND f.heat > 0)
     SELECT h.id, h.name, h.fact_count
       FROM hashtags h
       LEFT JOIN fact_hashtags fh ON fh.hashtag_id = h.id
-      LEFT JOIN facts f ON f.id = fh.fact_id AND f.is_active = true
+      LEFT JOIN live ON live.id = fh.fact_id
      ${search ? sql`WHERE h.name ILIKE ${`%${search}%`}` : sql``}
      GROUP BY h.id
-     ORDER BY COALESCE(sum(${heat}), 0) DESC, h.fact_count DESC, h.id ASC
+     ORDER BY COALESCE(sum(live.heat), 0) DESC, h.fact_count DESC, h.id ASC
      LIMIT ${limit}`);
   return rows.rows.map((r) => ({ id: Number(r.id), name: r.name, factCount: Number(r.fact_count) }));
 }

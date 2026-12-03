@@ -18,7 +18,7 @@ import { logger } from "../lib/logger";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { verifyCaptcha } from "../lib/captcha";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
-import { eq, sql, desc, asc, ilike, and, inArray, isNull, not, like, or } from "drizzle-orm";
+import { eq, sql, desc, asc, ilike, and, inArray } from "drizzle-orm";
 import {
   ListFactsQueryParams, GetFactParams,
   ListCommentsParams, ListCommentsQueryParams, AddCommentParams, AddCommentBody,
