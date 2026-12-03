@@ -57,7 +57,7 @@ export async function lockAccountForSpend(userId: string, tx: Executor): Promise
  * caller holds the account lock (`lockAccountForSpend`).
  */
 export async function assertCanSpendPicture(userId: string, tx: Executor): Promise<number> {
-  const live = await readCreditMode();
+  const live = await readCreditMode(tx);
   const balance = await creditBalance(userId, tx, live);
   if (balance < 1) throw new NoCreditError(balance);
   const lots = await openLots(userId, live, tx);

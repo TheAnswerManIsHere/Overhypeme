@@ -35,7 +35,7 @@ export interface CreditEntry {
  * read strictly (`./mode.ts`); an unreadable mode throws, never guesses.
  */
 export async function creditBalance(userId: string, executor: Executor = db, live?: boolean): Promise<number> {
-  const mode = await resolveCreditMode(live);
+  const mode = await resolveCreditMode(live, executor);
   const [row] = await executor
     .select({ balance: sql<number>`COALESCE(SUM(${creditLedgerTable.credits}), 0)::int` })
     .from(creditLedgerTable)
@@ -50,7 +50,7 @@ export async function creditBalance(userId: string, executor: Executor = db, liv
  * `(kind, ref, lot)` makes exactly the rows one write produced.
  */
 export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, executor: Executor = db, live?: boolean): Promise<CreditEntry[]> {
-  const mode = await resolveCreditMode(live);
+  const mode = await resolveCreditMode(live, executor);
   return executor
     .select({
       id: sql<number>`min(${creditLedgerTable.id})::int`,
@@ -80,7 +80,7 @@ export async function openLots(userId: string, live: boolean, executor: Executor
  * migration 0173). The picture flow and the welcome email ask the same question.
  */
 export async function nextPictureIsFree(userId: string, executor: Executor = db, live?: boolean): Promise<boolean> {
-  const [oldest] = await openLots(userId, await resolveCreditMode(live), executor);
+  const [oldest] = await openLots(userId, await resolveCreditMode(live, executor), executor);
   if (!oldest) return false;
   const [lot] = await executor.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, oldest.lotId)).limit(1);
   return lot?.kind === "free_grant";
@@ -116,7 +116,7 @@ export async function applyAdminAdjustment(input: AdminAdjustment): Promise<{ ap
     if (!account) throw new CreditAdjustmentError("user_not_found", "User not found");
     // One read of the mode for the whole adjustment: the balance, the lots a
     // debit draws on and the settlement all see the same credits.
-    const live = await readCreditMode();
+    const live = await readCreditMode(tx);
 
     const kind: CreditLedgerKind = input.credits > 0 ? "admin_grant" : "admin_debit";
     const earlier = await tx

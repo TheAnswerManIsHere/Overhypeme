@@ -183,7 +183,7 @@ export async function unspentOfLot(lotId: number, tx: Executor): Promise<number>
  * (`./mode.ts`).
  */
 export async function unspentPaidCredits(userId: string, tx: Executor, live?: boolean): Promise<number> {
-  const mode = await resolveCreditMode(live);
+  const mode = await resolveCreditMode(live, tx);
   const rows = await tx.execute<{ unspent: number }>(sql`
     SELECT COALESCE(SUM(GREATEST(0, l.credits + COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = l.id), 0))), 0)::int AS unspent
     FROM credit_purchases p JOIN credit_ledger l ON l.id = p.lot_id

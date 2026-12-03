@@ -214,7 +214,7 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const factId = idParam.safeParse(req.params["factId"]);
   if (!factId.success) { res.status(400).json({ error: "Invalid fact" }); return; }
-  const live = await readCreditMode(); // one read for both credit readers
+  const live = await readCreditMode(db); // one read for both credit readers
   const [gags, credits, nextIsFree] = await Promise.all([availableGags(factId.data), creditBalance(req.user.id, db, live), nextPictureIsFree(req.user.id, db, live)]);
   res.json({
     gags: gags.map((g) => ({

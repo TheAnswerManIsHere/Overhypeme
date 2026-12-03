@@ -251,7 +251,7 @@ export async function applyPack(tx: Executor, prepared: PackPrepared): Promise<P
   if (!prepared.grant) await lockAccountForSpend(purchase.userId, tx);
   // Settlement runs among the lots the active mode shows (./mode.ts); an
   // unreadable mode rolls the whole apply back, and Stripe redelivers.
-  const live = await readCreditMode();
+  const live = await readCreditMode(tx);
   const target = takebackFor(purchase, prepared.money.refundedCents + prepared.money.disputedCents);
   const reconciled = await reconcileTakeback({ userId: purchase.userId, providerRef: purchase.providerRef, lotId: purchase.lotId, target }, tx, live);
   if (granted && reconciled === 0) await settleDeficits(purchase.userId, tx, live);

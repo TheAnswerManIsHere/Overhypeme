@@ -13,6 +13,7 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import { readStripeLiveModeStrict } from "../stripeModeRead";
+import type { Executor } from "../visualConceptOwner";
 
 /** The stored Stripe mode could not be read, so which credits count is unknown: a spend is refused, never guessed. */
 export class CreditModeUnreadableError extends Error {
@@ -29,18 +30,23 @@ export class CreditModeUnreadableError extends Error {
  * stored mode, never `isLiveMode()`, which answers "test" both for "stored as
  * test" and for "the read failed" — on the live site that would hide every real
  * credit and surface test ones.
+  *
+ * `executor` is the connection the read runs on, and it is required: a caller
+ * inside a transaction passes the transaction, so the read never asks the pool
+ * for a second connection while it holds one (the pool has no checkout
+ * deadline; PR #1524, round 1). A caller outside one passes `db`.
  */
-export async function readCreditMode(): Promise<boolean> {
+export async function readCreditMode(executor: Executor): Promise<boolean> {
   try {
-    return await readStripeLiveModeStrict();
+    return await readStripeLiveModeStrict(executor);
   } catch (err) {
     throw new CreditModeUnreadableError(err);
   }
 }
 
 /** The mode given, or the stored mode read strictly when none is: the one default every reader uses. */
-export async function resolveCreditMode(live?: boolean): Promise<boolean> {
-  return live ?? readCreditMode();
+export async function resolveCreditMode(live: boolean | undefined, executor: Executor): Promise<boolean> {
+  return live ?? readCreditMode(executor);
 }
 
 /**

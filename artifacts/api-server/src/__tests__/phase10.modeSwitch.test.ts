@@ -386,13 +386,19 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
       app.use(express.json());
       app.use(authMiddleware);
       app.use(adminRouter);
-      const [row] = await db.select({ value: adminConfigTable.value }).from(adminConfigTable).where(eq(adminConfigTable.key, "stripe_live_mode"));
-
-      const res = await request(app).patch("/admin/config/stripe_live_mode").set("authorization", `Bearer ${sid}`).send({ value: "true" });
-      assert.equal(res.status, 400);
-      assert.equal(res.body.error, LIVE_STRIPE_REFUSED_OUTSIDE_PUBLISHED);
-      const [after] = await db.select({ value: adminConfigTable.value }).from(adminConfigTable).where(eq(adminConfigTable.key, "stripe_live_mode"));
-      assert.equal(after?.value, row?.value, "the stored mode did not change");
+      // The route edits an existing setting (404 for none), so the row exists as a seeded database has it.
+      const [before] = await db.select({ value: adminConfigTable.value }).from(adminConfigTable).where(eq(adminConfigTable.key, "stripe_live_mode"));
+      await setStoredMode(false);
+      try {
+        const res = await request(app).patch("/admin/config/stripe_live_mode").set("authorization", `Bearer ${sid}`).send({ value: "true" });
+        assert.equal(res.status, 400);
+        assert.equal(res.body.error, LIVE_STRIPE_REFUSED_OUTSIDE_PUBLISHED);
+        const [after] = await db.select({ value: adminConfigTable.value }).from(adminConfigTable).where(eq(adminConfigTable.key, "stripe_live_mode"));
+        assert.equal(after?.value, "false", "the stored mode did not change");
+      } finally {
+        if (before) await setStoredMode(before.value === "true");
+        else await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "stripe_live_mode"));
+      }
     });
 
     it("the fake driver is unaffected: it answers as a live-mode account where a test asks it to", async () => {

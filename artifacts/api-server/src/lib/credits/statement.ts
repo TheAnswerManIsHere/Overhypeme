@@ -54,7 +54,7 @@ interface RawLine {
 }
 
 export async function memberCreditStatement(userId: string, limit: number, executor: Executor = db, live?: boolean): Promise<MemberCreditStatement> {
-  const mode = await resolveCreditMode(live);
+  const mode = await resolveCreditMode(live, executor);
   const list = (kinds: readonly string[]) => sql.join(kinds.map((k) => sql`${k}`), sql`, `);
   const picture = list(CREDIT_PICTURE_KINDS);
   const [, pictureReturn] = CREDIT_PICTURE_KINDS;
