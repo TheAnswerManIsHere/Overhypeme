@@ -56,6 +56,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   // mounted ahead of this gate (app.ts), listed here so the decision is visible.
   "POST /email/unsubscribe": { allowed: true, why: "stops list email by an email's link; the token is the authority (launch Phase 12)", beforeLookup: true },
   "POST /email/unsubscribe/one-click": { allowed: true, why: "a mail client's one-click unsubscribe (RFC 8058; launch Phase 12)", beforeLookup: true },
+  "POST /email/unsubscribe/invites": { allowed: true, why: "blocks share invites by an invite's link; the token is the authority (launch Phase 12, increment 4)", beforeLookup: true },
   "PUT /users/me/email-choices": { allowed: true, why: "list email keeps sending during a pause, so a member can still stop it (launch Phase 12)" },
 
   // Refused: what visitors and members do on purpose.

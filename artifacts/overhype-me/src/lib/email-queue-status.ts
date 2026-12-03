@@ -9,6 +9,7 @@ const SKIP_REASON_LABEL: Record<string, string> = {
   recipient_unsubscribed: "Skipped — recipient unsubscribed",
   recipient_address_changed: "Skipped — recipient changed their email address",
   legacy_list_mail_retired: "Skipped — queued by an older version, retired",
+  recipient_suppressed: "Skipped — address bounced, reported spam, or blocked invites",
 };
 
 type Row = { status: string; skipReason?: string | null };

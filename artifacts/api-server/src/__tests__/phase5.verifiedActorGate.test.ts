@@ -46,7 +46,7 @@ const SUPPORT = ["POST /support/contact"];
 // from every account state (plan: a member held at a sign-in step, or
 // suspended, can still unsubscribe). These routes are mounted ahead of the
 // gate (app.ts), so the entries record the decision rather than enforce it.
-const UNSUBSCRIBE = ["POST /email/unsubscribe", "POST /email/unsubscribe/one-click"];
+const UNSUBSCRIBE = ["POST /email/unsubscribe", "POST /email/unsubscribe/one-click", "POST /email/unsubscribe/invites"];
 const PLAN_EXCEPTIONS = {
   suspended: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE],
   deletion_pending: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, "POST /users/me/deletion/cancel"],

@@ -33,9 +33,9 @@ if (!basePath && !isBuild) {
   throw new Error("BASE_PATH environment variable is required but was not provided.");
 }
 
-/** `/unsubscribe` → `/unsubscribe.html` (launch Phase 12), ahead of the app's fallback. */
+/** `/unsubscribe` → `/unsubscribe.html` and `/stop-invites` → `/stop-invites.html` (launch Phase 12), ahead of the app's fallback. */
 function standalonePages(): Plugin {
-  const pages: Record<string, string> = { "/unsubscribe": "/unsubscribe.html" };
+  const pages: Record<string, string> = { "/unsubscribe": "/unsubscribe.html", "/stop-invites": "/stop-invites.html" };
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
     const url = req.url ?? "";
     const cut = url.search(/[?#]/);
