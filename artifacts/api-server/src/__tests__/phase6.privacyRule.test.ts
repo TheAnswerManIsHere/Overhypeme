@@ -373,7 +373,8 @@ describe("the creator page lists only what the rule calls listable", () => {
     const made: Array<{ kind: "meme" | "overhype"; id: number; listed: boolean }> = [];
     for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }]) {
       const owner = c.state === "leaving" ? leaver : ids.owner!;
-      const listed = c.isPublic && c.state === "live";
+      // Listable exactly when the rule shows it to a signed-out visitor.
+      const listed = expected(c.isPublic, c.state, "anon") === "viewable";
       made.push({ kind: "meme", id: (await meme(owner, c.isPublic, c.state)).id, listed });
       if (c.state !== "quarantined") made.push({ kind: "overhype", id: (await overhype(owner, c.isPublic, c.state)).id, listed });
     }
