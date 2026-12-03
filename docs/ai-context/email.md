@@ -183,7 +183,10 @@ unticked, not recorded), what members have **chosen now** per list, and
 **blocked addresses** by reason. Beside them: lists turned off in the last 7 and
 30 days by source (the sign-up answer is not a change), and the last Fact of the
 Day batch (queued, left out before queueing, held back at sending). Counts only;
-no address or member is named.
+no address or member is named. "Held back at sending" is read from the batch's
+queue rows, which Email Queue → Clear finished and retention delete; once fewer
+remain than the batch queued, it reads "Not available", never a false 0 (PR
+#1514 round 2).
 
 ## Gotchas
 

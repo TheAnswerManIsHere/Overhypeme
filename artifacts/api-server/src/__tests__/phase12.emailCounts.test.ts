@@ -7,16 +7,19 @@
  * The database is shared with other test files, so every assertion is on the
  * change this file's own rows make.
  */
+process.env.RESEND_API_KEY = process.env.RESEND_API_KEY ?? "re_test_dummy";
+
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { db } from "@workspace/db";
-import { asyncJobsTable, emailListChoiceHistoryTable, emailSuppressionsTable, factOfTheDaySendsTable, usersTable } from "@workspace/db/schema";
-import { eq, like, sql } from "drizzle-orm";
+import { asyncJobsTable, emailListChoiceHistoryTable, emailSuppressionsTable, factOfTheDaySendsTable, factsTable, usersTable } from "@workspace/db/schema";
+import { eq, inArray, like, sql } from "drizzle-orm";
 import { readEmailCounts, type EmailCounts } from "../lib/emailCounts.js";
 import { backfillListChoices, setChoice, suppressAddress } from "../lib/emailChoices.js";
 import emailChoicesRouter from "../routes/emailChoices.js";
+import { choiceOnRecipients, queueFactOfTheDay } from "../jobs/factOfTheDay.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 
 const P = `p12cnt_${randomUUID().slice(0, 8)}_`;
@@ -92,12 +95,34 @@ describe("the admin email counts", () => {
     assert.equal(now.turnedOff.last30Days.complaint - afterCounts.turnedOff.last30Days.complaint, 1);
   });
 
-  it("reports the last Fact of the Day batch: queued, left out at queueing, held back at delivery", async () => {
-    const [rec] = await db.insert(factOfTheDaySendsTable).values({ sendDay: DAY, factId: null, queued: 3, skipped: 1 }).returning({ createdAt: factOfTheDaySendsTable.createdAt });
-    const job = (result: unknown) => ({ queue: "email", status: "done", payload: { kind: "fact_of_the_day", to: `${P}x@test.local` }, result, createdAt: rec!.createdAt });
-    await db.insert(asyncJobsTable).values([job({ skipped: true, reason: "recipient_suppressed" }), job({ providerId: "re_1" })] as never);
-    const c = await readEmailCounts();
-    assert.deepEqual(c.lastFactOfTheDay, { sendDay: DAY, queued: 3, skippedAtQueueing: 1, heldBackAtDelivery: 1 });
+  it("reports the last batch from the rows the real producer writes; once any are cleared, held back is not available, never a false 0", async () => {
+    class Rollback extends Error {}
+    const a = await member("ticked");
+    const b = await member("ticked");
+    await assert.rejects(db.transaction(async (tx) => {
+      const [fact] = await tx.insert(factsTable).values({ text: `${P} {NAME} out-stares the sun.`, isActive: true, score: 1 }).returning({ id: factsTable.id, text: factsTable.text });
+      const recipients = (await choiceOnRecipients(tx)).filter((r) => r.id === a.id || r.id === b.id);
+      assert.equal(recipients.length, 2);
+      const result = await queueFactOfTheDay(tx, fact!, recipients, { insertUnderTestKey: true });
+      assert.deepEqual(result, { sent: 2, skipped: 0 });
+      await tx.insert(factOfTheDaySendsTable).values({ sendDay: DAY, factId: fact!.id, queued: result.sent, skipped: result.skipped });
+      const ours = sql`${asyncJobsTable.queue} = 'email' AND ${asyncJobsTable.payload}->>'kind' = 'fact_of_the_day' AND ${asyncJobsTable.payload}->>'to' IN (${a.email}, ${b.email})`;
+
+      // Both still queued: nothing held back yet, and a real zero is 0.
+      assert.deepEqual((await readEmailCounts(tx)).lastFactOfTheDay, { sendDay: DAY, queued: 2, skippedAtQueueing: 0, heldBackAtDelivery: 0 });
+
+      // One sent, one held back at the delivery gate.
+      const rows = await tx.select({ id: asyncJobsTable.id }).from(asyncJobsTable).where(ours).orderBy(asyncJobsTable.id);
+      await tx.update(asyncJobsTable).set({ status: "done", result: { providerId: "re_1" } }).where(eq(asyncJobsTable.id, rows[0]!.id));
+      await tx.update(asyncJobsTable).set({ status: "done", result: { skipped: true, reason: "recipient_suppressed" } }).where(eq(asyncJobsTable.id, rows[1]!.id));
+      assert.equal((await readEmailCounts(tx)).lastFactOfTheDay?.heldBackAtDelivery, 1);
+
+      // Email Queue → Clear finished deletes every finished row, the held-back one
+      // included: the figure is no longer known, so it is not reported as 0.
+      await tx.delete(asyncJobsTable).where(inArray(asyncJobsTable.id, [rows[0]!.id, rows[1]!.id]));
+      assert.equal((await readEmailCounts(tx)).lastFactOfTheDay?.heldBackAtDelivery, null);
+      throw new Rollback();
+    }), Rollback);
   });
 
   it("is admins only, and answers the same shape over HTTP", async () => {

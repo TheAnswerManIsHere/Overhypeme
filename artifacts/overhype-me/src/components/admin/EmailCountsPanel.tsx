@@ -13,7 +13,8 @@ export interface EmailCounts {
   choicesOn: { fact_of_the_day: number; product_news: number };
   turnedOff: { last7Days: Record<TurnOffSource, number>; last30Days: Record<TurnOffSource, number> };
   suppressions: { hard_bounce: number; complaint: number; invite_block: number };
-  lastFactOfTheDay: { sendDay: string; queued: number; skippedAtQueueing: number; heldBackAtDelivery: number } | null;
+  /** `heldBackAtDelivery` is null once the batch's emails were cleared from the queue. */
+  lastFactOfTheDay: { sendDay: string; queued: number; skippedAtQueueing: number; heldBackAtDelivery: number | null } | null;
 }
 
 const SOURCE_LABEL: Record<TurnOffSource, string> = {
@@ -116,12 +117,14 @@ export function EmailCountsPanel() {
             <Row label="Asked for no invites (invites only)" value={counts.suppressions.invite_block} />
           </Group>
           <div className="md:col-span-2 lg:col-span-4 border-t border-border pt-4">
-            <Group title="Last Fact of the Day" note={counts.lastFactOfTheDay ? `Sent on ${counts.lastFactOfTheDay.sendDay} (New York day).` : "None sent yet."}>
+            <Group title="Last Fact of the Day" note={counts.lastFactOfTheDay
+              ? `Sent on ${counts.lastFactOfTheDay.sendDay} (New York day).${counts.lastFactOfTheDay.heldBackAtDelivery === null ? " Held back at sending is not available: some of its emails are no longer in the email queue." : ""}`
+              : "None sent yet."}>
               {counts.lastFactOfTheDay && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-6">
                   <Row label="Queued" value={counts.lastFactOfTheDay.queued} />
                   <Row label="Left out before queueing" value={counts.lastFactOfTheDay.skippedAtQueueing} />
-                  <Row label="Held back at sending" value={counts.lastFactOfTheDay.heldBackAtDelivery} />
+                  <Row label="Held back at sending" value={counts.lastFactOfTheDay.heldBackAtDelivery ?? "Not available"} />
                 </div>
               )}
             </Group>

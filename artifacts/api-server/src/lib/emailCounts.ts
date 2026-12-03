@@ -23,8 +23,15 @@ export interface EmailCounts {
   turnedOff: { last7Days: Record<TurnOffSource, number>; last30Days: Record<TurnOffSource, number> };
   /** Addresses blocked from delivery, by reason. */
   suppressions: Record<EmailSuppressionReason, number>;
-  /** The last Fact of the Day batch: its day, how many were queued, how many were left out at queueing, and how many of those queued were then held back at delivery. Null before the first. */
-  lastFactOfTheDay: { sendDay: string; queued: number; skippedAtQueueing: number; heldBackAtDelivery: number } | null;
+  /**
+   * The last Fact of the Day batch: its day, how many were queued, how many
+   * were left out at queueing, and how many of those queued were then held
+   * back at delivery. Null before the first. `heldBackAtDelivery` is read from
+   * the batch's queue rows, which can be cleared (Email Queue → Clear finished,
+   * retention): when fewer of them remain than were queued it is null, "not
+   * available", never a false 0 (PR #1514 round 2).
+   */
+  lastFactOfTheDay: { sendDay: string; queued: number; skippedAtQueueing: number; heldBackAtDelivery: number | null } | null;
 }
 
 const zeros = <K extends string>(keys: readonly K[]): Record<K, number> => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
@@ -70,13 +77,18 @@ export async function readEmailCounts(executor: Executor = db): Promise<EmailCou
   }
 
   // The batch is one transaction, so its email rows were written at the record's own moment.
-  const [last] = rowsOf<{ send_day: string; queued: number; skipped: number; held_back: number }>(await executor.execute(sql`
-    SELECT s.send_day::text AS send_day, s.queued, s.skipped,
-           (SELECT count(*)::int FROM async_jobs j
-             WHERE j.queue = 'email' AND j.payload->>'kind' = 'fact_of_the_day'
-               AND j.created_at BETWEEN s.created_at - interval '1 minute' AND s.created_at + interval '1 minute'
-               AND j.status = 'done' AND (j.result->>'skipped')::boolean IS TRUE) AS held_back
+  // Every row of the batch is counted, whatever its status, so a batch still
+  // going out is not mistaken for one whose rows were cleared.
+  const [last] = rowsOf<{ send_day: string; queued: number; skipped: number; rows: number; held_back: number }>(await executor.execute(sql`
+    SELECT s.send_day::text AS send_day, s.queued, s.skipped, b.rows, b.held_back
       FROM fact_of_the_day_sends s
+      CROSS JOIN LATERAL (
+        SELECT count(*)::int AS rows,
+               count(*) FILTER (WHERE j.status = 'done' AND (j.result->>'skipped')::boolean IS TRUE)::int AS held_back
+          FROM async_jobs j
+         WHERE j.queue = 'email' AND j.payload->>'kind' = 'fact_of_the_day'
+           AND j.created_at BETWEEN s.created_at - interval '1 minute' AND s.created_at + interval '1 minute'
+      ) b
      ORDER BY s.send_day DESC LIMIT 1`));
 
   return {
@@ -90,6 +102,8 @@ export async function readEmailCounts(executor: Executor = db): Promise<EmailCou
     choicesOn,
     turnedOff: { last7Days, last30Days },
     suppressions,
-    lastFactOfTheDay: last ? { sendDay: last.send_day, queued: last.queued, skippedAtQueueing: last.skipped, heldBackAtDelivery: last.held_back } : null,
+    lastFactOfTheDay: last
+      ? { sendDay: last.send_day, queued: last.queued, skippedAtQueueing: last.skipped, heldBackAtDelivery: last.rows >= last.queued ? last.held_back : null }
+      : null,
   };
 }

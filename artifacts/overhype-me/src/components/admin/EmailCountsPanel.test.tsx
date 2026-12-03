@@ -36,6 +36,15 @@ describe("EmailCountsPanel", () => {
     expect(panel).toContain("Held back at sending1");
   });
 
+  it("says held back is not available once the batch's emails were cleared, never 0", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { ...COUNTS, lastFactOfTheDay: { ...COUNTS.lastFactOfTheDay!, heldBackAtDelivery: null } })));
+    render(<EmailCountsPanel />);
+    await screen.findByText("Sign-up answer");
+    const panel = screen.getByTestId("email-counts").textContent ?? "";
+    expect(panel).toContain("Held back at sendingNot available");
+    expect(panel).toContain("no longer in the email queue");
+  });
+
   it("says when none has been sent yet", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json(200, { ...COUNTS, lastFactOfTheDay: null })));
     render(<EmailCountsPanel />);
