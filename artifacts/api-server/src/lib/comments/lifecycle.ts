@@ -126,6 +126,8 @@ export type LifecycleResult = { ok: true } | { ok: false; reason: "not_found" | 
 async function changeComment(
   commentId: number,
   change: (tx: Tx, cur: Comment) => Promise<boolean | "not_author" | "deleted">,
+  /** The change writes restriction rows, so whether it is restricted is read again after it. */
+  restrictionChange = false,
 ): Promise<{ ok: true; cur: Comment } | { ok: false; reason: "not_found" | "not_author" }> {
   return db.transaction(async (tx) => {
     const [cur] = await tx.select().from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
@@ -133,7 +135,8 @@ async function changeComment(
     const restrictedBefore = await isRestricted("comment", commentId, tx);
     const after = await change(tx, cur);
     if (after === "not_author") return { ok: false, reason: "not_author" } as const;
-    const visibleAfter = after !== "deleted" && after && !(await isRestricted("comment", commentId, tx));
+    const restrictedAfter = restrictionChange ? await isRestricted("comment", commentId, tx) : restrictedBefore;
+    const visibleAfter = after !== "deleted" && after && !restrictedAfter;
     await moveCount(tx, cur.factId, isCommentVisible(cur, restrictedBefore), visibleAfter);
     return { ok: true, cur } as const;
   });
@@ -154,7 +157,7 @@ export async function setCommentRestriction(
     if ("place" in op) await placeRestriction(tx, { ...op.place, kind: "comment", key: commentId });
     else await liftRestrictions(tx, op.lift, op.by);
     return cur.status === "approved" && !cur.flagged;
-  });
+  }, true);
   return r.ok ? { ok: true } : r;
 }
 

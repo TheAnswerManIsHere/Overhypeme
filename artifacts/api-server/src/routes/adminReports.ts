@@ -8,7 +8,7 @@ import { Readable } from "node:stream";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, preservationClaimsTable, type ContentReport } from "@workspace/db/schema";
+import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, preservationClaimsTable, type ContentReport, type PreservationClaim } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
 import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { ObjectStorageService } from "../lib/objectStorage";
@@ -52,7 +52,7 @@ const Note = z.object({ note: z.string().trim().max(2000).optional() });
 /** What the queue shows of a report: never a minor report's material. */
 function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number }) {
   const minor = r.category === "minor";
-  const snap = r.targetSnapshot as Record<string, unknown>;
+  const snap = r.targetSnapshot;
   return {
     id: r.id,
     reference: referenceFor(r.id),
@@ -60,7 +60,7 @@ function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; c
     targetKey: r.targetKey,
     existed: snap.existed !== false,
     // The queue previews text and links; a minor report shows neither.
-    preview: minor ? null : { text: typeof snap.text === "string" ? snap.text : null, slug: typeof snap.slug === "string" ? snap.slug : null, factId: snap.factId ?? null },
+    preview: minor ? null : { text: str(snap.text), slug: str(snap.slug), factId: snap.factId ?? null },
     category: r.category,
     intimate: r.intimate,
     intake: r.intake,
@@ -89,7 +89,18 @@ router.get("/admin/reports/count", requireAdmin, async (_req, res) => {
   res.json({ count: n, urgent });
 });
 
+/** How a report's material stands, from its claim. */
+function preservationState(claim: PreservationClaim | undefined): "none" | "pending" | "kept" | "held" | "unavailable" {
+  if (!claim || claim.releasedAt) return "none";
+  if (claim.unavailableAt) return "unavailable";
+  if (claim.kind === "hold") return "held";
+  return claim.satisfiedAt ? "kept" : "pending";
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
 router.get("/admin/reports", requireAdmin, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
   const closed = req.query["status"] === "closed";
   const rows = await db.select().from(contentReportsTable)
     .where(closed ? eq(contentReportsTable.status, "closed") : ne(contentReportsTable.status, "closed"))
@@ -98,29 +109,45 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
       ? [desc(contentReportsTable.closedAt)]
       : [sql`(${contentReportsTable.category} = 'minor' OR ${contentReportsTable.deadlineAt} IS NOT NULL) DESC`, sql`${contentReportsTable.deadlineAt} ASC NULLS LAST`, contentReportsTable.createdAt]))
     .limit(200);
+  if (rows.length === 0) { res.json({ reports: [] }); return; }
+
+  // Every count below is scoped to this page's items, addresses and owners.
   const ids = rows.map((r) => r.id);
-  const [restrictions, claims, addressCounts, itemCounts, ownerCounts] = ids.length === 0 ? [[], [], [], [], []] : await Promise.all([
+  const targets = sql.join(rows.map((r) => sql`(${r.targetKind}, ${r.targetKey})`), sql`, `);
+  const hashes = [...new Set(rows.map((r) => r.reporterAddressHash).filter((h): h is string => !!h))];
+  const owners = [...new Set(rows.map((r) => str(r.targetSnapshot.ownerId)).filter((o): o is string => !!o))];
+  const [restrictions, claims, addressCounts, itemCounts, ownerCounts] = await Promise.all([
     db.select({ id: contentRestrictionsTable.id, cause: contentRestrictionsTable.cause, reportId: contentRestrictionsTable.reportId, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey })
-      .from(contentRestrictionsTable).where(isNull(contentRestrictionsTable.liftedAt)),
+      .from(contentRestrictionsTable).where(and(isNull(contentRestrictionsTable.liftedAt), sql`(${contentRestrictionsTable.targetKind}, ${contentRestrictionsTable.targetKey}) IN (${targets})`)),
     db.select().from(preservationClaimsTable).where(inArray(preservationClaimsTable.reportId, ids)),
-    db.execute<{ h: string; n: number }>(sql`SELECT reporter_address_hash AS h, count(*)::int AS n FROM content_reports WHERE resolution = 'dismissed' AND reporter_address_hash IS NOT NULL GROUP BY 1`).then((r) => r.rows),
-    db.execute<{ k: string; n: number }>(sql`SELECT target_kind || ':' || target_key AS k, count(*)::int AS n FROM content_reports GROUP BY 1`).then((r) => r.rows),
-    db.execute<{ o: string; n: number }>(sql`SELECT target_snapshot->>'ownerId' AS o, count(*)::int AS n FROM content_reports WHERE target_snapshot->>'ownerId' IS NOT NULL GROUP BY 1`).then((r) => r.rows),
+    hashes.length === 0 ? [] : db.execute<{ h: string; n: number }>(sql`
+      SELECT reporter_address_hash AS h, count(*)::int AS n FROM content_reports
+      WHERE resolution = 'dismissed' AND reporter_address_hash IN (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)}) GROUP BY 1`).then((r) => r.rows),
+    db.execute<{ k: string; n: number }>(sql`
+      SELECT target_kind || ':' || target_key AS k, count(*)::int AS n FROM content_reports
+      WHERE (target_kind, target_key) IN (${targets}) GROUP BY 1`).then((r) => r.rows),
+    owners.length === 0 ? [] : db.execute<{ o: string; n: number }>(sql`
+      SELECT target_snapshot->>'ownerId' AS o, count(*)::int AS n FROM content_reports
+      WHERE target_snapshot->>'ownerId' IN (${sql.join(owners.map((o) => sql`${o}`), sql`, `)}) GROUP BY 1`).then((r) => r.rows),
   ]);
   const byAddress = new Map(addressCounts.map((a) => [a.h, a.n]));
   const byItem = new Map(itemCounts.map((a) => [a.k, a.n]));
   const byOwner = new Map(ownerCounts.map((a) => [a.o, a.n]));
-  res.setHeader("Cache-Control", "private, no-store");
+  const claimOf = new Map(claims.map((c) => [c.reportId, c]));
+  const restrictionsOf = new Map<string, Array<{ id: number; cause: string; reportId: number | null }>>();
+  for (const x of restrictions) {
+    const k = `${x.kind}:${x.key}`;
+    restrictionsOf.set(k, [...(restrictionsOf.get(k) ?? []), { id: x.id, cause: x.cause, reportId: x.reportId }]);
+  }
   res.json({
     reports: rows.map((r) => {
-      const claim = claims.find((c) => c.reportId === r.id);
-      const preservation = !claim ? "none" : claim.unavailableAt ? "unavailable" : claim.kind === "hold" ? (claim.releasedAt ? "none" : "held") : claim.satisfiedAt ? "kept" : claim.releasedAt ? "none" : "pending";
-      const ownerId = typeof r.targetSnapshot.ownerId === "string" ? r.targetSnapshot.ownerId : null;
+      const item = `${r.targetKind}:${r.targetKey}`;
+      const ownerId = str(r.targetSnapshot.ownerId);
       return queueRow(r, {
-        restrictions: restrictions.filter((x) => x.kind === r.targetKind && x.key === r.targetKey).map((x) => ({ id: x.id, cause: x.cause, reportId: x.reportId })),
-        preservation,
+        restrictions: restrictionsOf.get(item) ?? [],
+        preservation: preservationState(claimOf.get(r.id)),
         addressDismissed: r.reporterAddressHash ? (byAddress.get(r.reporterAddressHash) ?? 0) : 0,
-        itemReports: byItem.get(`${r.targetKind}:${r.targetKey}`) ?? 0,
+        itemReports: byItem.get(item) ?? 0,
         ownerReports: ownerId ? (byOwner.get(ownerId) ?? 0) : 0,
       });
     }),
@@ -159,39 +186,26 @@ router.get("/admin/reports/:id/image", requireAdmin, async (req, res) => {
   res.status(404).json({ error: "image_not_found" });
 });
 
-router.post("/admin/reports/:id/uphold", requireAdmin, async (req, res) => {
-  const id = idParam(req);
-  const b = Note.safeParse(req.body ?? {});
-  if (id === null || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
-  await act(res, () => upholdReport(id, adminId(req), b.data.note ?? null));
-});
+/** A report action that takes an optional recorded note. */
+function noteAction(path: string, run: (id: number, adminId: string, note: string | null) => Promise<unknown>): void {
+  router.post(`/admin/reports/:id/${path}`, requireAdmin, async (req, res) => {
+    const id = idParam(req);
+    const b = Note.safeParse(req.body ?? {});
+    if (id === null || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
+    await act(res, () => run(id, adminId(req), b.data.note ?? null));
+  });
+}
 
-router.post("/admin/reports/:id/dismiss", requireAdmin, async (req, res) => {
-  const id = idParam(req);
-  const b = Note.safeParse(req.body ?? {});
-  if (id === null || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
-  await act(res, () => dismissReport(id, adminId(req), b.data.note ?? null));
-});
+noteAction("uphold", upholdReport);
+noteAction("dismiss", dismissReport);
+noteAction("child-safety", confirmChildSafety);
+noteAction("not-child-safety", notChildSafety);
 
 router.post("/admin/reports/:id/assess", requireAdmin, async (req, res) => {
   const id = idParam(req);
   if (id === null) { res.status(400).json({ error: "Invalid request" }); return; }
   res.setHeader("Cache-Control", "private, no-store");
   await act(res, async () => ({ material: await assessMinorReport(id, adminId(req)) }));
-});
-
-router.post("/admin/reports/:id/child-safety", requireAdmin, async (req, res) => {
-  const id = idParam(req);
-  const b = Note.safeParse(req.body ?? {});
-  if (id === null || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
-  await act(res, () => confirmChildSafety(id, adminId(req), b.data.note ?? null));
-});
-
-router.post("/admin/reports/:id/not-child-safety", requireAdmin, async (req, res) => {
-  const id = idParam(req);
-  const b = Note.safeParse(req.body ?? {});
-  if (id === null || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
-  await act(res, () => notChildSafety(id, adminId(req), b.data.note ?? null));
 });
 
 router.post("/admin/restrictions/:id/lift", requireAdmin, async (req, res) => {

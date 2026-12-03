@@ -27,6 +27,7 @@ import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { childSafetyGoverns, isRestricted, liftRestrictions, placeRestriction, type RestrictionInput } from "./restrictions";
 import { releaseClaims } from "./preservation";
+import { readStored } from "./handlingCopies";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 
 export class ReportActionError extends Error {
@@ -159,11 +160,8 @@ export type AssessedMaterial = { kind: "text"; text: string } | { kind: "image";
 async function firstReadable(paths: string[]): Promise<{ bytes: Buffer; contentType: string } | null> {
   const storage = new ObjectStorageService();
   for (const path of paths) {
-    try {
-      const res = await storage.downloadObject(await storage.getObjectEntityFile(path), 0);
-      if (!res.ok) continue;
-      return { bytes: Buffer.from(await res.arrayBuffer()), contentType: (res.headers.get("content-type") ?? "image/png").split(";")[0]!.trim() };
-    } catch { /* try the next */ }
+    const stored = await readStored(storage, path);
+    if (stored) return stored;
   }
   return null;
 }

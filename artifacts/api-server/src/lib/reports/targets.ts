@@ -9,7 +9,7 @@
  * one that does (plan, *Security, Permissions, and Validation*).
  */
 import type { Request } from "express";
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   commentsTable,
@@ -40,6 +40,12 @@ export interface ResolvedTarget {
   material: ClaimMaterial;
   /** Whether a member reporting it may see it now (ordinary intake refuses what they cannot). */
   viewableBy: (req: Request) => boolean;
+}
+
+/** A fact's or comment's id as submitted, or null. */
+function positiveInt(key: string): number | null {
+  const id = Number(key);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 const nothing = (kind: ReportTargetKind, key: string): ResolvedTarget => ({
@@ -104,8 +110,8 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
       };
     }
     case "fact": {
-      const id = Number(key);
-      if (!Number.isSafeInteger(id) || id <= 0) return nothing(kind, key);
+      const id = positiveInt(key);
+      if (id === null) return nothing(kind, key);
       const [f] = await executor
         .select({ id: factsTable.id, text: factsTable.text, ownerId: factsTable.submittedById, visible: sql<boolean>`(${factPublic()})`.mapWith(Boolean) })
         .from(factsTable)
@@ -120,8 +126,8 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
       };
     }
     case "comment": {
-      const id = Number(key);
-      if (!Number.isSafeInteger(id) || id <= 0) return nothing(kind, key);
+      const id = positiveInt(key);
+      if (id === null) return nothing(kind, key);
       const [c] = await executor
         .select({ id: commentsTable.id, text: commentsTable.text, ownerId: commentsTable.authorId, factId: commentsTable.factId, visible: sql<boolean>`(${commentVisible()})`.mapWith(Boolean) })
         .from(commentsTable)
@@ -154,25 +160,29 @@ export async function findKnownCopies(target: ResolvedTarget, executor: Executor
     out.set(`${c.kind}:${c.key}`, c);
   };
 
-  // Exact copies: any stored file with the same content hash as one of the target's.
-  const exact = await executor.execute<{ object_path: string; meme_slug: string | null }>(sql`
+  // Exact copies: any stored file with the same content hash as one of the
+  // target's, resolved to the items holding them in three batched reads.
+  const pathList = sql.join(paths.map((p) => sql`${p}`), sql`, `);
+  const exact = await executor.execute<{ object_path: string | null; meme_slug: string | null }>(sql`
     SELECT DISTINCT o.object_path, o.meme_slug FROM image_provenance o
-    WHERE o.sha256 IN (SELECT p.sha256 FROM image_provenance p WHERE p.object_path IN (${sql.join(paths.map((p) => sql`${p}`), sql`, `)}))
-      AND (o.object_path IS NULL OR o.object_path NOT IN (${sql.join(paths.map((p) => sql`${p}`), sql`, `)}))
+    WHERE o.sha256 IN (SELECT p.sha256 FROM image_provenance p WHERE p.object_path IN (${pathList}))
+      AND (o.object_path IS NULL OR o.object_path NOT IN (${pathList}))
   `);
-  for (const r of exact.rows) {
-    if (r.meme_slug) {
-      const [m] = await executor.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.permalinkSlug, r.meme_slug)).limit(1);
-      if (m) add({ kind: "meme", key: String(m.id), why: "exact" });
-      continue;
-    }
-    if (!r.object_path) continue;
-    const [u] = await executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, r.object_path)).limit(1);
-    if (u) { add({ kind: "photo", key: u.p, why: "exact" }); continue; }
-    const [a] = await executor.select({ id: userAiImagesTable.id }).from(userAiImagesTable)
-      .where(and(or(eq(userAiImagesTable.storagePath, r.object_path), eq(userAiImagesTable.markedPath, r.object_path)), eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE))).limit(1);
-    if (a) add({ kind: "overhype", key: String(a.id), why: "exact" });
-  }
+  const slugs = [...new Set(exact.rows.map((r) => r.meme_slug).filter((x): x is string => !!x))];
+  const files = [...new Set(exact.rows.filter((r) => !r.meme_slug && r.object_path).map((r) => r.object_path!))];
+  const [memes, uploads, overhypes] = await Promise.all([
+    slugs.length ? executor.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.permalinkSlug, slugs)) : [],
+    files.length ? executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, files)) : [],
+    files.length
+      ? executor.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(and(
+          or(inArray(userAiImagesTable.storagePath, files), inArray(userAiImagesTable.markedPath, files)),
+          eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
+        ))
+      : [],
+  ]);
+  for (const m of memes) add({ kind: "meme", key: String(m.id), why: "exact" });
+  for (const u of uploads) add({ kind: "photo", key: u.p, why: "exact" });
+  for (const o of overhypes) add({ kind: "overhype", key: String(o.id), why: "exact" });
 
   // An uploaded photo's exact copies by its scan hash.
   if (target.kind === "photo") {

@@ -25,8 +25,6 @@ import { preservationClaimsTable, type ClaimMaterial, type ReportTargetKind } fr
 import type { ObjectStorageService } from "../objectStorage";
 import type { Executor } from "./restrictions";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /** The SQL condition for a claim that still blocks destruction. */
 const BLOCKING = sql`released_at IS NULL AND satisfied_at IS NULL AND unavailable_at IS NULL`;
 
@@ -101,7 +99,7 @@ export interface ClaimInput {
  * Place a claim, first, before anything else intake does. Takes the boundary
  * lock exclusive for the rest of `tx`, so no destroyer is mid-delete.
  */
-export async function placeClaim(tx: Tx | Executor, input: ClaimInput): Promise<number> {
+export async function placeClaim(tx: Executor, input: ClaimInput): Promise<number> {
   await holdBoundaryExclusive(tx);
   const [row] = await tx
     .insert(preservationClaimsTable)

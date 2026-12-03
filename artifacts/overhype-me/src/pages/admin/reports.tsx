@@ -89,6 +89,18 @@ function itemLink(r: Report): string | null {
   return null;
 }
 
+/**
+ * An action's handler: post, then refresh the list, or show the server's
+ * reason (or `fail`). A note is sent only when one was written.
+ */
+function action(path: string, onDone: () => void, setError: (e: string | null) => void, fail = "That failed.") {
+  return async (note: string) => {
+    const { ok, data } = await post(path, { note: note || undefined });
+    if (ok) onDone();
+    else setError(String(data.error ?? fail));
+  };
+}
+
 async function post(path: string, body: unknown = {}): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -139,18 +151,10 @@ function MinorActions({ r, onDone, setError }: { r: Report; onDone: () => void; 
       <div className="flex flex-wrap gap-2">
         <ConfirmedAction label="Confirm: hand to child safety" variant="danger" testId="child-safety"
           confirmText="The evidence is preserved as a child-safety case in manual handling. You file it on NCMEC's form and record the filing on the Safety screen. The item stays hidden for good."
-          onRun={async (note) => {
-            const { ok, data } = await post(`/api/admin/reports/${r.id}/child-safety`, { note: note || undefined });
-            if (!ok) { setError(String(data.error ?? "The hand-off failed.")); return; }
-            onDone();
-          }} />
+          onRun={action(`/api/admin/reports/${r.id}/child-safety`, onDone, setError, "The hand-off failed.")} />
         <ConfirmedAction label="Not a child-safety matter" testId="not-child-safety"
           confirmText="The hold is released and this report's restriction lifts. Anything else keeping it hidden stays."
-          onRun={async (note) => {
-            const { ok, data } = await post(`/api/admin/reports/${r.id}/not-child-safety`, { note: note || undefined });
-            if (!ok) { setError(String(data.error ?? "That failed.")); return; }
-            onDone();
-          }} />
+          onRun={action(`/api/admin/reports/${r.id}/not-child-safety`, onDone, setError, "That failed.")} />
       </div>
       {r.status === "closed" && r.quarantineId && <Link href="/admin/safety" className="text-xs text-primary underline">Open the Safety screen to file it</Link>}
     </div>
@@ -232,18 +236,10 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
         <div className="flex flex-wrap gap-2">
           <ConfirmedAction label="Uphold: keep it hidden" variant="danger" testId="uphold"
             confirmText="It stays hidden (or is hidden now), with any confirmed copies. Nothing is deleted. Its owner is told; a reporter who left an address is told the outcome."
-            onRun={async (note) => {
-              const { ok, data } = await post(`/api/admin/reports/${r.id}/uphold`, { note: note || undefined });
-              if (!ok) { setError(String(data.error ?? "That failed.")); return; }
-              onDone();
-            }} />
+            onRun={action(`/api/admin/reports/${r.id}/uphold`, onDone, setError, "That failed.")} />
           <ConfirmedAction label="Dismiss" testId="dismiss"
             confirmText="This report's restriction lifts. Anything else keeping it hidden stays."
-            onRun={async (note) => {
-              const { ok, data } = await post(`/api/admin/reports/${r.id}/dismiss`, { note: note || undefined });
-              if (!ok) { setError(String(data.error ?? "That failed.")); return; }
-              onDone();
-            }} />
+            onRun={action(`/api/admin/reports/${r.id}/dismiss`, onDone, setError, "That failed.")} />
         </div>
       )}
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}

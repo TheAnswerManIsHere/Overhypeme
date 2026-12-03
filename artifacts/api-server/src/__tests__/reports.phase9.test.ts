@@ -12,7 +12,7 @@ import type { Request } from "express";
 import { db } from "@workspace/db";
 import {
   commentsTable, contentReportsTable, contentRestrictionsTable, factsTable, handlingCopiesTable, imageProvenanceTable,
-  memesTable, ncmecReportsTable, preservationClaimsTable, quarantinedMemesTable, uploadImageMetadataTable, usersTable,
+  memesTable, ncmecReportsTable, preservationClaimsTable, quarantinedMemesTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -24,7 +24,6 @@ import memesRouter from "../routes/memes.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
-import { deletionStamp } from "../lib/contentVisibility.js";
 import { postComment, deleteComment } from "../lib/comments/lifecycle.js";
 import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { placeRestriction, liftRestrictions, isRestricted } from "../lib/reports/restrictions.js";
@@ -387,4 +386,3 @@ describe("the child-safety hand-off", () => {
   });
 });
 
-void inArray; void uploadImageMetadataTable; void deletionStamp;

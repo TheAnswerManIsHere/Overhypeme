@@ -29,9 +29,9 @@ import { makeHandlingCopy } from "./handlingCopies";
 import { notifyOwner } from "./mail";
 
 /** Intimate images carry 48 clock hours from receipt, weekends included (Q3: 1, Q6: 1). */
-export const INTIMATE_DEADLINE_MS = 48 * 3_600_000;
+const INTIMATE_DEADLINE_MS = 48 * 3_600_000;
 /** A comment hides once this many distinct members report it (Q5: 1). */
-export const COMMENT_HIDE_THRESHOLD = 3;
+const COMMENT_HIDE_THRESHOLD = 3;
 
 export function isLegalCategory(c: ReportCategory): boolean {
   return (LEGAL_REPORT_CATEGORIES as readonly string[]).includes(c);
@@ -40,10 +40,6 @@ export function isLegalCategory(c: ReportCategory): boolean {
 /** Whether a report of this category hides the item at once (Q5: 1). */
 export function hidesAtOnce(category: ReportCategory, intimate: boolean): boolean {
   return category === "minor" || (category === "about_me" && intimate);
-}
-
-export function isUrgent(category: ReportCategory, intimate: boolean): boolean {
-  return hidesAtOnce(category, intimate);
 }
 
 export interface ReportSubmission {
@@ -95,14 +91,15 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       if (dup) return { duplicate: true as const };
     }
 
-    const urgent = target.exists && isUrgent(input.category, input.intimate);
+    const intimate = input.category === "about_me" && input.intimate;
+    const urgent = target.exists && hidesAtOnce(input.category, input.intimate);
     const now = new Date();
     const [report] = await tx.insert(contentReportsTable).values({
       targetKind: input.kind,
       targetKey: target.key,
       targetSnapshot: { ...target.snapshot, existed: target.exists },
       category: input.category,
-      intimate: input.category === "about_me" && input.intimate,
+      intimate,
       intake: input.intake,
       // A signed-in member's legal report is still attributed to them; the
       // once-per-category rule covers member intake only.
@@ -113,8 +110,8 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       reporterNetworkHash: input.networkHash,
       details: input.details,
       form: { ...input.form, ...(legal && input.reporterUserId ? { signedInAs: input.reporterUserId } : {}) },
-      deadlineAt: target.exists && input.category === "about_me" && input.intimate ? new Date(now.getTime() + INTIMATE_DEADLINE_MS) : null,
-      knownCopies: target.exists && input.category === "about_me" && input.intimate ? await findKnownCopies(target, tx) : [],
+      deadlineAt: target.exists && intimate ? new Date(now.getTime() + INTIMATE_DEADLINE_MS) : null,
+      knownCopies: target.exists && intimate ? await findKnownCopies(target, tx) : [],
     }).onConflictDoNothing().returning({ id: contentReportsTable.id });
     if (!report) return { duplicate: true as const };
 

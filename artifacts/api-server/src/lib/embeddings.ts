@@ -2,6 +2,7 @@
  * pgvector embedding utilities using OpenAI text-embedding-3-small (384 dims).
  * Requires OPENAI_API_KEY (a direct OpenAI key — the Replit proxy does not support /embeddings).
  */
+import { factPublicRaw } from "./reports/restrictions";
 import type OpenAI from "openai";
 import { db, factsTable } from "@workspace/db";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -86,7 +87,9 @@ export async function findSimilarFacts(
       canonical_text,
       1 - (embedding <=> ${vectorLiteral}::vector) AS similarity
     FROM facts
-    WHERE embedding IS NOT NULL AND is_active = true
+    -- Public facts only: a fact restricted by a report (launch Phase 9,
+    -- increment 2) never comes back as a member's "similar fact" text.
+    WHERE embedding IS NOT NULL AND ${factPublicRaw("facts")}
     ORDER BY embedding <=> ${vectorLiteral}::vector
     LIMIT ${limit}
   `);

@@ -25,7 +25,8 @@ function handlingSubPath(ext: string): string {
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
 
-async function readStored(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+/** A stored file's bytes and type, or null when it cannot be read. */
+export async function readStored(storage: ObjectStorageService, path: string): Promise<{ bytes: Buffer; contentType: string } | null> {
   try {
     const file = await storage.getObjectEntityFile(path);
     const res = await storage.downloadObject(file, 0);
