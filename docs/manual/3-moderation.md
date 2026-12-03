@@ -1,7 +1,7 @@
 # Chapter 3 · Moderation
 
 > How a user-submitted fact gets reviewed and either published or rejected —
-> the [three human gates](../ai-context/glossary.md#gate) it passes through, and why the process is shaped to spend
+> the four steps it passes through, and why the process is shaped to spend
 > money only on submissions a human has already vouched for.
 >
 > **Overhype.me has two separate moderation systems**, and this chapter is
@@ -20,82 +20,71 @@
 
 Every fact entering the system — a user submission or an admin/API [bulk import](../ai-context/glossary.md#bulk-import) — lands
 in a [review queue](../ai-context/glossary.md#review-queue), not the live catalogue. There is no other way in: a fact
-cannot be created directly. A
-moderator walks it through three gates — **[Triage](../ai-context/glossary.md#triage)**, **[Visual Concept](../ai-context/glossary.md#visual-concept)**, and
-**[Test Renders](../ai-context/glossary.md#test-renders)** — and only a fact that clears all three goes live. The whole
-design exists to answer two questions cheaply and in order: *does this fact
-deserve to exist?*, then *does its joke work as a picture?*, spending one
-picture per saved version of a gag to judge that, and only then to spend the
-rest of the (real, per-image) money on rendering it.
+cannot be created directly. A moderator takes it through four steps —
+**[Triage](../ai-context/glossary.md#triage)**, **Reading**, **Gags and renders**
+and **Approved Renders** — and only a fact that clears them goes live. The
+whole design answers two questions cheaply and in order: *does this fact
+deserve to exist?*, then *does its joke work as a picture?* Nothing is drawn
+until the moderator asks for it, one render at a time.
 
 Going live is gated just as strictly on the way out: a fact cannot be
 published, by any code path, without an approved gag, and a gag is offered
-only with its approved male, female and pet examples — the database itself
-refuses both ([decision](../ai-context/decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)).
+only with its approved male example (female and pet are optional since
+2026-11-28) — the database itself refuses both
+([decision](../ai-context/decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 
 ## How it works
 
-### For the moderator (three steps)
+### For the moderator (four steps)
 
-The review opens as a three-step wizard:
+The review opens as a four-step wizard (rebuilt in launch Phase 13,
+increment 2):
 
-1. **Triage.** The cheap first pass. The moderator sees the submitted fact, the
-   duplicate check's verdict on it (with the match it found), and who sent it, and either **rejects** it (with
-   a reason) or **[provisionally approves](../ai-context/glossary.md#provisional-approval)** it. Provisional approval is the moment
-   the paid **[moderation prep](../ai-context/glossary.md#moderation-prep)** — [enrichment](../ai-context/glossary.md#enrichment) and visual-idea
-   drafting, with no renders yet — is allowed to begin; before it,
-   none of that moderation spend has happened. Test renders are a separate,
-   later spend, and only ever at the moderator's ask: nothing draws by itself. (Cheap pre-submit
-   affordances the [submitter](../ai-context/glossary.md#submitter) already used — tokenizing the fact, suggesting
-   pronouns, duplicate-checking — do touch utility LLMs and embeddings; what
-   Triage gates is the expensive moderation pipeline, not every LLM call ever
-   made about the fact.)
+1. **Triage.** The cheap first pass. The moderator sees the submitted fact
+   (its wording can be edited here and only here), the duplicate check's
+   verdict, and who sent it, and either **rejects** it (with a reason) or
+   **[provisionally approves](../ai-context/glossary.md#provisional-approval)** it. Provisional approval is the moment the paid
+   **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin; before it, none of that spend has
+   happened.
 
-2. **Visual Concept.** After the AI has classified the fact, the review arrives
-   here. The moderator works on the **Visual Concept** — the plain-language
-   "describe the picture" scene that is the authoritative description of how the
-   gag works visually. They can accept one of several AI-drafted idea cards, edit
-   one, or write their own, then **"approve the [visual gag](../ai-context/glossary.md#visual-gag)."** Spend here is
-   deliberately small: saving a gag stores it and draws nothing, so the
-   moderator can keep changing the scene and its bubbles before paying for a
-   picture.
+2. **Reading.** The fact is read: research, then a draft humor note saying
+   what the joke is. The moderator edits the note if needed and approves it,
+   which starts the gag ideas.
 
-   Writing the concept (and the rest of the [Visual Strategy Override](../ai-context/glossary.md#visual-strategy-override), in
-   Advanced Options) is plain-English authoring — naming the subject naturally
-   is enough. Clicking Save [auto-tokenizes](../ai-context/glossary.md#tokenize) it and shows the moderator the
-   personalized version before it persists, so the same scene works correctly
-   no matter who the fact ends up rendered for.
+3. **Gags and renders.** One screen for writing the gags and testing how they
+   draw. At the top, the **gag ideas** — shown as they are being written, so
+   the moderator sees at once that ideas are coming — each offering to be used
+   as a gag. Below, one card per [visual gag](../ai-context/glossary.md#visual-gag) (up to three): its scene and
+   speech bubbles, its one-line description, and **one render window** with a
+   choice of subject — male, female or pet, male by default. Switching the
+   choice never draws. **"Save" stores the gag and draws nothing; "Save and
+   draw" saves it and asks for one render of the chosen subject.** The first
+   "Save and draw" also checks that the gag ideas are written and a scene is
+   saved, and only then moves the fact into testing renders. **"Approve this
+   render"** makes a render that gag's example. Each gag keeps its **drawn
+   versions**: pick two to see their scenes side by side with the changes
+   marked, and "Use this version" to bring an earlier scene back.
 
-3. **Test Renders.** Each gag arrives with its three render windows, and none
-   is drawn until the moderator asks: each window has its own "Draw this
-   render", and "Render female and pet" draws those two together. The
-   moderator draws the male render first and iterates until the gag works,
-   then draws its **female and pet** renders, approves all three as the gag's **examples**, and finally
-   **approves for production** (which publishes the fact), which needs every
-   offered gag to have its three. From here they can also **send the fact back
-   to Visual Concept** if the gag itself needs rethinking
-   ([decision](../ai-context/decisions.md#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates)).
+4. **Approved Renders.** What has been approved: each gag's **hero render**
+   (its male example) and any female and pet examples, the final hashtags,
+   and **Approve for Production**, which publishes the fact. A place per gag
+   waits for styled examples, which come later.
 
-**Rejection only happens at Triage.** Once a submission clears that first
-pass, it can no longer be rejected — a failed prep, an unfinished Visual
-Concept, or a render that isn't working just leaves the fact **pending**. It's
-on the moderator/admin to fix the underlying issue (retry prep, rework the
-concept, fix the render); the fact only ever moves forward to production once
-that's done, never sideways into rejected.
+**Reject, with a reason, is on every step until the fact goes live**, after a
+confirmation once past triage. Rejecting a submission that never went live
+deletes its unpublished fact and its renders; the review and its reason stay.
 
-**A "refresh" (re-processing an already-live fact with updated [taxonomy](../ai-context/glossary.md#taxonomy) or
-enrichment) is a separate case, and it is never a fact rejection.** The fact
-already exists and stays published in the database no matter what happens to
-the refresh — declining just means the proposed update isn't promoted; the
-fact keeps its current, unchanged production content until a future refresh
-succeeds. There's no "reason" picker for this (duplicate/spam/offensive
-questions don't apply to a fact that's already live) — just an optional note
-explaining why.
+**Working in batches.** The moderation queue has two more views. **Renders
+to review** lists every finished render waiting for approval across all facts
+being tested; the moderator ticks several and approves them together, each
+through the same approval as one click. **Ready to publish** lists the facts
+whose every gag has its approved male example; ticking several and publishing
+them runs the same production approval once per fact. A render or fact that
+changed since it was shown is refused with the reason, and the rest go ahead.
 
 Throughout, the queue and the modal show live status at [two altitudes](../ai-context/glossary.md#two-altitudes) — a
-per-fact "what's happening now" (Enriching… → Generating visual ideas… → Ready
-for concept review → Rendering… → Renders ready) and an aggregate view — so a
-moderator never has to guess whether [background work](../ai-context/glossary.md#background-work) is running, done, or stuck.
+per-fact "what's happening now" and an aggregate view — so a moderator never
+has to guess whether [background work](../ai-context/glossary.md#background-work) is running, done, or stuck.
 
 ### Taking a fact down, and bringing it back
 

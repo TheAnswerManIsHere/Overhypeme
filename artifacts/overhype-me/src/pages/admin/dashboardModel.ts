@@ -177,11 +177,11 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
   };
   if (n.rendersAwaiting.status === "ok") {
     const d = n.rendersAwaiting.data;
-    capped("renders", d, "renders to approve", `${atLeast(d)} ${d.count === 1 ? "fact has" : "facts have"} test renders ready to approve`, "Approving a render does not make the fact live", "/admin/moderation?stage=test_renders", "Review renders", d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "");
+    capped("renders", d, "renders to approve", `${atLeast(d)} ${d.count === 1 ? "fact has" : "facts have"} test renders ready to approve`, "Approving a render does not make the fact live", "/admin/moderation?view=renders", "Review renders", d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "");
   }
   if (n.readyToPublish.status === "ok") {
     const d = n.readyToPublish.data;
-    capped("publish", d, "facts ready to publish", `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} ready to publish`, "Every gag has its approved example; publishing makes them live", "/admin/moderation?stage=test_renders", "Publish", d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "");
+    capped("publish", d, "facts ready to publish", `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} ready to publish`, "Every gag has its approved example; publishing makes them live", "/admin/moderation?view=publish", "Publish", d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "");
   }
   if (n.stuck.status === "ok") {
     const d = n.stuck.data;

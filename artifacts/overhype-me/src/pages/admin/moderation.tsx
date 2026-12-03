@@ -34,6 +34,7 @@ import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
 import { VisualConceptCandidates } from "@/components/admin/VisualConceptCandidates";
 import { GagsPanel } from "@/components/admin/gags/GagsPanel";
 import { ApprovedRenders } from "@/components/admin/gags/ApprovedRenders";
+import { ReadyToPublish, RendersToReview } from "@/components/admin/moderation/BatchViews";
 import { SubmissionWording, type WordingSaved } from "@/components/admin/SubmissionWording";
 import { DuplicateMatchPanel, DuplicateVerdictLine, NOT_CHECKED, duplicateMatchShown, useDuplicateCheck, verdictLabel, type DuplicateView } from "@/components/admin/DuplicateVerdict";
 import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
@@ -111,6 +112,13 @@ interface ReviewsResponse {
 /** The pending stages the queue can be narrowed to. */
 export type ModerationStageFilter = "triage" | "reading" | "gags" | "test_renders";
 const STAGE_FILTER_LABELS: Record<ModerationStageFilter, string> = { triage: "Triage", reading: "Reading", gags: "Gags", test_renders: "Test Renders" };
+/** The queue's batch views (launch Phase 13, increment 2), opened by `?view=`. */
+export type ModerationBatchView = "renders" | "publish";
+export function batchViewFromSearch(search: string): ModerationBatchView | null {
+  const v = new URLSearchParams(search).get("view");
+  return v === "renders" || v === "publish" ? v : null;
+}
+
 export function stageFromSearch(search: string): ModerationStageFilter | null {
   const s = new URLSearchParams(search).get("stage");
   return s && s in STAGE_FILTER_LABELS ? (s as ModerationStageFilter) : null;
@@ -1044,6 +1052,7 @@ function FactReviewsPanel() {
   // A stage named in the address (the dashboard's pipeline links, launch
   // Phase 13, increment 1) narrows the pending queue to that stage.
   const [stageFilter, setStageFilter] = useState<ModerationStageFilter | null>(() => stageFromSearch(typeof window !== "undefined" ? window.location.search : ""));
+  const [batchView, setBatchView] = useState<ModerationBatchView | null>(() => batchViewFromSearch(typeof window !== "undefined" ? window.location.search : ""));
   const { data, loading, error, load } = useReviews(statusFilter, page, search, statusFilter === "pending" ? stageFilter : null);
 
   useEffect(() => {
@@ -1103,8 +1112,31 @@ function FactReviewsPanel() {
     { label: "All", value: "all" },
   ];
 
+  const ViewSwitch = (
+    <div className="flex items-center gap-2 flex-wrap" data-testid="moderation-views">
+      {([[null, "Queue"], ["renders", "Renders to review"], ["publish", "Ready to publish"]] as Array<[ModerationBatchView | null, string]>).map(([v, label]) => (
+        <button key={label} onClick={() => { setBatchView(v); if (v == null) { setInitialized(false); } }} data-testid={`moderation-view-${v ?? "queue"}`}
+          className={`px-3 py-1 text-xs font-semibold rounded-sm border transition-colors ${
+            batchView === v ? "bg-foreground text-background border-foreground" : "bg-card text-muted-foreground border-border hover:text-foreground"
+          }`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (batchView) {
+    return (
+      <div className="space-y-4">
+        {ViewSwitch}
+        {batchView === "renders" ? <RendersToReview /> : <ReadyToPublish />}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {ViewSwitch}
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
         <input

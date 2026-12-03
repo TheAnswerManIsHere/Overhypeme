@@ -1,11 +1,13 @@
 /**
- * The moderation review's Test Renders step, driven in a real browser (plan
- * docs/plans/PLAN_GAG_EXAMPLES.md, Testing Plan item 8): the review-wide render
- * grid, its scenario checkboxes and the "How the AI read this fact" panel are
- * gone; each gag shows a male, a female and a pet tile; the Final hashtags
- * editor keeps a section of its own and its tags still ship with the approval;
- * and a gag there is its three render windows and nothing else from the gag
- * setup (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 11), with "Back to gags".
+ * The moderation workbench, "Gags and renders", and Approved Renders, driven in
+ * a real browser (launch Phase 13, increment 2; plan
+ * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md): the gag ideas sit above the gags;
+ * each gag has one render window, male by default, whose subject choice never
+ * draws; the first "Save and draw" at the gags stage takes the unchanged gate
+ * and only then draws; Approved Renders shows the approved examples, keeps the
+ * Final hashtags section, and its tags still ship with the approval. The
+ * review-wide render grid, its scenario checkboxes and the "How the AI read
+ * this fact" panel stay gone.
  *
  * The review and its gags are stubbed: what the server does with the approval
  * (the per-gag gate, the hashtags) is tested against the real database in the
@@ -91,34 +93,50 @@ function historyEntry(attemptId: number, over: Partial<RenderHistoryEntry> = {})
   };
 }
 
-test.describe("Admin · moderation · Test Renders per gag", () => {
+test.describe("Admin · moderation · Gags and renders", () => {
   test.beforeEach(async ({ context, page }) => {
     const login = await context.request.post("/api/auth/dev-admin-login");
     expect(login.ok(), `dev-admin-login should be 200, got ${login.status()}`).toBe(true);
     await page.setViewportSize(DESKTOP);
   });
 
-  test("each gag is its male, female and pet windows and nothing else, the grid is gone, and the hashtags still ship", async ({ page }) => {
+  test("each gag has one render window, male by default, below the gag ideas; Approved Renders shows the examples and the hashtags still ship", async ({ page }) => {
     const server = await stubReview(page);
+    const draws: string[] = [];
+    await page.route(new RegExp(`/api/admin/facts/${FACT_ID}/gags/\\d+/renders$`), (route: Route) => { draws.push(route.request().url()); return route.fulfill({ json: server.view }); });
     await page.goto("/admin/moderation");
     await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
 
+    await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
+    const ideas = await page.getByTestId("visual-concepts").boundingBox();
+    const panel = await page.getByTestId("gags-panel").boundingBox();
+    expect(ideas && panel && ideas.y < panel.y, "the gag ideas sit above the visual gags").toBe(true);
+
     const cards = page.getByTestId("gag-card");
     await expect(cards).toHaveCount(2);
-    for (const kind of ["male", "female", "pet"]) {
-      await expect(cards.first().locator(`[data-testid="gag-render"][data-kind="${kind}"]`), `gag 1 has a ${kind} tile`).toBeVisible();
-    }
-    await expect(cards.first()).toContainText("Visual gag 1");
-    await expect(cards.first().getByTestId("gag-render-picked"), "each window says its render is approved").toHaveCount(3);
-    // Nothing else from the gag setup: no editor, no save, no removing or adding a gag.
-    for (const id of ["visual-concept-textarea", "gag-save", "gag-remove", "gag-add", "gag-state", "gag-example-words"]) {
-      await expect(page.getByTestId(id), `no ${id} on Test Renders`).toHaveCount(0);
-    }
-    await expect(page.getByTestId("back-to-visual-concept")).toHaveText(/Back to Gags/);
+    const window1 = cards.first().getByTestId("gag-workbench-render");
+    await expect(window1.getByTestId("gag-render"), "one render window per gag").toHaveCount(1);
+    await expect(window1.getByTestId("gag-render-kind")).toHaveValue("male");
+    await expect(window1.getByTestId("gag-render")).toHaveAttribute("data-kind", "male");
+    await window1.getByTestId("gag-render-kind").selectOption("pet");
+    await expect(window1.getByTestId("gag-render")).toHaveAttribute("data-kind", "pet");
+    expect(draws, "switching the subject draws nothing").toHaveLength(0);
+    await expect(cards.first().getByTestId("visual-concept-textarea"), "the editor is on the workbench").toBeVisible();
 
     await expect(page.getByText("How the AI read this fact"), "the AI-read panel is gone").toHaveCount(0);
     await expect(page.getByText("Run test renders"), "the scenario checkboxes are gone").toHaveCount(0);
     await expect(page.getByText(/Generic \(text-to-image\)/), "the generic render is gone").toHaveCount(0);
+
+    // Reject is on every step (PLAN_FACT_LIFECYCLE_REBUILD.md item 13), with its reason picker.
+    await expect(page.getByRole("button", { name: "Reject", exact: true })).toBeVisible();
+    await expect(page.locator("option", { hasText: "Couldn't make it work visually" })).toHaveCount(1);
+
+    await page.getByTestId("continue-approved-renders").click();
+    const approved = page.getByTestId("approved-gag");
+    await expect(approved).toHaveCount(2);
+    await expect(approved.first().getByTestId("approved-example")).toHaveCount(3);
+    await expect(approved.first()).toContainText("Hero render (male)");
+    await expect(page.getByTestId("back-to-workbench")).toHaveText(/Back to Gags and renders/);
 
     // The Final hashtags editor has a section of its own, and what it holds ships.
     const tags = page.getByTestId("final-hashtags-section");
@@ -126,13 +144,30 @@ test.describe("Admin · moderation · Test Renders per gag", () => {
     await tags.getByRole("textbox").fill("forklift");
     await tags.getByRole("textbox").press("Enter");
 
-    // Reject is on every step (PLAN_FACT_LIFECYCLE_REBUILD.md item 13), with its reason picker.
-    await expect(page.getByRole("button", { name: "Reject", exact: true })).toBeVisible();
-    await expect(page.locator("option", { hasText: "Couldn't make it work visually" })).toHaveCount(1);
-
     await page.getByTestId("approve-for-production").click();
     await expect.poll(() => server.approvals().length).toBe(1);
     expect((server.approvals()[0] as { hashtags: string[] }).hashtags).toContain("forklift");
+  });
+
+  test("the first draw at the gags stage takes the gate first, then draws only the chosen kind", async ({ page }) => {
+    const server = await stubReview(page, "gags", { ok: false, reason: null });
+    const order: string[] = [];
+    await page.route(new RegExp(`/api/admin/reviews/${REVIEW_ID}/approve-visual-concept$`), (route: Route) => {
+      order.push("gate");
+      return route.fulfill({ json: { success: true, workflowStage: "test_renders" } });
+    });
+    await page.route(new RegExp(`/api/admin/facts/${FACT_ID}/gags/\\d+/renders$`), (route: Route) => {
+      order.push(`draw ${JSON.stringify((route.request().postDataJSON() as { kinds: string[] }).kinds)}`);
+      return route.fulfill({ json: server.view });
+    });
+    await page.goto("/admin/moderation");
+    await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    await expect(page.getByTestId("workbench-phase")).toHaveText("Writing gags");
+    const card = page.getByTestId("gag-card").first();
+    await card.getByTestId("gag-render-kind").selectOption("female");
+    await card.getByTestId("gag-save-and-draw").click();
+    await expect.poll(() => order).toEqual(["gate", 'draw ["female"]']);
+    await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
   });
 
   // Issue #1304 (plan PLAN_RENDER_HISTORY.md D3 and D6): the approved render is
@@ -203,13 +238,14 @@ test.describe("Admin · moderation · Test Renders per gag", () => {
     await stubReview(page, "test_renders", { ok: false, reason: "Visual gag 2 needs male render approved." });
     await page.goto("/admin/moderation");
     await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    await page.getByTestId("continue-approved-renders").click();
     await expect(page.getByTestId("approve-for-production")).toBeDisabled();
     await expect(page.getByText("Approve is locked: Visual gag 2 needs male render approved.")).toBeVisible();
   });
 
   // The Gags step's explanatory hint and Advanced Options are gone (plan
   // PLAN_FACT_LIFECYCLE_REBUILD.md, items 9 and 23; Issue #1018, increment 1.3b).
-  test("the Gags step names its parts Gag ideas and Visual gag, with no hint and no Advanced Options", async ({ page }) => {
+  test("the workbench names its parts Gag ideas and Visual gag, with no hint and no Advanced Options", async ({ page }) => {
     await stubReview(page, "gags");
     await page.goto("/admin/moderation");
     await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
