@@ -19,7 +19,7 @@
  * the comment is still waiting).
  */
 import { db } from "@workspace/db";
-import { commentsTable, factsTable, reactionsTable } from "@workspace/db/schema";
+import { commentsTable, factsTable, reactionsTable, type Comment } from "@workspace/db/schema";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { isCommentVisible } from "./visibility";
 import { assessComment, type CommentAssessment } from "./screening";
@@ -29,17 +29,17 @@ import { logger } from "../logger";
 /** Comments a person must approve before a member's comments post without waiting (Q1: 2). */
 export const TRUST_THRESHOLD = 3;
 
-export type HoldReason = "new_member" | "screen_held" | "screen_unavailable";
-
+export type HoldReason = NonNullable<Comment["holdReason"]>;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** How many of `authorId`'s comments a person approved. */
-export async function humanApprovedCount(authorId: string, tx: Tx | typeof db = db): Promise<number> {
-  const [{ n }] = await tx
-    .select({ n: sql<number>`count(*)::int` })
+/** How many of `authorId`'s comments a person approved, counted no further than the threshold. */
+export async function humanApprovedCount(authorId: string): Promise<number> {
+  const rows = await db
+    .select({ one: sql<number>`1` })
     .from(commentsTable)
-    .where(and(eq(commentsTable.authorId, authorId), eq(commentsTable.approval, "human")));
-  return n;
+    .where(and(eq(commentsTable.authorId, authorId), eq(commentsTable.approval, "human")))
+    .limit(TRUST_THRESHOLD);
+  return rows.length;
 }
 
 async function moveCount(tx: Tx, factId: number, wasVisible: boolean, isVisible: boolean): Promise<void> {
@@ -50,68 +50,53 @@ async function moveCount(tx: Tx, factId: number, wasVisible: boolean, isVisible:
     .where(eq(factsTable.id, factId));
 }
 
-export type PostedComment = typeof commentsTable.$inferSelect & { holdReason: HoldReason | null };
+export type PostedComment = Comment & { holdReason: HoldReason | null };
+
+type NewState = Pick<typeof commentsTable.$inferInsert, "status" | "approval" | "approvedBy" | "approvedAt" | "holdReason" | "aiSuggestion" | "aiReason" | "aiAssessedAt">;
 
 /**
- * Post a comment. An admin's posts at once as a person's approval of their
- * own; a member below the trust threshold is held for review; a trusted
- * member's is screened, and posts only on a `publish` verdict.
+ * Where a new comment starts. An admin's posts at once as a person's approval
+ * of their own; a member below the trust threshold is held for review; a
+ * trusted member's is screened, and posts only on a `publish` verdict.
  */
+async function startingState(input: { authorId: string; text: string; isAdmin: boolean; assessment?: CommentAssessment }, now: Date): Promise<{ state: NewState; suggestLater: boolean }> {
+  if (input.isAdmin) return { state: { status: "approved", approval: "human", approvedBy: input.authorId, approvedAt: now }, suggestLater: false };
+  if ((await humanApprovedCount(input.authorId)) < TRUST_THRESHOLD) {
+    return { state: { status: "pending", holdReason: "new_member" }, suggestLater: true };
+  }
+  const a = input.assessment ?? (await assessComment(input.text));
+  if (a.verdict === "unavailable") return { state: { status: "pending", holdReason: "screen_unavailable" }, suggestLater: false };
+  const suggestion = { aiSuggestion: a.verdict, aiReason: a.reason, aiAssessedAt: now };
+  return a.verdict === "publish"
+    ? { state: { status: "approved", approval: "screened", approvedAt: now, ...suggestion }, suggestLater: false }
+    : { state: { status: "pending", holdReason: "screen_held", ...suggestion }, suggestLater: false };
+}
+
+/** Post a comment, in the state `startingState` decides, moving the fact's count if it is visible. */
 export async function postComment(input: {
   factId: number;
   authorId: string;
   text: string;
   isAdmin: boolean;
-  /** Test seam and future use: an assessment already made. */
+  /** Test seam: an assessment already made. */
   assessment?: CommentAssessment;
 }): Promise<PostedComment> {
-  const { factId, authorId, text, isAdmin } = input;
-  const now = new Date();
-
-  if (isAdmin) {
-    return db.transaction(async (tx) => {
-      const [row] = await tx.insert(commentsTable).values({
-        factId, authorId, text, status: "approved", approval: "human", approvedBy: authorId, approvedAt: now,
-      }).returning();
-      await moveCount(tx, factId, false, true);
-      return { ...row, holdReason: null };
-    });
-  }
-
-  const trusted = (await humanApprovedCount(authorId)) >= TRUST_THRESHOLD;
-
-  if (!trusted) {
-    const [row] = await db.insert(commentsTable).values({
-      factId, authorId, text, status: "pending", holdReason: "new_member",
-    }).returning();
-    // The reviewer's suggestion, made after the member has their answer; it
-    // writes only the suggestion fields, and only while the comment waits.
+  const { factId, authorId, text } = input;
+  const { state, suggestLater } = await startingState(input, new Date());
+  const row = await db.transaction(async (tx) => {
+    const [r] = await tx.insert(commentsTable).values({ factId, authorId, text, ...state }).returning();
+    await moveCount(tx, factId, false, isCommentVisible(r));
+    return r;
+  });
+  if (suggestLater) {
+    // The reviewer's suggestion for a new member's comment, made after the
+    // member has their answer; it writes only the suggestion fields, and only
+    // while the comment waits.
     void assessComment(text).then((a) => recordSuggestion(row.id, a)).catch((err) => {
       logger.warn({ err, commentId: row.id }, "[comments] suggestion for a held comment failed");
     });
-    return { ...row, holdReason: "new_member" };
   }
-
-  const assessment = input.assessment ?? (await assessComment(text));
-  const suggestion = assessment.verdict === "unavailable"
-    ? {}
-    : { aiSuggestion: assessment.verdict, aiReason: assessment.reason, aiAssessedAt: now };
-
-  if (assessment.verdict === "publish") {
-    return db.transaction(async (tx) => {
-      const [row] = await tx.insert(commentsTable).values({
-        factId, authorId, text, status: "approved", approval: "screened", approvedAt: now, ...suggestion,
-      }).returning();
-      await moveCount(tx, factId, false, true);
-      return { ...row, holdReason: null };
-    });
-  }
-
-  const holdReason: HoldReason = assessment.verdict === "hold" ? "screen_held" : "screen_unavailable";
-  const [row] = await db.insert(commentsTable).values({
-    factId, authorId, text, status: "pending", holdReason, ...suggestion,
-  }).returning();
-  return { ...row, holdReason };
+  return { ...row, holdReason: row.holdReason ?? null };
 }
 
 /** Record the screen's suggestion on a comment still waiting; a decision already made is untouched. */
@@ -125,25 +110,41 @@ export async function recordSuggestion(commentId: number, assessment: CommentAss
 
 export type LifecycleResult = { ok: true } | { ok: false; reason: "not_found" | "not_author" };
 
+/**
+ * Lock one comment, apply `change` (which returns whether the comment is
+ * visible afterwards, or a refusal), and move the fact's count to match, in
+ * one transaction. Every change to an existing comment goes through here.
+ */
+async function changeComment(
+  commentId: number,
+  change: (tx: Tx, cur: Comment) => Promise<boolean | "not_author">,
+): Promise<{ ok: true; cur: Comment } | { ok: false; reason: "not_found" | "not_author" }> {
+  return db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
+    if (!cur) return { ok: false, reason: "not_found" } as const;
+    const visibleAfter = await change(tx, cur);
+    if (visibleAfter === "not_author") return { ok: false, reason: "not_author" } as const;
+    await moveCount(tx, cur.factId, isCommentVisible(cur), visibleAfter);
+    return { ok: true, cur } as const;
+  });
+}
+
 /** An admin approves a comment: visible, and it counts toward its author's trust. */
 export async function approveComment(commentId: number, adminId: string): Promise<LifecycleResult> {
-  const result = await db.transaction(async (tx) => {
-    const [cur] = await tx.select().from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
-    if (!cur) return null;
+  const r = await changeComment(commentId, async (tx) => {
     await tx.update(commentsTable).set({
       status: "approved", flagged: false, flagReason: null,
       approval: "human", approvedBy: adminId, approvedAt: new Date(), holdReason: null,
     }).where(eq(commentsTable.id, commentId));
-    await moveCount(tx, cur.factId, isCommentVisible(cur), true);
-    return cur;
+    return true;
   });
-  if (!result) return { ok: false, reason: "not_found" };
-  if (result.authorId) {
-    await logActivity({
-      userId: result.authorId,
+  if (!r.ok) return r;
+  if (r.cur.authorId) {
+    void logActivity({
+      userId: r.cur.authorId,
       actionType: "comment_approved",
       message: "Your comment was approved and is now visible publicly.",
-      metadata: { commentId, factId: result.factId },
+      metadata: { commentId, factId: r.cur.factId },
     });
   }
   return { ok: true };
@@ -151,22 +152,19 @@ export async function approveComment(commentId: number, adminId: string): Promis
 
 /** An admin rejects a comment: hidden, with an optional note to the author. */
 export async function rejectComment(commentId: number, note: string | null): Promise<LifecycleResult> {
-  const result = await db.transaction(async (tx) => {
-    const [cur] = await tx.select().from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
-    if (!cur) return null;
+  const r = await changeComment(commentId, async (tx) => {
     await tx.update(commentsTable).set({
       status: "rejected", flagged: true, flagReason: note, approval: null, holdReason: null,
     }).where(eq(commentsTable.id, commentId));
-    await moveCount(tx, cur.factId, isCommentVisible(cur), false);
-    return cur;
+    return false;
   });
-  if (!result) return { ok: false, reason: "not_found" };
-  if (result.authorId) {
+  if (!r.ok) return r;
+  if (r.cur.authorId) {
     void logActivity({
-      userId: result.authorId,
+      userId: r.cur.authorId,
       actionType: "comment_rejected",
       message: note ? `Your comment was rejected. Reason: ${note}` : "Your comment was rejected by a moderator.",
-      metadata: { commentId, factId: result.factId, ...(note ? { note } : {}) },
+      metadata: { commentId, factId: r.cur.factId, ...(note ? { note } : {}) },
     });
   }
   return { ok: true };
@@ -178,13 +176,11 @@ export async function rejectComment(commentId: number, note: string | null): Pro
  * passes `{ admin: true }`. Not reversible.
  */
 export async function deleteComment(commentId: number, by: { authorId: string } | { admin: true }): Promise<LifecycleResult> {
-  return db.transaction(async (tx) => {
-    const [cur] = await tx.select().from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
-    if (!cur) return { ok: false, reason: "not_found" } as const;
-    if ("authorId" in by && cur.authorId !== by.authorId) return { ok: false, reason: "not_author" } as const;
+  const r = await changeComment(commentId, async (tx, cur) => {
+    if ("authorId" in by && cur.authorId !== by.authorId) return "not_author";
     await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "comment"), eq(reactionsTable.targetId, commentId)));
     await tx.delete(commentsTable).where(eq(commentsTable.id, commentId));
-    await moveCount(tx, cur.factId, isCommentVisible(cur), false);
-    return { ok: true } as const;
+    return false;
   });
+  return r.ok ? { ok: true } : r;
 }

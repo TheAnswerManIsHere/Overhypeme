@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { Flame, Loader2, CheckCircle2, Crown, Trash2, Clock } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
-import { FactSummary, useListComments, getListCommentsQueryKey } from "@workspace/api-client-react";
+import { FactSummary, useListComments, getListCommentsQueryKey, type CommentHoldReason } from "@workspace/api-client-react";
 import { useAppMutations } from "@/hooks/use-mutations";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
@@ -25,7 +25,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 
 type FormState = "idle" | "submitting" | "error";
 
-type HoldReason = "new_member" | "screen_held" | "screen_unavailable";
+type HoldReason = NonNullable<CommentHoldReason>;
 
 /** What a member is told when their comment waits (launch Phase 9; Q1: 2, Q7: 1). */
 export function heldMessage(reason: HoldReason | null | undefined): string {
@@ -127,8 +127,9 @@ export function FactComments({
   const [text, setText] = useState(draft);
   const [captchaToken, setCaptchaToken] = useState("");
   const [optimisticComments, setOptimisticComments] = useState<OptimisticComment[]>([]);
-  const [submitted, setSubmitted] = useState(false);
+  // A held post replaces the composer with why it waits; set only by a post's answer.
   const [heldReason, setHeldReason] = useState<HoldReason | null>(null);
+  const submitted = heldReason !== null;
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   // A member deletes their own comment, for everyone, after confirming.
@@ -153,12 +154,10 @@ export function FactComments({
   // After a post: published comments appear in the list; a held one shows why it waits.
   const afterPosted = (data: { status?: string; holdReason?: HoldReason | null }) => {
     if (data.status === "published") {
-      setSubmitted(false);
       setHeldReason(null);
       toast({ title: "Comment posted", duration: 3000 });
     } else {
       setHeldReason(data.holdReason ?? "new_member");
-      setSubmitted(true);
     }
   };
 
@@ -465,7 +464,7 @@ export function FactComments({
         <div className="bg-secondary p-6 rounded-sm border-2 border-border text-center space-y-3">
           <p className="font-display font-bold text-foreground uppercase tracking-wide">Comment Received</p>
           <p className="text-sm text-muted-foreground">{heldMessage(heldReason)}</p>
-          <Button variant="outline" size="sm" onClick={() => setSubmitted(false)}>Submit Another</Button>
+          <Button variant="outline" size="sm" onClick={() => setHeldReason(null)}>Submit Another</Button>
         </div>
       );
     }

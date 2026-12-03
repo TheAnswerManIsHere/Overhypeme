@@ -1,3 +1,4 @@
+import type { CommentHoldReason } from "@workspace/api-client-react";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Link } from "wouter";
@@ -1304,14 +1305,14 @@ interface PendingComment extends CommentAuthor {
   text: string;
   createdAt: string;
   /** Why it waits (launch Phase 9): a new member's, held by the AI screen, or the screen was unavailable. */
-  holdReason: "new_member" | "screen_held" | "screen_unavailable" | null;
+  holdReason: CommentHoldReason | null;
   /** The AI screen's suggestion and its reason; it never moves a comment by itself. */
   aiSuggestion: "publish" | "hold" | null;
   aiReason: string | null;
 }
 
-const HOLD_REASON_LABEL: Record<NonNullable<PendingComment["holdReason"]>, string> = {
-  new_member: "New member (one of their first 3)",
+const HOLD_REASON_LABEL: Record<NonNullable<CommentHoldReason>, string> = {
+  new_member: "New member (one of their first few)",
   screen_held: "Held by the AI screen",
   screen_unavailable: "AI screen was unavailable",
 };
@@ -1364,6 +1365,7 @@ function AuthorInfo({ comment }: { comment: CommentAuthor }) {
 
 function CommentReviewsPanel() {
   const [pending, setPending] = useState<PendingComment[]>([]);
+  const [trustThreshold, setTrustThreshold] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rejectModal, setRejectModal] = useState<RejectModalState | null>(null);
@@ -1372,8 +1374,8 @@ function CommentReviewsPanel() {
     setLoading(true);
     setError(null);
     fetch("/api/admin/comments/pending", { credentials: "include" })
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<{ comments: PendingComment[] }>; })
-      .then((d) => setPending(d.comments))
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<{ comments: PendingComment[]; trustThreshold: number }>; })
+      .then((d) => { setPending(d.comments); setTrustThreshold(d.trustThreshold); })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Failed to load"))
       .finally(() => setLoading(false));
   }, []);
@@ -1416,7 +1418,6 @@ function CommentReviewsPanel() {
     }
   };
 
-  const currentList = pending;
 
   return (
     <div className="space-y-6">
@@ -1459,14 +1460,14 @@ function CommentReviewsPanel() {
       </div>
 
       <p className="text-sm text-muted-foreground">
-        A new member's first 3 comments wait here, and so does any later comment the AI screen held or could not check.
-        Everything else posts at once. Approving counts toward the member's 3.
+        A new member's first {trustThreshold ?? "few"} comments wait here, and so does any later comment the AI screen held or could not check.
+        Everything else posts at once. Each approval counts toward the member's {trustThreshold ?? "first few"}.
       </p>
 
       {loading && <div className="text-muted-foreground text-sm">Loading…</div>}
       {error && <div className="text-destructive text-sm">Error: {error}</div>}
 
-      {!loading && !error && currentList.length === 0 && (
+      {!loading && !error && pending.length === 0 && (
         <div className="text-center py-16 text-muted-foreground">
           <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-30" />
           <p className="text-lg font-medium">No comments waiting</p>
@@ -1474,9 +1475,9 @@ function CommentReviewsPanel() {
         </div>
       )}
 
-      {!loading && !error && currentList.length > 0 && (
+      {!loading && !error && pending.length > 0 && (
         <div className="space-y-4">
-          {currentList.map((c) => (
+          {pending.map((c) => (
             <div key={c.id} className="bg-card border border-border rounded-sm p-5 space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">

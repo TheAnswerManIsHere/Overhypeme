@@ -53,6 +53,8 @@ ALTER TABLE "comments" ADD CONSTRAINT "comments_ai_suggestion_chk"
   CHECK ("ai_suggestion" IS NULL OR "ai_suggestion" IN ('publish', 'hold'));
 
 CREATE INDEX IF NOT EXISTS "idx_comments_author_human" ON "comments" ("author_id") WHERE approval = 'human';
+-- A member's own waiting comments on a fact, read on every signed-in first page.
+CREATE INDEX IF NOT EXISTS "idx_comments_author_pending" ON "comments" ("author_id", "fact_id") WHERE status = 'pending';
 
 DO $$
 DECLARE human int; unattributed int; recounted int;

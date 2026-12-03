@@ -37,6 +37,7 @@ export const commentsTable = pgTable("comments", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("idx_comments_author_human").on(t.authorId).where(sql`approval = 'human'`),
+  index("idx_comments_author_pending").on(t.authorId, t.factId).where(sql`status = 'pending'`),
 ]);
 
 export const insertCommentSchema = createInsertSchema(commentsTable).omit({ id: true, status: true, flagged: true, flagReason: true, heartCount: true, authorDeletedAt: true, approval: true, approvedBy: true, approvedAt: true, holdReason: true, aiSuggestion: true, aiReason: true, aiAssessedAt: true, createdAt: true });

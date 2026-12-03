@@ -166,10 +166,10 @@ describe("the screen holds; it never rejects, and every failure is a hold", () =
     ["a hold verdict", fixed({ verdict: "hold", reason: "looks like spam" }), "screen_held"],
     ["unavailable", fixed({ verdict: "unavailable" }), "screen_unavailable"],
     ["a thrown error", async () => { throw new Error("down"); }, "screen_unavailable"],
-    ["a timeout", () => new Promise(() => undefined), "screen_unavailable"],
+    ["a timeout", async () => { throw Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" }); }, "screen_unavailable"],
   ];
   for (const [name, impl, reason] of cases) {
-    it(`${name} holds a trusted member's comment`, { timeout: 15_000 }, async () => {
+    it(`${name} holds a trusted member's comment`, async () => {
       const admin = await createUser({ isAdmin: true });
       const member = await createUser();
       const fact = await createFact();
@@ -182,14 +182,18 @@ describe("the screen holds; it never rejects, and every failure is a hold", () =
     });
   }
 
-  it("malformed model output is unavailable, not a verdict", async () => {
+  it("malformed model output is unavailable, not a verdict; the call is one submission within the budget", async () => {
     __setCommentAssessorForTest(null);
     const { __setUtilityLLMClientForTest } = await import("../lib/utilityLLM.js");
+    const { SCREEN_TIME_BUDGET_MS } = await import("../lib/comments/screening.js");
     for (const content of ["not json", "{}", '{"hold":"yes"}', ""]) {
+      let options: { timeout?: number; maxRetries?: number } = {};
       __setUtilityLLMClientForTest({
-        chat: { completions: { create: async () => ({ choices: [{ message: { content } }] }) } },
+        chat: { completions: { create: async (_p: unknown, o: typeof options) => { options = o; return { choices: [{ message: { content } }] }; } } },
       } as unknown as Parameters<typeof __setUtilityLLMClientForTest>[0]);
       assert.deepEqual(await assessComment("x"), { verdict: "unavailable" }, JSON.stringify(content));
+      assert.equal(options.maxRetries, 0, "no SDK retries: the timeout is the whole budget");
+      assert.equal(options.timeout, SCREEN_TIME_BUDGET_MS);
     }
     __setUtilityLLMClientForTest(null);
   });

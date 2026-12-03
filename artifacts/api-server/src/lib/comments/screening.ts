@@ -11,7 +11,7 @@
  * `unavailable`, which the lifecycle turns into a hold (Q7: 1). The screen
  * holds; it never rejects.
  */
-import { callUtilityLLM, JUDGEMENT_REASONING_EFFORT } from "../utilityLLM";
+import { callUtilityLLM, JUDGEMENT_REASONING_EFFORT, withoutLlmRetries } from "../utilityLLM";
 import { withCostKind } from "../costLedger/context";
 import { logger } from "../logger";
 
@@ -32,7 +32,9 @@ const SYSTEM_PROMPT =
   'Respond ONLY with JSON: {"hold": true or false, "reason": "one short sentence a moderator can read"}.';
 
 async function assess(text: string): Promise<CommentAssessment> {
-  const response = await withCostKind("comment_screening", () =>
+  // One submission, no SDK retries, so the per-call timeout is the whole budget
+  // and nothing keeps running (or billing) after the member has their answer.
+  const response = await withCostKind("comment_screening", () => withoutLlmRetries(() =>
     callUtilityLLM({
       maxTokens: 200,
       reasoningEffort: JUDGEMENT_REASONING_EFFORT,
@@ -43,7 +45,7 @@ async function assess(text: string): Promise<CommentAssessment> {
         { role: "user", content: `Comment: ${text}` },
       ],
     }),
-  );
+  ));
   const raw = response.choices[0]?.message?.content;
   if (!raw) return { verdict: "unavailable" };
   let parsed: unknown;
@@ -64,17 +66,11 @@ async function assess(text: string): Promise<CommentAssessment> {
  * anything other than a well-formed answer in time is `unavailable`.
  */
 export async function assessComment(text: string): Promise<CommentAssessment> {
-  let timer: NodeJS.Timeout | undefined;
   try {
-    const timeout = new Promise<CommentAssessment>((resolve) => {
-      timer = setTimeout(() => resolve({ verdict: "unavailable" }), SCREEN_TIME_BUDGET_MS + 500);
-    });
-    return await Promise.race([assessImpl(text), timeout]);
+    return await assessImpl(text);
   } catch (err) {
     logger.warn({ errType: err instanceof Error ? err.name : typeof err, textLength: text.length }, "[comments] screen unavailable");
     return { verdict: "unavailable" };
-  } finally {
-    if (timer) clearTimeout(timer);
   }
 }
 

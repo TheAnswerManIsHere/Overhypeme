@@ -13,7 +13,7 @@ import {
 import { setFactRating, getViewerFactRatings, toggleHeart, getViewerReactionTargetIds } from "../lib/reactions";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
-import { postComment, deleteComment, type HoldReason } from "../lib/comments/lifecycle";
+import { postComment, deleteComment } from "../lib/comments/lifecycle";
 import { logger } from "../lib/logger";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { verifyCaptcha } from "../lib/captcha";
@@ -408,24 +408,25 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
   const rawSort = req.query["sort"] as string | undefined;
   const sort: "top" | "new" = rawSort === "new" ? "new" : "top";
 
-  const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(commentsTable)
-    .where(and(eq(commentsTable.factId, factId), commentVisible()));
-
   const orderBy = sort === "new"
     ? [desc(commentsTable.createdAt)]
     : [desc(commentsTable.heartCount), desc(commentsTable.createdAt)];
-  const rows = await db.select().from(commentsTable)
-    .where(and(eq(commentsTable.factId, factId), commentVisible()))
-    .orderBy(...orderBy).limit(limit).offset(offset);
+  const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
 
   // The viewer's own comments still waiting for review are shown to them, and
   // only to them, marked as waiting (first page only; never counted in total).
-  const ownerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
-  const ownWaiting = ownerId && offset === 0
-    ? await db.select().from(commentsTable)
-      .where(and(eq(commentsTable.factId, factId), eq(commentsTable.authorId, ownerId), eq(commentsTable.status, "pending")))
-      .orderBy(desc(commentsTable.createdAt)).limit(10)
-    : [];
+  const [[{ count }], rows, ownWaiting] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(commentsTable)
+      .where(and(eq(commentsTable.factId, factId), commentVisible())),
+    db.select().from(commentsTable)
+      .where(and(eq(commentsTable.factId, factId), commentVisible()))
+      .orderBy(...orderBy).limit(limit).offset(offset),
+    viewerId && offset === 0
+      ? db.select().from(commentsTable)
+        .where(and(eq(commentsTable.factId, factId), eq(commentsTable.authorId, viewerId), eq(commentsTable.status, "pending")))
+        .orderBy(desc(commentsTable.createdAt)).limit(10)
+      : Promise.resolve([] as (typeof commentsTable.$inferSelect)[]),
+  ]);
 
   const authorIds = [...new Set([...rows, ...ownWaiting].filter((r) => r.authorId).map((r) => r.authorId!))];
   const aMap = new Map<string, { displayName: string | null; avatarUrl: string | null }>();
@@ -442,7 +443,6 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     }
   }
 
-  const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
   const heartedIds = viewerId
     ? await getViewerReactionTargetIds(viewerId, "comment", "heart", rows.map((c) => c.id))
     : new Set<number>();
@@ -456,7 +456,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
     createdAt: c.createdAt.toISOString(),
     heartCount: c.heartCount ?? 0,
     viewerHasHearted: heartedIds.has(c.id),
-    ...(waiting ? { pending: true, holdReason: (c.holdReason as HoldReason | null) ?? null } : {}),
+    ...(waiting ? { pending: true, holdReason: c.holdReason ?? null } : {}),
   });
   const comments = [...ownWaiting.map((c) => toItem(c, true)), ...rows.map((c) => toItem(c, false))];
   res.json({ comments, total: count });
@@ -500,7 +500,7 @@ router.post("/facts/:factId/comments", async (req: AuthenticatedRequest, res: Re
       if (!rl.allowed) {
         const retryAfterSeconds = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
         res.setHeader("Retry-After", String(retryAfterSeconds));
-        res.status(429).json({ error: "You're commenting faster than we allow. Try again shortly.", retryAfterSeconds });
+        res.status(429).json({ error: "You're commenting faster than we allow.", retryAfterSeconds });
         return;
       }
     }

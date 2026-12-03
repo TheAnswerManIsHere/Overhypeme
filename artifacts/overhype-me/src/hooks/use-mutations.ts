@@ -23,22 +23,20 @@ export function useAppMutations() {
     }
   });
 
-  const addCommentMutation = useAddComment({
-    mutation: {
-      onSuccess: (_, variables) => {
-        queryClient.invalidateQueries({ queryKey: getListCommentsQueryKey(variables.factId) });
-        queryClient.invalidateQueries({ queryKey: getGetFactQueryKey(variables.factId) });
-      }
-    }
-  });
 
-  // A member deletes their own comment. The call names only the comment, so
-  // the caller refreshes its fact's list and count (`refreshFactComments`).
-  const deleteCommentMutation = useDeleteOwnComment();
+  // Every view a comment change shows up in: the fact's list and its count.
   const refreshFactComments = (factId: number) => {
     queryClient.invalidateQueries({ queryKey: getListCommentsQueryKey(factId) });
     queryClient.invalidateQueries({ queryKey: getGetFactQueryKey(factId) });
   };
+
+  const addCommentMutation = useAddComment({
+    mutation: { onSuccess: (_, variables) => refreshFactComments(variables.factId) }
+  });
+
+  // A member deletes their own comment. The call names only the comment, so
+  // the caller refreshes its fact (`refreshFactComments`).
+  const deleteCommentMutation = useDeleteOwnComment();
 
   const recordSearchMutation = useRecordSearch({
     mutation: {

@@ -27,8 +27,7 @@ import {
 } from "@workspace/api-zod";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { normalizeFactTemplateForStorage } from "../lib/normalizeFactTemplateForStorage";
-import { logActivity } from "../lib/activity";
-import { approveComment, rejectComment, deleteComment } from "../lib/comments/lifecycle";
+import { approveComment, rejectComment, deleteComment, TRUST_THRESHOLD } from "../lib/comments/lifecycle";
 import { recordAdminAction } from "../lib/adminActions";
 import { publishFactChanges, discardFactChanges, deactivateFact, reactivateFact, deleteFact, factHasUnpublishedChanges, type AttachedContent, type FactLifecycleResult } from "../lib/factLifecycle";
 import { FACT_HASHTAG_LIMIT, FACT_HISTORY_LIMIT, factHistory, factSheet, saveFactHashtags, saveFactHumorNote } from "../lib/factSheet";
@@ -1213,6 +1212,8 @@ router.get("/admin/comments/pending", requireAdmin, async (_req: Request, res: R
       authorEmail: c.authorId ? (authorMap.get(c.authorId)?.email ?? null) : null,
     })),
     total: rows.length,
+    // How many approvals make a member trusted, so the page never restates it.
+    trustThreshold: TRUST_THRESHOLD,
   });
 });
 
