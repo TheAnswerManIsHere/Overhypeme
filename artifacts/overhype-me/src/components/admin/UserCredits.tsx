@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
+import { creditKindWords } from "@workspace/api-zod";
 
 export interface CreditEntry {
   id: number;
@@ -15,16 +16,6 @@ export interface CreditEntry {
   note: string | null;
   actorLabel: string | null;
   createdAt: string;
-}
-
-const KIND_LABEL: Record<string, string> = {
-  free_grant: "Free credit (account verified)",
-  admin_grant: "Added by an admin",
-  admin_debit: "Removed by an admin",
-};
-
-function creditKindLabel(kind: string): string {
-  return KIND_LABEL[kind] ?? kind;
 }
 
 /** The server's `ADMIN_ADJUSTMENT_NOTE_MAX`; the server enforces it, this only stops typing past it. */
@@ -116,7 +107,7 @@ export function UserCredits({ userId }: { userId: string }) {
                 <li key={e.id} className="px-2 py-1.5 flex flex-wrap gap-x-3">
                   <span className="text-muted-foreground">{new Date(e.createdAt).toLocaleString()}</span>
                   <span className={e.credits > 0 ? "text-green-500 font-bold" : "text-destructive font-bold"}>{e.credits > 0 ? `+${e.credits}` : e.credits}</span>
-                  <span>{creditKindLabel(e.kind)}</span>
+                  <span>{creditKindWords(e.kind)}</span>
                   {e.actorLabel && <span className="text-muted-foreground">by {e.actorLabel}</span>}
                   {e.note && <span className="w-full text-muted-foreground">“{e.note}”</span>}
                 </li>
