@@ -236,7 +236,9 @@ research leads behind them are `docs/plans/research/phase14-compliance/`.
   Act (`PLAN_PHASE9_COMMUNITY_TAKEDOWN.md`); Phase 9's report forms.
 - Whether prepaid credits are stored value in any state.
 - Retention: a support mailbox end date and providers' ceilings; child-safety
-  case rows kept after evidence deletion.
+  case rows kept after evidence deletion; a deleted account's id and email
+  kept indefinitely in provenance records (`PLAN_IMAGE_TRACING.md`, David,
+  2026-11-10).
 - Billing: a suspended member keeps being charged; auto-renewal cancellation
   wording.
 

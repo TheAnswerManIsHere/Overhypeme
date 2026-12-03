@@ -65,7 +65,9 @@ signing up.
 
 - The friend-photo consent flow (private-first delivery, the friend's
   approval, one-click removal). Not built, not even switched off, until counsel
-  answers (Q1: 1). At launch an AI picture stars the member or their pet; a
+  answers (Q1: 1). *Superseded: the friend's-photo flow was built under
+  `PLAN_OVERHYPE_WHO.md` (2026-11-28) and is on at launch, US only, with no
+  counsel review (2026-12-03; `decisions.md`, 2026-12-03, *No law firm before launch; counsel waits for real revenue; a friend's photo is on at launch*).* At launch an AI picture stars the member or their pet; a
   friend gets their name on the fact.
 - Issue #875: the UI/UX of every image surface.
 - Phase 10 keeps: test-versus-live proof (`livemode`), the reconciliation

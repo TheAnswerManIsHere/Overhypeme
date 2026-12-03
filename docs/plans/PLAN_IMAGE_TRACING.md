@@ -37,6 +37,8 @@ which release and meme-generator version — and which lookup matched.
 - A provenance record outlives deletion of the meme, the image or the account.
   Kept indefinitely (David, 2026-11-10), built as one retention setting that
   defaults to "never expire", so Phase 14's legal read can change it.
+  *(2026-12-03: no law firm reads it before launch; the question is on the
+  list deferred to counsel after revenue, `launch-definition.md`.)*
 - Every image leaving the system is in scope, memes built on a member's own
   photo included.
 - No visual-fingerprint fallback and no backfill of existing memes or images

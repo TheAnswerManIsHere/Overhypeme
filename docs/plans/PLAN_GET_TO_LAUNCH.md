@@ -773,8 +773,8 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
 - **Scope:** a full research pass (its own session) → Terms, Privacy, DMCA
   policy and agent details for David to register, repeat-infringer policy,
   community guidelines, consent copy (likeness, marketing, cookies, age),
-  the NCMEC decision (complete the capability vs counsel-confirmed manual
-  procedure) and retention per statute with a purge job, geography policy
+  the NCMEC decision (complete the capability vs ~~counsel-confirmed~~ manual
+  procedure; v13) and retention per statute with a purge job, geography policy
   (block only GDPR territories — EEA and UK — and OFAC countries, at Cloudflare, **with an inventory of
   every public origin and a bypass test proving the rule cannot be skipped
   via the Replit origin — S8**), data-rights handling (deletion now; export
