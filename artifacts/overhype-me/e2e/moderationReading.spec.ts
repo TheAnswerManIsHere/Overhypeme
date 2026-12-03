@@ -94,7 +94,8 @@ test.describe("Admin · moderation · the Reading step", () => {
     await expect(steps).toContainText("Triage");
     await expect(steps).toContainText("Reading");
     await expect(steps).toContainText("Gags");
-    await expect(steps).toContainText("Test Renders");
+    await expect(steps).toContainText("Gags and renders");
+    await expect(steps).toContainText("Approved Renders");
 
     await expect(page.getByTestId("reading-pending"), "the run in flight shows").toBeVisible();
     await expect(page.getByTestId("reading-note"), "and lands without a refresh").toHaveValue(DRAFT, { timeout: 15_000 });

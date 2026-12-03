@@ -41,7 +41,8 @@ export type GagResult = { ok: true; view: FactGagsView } | { ok: false; error: s
 
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string };
 
-async function request<T = unknown>(method: "GET" | "POST" | "PUT", url: string, body?: unknown): Promise<Answer<T>> {
+/** One admin JSON request: the body on success, else the server's refusal in words. */
+export async function request<T = unknown>(method: "GET" | "POST" | "PUT", url: string, body?: unknown): Promise<Answer<T>> {
   let r: Response;
   try {
     r = await fetch(url, {

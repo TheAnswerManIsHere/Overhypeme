@@ -1,5 +1,5 @@
 /**
- * @purpose Real-browser checks of the identity flow's Phases 1, 3 and 4 (#719, #722, #856): the identity sheet opens for a cold visitor on every ordinary page including not-found and closes on save or another tab's save, never opens on sign-in pages, share links fill only what is missing, the first landing on a shared meme shows its content and leaving asks, route builders wait for a complete identity, sign-out clears the browser copy, and signed-out capture sends no name to the server; on a shared meme an in-page action asks first and then runs, and a signed-out heart goes straight to sign-in without asking; a cold fact page asks on arrival and never shows its fact before a name is saved, then renders whole, and the name tag never shows pronouns nobody chose.
+ * @purpose Real-browser checks of the identity flow's Phases 1, 3 and 4 (#719, #722, #856): the identity sheet opens for a cold visitor on every ordinary page including not-found and closes on save or another tab's save, never opens on sign-in pages or on the report and contact pages, share links fill only what is missing, the first landing on a shared meme shows its content and leaving asks, route builders wait for a complete identity, sign-out clears the browser copy, and signed-out capture sends no name to the server; on a shared meme an in-page action asks first and then runs, and a signed-out heart goes straight to sign-in without asking; a cold fact page asks on arrival and never shows its fact before a name is saved, then renders whole, and the name tag never shows pronouns nobody chose.
  * @subsystem public-site
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -57,6 +57,18 @@ test.describe("Identity flow, Phase 1", () => {
       await page.goto(path);
       await expectNoSheet(page);
     }
+  });
+
+  test("a cold visitor on a tablet reaches the report form and the contact page with no sheet (#1547)", async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    for (const path of ["/report", "/support"]) {
+      await page.goto(path);
+      await expectNoSheet(page);
+    }
+    await page.goto("/report");
+    await expect(page.getByRole("heading", { name: /report something/i })).toBeVisible();
+    await expectNoSheet(page);
+    await expect(page.getByTestId("report-submit")).toBeAttached();
   });
 
   test("signed-out capture suggests pronouns without sending the name to the server", async ({ page }) => {

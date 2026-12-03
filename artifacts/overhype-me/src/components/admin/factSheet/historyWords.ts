@@ -68,7 +68,7 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
       return parts.filter(Boolean).join("; ") || null;
     },
   },
-  gag_approval: { title: "Gags approved, on to Test Renders" },
+  gag_approval: { title: "First test render asked for: on to testing renders" },
   back_to_gags: { title: "Sent back to the Gags step" },
   test_renders_requested: { title: "Test renders requested" },
   approve_for_production: {

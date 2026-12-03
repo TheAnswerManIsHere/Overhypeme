@@ -58,12 +58,12 @@ describe("deriveModerationQueueState — label table", () => {
 
   it("test_renders running → Rendering test images… (spinner, render step)", () => {
     expect(deriveModerationQueueState({ status: "pending", workflowStage: "test_renders", renderReviewState: "running" }))
-      .toMatchObject({ label: "Rendering test images…", spinner: true, actionStep: "render", tone: "working" });
+      .toMatchObject({ label: "Rendering test images…", spinner: true, actionStep: "concept", tone: "working" });
   });
 
   it("test_renders not_started (fresh force batch) also spins", () => {
     expect(deriveModerationQueueState({ status: "pending", workflowStage: "test_renders", renderReviewState: "not_started" }))
-      .toMatchObject({ label: "Rendering test images…", spinner: true, actionStep: "render" });
+      .toMatchObject({ label: "Rendering test images…", spinner: true, actionStep: "concept" });
   });
 
   it("test_renders ready → Renders ready — needs review", () => {
@@ -82,7 +82,7 @@ describe("stageToWizardStep", () => {
     expect(stageToWizardStep("triage")).toBe("triage");
     expect(stageToWizardStep("reading")).toBe("reading");
     expect(stageToWizardStep("gags")).toBe("concept");
-    expect(stageToWizardStep("test_renders")).toBe("render");
+    expect(stageToWizardStep("test_renders")).toBe("concept");
     expect(stageToWizardStep("approved")).toBeNull();
     expect(stageToWizardStep("rejected")).toBeNull();
   });
