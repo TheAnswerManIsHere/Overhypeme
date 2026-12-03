@@ -65,6 +65,9 @@ export function usePackCheckout() {
   return { buy, loadingPriceId, error, confirming };
 }
 
+/** The code `POST /api/stripe/checkout` answers when the buyer already holds a subscription that can still bill. */
+export const ALREADY_A_MEMBER_CODE = "membership_already_active";
+
 /**
  * Start a Stripe checkout at one of the two checkout routes, the pack's or the
  * membership's, which stay separate. Purchases pause while the site is
@@ -76,6 +79,8 @@ export function useCheckoutStart(endpoint: "/api/stripe/credit-pack/checkout" | 
   const [, setLocation] = useLocation();
   const [loadingPriceId, setLoadingPriceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The membership checkout's refusal of a buyer whose subscription can still bill (launch Phase 10, section D).
+  const [alreadyMember, setAlreadyMember] = useState(false);
   const requestIds = useRef<Record<string, string>>({});
 
   const start = useCallback(async (priceId: string) => {
@@ -83,14 +88,16 @@ export function useCheckoutStart(endpoint: "/api/stripe/credit-pack/checkout" | 
     if (!isAuthenticated) { setLocation(loginHrefHere()); return; }
     setLoadingPriceId(priceId);
     setError(null);
+    setAlreadyMember(false);
     try {
       const clientRequestId = (requestIds.current[priceId] ??= crypto.randomUUID());
       const resp = await fetch(endpoint, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ priceId, clientRequestId }),
       });
-      const data = (await resp.json()) as { url?: string; error?: string };
+      const data = (await resp.json()) as { url?: string; error?: string; code?: string };
       if (data.url) window.location.href = data.url;
+      else if (data.code === ALREADY_A_MEMBER_CODE) setAlreadyMember(true);
       else setError(data.error ?? "Couldn't start the checkout. Try again.");
     } catch {
       setError("Network error — please try again");
@@ -99,7 +106,7 @@ export function useCheckoutStart(endpoint: "/api/stripe/credit-pack/checkout" | 
     }
   }, [endpoint, isAuthenticated, setLocation]);
 
-  return { start, loadingPriceId, error };
+  return { start, loadingPriceId, error, alreadyMember };
 }
 
 /** What the return from Stripe says, shown above the offers. */

@@ -37,6 +37,7 @@ import { STRIPE_APP_TAG } from "../lib/stripeAppTag";
 import { applyPack, isPackSession, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
 import { creditBalance } from "../lib/credits/ledger";
 import { membershipCheckoutRefusal, membershipSnapshotFor } from "../lib/credits/membership";
+import { holdsBillableMembershipSubscription } from "../lib/billableSubscriptions";
 
 const router: IRouter = Router();
 
@@ -305,6 +306,17 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
     }
     // Only once the price is known to be sellable: a refused request leaves no customer behind.
     const customerId = await checkoutCustomerFor(stripe, user);
+
+    // A second membership while one can still bill is refused (launch Phase 10,
+    // section D). Stripe is asked now, never our rows or the tier: a purchase
+    // minutes old may not be recorded yet, and a lifetime or admin-granted
+    // member with no subscription may still subscribe. A read that fails throws
+    // and the checkout fails; it never proceeds unchecked.
+    if (await holdsBillableMembershipSubscription(stripe, customerId)) {
+      // The code is the contract: the client shows "You already have a membership" with Manage billing.
+      res.status(409).json({ error: "You already have a membership.", code: "membership_already_active" });
+      return;
+    }
 
     const base = getSiteBaseUrl();
     const requestKey = resolveCheckoutRequestKey({

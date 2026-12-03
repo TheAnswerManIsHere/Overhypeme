@@ -217,6 +217,14 @@ export interface PreparedDomainEvent {
     stripeDisputeId?: string;
   }>;
   afterCommit: Array<() => void | Promise<void>>;
+  /**
+   * True when the event's type has no domain handler: `prepareDomainEvent`'s
+   * `default` branch, and nowhere else, sets it. That branch IS the definition
+   * of "handled" (launch Phase 10, section D): processing, replay and the
+   * audit all read this flag, never a second list of types. A handled event
+   * whose verified outcome changes nothing is not this; it stays `processed`.
+   */
+  unhandled?: true;
 }
 
 /**
@@ -1077,7 +1085,8 @@ async function prepareDomainEvent(stripe: StripeApi, event: Stripe.Event): Promi
       break;
     }
     default:
-      break;
+      // No domain handler for this type: the one place "unhandled" is decided.
+      return { entitlement, pack, historyWrites, afterCommit, unhandled: true };
   }
 
   return { entitlement, pack, historyWrites, afterCommit };
@@ -1150,7 +1159,11 @@ export function __setWebhookSyncForTest(fn: (() => ReturnType<typeof getStripeSy
 
 /** How a verified event reached processing: Stripe's delivery, or an admin replay (Issue #1244). */
 export type EventSource = "webhook" | "replay";
-export type ProcessOutcome = "processed" | "already_processed";
+/**
+ * `ignored_unhandled`: claimed once and audited, but its type has no domain
+ * handler, so nothing was done with it (launch Phase 10, section D).
+ */
+export type ProcessOutcome = "processed" | "ignored_unhandled" | "already_processed";
 
 /**
  * The audit row for one stage of one event. A replayed event's rows say so, so
@@ -1159,7 +1172,7 @@ export type ProcessOutcome = "processed" | "already_processed";
  */
 async function auditEvent(
   event: Stripe.Event,
-  state: "received" | "processed" | "ignored_duplicate" | "failed",
+  state: "received" | "processed" | "ignored_unhandled" | "ignored_duplicate" | "failed",
   via: EventSource,
   detail?: string,
 ): Promise<void> {
@@ -1227,11 +1240,15 @@ export async function processAuthenticEvent(stripe: StripeApi, event: Stripe.Eve
       return applyDomainEvent(tx, readyToApply);
     });
 
-    await auditEvent(event, "processed", via);
+    // An unhandled type is still claimed (once, so it never reads as missed)
+    // and mirrored; it is recorded as ignored, with its type, never as
+    // processed. It has no domain writes and nothing to run after the commit.
+    const outcome: ProcessOutcome = readyToApply.unhandled ? "ignored_unhandled" : "processed";
+    await auditEvent(event, outcome, via, outcome === "ignored_unhandled" ? `no domain handler for ${event.type}` : undefined);
 
     // Phase C — after the commit, and only if it committed.
     await runAfterCommit(readyToApply, notifications);
-    return "processed";
+    return outcome;
   } catch (err) {
     // ONLY the claim's own unique violation means "already processed".
     //

@@ -31,7 +31,8 @@ const P = `evt_rpl${randomUUID().replace(/-/g, "").slice(0, 10)}`;
 const USER = `trpl-${randomUUID()}`;
 const ADMIN = `trpl-admin-${randomUUID()}`;
 const CUSTOMER = `cus_rpl${randomUUID().replace(/-/g, "").slice(0, 10)}`;
-const SUPPORTED = ["invoice.upcoming", "payment_intent.succeeded", "customer.subscription.updated"];
+// `customer.created`: subscribed and mirrored, with no domain handler (launch Phase 10, section D).
+const SUPPORTED = ["invoice.upcoming", "payment_intent.succeeded", "customer.subscription.updated", "customer.created"];
 
 let seq = 0;
 const nextId = () => `${P}${++seq}`;
@@ -164,11 +165,37 @@ describe("replaying a missed Stripe event", () => {
     }
   });
 
-  it("an event with no domain effect is still claimed once", async () => {
+  it("a handled event whose outcome changes nothing is still processed, and claimed once", async () => {
     const e = noop(nextId());
     const r = await replayStripeEvent(e.id, ADMIN, harness([e]).deps);
     assert.equal(r.outcome, "processed");
     assert.equal(await claims(e.id), 1);
+    assert.deepEqual((await audits(e.id)).map((a) => a.state), ["received", "processed"]);
+  });
+
+  it("an event with no domain handler is recorded as ignored, with its type: claimed once, mirrored, audited and in the admin record", async () => {
+    const e = { ...noop(nextId()), type: "customer.created" } as unknown as Stripe.Event;
+    const h = harness([e]);
+    const r = await replayStripeEvent(e.id, ADMIN, h.deps);
+    assert.equal(r.outcome, "ignored_unhandled");
+    assert.equal(r.eventType, "customer.created");
+    assert.equal(await claims(e.id), 1, "claimed once, so it never reads as missed");
+    assert.deepEqual(h.mirrored, [e.id], "still mirrored");
+    assert.deepEqual(
+      (await audits(e.id)).map((a) => [a.state, a.eventType, a.detail]),
+      [["received", "customer.created", "admin replay"], ["ignored_unhandled", "customer.created", "admin replay: no domain handler for customer.created"]],
+    );
+    const outcome = (await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.actorId, ADMIN), sql`${adminActionsTable.detail}->>'eventId' = ${e.id}`, sql`${adminActionsTable.detail}->>'phase' = 'outcome'`)))[0];
+    assert.equal((outcome?.detail as { outcome?: string }).outcome, "ignored_unhandled");
+  });
+
+  it("the same event through the webhook is ignored too, never processed", async () => {
+    const e = { ...noop(nextId()), type: "customer.created" } as unknown as Stripe.Event;
+    const { client } = await harness([]).deps.verifiedClient!();
+    assert.equal(await processAuthenticEvent(client, e, "webhook"), "ignored_unhandled");
+    assert.equal(await claims(e.id), 1);
+    assert.deepEqual((await audits(e.id)).map((a) => [a.state, a.detail]), [["received", null], ["ignored_unhandled", "no domain handler for customer.created"]]);
+    assert.equal(await processAuthenticEvent(client, e, "webhook"), "already_processed", "a redelivery is a duplicate, as for any claimed event");
   });
 
   it("a repeat replay reports already processed and changes nothing but its audit rows", async () => {

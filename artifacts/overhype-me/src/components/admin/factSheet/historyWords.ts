@@ -116,7 +116,11 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   },
   import: { title: "Imported" },
   content_takedown: { title: "A member's meme or photo taken down" },
-  stripe_event_replayed: { title: "Missed Stripe event replayed" },
+  stripe_event_replayed: {
+    title: "Missed Stripe event replayed",
+    // A replay whose type has no domain handler says so (launch Phase 10, section D); the full outcome line is #1275's.
+    detail: (d) => (d["outcome"] === "ignored_unhandled" ? `Recorded as ignored: no handler for ${str(d["eventType"]) ?? "this event type"}` : null),
+  },
   look_sample_set: { title: "Look sample set" },
 };
 
