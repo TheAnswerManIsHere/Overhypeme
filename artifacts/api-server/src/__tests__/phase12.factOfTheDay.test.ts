@@ -151,7 +151,7 @@ describe("the Fact of the Day email", () => {
       assert.ok(body.includes(LINKS.unsubscribeUrl));
     }
     assert.ok(html.includes("Send this to a friend"));
-    assert.ok(html.includes("Make it about someone"));
+    assert.ok(html.includes("Overhype It"));
     assert.ok(!/<img[^>]+(width=["']?1["']?|height=["']?1["']?)/i.test(html), "no tracking pixel in our HTML");
   });
 });
