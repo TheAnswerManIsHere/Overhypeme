@@ -27,9 +27,9 @@
 - **The loop's "Make your own"** (launch Phase 6, increment 3; Q3: 3, Q4: 1):
   anyone but the owner of a meme (`pages/MemePage.tsx`) or an Overhype
   (`pages/OverhypePage.tsx`) gets one button, "Make your own" with "about
-  you or a friend" beneath (`components/loop/MakeYourOwnButton.tsx`). It
+  you or a friend" beneath (`artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx`). It
   goes to the builder that makes what was shared, on that fact
-  (`lib/loop-journey.ts`): from a meme, this wizard on `/facts/:id/meme`;
+  (`artifacts/overhype-me/src/lib/loop-journey.ts`): from a meme, this wizard on `/facts/:id/meme`;
   from an Overhype, the fact's Overhype page, `/facts/:id/overhype`.
   Signed in, it goes straight there (#851, David, 2026-11-03: *"it should
   simply take you to the existing builder as if you had clicked on the 'Make
