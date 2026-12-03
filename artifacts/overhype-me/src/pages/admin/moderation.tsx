@@ -324,12 +324,15 @@ function ReviewModal({
   onClose,
   onActionDone,
   onRendersEnqueued,
+  keysSuspended = false,
 }: {
   review: Review;
   onClose: () => void;
   onActionDone: () => void;
   /** Refresh the list after a test render is (re-)run so its row pill lights up. */
   onRendersEnqueued: () => void;
+  /** The shortcut sheet covers the review: its keys do nothing until it closes. */
+  keysSuspended?: boolean;
 }) {
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [stage, setStage] = useState<ReviewWorkflowStage>(review.workflowStage);
@@ -641,7 +644,10 @@ function ReviewModal({
     if (!button) return false;
     button.click();
     return true;
-  });
+  }, !keysSuspended);
+  // Opening the sheet cancels a reject waiting for its second press, so
+  // closing it never leaves a surprise confirmation pending.
+  useEffect(() => { if (keysSuspended) setArmedReject(null); }, [keysSuspended]);
   const RejectArmed = armedReject && REJECT_KEYS[armedReject] && (
     <div className="rounded-sm border-2 border-destructive/60 bg-destructive/10 p-3 text-sm text-foreground" data-testid="reject-armed">
       <strong>Press {armedReject} again to reject as {REJECTION_REASON_LABELS[REJECT_KEYS[armedReject]!].toLowerCase()}.</strong>{" "}
@@ -1196,7 +1202,8 @@ function FactReviewsPanel() {
   useShortcutKeys((key) => {
     if (key === "?") { setSheetOpen((o) => !o); return true; }
     if (key === "Escape" && sheetOpen) { setSheetOpen(false); return true; }
-    if (key !== "j" && key !== "k") return false;
+    // While the sheet covers the queue, only ? and Esc do anything.
+    if (sheetOpen || (key !== "j" && key !== "k")) return false;
     const list = data?.reviews ?? [];
     if (list.length === 0) return false;
     const i = selectedReview ? list.findIndex((r) => r.id === selectedReview.id) : -1;
@@ -1422,6 +1429,7 @@ function FactReviewsPanel() {
           onClose={() => setSelectedReview(null)}
           onActionDone={() => { setDecisions((n) => n + 1); reloadList(); }}
           onRendersEnqueued={() => void load()}
+          keysSuspended={sheetOpen}
         />
       )}
     </div>

@@ -181,4 +181,31 @@ test.describe("Admin · moderation · keyboard review", () => {
     await expect(card).toContainText("Suggestion unavailable: Paid AI is paused");
     await expect(card, "paid AI resumed and the job finished, with the review left open").toContainText("AI suggests: Reject: spam", { timeout: 25_000 });
   });
+
+  test("while the shortcut sheet is open, no key acts on the fact behind it", async ({ page }) => {
+    const server = await stubQueue(page);
+    await page.goto("/admin/moderation");
+    await expect(page.getByText(`"${REVIEWS[0]!.text}"`, { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(openReview(page)).toHaveText(`Review #${REVIEWS[0]!.id}`);
+
+    // A reject waiting for its second press is cancelled by opening the sheet.
+    await page.keyboard.press("2");
+    await expect(page.getByTestId("reject-armed")).toBeVisible();
+    await page.keyboard.press("?");
+    await expect(page.getByTestId("shortcut-sheet")).toBeVisible();
+    await expect(page.getByTestId("reject-armed")).toHaveCount(0);
+
+    for (const key of ["a", "4", "4", "2", "j", "p"]) await page.keyboard.press(key);
+    await expect(openReview(page), "j moved nothing behind the sheet").toHaveText(`Review #${REVIEWS[0]!.id}`);
+    expect(server.accepts(), "a accepted nothing behind the sheet").toEqual([]);
+    expect(server.rejects(), "two reject presses rejected nothing behind the sheet").toEqual([]);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("shortcut-sheet")).toHaveCount(0);
+    await expect(page.getByTestId("reject-armed"), "closing the sheet leaves nothing armed").toHaveCount(0);
+    await page.keyboard.press("2");
+    await expect(page.getByTestId("reject-armed"), "keys work again, with a fresh confirmation").toContainText("Press 2 again");
+    expect(server.rejects()).toEqual([]);
+  });
 });
