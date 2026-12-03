@@ -22,7 +22,7 @@ import {
   type AccountDeletionStage,
   type ReactionTargetType,
 } from "@workspace/db/schema";
-import { and, eq, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { acquireAdminPopulationLock, assertAdminPopulationSurvives } from "./adminLockoutGuard";
 import { isReachableAdminSql } from "./adminIdentity";
@@ -258,6 +258,25 @@ export async function listDeletionRequestsForAdmin(): Promise<AdminDeletionRow[]
 // ── Advancing ─────────────────────────────────────────────────────────
 
 /**
+ * A request's generation is its `requested_at` as the database stores it, to
+ * the microsecond, carried as UTC text. A JavaScript Date keeps milliseconds
+ * only, so a generation read into one would never match a row written with
+ * finer digits (the column default, a SQL repair, a script) and every fence on
+ * it would fail (#1475). The text is session-independent ISO 8601, which
+ * Postgres reads back exactly.
+ */
+const generationOf = sql<string>`to_char(${adr.requestedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const isGeneration = (generation: string): SQL => sql`${adr.requestedAt} = ${generation}::timestamptz`;
+
+/**
+ * The most passes one advance makes. A request needs at most four (three
+ * stage changes and the purge) plus one re-read per lost race; a run that
+ * reaches this is making no progress, and ends with a recorded error rather
+ * than holding up the worker.
+ */
+const MAX_ADVANCE_PASSES = 12;
+
+/**
  * Moves a request from one stage to the next only if it is still the request
  * that was read (`generation`, its `requested_at`), still active and still at
  * the first stage, and `premises` — whatever else the decision rested on —
@@ -266,7 +285,7 @@ export async function listDeletionRequestsForAdmin(): Promise<AdminDeletionRow[]
  */
 async function compareAndSet(
   userId: string,
-  generation: Date,
+  generation: string,
   from: AccountDeletionStage[],
   to: AccountDeletionStage,
   extra: Partial<typeof adr.$inferInsert> = {},
@@ -275,17 +294,17 @@ async function compareAndSet(
   const rows = await db
     .update(adr)
     .set({ stage: to, stageUpdatedAt: new Date(), lastError: null, ...extra })
-    .where(and(active(userId), eq(adr.requestedAt, generation), inArray(adr.stage, from), premises))
+    .where(and(active(userId), isGeneration(generation), inArray(adr.stage, from), premises))
     .returning({ userId: adr.userId });
   return rows.length > 0;
 }
 
-async function recordFailure(userId: string, generation: Date, err: unknown): Promise<void> {
+async function recordFailure(userId: string, generation: string, err: unknown): Promise<void> {
   const message = err instanceof Error ? err.message : String(err);
   await db
     .update(adr)
     .set({ lastError: message.slice(0, 1000), attempts: sql`${adr.attempts} + 1` })
-    .where(and(eq(adr.userId, userId), eq(adr.requestedAt, generation)));
+    .where(and(eq(adr.userId, userId), isGeneration(generation)));
 }
 
 /** Runs `advanceAccountDeletion` without waiting for it: the request is already safe, the worker is the recovery. */
@@ -476,12 +495,15 @@ export type AdvanceResult = AccountDeletionStage | "cancelled" | "gone";
  * a concurrent run resumes or no-ops rather than repeating a destructive step.
  */
 export async function advanceAccountDeletion(userId: string, now = new Date()): Promise<AdvanceResult> {
-  for (;;) {
-    const [row] = await db.select().from(adr).where(eq(adr.userId, userId));
+  for (let pass = 1; ; pass++) {
+    const [row] = await db.select({ ...getTableColumns(adr), generation: generationOf }).from(adr).where(eq(adr.userId, userId));
     if (!row) return "gone";
     if (row.cancelledAt) return "cancelled";
-    const generation = row.requestedAt;
+    const { generation } = row;
     try {
+      if (pass > MAX_ADVANCE_PASSES) {
+        throw new Error(`Account deletion made no progress in ${MAX_ADVANCE_PASSES} passes at stage ${row.stage}; every compare-and-set missed`);
+      }
       switch (row.stage) {
         case "accepted":
           await cancelSubscriptions(userId);

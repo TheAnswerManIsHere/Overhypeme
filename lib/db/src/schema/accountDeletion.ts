@@ -21,8 +21,9 @@ export const accountDeletionRequestsTable = pgTable("account_deletion_requests",
   /**
    * The request's generation: every stage change is fenced to it, so a cancel
    * and re-request (the same row rewritten) can never be advanced by work
-   * decided for the old one. Always written by the engine from JavaScript, so
-   * it round-trips exactly; the default is only a backstop.
+   * decided for the old one. The engine writes it from JavaScript, but the
+   * fence compares it at the database's microsecond precision, so a row from
+   * any other writer (the default, a SQL repair) is fenced just as exactly.
    */
   requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
   /** When the destructive stage may run: 14 days after the request, or now for an admin's purge-now. */
