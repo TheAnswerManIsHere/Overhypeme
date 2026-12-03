@@ -109,8 +109,6 @@ router.post("/share-intents", async (req: Request, res: Response) => {
     // Only an eligible account reaches this write (requireEligibleActor), so
     // only verified members earn heat (Q9). A failed credit costs the credit
     // alone, never the record.
-    // The credit runs first: it holds the fact's row, and the record's foreign
-    // key then holds the meme's or Overhype's, the order lib/heat.ts keeps.
     await db.transaction(async (tx) => {
       const { itemKind, memeId, overhypeId, factId } = target.values;
       const itemId = (memeId ?? overhypeId ?? factId)!;

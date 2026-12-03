@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import express, { type Express } from "express";
 import request from "supertest";
 
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import { adminConfigTable, commentsTable, factsTable, heatEventsTable, memesTable, userFactPreferencesTable, usersTable, type Fact } from "@workspace/db/schema";
@@ -31,7 +31,7 @@ import adminRouter from "../routes/admin.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { acceptAccountDeletion, advanceAccountDeletion } from "../lib/accountDeletion.js";
-import { creditHeat, decayedHeat, HEAT_CONFIG, heroPool, pickHero, recomputeHeat } from "../lib/heat.js";
+import { creditHeat, decayedHeat, HEAT_CONFIG, heroPool, lockFact, pickHero, recomputeHeat } from "../lib/heat.js";
 
 const PREFIX = "t_heat_";
 const factIds: number[] = [];
@@ -237,6 +237,76 @@ describe("heat: concurrency and the cache", () => {
     assert.equal(after.length, before, "the events stay");
     assert.ok(after.every((e) => e.userId !== staying.id));
     assertAgrees(await cachedAndRebuilt([f1, f2]), "after a member leaves");
+  });
+});
+
+describe("heat: settings and locks (PR #1523 round 1)", () => {
+  it("a heat setting must be a whole number in range: 1e3, 1e-7, 2.5 and -0.5 are refused and change nothing; 7 is saved", async () => {
+    const app = makeApp();
+    const admin = await member({ admin: true });
+    const f = await fact();
+    const m = await member();
+    await share(app, m.bearer, "fact", f);
+    const k = HEAT_CONFIG.share;
+    const planted = await db.insert(adminConfigTable)
+      .values({ key: k.key, value: String(k.fallback), dataType: "integer", label: k.key, minValue: 0, maxValue: 100 })
+      .onConflictDoNothing().returning({ key: adminConfigTable.key });
+    const [before] = await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, k.key));
+    const heatOf = async () => (await db.select({ heat: factsTable.heat }).from(factsTable).where(eq(factsTable.id, f)))[0]!.heat;
+    const heatBefore = await heatOf();
+    try {
+      for (const value of ["1e3", "1e-7", "2.5", "-0.5"]) {
+        const res = await request(app).patch(`/admin/config/${k.key}`).set("authorization", `Bearer ${admin.bearer}`).send({ value });
+        assert.equal(res.status, 400, `${value} is refused`);
+      }
+      const [after] = await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, k.key));
+      assert.equal(after!.value, before!.value, "the stored value is unchanged");
+      assert.equal(await heatOf(), heatBefore, "and no fact was recomputed");
+      await setConfig(app, admin.bearer, k.key, 7);
+      assert.equal((await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, k.key)))[0]!.value, "7");
+    } finally {
+      await setConfig(app, admin.bearer, k.key, Number(before!.value));
+      if (planted.length) await db.delete(adminConfigTable).where(eq(adminConfigTable.key, k.key));
+      await db.transaction((tx) => recomputeHeat(tx, [f]));
+    }
+  });
+
+  it("a held fact lock does not stop a transaction that holds an account from inserting a row referring to the fact", async () => {
+    // The shape Codex traced: picture admission locks the account FOR UPDATE,
+    // then inserts a row whose foreign key takes KEY SHARE on the fact, while a
+    // heat credit holds the fact (lockFact) and will insert a row referring to
+    // the account.
+    const owner = await member();
+    const f = await fact();
+    let held!: () => void;
+    let release!: () => void;
+    const isHeld = new Promise<void>((r) => { held = r; });
+    const released = new Promise<void>((r) => { release = r; });
+    const credit = db.transaction(async (tx) => {
+      assert.equal(await lockFact(tx, f), true);
+      held();
+      await released;
+    });
+    const admission = await pool.connect();
+    try {
+      await isHeld;
+      await admission.query("BEGIN");
+      await admission.query("SET LOCAL lock_timeout = '2s'");
+      await admission.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [owner.id]);
+      const slug = randomUUID().replace(/-/g, "").slice(0, 10);
+      await admission.query(
+        `INSERT INTO memes (fact_id, template_id, image_url, permalink_slug, created_by_id, rendered_fact_text) VALUES ($1, 'photo_upload', $2, $3, $4, 't')`,
+        [f, `/api/memes/${slug}/image`, slug, owner.id],
+      );
+      await admission.query("COMMIT");
+    } finally {
+      await admission.query("ROLLBACK").catch(() => {});
+      admission.release();
+      release();
+      await credit;
+    }
+    const rows = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.factId, f));
+    assert.equal(rows.length, 1, "the insert went through while the fact was held, without waiting for the credit");
   });
 });
 

@@ -391,10 +391,8 @@ export async function createMemeRecord(
   };
 
   // Making a meme heats its fact, once per person per fact across memes and
-  // Overhypes (Q10; lib/heat.ts), committed with the meme. The credit runs
-  // first, so the fact's row is held before the meme's foreign key shares it
-  // (the lock order lib/heat.ts keeps), and in its own savepoint, so a failed
-  // credit costs the credit, never the meme.
+  // Overhypes (Q10; lib/heat.ts), committed with the meme, in its own
+  // savepoint, so a failed credit costs the credit, never the meme.
   const meme = await db.transaction(async (tx) => {
     await creditHeatBestEffort(tx, { userId, factId, kind: "made", itemKind: "fact", itemId: factId },
       (err) => logger.warn({ err, userId, factId }, "[createMemeRecord] could not credit the fact's heat"));

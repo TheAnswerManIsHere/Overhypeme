@@ -20,7 +20,7 @@ import { LATE_AFTER_RETURN_ERROR_CODE, STRANDED_ERROR_CODE } from "./failures";
 import { generatePermalinkSlug } from "../permalinkSlug";
 import { isConstraintViolation } from "../webhookHandlers";
 import { closeFriendPhoto } from "./friendPhoto";
-import { creditHeatBestEffort, holdHeatFact } from "../heat";
+import { creditHeatBestEffort } from "../heat";
 
 
 /** What a member's picture row in My content records it as. */
@@ -128,10 +128,6 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     // PLAN_DRAWING_SHOW.md): written here, once, and nowhere else.
     .set({ generatedImageObjectPath: storedPath, error: null, errorCode: null, memberDeliveredAt: new Date(), updatedAt: new Date() })
     .where(eq(imagePromptAttemptsTable.id, attemptId));
-  // The heat lock and the fact's row before the Overhype's insert, whose
-  // foreign key would otherwise share-lock the fact first and let two
-  // deliveries on one fact deadlock at the credit below (lib/heat.ts).
-  await holdHeatFact(tx, attempt.factId);
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
   // Every delivered picture is an Overhype with its own link (plan
   // PLAN_PHASE7_OVERHYPES.md §2), with the visibility its request chose,
@@ -164,7 +160,9 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);
   // Making an Overhype heats its fact, once per person per fact across memes
   // and Overhypes (Q10; lib/heat.ts), in its own savepoint: a failed credit
-  // never fails the delivery.
+  // never fails the delivery. Only a first "made" by this member takes the
+  // fact's row (FOR NO KEY UPDATE, which the Overhype's foreign key above does
+  // not conflict with); a repeat is answered without a lock.
   await creditHeatBestEffort(tx, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
     (err) => logger.warn({ err, attemptId }, "[memberPictures] could not credit the fact's heat"));
   return "delivered";

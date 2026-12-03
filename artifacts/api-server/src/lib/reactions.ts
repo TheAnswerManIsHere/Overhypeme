@@ -48,11 +48,14 @@ function isReactionType(v: unknown): v is ReactionType {
  * target's reactions and every recount of it takes this first, so a reaction
  * change and its recount cannot interleave with another on the same target:
  * the count is read by a later statement, which under READ COMMITTED sees
- * whatever the previous holder committed. Returns false when the target row
- * does not exist.
+ * whatever the previous holder committed. Held FOR NO KEY UPDATE, the
+ * repository's rule for rows others refer to (lib/reviewLocks.ts): it
+ * serialises reaction writers and does not block, or deadlock with, a
+ * foreign-key insert referring to the target. Returns false when the target
+ * row does not exist.
  */
 export async function lockReactionTarget(tx: Tx, targetType: ReactionTargetType, targetId: number): Promise<boolean> {
-  const rows = await tx.execute(sql`SELECT 1 FROM ${sql.identifier(TARGET_TABLE[targetType])} WHERE id = ${targetId} FOR UPDATE`);
+  const rows = await tx.execute(sql`SELECT 1 FROM ${sql.identifier(TARGET_TABLE[targetType])} WHERE id = ${targetId} FOR NO KEY UPDATE`);
   return rows.rows.length > 0;
 }
 

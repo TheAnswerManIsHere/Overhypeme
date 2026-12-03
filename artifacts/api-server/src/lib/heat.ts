@@ -12,14 +12,22 @@
  * event at its own time keeps the identity. Three things keep it true under
  * concurrency:
  *   - every credit holds the fact's row before it inserts its event and
- *     updates the value, so two events on one fact cannot lose an update;
+ *     updates the value, so two events on one fact cannot lose an update.
+ *     The row is held FOR NO KEY UPDATE, the repository's rule for fact rows
+ *     (lib/reviewLocks.ts): it serialises writers to the fact and does not
+ *     conflict with the KEY SHARE a foreign-key check takes, so a meme,
+ *     Overhype, picture attempt or share record referring to the fact never
+ *     waits on a credit, and no credit can deadlock with a transaction that
+ *     holds an account row and then inserts a row referring to the fact
+ *     (picture admission, PR #1523 round 1);
  *   - every credit holds the heat lock shared, and a weight or half-life change
  *     holds it exclusively while it saves the setting and recomputes every fact,
  *     so no credit can apply an old weight after the recompute ran, nor a
  *     recompute miss a credit committed before it;
  *   - an admin removal holds the heat lock shared and each affected fact's row
  *     before it deletes events and recomputes those facts.
- * Lock order, everywhere: the heat lock, then fact rows, then any other row.
+ * Lock order, everywhere: the heat lock, then fact rows, then any other row
+ * the same transaction locks for update.
  * The settings are read inside the statement that applies them, never through
  * the 60-second config cache, so a write and a recompute see the same values.
  */
@@ -84,9 +92,13 @@ export async function holdHeatLock(tx: SqlRunner, mode: "shared" | "exclusive"):
   else await tx.execute(sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEYS.heat})`);
 }
 
-/** Hold a fact's row for the transaction. Returns false when the fact does not exist. */
+/**
+ * Hold a fact's row for the transaction, FOR NO KEY UPDATE (see the header):
+ * writers to the fact wait for each other; foreign-key inserts referring to
+ * it do not. Returns false when the fact does not exist.
+ */
 export async function lockFact(tx: SqlRunner, factId: number): Promise<boolean> {
-  const rows = await tx.execute(sql`SELECT 1 FROM facts WHERE id = ${factId} FOR UPDATE`);
+  const rows = await tx.execute(sql`SELECT 1 FROM facts WHERE id = ${factId} FOR NO KEY UPDATE`);
   return rows.rows.length > 0;
 }
 

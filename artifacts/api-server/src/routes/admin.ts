@@ -1552,6 +1552,14 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
     // before the sweep could have run again. Every individual range can pass
     // while the SET is broken, and a relational invariant enforced on one side
     // only is not enforced — so this runs on a write to ANY component.
+    // A heat setting is read by SQL as a number (lib/heat.ts), so it is held to
+    // the same canonical-integer rule as the membership settings: "1e3" or
+    // "2.5" would pass the range check above as parsed by parseInt and then
+    // apply as something else (PR #1523 round 1).
+    if (isHeatConfigKey(key) && parseMembershipConfigValue(rawValue, "integer") === null) {
+      res.status(400).json({ error: "Value must be a whole number" });
+      return;
+    }
     if (isMembershipConfigKey(key)) {
       // Parsed the way RUNTIME parses it, not the way JavaScript would like to.
       // `getConfigInt` uses `parseInt`, so "1e5" resolves to 1 at runtime while
