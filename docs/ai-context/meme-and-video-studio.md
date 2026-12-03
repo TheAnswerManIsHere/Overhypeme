@@ -24,19 +24,32 @@
   mounted by `pages/FactDetail.tsx` on `/facts/:id/meme`. It opens directly on
   its image builder, `wizard/step2-image/Step2Image.tsx`; the image-or-video
   first step went with video.
-- **The meme page's "make this about me":** a signed-in viewer's tap on
-  someone else's meme (`pages/MemePage.tsx`) goes to the same wizard on the
-  meme's fact route, `/facts/:id/meme`, so the fact is already chosen (#851,
-  David, 2026-11-03: *"it should simply take you to the existing builder as
-  if you had clicked on the 'Make a meme' button … The only difference being
-  that you don't have to select the meme"*). The meme page's own remix
+- **The loop's "Make your own"** (launch Phase 6, increment 3; Q3: 3, Q4: 1):
+  anyone but the owner of a meme (`pages/MemePage.tsx`) or an Overhype
+  (`pages/OverhypePage.tsx`) gets one button, "Make your own" with "about
+  you or a friend" beneath (`components/loop/MakeYourOwnButton.tsx`). It
+  goes to the builder that makes what was shared, on that fact
+  (`lib/loop-journey.ts`): from a meme, this wizard on `/facts/:id/meme`;
+  from an Overhype, the fact's Overhype page, `/facts/:id/overhype`.
+  Signed in, it goes straight there (#851, David, 2026-11-03: *"it should
+  simply take you to the existing builder as if you had clicked on the 'Make
+  a meme' button … The only difference being that you don't have to select
+  the meme"*). Signed out, it goes to `/login?from=<that destination>`, so
+  the sign-up stores the destination (`users.signup_return_to`) and set-up
+  ends there, not back on the shared page. The meme page's own remix
   builder (`components/meme-builder/MemeBuilder.tsx`, mounted by
-  `pages/memePage/BuilderOverlay.tsx`) was deleted with that change.
-  A signed-out viewer gets a "Make this meme about you" sign-up card
-  (`CTABarAnonOther`) that returns to the meme, since an upload needs an
-  account. The "See it with your name" form it replaced (name and pronouns
-  into the builder) is at the tag `pre-cut/stock-pexels`, if Phase 7's
-  personalisation flow wants it. The deleted remix builder's
+  `pages/memePage/BuilderOverlay.tsx`) was deleted with #851; the "See it
+  with your name" form the signed-out card once had is at the tag
+  `pre-cut/stock-pexels`.
+- **Whose name the caption carries** (Q15): a signed-in builder offers Me,
+  the account's own name and pronouns (the default), or Someone Else, with a
+  name and pronouns the member gives (`step2-image/CaptionWhoControl.tsx`),
+  as the Overhype page does, with no photo and no permission tick. It opens
+  on whatever caption the draft or an Overhype's hand-off restored, keeps an
+  edit through the draft, and sends it with the save as the meme's `name`
+  and `pronouns`; `createMemeRecord` bakes those and falls back to the
+  profile only when they are absent. The member's profile and a picture's
+  recorded subject are untouched. A signed-out builder shows no choice. The deleted remix builder's
   Legendary stylise toggle and "Try AI mode" upsell went with PuLID (see *AI
   image memes*).
 
@@ -291,7 +304,7 @@ storage — see [`docs/retired/video.md`](../retired/video.md).)
 - `artifacts/api-server/src/lib/accountDeletion.ts` — the account purge,
   which deletes a departing person's memes and baked files.
 - Frontend: `components/meme-builder/wizard/` (the one builder, reached from
-  the fact page and from the meme page's "make this about me").
+  the fact page, and from "Make your own" on someone else's meme).
 - Tests: `__tests__/createMemeRecord.test.ts`, `__tests__/tierMiddleware.test.ts`.
 - For *what a tier is derived from*, not *what it unlocks here*:
   [`membership-entitlements.md`](./membership-entitlements.md). For the

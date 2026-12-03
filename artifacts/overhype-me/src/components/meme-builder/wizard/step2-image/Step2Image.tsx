@@ -15,6 +15,8 @@ import { SelfUploadSourcePanel } from "./SelfUploadSourcePanel";
 import { AiPictureSelector } from "./AiPictureSelector";
 import { GuestPhotoSignupPanel } from "./GuestPhotoSignupPanel";
 import { AdjustTextSheet } from "./AdjustTextSheet";
+import { CaptionWhoControl, initialCaptionWho, type CaptionWho } from "./CaptionWhoControl";
+import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { useCaptionLayout } from "../../captionLayout";
 import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
@@ -89,12 +91,35 @@ export function Step2Image({
   const [framingOffset, setFramingOffset] = useState<{ x: number; y: number }>(
     state.framingOffset ?? { x: 0, y: 0 },
   );
-  // Prefer the wizard state's name/pronouns over viewerContext: the wizard
-  // state is seeded from `initialName`/`initialPronouns` (which callers wire
-  // up from `usePersonName` for guest users), while `viewerContext.name` is
-  // only populated for logged-in users via the auth profile.
-  const [name, setName] = useState(state.name ?? viewerContext.name ?? "");
-  const [pronouns, setPronouns] = useState(state.pronouns ?? viewerContext.pronouns ?? "he/him");
+  // The caption the builder opened with: the wizard state's name/pronouns
+  // (seeded from `initialName`/`initialPronouns`, which callers wire up from
+  // the identity, or restored from a draft or an Overhype's hand-off) over
+  // viewerContext, which carries only a signed-in account's.
+  const [opened] = useState(() => ({
+    name: state.name ?? viewerContext.name ?? "",
+    pronouns: state.pronouns ?? viewerContext.pronouns ?? "he/him",
+  }));
+  // Whose name the caption carries (launch Phase 6, increment 3; Q15): a
+  // signed-in builder offers Me, the account's own name and pronouns, or
+  // Someone Else, with a name and pronouns the member gives. It starts on the
+  // caption it opened with; an edit is kept in the draft and sent with the
+  // save, and changes neither the member's profile nor a picture's recorded
+  // subject. Signed out, the caption stays the one it opened with.
+  const offersWho = tier !== "unregistered";
+  const accountName = viewerContext.name?.trim() ?? "";
+  const accountPronouns = viewerContext.pronouns ?? opened.pronouns;
+  const me = useMemo(
+    () => (accountName ? { name: accountName, pronouns: accountPronouns } : opened),
+    [accountName, accountPronouns, opened],
+  );
+  const [who, setWho] = useState<CaptionWho>(() => (offersWho ? initialCaptionWho(opened, me) : "me"));
+  const [friendName, setFriendName] = useState(who === "someone" ? opened.name : "");
+  const [friendPronouns, setFriendPronouns] = useState(who === "someone" ? opened.pronouns : FRIEND_PRONOUNS_DEFAULT);
+  const { name, pronouns } = !offersWho
+    ? opened
+    : who === "someone" ? { name: friendName.trim(), pronouns: friendPronouns } : me;
+  // Someone Else needs their name before the meme can be made, and says so.
+  const captionNameMissing = offersWho && who === "someone" && !name;
   const [textOptions, setTextOptions] = useState<MemeTextOptions>(state.textOptions ?? {});
   const [selfUploadImage, setSelfUploadImage] = useState<MyImageSource | null>(
     state.source?.kind === "self-upload" ? state.source.image : null,
@@ -269,7 +294,7 @@ export function Step2Image({
   };
 
   const handleMakeMyMeme = async () => {
-    if (!sourceSelected || saving || !captionFontReady) return;
+    if (!sourceSelected || saving || !captionFontReady || captionNameMissing) return;
     await save();
   };
 
@@ -295,6 +320,17 @@ export function Step2Image({
 
   const controls = (
     <>
+      {offersWho && (
+        <CaptionWhoControl
+          who={who}
+          onWho={setWho}
+          friendName={friendName}
+          onFriendName={setFriendName}
+          friendPronouns={friendPronouns}
+          onFriendPronouns={setFriendPronouns}
+        />
+      )}
+
       <AspectRatioToggle value={aspectRatio} onChange={setAspectRatio} />
 
       {tier === "unregistered" ? (
@@ -370,7 +406,7 @@ export function Step2Image({
       writes
       label="Make my meme"
       onClick={handleMakeMyMeme}
-      disabled={!sourceSelected || !captionFontReady}
+      disabled={!sourceSelected || !captionFontReady || captionNameMissing}
       loading={saving}
       placement={wide ? "inline" : "fixed"}
       aboveAction={

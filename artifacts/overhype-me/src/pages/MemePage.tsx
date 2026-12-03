@@ -23,7 +23,7 @@ import {
   CTABarOwn,
   CTABarRegisteredOther,
 } from "@/pages/memePage/cta/CTABar";
-import { upgradeDestination } from "@/pages/memePage/upgradeDestination";
+import { makeYourOwnHref } from "@/lib/loop-journey";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { useAskBefore } from "@/hooks/use-identity-gate";
 
@@ -181,10 +181,11 @@ export default function MemePage() {
     meme: { createdById: meme.createdById },
   });
 
-  // "Make this fact about me" opens the standard meme builder on the fact's
-  // own builder route, with this fact already chosen (#851). The button waits
-  // for the fact to load, so a fact that is gone never opens an empty builder.
-  const factReady = !!fact;
+  // The loop's one button, "Make your own" (launch Phase 6, increment 3):
+  // the meme builder on this meme's fact (Q3: 3), through sign-up with that
+  // builder as the return-to when signed out. It waits for the fact to load,
+  // so a fact that is gone never opens an empty builder (#851).
+  const makeHref = fact ? makeYourOwnHref("meme", meme.factId, !!user) : null;
 
   const handleDownload = () => {
     const url = meme.imageUrl;
@@ -246,17 +247,6 @@ export default function MemePage() {
     setLocation("/library?tab=deleted");
   };
 
-  const openMakeAboutMe = () => {
-    if (!factReady) return;
-    setLocation(`/facts/${meme.factId}/meme`);
-  };
-
-  // A signed-out visitor's "make this about me" is a sign-up: there is no
-  // background they can build on until Phase 7 (stock went with Pexels).
-  const handleAnonMake = () => {
-    window.location.href = upgradeDestination("registered", window.location.pathname + window.location.search).href;
-  };
-
   // Anyone who can view a meme may share it (launch Phase 6, increment 2): its
   // owner shares from the owner's bar; everyone else, signed out included
   // (Q13), from this. A meme someone else can see is public, so its link is
@@ -271,7 +261,7 @@ export default function MemePage() {
   switch (cell) {
     case "anon-other":
       ctaBar = (
-        <CTABarAnonOther onSignup={handleAnonMake} />
+        <CTABarAnonOther makeHref={makeHref} />
       );
       break;
     case "own":
@@ -290,16 +280,14 @@ export default function MemePage() {
     case "registered-other":
       ctaBar = (
         <CTABarRegisteredOther
-          onMakeAboutMe={openMakeAboutMe}
-          factTemplateReady={factReady}
+          makeHref={makeHref}
         />
       );
       break;
     case "legendary-other":
       ctaBar = (
         <CTABarLegendaryOther
-          onMakeAboutMe={openMakeAboutMe}
-          factTemplateReady={factReady}
+          makeHref={makeHref}
         />
       );
       break;

@@ -10,50 +10,31 @@
  * metadata. The structure is "primary card / secondary row / tertiary row"
  * for every variant so the visual rhythm reads consistently.
  */
-import { ArrowRight, Crown, Download, Globe, Library, Lock, Share2, Trash2, Upload } from "lucide-react";
+import { Crown, Download, Globe, Library, Lock, Share2, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
+import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 
 /* ─── shared atoms ───────────────────────────────────────────────────────── */
 
 function PrimaryButton({
   children,
   onClick,
-  href,
   testId,
-  disabled,
-  type,
 }: {
   children: React.ReactNode;
-  onClick?: () => void;
-  href?: string;
+  onClick: () => void;
   testId?: string;
-  disabled?: boolean;
-  type?: "submit" | "button";
 }) {
-  const base =
-    "inline-flex items-center justify-center gap-2 h-[52px] px-5 rounded-[14px] bg-primary text-white font-display font-bold text-[13px] uppercase tracking-wider transition w-full";
-  const cls = disabled
-    ? `${base} opacity-50 cursor-not-allowed`
-    : `${base} hover:brightness-110`;
-  if (href && !disabled) {
-    return (
-      <Link href={href} data-testid={testId} className={cls}>
-        {children}
-      </Link>
-    );
-  }
   return (
     <button
-      type={type ?? "button"}
+      type="button"
       onClick={onClick}
-      disabled={disabled}
-      aria-disabled={disabled}
       data-testid={testId}
-      className={cls}
+      className="inline-flex items-center justify-center gap-2 h-[52px] px-5 rounded-[14px] bg-primary text-white font-display font-bold text-[13px] uppercase tracking-wider transition w-full hover:brightness-110"
     >
       {children}
     </button>
@@ -157,24 +138,18 @@ function TierLadderTeasers() {
 
 /* ─── anon-other ─────────────────────────────────────────────────────────── */
 
-export function CTABarAnonOther({ onSignup }: { onSignup: () => void }) {
-  // A signed-out visitor has no background to build on (stock photos went with
-  // Pexels, Phase 4, removal 6, and Phase 7 dropped the free hero renders), so
-  // the card asks for the sign-up a meme needs and names what an account gets:
-  // their own photo, and one free Overhype (launch Phase 7, increment 3). The
-  // name-and-pronoun form it replaced is at the tag `pre-cut/stock-pexels`.
+export function CTABarAnonOther({ makeHref }: { makeHref: string | null }) {
+  // The loop's one button (launch Phase 6, increment 3): a signed-out visitor
+  // signs up and lands in the meme builder on this fact, ready to make their
+  // own (Q3: 3), never back on this page. A meme needs an account: the
+  // member's own photo or an Overhype is its picture.
   return (
     <div className="space-y-4" data-testid="cta-anon-other">
       <div className="rounded-[16px] bg-card border border-primary/40 p-4 space-y-3">
-        <p className="text-[11px] font-display font-bold tracking-[0.18em] text-primary uppercase">
-          Make this meme about you
+        <MakeYourOwnButton href={makeHref} />
+        <p className="text-sm text-muted-foreground leading-snug text-center">
+          Free to sign up. Your first Overhype is on us.
         </p>
-        <p className="text-sm text-muted-foreground leading-snug">
-          Sign up free to put your own photo and name behind this fact. Your first Overhype is on us.
-        </p>
-        <PrimaryButton onClick={onSignup} testId="anon-signup-make">
-          Sign up free <ArrowRight className="w-4 h-4" />
-        </PrimaryButton>
       </div>
       <SecondaryButton href="/" testId="browse-more-facts">
         <Library className="w-4 h-4" /> Browse more facts
@@ -257,23 +232,11 @@ export function CTABarOwn({
 
 /* ─── registered-other ───────────────────────────────────────────────────── */
 
-export function CTABarRegisteredOther({
-  onMakeAboutMe,
-  factTemplateReady,
-}: {
-  onMakeAboutMe: () => void;
-  factTemplateReady: boolean;
-}) {
+export function CTABarRegisteredOther({ makeHref }: { makeHref: string | null }) {
   return (
     <div className="space-y-3" data-testid="cta-registered-other">
-<PausedWhenReadOnly className="w-full">
-      <PrimaryButton
-        onClick={factTemplateReady ? onMakeAboutMe : undefined}
-        disabled={!factTemplateReady}
-        testId="make-this-about-me"
-      >
-        {factTemplateReady ? "Make this fact about me" : "Loading…"} <ArrowRight className="w-4 h-4" />
-      </PrimaryButton>
+      <PausedWhenReadOnly className="w-full">
+        <MakeYourOwnButton href={makeHref} />
       </PausedWhenReadOnly>
       <SecondaryButton href="/" testId="browse-more-facts">
         <Library className="w-4 h-4" /> Browse more facts
@@ -284,23 +247,11 @@ export function CTABarRegisteredOther({
 
 /* ─── legendary-other ────────────────────────────────────────────────────── */
 
-export function CTABarLegendaryOther({
-  onMakeAboutMe,
-  factTemplateReady,
-}: {
-  onMakeAboutMe: () => void;
-  factTemplateReady: boolean;
-}) {
+export function CTABarLegendaryOther({ makeHref }: { makeHref: string | null }) {
   return (
     <div className="space-y-3" data-testid="cta-legendary-other">
-<PausedWhenReadOnly className="w-full">
-      <PrimaryButton
-        onClick={factTemplateReady ? onMakeAboutMe : undefined}
-        disabled={!factTemplateReady}
-        testId="make-this-about-me"
-      >
-        <Crown className="w-4 h-4" /> {factTemplateReady ? "Make this fact about me" : "Loading…"}
-      </PrimaryButton>
+      <PausedWhenReadOnly className="w-full">
+        <MakeYourOwnButton href={makeHref} />
       </PausedWhenReadOnly>
       <SecondaryButton href="/library" testId="browse-more-facts">
         <Library className="w-4 h-4" /> Browse more facts

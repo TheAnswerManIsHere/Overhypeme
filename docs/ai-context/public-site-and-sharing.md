@@ -44,7 +44,9 @@ cold UI only hides the response behind the teaser, it doesn't suppress
 the request. Home has no capture of its own: the identity sheet
 (`WelcomeModal`, mounted once at route level) asks for the name and
 pronouns on every ordinary page, and its decision of when to ask lives in
-`artifacts/overhype-me/src/lib/identity.ts`, read through `artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719).
+`artifacts/overhype-me/src/lib/identity.ts`, read through `artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared meme (`/m/:slug`) and, since launch Phase 6 (Q14), a shared
+Overhype (`/o/:slug`) are the two content-first landings: their first
+landing shows the picture before asking; a fact page asks on arrival.
 
 **No pagination or infinite scroll on the fact-discovery surfaces
 (Home, Search).** `useListFacts` is called once with a fixed `limit` — no

@@ -102,6 +102,28 @@ describe("an Overhype's own page", () => {
     await waitFor(() => expect(calls.find((c) => c.init?.method === "PATCH")?.init?.body).toBe(JSON.stringify({ isPublic: true })));
   });
 
+  // The loop's one button (launch Phase 6, increment 3; Q3: 3, Q4: 1, Q5).
+  it("a signed-in visitor's Make your own opens this fact's Overhype page", async () => {
+    user = { id: "stranger-2" };
+    renderAt("/o/rex01", () => ok({ ...owned, isOwner: false, aiImageId: undefined, drawnAs: undefined }));
+    const make = await screen.findByTestId("make-your-own");
+    expect(make.textContent).toMatch(/make your own/i);
+    expect(make.textContent).toMatch(/about you or a friend/i);
+    expect(make.getAttribute("href")).toBe("/facts/42/overhype");
+  });
+
+  it("a signed-out visitor's Make your own is sign-up with this fact's Overhype page, not the Overhype, as the return-to", async () => {
+    user = null;
+    renderAt("/o/rex01", () => ok({ ...owned, isOwner: false, aiImageId: undefined, drawnAs: undefined }));
+    expect((await screen.findByTestId("make-your-own")).getAttribute("href")).toBe(`/login?from=${encodeURIComponent("/facts/42/overhype")}`);
+  });
+
+  it("its owner gets no Make your own", async () => {
+    renderAt("/o/rex01", () => ok(owned));
+    await screen.findByTestId("overhype-owner");
+    expect(screen.queryByTestId("make-your-own")).toBeNull();
+  });
+
   it("a private one's Sign in shows to a signed-out visitor and returns to the Overhype; a signed-in stranger is not asked", async () => {
     user = null;
     renderAt("/o/secret01", () => ok({ private: true }, 403));

@@ -145,6 +145,26 @@ describe("createMemeRecord (photos in the local storage double)", () => {
       assert.equal(row.aspectRatio, "landscape");
     });
 
+    // Launch Phase 6, increment 3 (Q15): a meme captioned for a friend
+    // carries the friend's name and pronouns; the saver's account keeps its own.
+    it("a caption named for someone else is baked into the meme and leaves the saver's account unchanged", async () => {
+      const userId = await createTestUser();
+      const factId = await insertFact();
+      const result = await createMemeRecord({
+        userId,
+        factId,
+        imageSource: { type: "upload", uploadKey: await ownUpload(userId, `/objects/uploads/t_cmr_friend_${userId}.jpg`) },
+        aspectRatio: "landscape",
+        name: "Sam",
+        pronouns: "she/her",
+        decisions: ALLOW_ALL,
+      });
+      const [row] = await db.select({ renderedFactText: memesTable.renderedFactText }).from(memesTable).where(eq(memesTable.id, result.memeId)).limit(1);
+      assert.equal(row?.renderedFactText, `${FACT_TEXT_PREFIX}Sam`);
+      const [account] = await db.select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      assert.deepEqual(account, { displayName: "Tester", pronouns: "they/them" });
+    });
+
     it("idempotency: identical input within window returns the same memeId with idempotent=true", async () => {
       const userId = await createTestUser();
       const factId = await insertFact();
