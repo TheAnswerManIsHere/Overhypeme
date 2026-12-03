@@ -120,6 +120,12 @@ describe("MemePage — when it was made, and its fact (#875 R8)", () => {
     expect((await screen.findByTestId("meme-byline")).textContent).toMatch(/Made by Raena · .*2026/);
     expect(screen.getByRole("link", { name: /see the fact/i }).getAttribute("href")).toBe("/facts/42");
   });
+
+  it("does not repeat the fact beside the meme, whose picture carries it; the picture's description does (#1552 UAT, Q6: 1)", async () => {
+    renderAt("/m/abc");
+    expect((await screen.findByTestId("meme-image")).getAttribute("alt")).toBe("Raena fought a bear and won.");
+    expect(screen.queryByTestId("meme-fact")).toBeNull();
+  });
 });
 
 // #591 (David, 2026-11-21, Q2): a private meme's link reads as private, not as
@@ -256,7 +262,7 @@ describe("MemePage — sharing someone else's meme (Phase 6)", () => {
     user = { id: "creator-9" };
     serve(meme);
     renderAt("/m/abc");
-    await screen.findAllByText(/fought a bear/i);
+    await screen.findByTestId("meme-byline");
     expect(screen.getAllByTestId("meme-share")).toHaveLength(1);
     expect(screen.queryByTestId("make-your-own")).toBeNull();
   });

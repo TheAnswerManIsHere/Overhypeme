@@ -173,8 +173,9 @@ test.describe("Public described screens", () => {
     await expect(page.getByText("Something broke")).toHaveCount(0);
   });
 
-  // PR398 step 2 — the meme page's caption is the personalized sentence.
-  test("the meme page shows the creator's personalized sentence beside the picture", async ({ page }) => {
+  // PR398 step 2, revised by #1552's UAT (T1, Q6: 1): the personalized sentence is the
+  // picture's own, so the page carries it as the picture's description, not as text beside it.
+  test("the meme page describes the picture with the creator's personalized sentence and does not repeat it beside the picture", async ({ page }) => {
     await stubPublicFacts(page, {
       facts: [factDetail({ id: 541, text: "{NAME} makes onions cry." })],
       memeDetails: [memeDetail({
@@ -189,10 +190,14 @@ test.describe("Public described screens", () => {
     await page.goto("/m/e2e-onions");
     const picture = page.getByTestId("meme-image");
     await expect(picture).toBeVisible();
-    const caption = page.getByTestId("meme-fact");
-    await expect(caption).toHaveText("David Franklin makes onions cry.");
-    // Beside the picture, on its right.
-    const [img, c] = await Promise.all([picture, caption].map(async (l) => (await l.boundingBox())!));
+    // The meme carries its fact in the picture, so the page does not repeat it
+    // beside it; the picture's description carries it (David, #1552 UAT T1, Q6: 1).
+    await expect(picture).toHaveAttribute("alt", "David Franklin makes onions cry.");
+    await expect(page.getByTestId("meme-fact")).toHaveCount(0);
+    // Who made it sits beside the picture, on its right.
+    const byline = page.getByTestId("meme-byline");
+    await expect(byline).toContainText("David Franklin");
+    const [img, c] = await Promise.all([picture, byline].map(async (l) => (await l.boundingBox())!));
     expect(c.x).toBeGreaterThan(img.x + img.width);
     await expect(page.getByText(/\{NAME\}/)).toHaveCount(0);
   });
@@ -220,8 +225,8 @@ test.describe("Public described screens", () => {
         const where = `${viewport.width}×${viewport.height}, a ${shape.w}×${shape.h} picture`;
         await expect.poll(() => page.getByTestId("meme-image").evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(shape.h);
         await expectPictureFillsItsSpace(page, "meme", shape, where);
-        // The same order on every width: the fact, who made it, the primary, the next step.
-        const ys = await Promise.all(["meme-fact", "meme-byline", "make-your-own", "meme-share"].map(async (id) => (await page.getByTestId(id).boundingBox())!.y));
+        // The same order on every width: who made it, the primary, the next step.
+        const ys = await Promise.all(["meme-byline", "make-your-own", "meme-share"].map(async (id) => (await page.getByTestId(id).boundingBox())!.y));
         expect(ys, `the right column's order, ${where}`).toEqual([...ys].sort((a, b) => a - b));
       }
     }
