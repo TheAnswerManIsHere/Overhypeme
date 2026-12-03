@@ -91,6 +91,13 @@ or sharing** work (merch is deleted: [`docs/retired/README.md`](docs/retired/REA
   the public-facing surfaces, what's actually live vs. dead/unreachable
   code, and the sharing/tracking mechanics
 
+For **email** work — anything that sends email, list choices and unsubscribe,
+Fact of the Day, the welcome, bounces and complaints, or the email counts — also read:
+
+- [`docs/ai-context/email.md`](docs/ai-context/email.md) — every email's class
+  and the delivery gate, choices and their history, the unsubscribe and invite
+  tokens, suppressions and Resend's report hook, attribution, and the counts
+
 For **billing, Stripe webhooks, or membership** work specifically, also read:
 
 - [`docs/ai-context/membership-entitlements.md`](docs/ai-context/membership-entitlements.md) —

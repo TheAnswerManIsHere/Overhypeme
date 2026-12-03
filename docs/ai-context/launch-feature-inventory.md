@@ -282,14 +282,14 @@ Video is cut from launch (scope gate) and PuLID is retired (D17). Items: builder
 | G2 | Email-change verification | ship, verify |
 | G3 | Password reset | ship (proven live) |
 | G4 | Review approved / rejected emails | ship, verify |
-| G5 | Fact of the Day | **free opt-in for everyone** (decided); add share + make-your-own links; consent + unsubscribe |
+| G5 | Fact of the Day | **free opt-in for everyone** (decided); add share + make-your-own links; consent + unsubscribe. *Done in launch Phase 12 (PR #1470): daily at 08:00 New York to every member with it on, no repeat within 30 days — [`email.md`](./email.md#fact-of-the-day).* |
 | G6 | Share-by-email invite | **fix for launch** (#374) |
 | G7 | Payment emails (SCA, card updated, renewal reminder) | ship; money-rehearsal phase |
 | G8 | Access-revoked email | ship, verify |
 | G9 | Admin notifications (opt-in) | ship, verify |
 | G10 | Email outbox + retry (`/admin/email-queue`) | ship (proven tonight) |
-| G11 | Resend transport | keep; audiences/broadcasts for the list |
-| G+ | Welcome email after verification; marketing consent capture; unsubscribe on every list email | proposed for launch |
+| G11 | Resend transport | keep; ~~audiences/broadcasts for the list~~ *launch Phase 12: the list is our database, sent through our own queue; Resend audience sync moves to after launch (Q3: 1). Resend also reports bounces and complaints to us — [`email.md`](./email.md#bounces-complaints-and-blocks).* |
+| G+ | Welcome email after verification; marketing consent capture; unsubscribe on every list email | proposed for launch. *Done in launch Phase 12: the welcome goes at onboarding completion to everyone, as account mail (Q4: 1); two list choices from the sign-up answer (Q2: 1); unsubscribe without signing in, and one-click from the mail app; bounces, complaints and an invite block — [`email.md`](./email.md).* |
 
 ### Decisions — Journey F/G close (David, 2026-10-05)
 
