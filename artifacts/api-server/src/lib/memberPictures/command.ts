@@ -31,6 +31,7 @@ import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
 import { logger } from "../logger";
 import { withCostKind } from "../costLedger/context";
 import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
+import { SOMEONE_ELSE_REFUSALS, someoneElseRefusal } from "./someoneElse";
 
 /**
  * Paid AI work is paused (launch Phase 11, increment 4): refused before any
@@ -62,7 +63,8 @@ type MemberPictureErrorCode =
   | "no_credit"
   | "too_many_in_progress"
   | "temporarily_unavailable"
-  | "ai_paused";
+  | "ai_paused"
+  | (typeof SOMEONE_ELSE_REFUSALS)[keyof typeof SOMEONE_ELSE_REFUSALS]["error"];
 
 /** A request refused with a reason a person can act on. `status` is the HTTP status a route sends. */
 export class MemberPictureError extends Error {
@@ -125,6 +127,12 @@ export interface MemberPictureCommand {
   watermark?: boolean;
   /** Whether this member may leave "overhype.me" off (`remove_watermark`), as the route resolved it. */
   mayRemoveWatermark?: boolean;
+  /**
+   * The request's country as the edge reported it (`someoneElse.ts`); null or
+   * absent when none was supplied. Read only for Someone Else, and never part
+   * of what the request asks for: a resend from elsewhere is the same picture.
+   */
+  country?: string | null;
 }
 
 export interface MemberPictureHandle {
@@ -141,7 +149,7 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
-  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, ...asked } = cmd;
+  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, country: _c, ...asked } = cmd;
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
   // Appended only when sent, so a command from a client that predates them
   // keeps the fingerprint it had. Each is tagged, so one cannot stand in for another.
@@ -194,6 +202,14 @@ function identityFor(subject: MemberSubjectSnapshot): PromptIdentitySnapshot {
 export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<MemberPictureHandle> {
   const again = await existingHandle(cmd);
   if (again) return again;
+  // Someone Else is admitted only while an administrator has it on, and only
+  // from the United States (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 1
+  // and 2): refused before any photo is read, copied or checked and before
+  // any credit. A replay of a request already admitted answered above.
+  if (cmd.subject.kind === "someone") {
+    const refusal = await someoneElseRefusal(cmd.country ?? null);
+    if (refusal) throw new MemberPictureError(SOMEONE_ELSE_REFUSALS[refusal].error, SOMEONE_ELSE_REFUSALS[refusal].message, 403);
+  }
   // While paid AI work is paused no new picture is admitted, so no credit is
   // spent on one. A picture admitted just before a pause ends at its draw and
   // returns its credit (imagePromptJobs.ts).

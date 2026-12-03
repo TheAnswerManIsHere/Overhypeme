@@ -29,6 +29,8 @@ import adminOperationsRouter, {
 } from "../routes/adminOperations.js";
 import { __setAlertCaptureForTest, __setAlertReadinessForTest, alertTitle, reportOperationalAlert } from "../lib/operationalAlerts.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { someoneElseDefault } from "./helpers/someoneElseSwitch.js";
+import { isSomeoneElseOn } from "../lib/memberPictures/someoneElse.js";
 
 const USER_PREFIX = "tops-";
 
@@ -38,8 +40,9 @@ async function createUser(isAdmin: boolean): Promise<string> {
   return id;
 }
 
-const ROUTES: Array<{ method: "get" | "post"; path: string }> = [
+const ROUTES: Array<{ method: "get" | "post" | "put"; path: string }> = [
   { method: "get", path: "/admin/operations" },
+  { method: "put", path: "/admin/operations/someone-else" },
   { method: "post", path: "/admin/operations/test-alert" },
   { method: "post", path: "/admin/operations/crash-drill" },
 ];
@@ -167,6 +170,42 @@ describe("/admin/operations", () => {
     } finally {
       if (saved !== undefined) process.env["SENTRY_API_TOKEN"] = saved;
     }
+  });
+});
+
+describe("/admin/operations: the Someone Else switch (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", () => {
+  let adminId: string;
+  before(async () => { adminId = await createUser(true); await someoneElseDefault(); });
+  after(async () => {
+    await someoneElseDefault();
+    await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
+  });
+
+  it("is off with no change recorded until an admin turns it on; each save records who and when, and the next admission follows it", async () => {
+    const app = buildTestApp({ kind: "authenticated", userId: adminId }, adminOperationsRouter);
+    const initial = await request(app).get("/api/admin/operations");
+    assert.deepEqual(initial.body.someoneElse, { status: "ok", state: { on: false, savedAt: null, savedBy: null } });
+    assert.equal(await isSomeoneElseOn(), false);
+
+    const on = await request(app).put("/api/admin/operations/someone-else").send({ on: true });
+    assert.equal(on.status, 200);
+    assert.equal(on.body.someoneElse.state.on, true);
+    assert.equal(on.body.someoneElse.state.savedBy, `${adminId}@example.test`, "who changed it");
+    assert.ok(on.body.someoneElse.state.savedAt, "when");
+    assert.equal(await isSomeoneElseOn(), true);
+
+    const off = await request(app).put("/api/admin/operations/someone-else").send({ on: false });
+    assert.equal(off.body.someoneElse.state.on, false);
+    assert.equal(await isSomeoneElseOn(), false);
+    assert.equal((await request(app).get("/api/admin/operations")).body.someoneElse.state.on, false);
+  });
+
+  it("refuses anything but true or false, and changes nothing", async () => {
+    const app = buildTestApp({ kind: "authenticated", userId: adminId }, adminOperationsRouter);
+    for (const body of [{}, { on: "true" }, { on: 1 }]) {
+      assert.equal((await request(app).put("/api/admin/operations/someone-else").send(body)).status, 400);
+    }
+    assert.equal(await isSomeoneElseOn(), false);
   });
 });
 

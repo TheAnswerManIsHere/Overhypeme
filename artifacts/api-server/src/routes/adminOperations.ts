@@ -22,6 +22,7 @@ import { alertLabel, alertRouteConnected, alertSourceForTitle, reportOperational
 import { isProductionEnv } from "../lib/env";
 import { logger } from "../lib/logger";
 import { readOnlyEnforcement, setReadOnly } from "../lib/readOnlyMode";
+import { setSomeoneElse, someoneElseSwitchState, type SomeoneElseSwitchState } from "../lib/memberPictures/someoneElse";
 
 const router: IRouter = Router();
 
@@ -200,7 +201,34 @@ router.get("/admin/operations", requireAdmin, async (req: Request, res: Response
   // The state the server answering this request is enforcing (plan D: each
   // server keeps its own copy, refreshed about every half minute).
   const readOnly = await readOnlyEnforcement();
-  res.json({ checkedAt: new Date().toISOString(), lanes: lanesResult, incidents, alerts, readOnly });
+  // The Someone Else switch (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1);
+  // a failed read says so rather than reading as off.
+  const someoneElse: { status: "ok"; state: SomeoneElseSwitchState } | { status: "unavailable" } = await someoneElseSwitchState()
+    .then((state) => ({ status: "ok" as const, state }))
+    .catch((err: unknown) => { logger.warn({ err }, "[operations] the Someone Else switch could not be read"); return { status: "unavailable" as const }; });
+  res.json({ checkedAt: new Date().toISOString(), lanes: lanesResult, incidents, alerts, readOnly, someoneElse });
+});
+
+/**
+ * Turn Someone Else on or off (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+ * increment 1, an incident lever). Off by default. Every admission reads the
+ * switch fresh, so the next request on every server follows it; a picture
+ * already admitted finishes. Who changed it and when is kept on the row and
+ * shown on the page, and each change is logged.
+ */
+router.put("/admin/operations/someone-else", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+  if (!(await withinLimit(req, "admin.operations.someone-else", 20))) { res.status(429).json({ error: "Too many requests" }); return; }
+  const on = (req.body as { on?: unknown } | undefined)?.on;
+  if (typeof on !== "boolean") { res.status(400).json({ error: "on must be true or false" }); return; }
+  try {
+    await setSomeoneElse(on, req.user?.id ?? null);
+  } catch (err) {
+    logger.error({ err, on }, "[operations] the Someone Else switch could not be saved");
+    res.status(503).json({ error: "The switch could not be saved. Nothing changed; try again." });
+    return;
+  }
+  logger.warn({ on, adminId: req.user?.id ?? null }, `[operations] Someone Else turned ${on ? "on" : "off"}`);
+  res.json({ someoneElse: { status: "ok", state: await someoneElseSwitchState() } });
 });
 
 /**

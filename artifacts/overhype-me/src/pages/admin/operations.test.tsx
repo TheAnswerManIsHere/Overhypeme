@@ -29,6 +29,46 @@ function stub(payload: unknown, rings: boolean | "not_connected" = true, status 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); __resetReadOnlyNoticeForTests(); });
 
 describe("Operations page", () => {
+  it("shows the Someone Else switch off by default, asks before turning it on, and shows who changed it last (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", async () => {
+    const puts: boolean[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/someone-else") && init?.method === "PUT") {
+        const on = (JSON.parse(String(init.body)) as { on: boolean }).on;
+        puts.push(on);
+        return new Response(JSON.stringify({ someoneElse: { status: "ok", state: { on, savedAt: "2026-12-03T12:00:00Z", savedBy: "David" } } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [] }, incidents: { status: "ok", incidents: [] },
+        someoneElse: { status: "ok", state: { on: false, savedAt: null, savedBy: null } },
+      }), { status: 200 });
+    }));
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    render(<AdminOperations />);
+    expect((await screen.findByTestId("someone-else-state")).textContent).toMatch(/^Off:/);
+    expect(screen.getByTestId("someone-else-last-change").textContent).toContain("Never changed: off by default.");
+
+    fireEvent.click(screen.getByTestId("someone-else-toggle"));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(puts, "declining the question saves nothing").toEqual([]);
+
+    fireEvent.click(screen.getByTestId("someone-else-toggle"));
+    await waitFor(() => expect(screen.getByTestId("someone-else-state").textContent).toMatch(/^On:/));
+    expect(puts).toEqual([true]);
+    expect(screen.getByTestId("someone-else-last-change").textContent).toContain("by David");
+
+    fireEvent.click(screen.getByTestId("someone-else-toggle"));
+    await waitFor(() => expect(screen.getByTestId("someone-else-state").textContent).toMatch(/^Off:/));
+    expect(ask, "turning it off asks nothing").toHaveBeenCalledTimes(2);
+  });
+
+  it("says the Someone Else switch could not be read, never that it is off", async () => {
+    stub({ checkedAt: new Date().toISOString(), lanes: { status: "ok", lanes: [] }, incidents: { status: "ok", incidents: [] }, someoneElse: { status: "unavailable" } });
+    render(<AdminOperations />);
+    expect((await screen.findByTestId("someone-else-unavailable")).textContent).toContain("could not be read");
+    expect(screen.queryByTestId("someone-else-toggle")).toBeNull();
+  });
+
   it("says a failed first load is not a healthy reading", async () => {
     stub({ error: "boom" }, true, 500);
     render(<AdminOperations />);
