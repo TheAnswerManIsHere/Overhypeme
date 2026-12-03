@@ -43,7 +43,7 @@ export function creditKindWords(kind: string): string {
 /** The kinds a member's statement never shows: bookkeeping that never moves the balance (David, 2026-12-02, Q2). */
 export const CREDIT_BOOKKEEPING_KINDS = ["deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return"] as const;
 
-/** A picture's two kinds, which a member's statement shows as one line. */
+/** An Overhype's two ledger kinds (stored as `picture_*`), which a member's statement shows as one line. */
 export const CREDIT_PICTURE_KINDS = ["picture_spend", "picture_return"] as const;
 
 /** A member's Overhype, as one statement line: its spend and any return together (David, 2026-12-02, Q3); "Overhype", not "Picture" (#1491). */

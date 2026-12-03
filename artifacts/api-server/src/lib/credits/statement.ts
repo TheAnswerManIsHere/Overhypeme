@@ -10,12 +10,12 @@
  *   - "balance after" is the running sum of the lines as shown, in order, over the whole history (David, Q6: 1);
  *   - the newest `limit` lines are cut only after all of that; there is no ceiling on `limit` (scope C5);
  *   - an Overhype's line carries its page's slug only when its owner could open that page (#1491, Q8: 1):
- *     the member's own Overhype for that exact attempt, live and of a live fact, as `accessOf` in
- *     ../overhypes.ts answers its owner. A link never changes a line's state, amount or order.
+ *     the member's own Overhype for that exact attempt (`UQ_uai_attempt`: one at most), by the shared
+ *     `overhypeOpenableByOwner`. A link never changes a line's state, amount or order; `delivered`
+ *     stays the attempt's own record, deleted copies included.
  */
 import { sql } from "drizzle-orm";
 import { db, type CreditLedgerKind } from "@workspace/db";
-import { userAiImagesTable } from "@workspace/db/schema";
 import {
   CREDIT_BOOKKEEPING_KINDS,
   CREDIT_PICTURE_KINDS,
@@ -26,7 +26,7 @@ import {
   type MemberPictureCreditState,
 } from "@workspace/api-zod";
 import type { Executor } from "../visualConceptOwner";
-import { liveContent } from "../contentVisibility";
+import { overhypeOpenableByOwner } from "../memeVisibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 
 // The words list in api-zod and the ledger's kinds are one list: a kind added
@@ -79,8 +79,8 @@ export async function memberCreditStatement(userId: string, limit: number, execu
           'created_at', n.created_at, 'returned', n.returned,
           -- Delivered is the attempt's own record, as settlement.ts's isDelivered reads it: never the member's copy alone.
           'delivered', (a.generated_image_object_path IS NOT NULL OR EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = a.id)),
-          -- The page's own rule for its owner (accessOf in ../overhypes.ts): live, and its fact live. Change both together.
-          'slug', CASE WHEN ${liveContent(userAiImagesTable)} AND f.is_active THEN user_ai_images.permalink_slug END
+          -- Only a page its owner could open (the shared rule beside itemAccess): never a link to "not found".
+          'slug', CASE WHEN ${overhypeOpenableByOwner(sql`f.is_active`)} THEN user_ai_images.permalink_slug END
         ) ORDER BY n.id DESC)
         FROM newest n
         LEFT JOIN image_prompt_attempts a

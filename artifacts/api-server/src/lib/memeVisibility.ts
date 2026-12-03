@@ -3,7 +3,7 @@
  * @subsystem studio
  */
 import type { Request } from "express";
-import { and, eq, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { memesTable, userAiImagesTable } from "@workspace/db/schema";
 import { db } from "@workspace/db";
 import { liveContent } from "./contentVisibility";
@@ -124,4 +124,15 @@ export function itemByteAccess(item: ItemState | null | undefined, req: Request)
  */
 export function publiclyListable(table: typeof memesTable | typeof userAiImagesTable): SQL {
   return and(eq(table.isPublic, true), liveContent(table), table === memesTable ? eq(memesTable.status, "live") : undefined)!;
+}
+
+/**
+ * The rule as SQL for an Overhype read by its own owner: `itemAccess` answers
+ * them "viewable" exactly when it is live and its fact is live, whatever its
+ * visibility. `factIsActive` is the caller's join of the Overhype's fact. Read
+ * where an owner's own list links to Overhype pages (the credit statement,
+ * #1491), so a link never leads to "not found"; change it with `itemAccess`.
+ */
+export function overhypeOpenableByOwner(factIsActive: SQL): SQL<boolean> {
+  return sql<boolean>`(${liveContent(userAiImagesTable)} AND ${factIsActive} IS TRUE)`;
 }
