@@ -484,10 +484,22 @@ Stripe for the read path: account verification, the webhook endpoint check (its
 account holds one operator-provisioned endpoint, and a placeholder signing secret),
 backfill into the `stripe.*` mirror, the catalog and the Billing sync all work
 against a fixed catalog (`lib/stripeFakeFixture.ts`, one membership product with
-monthly, annual and lifetime prices). It is test-mode only. Payment mutations
-(checkout, subscription changes, portal) and webhook processing refuse with
-`StripeFakeUnsupportedError` (a typed 501 from payment routes) until the event
-channel lands. The real driver is unchanged and stays the default.
+monthly, annual and lifetime prices). It is test-mode only.
+
+**Its event channel** (launch Phase 10, increment 1; Issue #695;
+`lib/stripeFakeAccount.ts`) holds payment state a test installs with
+`__setFakeStripeAccountForTests`: customers, checkout sessions, subscriptions,
+invoices, payments, charges, refunds and disputes, changed by scenario methods
+(`subscribe`, `renew`, `cancel`, `buyOnce`, `refund`, `openDispute`,
+`closeDispute`, …) that also record the events Stripe would create. **Delivery
+is the test's**: `deliver(event, secret)` signs one as Stripe does, and the test
+posts it to the real `/api/stripe/webhook`, so a missed, late, duplicate or
+out-of-order event is staged by choosing what to post. `failNextReads(kind)`
+makes the next reads of one kind fail, as a Stripe outage mid-processing would.
+`phase10.adverseEvents.test.ts` is the adverse-event matrix built on it.
+Payment mutations the application itself makes (checkout creation, subscription
+changes, portal) still refuse with `StripeFakeUnsupportedError` (a typed 501
+from payment routes). The real driver is unchanged and stays the default.
 
 It runs only on a database **created** for it. Two database-level settings
 partition databases between the drivers (`lib/stripeDatabasePartition.ts`):

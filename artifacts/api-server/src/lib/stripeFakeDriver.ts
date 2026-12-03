@@ -27,8 +27,15 @@
  *   - webhook endpoints → held in memory. Retrieving one it does not hold answers
  *     `resource_missing` (404), as Stripe does — the response the sync library
  *     treats as "recreate", so a restart re-registers instead of failing setup;
- *   - payment mutations → `StripeFakeUnsupportedError`, never a fabricated
- *     success. Money moving is the event-channel increment;
+ *   - payment state → a `FakeStripeAccount` a test installs
+ *     (`stripeFakeAccount.ts`, launch Phase 10 increment 1): its customers,
+ *     sessions, subscriptions, invoices, payments, charges, refunds, disputes
+ *     and events answer every retrieve and list, and its signed deliveries
+ *     pass the webhook's signature check. With none installed, those reads
+ *     answer as an account with no customers, as before;
+ *   - payment mutations the application makes → `StripeFakeUnsupportedError`,
+ *     never a fabricated success: money moves only through the account's
+ *     scenario methods;
  *   - any member it does not implement at all → `StripeFakeUnsupportedError`
  *     naming the member, which is how a library upgrade that calls something new
  *     fails loudly instead of quietly.
@@ -42,6 +49,7 @@ import type { StripeDriver } from "./stripeDriverTypes.js";
 import { StripeFakeUnsupportedError } from "./stripeFakeErrors.js";
 import { FAKE_ACCOUNT_ID, FAKE_PRICES, FAKE_PRODUCTS } from "./stripeFakeFixture.js";
 import { getSiteBaseUrl } from "./siteUrl.js";
+import { constructFakeEvent, type FakeStripeAccount } from "./stripeFakeAccount.js";
 
 /** A placeholder, not a credential: it identifies the fake and reaches no account. */
 export const FAKE_SECRET_KEY = "sk_test_fake_double_reaches_no_account";
@@ -154,11 +162,64 @@ export function __setFakeStripeEventsForTests(events: readonly Stripe.Event[]): 
   fakeEvents = [...events].sort((a, b) => b.created - a.created);
 }
 
+/**
+ * The payment state the fake answers from (launch Phase 10, increment 1). A
+ * test installs one and removes it with `null`; with none, the account has no
+ * customers and no payments, as before.
+ */
+let account_: FakeStripeAccount | null = null;
+export function __setFakeStripeAccountForTests(next: FakeStripeAccount | null): void {
+  account_ = next;
+}
+
+type ListParams = Record<string, unknown> | undefined;
+const asParams = (p?: unknown): Record<string, unknown> => ((p ?? {}) as Record<string, unknown>);
+
 function listEvents(params?: unknown): Stripe.ApiListPromise<Stripe.Event> {
-  const created = ((params ?? {}) as { created?: { gte?: number; lte?: number } }).created ?? {};
+  const created = (asParams(params).created ?? {}) as { gte?: number; lte?: number };
+  if (account_) return list(account_.listEvents(created), params);
   const inRange = fakeEvents.filter((e) =>
     (created.gte === undefined || e.created >= created.gte) && (created.lte === undefined || e.created <= created.lte));
   return list(inRange, params);
+}
+
+function retrieveEvent(id: string): Promise<Stripe.Response<Stripe.Event>> {
+  return findById(account_ ? account_.events : fakeEvents, "event", id);
+}
+
+/** A retrieve answered from the installed account's map, else Stripe's 404. */
+function fromAccount<T extends { id: string }>(kind: string, pick: (a: FakeStripeAccount) => Map<string, T>) {
+  return (id: string): Promise<Stripe.Response<T>> => {
+    if (account_?.takeFault(kind)) {
+      return Promise.reject(Object.assign(new Error(`Fake Stripe outage reading ${kind} '${id}'`), {
+        type: "StripeAPIError", rawType: "api_error", statusCode: 500,
+      }));
+    }
+    const found = account_ ? pick(account_).get(id) : undefined;
+    return found ? respond(JSON.parse(JSON.stringify(found)) as T) : Promise.reject(resourceMissing(kind, id));
+  };
+}
+
+/** A list answered from the installed account, else empty. */
+function listFrom<T extends { id: string }>(read: (a: FakeStripeAccount, p: Record<string, unknown>) => T[]) {
+  return (params?: unknown): Stripe.ApiListPromise<T> =>
+    list(account_ ? read(account_, asParams(params)).map((x) => JSON.parse(JSON.stringify(x)) as T) : [], params as ListParams);
+}
+
+/** A price, with its product expanded when the caller asks for `expand: ["product"]`, as Stripe does. */
+async function retrievePrice(id: string, params?: unknown): Promise<Stripe.Response<Stripe.Price>> {
+  const own = account_?.prices.get(id);
+  const price = own ? JSON.parse(JSON.stringify(own)) as Stripe.Price : await findById(FAKE_PRICES, "price", id);
+  const expand = (asParams(params).expand ?? []) as string[];
+  if (expand.includes("product") && typeof price.product === "string") {
+    return respond({ ...price, product: await retrieveProduct(price.product) } as Stripe.Price);
+  }
+  return respond(price);
+}
+
+function retrieveProduct(id: string): Promise<Stripe.Response<Stripe.Product>> {
+  const own = account_?.products.get(id);
+  return own ? respond(own) : findById(FAKE_PRODUCTS, "product", id);
 }
 
 function findById<T extends { id: string }>(items: readonly T[], kind: string, id: string): Promise<Stripe.Response<T>> {
@@ -192,42 +253,51 @@ const appSurface: StripeApi = {
   balanceTransactions: { list: empty<Stripe.BalanceTransaction> },
   billingPortal: { sessions: { create: () => refuse("billingPortal.sessions.create") } },
   charges: {
-    list: empty<Stripe.Charge>,
-    retrieve: noneById("charge"),
+    list: listFrom((a, p) => a.listCharges(p as { payment_intent?: string; customer?: string })),
+    retrieve: fromAccount("charge", (a) => a.charges),
   },
   checkout: {
     sessions: {
       create: () => refuse("checkout.sessions.create"),
-      list: empty<Stripe.Checkout.Session>,
-      listLineItems: (_id: string, params?: unknown) => empty<Stripe.LineItem>(params),
-      retrieve: noneById("checkout.session"),
+      list: listFrom((a, p) => a.listSessions(p as { customer?: string; payment_intent?: string; subscription?: string })),
+      listLineItems: (id: string, params?: unknown) => listFrom((a) => a.sessionLines.get(id) ?? [])(params),
+      retrieve: fromAccount("checkout.session", (a) => a.sessions),
     },
   },
   customers: {
     create: () => refuse("customers.create"),
-    retrieve: noneById("customer"),
+    retrieve: fromAccount("customer", (a) => a.customers),
   },
-  disputes: { list: empty<Stripe.Dispute>, retrieve: noneById("dispute") },
-  events: { list: listEvents, retrieve: (id: string) => findById(fakeEvents, "event", id) },
+  disputes: {
+    list: listFrom((a, p) => a.listDisputes(p as { payment_intent?: string; charge?: string })),
+    retrieve: fromAccount("dispute", (a) => a.disputes),
+  },
+  events: { list: listEvents, retrieve: retrieveEvent },
   invoicePayments: {
-    list: empty<Stripe.InvoicePayment>,
+    // By invoice, or by the payment that paid it (`payment: { payment_intent }`), as Stripe filters.
+    list: listFrom((a, p) => {
+      if (p.invoice) return a.invoicePayments.get(String(p.invoice)) ?? [];
+      const pi = (p.payment as { payment_intent?: string } | undefined)?.payment_intent;
+      return pi ? [...a.invoicePayments.values()].flat().filter((x) => x.payment.payment_intent === pi) : [];
+    }),
   },
   invoices: {
     createPreview: () => refuse("invoices.createPreview"),
-    list: empty<Stripe.Invoice>,
-    listLineItems: (_id: string, params?: unknown) => empty<Stripe.InvoiceLineItem>(params),
-    retrieve: noneById("invoice"),
+    list: listFrom((a, p) => a.listInvoices(p as { subscription?: string; customer?: string })),
+    listLineItems: (id: string, params?: unknown) =>
+      listFrom((a) => (a.invoices.get(id)?.lines.data ?? []) as Stripe.InvoiceLineItem[])(params),
+    retrieve: fromAccount("invoice", (a) => a.invoices),
   },
-  paymentIntents: { retrieve: noneById("payment_intent") },
-  prices: { retrieve: (id: string) => findById(FAKE_PRICES, "price", id) },
-  products: { retrieve: (id: string) => findById(FAKE_PRODUCTS, "product", id) },
-  refunds: { list: empty<Stripe.Refund> },
+  paymentIntents: { retrieve: fromAccount("payment_intent", (a) => a.paymentIntents) },
+  prices: { retrieve: retrievePrice },
+  products: { retrieve: retrieveProduct },
+  refunds: { list: listFrom((a, p) => a.listRefunds(p as { payment_intent?: string; charge?: string })) },
   subscriptionItems: {
-    list: empty<Stripe.SubscriptionItem>,
+    list: listFrom((a, p) => a.subscriptionItems(String(p.subscription))),
   },
   subscriptions: {
     cancel: () => refuse("subscriptions.cancel"),
-    retrieve: noneById("subscription"),
+    retrieve: fromAccount("subscription", (a) => a.subscriptions),
     update: () => refuse("subscriptions.update"),
   },
   webhookEndpoints: { retrieve: retrieveWebhookEndpoint },
@@ -240,19 +310,24 @@ const appSurface: StripeApi = {
  * what the boot sequence and backfill exercise; anything else refuses by name.
  */
 const librarySurface = {
+  // Signature verification of a delivery, as the SDK does it: pure crypto with
+  // the configured signing secret (`stripeFakeAccount.ts`), never a network call.
+  webhooks: { constructEventAsync: constructFakeEvent },
   products: { list: (params?: unknown) => list(FAKE_PRODUCTS, params) },
   prices: { list: (params?: unknown) => list(FAKE_PRICES, params) },
   plans: { list: empty },
-  customers: { list: empty },
-  subscriptions: { list: empty },
+  customers: { list: listFrom((a) => [...a.customers.values()]) },
+  // Stripe's default omits cancelled subscriptions; `status: "all"` includes them.
+  subscriptions: { list: listFrom((a, p) => a.listSubscriptions(p as { customer?: string; status?: string })) },
   subscriptionSchedules: { list: empty },
   setupIntents: { list: empty },
   paymentMethods: { list: empty },
-  paymentIntents: { list: empty },
+  paymentIntents: { list: listFrom((a) => [...a.paymentIntents.values()]) },
   taxIds: { list: empty },
   creditNotes: { list: empty },
-  disputes: { list: empty },
-  refunds: { list: empty },
+  // `disputes.list` and `refunds.list` are the application surface's, which
+  // answer from the installed account: listed here as well, a library entry
+  // would win the merge below and answer empty.
   radar: { earlyFraudWarnings: { list: empty } },
 };
 

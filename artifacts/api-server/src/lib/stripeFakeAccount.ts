@@ -1,0 +1,569 @@
+/**
+ * @purpose The fake Stripe account's payment state and its event channel (launch Phase 10, increment 1; Issue #695; plan `docs/plans/PLAN_PHASE10_MEMBERSHIP_MONEY.md`, section A): what a payment, renewal, cancellation, refund or dispute leaves in Stripe, the events Stripe would create for it, and signed deliveries of those events, credential-free.
+ * @subsystem membership
+ *
+ * Two things are kept apart on purpose, because the tests that matter need
+ * them apart:
+ *
+ *   - **Provider state** — customers, checkout sessions, subscriptions,
+ *     invoices, payments, charges, refunds, disputes. A scenario method changes
+ *     it at once, and every retrieve and list the application makes answers
+ *     from it, as Stripe answers from its own records.
+ *   - **Events** — each scenario method also records the events Stripe would
+ *     create, in the account's event list (what `events.list` reads, so the
+ *     payments health check sees them), and returns them. **Whether, when and
+ *     in what order one is delivered is the caller's to decide**: nothing is
+ *     delivered by a scenario method. That is what lets a missed event, a late
+ *     one, a duplicate and an out-of-order pair be staged.
+ *
+ * An event carries a snapshot of its object as it stood when the event was
+ * created, as Stripe's does; the object itself keeps changing afterwards.
+ *
+ * It grows only what the adverse-event journeys and the reconciliation's
+ * reads call. It is not a general Stripe emulator: anything it does not model
+ * is answered by the fake driver as before (empty lists, `resource_missing`,
+ * or a refusal by name).
+ *
+ * No credential, no network, no import of the real driver or the SDK's
+ * construction (the fake driver's import-closure test covers this module).
+ * Signatures use Stripe's documented scheme (`t=…,v1=` HMAC-SHA256 over
+ * `${t}.${payload}`) with the fake's placeholder signing secret.
+ */
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type Stripe from "stripe";
+import { MEMBERSHIP_PRODUCT_METADATA_KEY } from "./membershipPricing.js";
+import { STRIPE_APP_TAG } from "./stripeAppTag.js";
+import { MEMBERSHIP_CREDITS_KEYS, membershipSnapshotFor } from "./credits/membership.js";
+import { CREDIT_PACK_CREDITS_KEY, CREDIT_PACK_METADATA_KEY, PACK_SESSION_KEYS } from "./credits/pack.js";
+
+/** Products and prices the payment journeys sell, beside the read-path fixture's catalog. */
+export const FAKE_MEMBER_PRODUCT_ID = "prod_fake_member";
+export const FAKE_MEMBER_MONTHLY_PRICE_ID = "price_fake_member_monthly";
+export const FAKE_MEMBER_ANNUAL_PRICE_ID = "price_fake_member_annual";
+export const FAKE_LIFETIME_PRICE_ID = "price_fake_member_lifetime";
+export const FAKE_PACK_PRODUCT_ID = "prod_fake_pack";
+export const FAKE_PACK_PRICE_ID = "price_fake_pack";
+export const FAKE_MONTHLY_CREDITS = 40;
+export const FAKE_ANNUAL_CREDITS = 400;
+export const FAKE_PACK_CREDITS = 30;
+
+const DAY = 86_400;
+const SIGNATURE_TOLERANCE_SECONDS = 300;
+
+type Obj = { id: string };
+
+export interface FakeSignatureVerificationError extends Error {
+  type: "StripeSignatureVerificationError";
+}
+
+function signatureError(message: string): FakeSignatureVerificationError {
+  return Object.assign(new Error(message), { type: "StripeSignatureVerificationError" as const });
+}
+
+/** Stripe's documented signature scheme, with a given secret and time. */
+export function signFakeStripePayload(payload: string, secret: string, timestamp: number): string {
+  const v1 = createHmac("sha256", secret).update(`${timestamp}.${payload}`, "utf8").digest("hex");
+  return `t=${timestamp},v1=${v1}`;
+}
+
+/**
+ * `webhooks.constructEventAsync`, as the SDK does it: the header's timestamp
+ * must be within tolerance and one `v1` signature must match; otherwise a
+ * signature-verification error, never a parsed event.
+ */
+export async function constructFakeEvent(
+  payload: string | Buffer,
+  header: string | string[] | Buffer,
+  secret: string,
+  now: number = Math.floor(Date.now() / 1000),
+): Promise<Stripe.Event> {
+  const body = Buffer.isBuffer(payload) ? payload.toString("utf8") : payload;
+  const text = Buffer.isBuffer(header) ? header.toString("utf8") : Array.isArray(header) ? header[0] ?? "" : header;
+  const parts = text.split(",").map((p) => p.split("="));
+  const t = Number(parts.find(([k]) => k === "t")?.[1]);
+  const signatures = parts.filter(([k]) => k === "v1").map(([, v]) => v ?? "");
+  if (!Number.isFinite(t) || signatures.length === 0) {
+    throw signatureError("Unable to extract timestamp and signatures from header");
+  }
+  const expected = Buffer.from(signFakeStripePayload(body, secret, t).split("v1=")[1]!, "hex");
+  const ok = signatures.some((s) => {
+    const given = Buffer.from(s, "hex");
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+  if (!ok) throw signatureError("No signatures found matching the expected signature for payload");
+  if (Math.abs(now - t) > SIGNATURE_TOLERANCE_SECONDS) {
+    throw signatureError("Timestamp outside the tolerance zone");
+  }
+  return JSON.parse(body) as Stripe.Event;
+}
+
+/** A signed delivery of one event: the raw body and the `Stripe-Signature` header the webhook route reads. */
+export interface FakeDelivery {
+  payload: string;
+  signature: string;
+}
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/**
+ * One fake Stripe account's payment state. Every id is unique per account
+ * instance and per process, so tests sharing a database do not collide.
+ */
+export class FakeStripeAccount {
+  readonly livemode: boolean;
+  private readonly run: string;
+  private n = 0;
+  /** The account's clock, in Stripe's seconds. Scenario methods stamp objects and events with it. */
+  now: number;
+
+  readonly products = new Map<string, Stripe.Product>();
+  readonly prices = new Map<string, Stripe.Price>();
+  readonly customers = new Map<string, Stripe.Customer>();
+  readonly sessions = new Map<string, Stripe.Checkout.Session>();
+  readonly sessionLines = new Map<string, Stripe.LineItem[]>();
+  readonly subscriptions = new Map<string, Stripe.Subscription>();
+  readonly invoices = new Map<string, Stripe.Invoice>();
+  readonly invoicePayments = new Map<string, Stripe.InvoicePayment[]>();
+  readonly paymentIntents = new Map<string, Stripe.PaymentIntent>();
+  readonly charges = new Map<string, Stripe.Charge>();
+  readonly refunds = new Map<string, Stripe.Refund>();
+  readonly disputes = new Map<string, Stripe.Dispute>();
+  /** Every event the account has created, oldest first. */
+  readonly events: Stripe.Event[] = [];
+
+  constructor(opts: { livemode?: boolean; now?: number; run?: string } = {}) {
+    this.livemode = opts.livemode ?? false;
+    this.now = opts.now ?? Math.floor(Date.now() / 1000);
+    this.run = opts.run ?? Math.random().toString(36).slice(2, 8);
+    this.addCatalog();
+  }
+
+  private id(prefix: string): string {
+    return `${prefix}_fk${this.run}${(++this.n).toString().padStart(4, "0")}`;
+  }
+
+  /** Move the account's clock forward, as time passing in Stripe. */
+  advance(seconds: number): void {
+    this.now += seconds;
+  }
+
+  // ── Catalog ────────────────────────────────────────────────────────────────
+
+  private addCatalog(): void {
+    const product = (id: string, name: string, metadata: Record<string, string>): Stripe.Product => ({
+      id, object: "product", active: true, created: this.now, default_price: null, description: null,
+      images: [], livemode: this.livemode, marketing_features: [], metadata, name,
+      package_dimensions: null, shippable: null, tax_code: null, type: "service", updated: this.now, url: null,
+    } as unknown as Stripe.Product);
+    const price = (id: string, productId: string, amount: number, interval: "month" | "year" | null): Stripe.Price => ({
+      id, object: "price", active: true, billing_scheme: "per_unit", created: this.now, currency: "usd",
+      custom_unit_amount: null, livemode: this.livemode, lookup_key: null, metadata: {}, nickname: null,
+      product: productId,
+      recurring: interval ? { interval, interval_count: 1, meter: null, trial_period_days: null, usage_type: "licensed" } : null,
+      tax_behavior: "unspecified", tiers_mode: null, transform_quantity: null,
+      type: interval ? "recurring" : "one_time", unit_amount: amount, unit_amount_decimal: String(amount),
+    } as unknown as Stripe.Price);
+
+    this.products.set(FAKE_MEMBER_PRODUCT_ID, product(FAKE_MEMBER_PRODUCT_ID, "Legendary (fake account)", {
+      [MEMBERSHIP_PRODUCT_METADATA_KEY]: "true",
+      [MEMBERSHIP_CREDITS_KEYS.month]: String(FAKE_MONTHLY_CREDITS),
+      [MEMBERSHIP_CREDITS_KEYS.year]: String(FAKE_ANNUAL_CREDITS),
+    }));
+    this.products.set(FAKE_PACK_PRODUCT_ID, product(FAKE_PACK_PRODUCT_ID, "Credit pack (fake account)", {
+      [CREDIT_PACK_METADATA_KEY]: "true",
+      [CREDIT_PACK_CREDITS_KEY]: String(FAKE_PACK_CREDITS),
+    }));
+    this.prices.set(FAKE_MEMBER_MONTHLY_PRICE_ID, price(FAKE_MEMBER_MONTHLY_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 499, "month"));
+    this.prices.set(FAKE_MEMBER_ANNUAL_PRICE_ID, price(FAKE_MEMBER_ANNUAL_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 3499, "year"));
+    this.prices.set(FAKE_LIFETIME_PRICE_ID, price(FAKE_LIFETIME_PRICE_ID, FAKE_MEMBER_PRODUCT_ID, 9900, null));
+    this.prices.set(FAKE_PACK_PRICE_ID, price(FAKE_PACK_PRICE_ID, FAKE_PACK_PRODUCT_ID, 499, null));
+  }
+
+  /** A price with its product expanded, as `expand: ["data.price.product"]` returns it. */
+  private expandedPrice(priceId: string): Stripe.Price {
+    const price = this.prices.get(priceId);
+    if (!price) throw new Error(`fake account has no price ${priceId}`);
+    const product = this.products.get(price.product as string)!;
+    return { ...clone(price), product: clone(product) };
+  }
+
+  /** The metadata the membership checkout route writes on a subscription: app tag, user, and the price's credit snapshot. */
+  private membershipMetadata(userId: string, priceId: string): Record<string, string> {
+    return { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId, ...membershipSnapshotFor(this.expandedPrice(priceId)) };
+  }
+
+  // ── Events ─────────────────────────────────────────────────────────────────
+
+  private emit(type: string, object: Obj, previous?: Record<string, unknown>): Stripe.Event {
+    const event = {
+      id: this.id("evt"),
+      object: "event",
+      api_version: "2025-08-27.basil",
+      created: this.now,
+      data: { object: clone(object), ...(previous ? { previous_attributes: previous } : {}) },
+      livemode: this.livemode,
+      pending_webhooks: 1,
+      request: { id: null, idempotency_key: null },
+      type,
+    } as unknown as Stripe.Event;
+    this.events.push(event);
+    return event;
+  }
+
+  /** A signed delivery of `event`, as Stripe sends it, signed with `secret` at the account's clock. */
+  deliver(event: Stripe.Event, secret: string, at: number = Math.floor(Date.now() / 1000)): FakeDelivery {
+    const payload = JSON.stringify(event);
+    return { payload, signature: signFakeStripePayload(payload, secret, at) };
+  }
+
+  // ── Money ──────────────────────────────────────────────────────────────────
+
+  private charge(customer: string, amount: number, paid: boolean): { pi: Stripe.PaymentIntent; charge: Stripe.Charge } {
+    const piId = this.id("pi");
+    const chargeId = this.id("ch");
+    const charge = {
+      id: chargeId, object: "charge", amount, amount_captured: paid ? amount : 0, amount_refunded: 0,
+      captured: paid, created: this.now, currency: "usd", customer, disputed: false, livemode: this.livemode,
+      metadata: {}, paid, payment_intent: piId, refunded: false, status: paid ? "succeeded" : "failed",
+    } as unknown as Stripe.Charge;
+    const pi = {
+      id: piId, object: "payment_intent", amount, amount_received: paid ? amount : 0, created: this.now,
+      currency: "usd", customer, latest_charge: chargeId, livemode: this.livemode, metadata: {},
+      status: paid ? "succeeded" : "requires_payment_method",
+    } as unknown as Stripe.PaymentIntent;
+    this.charges.set(chargeId, charge);
+    this.paymentIntents.set(piId, pi);
+    return { pi, charge };
+  }
+
+  /** A failed further attempt on an existing PaymentIntent (dunning retry). */
+  private failAgain(piId: string): Stripe.Charge {
+    const pi = this.paymentIntents.get(piId)!;
+    const charge = {
+      id: this.id("ch"), object: "charge", amount: pi.amount, amount_captured: 0, amount_refunded: 0,
+      captured: false, created: this.now, currency: "usd", customer: pi.customer, disputed: false,
+      livemode: this.livemode, metadata: {}, paid: false, payment_intent: piId, refunded: false, status: "failed",
+    } as unknown as Stripe.Charge;
+    this.charges.set(charge.id, charge);
+    pi.latest_charge = charge.id;
+    return charge;
+  }
+
+  // ── Scenarios ──────────────────────────────────────────────────────────────
+
+  /** A Stripe customer for one of our accounts, created as the checkout route creates one. */
+  createCustomer(userId: string): Stripe.Customer {
+    const customer = {
+      id: this.id("cus"), object: "customer", created: this.now, email: null, livemode: this.livemode,
+      metadata: { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId },
+    } as unknown as Stripe.Customer;
+    this.customers.set(customer.id, customer);
+    return customer;
+  }
+
+  /**
+   * A membership subscription bought at checkout and its first invoice paid.
+   * Events, in Stripe's order: `customer.subscription.created`,
+   * `invoice.paid`, `checkout.session.completed`.
+   */
+  subscribe(customerId: string, userId: string, priceId: string = FAKE_MEMBER_MONTHLY_PRICE_ID): {
+    subscription: Stripe.Subscription; session: Stripe.Checkout.Session; invoice: Stripe.Invoice; events: Stripe.Event[];
+  } {
+    const price = this.prices.get(priceId)!;
+    const period = price.recurring?.interval === "year" ? 365 * DAY : 30 * DAY;
+    const subId = this.id("sub");
+    const item = {
+      id: this.id("si"), object: "subscription_item", created: this.now, current_period_start: this.now,
+      current_period_end: this.now + period, metadata: {}, price: this.expandedPrice(priceId), quantity: 1,
+      subscription: subId,
+    } as unknown as Stripe.SubscriptionItem;
+    const subscription = {
+      id: subId, object: "subscription", cancel_at: null, cancel_at_period_end: false, canceled_at: null,
+      created: this.now, customer: customerId, ended_at: null, latest_invoice: null, livemode: this.livemode,
+      metadata: this.membershipMetadata(userId, priceId), status: "active",
+      items: { object: "list", data: [item], has_more: false, url: `/v1/subscription_items?subscription=${subId}` },
+    } as unknown as Stripe.Subscription;
+    this.subscriptions.set(subId, subscription);
+    const created = this.emit("customer.subscription.created", subscription);
+
+    const { invoice, events: invoiceEvents } = this.invoiceFor(subscription, { paid: true, reason: "subscription_create" });
+
+    const session = {
+      id: this.id("cs"), object: "checkout.session", amount_total: price.unit_amount, created: this.now,
+      currency: "usd", customer: customerId, livemode: this.livemode,
+      metadata: this.membershipMetadata(userId, priceId), mode: "subscription", payment_intent: null,
+      payment_status: "paid", status: "complete", subscription: subId, invoice: invoice.id,
+    } as unknown as Stripe.Checkout.Session;
+    this.sessions.set(session.id, session);
+    this.sessionLines.set(session.id, [this.lineItem(priceId)]);
+    const completed = this.emit("checkout.session.completed", session);
+    return { subscription, session, invoice, events: [created, ...invoiceEvents, completed] };
+  }
+
+  private lineItem(priceId: string): Stripe.LineItem {
+    const price = this.expandedPrice(priceId);
+    return {
+      id: this.id("li"), object: "item", amount_subtotal: price.unit_amount, amount_total: price.unit_amount,
+      currency: "usd", description: (price.product as Stripe.Product).name, price, quantity: 1,
+    } as unknown as Stripe.LineItem;
+  }
+
+  /** An invoice for the subscription's current period, paid or failed, with its payment. */
+  private invoiceFor(subscription: Stripe.Subscription, opts: { paid: boolean; reason: string }): {
+    invoice: Stripe.Invoice; events: Stripe.Event[];
+  } {
+    const item = subscription.items.data[0]!;
+    const price = item.price;
+    const amount = price.unit_amount ?? 0;
+    const customer = subscription.customer as string;
+    const { pi, charge } = this.charge(customer, amount, opts.paid);
+    const invoiceId = this.id("in");
+    const line = {
+      id: this.id("il"), object: "line_item", amount, currency: "usd", livemode: this.livemode, quantity: 1,
+      period: { start: item.current_period_start, end: item.current_period_end },
+      parent: {
+        type: "subscription_item_details",
+        subscription_item_details: { subscription: subscription.id, subscription_item: item.id, proration: false, invoice_item: null, proration_details: null },
+        invoice_item_details: null,
+      },
+      pricing: { type: "price_details", price_details: { price: price.id, product: (price.product as Stripe.Product).id }, unit_amount_decimal: String(amount) },
+    } as unknown as Stripe.InvoiceLineItem;
+    const invoice = {
+      id: invoiceId, object: "invoice", amount_due: amount, amount_paid: opts.paid ? amount : 0,
+      amount_remaining: opts.paid ? 0 : amount, attempt_count: 1, attempted: true, billing_reason: opts.reason,
+      created: this.now, currency: "usd", customer, livemode: this.livemode,
+      lines: { object: "list", data: [line], has_more: false, url: `/v1/invoices/${invoiceId}/lines` },
+      metadata: {},
+      parent: { type: "subscription_details", subscription_details: { subscription: subscription.id, metadata: subscription.metadata }, quote_details: null },
+      period_start: item.current_period_start, period_end: item.current_period_end,
+      status: opts.paid ? "paid" : "open",
+      status_transitions: { paid_at: opts.paid ? this.now : null, finalized_at: this.now, marked_uncollectible_at: null, voided_at: null },
+    } as unknown as Stripe.Invoice;
+    this.invoices.set(invoiceId, invoice);
+    this.invoicePayments.set(invoiceId, [{
+      id: this.id("inpay"), object: "invoice_payment", amount_paid: opts.paid ? amount : 0, amount_requested: amount,
+      created: this.now, currency: "usd", invoice: invoiceId, is_default: true, livemode: this.livemode,
+      payment: { type: "payment_intent", payment_intent: pi.id }, status: opts.paid ? "paid" : "open",
+    } as unknown as Stripe.InvoicePayment]);
+    (subscription as { latest_invoice: string | null }).latest_invoice = invoiceId;
+    const events: Stripe.Event[] = [];
+    if (opts.paid) {
+      events.push(this.emit("payment_intent.succeeded", pi));
+      events.push(this.emit("invoice.paid", invoice));
+    } else {
+      events.push(this.emit("invoice.payment_failed", invoice));
+    }
+    void charge;
+    return { invoice, events };
+  }
+
+  /**
+   * The next period of a subscription: renewed and paid, or its payment failed
+   * (the subscription goes `past_due`).
+   */
+  renew(subscriptionId: string, opts: { paid: boolean }): { invoice: Stripe.Invoice; events: Stripe.Event[] } {
+    const sub = this.subscriptions.get(subscriptionId)!;
+    const item = sub.items.data[0]!;
+    const length = item.current_period_end - item.current_period_start;
+    this.now = Math.max(this.now, item.current_period_end);
+    item.current_period_start = item.current_period_end;
+    item.current_period_end = item.current_period_start + length;
+    const { invoice, events } = this.invoiceFor(sub, { paid: opts.paid, reason: "subscription_cycle" });
+    const before = sub.status;
+    sub.status = opts.paid ? "active" : "past_due";
+    if (sub.status !== before) events.push(this.emit("customer.subscription.updated", sub, { status: before }));
+    return { invoice, events };
+  }
+
+  /** A further failed attempt on an open invoice (Stripe's dunning retry). */
+  retryFails(invoiceId: string): Stripe.Event[] {
+    const invoice = this.invoices.get(invoiceId)!;
+    const pi = this.invoicePayments.get(invoiceId)![0]!.payment.payment_intent as string;
+    this.failAgain(pi);
+    (invoice as { attempt_count: number }).attempt_count += 1;
+    return [this.emit("invoice.payment_failed", invoice)];
+  }
+
+  /** An open invoice finally paid: the subscription is active again. */
+  payOpenInvoice(invoiceId: string): Stripe.Event[] {
+    const invoice = this.invoices.get(invoiceId)!;
+    const payment = this.invoicePayments.get(invoiceId)![0]!;
+    const piId = payment.payment.payment_intent as string;
+    const pi = this.paymentIntents.get(piId)!;
+    const charge = {
+      id: this.id("ch"), object: "charge", amount: pi.amount, amount_captured: pi.amount, amount_refunded: 0,
+      captured: true, created: this.now, currency: "usd", customer: pi.customer, disputed: false,
+      livemode: this.livemode, metadata: {}, paid: true, payment_intent: piId, refunded: false, status: "succeeded",
+    } as unknown as Stripe.Charge;
+    this.charges.set(charge.id, charge);
+    Object.assign(pi, { status: "succeeded", amount_received: pi.amount, latest_charge: charge.id });
+    Object.assign(invoice, { status: "paid", amount_paid: invoice.amount_due, amount_remaining: 0 });
+    Object.assign(payment, { status: "paid", amount_paid: invoice.amount_due });
+    const subId = (invoice.parent as { subscription_details: { subscription: string } }).subscription_details.subscription;
+    const sub = this.subscriptions.get(subId)!;
+    const before = sub.status;
+    sub.status = "active";
+    const events = [this.emit("payment_intent.succeeded", pi), this.emit("invoice.paid", invoice)];
+    if (before !== "active") events.push(this.emit("customer.subscription.updated", sub, { status: before }));
+    return events;
+  }
+
+  /** Cancel now (`customer.subscription.deleted`) or at period end (`customer.subscription.updated`). */
+  cancel(subscriptionId: string, opts: { atPeriodEnd?: boolean } = {}): Stripe.Event[] {
+    const sub = this.subscriptions.get(subscriptionId)!;
+    if (opts.atPeriodEnd) {
+      Object.assign(sub, { cancel_at_period_end: true, cancel_at: sub.items.data[0]!.current_period_end, canceled_at: this.now });
+      return [this.emit("customer.subscription.updated", sub, { cancel_at_period_end: false })];
+    }
+    Object.assign(sub, { status: "canceled", canceled_at: this.now, ended_at: this.now });
+    return [this.emit("customer.subscription.deleted", sub)];
+  }
+
+  /**
+   * A one-time purchase at checkout: a credit pack (`kind: "pack"`) or a legacy
+   * lifetime membership. Event: `checkout.session.completed`.
+   */
+  buyOnce(customerId: string, userId: string, kind: "pack" | "lifetime"): {
+    session: Stripe.Checkout.Session; paymentIntent: Stripe.PaymentIntent; charge: Stripe.Charge; events: Stripe.Event[];
+  } {
+    const priceId = kind === "pack" ? FAKE_PACK_PRICE_ID : FAKE_LIFETIME_PRICE_ID;
+    const price = this.prices.get(priceId)!;
+    const amount = price.unit_amount ?? 0;
+    const { pi, charge } = this.charge(customerId, amount, true);
+    const metadata: Record<string, string> = kind === "pack"
+      ? {
+          [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId, [PACK_SESSION_KEYS.pack]: "true",
+          [PACK_SESSION_KEYS.credits]: String(FAKE_PACK_CREDITS), [PACK_SESSION_KEYS.price]: priceId,
+          [PACK_SESSION_KEYS.amount]: String(amount),
+        }
+      : { [STRIPE_APP_TAG.key]: STRIPE_APP_TAG.value, userId };
+    pi.metadata = { ...metadata };
+    const session = {
+      id: this.id("cs"), object: "checkout.session", amount_total: amount, created: this.now, currency: "usd",
+      customer: customerId, livemode: this.livemode, metadata, mode: "payment", payment_intent: pi.id,
+      payment_status: "paid", status: "complete", subscription: null,
+    } as unknown as Stripe.Checkout.Session;
+    this.sessions.set(session.id, session);
+    this.sessionLines.set(session.id, [this.lineItem(priceId)]);
+    const events = [this.emit("payment_intent.succeeded", pi), this.emit("checkout.session.completed", session)];
+    return { session, paymentIntent: pi, charge, events };
+  }
+
+  /** The charge that paid a PaymentIntent: the latest succeeded one. */
+  paidChargeOf(paymentIntentId: string): Stripe.Charge {
+    const found = [...this.charges.values()].filter((c) => c.payment_intent === paymentIntentId && c.status === "succeeded");
+    const charge = found[found.length - 1];
+    if (!charge) throw new Error(`fake account: no paid charge for ${paymentIntentId}`);
+    return charge;
+  }
+
+  /** The PaymentIntent that paid an invoice. */
+  paymentIntentOfInvoice(invoiceId: string): string {
+    return this.invoicePayments.get(invoiceId)![0]!.payment.payment_intent as string;
+  }
+
+  /** A refund of `amount` (default: what remains) on the charge that paid `paymentIntentId`. Events: `charge.refunded`, `refund.created`. */
+  refund(paymentIntentId: string, amount?: number): { refund: Stripe.Refund; events: Stripe.Event[] } {
+    const charge = this.paidChargeOf(paymentIntentId);
+    const value = amount ?? charge.amount - charge.amount_refunded;
+    const refund = {
+      id: this.id("re"), object: "refund", amount: value, charge: charge.id, created: this.now, currency: "usd",
+      metadata: {}, payment_intent: paymentIntentId, status: "succeeded",
+    } as unknown as Stripe.Refund;
+    this.refunds.set(refund.id, refund);
+    charge.amount_refunded += value;
+    charge.refunded = charge.amount_refunded >= charge.amount;
+    return { refund, events: [this.emit("charge.refunded", charge), this.emit("refund.created", refund)] };
+  }
+
+  /** A dispute opened on the charge that paid `paymentIntentId`. Event: `charge.dispute.created`. */
+  openDispute(paymentIntentId: string): { dispute: Stripe.Dispute; events: Stripe.Event[] } {
+    const charge = this.paidChargeOf(paymentIntentId);
+    const dispute = {
+      id: this.id("dp"), object: "dispute", amount: charge.amount, charge: charge.id, created: this.now,
+      currency: "usd", is_charge_refundable: false, livemode: this.livemode, metadata: {},
+      payment_intent: paymentIntentId, reason: "fraudulent", status: "needs_response",
+    } as unknown as Stripe.Dispute;
+    this.disputes.set(dispute.id, dispute);
+    charge.disputed = true;
+    return { dispute, events: [this.emit("charge.dispute.created", dispute)] };
+  }
+
+  /** A dispute decided: `won` or `lost`. Event: `charge.dispute.closed`. */
+  closeDispute(disputeId: string, status: "won" | "lost"): Stripe.Event[] {
+    const dispute = this.disputes.get(disputeId)!;
+    const before = dispute.status;
+    dispute.status = status;
+    return [this.emit("charge.dispute.closed", dispute, { status: before })];
+  }
+
+  // ── Reads, as the application's Stripe client answers them ─────────────────
+
+  /**
+   * Fail the next `times` reads of one kind (`"subscription"`, `"invoice"`,
+   * `"payment_intent"`, …) with a Stripe API error, as a Stripe outage
+   * mid-processing would. The fake driver consults it on every retrieve.
+   */
+  private readonly faults = new Map<string, number>();
+  failNextReads(kind: string, times = 1): void {
+    this.faults.set(kind, (this.faults.get(kind) ?? 0) + times);
+  }
+  /** Whether the next read of `kind` fails; consumes one fault. */
+  takeFault(kind: string): boolean {
+    const left = this.faults.get(kind) ?? 0;
+    if (left <= 0) return false;
+    this.faults.set(kind, left - 1);
+    return true;
+  }
+
+  /** Stripe's newest-first order, by creation then by insertion. */
+  private newestFirst<T extends { created: number }>(items: T[]): T[] {
+    return items.map((item, i) => ({ item, i })).sort((a, b) => b.item.created - a.item.created || b.i - a.i).map((x) => x.item);
+  }
+
+  listEvents(created: { gte?: number; lte?: number } = {}): Stripe.Event[] {
+    return this.newestFirst(this.events.filter((e) =>
+      (created.gte === undefined || e.created >= created.gte) && (created.lte === undefined || e.created <= created.lte)));
+  }
+
+  listInvoices(params: { subscription?: string; customer?: string }): Stripe.Invoice[] {
+    return this.newestFirst([...this.invoices.values()].filter((inv) =>
+      (!params.subscription || (inv.parent as { subscription_details?: { subscription?: string } } | null)?.subscription_details?.subscription === params.subscription)
+      && (!params.customer || inv.customer === params.customer)));
+  }
+
+  listCharges(params: { payment_intent?: string; customer?: string }): Stripe.Charge[] {
+    return this.newestFirst([...this.charges.values()].filter((c) =>
+      (!params.payment_intent || c.payment_intent === params.payment_intent) && (!params.customer || c.customer === params.customer)));
+  }
+
+  listRefunds(params: { payment_intent?: string; charge?: string }): Stripe.Refund[] {
+    return this.newestFirst([...this.refunds.values()].filter((r) =>
+      (!params.payment_intent || r.payment_intent === params.payment_intent) && (!params.charge || r.charge === params.charge)));
+  }
+
+  listDisputes(params: { payment_intent?: string; charge?: string }): Stripe.Dispute[] {
+    return this.newestFirst([...this.disputes.values()].filter((d) =>
+      (!params.payment_intent || d.payment_intent === params.payment_intent) && (!params.charge || d.charge === params.charge)));
+  }
+
+  listSubscriptions(params: { customer?: string; status?: string }): Stripe.Subscription[] {
+    const all = [...this.subscriptions.values()].filter((s) => !params.customer || s.customer === params.customer);
+    // Stripe's default excludes cancelled subscriptions; `status: "all"` includes them.
+    const filtered = params.status === "all" ? all
+      : params.status ? all.filter((s) => s.status === params.status)
+      : all.filter((s) => s.status !== "canceled");
+    return this.newestFirst(filtered);
+  }
+
+  listSessions(params: { customer?: string; payment_intent?: string; subscription?: string }): Stripe.Checkout.Session[] {
+    return this.newestFirst([...this.sessions.values()].filter((s) =>
+      (!params.customer || s.customer === params.customer)
+      && (!params.payment_intent || s.payment_intent === params.payment_intent)
+      && (!params.subscription || s.subscription === params.subscription)));
+  }
+
+  subscriptionItems(subscriptionId: string): Stripe.SubscriptionItem[] {
+    return this.subscriptions.get(subscriptionId)?.items.data ?? [];
+  }
+}
