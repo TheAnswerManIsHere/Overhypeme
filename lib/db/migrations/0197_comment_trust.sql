@@ -42,15 +42,17 @@ ALTER TABLE "comments" ADD COLUMN IF NOT EXISTS "ai_suggestion" varchar(10);
 ALTER TABLE "comments" ADD COLUMN IF NOT EXISTS "ai_reason" text;
 ALTER TABLE "comments" ADD COLUMN IF NOT EXISTS "ai_assessed_at" timestamp with time zone;
 
+-- The CHECKs are written in the form PostgreSQL prints back, so a dump and
+-- restore (production adoption, Phase 3) reproduces them byte for byte.
 ALTER TABLE "comments" DROP CONSTRAINT IF EXISTS "comments_approval_chk";
 ALTER TABLE "comments" ADD CONSTRAINT "comments_approval_chk"
-  CHECK ("approval" IS NULL OR "approval" IN ('human', 'screened', 'unattributed'));
+  CHECK (((approval IS NULL) OR ((approval)::text = ANY (ARRAY[('human'::character varying)::text, ('screened'::character varying)::text, ('unattributed'::character varying)::text]))));
 ALTER TABLE "comments" DROP CONSTRAINT IF EXISTS "comments_hold_reason_chk";
 ALTER TABLE "comments" ADD CONSTRAINT "comments_hold_reason_chk"
-  CHECK ("hold_reason" IS NULL OR "hold_reason" IN ('new_member', 'screen_held', 'screen_unavailable'));
+  CHECK (((hold_reason IS NULL) OR ((hold_reason)::text = ANY (ARRAY[('new_member'::character varying)::text, ('screen_held'::character varying)::text, ('screen_unavailable'::character varying)::text]))));
 ALTER TABLE "comments" DROP CONSTRAINT IF EXISTS "comments_ai_suggestion_chk";
 ALTER TABLE "comments" ADD CONSTRAINT "comments_ai_suggestion_chk"
-  CHECK ("ai_suggestion" IS NULL OR "ai_suggestion" IN ('publish', 'hold'));
+  CHECK (((ai_suggestion IS NULL) OR ((ai_suggestion)::text = ANY (ARRAY[('publish'::character varying)::text, ('hold'::character varying)::text]))));
 
 CREATE INDEX IF NOT EXISTS "idx_comments_author_human" ON "comments" ("author_id") WHERE approval = 'human';
 -- A member's own waiting comments on a fact, read on every signed-in first page.
