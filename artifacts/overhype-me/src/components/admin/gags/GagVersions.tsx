@@ -27,19 +27,25 @@ function versionKey(c: VisualPromptStrategyOverride): string {
   return JSON.stringify({ scene: c.coreSceneOverride ?? "", bubbles: c.bubbles ?? [] });
 }
 
-/** Each drawn content once, newest first, with its newest male render's picture (any kind's when no male one drew it). */
+/**
+ * Each drawn content once, newest first. Its picture is its newest finished
+ * male render with an image, else its newest finished render of any kind with
+ * one, else none: a failed or unfinished attempt never hides a good picture
+ * (it stays in History).
+ */
 export function drawnVersions(entries: RenderHistoryEntry[]): DrawnVersion[] {
-  const byKey = new Map<string, DrawnVersion & { male: boolean }>();
+  const byKey = new Map<string, DrawnVersion & { maleImage: string | null; anyImage: string | null }>();
   const newestFirst = [...entries].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   for (const e of newestFirst) {
     if (!e.gag) continue;
     const key = versionKey(e.gag);
-    const male = e.kind === "male";
-    const seen = byKey.get(key);
-    if (!seen) byKey.set(key, { key, content: e.gag, drawnAt: e.createdAt, imageUrl: e.imageUrl, male });
-    else if (!seen.male && male) byKey.set(key, { ...seen, imageUrl: e.imageUrl, male: true });
+    const v = byKey.get(key) ?? { key, content: e.gag, drawnAt: e.createdAt, imageUrl: null, maleImage: null, anyImage: null };
+    const finished = e.status === "done" && !!e.imageUrl;
+    if (finished && e.kind === "male" && !v.maleImage) v.maleImage = e.imageUrl;
+    if (finished && !v.anyImage) v.anyImage = e.imageUrl;
+    byKey.set(key, v);
   }
-  return [...byKey.values()].map(({ male: _male, ...v }) => v);
+  return [...byKey.values()].map(({ maleImage, anyImage, ...v }) => ({ ...v, imageUrl: maleImage ?? anyImage }));
 }
 
 /** Two scenes' runs, each marked where its words are not in the other (the prompt tuner's word marking). */
@@ -66,20 +72,40 @@ export function GagVersions({ factId, gagId, refreshKey, disabled, onUse }: {
   /** Put this version's content in the editor as an unsaved change. */
   onUse: (content: VisualPromptStrategyOverride) => void;
 }) {
+  // The newest page, re-read whenever the gag's renders change, and any older
+  // pages the moderator asked for ("Load older"), kept until the gag changes.
   const [entries, setEntries] = useState<RenderHistoryEntry[] | null>(null);
+  const [older, setOlder] = useState<RenderHistoryEntry[]>([]);
+  const [firstCursor, setFirstCursor] = useState<string | null>(null);
+  const [olderCursor, setOlderCursor] = useState<string | null | undefined>(undefined);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
 
+  useEffect(() => { setOlder([]); setOlderCursor(undefined); }, [factId, gagId]);
   useEffect(() => {
     let live = true;
     void renderHistoryApi.page(factId, gagId).then((r) => {
       if (!live) return;
-      if (r.ok) { setEntries(r.data.entries); setError(null); } else setError(r.error);
+      if (r.ok) { setEntries(r.data.entries); setFirstCursor(r.data.nextBefore); setError(null); } else setError(r.error);
     });
     return () => { live = false; };
   }, [factId, gagId, refreshKey]);
 
-  const versions = useMemo(() => drawnVersions(entries ?? []), [entries]);
+  // Where the next older page starts: after the last older page loaded, else after the first page.
+  const nextCursor = olderCursor === undefined ? firstCursor : olderCursor;
+  const loadOlder = async () => {
+    if (!nextCursor) return;
+    setLoadingOlder(true);
+    const r = await renderHistoryApi.page(factId, gagId, nextCursor);
+    setLoadingOlder(false);
+    if (r.ok) { setOlder((o) => [...o, ...r.data.entries]); setOlderCursor(r.data.nextBefore); } else setError(r.error);
+  };
+
+  const versions = useMemo(() => {
+    const seen = new Set((entries ?? []).map((e) => e.attemptId));
+    return drawnVersions([...(entries ?? []), ...older.filter((e) => !seen.has(e.attemptId))]);
+  }, [entries, older]);
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p.slice(-1), key]));
   const pair = picked.length === 2 ? picked.map((k) => versions.find((v) => v.key === k)).filter((v): v is DrawnVersion => !!v) : [];
   const diff = pair.length === 2 ? diffWords(pair[0]!.content.coreSceneOverride ?? "", pair[1]!.content.coreSceneOverride ?? "") : null;
@@ -113,6 +139,12 @@ export function GagVersions({ factId, gagId, refreshKey, disabled, onUse }: {
           </div>
           <p className="text-[10px] text-muted-foreground">Pick two to compare. Using a version puts it in the editor; saving it draws nothing.</p>
         </>
+      )}
+      {entries != null && nextCursor && (
+        <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} data-testid="gag-versions-older"
+          className="text-[11px] underline text-muted-foreground hover:text-foreground disabled:opacity-40">
+          {loadingOlder ? "Loading older versions…" : "Load older versions"}
+        </button>
       )}
       {pair.length === 2 && diff && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-testid="gag-versions-compare">

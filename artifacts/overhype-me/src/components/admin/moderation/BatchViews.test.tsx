@@ -1,9 +1,10 @@
 /**
  * The queue's batch views (launch Phase 13, increment 2):
  *  - "Approve selected" sends each render with the pick shown, and reports
- *    each result and one aggregate line;
+ *    each result and one aggregate line — including items the batch removed
+ *    from the list, whether approved or refused (PR #1545 round 1);
  *  - "Publish selected" sends each fact with the revision shown; a refused
- *    fact keeps its reason and stays selected;
+ *    fact keeps its reason, and stays selected while it is still listed;
  *  - an empty view says so.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -35,10 +36,11 @@ describe("Renders to review", () => {
     const calls = stub({
       "GET /api/admin/gags/renders-to-review": () => ({ renders: listed, capped: false }),
       "POST /api/admin/gags/approve-batch": () => {
-        listed = [RENDER(11, 9)];
+        // Both leave the list: one approved, one refused because its gag changed.
+        listed = [];
         return { results: [
           { attemptId: 10, outcome: "approved" },
-          { attemptId: 11, outcome: "refused", code: "PICK_CHANGED", reason: "Another render was approved for this kind since you looked." },
+          { attemptId: 11, outcome: "refused", code: "CONTENT_CHANGED", reason: "This render was made from different content than the gag holds now." },
         ] };
       },
     });
@@ -50,10 +52,12 @@ describe("Renders to review", () => {
     expect((await screen.findByTestId("batch-summary")).textContent).toBe("1 approved, 1 refused, 0 failed.");
     const post = calls.find((c) => c.method === "POST")!;
     expect((post.body as { renders: Array<{ attemptId: number; pickAttemptId: number | null }> }).renders.map((r) => [r.attemptId, r.pickAttemptId])).toEqual([[10, null], [11, 9]]);
-    await waitFor(() => expect(screen.getAllByTestId("render-to-review")).toHaveLength(1));
-    const left = screen.getByTestId("render-to-review");
-    expect(within(left).getByTestId("batch-outcome").textContent).toContain("Another render was approved");
-    expect((within(left).getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect(screen.queryAllByTestId("render-to-review")).toHaveLength(0));
+    const shown = screen.getAllByTestId("batch-result");
+    expect(shown).toHaveLength(2);
+    expect(within(shown[0]!).getByTestId("batch-outcome").getAttribute("data-outcome")).toBe("approved");
+    expect(within(shown[1]!).getByTestId("batch-outcome").textContent).toContain("different content");
+    expect(shown[1]!.textContent).toContain("visual gag 1");
   });
 
   it("says when nothing is waiting", async () => {
@@ -87,7 +91,10 @@ describe("Ready to publish", () => {
     expect((post.body as { facts: Array<{ reviewId: number; revision: string }> }).facts.map((f) => f.reviewId)).toEqual([1, 2]);
     await waitFor(() => expect(screen.getAllByTestId("ready-fact")).toHaveLength(1));
     const left = screen.getByTestId("ready-fact");
-    expect(within(left).getByTestId("batch-outcome").textContent).toContain("changed since you selected it");
-    expect((within(left).getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+    expect((within(left).getByRole("checkbox") as HTMLInputElement).checked, "still listed, still selected").toBe(true);
+    const shown = screen.getAllByTestId("batch-result");
+    expect(shown.map((r) => within(r).getByTestId("batch-outcome").getAttribute("data-outcome"))).toEqual(["published", "refused"]);
+    expect(shown[1]!.textContent).toContain("changed since you selected it");
+    expect(shown[0]!.textContent).toContain("fact 1");
   });
 });

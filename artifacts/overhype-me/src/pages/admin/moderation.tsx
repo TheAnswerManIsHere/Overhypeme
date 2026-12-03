@@ -972,7 +972,8 @@ function ReviewModal({
                     <ChevronLeft className="w-4 h-4" /> Back to Triage
                   </Button>
                   {isProductionReview && (
-                    <Button onClick={() => setStep("render")} disabled={loading}
+                    <Button onClick={() => setStep("render")} disabled={loading || gagsUnsaved}
+                      title={gagsUnsaved ? `Save or undo your edits to ${unsavedGagsWords} first` : undefined}
                       className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-approved-renders">
                       Continue to Approved Renders <ChevronRight className="w-4 h-4" />
                     </Button>
@@ -983,6 +984,12 @@ function ReviewModal({
                   </Button>
                   <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
                 </div>
+                {isProductionReview && gagsUnsaved && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5" data-testid="workbench-unsaved">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    Save or undo your edits to {unsavedGagsWords} first: Approved Renders and publishing use what is saved.
+                  </p>
+                )}
                 {isConceptReview && (
                   <p className="text-xs text-muted-foreground" data-testid="workbench-first-draw">
                     The first "Save and draw" starts testing renders for this fact; until then nothing is drawn.

@@ -173,6 +173,19 @@ test.describe("Admin · moderation · Gags and renders", () => {
     await expect(page.getByTestId("workbench-phase")).toHaveText("Testing renders");
   });
 
+  test("Continue to Approved Renders waits while a gag has unsaved edits (PR #1545 round 1)", async ({ page }) => {
+    await stubReview(page);
+    await page.goto("/admin/moderation");
+    await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    const go = page.getByTestId("continue-approved-renders");
+    await expect(go).toBeEnabled();
+    await page.getByTestId("gag-card").first().getByTestId("visual-concept-textarea").fill("{NAME} outlifts two forklifts.");
+    await expect(go).toBeDisabled();
+    await expect(page.getByTestId("workbench-unsaved")).toContainText("Visual gag 1");
+    await page.getByTestId("gag-card").first().getByTestId("gag-undo").click();
+    await expect(go).toBeEnabled();
+  });
+
   // Issue #1304 (plan PLAN_RENDER_HISTORY.md D3 and D6): the approved render is
   // locked beside the working one, and each gag's history opens to its renders,
   // pages, and deletes an old one after a confirmation naming it.

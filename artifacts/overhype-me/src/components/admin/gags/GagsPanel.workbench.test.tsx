@@ -125,9 +125,9 @@ describe("the workbench's render window", () => {
 });
 
 describe("drawn versions", () => {
-  const entry = (attemptId: number, at: string, text: string, kind: "male" | "female" = "male"): RenderHistoryEntry => ({
-    attemptId, kind, createdAt: at, drawnBy: { userId: null, name: null }, roles: [], status: "done", error: null,
-    imageUrl: `/img/${attemptId}`, gag: scene(text), reference: { identityType: null, assetVersion: null },
+  const entry = (attemptId: number, at: string, text: string, kind: "male" | "female" = "male", status: RenderHistoryEntry["status"] = "done"): RenderHistoryEntry => ({
+    attemptId, kind, createdAt: at, drawnBy: { userId: null, name: null }, roles: [], status, error: status === "failed" ? "vendor failed" : null,
+    imageUrl: status === "done" ? `/img/${attemptId}` : null, gag: scene(text), reference: { identityType: null, assetVersion: null },
     engine: { engineId: null, fallback: null }, prompt: { compiled: null, requests: [] },
     approval: null as never, cost: null as never,
   });
@@ -142,6 +142,38 @@ describe("drawn versions", () => {
     expect(v.map((x) => x.content.coreSceneOverride)).toEqual(["{NAME} lifts the sun.", "{NAME} lifts the moon."]);
     expect(v[0]!.imageUrl).toBe("/img/3");
     expect(v[1]!.imageUrl).toBe("/img/4");
+  });
+
+  it("keeps a version's good picture when a newer attempt of it failed or is still drawing (PR #1545 round 1)", () => {
+    const v = drawnVersions([
+      entry(1, "2026-12-01T00:00:00Z", "{NAME} lifts the moon."),
+      entry(2, "2026-12-02T00:00:00Z", "{NAME} lifts the moon.", "male", "failed"),
+      entry(3, "2026-12-03T00:00:00Z", "{NAME} lifts the moon.", "male", "rendering"),
+      entry(4, "2026-12-01T00:00:00Z", "{NAME} lifts the sun.", "female"),
+      entry(5, "2026-12-02T00:00:00Z", "{NAME} lifts the sun.", "male", "failed"),
+    ]);
+    const byScene = new Map(v.map((x) => [x.content.coreSceneOverride, x.imageUrl]));
+    expect(byScene.get("{NAME} lifts the moon.")).toBe("/img/1");
+    expect(byScene.get("{NAME} lifts the sun."), "a finished female picture stands in when no male one finished").toBe("/img/4");
+  });
+
+  it("loads older versions past the first page when asked (PR #1545 round 1)", async () => {
+    const pages: Record<string, unknown> = {
+      first: { gagId: 7, entries: [entry(60, "2026-12-03T00:00:00Z", "{NAME} lifts the sun.")], nextBefore: "cursor-1" },
+      older: { gagId: 7, entries: [entry(9, "2026-11-01T00:00:00Z", "{NAME} lifts the moon twice.")], nextBefore: null },
+    };
+    stubFetch(view([gag()]));
+    const base = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/render-history?before=cursor-1")) return new Response(JSON.stringify(pages.older), { headers: { "Content-Type": "application/json" } });
+      if (String(url).endsWith("/render-history")) return new Response(JSON.stringify(pages.first), { headers: { "Content-Type": "application/json" } });
+      return (base as typeof fetch)(url, init);
+    }));
+    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
+    expect(await screen.findAllByTestId("gag-version")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("gag-versions-older"));
+    await waitFor(() => expect(screen.getAllByTestId("gag-version")).toHaveLength(2));
+    expect(screen.queryByTestId("gag-versions-older"), "no further page").toBeNull();
   });
 
   it("marks the words that differ between two scenes", () => {

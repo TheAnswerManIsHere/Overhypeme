@@ -13,7 +13,11 @@
  *    per fact, with the revision shown here; a fact changed since is refused.
  *
  * Each result is shown per item and as one aggregate line; a partial batch is
- * a normal outcome, and a refused item stays selectable.
+ * a normal outcome. The results are a snapshot of what was submitted, kept
+ * apart from the refreshed list: an item the batch approved, published or
+ * found changed leaves the list, and its outcome and reason still show. Only
+ * the refreshed list is selectable, so a refused item that is still eligible
+ * can be selected again, and one that no longer is cannot.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Rocket, XCircle } from "lucide-react";
@@ -57,6 +61,25 @@ function OutcomeBadge({ o }: { o: Outcome | undefined }) {
   );
 }
 
+interface SubmittedResult { key: number; label: string; outcome: Outcome }
+
+/** The last batch's items as they were submitted, each with its outcome. */
+function LastBatch({ summary, items }: { summary: string; items: SubmittedResult[] }) {
+  return (
+    <div className="rounded-sm border border-border bg-muted/30 p-2 space-y-1" data-testid="batch-results">
+      <p className="text-sm font-medium text-foreground" data-testid="batch-summary">{summary}</p>
+      <ul className="space-y-1">
+        {items.map((i) => (
+          <li key={i.key} className="text-xs text-foreground space-y-0.5" data-testid="batch-result">
+            <span className="block">{i.label}</span>
+            <OutcomeBadge o={i.outcome} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function aggregate(results: Outcome[], done: "approved" | "published"): string {
   const n = (o: Outcome["outcome"]) => results.filter((r) => r.outcome === o).length;
   return `${n(done)} ${done}, ${n("refused")} refused, ${n("failed")} failed.`;
@@ -72,7 +95,7 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
   const [data, setData] = useState<{ renders: RenderToReview[]; capped: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<Map<number, Outcome>>(new Map());
+  const [lastBatch, setLastBatch] = useState<SubmittedResult[]>([]);
   const [summary, setSummary] = useState<string | null>(null);
   const { picked, setPicked, toggle } = useSelection<number>();
 
@@ -92,10 +115,12 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
       renders: selected.map(({ reviewId, factId, gagId, attemptId, pickAttemptId }) => ({ reviewId, factId, gagId, attemptId, pickAttemptId })),
     });
     setBusy(false);
-    if (!r.ok) { setSummary(r.error); return; }
-    const next = new Map(results);
-    for (const x of r.data.results) next.set(x.attemptId, x);
-    setResults(next);
+    if (!r.ok) { setSummary(r.error); setLastBatch([]); return; }
+    const sent = new Map(selected.map((x) => [x.attemptId, x]));
+    setLastBatch(r.data.results.map((x) => {
+      const row = sent.get(x.attemptId);
+      return { key: x.attemptId, label: row ? `${row.factText} · visual gag ${row.slot} · ${KIND_LABEL[row.kind]}` : `Render ${x.attemptId}`, outcome: x };
+    }));
     setSummary(aggregate(r.data.results, "approved"));
     // An approved render leaves the list; a refused one stays, selectable.
     setPicked(new Set(r.data.results.filter((x) => x.outcome !== "approved").map((x) => x.attemptId)));
@@ -112,7 +137,7 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
   return (
     <div className="space-y-3" data-testid="renders-to-review">
       {data.capped && <p className="text-xs text-amber-700 dark:text-amber-400">Showing the renders of the oldest 200 facts at Test Renders; more are waiting beyond them.</p>}
-      {summary && <p className="text-sm font-medium text-foreground" data-testid="batch-summary">{summary}</p>}
+      {summary && (lastBatch.length ? <LastBatch summary={summary} items={lastBatch} /> : <p className="text-sm font-medium text-destructive" data-testid="batch-summary">{summary}</p>)}
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="renders-review-empty">No renders waiting for approval.</p>
       ) : (
@@ -139,7 +164,6 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
                 {r.imageUrl ? <img src={r.imageUrl} alt={`${KIND_LABEL[r.kind]} render`} className="w-full rounded-sm border border-border" /> : null}
                 <p className="text-[11px] text-muted-foreground">Visual gag {r.slot} · {KIND_LABEL[r.kind]}{r.pickAttemptId != null ? " · replaces the current pick" : ""}</p>
                 {r.scene && <p className="text-[11px] text-foreground">{r.scene}</p>}
-                <OutcomeBadge o={results.get(r.attemptId)} />
               </li>
             ))}
           </ul>
@@ -153,7 +177,7 @@ export function ReadyToPublish({ onChanged }: { onChanged?: () => void }) {
   const [data, setData] = useState<{ facts: ReadyFact[]; capped: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<Map<number, Outcome>>(new Map());
+  const [lastBatch, setLastBatch] = useState<SubmittedResult[]>([]);
   const [summary, setSummary] = useState<string | null>(null);
   const { picked, setPicked, toggle } = useSelection<number>();
 
@@ -174,10 +198,9 @@ export function ReadyToPublish({ onChanged }: { onChanged?: () => void }) {
       facts: selected.map((f) => ({ reviewId: f.reviewId, revision: f.revision })),
     });
     setBusy(false);
-    if (!r.ok) { setSummary(r.error); return; }
-    const next = new Map(results);
-    for (const x of r.data.results) next.set(x.reviewId, x);
-    setResults(next);
+    if (!r.ok) { setSummary(r.error); setLastBatch([]); return; }
+    const sent = new Map(selected.map((f) => [f.reviewId, f]));
+    setLastBatch(r.data.results.map((x) => ({ key: x.reviewId, label: sent.get(x.reviewId)?.factText ?? `Review ${x.reviewId}`, outcome: x })));
     setSummary(aggregate(r.data.results, "published"));
     setPicked(new Set(r.data.results.filter((x) => x.outcome !== "published").map((x) => x.reviewId)));
     await load();
@@ -193,7 +216,7 @@ export function ReadyToPublish({ onChanged }: { onChanged?: () => void }) {
   return (
     <div className="space-y-3" data-testid="ready-to-publish">
       {data.capped && <p className="text-xs text-amber-700 dark:text-amber-400">Showing the oldest 200 facts at Test Renders; more are waiting beyond them.</p>}
-      {summary && <p className="text-sm font-medium text-foreground" data-testid="batch-summary">{summary}</p>}
+      {summary && (lastBatch.length ? <LastBatch summary={summary} items={lastBatch} /> : <p className="text-sm font-medium text-destructive" data-testid="batch-summary">{summary}</p>)}
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="ready-publish-empty">No facts ready to publish.</p>
       ) : (
@@ -222,7 +245,6 @@ export function ReadyToPublish({ onChanged }: { onChanged?: () => void }) {
                     .filter(([, url]) => !!url)
                     .map(([k, url]) => <img key={`${g.gagId}-${k}`} src={url!} alt={`Visual gag ${g.slot}, ${KIND_LABEL[k]}`} title={`Visual gag ${g.slot}, ${KIND_LABEL[k]}`} className="w-20 h-20 object-cover rounded-sm border border-border" />))}
                 </div>
-                <OutcomeBadge o={results.get(f.reviewId)} />
               </li>
             ))}
           </ul>
