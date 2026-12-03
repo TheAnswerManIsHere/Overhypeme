@@ -5,16 +5,16 @@
 > approved 2026-12-02; workstream #1439). Settled decisions and why:
 > [`decisions.md`](./decisions.md) (Phase 12 entries). Primary code:
 > `artifacts/api-server/src/lib/email.ts` (queue, freeze, delivery gate),
-> `lib/emailKinds.ts` (the registry), `lib/emailChoices.ts` (choices, tokens,
-> suppressions), `lib/emailLinks.ts` (links and campaign tags),
-> `jobs/factOfTheDay.ts`, `lib/welcomeEmail.ts`, `lib/emailWebhook.ts`,
-> `lib/emailCounts.ts`; routes `routes/emailChoices.ts`,
-> `routes/emailUnsubscribe.ts`, `routes/emailWebhook.ts`; the standalone pages
-> `artifacts/overhype-me/public/unsubscribe.html` and `public/stop-invites.html`.
+> `artifacts/api-server/src/lib/emailKinds.ts` (the registry), `artifacts/api-server/src/lib/emailChoices.ts` (choices, tokens,
+> suppressions), `artifacts/api-server/src/lib/emailLinks.ts` (links and campaign tags),
+> `artifacts/api-server/src/jobs/factOfTheDay.ts`, `artifacts/api-server/src/lib/welcomeEmail.ts`, `artifacts/api-server/src/lib/emailWebhook.ts`,
+> `artifacts/api-server/src/lib/emailCounts.ts`; routes `artifacts/api-server/src/routes/emailChoices.ts`,
+> `artifacts/api-server/src/routes/emailUnsubscribe.ts`, `artifacts/api-server/src/routes/emailWebhook.ts`; the standalone pages
+> `artifacts/overhype-me/public/unsubscribe.html` and `artifacts/overhype-me/public/stop-invites.html`.
 
 ## Every email has a class
 
-`sendEmail` takes a required `kind`; `EMAIL_KINDS` in `lib/emailKinds.ts` gives
+`sendEmail` takes a required `kind`; `EMAIL_KINDS` in `artifacts/api-server/src/lib/emailKinds.ts` gives
 each kind one class, so a new sender cannot compile without choosing:
 
 - **account** — verification, reset, billing, safety, admin, the welcome: sent
@@ -91,7 +91,7 @@ link changes nothing. The page shows the address it acts for and offers one
 cookies, CSRF, the auth chain, the eligibility gate and the read-only gate, so a
 member held at a sign-in step, suspended, or reading during a pause can still
 stop email. The pages and endpoints are excepted from the Cloudflare country
-rule (`EXCEPTED_PATHS` in `lib/geography.ts`; `scripts/check-cloudflare.mjs`
+rule (`EXCEPTED_PATHS` in `artifacts/api-server/src/lib/geography.ts`; `scripts/check-cloudflare.mjs`
 records the deployed expression).
 
 **Profile → Email** shows two switches. While a complaint or hard bounce stands
@@ -124,10 +124,10 @@ can lift a complaint (`liftSuppression`).
 
 Queued inside the onboarding-completion transaction, only when that
 transaction's guarded update completed onboarding, so exactly one per account
-and none if completion rolls back (`lib/welcomeEmail.ts`). Account mail, sent
+and none if completion rolls back (`artifacts/api-server/src/lib/welcomeEmail.ts`). Account mail, sent
 whatever the marketing answer (Q4: 1), worded as agreed (Q5). "Your first one
 is free" appears only when the member's next picture is free
-(`nextPictureIsFree` in `lib/credits/ledger.ts`, shared with the picture flow).
+(`nextPictureIsFree` in `artifacts/api-server/src/lib/credits/ledger.ts`, shared with the picture flow).
 
 ## Bounces, complaints and blocks
 
