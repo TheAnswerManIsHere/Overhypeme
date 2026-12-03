@@ -88,6 +88,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
         <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
           <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={(c.displayName ?? c.handle).trim()[0]?.toUpperCase()} size="lg" />
           <div className="min-w-0 flex-1">
+            <p className="font-display text-sm uppercase tracking-[0.18em] text-primary">Creator page</p>
             <h1 className="font-display text-5xl uppercase leading-none tracking-tight break-words" data-testid="creator-name">
               {c.displayName ?? `@${c.handle}`}
             </h1>
@@ -95,6 +96,9 @@ function CreatorView({ creator: c }: { creator: Creator }) {
               <span className="font-mono text-foreground" data-testid="creator-handle">@{c.handle}</span>
               {pronouns && <> · <span data-testid="creator-pronouns">{pronouns}</span></>}
               {" · "}Member since {memberSince(c.memberSince)}
+            </p>
+            <p className="mt-3 max-w-xl text-sm text-muted-foreground">
+              A creator page shows everything this member has made public on overhype.me: their memes, their Overhypes and their approved facts. Anyone can see it. Open anything here to react to it or make your own.
             </p>
           </div>
           {c.isYou && (
