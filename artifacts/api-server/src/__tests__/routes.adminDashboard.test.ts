@@ -23,7 +23,7 @@ import { inArray, like } from "drizzle-orm";
 
 import adminDashboardRouter from "../routes/adminDashboard.js";
 import reviewsRouter from "../routes/reviews.js";
-import { __resetDashboardCacheForTest, moneyOfForTest, weekWindows } from "../lib/adminDashboard.js";
+import { __resetDashboardCacheForTest, moneyOf, weekWindows } from "../lib/adminDashboard.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 
 const USER_PREFIX = "tdash-";
@@ -56,7 +56,7 @@ describe("/admin/dashboard", () => {
     await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
   });
 
-  for (const path of ["/admin/dashboard", "/admin/dashboard/numbers"]) {
+  for (const path of ["/admin/dashboard", "/admin/dashboard/numbers", "/admin/dashboard/menu"]) {
     it(`GET ${path} refuses a visitor and a member`, async () => {
       const anon = await request(buildTestApp({ kind: "unauthenticated" }, adminDashboardRouter)).get(`/api${path}`);
       assert.equal(anon.status, 401);
@@ -81,6 +81,9 @@ describe("/admin/dashboard", () => {
     // The menu's moderation count comes from the same read.
     assert.equal(typeof res.body.menu.moderation, "number");
     assert.ok(res.body.menu.moderation >= res.body.pipeline.data.stages.triage.count);
+    // The menu's own read gives the same counts as the summary's.
+    const menu = await app.get("/api/admin/dashboard/menu");
+    assert.deepEqual(menu.body, res.body.menu);
   });
 
   it("the moderation queue narrows to one stage, and ignores a stage it does not know", async () => {
@@ -124,10 +127,9 @@ describe("weekWindows", () => {
 
 describe("the money number", () => {
   it("is revenue minus AI spend only, never the report's whole-ledger net", () => {
-    const m = moneyOfForTest({
+    const m = moneyOf({
       revenue: [{ currency: "usd", charges: 2, grossMinor: 4200, refundsMinor: 100, disputesMinor: 0, netMinor: 4100, appFeesMinor: 0, accountFeesMinor: 0 }],
       ai: { topLineUsd: 18 },
-      netUsd: 41 - 18 - 120, // hosting and other costs in the ledger
       unknownDays: 1,
       stripeMode: "live",
     });

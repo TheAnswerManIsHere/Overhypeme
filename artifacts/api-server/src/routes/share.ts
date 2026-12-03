@@ -13,7 +13,7 @@ import { checkPersonalName } from "@workspace/api-zod";
 import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { memeForRequest } from "../lib/memeVisibility";
 import { overhypeForRequest } from "../lib/overhypes";
-import { SHARE_MARKER, recordShareOpen } from "../lib/shareOpens";
+import { recordShareOpen, withShareMarker } from "../lib/shareOpens";
 
 const router: IRouter = Router();
 
@@ -95,13 +95,13 @@ export function shareTargetOf(value: string): ShareTarget | null {
 export function canonicalShareUrl(target: ShareTarget, recipientName: string | null): string | null {
   // Every shared link carries the share marker, so its opening is counted
   // (launch Phase 13, increment 1); it identifies nobody.
-  if (target.kind !== "page") return `${getSiteBaseUrl()}${target.path}?${SHARE_MARKER.key}=${SHARE_MARKER.value}`;
+  if (target.kind !== "page") return withShareMarker(`${getSiteBaseUrl()}${target.path}`);
   if (!recipientName) return null;
   return pageUrl(target, recipientName);
 }
 
 function pageUrl(target: Extract<ShareTarget, { kind: "page" }>, recipientName: string): string {
-  return `${getSiteBaseUrl()}${target.path}?${recipientQuery(recipientName, target.pronouns)}&${SHARE_MARKER.key}=${SHARE_MARKER.value}`;
+  return withShareMarker(`${getSiteBaseUrl()}${target.path}?${recipientQuery(recipientName, target.pronouns)}`);
 }
 
 /**
@@ -140,13 +140,8 @@ router.post("/share/opened", async (req: Request, res: Response) => {
     res.status(429).json({ error: "Too many requests" });
     return;
   }
-  try {
-    await recordShareOpen();
-    res.status(204).end();
-  } catch (err) {
-    logger.warn({ err }, "[share] an open could not be counted");
-    res.status(204).end();
-  }
+  await recordShareOpen().catch((err: unknown) => logger.warn({ err }, "[share] an open could not be counted"));
+  res.status(204).end();
 });
 
 router.post("/share/invite", async (req: Request, res: Response) => {

@@ -12,8 +12,21 @@ import { db, shareLinkOpenDaysTable } from "@workspace/db";
 import { and, gte, lte, min, sql, sum } from "drizzle-orm";
 import { utcDay } from "./costLedger/record";
 
-/** The query parameter every shared link carries, and its one value. */
+/** The query parameter every shared link carries, and its one value (the app's twin: `artifacts/overhype-me/src/lib/shareMarker.ts`). */
 export const SHARE_MARKER = { key: "s", value: "1" } as const;
+
+/** The link with the share marker added: every share producer hands out its link through this. */
+export function withShareMarker(url: string): string {
+  const u = new URL(url);
+  u.searchParams.set(SHARE_MARKER.key, SHARE_MARKER.value);
+  return u.toString();
+}
+
+/** The first day anything was counted, or null before the first open. */
+export async function firstCountedDay(): Promise<string | null> {
+  const [row] = await db.select({ day: min(shareLinkOpenDaysTable.day) }).from(shareLinkOpenDaysTable);
+  return row?.day ?? null;
+}
 
 /** Add one open to today's (UTC) count. */
 export async function recordShareOpen(now = new Date()): Promise<void> {
@@ -28,9 +41,9 @@ export async function recordShareOpen(now = new Date()): Promise<void> {
  * first counted day: those days were never counted, so they are "not yet
  * collected", never zero.
  */
-export async function shareOpenDays(window: { from: string; to: string }, _now = new Date()): Promise<number | null> {
-  const [first] = await db.select({ day: min(shareLinkOpenDaysTable.day) }).from(shareLinkOpenDaysTable);
-  if (!first?.day || first.day > window.from) return null;
+export async function shareOpenDays(window: { from: string; to: string }, firstDay?: string | null): Promise<number | null> {
+  const first = firstDay === undefined ? await firstCountedDay() : firstDay;
+  if (!first || first > window.from) return null;
   const [row] = await db
     .select({ n: sum(shareLinkOpenDaysTable.opens) })
     .from(shareLinkOpenDaysTable)

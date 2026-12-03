@@ -129,11 +129,12 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
 
   useEffect(() => {
     if (isLoading || !isAdmin) return;
-    // The menu's counts come from the dashboard's own read, so the menu and the
-    // dashboard cannot disagree. A count that could not be read shows nothing.
-    fetch("/api/admin/dashboard", { credentials: "include" })
+    // The menu's counts come from the functions the dashboard's rows read, so
+    // the menu and the dashboard cannot disagree. A count that could not be
+    // read shows nothing.
+    fetch("/api/admin/dashboard/menu", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { menu?: Partial<Record<BadgeKey, number | null>> } | null) => setMenuCounts(d?.menu ?? {}))
+      .then((d: Partial<Record<BadgeKey, number | null>> | null) => setMenuCounts(d ?? {}))
       .catch(() => {});
   }, [isLoading, isAdmin]);
 

@@ -26,6 +26,7 @@ import {
   isTerminalDisputeStatus,
 } from "@workspace/db";
 import { and, count, desc, eq, gte, inArray, lt, min, sql } from "drizzle-orm";
+import { PENDING_REVIEW_STAGES, type PendingReviewStage } from "@workspace/api-zod";
 import { logger } from "./logger";
 import { operationalHealthCached } from "./operationalHealth";
 import { readOnlyEnforcement } from "./readOnlyMode";
@@ -40,7 +41,7 @@ import { fillState } from "./gags/prefill";
 import { loadGagsForFacts } from "./gags/resolver";
 import { reviewRenderStates } from "./reviewRenderScenarios";
 import { readRecentIncidentsCached } from "../routes/adminOperations";
-import { shareOpenDays } from "./shareOpens";
+import { firstCountedDay, shareOpenDays } from "./shareOpens";
 
 /** A section of the dashboard: its data, or "unavailable" — never a silent zero. */
 export type Section<T> = { status: "ok"; data: T } | { status: "unavailable" };
@@ -57,9 +58,9 @@ async function section<T>(name: string, read: () => Promise<T>): Promise<Section
 const iso = (d: Date | string | null | undefined): string | null =>
   d == null ? null : (d instanceof Date ? d : new Date(d)).toISOString();
 
-/** The four stages a pending review can sit at (lib/api-zod/src/moderationWorkflow.ts). */
-export const PIPELINE_STAGES = ["triage", "reading", "gags", "test_renders"] as const;
-export type PipelineStage = (typeof PIPELINE_STAGES)[number];
+/** The four stages a pending review can sit at (`PENDING_REVIEW_STAGES`, lib/api-zod/src/moderationWorkflow.ts). */
+export const PIPELINE_STAGES = PENDING_REVIEW_STAGES;
+export type PipelineStage = PendingReviewStage;
 
 /** How many reviews the per-fact checks (go-live, fill) read at most; past it the count says "at least". */
 const PER_FACT_CAP = 200;
@@ -82,7 +83,7 @@ async function failedEmails(): Promise<{ count: number; since: string | null }> 
   return { count: Number(row?.n ?? 0), since: iso(row?.since) };
 }
 
-async function statusStrip(): Promise<StatusStrip> {
+async function statusStrip(emailsP: Promise<{ count: number; since: string | null }>): Promise<StatusStrip> {
   const healthP = operationalHealthCached();
   const [site, readOnly, ai, background, stripe] = await Promise.all([
     section("site", async () => {
@@ -99,7 +100,7 @@ async function statusStrip(): Promise<StatusStrip> {
       return { enforcing: p.enforcement.enforcing, paused: p.state.paused };
     }),
     section("background", async () => {
-      const [health, emails] = await Promise.all([healthP, failedEmails()]);
+      const [health, emails] = await Promise.all([healthP, emailsP]);
       const jobs = health.jobs;
       return jobs.status === "ok"
         ? { stuckQueues: jobs.detail.unclaimedQueues.length, heldJobs: jobs.detail.held.length, failedEmails: emails.count, judged: true }
@@ -191,13 +192,12 @@ async function disputesRow(): Promise<DisputeRow> {
   try {
     const { client } = await getVerifiedStripeClient();
     const seen = new Map<string, { status: string; dueBy: number | null }>();
-    for (const id of candidates.disputeIds.slice(0, DISPUTE_READ_CAP)) {
-      const d = await client.disputes.retrieve(id);
+    const [retrieved, listed] = await Promise.all([
+      Promise.all(candidates.disputeIds.slice(0, DISPUTE_READ_CAP).map((id) => client.disputes.retrieve(id))),
+      Promise.all(candidates.packIntents.slice(0, DISPUTE_READ_CAP).map((pi) => client.disputes.list({ payment_intent: pi, limit: 10 }))),
+    ]);
+    for (const d of [...retrieved, ...listed.flatMap((page) => page.data)]) {
       seen.set(d.id, { status: d.status, dueBy: d.evidence_details?.due_by ?? null });
-    }
-    for (const pi of candidates.packIntents.slice(0, DISPUTE_READ_CAP)) {
-      const page = await client.disputes.list({ payment_intent: pi, limit: 10 });
-      for (const d of page.data) seen.set(d.id, { status: d.status, dueBy: d.evidence_details?.due_by ?? null });
     }
     const open = [...seen.values()].filter((d) => NEEDS_RESPONSE.has(d.status));
     const dues = open.map((d) => d.dueBy).filter((n): n is number => n != null).sort((a, b) => a - b);
@@ -226,7 +226,7 @@ async function stageCounts(): Promise<Map<PipelineStage, CountRow>> {
 
 interface ReviewRow { id: number; stagingFactId: number | null; workflowStage: string; createdAt: Date }
 
-async function pendingAt(stages: Array<"reading" | "gags" | "test_renders">): Promise<{ rows: ReviewRow[]; capped: boolean }> {
+async function pendingAt(stages: PipelineStage[]): Promise<{ rows: ReviewRow[]; capped: boolean }> {
   const rows = await db
     .select({ id: pendingReviewsTable.id, stagingFactId: pendingReviewsTable.stagingFactId, workflowStage: pendingReviewsTable.workflowStage, createdAt: pendingReviewsTable.createdAt })
     .from(pendingReviewsTable)
@@ -245,15 +245,15 @@ async function pendingAt(stages: Array<"reading" | "gags" | "test_renders">): Pr
  */
 async function renderRows(): Promise<{ awaiting: CountRow & { capped: boolean }; ready: CountRow & { capped: boolean } }> {
   const { rows, capped } = await pendingAt(["test_renders"]);
-  const states = await reviewRenderStates(rows.map((r) => r.id));
+  const withFact = rows.filter((r): r is ReviewRow & { stagingFactId: number } => r.stagingFactId != null);
+  const [states, gags] = await Promise.all([reviewRenderStates(withFact.map((r) => r.id)), loadGagsForFacts(withFact.map((r) => r.stagingFactId))]);
+  const checks = await Promise.all(withFact.map((r) => checkGoLive(r.stagingFactId, "draft", undefined, gags.get(r.stagingFactId) ?? [])));
   const awaiting: ReviewRow[] = [];
   const ready: ReviewRow[] = [];
-  for (const r of rows) {
-    if (r.stagingFactId == null) continue;
-    const check = await checkGoLive(r.stagingFactId, "draft");
-    if (check.ok) ready.push(r);
+  withFact.forEach((r, i) => {
+    if (checks[i]!.ok) ready.push(r);
     else if (states.get(r.id) === "ready" || states.get(r.id) === "needs_attention") awaiting.push(r);
-  }
+  });
   const asRow = (list: ReviewRow[]) => ({ count: list.length, oldest: list.length ? iso(list[0]!.createdAt) : null, capped });
   return { awaiting: asRow(awaiting), ready: asRow(ready) };
 }
@@ -277,16 +277,14 @@ async function stuckRow(): Promise<CountRow & { capped: boolean }> {
   ]);
   const reading = new Map(readings.map((r) => [r.factId, r]));
   const ideas = new Map(facts.map((f) => [f.id, f.ideas]));
-  const stuck: ReviewRow[] = [];
-  for (const r of rows) {
+  const verdicts = await Promise.all(rows.map(async (r) => {
     const f = r.stagingFactId;
-    if (f == null) continue;
-    if (r.workflowStage === "reading" && reading.get(f)?.status === "failed") { stuck.push(r); continue; }
-    if (r.workflowStage === "gags") {
-      if (ideas.get(f) === "failed") { stuck.push(r); continue; }
-      if ((await fillState(f, r, gagsByFact.get(f) ?? [])) === "failed") stuck.push(r);
-    }
-  }
+    if (f == null) return false;
+    if (r.workflowStage === "reading") return reading.get(f)?.status === "failed";
+    if (r.workflowStage !== "gags") return false;
+    return ideas.get(f) === "failed" || (await fillState(f, r, gagsByFact.get(f) ?? [])) === "failed";
+  }));
+  const stuck = rows.filter((_, i) => verdicts[i]);
   return { count: stuck.length, oldest: stuck.length ? iso(stuck[0]!.createdAt) : null, capped };
 }
 
@@ -295,7 +293,7 @@ async function heldCommentsRow(): Promise<CountRow> {
   return { count: Number(row?.n ?? 0), oldest: iso(row?.oldest) };
 }
 
-async function needsYou(stages: Promise<Map<PipelineStage, CountRow>>): Promise<NeedsYou> {
+async function needsYou(stages: Promise<Map<PipelineStage, CountRow>>, emailsP: Promise<{ count: number; since: string | null }>): Promise<NeedsYou> {
   const rendersP = renderRows();
   const [safety, disputes, triage, rendersAwaiting, readyToPublish, stuck, heldComments, emails] = await Promise.all([
     section("safety", safetyRow),
@@ -305,7 +303,7 @@ async function needsYou(stages: Promise<Map<PipelineStage, CountRow>>): Promise<
     section("readyToPublish", async () => (await rendersP).ready),
     section("stuck", stuckRow),
     section("heldComments", heldCommentsRow),
-    section("failedEmails", failedEmails),
+    section("failedEmails", () => emailsP),
   ]);
   return { safety, disputes, triage, rendersAwaiting, readyToPublish, stuck, heldComments, failedEmails: emails };
 }
@@ -364,11 +362,13 @@ export interface DashboardSummary {
 
 export async function dashboardSummary(now = new Date()): Promise<DashboardSummary> {
   const stages = stageCounts();
-  // A rejected stage read is reported by each section that awaits it.
+  const emails = failedEmails();
+  // A rejected shared read is reported by each section that awaits it.
   stages.catch(() => undefined);
+  emails.catch(() => undefined);
   const [strip, needs, pipe, spend] = await Promise.all([
-    statusStrip(),
-    needsYou(stages),
+    statusStrip(emails),
+    needsYou(stages, emails),
     section("pipeline", () => pipeline(stages, now)),
     section("spending", () => spending(now)),
   ]);
@@ -422,7 +422,8 @@ export interface MoneyWindow {
   testMode: boolean;
 }
 
-function moneyOf(r: CostsReport): MoneyWindow {
+/** The money number's window: revenue and AI spend only, never the report's whole-ledger `netUsd`. */
+export function moneyOf(r: Pick<CostsReport, "revenue" | "unknownDays" | "stripeMode"> & { ai: Pick<CostsReport["ai"], "topLineUsd"> }): MoneyWindow {
   return {
     revenue: r.revenue.map((l) => ({ currency: l.currency, netMinor: l.netMinor })),
     aiUsd: r.ai.topLineUsd,
@@ -448,7 +449,8 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
     section("memesMade", pair((win) => countBetween(memesTable, win))),
     section("shares", pair((win) => countBetween(shareIntentsTable, win))),
     section("linkOpens", async () => {
-      const [current, previous] = await Promise.all([shareOpenDays(w.current, now), shareOpenDays(w.previous, now)]);
+      const first = await firstCountedDay();
+      const [current, previous] = await Promise.all([shareOpenDays(w.current, first), shareOpenDays(w.previous, first)]);
       return { current, previous };
     }),
     section("overhypes", async () => {
@@ -514,7 +516,7 @@ export function menuCountsOf(s: DashboardSummary): MenuCounts {
 const SUMMARY_CACHE_MS = 15_000;
 let summaryCache: { at: number; value: DashboardSummary } | null = null;
 let summaryInFlight: Promise<DashboardSummary> | null = null;
-export function __resetDashboardCacheForTest(): void { summaryCache = null; summaryInFlight = null; __resetDisputeCacheForTest(); }
+export function __resetDashboardCacheForTest(): void { summaryCache = null; summaryInFlight = null; __resetDisputeCacheForTest(); __resetNumbersCacheForTest(); }
 
 export async function dashboardSummaryCached(): Promise<DashboardSummary> {
   if (summaryCache && Date.now() - summaryCache.at < SUMMARY_CACHE_MS) return summaryCache.value;
@@ -526,7 +528,38 @@ export async function dashboardSummaryCached(): Promise<DashboardSummary> {
   return summaryInFlight;
 }
 
-/** The money window from a costs report's fields, for tests (`moneyOf`). */
-export function moneyOfForTest(r: Pick<CostsReport, "revenue" | "unknownDays" | "stripeMode"> & { ai: Pick<CostsReport["ai"], "topLineUsd">; netUsd?: number | null }): MoneyWindow {
-  return moneyOf(r as unknown as CostsReport);
+
+/**
+ * The menu's counts on their own, for every admin page's menu: the same
+ * functions the dashboard's rows read (so the two cannot disagree), without
+ * the rest of the summary's work. A count that could not be read is null.
+ */
+export async function menuCounts(): Promise<MenuCounts> {
+  const value = <T>(p: Promise<T>) => p.then((v) => v, (err: unknown) => { logger.warn({ err }, "[dashboard] a menu count could not be read"); return null; });
+  const [stages, comments, safety, disputes, emails] = await Promise.all([
+    value(stageCounts()), value(heldCommentsRow()), value(safetySummary()), value(disputesRow()), value(failedEmails()),
+  ]);
+  const pending = stages ? PIPELINE_STAGES.reduce((acc, s) => acc + stages.get(s)!.count, 0) : null;
+  return {
+    moderation: pending == null || comments == null ? null : pending + comments.count,
+    safety: safety?.needsFiling ?? null,
+    refundsDisputes: disputes?.count ?? null,
+    emailQueue: emails?.count ?? null,
+  };
+}
+
+/** The numbers, shared for a minute: they are heavy and move slowly. */
+const NUMBERS_CACHE_MS = 60_000;
+let numbersCache: { at: number; value: Numbers } | null = null;
+let numbersInFlight: Promise<Numbers> | null = null;
+export function __resetNumbersCacheForTest(): void { numbersCache = null; numbersInFlight = null; }
+
+export async function dashboardNumbersCached(): Promise<Numbers> {
+  if (numbersCache && Date.now() - numbersCache.at < NUMBERS_CACHE_MS) return numbersCache.value;
+  if (!numbersInFlight) {
+    numbersInFlight = dashboardNumbers()
+      .then((value) => { numbersCache = { at: Date.now(), value }; return value; })
+      .finally(() => { numbersInFlight = null; });
+  }
+  return numbersInFlight;
 }
