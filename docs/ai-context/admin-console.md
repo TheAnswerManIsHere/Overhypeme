@@ -23,7 +23,7 @@ Mounted routes, from `App.tsx` and `AdminLayout.tsx`'s `NAV_GROUPS` (grouped Rev
 
 | Route | File | What it's for |
 | --- | --- | --- |
-| `/admin` | `index.tsx`, `dashboardModel.ts` | Dashboard, the operations home (launch Phase 13, increment 1; plan `PLAN_PHASE13_ADMIN_CONSOLE.md`): the status strip, "Needs you" in David's order, the moderation pipeline by stage (each stage links to the queue narrowed with `?stage=`), the eight weekly numbers in UTC days, and spending today. Served by `GET /admin/dashboard` and `GET /admin/dashboard/numbers` (`routes/adminDashboard.ts`, `lib/adminDashboard.ts`). The Sentry diagnostics moved to Operations. |
+| `/admin` | `index.tsx`, `dashboardModel.ts` | Dashboard, the operations home (launch Phase 13, increment 1; plan `PLAN_PHASE13_ADMIN_CONSOLE.md`): the status strip, "Needs you" in David's order, the moderation pipeline by stage (each stage links to the queue narrowed with `?stage=`), the eight weekly numbers in UTC days, and spending today. Served by `GET /admin/dashboard` and `GET /admin/dashboard/numbers` (`artifacts/api-server/src/routes/adminDashboard.ts`, `artifacts/api-server/src/lib/adminDashboard.ts`). The Sentry diagnostics moved to Operations. |
 | `/admin/facts` | `facts.tsx` | Broad fact browse/search/edit/deactivate, the read-only AI taxonomy with Re-run, and a Utilities tab holding the gag fold — see below. |
 | `/admin/users` | `users.tsx` | User browse/search + everything not already covered in `accounts-and-auth.md` — see below. |
 | `/admin/billing` | `billing.tsx` | Stripe config/plan summary, live-mode toggle, test-event trigger, price-sync status. |
@@ -228,7 +228,7 @@ sources exist. The money number is revenue minus AI spend
 
 **Friend-link opens** are counted per UTC day in `share_link_open_days`
 (migration 0201): every share link carries `?s=1`
-(`lib/shareOpens.ts` server side, `lib/shareMarker.ts` in the app), and a
+(`artifacts/api-server/src/lib/shareOpens.ts` server side, `artifacts/overhype-me/src/lib/shareMarker.ts` in the app), and a
 page loaded with it sends `POST /share/opened` once per browser session and
 removes the marker. It counts opens, not people, and stores nothing about
 the visitor.
