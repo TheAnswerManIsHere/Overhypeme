@@ -2,6 +2,7 @@ import { can, principalFromRequest } from "../lib/featureAccess";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { z } from "zod";
+import { currentPublishRevision, listReadyToPublish, PUBLISH_BATCH_MAX } from "../lib/gags/batchReview";
 import { randomUUID } from "node:crypto";
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
@@ -372,6 +373,15 @@ router.get("/admin/reviews", requireAdmin, async (req: Request, res: Response) =
   res.json({ reviews: enriched, total, page, limit });
 });
 
+// ─── Batch publishing: facts ready to publish (launch Phase 13, increment 2) ──
+//
+// Facts at Test Renders whose every offered gag has its approved male example.
+// Registered before GET /admin/reviews/:id so the word is not read as an id.
+
+router.get("/admin/reviews/ready-to-publish", requireAdmin, async (_req: Request, res: Response) => {
+  res.json(await listReadyToPublish());
+});
+
 // ─── Get single review (admin) ────────────────────────────────────────────────
 
 router.get("/admin/reviews/:id", requireAdmin, async (req: Request, res: Response) => {
@@ -481,8 +491,8 @@ function refuseGoLive(res: Response, check: GoLiveCheck): void {
   res.status(409).json({ error: describeGoLive(check), code: "CONCEPT_MISSING", gaps: check.gaps, gagCount: check.gagCount });
 }
 
-async function approveForProduction(
-  req: AuthenticatedRequest,
+export async function approveForProduction(
+  actor: { adminId: string; body?: unknown },
   res: Response,
   opts: { reviewId: number; adminNote: string | null; hashtags?: string[] },
 ): Promise<void> {
@@ -514,9 +524,9 @@ async function approveForProduction(
   }
 
   // Legacy clients sent an enrichment blob on every approve. It is ignored.
-  if ((req.body as { enrichment?: unknown } | null | undefined)?.enrichment != null) {
+  if ((actor.body as { enrichment?: unknown } | null | undefined)?.enrichment != null) {
     logger.warn(
-      { reviewId, adminUserId: req.user.id, stagingFactId: review.stagingFactId, ignoredLegacyEnrichmentBody: true },
+      { reviewId, adminUserId: actor.adminId, stagingFactId: review.stagingFactId, ignoredLegacyEnrichmentBody: true },
       "[moderation] client sent legacy enrichment body on approval — ignored",
     );
   }
@@ -562,17 +572,17 @@ async function approveForProduction(
       // the lock rule's order) and its gags, re-checks the go-live rule on the
       // draft, and refuses with GoLiveError, changing nothing, if it fails.
       await lockFactRow(tx, stagingFact.id);
-      await publishDraft(tx, stagingFact.id, req.user.id);
+      await publishDraft(tx, stagingFact.id, actor.adminId);
       // Sole activation chokepoint: checks the published set and does the
       // compare-and-set flip. Throws ConceptMissingError /
       // ActivationConflictError — never activates on failure.
       await activateFact(tx, { factId: stagingFact.id, expectedText: validatedText });
-      await recordFirstApproval(tx, stagingFact.id, req.user.id);
+      await recordFirstApproval(tx, stagingFact.id, actor.adminId);
 
       await tx.update(pendingReviewsTable).set({
         status: "approved",
         workflowStage: "approved",
-        reviewedById: req.user.id,
+        reviewedById: actor.adminId,
         approvedFactId: stagingFact.id,
         adminNote,
         reviewedAt: new Date(),
@@ -584,7 +594,7 @@ async function approveForProduction(
 
       // The moderator-curated list resolved + gated (non-empty) above.
       await attachHashtags(tx, stagingFact.id, finalTags);
-      await recordAdminAction({ factId: stagingFact.id, reviewId }, req.user.id, "approve_for_production", { hashtags: finalTags, adminNote }, tx);
+      await recordAdminAction({ factId: stagingFact.id, reviewId }, actor.adminId, "approve_for_production", { hashtags: finalTags, adminNote }, tx);
     });
   } catch (err) {
     if (err instanceof ReviewMovedError) {
@@ -639,7 +649,70 @@ router.post("/admin/reviews/:id/approve-for-production", requireAdmin, async (re
   const bodyParsed = ReviewDecisionBody.safeParse(req.body);
   const adminNote = bodyParsed.success ? (bodyParsed.data.adminNote ?? null) : null;
   const hashtags = bodyParsed.success ? bodyParsed.data.hashtags : undefined;
-  await approveForProduction(req, res, { reviewId: id, adminNote, hashtags });
+  await approveForProduction({ adminId: req.user.id, body: req.body }, res, { reviewId: id, adminNote, hashtags });
+});
+
+// ─── Batch publishing (launch Phase 13, increment 2) ─────────────────────────
+//
+// Runs the production approval above once per fact, server-side, in order.
+// Each selection carries the revision the admin saw; a fact that changed since
+// is refused, not published. Each publication is its own transaction exactly
+// as one click, so a partial batch is a normal outcome and nothing is rolled
+// back across facts. The batch adds no bypass: every check is the single path's.
+
+const PublishBatchBody = z.object({
+  facts: z.array(z.object({
+    reviewId: z.number().int().positive().max(2_147_483_647),
+    revision: z.string().regex(/^[0-9a-f]{64}$/),
+  }).strict()).min(1).max(PUBLISH_BATCH_MAX, `At most ${PUBLISH_BATCH_MAX} facts at once.`),
+}).strict();
+
+/** Collects what the single path would have sent, so the batch reports it per fact. */
+function captureResponse(): { res: Response; result: () => { status: number; body: unknown } } {
+  let status = 200;
+  let body: unknown = null;
+  const res = {
+    status(code: number) { status = code; return this; },
+    json(value: unknown) { body = value; return this; },
+  };
+  return { res: res as unknown as Response, result: () => ({ status, body }) };
+}
+
+router.post("/admin/reviews/publish-batch", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const parsed = PublishBatchBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues.map((i) => `${i.path.join(".") || "(body)"}: ${i.message}`).join("; ") });
+    return;
+  }
+  const results: Array<{ reviewId: number; outcome: "published" | "refused" | "failed"; factId?: number; code?: string; reason?: string }> = [];
+  for (const { reviewId, revision } of parsed.data.facts) {
+    try {
+      const current = await currentPublishRevision(reviewId);
+      if (current == null) {
+        results.push({ reviewId, outcome: "refused", code: "REVIEW_MOVED", reason: "This fact is no longer at Test Renders." });
+        continue;
+      }
+      if (current !== revision) {
+        results.push({ reviewId, outcome: "refused", code: "CHANGED_SINCE_SELECTED", reason: "This fact changed since you selected it. Look at it again, then publish." });
+        continue;
+      }
+      const capture = captureResponse();
+      await approveForProduction({ adminId: req.user.id }, capture.res, { reviewId, adminNote: null });
+      const { status, body } = capture.result();
+      const b = (body ?? {}) as { factId?: number; error?: string; code?: string; alreadyApproved?: boolean };
+      if (status < 300 && b.factId != null) results.push({ reviewId, outcome: "published", factId: b.factId });
+      else results.push({ reviewId, outcome: "refused", code: b.code, reason: b.error ?? "Refused." });
+    } catch (err) {
+      logger.error({ err, reviewId }, "[publish-batch] a publication failed");
+      results.push({ reviewId, outcome: "failed", reason: "Publishing this fact failed; try it again." });
+    }
+  }
+  res.json({
+    results,
+    published: results.filter((r) => r.outcome === "published").length,
+    refused: results.filter((r) => r.outcome === "refused").length,
+    failed: results.filter((r) => r.outcome === "failed").length,
+  });
 });
 
 // Back-compat alias: the legacy "approve" now means "approve for production" and
@@ -651,7 +724,7 @@ router.post("/admin/reviews/:id/approve", requireAdmin, async (req: Authenticate
   const bodyParsed = ReviewDecisionBody.safeParse(req.body);
   const adminNote = bodyParsed.success ? (bodyParsed.data.adminNote ?? null) : null;
   const hashtags = bodyParsed.success ? bodyParsed.data.hashtags : undefined;
-  await approveForProduction(req, res, { reviewId: id, adminNote, hashtags });
+  await approveForProduction({ adminId: req.user.id, body: req.body }, res, { reviewId: id, adminNote, hashtags });
 });
 
 // ─── Provisional approval (admin) — Triage → Reading ──────────────────────────
