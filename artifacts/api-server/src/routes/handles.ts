@@ -4,7 +4,9 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { factsTable } from "@workspace/db/schema";
+import { buildFactSummaries } from "./facts";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { claimHandle, handleAllowance, judgeHandle, reassignHandle, resolveHandle, suggestHandle } from "../lib/handles";
 import { isPageShown, listCreatorItems, loadCreatorHeader, parseCursor, type CreatorListKind } from "../lib/creators";
@@ -126,7 +128,14 @@ router.get("/creators/:handle/:kind", async (req: Request, res: Response) => {
   const userId = await creatorOf(req, res);
   if (!userId) return;
   if (!(await isPageShown(userId))) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(await listCreatorItems(userId, kind, parseCursor(req.query["before"])));
+  const list = await listCreatorItems(userId, kind, parseCursor(req.query["before"]));
+  if (list.kind !== "facts") { res.json(list); return; }
+  // Facts go out as the summaries every fact list sends, so the page draws
+  // them with the same card, reactions and comments as the feed.
+  const rows = list.items.length ? await db.select().from(factsTable).where(inArray(factsTable.id, list.items.map((i) => i.id))) : [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ordered = list.items.map((i) => byId.get(i.id)).filter((r): r is NonNullable<typeof r> => !!r);
+  res.json({ kind: "facts", items: await buildFactSummaries(ordered, req.user?.id), next: list.next });
 });
 
 export default router;

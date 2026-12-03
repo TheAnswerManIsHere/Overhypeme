@@ -27,7 +27,8 @@ import {
 
 const router: IRouter = Router();
 
-async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], userId?: string) {
+/** The fact summaries every fact list sends (FactSummary in the API spec); the creator page's facts list reads it too. */
+export async function buildFactSummaries(facts: (typeof factsTable.$inferSelect)[], userId?: string) {
   if (!facts.length) return [];
   const ids = facts.map((f) => f.id);
 

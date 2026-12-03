@@ -1,0 +1,72 @@
+/**
+ * @purpose The profile page's handle card (launch Phase 6, increment 5): the member's handle, a link to their public page, and the field to change it, with the changes left in the 14-day window and the date the next one frees up; the old handle redirects and is held 30 days.
+ * @subsystem accounts-auth
+ */
+import { useState } from "react";
+import { Link } from "wouter";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AtSign } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { useToast } from "@/hooks/use-toast";
+import { HandleField, useHandleStatus } from "./HandleField";
+import { changeMyHandle, creatorKeys, fetchMyHandle } from "./creatorApi";
+
+function day(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+}
+
+export function HandleCard() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const mine = useQuery({ queryKey: creatorKeys.myHandle, queryFn: fetchMyHandle });
+  const [value, setValue] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const current = mine.data?.handle ?? null;
+  const typed = value ?? current ?? "";
+  const status = useHandleStatus(typed, current, value !== null);
+  if (!mine.data || !current) return null;
+  const { changesLeft, nextChangeAt } = mine.data;
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const next = await changeMyHandle(typed);
+      queryClient.setQueryData(creatorKeys.myHandle, next);
+      setValue(null);
+      toast({ title: `Your handle is now @${next.handle}`, description: `Links to @${current} keep working for 30 days.` });
+    } catch (err) {
+      toast({ title: (err as Error).message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="bg-card border-2 border-border p-6 rounded-sm shadow mb-8" data-testid="profile-handle">
+      <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
+        <AtSign className="w-5 h-5 text-primary" /> Your handle
+      </h2>
+      <p className="text-sm text-muted-foreground mb-3">
+        Your public page is <Link href={`/@${current}`} className="underline text-foreground" data-testid="profile-public-page">overhype.me/@{current}</Link>. It shows what you've made public.
+      </p>
+      {changesLeft > 0 ? (
+        <div className="max-w-md space-y-3">
+          <HandleField id="profile-handle-field" value={typed} onChange={setValue} status={status} />
+          <p className="text-xs text-muted-foreground" data-testid="profile-handle-allowance">
+            You can change it {changesLeft === 1 ? "once more" : "twice"} in any 14 days. Your old handle keeps sending people here for 30 days.
+          </p>
+          <PausedWhenReadOnly>
+            <Button onClick={() => void save()} disabled={saving || status.state !== "available"} data-testid="profile-handle-save">
+              {saving ? "Saving…" : "Change handle"}
+            </Button>
+          </PausedWhenReadOnly>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground" data-testid="profile-handle-allowance">
+          You've changed your handle twice in the last 14 days. You can change it again on {nextChangeAt ? day(nextChangeAt) : "a later day"}.
+        </p>
+      )}
+    </div>
+  );
+}

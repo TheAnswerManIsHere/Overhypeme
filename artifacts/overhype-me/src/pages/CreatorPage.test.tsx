@@ -1,0 +1,98 @@
+/**
+ * A member's creator page, `/@handle` (launch Phase 6, increment 5; plan
+ * docs/plans/PLAN_PHASE6_THE_LOOP.md, Admin/User UX Impact, "Creator page"):
+ * its four states — loading, empty, not found, and "Load more" until the
+ * list is exhausted — plus an old handle moving to the current one, and the
+ * route's pattern matching a handle and nothing else.
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Route, Router, Switch } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
+import CreatorPage from "./CreatorPage";
+import { CreatorName } from "@/components/creators/CreatorName";
+
+vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock("@/components/facts/FactCard", () => ({ FactCard: ({ fact }: { fact: { id: number } }) => <div data-testid="fact-card">{fact.id}</div> }));
+
+const PATTERN = /^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/;
+
+const creator = (over: Record<string, unknown> = {}) => ({
+  handle: "chuck", displayName: "Chuck Norris", avatarUrl: null, pronouns: "he/him", memberSince: "2026-01-15T00:00:00Z",
+  counts: { memes: 2, overhypes: 0, facts: 0 }, reactionsReceived: 7, isYou: false, ...over,
+});
+const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+function renderAt(path: string, reply: (url: string) => Response) {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => reply(url)));
+  const location = memoryLocation({ path, record: true });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <Router hook={location.hook}>
+        <Switch>
+          <Route path={PATTERN} component={CreatorPage} />
+          <Route><div data-testid="other-route" /></Route>
+        </Switch>
+      </Router>
+    </QueryClientProvider>,
+  );
+  return location;
+}
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("the creator page", () => {
+  it("shows the creator, their chosen pronouns and counts, and pages its list with Load more to the end", async () => {
+    const meme = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/memes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
+    renderAt("/@chuck", (url) => {
+      if (url === "/api/creators/chuck") return ok({ creator: creator() });
+      if (url === "/api/creators/chuck/memes") return ok({ kind: "memes", items: [meme(9)], next: "9" });
+      if (url === "/api/creators/chuck/memes?before=9") return ok({ kind: "memes", items: [meme(4)], next: null });
+      return ok({}, 500);
+    });
+    expect((await screen.findByTestId("creator-name")).textContent).toBe("Chuck Norris");
+    expect(screen.getByTestId("creator-handle").textContent).toBe("@chuck");
+    expect(screen.getByTestId("creator-pronouns").textContent).toBe("he/him");
+    expect(screen.getByTestId("creator-counts").textContent).toContain("7");
+    expect(await screen.findAllByTestId("creator-meme")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("creator-load-more"));
+    await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(2));
+    expect(screen.getByTestId("creator-list-end")).toBeTruthy();
+    expect(screen.queryByTestId("creator-load-more")).toBeNull();
+  });
+
+  it("says nothing public yet when there is nothing, and lists nothing", async () => {
+    renderAt("/@chuck", () => ok({ creator: creator({ counts: { memes: 0, overhypes: 0, facts: 0 }, reactionsReceived: 0, pronouns: null }) }));
+    expect((await screen.findByTestId("creator-empty")).textContent).toMatch(/Nothing public yet/);
+    expect(screen.queryByTestId("creator-pronouns")).toBeNull();
+  });
+
+  it("is not found for a handle the server does not show", async () => {
+    renderAt("/@gone", () => ok({ error: "Not found" }, 404));
+    expect((await screen.findByTestId("creator-not-found")).textContent).toContain("@gone");
+  });
+
+  it("moves an old handle to the current one", async () => {
+    const location = renderAt("/@oldname", (url) => (url === "/api/creators/oldname" ? ok({ redirectTo: "chuck" }) : url === "/api/creators/chuck" ? ok({ creator: creator() }) : ok({ kind: "memes", items: [], next: null })));
+    await waitFor(() => expect(location.history.at(-1)).toBe("/@chuck"));
+    expect(await screen.findByTestId("creator-name")).toBeTruthy();
+  });
+
+  it("the route matches a handle, and not a path under it or a non-handle", () => {
+    expect(PATTERN.test("/@chuck")).toBe(true);
+    expect(PATTERN.test("/@chuck.norris_2/")).toBe(true);
+    expect(PATTERN.test("/@chuck/memes")).toBe(false);
+    expect(PATTERN.test("/@")).toBe(false);
+    expect(PATTERN.test("/chuck")).toBe(false);
+  });
+});
+
+describe("a creator's name", () => {
+  it("links to the page when there is a handle, and is plain text when there is none", () => {
+    render(<Router><CreatorName name="Chuck" handle="chuck" testId="a" /><CreatorName name="Ghost" handle={null} testId="b" /></Router>);
+    expect(screen.getByTestId("a").getAttribute("href")).toBe("/@chuck");
+    expect(screen.getByTestId("b").tagName).toBe("SPAN");
+  });
+});

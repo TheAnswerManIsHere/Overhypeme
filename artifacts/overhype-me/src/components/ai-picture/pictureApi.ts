@@ -203,6 +203,8 @@ export interface OverhypeView {
   aspectRatio: AspectRatio;
   isPublic: boolean;
   ownerName: string | null;
+  /** The creator page the owner's name links to (launch Phase 6, increment 5). */
+  ownerHandle?: string | null;
   createdAt: string;
   reactionCounts: ReactionCounts;
   reactionTotal: number;

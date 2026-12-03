@@ -81,6 +81,7 @@ const DYNAMIC_ROUTES: Array<[RegExp, string]> = [
   [/^\/facts\/[^/]+$/, "/facts/:id"],
   [/^\/m\/[^/]+$/, "/m/:slug"],
   [/^\/o\/[^/]+$/, "/o/:slug"],
+  [/^\/@[^/]+$/, "/@:handle"],
   [/^\/admin\/eval\/judge\/[^/]+$/, "/admin/eval/judge/:setId"],
   [/^\/admin\/help\/[^/]+$/, "/admin/help/:chapter"],
   [/^\/admin\/[a-z-]+(\/[a-z-]+)?$/, ""], // admin pages are fixed words: kept as they are
