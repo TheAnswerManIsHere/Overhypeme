@@ -57,7 +57,9 @@ import { __endCachedSyncForTests } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setOperationalHealthDepsForTest, evaluateOperationalHealth } from "../lib/operationalHealth.js";
-import { runStripeCheck, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
+import { __setStripeCheckDepsForTest, runStripeCheck, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
+import { JobInvocation, JobOwnershipLostError, runAsInvocation } from "../lib/jobFence.js";
+import { getVerifiedStripeClient } from "../lib/stripeClient.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -154,8 +156,8 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
   }
 
   /** A fake account whose objects were made two days ago: no change is still being delivered. */
-  function useAccount(): FakeStripeAccount {
-    account = new FakeStripeAccount({ run: RUN + String(accounts.length), now: Math.floor(Date.now() / 1000) - 2 * DAY });
+  function useAccount(daysAgo = 2): FakeStripeAccount {
+    account = new FakeStripeAccount({ run: RUN + String(accounts.length), now: Math.floor(Date.now() / 1000) - daysAgo * DAY });
     accounts.push(account);
     __setFakeStripeAccountForTests(account);
     return account;
@@ -282,6 +284,100 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     const items = await openItems();
     const disputes = items.filter((i) => i.kind === "dispute_unrecorded").map((i) => i.objectId).sort();
     assert.deepEqual(disputes, [onLifetime.dispute.id, onInvoice.dispute.id].sort(), JSON.stringify(items));
+  });
+
+  it("a stale grace episode a refresh would replace is found as access missing, judged by the membership policy itself", async () => {
+    useAccount(40);
+    const m = await member();
+    const bought = account.subscribe(m.customer, m.userId);
+    await deliver(...bought.events);
+    const failed = account.renew(bought.subscription.id, { paid: false }); // ten days ago
+    await deliver(...failed.events);
+    assert.deepEqual(await openItems(), [], "a past-due member inside the grace window that Stripe agrees with is not a finding");
+    await check();
+    assert.deepEqual(await openItems(), []);
+    // A missed recovery and a new delinquency leave an older, expired episode stored: no access here.
+    const longAgo = new Date(Date.now() - 30 * DAY * 1000);
+    await db.update(membershipEntitlementsTable)
+      .set({ graceStartedAt: longAgo, graceExpiresAt: new Date(longAgo.getTime() + 14 * DAY * 1000) })
+      .where(eq(membershipEntitlementsTable.providerRef, bought.subscription.id));
+    await check();
+    const items = await openItems();
+    assert.equal(items.length, 1, JSON.stringify(items));
+    assert.equal(items[0]!.kind, "access_missing", "a refresh would start the newer episode's own fourteen days");
+    assert.match(items[0]!.sentence, /grace period ends .* here, and a refresh from Stripe would end it/);
+  });
+
+  it("a pack dispute closed in Stripe with the event missed is found apart from the credits, which are right", async () => {
+    useAccount();
+    const m = await member();
+    const p = account.buyOnce(m.customer, m.userId, "pack");
+    await deliver(...p.events);
+    const opened = account.openDispute(p.paymentIntent.id);
+    await deliver(...opened.events);
+    account.closeDispute(opened.dispute.id, "lost"); // withheld: the same credits stay taken back
+    await check();
+    const items = await openItems();
+    assert.deepEqual(items.map((i) => `${i.kind}:${i.objectId}`), [`dispute_differs:${p.paymentIntent.id}`], JSON.stringify(items));
+    assert.match(items[0]!.sentence, /holds the account's deletion/);
+  });
+
+  it("a purchase's stored refund amount out of date is found even when its credits are right", async () => {
+    useAccount();
+    const m = await member();
+    const p = account.buyOnce(m.customer, m.userId, "pack");
+    await deliver(...p.events);
+    const half = account.refund(p.paymentIntent.id, 200);
+    await deliver(...half.events);
+    await check();
+    assert.deepEqual(await openItems(), [], "matching amounts are not a finding");
+    await db.update(creditPurchasesTable).set({ refundedCents: 0 }).where(eq(creditPurchasesTable.providerRef, p.paymentIntent.id));
+    await check();
+    const items = await openItems();
+    assert.deepEqual(items.map((i) => `${i.kind}:${i.objectId}`), [`record_differs:${p.paymentIntent.id}`], JSON.stringify(items));
+  });
+
+  it("a finding withheld because a related change is still being delivered keeps its item open", async () => {
+    useAccount();
+    const m = await member();
+    const bought = account.subscribe(m.customer, m.userId); // withheld: the subscription and its invoice's credits
+    await check();
+    assert.equal((await openItems()).length, 2);
+    // A minute ago, a change to the subscription that is still on its way.
+    account.advance(Math.floor(Date.now() / 1000) - 60 - account.now);
+    account.cancel(bought.subscription.id, { atPeriodEnd: true });
+    alerts = [];
+    const summary = await check();
+    assert.equal(summary.resolved, 0, "nothing withheld this run is resolved by it");
+    const open = (await openItems()).map((i) => `${i.kind}:${i.objectId}`).sort();
+    assert.deepEqual(open, [`credits_missing:${bought.invoice.id}`, `payment_unrecorded:${bought.subscription.id}`].sort());
+    assert.equal(checkAlerts().length, 0, "and nothing is announced again");
+  });
+
+  it("a run that loses its job writes nothing more: no item, no coverage, no History", async () => {
+    useAccount();
+    const m = await member();
+    account.subscribe(m.customer, m.userId); // withheld: would be two findings
+    const token = randomUUID();
+    const [job] = await db.insert(asyncJobsTable).values({
+      queue: STRIPE_CHECK_QUEUE, payload: { actor: "schedule" }, status: "processing", maxAttempts: 1,
+      leaseToken: token, leaseExpiresAt: new Date(Date.now() + 5 * 60_000),
+    }).returning({ id: asyncJobsTable.id });
+    const invocation = new JobInvocation(job!.id, STRIPE_CHECK_QUEUE, token);
+    // Stripe answers; then the job is lost (its time limit passed) before the run records anything.
+    __setStripeCheckDepsForTest({ client: async () => { const c = await getVerifiedStripeClient(); invocation.stop("time limit"); return c; } });
+    try {
+      await assert.rejects(runAsInvocation(invocation, () => runStripeCheck({ kind: "schedule" }, job!.id)), JobOwnershipLostError);
+    } finally {
+      __setStripeCheckDepsForTest(null);
+      await db.delete(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
+    }
+    assert.deepEqual(await openItems(), [], "no finding recorded");
+    const [cov] = await db.select().from(stripeCheckCoverageTable).where(eq(stripeCheckCoverageTable.accountId, accountIds.at(-1)!));
+    assert.equal(cov?.lastRunAt ?? null, null, "no run recorded on the coverage row");
+    const history = await db.select().from(adminActionsTable)
+      .where(and(eq(adminActionsTable.action, "stripe_check_run"), sql`${adminActionsTable.detail}->>'jobId' = ${String(job!.id)}`));
+    assert.equal(history.length, 0, "no History row");
   });
 
   it("two billable subscriptions are reported, and a subscriber of a deleted account is passed over", async () => {

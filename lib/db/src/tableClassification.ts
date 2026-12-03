@@ -152,6 +152,9 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   stripe_checkout_request_ledger: { class: "excluded", excluded: "payments" },
   stripe_processed_events: { class: "excluded", excluded: "payments" },
   stripe_webhook_audit: { class: "excluded", excluded: "payments" },
+  // The check against Stripe's worklist and coverage (launch Phase 10, increment 4).
+  stripe_check_items: { class: "excluded", excluded: "payments" },
+  stripe_check_coverage: { class: "excluded", excluded: "payments" },
 
   // ── Product data ──────────────────────────────────────────────────────────
   activity_feed: { class: "product" },

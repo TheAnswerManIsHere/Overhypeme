@@ -55,7 +55,8 @@ import {
   subscriptionIdForInvoice,
   type Prepared,
 } from "../membershipRefresh";
-import { QUALIFIABLE_SUBSCRIPTION_STATUSES } from "../membershipState";
+import { qualifySource } from "../membershipState";
+import { nextGraceEpisode } from "../membershipSources";
 import { isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "../credits/pack";
 import { isAppSubscription, paymentIntentForInvoice, prepareMembershipGrant } from "../credits/membership";
 import { takebackFor, takenBack } from "../credits/reversals";
@@ -111,6 +112,8 @@ export interface CheckInput {
   windowTo: Date;
   /** Told the count of objects read so far, every so often, for the panel's progress. */
   progress?: (examined: number) => void;
+  /** The job's stop signal: the comparison stops between objects once it fires. */
+  signal?: AbortSignal;
 }
 
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
@@ -159,6 +162,11 @@ class Run {
   incomplete: string[] = [];
   examined = new ProgressSet();
   passedOverDeleted = 0;
+  signal: AbortSignal | undefined;
+  /** Throws once the run has been stopped (its job lost): checked between objects. */
+  checkStop(): void {
+    this.signal?.throwIfAborted();
+  }
   private userExists = new Map<string, boolean>();
   private userOfCustomer = new Map<string, string | null>();
 
@@ -201,19 +209,31 @@ type SourceRow = {
   providerRef: string | null;
   isMembershipProduct: boolean | null;
   lifecycleStatus: string;
+  plan: string | null;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean | null;
+  id: number;
   disputeLossRevokedAt: Date | null;
-  revokedAt: Date | null;
+  graceStartedAt: Date | null;
+  graceExpiresAt: Date | null;
 };
 
-function qualifiesBy(status: string, isMembershipProduct: boolean | null, row: SourceRow): boolean {
-  return !row.revokedAt && !row.disputeLossRevokedAt && isMembershipProduct === true && QUALIFIABLE_SUBSCRIPTION_STATUSES.has(status);
+/**
+ * Whether a subscription source gives access at `asOf`, under the membership
+ * policy itself (`qualifySource`: the allowlist, an open dispute's hold, a lost
+ * chargeback, the lifecycle and its grace deadline) — never a second copy of it.
+ */
+function qualifies(row: SourceRow, state: { lifecycleStatus: string; isMembershipProduct: boolean | null; graceExpiresAt: Date | null }, held: boolean, asOf: Date): boolean {
+  return qualifySource({
+    id: row.id, sourceType: "stripe_subscription", providerRef: row.providerRef,
+    isMembershipProduct: state.isMembershipProduct, lifecycleStatus: state.lifecycleStatus,
+    graceExpiresAt: state.graceExpiresAt, disputeLossRevokedAt: row.disputeLossRevokedAt, hasOpenDispute: held,
+  }, asOf).qualifies;
 }
 
 // ─── Direction 1: ours → Stripe ─────────────────────────────────────────────
 
-async function checkSubscriptionSource(run: Run, stripe: StripeApi, row: SourceRow): Promise<void> {
+async function checkSubscriptionSource(run: Run, stripe: StripeApi, row: SourceRow, held: boolean): Promise<void> {
   const id = row.providerRef!;
   let prepared: Prepared;
   try {
@@ -235,22 +255,31 @@ async function checkSubscriptionSource(run: Run, stripe: StripeApi, row: SourceR
     }
     run.examined.add(id);
     const v = prepared.verified;
-    const ours = qualifiesBy(row.lifecycleStatus, row.isMembershipProduct, row);
-    const theirs = qualifiesBy(v.lifecycleStatus, v.isMembershipProduct, row);
+    // What a refresh would write, the grace episode included (the writer's own rule), judged at one instant.
+    const grace = nextGraceEpisode(v.lifecycleStatus, row.graceStartedAt, prepared.graceStartedAt);
+    const now = new Date();
+    const ours = qualifies(row, row, held, now);
+    const theirs = qualifies(row, { lifecycleStatus: v.lifecycleStatus, isMembershipProduct: v.isMembershipProduct, graceExpiresAt: grace.graceExpiresAt }, held, now);
+    const graceDiffers = (grace.graceStartedAt?.getTime() ?? null) !== (row.graceStartedAt?.getTime() ?? null);
+    const graceWords = graceDiffers
+      ? `; its grace period ${row.graceExpiresAt ? `ends ${day(row.graceExpiresAt)}` : "is not running"} here, and a refresh from Stripe ${grace.graceExpiresAt ? `would end it ${day(grace.graceExpiresAt)}` : "would clear it"}`
+      : "";
     if (ours && !theirs) {
       run.add("access_kept", id, row.userId,
-        `Stripe says this membership no longer gives access (status ${v.lifecycleStatus}${v.isMembershipProduct ? "" : ", not a membership product"}), but our record still does (status ${row.lifecycleStatus}).`);
+        `Stripe says this membership no longer gives access (status ${v.lifecycleStatus}${v.isMembershipProduct ? "" : ", not a membership product"}${graceWords}), but our record still does (status ${row.lifecycleStatus}).`);
     } else if (!ours && theirs) {
       run.add("access_missing", id, row.userId,
-        `Stripe says this membership gives access (status ${v.lifecycleStatus}), but our record does not (status ${row.lifecycleStatus}).`);
+        `Stripe says this membership gives access (status ${v.lifecycleStatus}${graceWords}), but our record does not (status ${row.lifecycleStatus}).`);
     } else if (
       v.lifecycleStatus !== row.lifecycleStatus
       || (v.currentPeriodEnd?.getTime() ?? null) !== (row.currentPeriodEnd?.getTime() ?? null)
       || v.cancelAtPeriodEnd !== (row.cancelAtPeriodEnd ?? false)
       || v.isMembershipProduct !== row.isMembershipProduct
+      || v.plan !== row.plan
+      || graceDiffers
     ) {
       run.add("record_differs", id, row.userId,
-        `Our record of this membership differs from Stripe's (status ${row.lifecycleStatus} here, ${v.lifecycleStatus} in Stripe; renews ${row.currentPeriodEnd ? day(row.currentPeriodEnd) : "never"} here, ${v.currentPeriodEnd ? day(v.currentPeriodEnd) : "never"} in Stripe); access is the same either way.`);
+        `Our record of this membership differs from Stripe's (status ${row.lifecycleStatus} here, ${v.lifecycleStatus} in Stripe; renews ${row.currentPeriodEnd ? day(row.currentPeriodEnd) : "never"} here, ${v.currentPeriodEnd ? day(v.currentPeriodEnd) : "never"} in Stripe${graceWords}); access today is the same either way.`);
     }
   } finally {
     await releasePrepared(prepared);
@@ -278,7 +307,7 @@ async function checkLifetimeSource(run: Run, stripe: StripeApi, row: SourceRow):
 async function checkCreditPurchase(
   run: Run,
   stripe: StripeApi,
-  p: { userId: string; kind: string; providerRef: string; lotId: number; credits: number; amountCents: number; invoiceId: string | null; checkoutSessionId: string | null },
+  p: { userId: string; kind: string; providerRef: string; lotId: number; credits: number; amountCents: number; invoiceId: string | null; checkoutSessionId: string | null; disputeOpen: boolean; refundedCents: number; disputedCents: number },
 ): Promise<void> {
   const what = p.kind === "pack" ? "credit pack payment" : "membership invoice payment";
   let prepared: PackPrepared | { kind: "not_pack" };
@@ -304,6 +333,21 @@ async function checkCreditPurchase(
     } else if (target < taken) {
       run.add("credits_owed_back", p.providerRef, p.userId,
         `${taken - target} credits taken back from this ${p.kind === "pack" ? "credit pack" : "membership payment"} are owed back: Stripe no longer counts a refund or dispute against it.`, related);
+    }
+    // The refunded and disputed amounts the purchase stores (what admin
+    // Credits suggests for a refund) — compared only when the credits agree,
+    // so one mismatch is one finding.
+    else if (prepared.money.refundedCents !== p.refundedCents || prepared.money.disputedCents !== p.disputedCents) {
+      run.add("record_differs", p.providerRef, p.userId,
+        `Our record of this ${p.kind === "pack" ? "credit pack" : "membership payment"}'s refunds and disputes is out of date (${p.refundedCents + p.disputedCents} cents returned here, ${prepared.money.refundedCents + prepared.money.disputedCents} in Stripe); its credits are right.`, related);
+    }
+    // Whether a dispute is open is its own fact, apart from the credits: an
+    // open dispute holds the account's deletion, and a lost one moves the same
+    // credits as an open one, so the takeback above cannot see it change.
+    if (prepared.money.disputeOpen !== p.disputeOpen) {
+      run.add("dispute_differs", p.providerRef, p.userId, prepared.money.disputeOpen
+        ? `Stripe has an open dispute on this ${p.kind === "pack" ? "credit pack" : "membership payment"}, but our record has none, so it is not holding the account's deletion.`
+        : `Our record says a dispute on this ${p.kind === "pack" ? "credit pack" : "membership payment"} is still open, but Stripe has closed it; until this is put right it holds the account's deletion.`, related);
     }
   } finally {
     await releasePackPrepared(prepared);
@@ -454,6 +498,7 @@ async function checkSubscriptionsAndInvoices(
   }
 
   for (const { sub, userId } of ours.values()) {
+    run.checkStop();
     const invoices = await listAllPages<Stripe.Invoice>((p) => stripe.invoices.list({ subscription: sub.id, status: "paid", ...p }));
     if (!invoices.complete) { run.unreadable(sub.id, userId, "subscription's invoices", "Stripe's list could not be read to the end"); continue; }
     for (const invoice of invoices.items) {
@@ -490,10 +535,13 @@ async function readLocal(live: boolean) {
     providerRef: membershipEntitlementsTable.providerRef,
     isMembershipProduct: membershipEntitlementsTable.isMembershipProduct,
     lifecycleStatus: membershipEntitlementsTable.lifecycleStatus,
+    plan: membershipEntitlementsTable.plan,
     currentPeriodEnd: membershipEntitlementsTable.currentPeriodEnd,
     cancelAtPeriodEnd: membershipEntitlementsTable.cancelAtPeriodEnd,
+    id: membershipEntitlementsTable.id,
     disputeLossRevokedAt: membershipEntitlementsTable.disputeLossRevokedAt,
-    revokedAt: membershipEntitlementsTable.revokedAt,
+    graceStartedAt: membershipEntitlementsTable.graceStartedAt,
+    graceExpiresAt: membershipEntitlementsTable.graceExpiresAt,
   }).from(membershipEntitlementsTable).where(and(
     inArray(membershipEntitlementsTable.sourceType, ["stripe_subscription", "stripe_lifetime_payment"]),
     isNotNull(membershipEntitlementsTable.providerRef),
@@ -508,12 +556,21 @@ async function readLocal(live: boolean) {
     amountCents: creditPurchasesTable.amountCents,
     invoiceId: creditPurchasesTable.invoiceId,
     checkoutSessionId: creditPurchasesTable.checkoutSessionId,
+    disputeOpen: creditPurchasesTable.disputeOpen,
+    refundedCents: creditPurchasesTable.refundedCents,
+    disputedCents: creditPurchasesTable.disputedCents,
   }).from(creditPurchasesTable).where(eq(creditPurchasesTable.livemode, live));
-  const disputes = await db.select({ id: entitlementSourceDisputesTable.stripeDisputeId, status: entitlementSourceDisputesTable.status })
+  const disputes = await db.select({ id: entitlementSourceDisputesTable.stripeDisputeId, status: entitlementSourceDisputesTable.status, sourceId: entitlementSourceDisputesTable.sourceId, isTerminal: entitlementSourceDisputesTable.isTerminal })
     .from(entitlementSourceDisputesTable)
     .innerJoin(membershipEntitlementsTable, eq(membershipEntitlementsTable.id, entitlementSourceDisputesTable.sourceId))
     .where(modeFilter(live));
-  return { sources: sources as SourceRow[], purchases, disputes: new Map(disputes.map((d) => [d.id, d.status as string])) };
+  return {
+    sources: sources as SourceRow[],
+    purchases,
+    disputes: new Map(disputes.map((d) => [d.id, d.status as string])),
+    /** Sources an open dispute holds (the policy's access hold). */
+    held: new Set(disputes.filter((d) => !d.isTerminal).map((d) => d.sourceId)),
+  };
 }
 
 /** Completed checkouts created inside the window; incomplete when the list is. */
@@ -542,19 +599,21 @@ function recordedPaymentsOf(local: Awaited<ReturnType<typeof readLocal>>): Recor
 export async function checkAgainstStripe(input: CheckInput, recheck: string[] = []): Promise<CheckOutcome> {
   const run = new Run();
   run.examined.onGrow = input.progress ?? null;
+  run.signal = input.signal;
   const { stripe, live } = input;
   const local = await readLocal(live);
   const recorded = recordedPaymentsOf(local);
 
   // Direction 1: ours → Stripe.
   for (const row of local.sources) {
-    if (row.sourceType === "stripe_subscription") await checkSubscriptionSource(run, stripe, row);
+    run.checkStop();
+    if (row.sourceType === "stripe_subscription") await checkSubscriptionSource(run, stripe, row, local.held.has(row.id));
     else {
       await checkLifetimeSource(run, stripe, row);
       await checkDisputesOn(run, stripe, row.providerRef!, row.userId, local.disputes);
     }
   }
-  for (const p of local.purchases) await checkCreditPurchase(run, stripe, p);
+  for (const p of local.purchases) { run.checkStop(); await checkCreditPurchase(run, stripe, p); }
 
   // Direction 2: Stripe → ours.
   await checkSubscriptionsAndInvoices(run, stripe, {
@@ -564,10 +623,11 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
   });
   const sessions = await listWindowSessions(stripe, input.windowFrom, input.windowTo);
   if (!sessions.complete) run.incomplete.push(`the list of completed checkouts could not be read to the end (${sessions.reason})`);
-  else for (const s of sessions.items) await checkCheckoutSession(run, stripe, s, recorded);
+  else for (const s of sessions.items) { run.checkStop(); await checkCheckoutSession(run, stripe, s, recorded); }
 
   // Open items that left every list: read again by their id.
   for (const sid of recheck) {
+    run.checkStop();
     if (run.examined.has(sid) || !sid.startsWith("cs_")) continue;
     let session: Stripe.Checkout.Session;
     try { session = await stripe.checkout.sessions.retrieve(sid); } catch { run.unreadable(sid, null, "checkout", "Stripe did not answer"); continue; }
