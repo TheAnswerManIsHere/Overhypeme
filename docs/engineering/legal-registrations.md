@@ -9,6 +9,13 @@ intent 11). This is a walk-through, not a legal page. It lives outside
 The sources were read on 2026-11-21. The quotations below are from those
 pages. Re-read them if a step no longer matches what you see.
 
+**Status (2026-12-03):** NCMEC approved the registration on 2026-12-02, and
+reports are filed automatically through its reporting service since David
+switched real filing on, 2026-12-03 01:04 UTC (Issue #1030). The copyright
+agent (part 1) is not yet filed. Both are statutory and unchanged by
+2026-12-03's decision that no law firm reviews anything before launch
+([`decisions.md`](../ai-context/decisions.md#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)).
+
 ## 1. The copyright agent (US Copyright Office) — $6
 
 **Why:** the DMCA safe harbour covers a site only once it has a designated
@@ -104,13 +111,16 @@ first email settles it.`
 username and password must be requested from and supplied by NCMEC". Providers
 "can submit a report using a web form or using this web service API" (the
 form is <https://report.cybertip.org/cybertip/>), and "For testing, NCMEC provides a testing
-environment with base URI https://exttest.cybertip.org/ispws." We report by
-hand (Q2). More than five distinct cases in any 90 days starts the build of
-automated filing, and manual reporting continues meanwhile.
+environment with base URI https://exttest.cybertip.org/ispws." ~~We report by
+hand (Q2).~~ Since 2026-12-03 reports go through the web service
+automatically (David overrode Q2 on 2026-12-02), with the web form as the
+fallback for a case taken into manual handling.
 
 **When NCMEC replies, tell Claude two things: that registration is done, and
 NCMEC's answers to the two questions.** Those answers are a completion gate
 for increment 7 (plan, settled decision S-f): if NCMEC needs the file inside
-the report, the plan is amended before Seed. Registration alone does not
+the report, the plan is amended before Seed. Since 2026-12-03 an automated
+filing uploads the file through the reporting service, so the answers now
+bear only on a case filed by hand on the web form. Registration alone does not
 settle them. Keep the credentials out of chat and out of this repository. If
 the app ever needs them, they go into Replit's Secrets pane.
