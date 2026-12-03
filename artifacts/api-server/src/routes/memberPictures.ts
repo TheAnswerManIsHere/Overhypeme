@@ -20,7 +20,7 @@ import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { creditLedgerTable, db, imagePromptAttemptsTable, imageGenerationRequestsTable, userAiImagesTable } from "@workspace/db";
 import { availableGags, exampleImagePath } from "../lib/gags/resolver";
-import { creditBalance, openLots } from "../lib/credits/ledger";
+import { creditBalance, nextPictureIsFree } from "../lib/credits/ledger";
 import { returnedPictures } from "../lib/credits/pictures";
 import { MEMBER_PICTURE_IN_PROGRESS } from "../lib/imagePromptAttempts";
 import { checkMemberPhoto, MemberPictureError, requestMemberPicture, type MemberPictureShape } from "../lib/memberPictures/command";
@@ -206,13 +206,6 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
     }
   }
   return out;
-}
-
-async function nextPictureIsFree(userId: string): Promise<boolean> {
-  const [oldest] = await openLots(userId, db);
-  if (!oldest) return false;
-  const [lot] = await db.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, oldest.lotId)).limit(1);
-  return lot?.kind === "free_grant";
 }
 
 router.get("/facts/:factId/picture-options", async (req: Request, res: Response) => {

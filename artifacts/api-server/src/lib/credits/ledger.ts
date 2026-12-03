@@ -66,6 +66,18 @@ export async function openLots(userId: string, executor: Executor): Promise<Arra
   return (await lotsWithRemaining(userId, executor)).filter((r) => r.remaining > 0);
 }
 
+/**
+ * Whether the member's next picture is free: the oldest lot they hold open is
+ * the free credit (granted by trigger when the account is first verified,
+ * migration 0173). The picture flow and the welcome email ask the same question.
+ */
+export async function nextPictureIsFree(userId: string, executor: Executor = db): Promise<boolean> {
+  const [oldest] = await openLots(userId, executor);
+  if (!oldest) return false;
+  const [lot] = await executor.select({ kind: creditLedgerTable.kind }).from(creditLedgerTable).where(eq(creditLedgerTable.id, oldest.lotId)).limit(1);
+  return lot?.kind === "free_grant";
+}
+
 export class CreditAdjustmentError extends Error {
   constructor(public readonly code: "user_not_found" | "insufficient_balance" | "request_reused", message: string) {
     super(message);

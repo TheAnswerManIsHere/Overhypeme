@@ -11,6 +11,7 @@ import {
 } from "../src/lib/email";
 import { buildFactOfTheDayEmail } from "../src/jobs/factOfTheDay";
 import { buildAccessRevokedEmail } from "../src/lib/userNotify";
+import { buildWelcomeEmail } from "../src/lib/welcomeEmail";
 
 type Section = {
   num: string;
@@ -95,6 +96,12 @@ const sections: Section[] = [
     "Your Overhype.me membership has been paused",
     "noreply@overhype.me → former legendary member",
     buildAccessRevokedEmail("refund"),
+  ),
+  section(
+    "09",
+    "You're in, Raena. Here's what you can do.",
+    "noreply@overhype.me → new member",
+    buildWelcomeEmail("Raena", { freePicture: true, siteBaseUrl: "https://overhype.me" }),
   ),
 ];
 
