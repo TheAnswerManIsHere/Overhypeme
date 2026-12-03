@@ -8,6 +8,7 @@ Workstream: #1030 (parent #628). Tier: sensitive (legal-safety). v4, 2026-11-17,
 > - **"Counsel's sign-off (Full US)" leaves Now/next/never**, and readiness row 7's Full (US) column no longer asks for it (`launch-definition.md`).
 > - **"Confirmed with counsel later"** (S9's OFAC list) and every "the residue goes to counsel" become "deferred to counsel after revenue"; for launch, sanctions compliance is the geography block only.
 > - **A friend's photo is on at launch**, US only, on David's judgement with every protection that can reasonably be built (his Q5: 2 of 2026-12-03). The Must-not-change line "A friend's photo stays switched off until counsel answers" and Never's "switching the friend's photo on" are superseded; this phase does not switch it on, which is its own workstream.
+> - **Every other counsel line below** — the Direction's "a law firm reviews a complete package", the research as "leads for counsel", Q10's "until counsel advises", Q11's "it goes on counsel's list", and the Risks' "marked as awaiting counsel" — now reads "deferred to counsel after revenue"; nothing in this phase waits on a firm.
 > - **Unchanged:** the statutory duties (NCMEC registration and reporting, the DMCA agent registration David files, evidence retention) and the geography. The evidence transfer under legal process (S-f, increment 7) is still run with counsel, because a legal demand is outside this decision.
 
 ```plan-oracle

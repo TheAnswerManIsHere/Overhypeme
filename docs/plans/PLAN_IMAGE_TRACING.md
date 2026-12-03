@@ -38,7 +38,8 @@ which release and meme-generator version — and which lookup matched.
   Kept indefinitely (David, 2026-11-10), built as one retention setting that
   defaults to "never expire", so Phase 14's legal read can change it.
   *(2026-12-03: no law firm reads it before launch; the question is on the
-  list deferred to counsel after revenue, `launch-definition.md`.)*
+  list deferred to counsel after revenue, `launch-definition.md`;
+  `decisions.md`, 2026-12-03.)*
 - Every image leaving the system is in scope, memes built on a member's own
   photo included.
 - No visual-fingerprint fallback and no backfill of existing memes or images
@@ -454,7 +455,7 @@ Two increments, each with a screen David can use. They start now
   whose bars cannot be trimmed cleanly. Accepted (oracle, Never).
 - **Retaining identity after deletion** is a privacy exposure in some
   jurisdictions. Built as one setting; Phase 14's legal read revisits it
-  (David, 2026-11-10).
+  (David, 2026-11-10). *(2026-12-03: no law firm reads it before launch; it is on the list deferred to counsel after revenue — `decisions.md`, 2026-12-03, *No law firm before launch*.)*
 
 ## Questions for David
 
@@ -463,7 +464,7 @@ Two increments, each with a screen David can use. They start now
    address the account had when the picture was made. Claude and Astra both
    recommended it. The trace screen words it as the account's contact address
    at the time, not proof of a person's identity or authorship. It sits under
-   the retention setting and Phase 14's legal read. The options not taken:
+   the retention setting and Phase 14's legal read *(2026-12-03: no law firm reads it before launch; it is on the list deferred to counsel after revenue — `decisions.md`, 2026-12-03, *No law firm before launch*.)* The options not taken:
    (b) the account id and a one-way fingerprint of the email; (c) the account
    id only.
 2. **A readable version on the trace screen.** **Approved by David,
