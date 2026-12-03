@@ -127,6 +127,10 @@ CREATE TABLE IF NOT EXISTS "preservation_claims" (
   "target_key" text NOT NULL,
   "report_id" bigint REFERENCES "content_reports"("id") ON DELETE SET NULL,
   "kind" varchar(10) NOT NULL,
+  -- Where the claimed material lives, recorded at intake so the claim still
+  -- names it after the content row is gone (an account cascade, a purge):
+  -- {"objectPaths": [...], "text": "...", "ownerId": "..."}.
+  "material" jsonb NOT NULL DEFAULT '{}'::jsonb,
   "created_at" timestamp with time zone NOT NULL DEFAULT now(),
   "satisfied_at" timestamp with time zone,
   -- The material was verifiably gone when the claim was placed.

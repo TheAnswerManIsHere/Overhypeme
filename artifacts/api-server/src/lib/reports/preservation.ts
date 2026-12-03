@@ -1,0 +1,128 @@
+/**
+ * @purpose The one boundary every content-destroying path checks (launch Phase 9, increment 2): a preservation claim placed at intake keeps the claimed material's stored files from being destroyed while the claim is unsatisfied — a copy claim until its handling copy exists, a hold (involves a minor) until David decides.
+ * @subsystem community
+ *
+ * Plan docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md, *Preservation starts at
+ * intake, by a claim, and ends in a handling copy*. The destroying paths keep
+ * their public outcomes (the item leaves the site, the account is deleted);
+ * only the destruction of claimed material waits.
+ *
+ * Serialisation: one advisory lock, the boundary lock. Every destroying
+ * path holds it shared while it checks claims and deletes (destroyers never
+ * wait on each other); placing a claim holds it exclusive. So a claim placed
+ * while a purge runs either lands first (and the purge keeps the material)
+ * or after (and intake finds the file already gone, recorded as
+ * unavailable). A purge run's selection is never destruction: it rechecks
+ * under the lock.
+ *
+ * The claim records where the material lives (`material.objectPaths`), so it
+ * still protects the files after the content row is gone — the account
+ * cascade deletes an Overhype's row, never its claimed files.
+ */
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { preservationClaimsTable, type ClaimMaterial, type ReportTargetKind } from "@workspace/db/schema";
+import type { ObjectStorageService } from "../objectStorage";
+import type { Executor } from "./restrictions";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** The SQL condition for a claim that still blocks destruction. */
+const BLOCKING = sql`released_at IS NULL AND satisfied_at IS NULL AND unavailable_at IS NULL`;
+
+/**
+ * A row is blocked from destruction while an unsatisfied claim names it. `key`
+ * must be qualified by its table's name (`keyOf` in restrictions.ts).
+ */
+export function preservationBlockedSql(kind: ReportTargetKind, key: SQL): SQL<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM preservation_claims pc
+    WHERE pc.target_kind = ${kind} AND pc.target_key = (${key})::text AND pc.released_at IS NULL
+      AND pc.satisfied_at IS NULL AND pc.unavailable_at IS NULL
+  )`.mapWith(Boolean);
+}
+
+const BOUNDARY_LOCK = sql`hashtext('preservation-boundary')`;
+
+/** Held by every destroying path for its transaction: destroyers never wait on each other. */
+export async function holdBoundaryShared(tx: Executor): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${BOUNDARY_LOCK})`);
+}
+
+/** Held while a claim is placed: waits for every destroyer in flight. */
+async function holdBoundaryExclusive(tx: Executor): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(${BOUNDARY_LOCK})`);
+}
+
+/** Of these stored files, the ones an unsatisfied claim protects. */
+export async function protectedPaths(executor: Executor, paths: string[]): Promise<Set<string>> {
+  if (paths.length === 0) return new Set();
+  const rows = await executor.execute<{ path: string }>(sql`
+    SELECT DISTINCT p.path FROM preservation_claims pc,
+      LATERAL jsonb_array_elements_text(COALESCE(pc.material->'objectPaths', '[]'::jsonb)) AS p(path)
+    WHERE ${BLOCKING} AND p.path IN (${sql.join(paths.map((p) => sql`${p}`), sql`, `)})
+  `);
+  return new Set(rows.rows.map((r) => r.path));
+}
+
+/**
+ * Delete stored files inside `tx`, keeping every one an unsatisfied claim
+ * protects. Takes the boundary lock shared. Returns what it kept.
+ */
+export async function destroyStoredFiles(tx: Executor, storage: Pick<ObjectStorageService, "deleteObject">, paths: string[]): Promise<{ kept: string[] }> {
+  await holdBoundaryShared(tx);
+  const keep = await protectedPaths(tx, paths);
+  await Promise.all(paths.filter((p) => !keep.has(p)).map((p) => storage.deleteObject(p)));
+  return { kept: [...keep] };
+}
+
+/** `destroyStoredFiles` outside a transaction, a few files per transaction. */
+export async function destroyFiles(storage: Pick<ObjectStorageService, "deleteObject">, paths: string[]): Promise<{ kept: string[] }> {
+  const kept: string[] = [];
+  for (let i = 0; i < paths.length; i += 8) {
+    const batch = paths.slice(i, i + 8);
+    const r = await db.transaction((tx) => destroyStoredFiles(tx, storage, batch));
+    kept.push(...r.kept);
+  }
+  return { kept };
+}
+
+export interface ClaimInput {
+  kind: ReportTargetKind;
+  key: string | number;
+  reportId: number;
+  claim: "copy" | "hold";
+  material: ClaimMaterial;
+  /** The material was verifiably gone at intake. */
+  unavailable?: boolean;
+}
+
+/**
+ * Place a claim, first, before anything else intake does. Takes the boundary
+ * lock exclusive for the rest of `tx`, so no destroyer is mid-delete.
+ */
+export async function placeClaim(tx: Tx | Executor, input: ClaimInput): Promise<number> {
+  await holdBoundaryExclusive(tx);
+  const [row] = await tx
+    .insert(preservationClaimsTable)
+    .values({
+      targetKind: input.kind,
+      targetKey: String(input.key),
+      reportId: input.reportId,
+      kind: input.claim,
+      material: input.material,
+      unavailableAt: input.unavailable ? new Date() : null,
+    })
+    .returning({ id: preservationClaimsTable.id });
+  return row!.id;
+}
+
+/** Release a hold (David chose "not a child-safety matter") or any claim a closed matter no longer needs. */
+export async function releaseClaims(tx: Executor, reportId: number, by: string | null): Promise<number> {
+  const r = await tx
+    .update(preservationClaimsTable)
+    .set({ releasedAt: new Date(), releasedBy: by })
+    .where(and(eq(preservationClaimsTable.reportId, reportId), isNull(preservationClaimsTable.releasedAt)))
+    .returning({ id: preservationClaimsTable.id });
+  return r.length;
+}

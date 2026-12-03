@@ -2,6 +2,8 @@
  * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their votes and hearts kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
+import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
+import { keyOf } from "./reports/restrictions";
 import { commentVisibleRaw } from "./comments/visibility";
 import { db } from "@workspace/db";
 import {
@@ -23,12 +25,12 @@ import {
   type AccountDeletionStage,
   type ReactionTargetType,
 } from "@workspace/db/schema";
-import { and, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { acquireAdminPopulationLock, assertAdminPopulationSurvives } from "./adminLockoutGuard";
 import { isReachableAdminSql } from "./adminIdentity";
 import { revokeUserSessions } from "./auth";
-import { aiImageIsOwnersOwn, lockOwnerContent } from "./contentVisibility";
+import { aiImageIsOwnersOwn, deletionStamp, lockOwnerContent } from "./contentVisibility";
 import {
   buildAccountDeletionCancelledEmail,
   buildAccountDeletionScheduledEmail,
@@ -596,9 +598,10 @@ async function purgeAccount(userId: string): Promise<void> {
   const paths = await ownedObjects(userId);
   // A few at a time: each delete is a preserve-then-delete round trip, most
   // of a meme's candidate keys are absent, and the admin purge-now waits on it.
-  for (let i = 0; i < paths.length; i += 8) {
-    await Promise.all(paths.slice(i, i + 8).map((path) => storage.deleteObject(path)));
-  }
+  // Through the preservation boundary (launch Phase 9, increment 2): a file an
+  // unsatisfied claim protects is kept, and the claim still names it after
+  // the rows below are gone.
+  await destroyFiles(storage, paths);
   await beforePurgeTransaction?.(userId);
 
   await db.transaction(async (tx) => {
@@ -609,12 +612,43 @@ async function purgeAccount(userId: string): Promise<void> {
     if (!still) return;
     const removedByAdmin = still.requestedBy === "admin";
 
+    // Material an unsatisfied preservation claim names (launch Phase 9,
+    // increment 2) is not destroyed with the account: its meme and photo rows
+    // are kept, without an owner, marked deleted so they stay off the site
+    // and the content purger takes them once the claim is satisfied. Their
+    // files were kept above.
+    await holdBoundaryShared(tx);
+    const keptMemeIds = (await tx.select({ id: memesTable.id }).from(memesTable)
+      .where(and(eq(memesTable.createdById, userId), preservationBlockedSql("meme", keyOf.meme())))).map((m) => m.id);
+    const keptPhotoPaths = (await tx.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable)
+      .where(and(eq(uploadImageMetadataTable.userId, userId), preservationBlockedSql("photo", keyOf.photo())))).map((u) => u.p);
+    const stamp = await deletionStamp();
+    if (keptMemeIds.length > 0) {
+      await tx.update(memesTable).set({ createdById: null, deletedAt: sql`COALESCE(${memesTable.deletedAt}, ${stamp.deletedAt})`, purgeAfter: stamp.deletedAt })
+        .where(inArray(memesTable.id, keptMemeIds));
+    }
+    if (keptPhotoPaths.length > 0) {
+      await tx.update(uploadImageMetadataTable).set({ userId: null, deletedAt: sql`COALESCE(${uploadImageMetadataTable.deletedAt}, ${stamp.deletedAt})`, purgeAfter: stamp.deletedAt })
+        .where(inArray(uploadImageMetadataTable.objectPath, keptPhotoPaths));
+    }
+
     // The votes and hearts the person cast. Kept without their name, so no
     // total moves; or, on an admin's removal, deleted and each surviving
     // target recounted below.
     const targets = removedByAdmin
       ? await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId))
       : [];
+    // One lock order with hearts, the comment lifecycle and the content purger
+    // (launch Phase 9, increment 2): every meme and comment row this purge will
+    // touch is locked, in id order, before any reaction on it is written.
+    const ownMemeIds = (await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.createdById, userId))).map((m) => m.id);
+    const ownCommentIds = removedByAdmin
+      ? (await tx.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.authorId, userId))).map((c) => c.id)
+      : [];
+    const memeLocks = [...new Set([...ownMemeIds, ...targets.filter((t) => t.type === "meme").map((t) => t.id)])].sort((a, b) => a - b);
+    const commentLocks = [...new Set([...ownCommentIds, ...targets.filter((t) => t.type === "comment").map((t) => t.id)])].sort((a, b) => a - b);
+    if (memeLocks.length > 0) await tx.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.id, memeLocks)).orderBy(asc(memesTable.id)).for("update");
+    if (commentLocks.length > 0) await tx.select({ id: commentsTable.id }).from(commentsTable).where(inArray(commentsTable.id, commentLocks)).orderBy(asc(commentsTable.id)).for("update");
     if (removedByAdmin) await tx.delete(reactionsTable).where(eq(reactionsTable.userId, userId));
     else await tx.update(reactionsTable).set({ userId: null }).where(eq(reactionsTable.userId, userId));
 

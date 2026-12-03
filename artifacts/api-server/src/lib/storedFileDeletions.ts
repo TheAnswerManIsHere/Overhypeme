@@ -11,6 +11,7 @@
  * Each path keeps its reason, attempts and last error until done, and the
  * outstanding count shows on Queue Health: nothing is abandoned silently.
  */
+import { destroyFiles } from "./reports/preservation";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, storedFileDeletionsTable, imagePromptAttemptsTable, imageProvenanceTable } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
@@ -125,7 +126,10 @@ export async function runStoredFileCleanup(opts: { paths?: string[] } = {}): Pro
   for (let i = 0; i < rows.length; i += REMOVE_CONCURRENCY) {
     await Promise.all(rows.slice(i, i + REMOVE_CONCURRENCY).map(async (row) => {
       try {
-        await store.deleteObject(row.path);
+        // Through the preservation boundary (launch Phase 9, increment 2): a
+        // file a report's unsatisfied claim names stays outstanding.
+        const { kept } = await destroyFiles(store, [row.path]);
+        if (kept.length > 0) throw new Error("held: a report's preservation claim names this file");
         await db.update(t).set({ doneAt: new Date(), lastError: null }).where(and(eq(t.id, row.id), isNull(t.doneAt)));
         result.deleted++;
       } catch (err) {

@@ -23,6 +23,7 @@
  *   and retries a failed one on the next run; a second run is a no-op. Backups
  *   follow the 2026-10-29 decision, as for every deletion.
  */
+import { destroyFiles } from "../reports/preservation";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, imagePromptAttemptsTable, uploadImageMetadataTable } from "@workspace/db";
 import { ObjectStorageService } from "../objectStorage";
@@ -174,7 +175,10 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
   };
   for (const r of due.rows as Array<{ object_path: string; friend_reference_url: string | null }>) {
     try {
-      await storage.deleteObject(r.object_path);
+      // Through the preservation boundary (launch Phase 9, increment 2): a
+      // photo a report's unsatisfied claim names is kept and retried later.
+      const { kept } = await destroyFiles(storage, [r.object_path]);
+      if (kept.length > 0) throw new Error("held: a report's preservation claim names this photo");
       if (r.friend_reference_url) await deleteVendorFile(r.friend_reference_url);
       await db.update(t).set({ friendCleanedAt: sql`now()`, friendCleanupError: null })
         .where(and(eq(t.objectPath, r.object_path), isNull(t.friendCleanedAt)));

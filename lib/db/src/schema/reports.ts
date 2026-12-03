@@ -116,6 +116,8 @@ export const preservationClaimsTable = pgTable("preservation_claims", {
   reportId: bigint("report_id", { mode: "number" }).references(() => contentReportsTable.id, { onDelete: "set null" }),
   /** `copy`: satisfied by a handling copy. `hold`: involves a minor; released only by David. */
   kind: varchar("kind", { length: 10 }).notNull().$type<"copy" | "hold">(),
+  /** Where the claimed material lives, recorded at intake; still names it after the row is gone. */
+  material: jsonb("material").notNull().default(sql`'{}'::jsonb`).$type<ClaimMaterial>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   satisfiedAt: timestamp("satisfied_at", { withTimezone: true }),
   /** The material was verifiably gone when the claim was placed. */
@@ -128,6 +130,14 @@ export const preservationClaimsTable = pgTable("preservation_claims", {
   index("idx_preservation_claims_blocking").on(t.targetKind, t.targetKey)
     .where(sql`released_at IS NULL AND satisfied_at IS NULL AND unavailable_at IS NULL`),
 ]);
+
+export interface ClaimMaterial {
+  /** Every stored file of the item: a picture, its marked copy. */
+  objectPaths?: string[];
+  /** A fact's or comment's text. */
+  text?: string;
+  ownerId?: string | null;
+}
 
 export const handlingCopiesTable = pgTable("handling_copies", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
