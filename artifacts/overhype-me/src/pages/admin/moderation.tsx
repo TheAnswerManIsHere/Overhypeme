@@ -34,7 +34,9 @@ import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
 import { VisualConceptCandidates } from "@/components/admin/VisualConceptCandidates";
 import { GagsPanel } from "@/components/admin/gags/GagsPanel";
 import { ApprovedRenders } from "@/components/admin/gags/ApprovedRenders";
+import { SuggestionAgreement, TriageSuggestionCard, type TriageSuggestionView } from "@/components/admin/TriageSuggestionCard";
 import { ReadyToPublish, RendersToReview } from "@/components/admin/moderation/BatchViews";
+import { findShortcutButton, Kbd, REJECT_KEYS, ShortcutSheet, useShortcutKeys } from "@/components/admin/moderation/keyboard";
 import { SubmissionWording, type WordingSaved } from "@/components/admin/SubmissionWording";
 import { DuplicateMatchPanel, DuplicateVerdictLine, NOT_CHECKED, duplicateMatchShown, useDuplicateCheck, verdictLabel, type DuplicateView } from "@/components/admin/DuplicateVerdict";
 import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
@@ -248,6 +250,8 @@ interface ReviewDetail extends Review {
   visualConcepts?: VisualConceptsResponse;
   /** The Reading step: the latest reading run and the approved note (null before acceptance). */
   reading?: ReviewReadingView | null;
+  /** The AI's triage suggestion (launch Phase 13, increment 3); it decides nothing. */
+  triageSuggestion?: TriageSuggestionView;
 }
 
 /** Four-step wizard for a non-terminal review (WizardStep from the shared helper). */
@@ -458,6 +462,15 @@ function ReviewModal({
     return () => clearInterval(h);
   }, [readingPending, loadDetail]);
 
+  // The triage suggestion is written in the background: poll while it is on
+  // its way, at triage only, and stop on any other state (rule 8, no timeout).
+  const suggestionPending = stage === "triage" && detail?.triageSuggestion?.status === "pending";
+  useEffect(() => {
+    if (!suggestionPending) return;
+    const h = setInterval(() => { void loadDetail(); }, 2000);
+    return () => clearInterval(h);
+  }, [suggestionPending, loadDetail]);
+
   // Finite candidate-concept polling: the concept job runs in the background,
   // so poll ONLY while its status is "pending" and
   // stop on any terminal state. `null` = not started (no poll — the picker shows
@@ -580,6 +593,44 @@ function ReviewModal({
     };
     void runAction("approve-for-production", body);
   };
+
+  // ── Keyboard review (launch Phase 13, increment 3) ──
+  // a / s / d / e / p press the on-screen button carrying that key, nearest
+  // what David last clicked; 1–4 choose a reject reason and a second press of
+  // the same key rejects (the second press is the confirmation, past triage
+  // too); Esc or any other key cancels a waiting reject.
+  const modalRef = useRef<HTMLDivElement>(null);
+  const lastTouchedRef = useRef<Element | null>(null);
+  const [armedReject, setArmedReject] = useState<string | null>(null);
+  useShortcutKeys((key) => {
+    if (isResolved || loading) return false;
+    if (key === "Escape" && armedReject) { setArmedReject(null); return true; }
+    const rejectAs = REJECT_KEYS[key];
+    if (rejectAs) {
+      setError("");
+      if (armedReject === key) {
+        setArmedReject(null);
+        setConfirmReject(false);
+        void runAction("reject", { rejectionReason: rejectAs, adminNote: note || undefined });
+      } else {
+        setArmedReject(key);
+        setReason(rejectAs);
+      }
+      return true;
+    }
+    if (armedReject) setArmedReject(null);
+    if (!["a", "s", "d", "e", "p"].includes(key) || !modalRef.current) return false;
+    const button = findShortcutButton(modalRef.current, key, lastTouchedRef.current);
+    if (!button) return false;
+    button.click();
+    return true;
+  });
+  const RejectArmed = armedReject && REJECT_KEYS[armedReject] && (
+    <div className="rounded-sm border-2 border-destructive/60 bg-destructive/10 p-3 text-sm text-foreground" data-testid="reject-armed">
+      <strong>Press {armedReject} again to reject as {REJECTION_REASON_LABELS[REJECT_KEYS[armedReject]!].toLowerCase()}.</strong>{" "}
+      {stage !== "triage" ? "Its gags are deleted, it" : "It"} never goes live, and the submitter is emailed the reason. This can't be undone. Esc cancels.
+    </div>
+  );
 
   // Dedicated step-transition handlers. Unlike runAction (which CLOSES
   // the modal on success), these keep it OPEN: apply the returned workflowStage,
@@ -791,8 +842,12 @@ function ReviewModal({
   return (
     <div data-modal-overlay className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
       <div
+        ref={modalRef}
+        data-keyboard-review=""
         className="bg-card border-2 border-border rounded-sm w-full max-w-3xl shadow-2xl flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
+        onPointerDownCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
+        onFocusCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
       >
         <div className="border-b border-border px-6 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 flex-wrap">
@@ -810,6 +865,11 @@ function ReviewModal({
 
           {/* Submitter + fact + duplicate context: Triage step, and always when resolved. */}
           {(isResolved || step === "triage") && SubmitterContext}
+
+          {/* The AI's suggestion: advice for the triage decision, which stays David's (Q7: 1). */}
+          {!isResolved && step === "triage" && stage === "triage" && (
+            <TriageSuggestionCard view={detail?.triageSuggestion} wordingDirty={wordingDirty} />
+          )}
 
           {/* ── Stage helper line (Triage step) ── */}
           {!isResolved && step === "triage" && (
@@ -915,17 +975,18 @@ function ReviewModal({
 
           {/* ── Stage-specific actions ── */}
           <div className="pt-2 border-t border-border space-y-3">
+            {RejectArmed}
             {RejectConfirm}
             {/* Triage-step decisions: provisional approve / reject. */}
             {!isResolved && step === "triage" && stage === "triage" && (
               <div className="flex flex-wrap gap-3">
                 <Button onClick={onProvisionalApprove} isLoading={loading} disabled={loading || wordingDirty}
-                  className="bg-green-600 hover:bg-green-700 text-white gap-2">
-                  <CheckCircle2 className="w-4 h-4" /> Provisional Approve — Start Prep
+                  className="bg-green-600 hover:bg-green-700 text-white gap-2" data-shortcut="a">
+                  <CheckCircle2 className="w-4 h-4" /> Provisional Approve — Start Prep <Kbd k="a" />
                 </Button>
                 <Button variant="outline" onClick={onReject} isLoading={loading}
                   className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                  <XCircle className="w-4 h-4" /> Reject
+                  <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
                 </Button>
                 <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
               </div>
@@ -940,7 +1001,7 @@ function ReviewModal({
                 </Button>
                 <Button variant="outline" onClick={onReject} isLoading={loading}
                   className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                  <XCircle className="w-4 h-4" /> Reject
+                  <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
                 </Button>
                 <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
               </div>
@@ -956,7 +1017,7 @@ function ReviewModal({
                   </Button>
                   <Button variant="outline" onClick={onReject} isLoading={loading}
                     className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                    <XCircle className="w-4 h-4" /> Reject
+                    <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
                   </Button>
                   <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
                 </div>
@@ -980,7 +1041,7 @@ function ReviewModal({
                   )}
                   <Button variant="outline" onClick={onReject} isLoading={loading}
                     className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                    <XCircle className="w-4 h-4" /> Reject
+                    <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
                   </Button>
                   <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
                 </div>
@@ -1010,12 +1071,12 @@ function ReviewModal({
                   <Button onClick={() => void onApproveProduction()} isLoading={loading} disabled={!canApproveProduction || loading}
                     title={canApproveProduction ? undefined : "Approve is disabled — see the note below"}
                     className="bg-green-600 hover:bg-green-700 text-white gap-2 disabled:opacity-50"
-                    data-testid="approve-for-production">
-                    <Rocket className="w-4 h-4" /> Approve for Production
+                    data-testid="approve-for-production" data-shortcut="p">
+                    <Rocket className="w-4 h-4" /> Approve for Production <Kbd k="p" />
                   </Button>
                   <Button variant="outline" onClick={onReject} isLoading={loading}
                     className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                    <XCircle className="w-4 h-4" /> Reject
+                    <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
                   </Button>
                   <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
                 </div>
@@ -1109,6 +1170,24 @@ function FactReviewsPanel() {
     void load();
   }, [load]);
 
+  // j / k step through the facts on this page (opening the first or last
+  // when none is open); ? shows the shortcut sheet. The review window takes
+  // the other keys.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  useShortcutKeys((key) => {
+    if (key === "?") { setSheetOpen((o) => !o); return true; }
+    if (key === "Escape" && sheetOpen) { setSheetOpen(false); return true; }
+    if (key !== "j" && key !== "k") return false;
+    const list = data?.reviews ?? [];
+    if (list.length === 0) return false;
+    const i = selectedReview ? list.findIndex((r) => r.id === selectedReview.id) : -1;
+    const next = key === "j"
+      ? (i < 0 ? 0 : Math.min(i + 1, list.length - 1))
+      : (i < 0 ? list.length - 1 : Math.max(i - 1, 0));
+    setSelectedReview(list[next]!);
+    return true;
+  }, !batchView);
+
   const preppingCount = data?.reviews.filter((r) => r.workflowStage === "reading" && r.readingStatus === "pending").length ?? 0;
 
   const totalPages = data ? Math.ceil(data.total / data.limit) : 1;
@@ -1143,7 +1222,7 @@ function FactReviewsPanel() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-keyboard-review="">
       {ViewSwitch}
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
@@ -1169,8 +1248,12 @@ function FactReviewsPanel() {
             {f.label}
           </button>
         ))}
+        <span className="ml-auto"><SuggestionAgreement refreshKey={data} /></span>
+        <button type="button" onClick={() => setSheetOpen(true)} className="text-xs text-muted-foreground hover:text-foreground" data-testid="shortcut-sheet-open">
+          Keyboard shortcuts <Kbd k="?" />
+        </button>
         <button onClick={reloadList}
-          className="ml-auto text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
           disabled={loading}>
           {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
           Refresh
@@ -1310,6 +1393,8 @@ function FactReviewsPanel() {
           </div>
         </div>
       )}
+
+      {sheetOpen && <ShortcutSheet onClose={() => setSheetOpen(false)} />}
 
       {selectedReview && (
         <ReviewModal

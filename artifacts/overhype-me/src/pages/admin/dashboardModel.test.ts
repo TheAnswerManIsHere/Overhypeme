@@ -9,10 +9,13 @@
  *    needs you", and the pipeline's Stuck column says "at least";
  *  - friend-link opens before counting began read "not yet collected", not 0;
  *  - the money number subtracts AI spend only;
- *  - a paused AI or an unconfirmed read-only state is never shown as healthy.
+ *  - a paused AI or an unconfirmed read-only state is never shown as healthy;
+ *  - increment 3: urgent reports sit second and the other reports after the
+ *    stuck facts; the triage row says what the AI suggests and that David
+ *    decides; a report or suggestion read that fails is named.
  */
 import { describe, it, expect } from "vitest";
-import { needsRows, numberTiles, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData } from "./dashboardModel";
+import { needsRows, suggestionWords, numberTiles, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData } from "./dashboardModel";
 
 const ok = <T,>(data: T) => ({ status: "ok" as const, data });
 const NOW = new Date("2026-12-03T12:00:00Z");
@@ -83,6 +86,38 @@ describe("needsRows", () => {
       expect(allAnswered).toBe(false);
     });
   }
+});
+
+describe("needsRows, increment 3", () => {
+  it("puts urgent reports second and the other reports after the stuck facts", () => {
+    const { rows } = needsRows(needs({
+      safety: ok({ count: 1, oldest: hoursAgo(30) }),
+      reportsOther: ok({ count: 3, oldest: hoursAgo(50) }),
+      reportsUrgent: ok({ count: 1, oldest: hoursAgo(2) }),
+      disputes: ok({ source: "stripe" as const, count: 1, nextDueBy: null }),
+      stuck: ok({ count: 2, oldest: hoursAgo(20), capped: false }),
+      heldComments: ok({ count: 4, oldest: hoursAgo(3) }),
+    }), NOW);
+    expect(rows.map((r) => r.key)).toEqual(["safety", "reports-urgent", "disputes", "stuck", "reports-other", "comments"]);
+    expect(rows.find((r) => r.key === "reports-urgent")).toMatchObject({ title: "1 urgent report needs you", href: "/admin/reports", hot: true });
+    expect(rows.find((r) => r.key === "reports-other")).toMatchObject({ title: "3 reports to review", href: "/admin/reports" });
+  });
+
+  it("names a report read that failed, never reading it as none", () => {
+    const r = needsRows(needs({ reportsUrgent: { status: "unavailable" } }), NOW);
+    expect(r.allAnswered).toBe(false);
+    expect(r.unavailable).toEqual(["urgent reports"]);
+  });
+
+  it("says on the triage row what the AI suggests, and that David decides", () => {
+    const { rows } = needsRows(needs({
+      triage: ok({ count: 6, oldest: hoursAgo(5) }),
+      triageSuggestions: ok({ accept: 3, reject: 2, waiting: 1, unavailable: 0 }),
+    }), NOW);
+    expect(rows[0]!.detail).toBe("AI suggests: 3 accept · 2 reject · 1 still coming — you decide");
+    expect(suggestionWords({ status: "unavailable" })).toBe("AI suggestions couldn't be read");
+    expect(suggestionWords(ok({ accept: 0, reject: 0, waiting: 0, unavailable: 0 }))).toBe("No AI suggestions yet");
+  });
 });
 
 describe("pipelineColumns", () => {

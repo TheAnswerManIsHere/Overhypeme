@@ -14,6 +14,7 @@ import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
 import { referenceFor } from "../lib/reports/mail";
+import { openReportCounts } from "../lib/reports/counts";
 import { originalPaths } from "../lib/reports/targets";
 import {
   ReportActionError,
@@ -86,12 +87,9 @@ function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; c
 }
 
 router.get("/admin/reports/count", requireAdmin, async (_req, res) => {
-  const [{ n, urgent }] = await db.select({
-    n: sql<number>`count(*)::int`,
-    urgent: sql<number>`count(*) FILTER (WHERE ${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))::int`,
-  }).from(contentReportsTable).where(ne(contentReportsTable.status, "closed"));
+  const { urgent, other } = await openReportCounts();
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ count: n, urgent });
+  res.json({ count: urgent.count + other.count, urgent: urgent.count });
 });
 
 /** How a report's material stands, from its claim. */

@@ -10,14 +10,19 @@
  *  - a pause is the queue's to defer: the handler never swallows it;
  *  - while paid AI is paused, a pending suggestion reads unavailable, with why;
  *  - the queue's cost kind is "triage_suggestion";
- *  - the agreement count compares David's triage decision with the suggestion.
+ *  - the agreement count compares David's triage decision with the suggestion;
+ *  - no route acts on it: routes only read it for display;
+ *  - the open-report counts behind the dashboard's two report rows and the
+ *    Reports menu split urgent from the rest and leave closed ones out.
  */
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { db } from "@workspace/db";
-import { adminActionsTable, asyncJobsTable, pendingReviewsTable, usersTable } from "@workspace/db/schema";
+import { adminActionsTable, asyncJobsTable, contentReportsTable, pendingReviewsTable, usersTable } from "@workspace/db/schema";
 import { eq, inArray, like } from "drizzle-orm";
 
 import {
@@ -34,6 +39,7 @@ import {
 import { editTriageWording } from "../lib/reviewWording.js";
 import { AiPausedError } from "../lib/costLedger/pause.js";
 import { QUEUE_COST_KIND } from "../lib/costLedger/context.js";
+import { openReportCounts } from "../lib/reports/counts.js";
 
 const PREFIX = "ttriage-";
 let adminId = "";
@@ -151,5 +157,46 @@ describe("the suggestion's agreement with David", () => {
     const after = await suggestionAgreement();
     assert.equal(after.decided - before.decided, 3);
     assert.equal(after.matched - before.matched, 2);
+  });
+});
+
+describe("no route acts on the suggestion", () => {
+  it("routes only read it for display", () => {
+    const dir = join(import.meta.dirname, "..", "routes");
+    // Reading it for display: the detail view's field and the agreement count.
+    const READS = new Set(["triageSuggestionView", "suggestionAgreement", "triageSuggestion"]);
+    const uses: string[] = [];
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts"))) {
+      // Comments carry an AI suggestion of their own (commentsTable.aiSuggestion), not this one.
+      const text = readFileSync(join(dir, f), "utf8").replace(/\w+:\s*commentsTable\.\w+/g, "");
+      for (const m of text.matchAll(/\b(aiSuggestion\w*|ai_suggestion\w*|\w*[Tt]riageSuggestion\w*|requestSuggestionFor|suggestionAgreement)\b/g)) {
+        if (!READS.has(m[1]!)) uses.push(`${f}: ${m[1]}`);
+      }
+    }
+    assert.deepEqual(uses, [], "a route names the suggestion other than to show it");
+  });
+});
+
+describe("open reports, urgent and otherwise", () => {
+  const ids: number[] = [];
+  after(async () => { if (ids.length) await db.delete(contentReportsTable).where(inArray(contentReportsTable.id, ids)); });
+
+  it("counts a minor or an intimate picture as urgent, the rest as other, and leaves closed ones out", async () => {
+    const before = await openReportCounts();
+    const add = async (category: "minor" | "about_me" | "spam", intimate: boolean, status: "open" | "closed" = "open") => {
+      const [r] = await db.insert(contentReportsTable).values({
+        targetKind: "fact", targetKey: `ttriage-${randomUUID()}`, category, intimate, intake: category === "spam" ? "member" : "legal", status,
+      }).returning({ id: contentReportsTable.id });
+      ids.push(r!.id);
+    };
+    await add("minor", false);
+    await add("about_me", true);
+    await add("about_me", false);
+    await add("spam", false);
+    await add("spam", false, "closed");
+    const after = await openReportCounts();
+    assert.equal(after.urgent.count - before.urgent.count, 2);
+    assert.equal(after.other.count - before.other.count, 2);
+    assert.ok(after.urgent.oldest && after.other.oldest);
   });
 });

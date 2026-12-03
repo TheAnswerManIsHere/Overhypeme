@@ -6,8 +6,9 @@
  * The order of "Needs you" is David's (Q4, "as drawn"): child-safety cases,
  * urgent reports, payment disputes, payment problems, facts needing a first
  * pass, renders to approve, facts stuck, other reports and held comments,
- * failed emails. Reports and payment problems have no source on this build;
- * their rows are absent until their sources exist, never shown as empty.
+ * failed emails. Payment problems have no source on this build; its row is
+ * absent until its source exists, never shown as empty. The report rows and
+ * the triage row's AI suggestion summary are increment 3's.
  */
 
 export type Section<T> = { status: "ok"; data: T } | { status: "unavailable" };
@@ -27,6 +28,10 @@ export interface DashboardData {
     safety: Section<CountRow>;
     disputes: Section<{ source: "stripe" | "records"; count: number; nextDueBy: string | null }>;
     triage: Section<CountRow>;
+    /** Optional: a server from before increment 3 sends none. */
+    triageSuggestions?: Section<{ accept: number; reject: number; waiting: number; unavailable: number }>;
+    reportsUrgent?: Section<CountRow>;
+    reportsOther?: Section<CountRow>;
     rendersAwaiting: Section<Capped>;
     readyToPublish: Section<Capped>;
     stuck: Section<Capped>;
@@ -133,6 +138,9 @@ const SOURCE_NAMES: Record<keyof DashboardData["needsYou"], string> = {
   safety: "child-safety cases",
   disputes: "payment disputes",
   triage: "facts at triage",
+  triageSuggestions: "AI suggestions at triage",
+  reportsUrgent: "urgent reports",
+  reportsOther: "other reports",
   rendersAwaiting: "renders to approve",
   readyToPublish: "facts ready to publish",
   stuck: "facts stuck in preparation",
@@ -140,14 +148,31 @@ const SOURCE_NAMES: Record<keyof DashboardData["needsYou"], string> = {
   failedEmails: "failed emails",
 };
 
+/** The triage row's AI summary: what the suggestions say, never a decision. */
+export function suggestionWords(s: Section<{ accept: number; reject: number; waiting: number; unavailable: number }>): string {
+  if (s.status !== "ok") return "AI suggestions couldn't be read";
+  const d = s.data;
+  const parts = [
+    d.accept ? `${d.accept} accept` : null,
+    d.reject ? `${d.reject} reject` : null,
+    d.waiting ? `${d.waiting} still coming` : null,
+    d.unavailable ? `${d.unavailable} unavailable` : null,
+  ].filter(Boolean);
+  return parts.length ? `AI suggests: ${parts.join(" · ")} — you decide` : "No AI suggestions yet";
+}
+
 export function needsRows(n: DashboardData["needsYou"], now = new Date()): { rows: NeedsRow[]; unavailable: string[]; allAnswered: boolean } {
   const rows: NeedsRow[] = [];
-  const unavailable = (Object.keys(SOURCE_NAMES) as Array<keyof typeof SOURCE_NAMES>).filter((k) => n[k].status !== "ok").map((k) => SOURCE_NAMES[k]);
+  const unavailable = (Object.keys(SOURCE_NAMES) as Array<keyof typeof SOURCE_NAMES>).filter((k) => n[k] !== undefined && n[k]!.status !== "ok").map((k) => SOURCE_NAMES[k]);
   const atLeast = (c: { count: number; capped?: boolean }) => (c.capped ? `at least ${c.count}` : String(c.count));
 
   if (n.safety.status === "ok" && n.safety.data.count > 0) {
     const d = n.safety.data;
     rows.push({ key: "safety", urgency: "now", title: `${plural(d.count, "child-safety case needs", "child-safety cases need")} filing`, detail: "Waiting on you on the Safety screen", when: d.oldest ? `waiting ${ago(d.oldest, now).replace(" ago", "")}` : "", hot: true, href: "/admin/safety", action: "Open Safety", primary: true });
+  }
+  if (n.reportsUrgent?.status === "ok" && n.reportsUrgent.data.count > 0) {
+    const d = n.reportsUrgent.data;
+    rows.push({ key: "reports-urgent", urgency: "now", title: `${plural(d.count, "urgent report needs", "urgent reports need")} you`, detail: "Involves a minor, or an intimate picture of the reporter", when: d.oldest ? `waiting ${ago(d.oldest, now).replace(" ago", "")}` : "", hot: true, href: "/admin/reports", action: "Open Reports", primary: true });
   }
   if (n.disputes.status === "ok" && n.disputes.data.count > 0) {
     const d = n.disputes.data;
@@ -162,7 +187,7 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
   }
   if (n.triage.status === "ok" && n.triage.data.count > 0) {
     const d = n.triage.data;
-    rows.push({ key: "triage", urgency: "today", title: `${plural(d.count, "fact needs", "facts need")} a first pass`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=triage", action: "Start reviewing", primary: true });
+    rows.push({ key: "triage", urgency: "today", title: `${plural(d.count, "fact needs", "facts need")} a first pass`, detail: n.triageSuggestions ? suggestionWords(n.triageSuggestions) : undefined, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=triage", action: "Start reviewing", primary: true });
   }
   // These three are counted over the oldest reviews only; past that limit
   // (`capped`) the count is a lower bound, and a zero means "not fully checked",
@@ -186,6 +211,10 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
   if (n.stuck.status === "ok") {
     const d = n.stuck.data;
     capped("stuck", d, "facts stuck in preparation", `${atLeast(d)} ${d.count === 1 ? "fact is" : "facts are"} stuck in preparation`, "A reading, the gag ideas or a fill failed; retry or reject", "/admin/moderation", "See what failed", d.oldest ? `since ${ago(d.oldest, now)}` : "");
+  }
+  if (n.reportsOther?.status === "ok" && n.reportsOther.data.count > 0) {
+    const d = n.reportsOther.data;
+    rows.push({ key: "reports-other", urgency: "free", title: `${plural(d.count, "report", "reports")} to review`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/reports", action: "Open Reports" });
   }
   if (n.heldComments.status === "ok" && n.heldComments.data.count > 0) {
     const d = n.heldComments.data;

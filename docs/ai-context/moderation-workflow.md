@@ -67,6 +67,36 @@ near-duplicate is either rejected as `duplicate` or accepted as a fact of its
 own; nothing links one fact to another
 ([`taxonomy-and-enrichment.md`](./taxonomy-and-enrichment.md#every-fact-stands-alone)).
 
+### The AI's triage suggestion
+
+Each submission at triage gets an AI suggestion — accept, or reject as
+`duplicate`, `spam`, `offensive` or `lame` — with a short reason (launch
+Phase 13, increment 3; `artifacts/api-server/src/lib/triageSuggestion.ts`).
+It is advice only (Q7): **no route acts on it**, and the accept and reject
+routes never read it (`phase13.triageSuggestion.test.ts` scans the routes
+for it).
+
+- **When it is asked.** Once the duplicate check stores its verdict, and
+  again after a triage wording edit: the job reads the wording and the
+  duplicate evidence, and the review stores a hash of them
+  (`ai_suggestion_input`). The same input is never asked twice.
+- **A suggestion belongs to the wording David sees.** A finished job installs
+  its answer only while the review is still pending at triage and its input
+  hash still matches, under the review's lock; anything else is discarded as
+  superseded and never overwrites newer advice. The screen marks a shown
+  suggestion out of date while the wording is being edited.
+- **Its cost** is the `triage_suggestion` queue's, recorded under the ledger
+  kind "Triage suggestions"; it stops while paid AI is paused, and the screen
+  then says the suggestion is unavailable, with why. The step is listed on
+  the read-only AI Settings page.
+- **Its record.** The queue's header shows how often David's decision
+  matched it (`GET /admin/reviews/suggestion-agreement`: an accept matched
+  by a provisional approval, a reject by a rejection with that reason), and
+  the dashboard's triage row sums what the suggestions say.
+
+This is the one paid call before provisional approval; everything else paid
+still waits for it (*Why staged moderation exists*).
+
 ### The wording locks at triage
 
 The wording is edited **only at triage** (`POST /admin/reviews/:id/wording`,
@@ -190,6 +220,28 @@ dashboard's "Needs you" rows link to them.
 Both views report each submitted item (approved or published, refused with its reason,
 failed) and one aggregate line, from a snapshot of what was submitted, so an item that left the list keeps its result. Only the refreshed list is selectable: a refused item that is still eligible can be selected again.
 
+## Keyboard review
+
+The queue and every step of the review window take keys (launch Phase 13,
+increment 3; `artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx`):
+`j` / `k` next and previous fact, `a` accept at triage, `1`–`4` reject as
+duplicate, spam, offensive or lame, `s` save a gag, `d` save and draw it, `e`
+approve a render, `p` publish (Approve for Production), `?` the shortcut
+sheet.
+
+- **A key presses a button already on screen**: a button carries
+  `data-shortcut`, and the key clicks the enabled one inside the gag or
+  render (`data-shortcut-scope`) David last clicked or focused. A key that
+  could mean several buttons, or whose button is disabled, presses nothing —
+  never another gag's. So a key can never do what its button could not.
+- **Keys never act while typing** in a field, nor with a modifier held.
+- **A reject key confirms on a second press of the same key**; the first
+  shows what will happen, and Esc or any other key cancels it. Past triage
+  that second press is the confirmation the Reject button asks for.
+- The key is shown beside its button, only inside the queue and its review
+  window (`data-keyboard-review`), since the same gag buttons appear on the
+  Facts editor where no key works.
+
 ## Admin UX expectations
 
 Moderation is async-heavy, so it obeys the two-altitude status rule
@@ -213,4 +265,9 @@ on long prep or render work: poll until terminal.
   (`ApprovedRenders.tsx`).
 - `artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx` —
   the queue's batch views.
+- `artifacts/api-server/src/lib/triageSuggestion.ts` and
+  `artifacts/overhype-me/src/components/admin/TriageSuggestionCard.tsx` — the
+  AI's triage suggestion.
+- `artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx` —
+  keyboard review.
 - Comment moderation: the comment panel in `pages/admin/moderation.tsx`.

@@ -194,6 +194,12 @@ router.post("/facts/submit-review", requireAuth, requireFactSubmitRateLimit, asy
   // an inactive staging fact). So enrichment is left null and the row enters the
   // lifecycle at `triage`. (Pre-submit tokenize/duplicate-check on the
   // form are a separate, deliberate product decision and are unaffected.)
+  // The one paid call before provisional approval is the AI's triage
+  // suggestion (launch Phase 13, increment 3; plan
+  // docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md): a small text-model call asked
+  // once the duplicate check stores its verdict, recorded as "triage
+  // suggestions" in the cost ledger and stopped while paid AI is paused. It
+  // advises the moderator and changes nothing (lib/triageSuggestion.ts).
   //
   // The unresolved-pending cap + insert run in one transaction guarded by a
   // per-user advisory lock, so concurrent submits can't race past the cap.

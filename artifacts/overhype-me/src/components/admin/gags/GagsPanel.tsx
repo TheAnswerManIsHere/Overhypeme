@@ -45,6 +45,7 @@ import { castIsCurrent, draftingWords, gagApi, prepareGag, readCast, tokenizeGag
 import type { GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
 import { GagVersions } from "./GagVersions";
+import { Kbd } from "@/components/admin/moderation/keyboard";
 
 const POLL_MS = 2000;
 
@@ -658,7 +659,7 @@ function GagCard({
   };
 
   return (
-    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-3" data-testid="gag-card" data-gag-slot={gag.slot}>
+    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-3" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag">
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="space-y-1">
           <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
@@ -718,9 +719,9 @@ function GagCard({
 
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void save()} disabled={locked || !dirty || !draft.coreSceneOverride?.trim()} data-testid="gag-save"
+          <button type="button" onClick={() => void save()} disabled={locked || !dirty || !draft.coreSceneOverride?.trim()} data-testid="gag-save" data-shortcut="s"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
-            {s.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save change
+            {s.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save change <Kbd k="s" />
           </button>
           {dirty && (
             <button type="button" onClick={() => setDraft(working)} disabled={locked} data-testid="gag-undo"
@@ -779,10 +780,10 @@ function WorkbenchRender({ gag, kind, onKind, factLive, readOnly, locked, dirty,
           </select>
         </label>
         {!readOnly && (
-          <button type="button" onClick={onSaveAndDraw} disabled={locked || inFlight || !hasScene || !!blockedReason} data-testid="gag-save-and-draw"
+          <button type="button" onClick={onSaveAndDraw} disabled={locked || inFlight || !hasScene || !!blockedReason} data-testid="gag-save-and-draw" data-shortcut="d"
             title={blockedReason ?? undefined}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
-            {inFlight ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} {label}
+            {inFlight ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} {label} <Kbd k="d" />
           </button>
         )}
       </div>
@@ -1083,7 +1084,7 @@ function GagRendersCard({
   const restMissing = REST_KINDS.filter(needsDrawing);
 
   return (
-    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-2" data-testid="gag-card" data-gag-slot={gag.slot}>
+    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-2" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag">
       <div className="flex items-center justify-between gap-2 flex-wrap" data-testid="gag-renders">
         <p className="text-sm font-bold text-foreground">Visual gag {gag.slot}</p>
         {!readOnly && restMissing.length > 0 && (
@@ -1176,7 +1177,7 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
   // The official roles the working render holds, named once; a pick with no role of its own reads "Approved".
   const officialLabel = workingOfficial.map((o) => roleWords(o.role, factLive)).join(" · ") || (picked ? "Approved" : "");
   return (
-    <div className="rounded-sm border border-border bg-background p-2 space-y-2" data-testid="gag-render" data-kind={kind}>
+    <div className="rounded-sm border border-border bg-background p-2 space-y-2" data-testid="gag-render" data-kind={kind} data-shortcut-scope="render">
       <p className="text-xs font-semibold text-foreground">{KIND_LABEL[kind]}</p>
       {separate.map(({ role, example }) => (
         <div key={role} className="rounded-sm border border-green-600/30 bg-green-600/5 p-1.5 space-y-1" data-testid="gag-render-official" data-role={role}>
@@ -1227,9 +1228,9 @@ function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onAppr
           </p>
         )}
         {approvable && (
-          <button type="button" onClick={() => onApprove(card!)} disabled={!canAct} data-testid="gag-approve-render"
+          <button type="button" onClick={() => onApprove(card!)} disabled={!canAct} data-testid="gag-approve-render" data-shortcut="e"
             className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 text-xs font-bold border border-green-600/50 text-green-700 dark:text-green-400 rounded-sm hover:bg-green-600/10 disabled:opacity-40">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Approve this render
+            <CheckCircle2 className="w-3.5 h-3.5" /> Approve this render <Kbd k="e" />
           </button>
         )}
         {!readOnly && !inFlight && onDraw && (
