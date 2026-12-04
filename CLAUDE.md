@@ -87,7 +87,9 @@ re-accept (David, 2026-11-28; `decisions.md`).
 - **The Repl tracks `main`**; how its git pane, checkpoints and direct push
   behave — and that its dev app can be stopped, so it is checked before
   David is handed anything to click — is
-  [`replit-environment.md`](docs/ai-context/replit-environment.md). Codex's
+  [`replit-environment.md`](docs/ai-context/replit-environment.md), which
+  also records the dev site's address and the Repl's id, read there and
+  never guessed. Codex's
   sandbox is [`codex-environment.md`](docs/ai-context/codex-environment.md).
 - **`.claude/settings.json`** points `DATABASE_URL` at the local test database
   and runs `scripts/setup-test-db.sh` at session start; its `permissions.deny`
