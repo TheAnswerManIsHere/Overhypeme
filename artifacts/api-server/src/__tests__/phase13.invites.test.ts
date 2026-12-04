@@ -21,7 +21,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import express, { type Express } from "express";
-import cookieParser from "cookie-parser";
 import request from "supertest";
 
 import { db, usersTable } from "@workspace/db";
@@ -91,7 +90,16 @@ function signUpApp(): Express {
     next();
   });
   app.use(express.json());
-  app.use(cookieParser());
+  // The test's own few-line reader of the Cookie header, enough for the
+  // invite and pending-identity cookies these requests carry.
+  app.use((req, _res, next) => {
+    const header = req.headers.cookie ?? "";
+    req.cookies = Object.fromEntries(header.split(/;\s*/).filter(Boolean).map((pair) => {
+      const at = pair.indexOf("=");
+      return [pair.slice(0, at), decodeURIComponent(pair.slice(at + 1))];
+    }));
+    next();
+  });
   app.use(authMiddleware);
   app.use("/api", authRouter, localAuthRouter, seedInvitesRouter);
   return app;
