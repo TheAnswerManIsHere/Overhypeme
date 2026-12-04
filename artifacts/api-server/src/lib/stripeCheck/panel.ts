@@ -6,10 +6,14 @@
  * dashboard*; Admin/User UX Impact). Read from the worklist, the coverage row
  * and `admin_actions`, with no copy kept for either surface.
  */
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { adminActionsTable, asyncJobsTable, usersTable, IN_FLIGHT_JOB_STATUSES, type StripeCheckAction, type StripeCheckKind, type StripeCheckRunSummary, type StripeCheckProgress } from "@workspace/db/schema";
-import { STRIPE_CHECK_CADENCE_MS, STRIPE_CHECK_QUEUE } from "./run";
+import { STRIPE_CHECK_BRAKE_DEFAULT, STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_CADENCE_MS, STRIPE_CHECK_QUEUE } from "./run";
+import { isRepairable } from "./repair";
+import { getConfigInt } from "../adminConfig";
+
+const readBrakeLimit = () => getConfigInt(STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_BRAKE_DEFAULT);
 import { readStripeCheckState, type StripeCheckState } from "./state";
 
 /** Past this since the last complete run, the panel says the check is overdue (the task's cadence plus its grace). */
@@ -33,15 +37,46 @@ const KIND_TITLE: Record<StripeCheckKind, string> = {
   unreadable: "Could not be read from Stripe",
 };
 
-/** Why an item was not fixed automatically, and what to do (increment 4a: automatic repair is not built yet). */
-function whatToDo(action: StripeCheckAction, explained: boolean): { why: string; todo: string } {
+/** Why the last run did not repair a remaining item, read from its summary (increment 4b). */
+type LastAttempt =
+  | { kind: "held"; limit: number; members: number }
+  | { kind: "not_repaired"; outcome: "failed" | "refused"; reason: string }
+  | { kind: "none" };
+
+function lastAttemptOf(run: StripeCheckRunSummary | null, objectId: string, kind: StripeCheckKind): LastAttempt {
+  if (!run) return { kind: "none" };
+  if (run.brake?.held.includes(objectId)) return { kind: "held", limit: run.brake.limit, members: run.brake.members };
+  const failed = run.notRepaired?.find((n) => n.objectId === objectId && n.kind === kind);
+  if (failed) return { kind: "not_repaired", outcome: failed.outcome, reason: failed.reason };
+  return { kind: "none" };
+}
+
+/** Why an item was not fixed automatically, and what to do. */
+function whatToDo(action: StripeCheckAction, explained: boolean, last: LastAttempt, repairable: boolean): { why: string; todo: string } {
   switch (action) {
     case "repair":
+      if (!repairable) return { why: "No repair from Stripe applies to it.", todo: "Look the object up in Stripe's dashboard and act there." };
+      if (last.kind === "held") {
+        return {
+          why: last.limit === 0
+            ? "It would remove access or credits, and every removal is held for a person (the limit is 0)."
+            : `It would remove access or credits, and the last check's removals reached ${last.members} members, more than its limit of ${last.limit}. None was applied.`,
+          todo: "Confirm in Stripe's dashboard that this member's access or credits should go, then press Repair from Stripe.",
+        };
+      }
+      if (last.kind === "not_repaired") {
+        return {
+          why: `The automatic repair ${last.outcome === "failed" ? "failed" : "was refused"}: ${last.reason}.`,
+          todo: last.outcome === "failed"
+            ? "Press Repair from Stripe to try again; the next check also tries again."
+            : "Look the object up in Stripe's dashboard and act there.",
+        };
+      }
       return {
-        why: "Automatic repair is not switched on yet.",
+        why: "Not repaired yet: the last check did not reach it.",
         todo: explained
-          ? "A missed Stripe event explains it: replay that event under Missed Stripe events, and the next check will confirm."
-          : "No missed event explains it: correct it from Stripe's dashboard, or wait for automatic repair.",
+          ? "Press Repair from Stripe, or wait for the next check. A missed Stripe event explains it and is replayed after the repair."
+          : "Press Repair from Stripe, or wait for the next check.",
       };
     case "another_action":
       return { why: "No repair from Stripe can settle this; a person has to decide.", todo: "Look the object up in Stripe's dashboard and act there." };
@@ -60,6 +95,10 @@ export interface StripeCheckItemView {
   explained: boolean;
   why: string;
   todo: string;
+  /** Whether Repair from Stripe is offered on its row. */
+  repairable: boolean;
+  /** True when the last run held its repair under the brake. */
+  heldByBrake: boolean;
   member: { id: string; label: string } | null;
   firstSeenAt: string;
   lastVerifiedAt: string;
@@ -76,7 +115,11 @@ export interface StripeCheckView {
   /** The run in progress: queued (no progress yet) or reading/recording. */
   running: { jobId: number; status: string; progress: StripeCheckProgress | null } | null;
   overdue: boolean;
+  /** The brake's current setting: members one run may remove access or credits from. */
+  brakeLimit: number;
   items: StripeCheckItemView[];
+  /** What the last run repaired, in words, with each member's name. */
+  repaired: Array<{ objectId: string; kind: StripeCheckKind; title: string; sentence: string; removed: boolean; member: { id: string; label: string } | null }>;
 }
 
 /** Overdue: no complete run (or, before the first, no run) for longer than the cadence and its grace. */
@@ -93,7 +136,9 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
   const [job] = await db.select({ id: asyncJobsTable.id, status: asyncJobsTable.status }).from(asyncJobsTable)
     .where(and(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE), inArray(asyncJobsTable.status, [...IN_FLIGHT_JOB_STATUSES])))
     .limit(1);
-  const userIds = [...new Set(state.open.map((i) => i.userId).filter((x): x is string => !!x))];
+  const lastRun = state.coverage?.lastRunSummary ?? null;
+  const repairedItems = lastRun?.repairedItems ?? [];
+  const userIds = [...new Set([...state.open.map((i) => i.userId), ...repairedItems.map((r) => r.userId)].filter((x): x is string => !!x))];
   const users = userIds.length
     ? await db.select({ id: usersTable.id, displayName: usersTable.displayName, firstName: usersTable.firstName, lastName: usersTable.lastName, email: usersTable.email })
       .from(usersTable).where(inArray(usersTable.id, userIds))
@@ -107,8 +152,15 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
     lastCompleteRunAt: lastComplete?.toISOString() ?? null,
     running: job ? { jobId: job.id, status: job.status, progress: state.coverage?.runProgress ?? null } : null,
     overdue: overdueOf(state, now),
+    brakeLimit: await readBrakeLimit(),
+    repaired: repairedItems.map((r) => {
+      const u = r.userId ? byId.get(r.userId) : undefined;
+      return { objectId: r.objectId, kind: r.kind as StripeCheckKind, title: KIND_TITLE[r.kind as StripeCheckKind] ?? r.kind, sentence: r.sentence, removed: r.removed, member: u ? { id: u.id, label: memberLabel(u) } : null };
+    }),
     items: state.open.map((i) => {
       const u = i.userId ? byId.get(i.userId) : undefined;
+      const repairable = i.action === "repair" && isRepairable(i.kind, i.objectId);
+      const last = lastAttemptOf(lastRun, i.objectId, i.kind);
       return {
         id: i.id,
         objectId: i.objectId,
@@ -117,7 +169,9 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
         action: i.action,
         sentence: i.sentence,
         explained: i.explained,
-        ...whatToDo(i.action, i.explained),
+        ...whatToDo(i.action, i.explained, last, repairable),
+        repairable,
+        heldByBrake: last.kind === "held",
         member: u ? { id: u.id, label: memberLabel(u) } : null,
         firstSeenAt: i.firstSeenAt.toISOString(),
         lastVerifiedAt: i.lastVerifiedAt.toISOString(),
@@ -134,18 +188,24 @@ export interface StripeCheckDashboard {
   oldestOpenAt: string | null;
   lastRun: { at: string; complete: boolean } | null;
   overdue: boolean;
-  /** Repairs made automatically in the last seven days, by kind; empty until automatic repair exists (increment 4b). */
-  repairedThisWeek: { total: number; byKind: Record<string, number> };
+  /** Repairs the check made by itself in the last seven days, by kind, with the newest few in words. */
+  repairedThisWeek: { total: number; byKind: Record<string, number>; newest: Array<{ at: string; sentence: string }> };
+  /** Removals the last run held under the brake (they are open items too). */
+  heldByBrake: number;
 }
 
 export async function readStripeCheckDashboard(now = new Date()): Promise<StripeCheckDashboard> {
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
-  const [state, repairs] = await Promise.all([
+  // The check's own repairs (no actor): the dashboard's line says "fixed automatically".
+  const repaired = and(eq(adminActionsTable.action, "stripe_check_repair"), isNull(adminActionsTable.actorId), gte(adminActionsTable.createdAt, weekAgo), sql`${adminActionsTable.detail}->>'phase' = 'outcome'`, sql`${adminActionsTable.detail}->>'outcome' = 'repaired'`);
+  const [state, repairs, newest] = await Promise.all([
     readStripeCheckState(),
     db.select({ kind: sql<string>`${adminActionsTable.detail}->>'kind'`, n: sql<number>`count(*)::int` })
       .from(adminActionsTable)
-      .where(and(eq(adminActionsTable.action, "stripe_check_repair"), gte(adminActionsTable.createdAt, weekAgo), sql`${adminActionsTable.detail}->>'phase' = 'outcome'`, sql`${adminActionsTable.detail}->>'outcome' = 'repaired'`))
+      .where(repaired)
       .groupBy(sql`${adminActionsTable.detail}->>'kind'`),
+    db.select({ at: adminActionsTable.createdAt, sentence: sql<string | null>`${adminActionsTable.detail}->>'sentence'` })
+      .from(adminActionsTable).where(repaired).orderBy(desc(adminActionsTable.createdAt)).limit(3),
   ]);
   const lastRun = state.coverage?.lastRunSummary ?? null;
   return {
@@ -154,6 +214,11 @@ export async function readStripeCheckDashboard(now = new Date()): Promise<Stripe
     oldestOpenAt: state.open[0]?.firstSeenAt.toISOString() ?? null,
     lastRun: lastRun ? { at: lastRun.finishedAt, complete: lastRun.complete } : null,
     overdue: overdueOf(state, now),
-    repairedThisWeek: { total: repairs.reduce((s, r) => s + r.n, 0), byKind: Object.fromEntries(repairs.map((r) => [r.kind ?? "other", r.n])) },
+    repairedThisWeek: {
+      total: repairs.reduce((s, r) => s + r.n, 0),
+      byKind: Object.fromEntries(repairs.map((r) => [r.kind ?? "other", r.n])),
+      newest: newest.filter((r) => r.sentence).map((r) => ({ at: r.at.toISOString(), sentence: r.sentence! })),
+    },
+    heldByBrake: lastRun?.brake?.engaged ? lastRun.brake.held.length : 0,
   };
 }

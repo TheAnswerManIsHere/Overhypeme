@@ -925,7 +925,27 @@ async function applyRefund(
   // customer refunded part of a purchase has not stopped being entitled to it.
   const isFullRefund = prepared.amountRefunded >= prepared.chargeAmount;
 
-  await tx.insert(membershipHistoryTable).values({
+  // Already in the state this refund describes — refunded in full, or this
+  // partial amount already recorded — so nothing more is written. A repair from
+  // the check against Stripe (launch Phase 10, increment 4b) and the late event
+  // it stood in for can each reach here; neither may add a second history row.
+  if (isFullRefund && source.lifecycleStatus === "refunded") {
+    return { applied: false, userId: source.userId, reason: "already_refunded", notifications: [] };
+  }
+  const [recorded] = await tx
+    .select({ id: membershipHistoryTable.id })
+    .from(membershipHistoryTable)
+    .where(and(
+      eq(membershipHistoryTable.event, isFullRefund ? "refund" : "partial_refund"),
+      eq(membershipHistoryTable.stripePaymentIntentId, prepared.paymentIntentId),
+      eq(membershipHistoryTable.amount, prepared.amountRefunded),
+    ))
+    .limit(1);
+  if (recorded && !isFullRefund) {
+    return { applied: false, userId: source.userId, reason: "partial_refund", notifications: [] };
+  }
+
+  if (!recorded) await tx.insert(membershipHistoryTable).values({
     userId: source.userId,
     event: isFullRefund ? "refund" : "partial_refund",
     amount: prepared.amountRefunded,

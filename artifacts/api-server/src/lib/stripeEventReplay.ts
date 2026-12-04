@@ -54,12 +54,12 @@ export interface ReplayDeps {
   /** The mode the sync instance was built for; null when it cannot be told. */
   syncMode: (sync: StripeSyncApi) => boolean | null;
   /** Writes one admin_actions row for this replay (a seam so a failed write can be tested). */
-  record: (actorId: string, detail: Record<string, unknown>) => Promise<void>;
+  record: (actorId: string | null, detail: Record<string, unknown>) => Promise<void>;
 }
 
 const ACTION: AdminAction = "stripe_event_replayed";
 
-async function record(actorId: string, detail: Record<string, unknown>): Promise<void> {
+async function record(actorId: string | null, detail: Record<string, unknown>): Promise<void> {
   await db.insert(adminActionsTable).values({ actorId, action: ACTION, detail });
 }
 
@@ -70,7 +70,12 @@ const realDeps: ReplayDeps = {
   record,
 };
 
-export async function replayStripeEvent(eventId: string, actorId: string, overrides: Partial<ReplayDeps> = {}): Promise<ReplayResult> {
+/**
+ * `actorId` is the admin who pressed Replay, or null for the automatic check
+ * against Stripe, which replays what is safe to replay after its repairs
+ * (launch Phase 10, increment 4b).
+ */
+export async function replayStripeEvent(eventId: string, actorId: string | null, overrides: Partial<ReplayDeps> = {}): Promise<ReplayResult> {
   if (!STRIPE_EVENT_ID.test(eventId)) return { outcome: "refused", reason: "malformed_id", eventId };
   const deps: ReplayDeps = { ...realDeps, ...overrides };
 

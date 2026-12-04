@@ -88,8 +88,26 @@ function checkRunLine(d: Detail): string | null {
     const why = list(d["incomplete"])[0];
     return `${mode ? `${mode} mode, ` : ""}${by}: incomplete${why ? ` (${why})` : ""}; nothing was resolved`;
   }
-  const found = counts([[num(d["newItems"]), "new"], [num(d["resolved"]), "resolved"], [num(d["open"]), "waiting"]]);
+  const found = counts([[num(d["repaired"]), "repaired"], [num(d["replayed"]), "replayed"], [num(d["newItems"]), "new"], [num(d["resolved"]), "resolved"], [num(d["open"]), "waiting"]]);
   return `${mode ? `${mode} mode, ` : ""}${by}: ${num(d["examined"]) ?? 0} checked${found ? `; ${found}` : "; nothing wrong"}`;
+}
+
+const REPAIR_OUTCOME: Record<string, string> = {
+  repaired: "repaired from Stripe",
+  nothing_to_change: "nothing to change: already matched Stripe",
+  held: "held: it would remove access or credits, over the run's limit",
+  refused: "refused",
+  failed: "failed",
+};
+
+/** A repair from Stripe in words: the object, and what came of it (launch Phase 10, increment 4b). */
+function repairLine(d: Detail): string | null {
+  const object = str(d["objectId"]);
+  if (d["phase"] === "attempt") return object ? `Started for ${object}` : null;
+  const outcome = str(d["outcome"]);
+  const said = outcome ? REPAIR_OUTCOME[outcome] ?? outcome : null;
+  const reason = str(d["reason"]);
+  return [object, said ? `${said}${reason && (outcome === "refused" || outcome === "failed") ? ` (${reason})` : ""}` : null].filter(Boolean).join(": ") || null;
 }
 
 /** Each action: a short title, and a line of detail when the record carries one. */
@@ -165,6 +183,10 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   stripe_check_run: {
     title: "Check against Stripe",
     detail: (d) => checkRunLine(d),
+  },
+  stripe_check_repair: {
+    title: "Repair from Stripe",
+    detail: (d) => repairLine(d),
   },
   look_sample_set: { title: "Look sample set" },
   report_upheld: { title: "A report upheld: kept hidden" },

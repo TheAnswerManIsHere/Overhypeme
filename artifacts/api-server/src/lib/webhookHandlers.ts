@@ -1128,8 +1128,22 @@ async function applyDomainEvent(
   const result = await applyPrepared(tx, prepared.entitlement);
   if (prepared.pack) await applyPack(tx, prepared.pack);
 
-  if (prepared.historyWrites.length > 0) {
-    await tx.insert(membershipHistoryTable).values(prepared.historyWrites);
+  // An invoice is paid once. Its `invoice_paid` row may already be there from a
+  // repair by the check against Stripe (launch Phase 10, increment 4b) that
+  // stood in for this very event; a second row would double the payment in the
+  // member's history.
+  const historyWrites: PreparedDomainEvent["historyWrites"] = [];
+  for (const row of prepared.historyWrites) {
+    if (row.event === "invoice_paid" && row.stripeInvoiceId) {
+      const [had] = await tx.select({ id: membershipHistoryTable.id }).from(membershipHistoryTable)
+        .where(and(eq(membershipHistoryTable.event, "invoice_paid"), eq(membershipHistoryTable.stripeInvoiceId, row.stripeInvoiceId)))
+        .limit(1);
+      if (had) continue;
+    }
+    historyWrites.push(row);
+  }
+  if (historyWrites.length > 0) {
+    await tx.insert(membershipHistoryTable).values(historyWrites);
   }
 
   return result.notifications;

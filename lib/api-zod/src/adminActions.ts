@@ -67,6 +67,8 @@ export const ADMIN_ACTION_VALUES = [
   "stripe_event_replayed",
   // A run of the automatic check against Stripe, scheduled or started by an admin (launch Phase 10, increment 4)
   "stripe_check_run",
+  // One repair from Stripe of a finding of that check: an attempt row before, an outcome row after; by the check itself or an admin (launch Phase 10, increment 4b)
+  "stripe_check_repair",
   // A look's site-wide sample set from an engine-evaluation picture (launch Phase 7, increment 6)
   "look_sample_set",
 ] as const;

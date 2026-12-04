@@ -44,3 +44,18 @@ describe("the History line of a check against Stripe", () => {
       .toBe("test mode, automatic: incomplete (Stripe could not be reached); nothing was resolved");
   });
 });
+
+describe("the History line of a repair from Stripe (launch Phase 10, increment 4b)", () => {
+  const repair = (detail: Record<string, unknown>) => entry("stripe_check_repair", detail);
+  it("names the object and what came of it, with why when it was refused or failed", () => {
+    expect(describeHistory(repair({ phase: "outcome", outcome: "repaired", objectId: "sub_1" }))).toMatchObject({ title: "Repair from Stripe", detail: "sub_1: repaired from Stripe" });
+    expect(describeHistory(repair({ phase: "outcome", outcome: "held", objectId: "sub_1" })).detail).toMatch(/^sub_1: held: it would remove access or credits/);
+    expect(describeHistory(repair({ phase: "outcome", outcome: "failed", reason: "Stripe did not answer", objectId: "pi_1" })).detail).toBe("pi_1: failed (Stripe did not answer)");
+    expect(describeHistory(repair({ phase: "attempt", objectId: "in_1" })).detail).toBe("Started for in_1");
+  });
+
+  it("a run's line counts what it repaired and replayed", () => {
+    expect(describeHistory(entry("stripe_check_run", { mode: "test", actor: "schedule", complete: true, examined: 9, repaired: 2, replayed: 1, open: 0 })).detail)
+      .toBe("test mode, automatic: 9 checked; 2 repaired, 1 replayed");
+  });
+});
