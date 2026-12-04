@@ -1,12 +1,58 @@
 /**
- * @purpose The member help side panel (launch Phase 13, increment 5): the help for the page on screen, opened by the page's help control or a tip's "Read more", never blocking the page under it. Loaded only when help is first opened.
+ * @purpose The member help side panel (launch Phase 13, increment 5): the help for the page on screen, opened by the page's help control or a tip's "Read more". It never blocks the page under it: where the screen leaves room beside it, it is non-modal, with no overlay, and stays open while the member works on the page; on a narrow screen, which it fills, it is modal. Its frame ships with the app shell and only the help itself loads on first open, with its own loading and "help couldn't load" states, so a failed download never reloads the page or loses what the member typed.
  * @subsystem public-site
  */
+import { useEffect, useState, type ComponentType } from "react";
+import { Loader2 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { MemberHelpView } from "./MemberHelpView";
+import { Button } from "@/components/ui/Button";
+import type { MemberHelpViewProps } from "./MemberHelpView";
 import type { MemberHelpTarget } from "./MemberHelpContext";
 
-export default function MemberHelpPanel({
+/** Wide enough that a usable page remains beside the panel. */
+const SIDE_BY_SIDE = "(min-width: 1024px)";
+
+function useSideBySide(): boolean {
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia?.(SIDE_BY_SIDE).matches === true);
+  useEffect(() => {
+    const mql = window.matchMedia?.(SIDE_BY_SIDE);
+    if (!mql) return;
+    const onChange = () => setWide(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+  return wide;
+}
+
+type ViewState =
+  | { kind: "loading" }
+  | { kind: "error" }
+  | { kind: "ready"; View: ComponentType<MemberHelpViewProps> };
+
+/**
+ * The help itself, loaded once on first open. A plain import, not the routes'
+ * `lazyWithRetry`: that one reloads the document when a chunk fails, which is
+ * right for a page that cannot render and wrong for help opened over a page
+ * holding a member's draft. Each retry is a fresh import.
+ */
+function useMemberHelpView(open: boolean): { state: ViewState; retry: () => void } {
+  const [state, setState] = useState<ViewState>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!open || state.kind === "ready") return;
+    let cancelled = false;
+    setState({ kind: "loading" });
+    import("./MemberHelpView").then(
+      (m) => { if (!cancelled) setState({ kind: "ready", View: m.MemberHelpView }); },
+      () => { if (!cancelled) setState({ kind: "error" }); },
+    );
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads on open or retry only
+  }, [open, attempt]);
+  return { state, retry: () => setAttempt((n) => n + 1) };
+}
+
+export function MemberHelpPanel({
   open,
   onOpenChange,
   target,
@@ -17,21 +63,44 @@ export default function MemberHelpPanel({
   target: MemberHelpTarget;
   onNavigate: (target: MemberHelpTarget) => void;
 }) {
+  const sideBySide = useSideBySide();
+  const { state, retry } = useMemberHelpView(open);
+  // Beside the page, working on the page must not close help: only Escape and the close button do.
+  const keepOpen = sideBySide ? (e: Event) => e.preventDefault() : undefined;
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto" data-testid="member-help-panel">
+    <Sheet open={open} onOpenChange={onOpenChange} modal={!sideBySide}>
+      <SheetContent
+        side="right"
+        overlay={!sideBySide}
+        onInteractOutside={keepOpen}
+        className="w-full sm:max-w-md overflow-y-auto shadow-2xl"
+        data-testid="member-help-panel"
+        data-modal={sideBySide ? "false" : "true"}
+      >
         <SheetHeader>
           <SheetTitle>Help</SheetTitle>
           <SheetDescription className="sr-only">Help for the page you are on.</SheetDescription>
         </SheetHeader>
         <div className="mt-4">
-          <MemberHelpView
-            surface="panel"
-            page={target.page}
-            section={target.section}
-            onHelpNavigate={(page, section) => onNavigate({ page, section })}
-            onLeave={() => onOpenChange(false)}
-          />
+          {state.kind === "ready" ? (
+            <state.View
+              surface="panel"
+              page={target.page}
+              section={target.section}
+              onHelpNavigate={(page, section) => onNavigate({ page, section })}
+              onLeave={() => onOpenChange(false)}
+            />
+          ) : state.kind === "error" ? (
+            <div role="alert" className="space-y-3" data-testid="member-help-panel-error">
+              <p className="text-sm">Help couldn't load. Check your connection and try again.</p>
+              <Button variant="outline" size="sm" onClick={retry}>Try again</Button>
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading help…
+            </p>
+          )}
         </div>
       </SheetContent>
     </Sheet>

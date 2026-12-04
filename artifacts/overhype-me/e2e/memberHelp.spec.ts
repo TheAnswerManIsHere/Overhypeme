@@ -175,4 +175,69 @@ test.describe("member help", () => {
     await expect(page.getByLabel(/What's it about/i)).toHaveValue(expected!);
     await expect(page.getByLabel(/Message/i)).toHaveValue("Half-written question");
   });
+
+  // Review round 1 (Codex 4805508708): a failed help download is help's own
+  // error — the page is not reloaded and a typed draft survives.
+  test("a failed help download leaves the page and its draft alone, and Try again opens help", async ({ page }) => {
+    await seedIdentity(page);
+    await page.goto("/support");
+    await page.getByLabel(/Message/i).fill("Half-written question");
+    let navigations = 0;
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) navigations += 1; });
+    const block = (route: import("@playwright/test").Route) => route.abort();
+    await page.route("**/components/help/MemberHelpView.tsx*", block);
+    await page.getByTestId("member-help-control").click();
+    await expect(page.getByTestId("member-help-panel-error")).toBeVisible();
+    expect(navigations, "the page was not reloaded").toBe(0);
+    await page.unroute("**/components/help/MemberHelpView.tsx*", block);
+    await page.getByTestId("member-help-panel-error").getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("member-help-body").locator("h1")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel(/Message/i)).toHaveValue("Half-written question");
+  });
+
+  // Review round 1 (Codex 4805508725): beside the page, help never blocks it.
+  test("on a wide screen the page stays usable while help is open; on a phone help fills the screen", async ({ page }) => {
+    await seedIdentity(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/support");
+    await page.getByTestId("member-help-control").click();
+    const panel = page.getByTestId("member-help-panel");
+    await expect(panel).toHaveAttribute("data-modal", "false");
+    await expect(page.getByTestId("member-help-body").locator("h1")).toBeVisible();
+    await page.getByLabel(/Message/i).click();
+    await page.keyboard.type("Typed while reading help");
+    await expect(page.getByLabel(/Message/i)).toHaveValue("Typed while reading help");
+    await expect(panel, "working on the page does not close help").toBeVisible();
+    await panel.getByTestId("member-help-search").click();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.getByTestId("member-help-control").click();
+    await expect(page.getByTestId("member-help-panel")).toHaveAttribute("data-modal", "true");
+  });
+
+  // Review round 1 (Codex 4805508717): sections of a /help page are history entries.
+  test("Back moves between the sections chosen on a help page, then leaves it", async ({ page }) => {
+    await page.goto("/help");
+    await page.goto("/help/credits-and-membership");
+    const body = page.getByTestId("member-help-body");
+    await expect(body.locator("h1")).toBeVisible();
+    const sections = await body.locator("h2").evaluateAll((hs) => hs.map((h) => h.id));
+    expect(sections.length).toBeGreaterThan(2);
+    for (const id of [sections[0], sections[1]]) {
+      const title = (await body.locator(`h2[id="${id}"]`).textContent()) ?? "";
+      await page.getByTestId("member-help-search").fill(title.slice(0, 20));
+      await page.getByTestId("member-help-results").getByRole("button").filter({ hasText: title }).first().click();
+      await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/help/credits-and-membership#${sections[0]}$`));
+    await expect(body.locator(`h2[id="${sections[0]}"]`)).toBeInViewport();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/help\/credits-and-membership$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/help$/);
+  });
 });

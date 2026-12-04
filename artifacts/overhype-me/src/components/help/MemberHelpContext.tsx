@@ -1,11 +1,9 @@
 /**
- * @purpose The member help panel's state and its one way in (launch Phase 13, increment 5): `openMemberHelp(page, section)` from the page's help control or a "?" tip's "Read more", and the panel itself loaded only the first time help is opened, so member pages carry no help text until then.
+ * @purpose The member help panel's state and its one way in (launch Phase 13, increment 5): `openMemberHelp(page, section)` from the page's help control or a "?" tip's "Read more". The panel's frame is here; its help text loads only the first time help is opened (MemberHelpPanel), so member pages carry none until then.
  * @subsystem public-site
  */
-import { createContext, Suspense, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { lazyWithRetry as lazy } from "@/lib/lazy-retry";
-
-const MemberHelpPanel = lazy(() => import("./MemberHelpPanel"));
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { MemberHelpPanel } from "./MemberHelpPanel";
 
 export interface MemberHelpTarget {
   /** A member help page's slug; "" is the help index. */
@@ -33,11 +31,7 @@ export function MemberHelpProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      {target && (
-        <Suspense fallback={null}>
-          <MemberHelpPanel open={open} onOpenChange={setOpen} target={target} onNavigate={setTarget} />
-        </Suspense>
-      )}
+      {target && <MemberHelpPanel open={open} onOpenChange={setOpen} target={target} onNavigate={setTarget} />}
     </Ctx.Provider>
   );
 }
