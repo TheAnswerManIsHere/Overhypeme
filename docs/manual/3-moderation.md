@@ -42,10 +42,13 @@ increment 2):
 
 1. **Triage.** The cheap first pass. The moderator sees the submitted fact
    (its wording can be edited here and only here), the duplicate check's
-   verdict, and who sent it, and either **rejects** it (with a reason) or
-   **[provisionally approves](../ai-context/glossary.md#provisional-approval)** it. Provisional approval is the moment the paid
-   **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin; before it, none of that spend has
-   happened.
+   verdict, who sent it, and the **AI's suggestion** — accept, or reject for
+   a named reason, with why — and either **rejects** it (with a reason) or
+   **[provisionally approves](../ai-context/glossary.md#provisional-approval)** it. The suggestion is advice and
+   nothing more: it moves no fact, and the queue's header shows how often the
+   moderator's own call matched it. Provisional approval is the moment the paid
+   **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin; before it, the only spend is that
+   small suggestion.
 
 2. **Reading.** The fact is read: research, then a draft humor note saying
    what the joke is. The moderator edits the note if needed and approves it,
@@ -238,8 +241,10 @@ or by anyone downstream, as if it did.
   prevents a well-meaning admin from activating a legally-consequential
   integration before its safeguards exist.
 - **Cost-gating, in order.** Enrichment and renders both cost
-  money. A cheap human triage gate first means no paid work runs on spam,
-  duplicates, or low-quality submissions. → [Staged, cost-gated moderation](../ai-context/decisions.md)
+  money. A cheap human triage gate first means no expensive work runs on
+  spam, duplicates, or low-quality submissions. The one paid call before
+  that gate is the triage suggestion, a small text-model call that only
+  advises, because deciding the queue faster was worth its cost. → [Staged, cost-gated moderation](../ai-context/decisions.md)
 
 - **The Visual Concept earned its own gate.** It used to be one control buried in
   a single bundled "visual review" step, and renders fired the instant

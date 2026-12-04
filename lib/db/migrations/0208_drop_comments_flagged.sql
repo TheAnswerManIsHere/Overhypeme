@@ -39,17 +39,17 @@ BEGIN
     SELECT 1 FROM information_schema.columns
      WHERE table_schema = current_schema() AND table_name = 'comments' AND column_name = 'flagged'
   ) THEN
-    RAISE NOTICE '0207: comments.flagged already dropped; nothing to do';
+    RAISE NOTICE '0208: comments.flagged already dropped; nothing to do';
     RETURN;
   END IF;
 
   EXECUTE 'SELECT count(*) FROM comments WHERE status = ''approved'' AND flagged' INTO hidden_approved;
   IF hidden_approved > 0 THEN
-    RAISE EXCEPTION '0207: % comments are approved and flagged, which dropping the column would make visible; resolve them first', hidden_approved;
+    RAISE EXCEPTION '0208: % comments are approved and flagged, which dropping the column would make visible; resolve them first', hidden_approved;
   END IF;
   EXECUTE 'SELECT count(*) FROM comments WHERE status = ''pending'' AND flagged' INTO pending_flagged;
   SELECT count(*) INTO rejected_n FROM comments WHERE status = 'rejected';
 
   ALTER TABLE "comments" DROP COLUMN "flagged";
-  RAISE NOTICE '0207: dropped comments.flagged (% pending comments were flagged and stay held; % rejected comments stay removed)', pending_flagged, rejected_n;
+  RAISE NOTICE '0208: dropped comments.flagged (% pending comments were flagged and stay held; % rejected comments stay removed)', pending_flagged, rejected_n;
 END $$;

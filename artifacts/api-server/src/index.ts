@@ -27,6 +27,7 @@ import { attachShutdownHandlers } from "./shutdown";
 import { registerEmailHandler } from "./lib/email.js";
 import { prepareListMailAtStart } from "./lib/emailChoices.js";
 import { registerEnrichmentJobHandlers } from "./lib/enrichmentJobs.js";
+import { registerTriageSuggestionHandler } from "./lib/triageSuggestion";
 import { registerReadingJobHandlers } from "./lib/readingJobs.js";
 import { registerImagePromptHandlers } from "./lib/imagePromptJobs.js";
 import { registerComparisonHandlers } from "./lib/comparison/runs.js";
@@ -805,6 +806,7 @@ initPricingCache().catch((err: unknown) =>
 registerEmailHandler();
 registerEnrichmentJobHandlers();
 registerReadingJobHandlers();
+registerTriageSuggestionHandler();
 registerImagePromptHandlers();
 registerGagFoldHandler();
 registerFactBulkHandler();

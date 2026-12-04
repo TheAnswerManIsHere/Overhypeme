@@ -1,5 +1,5 @@
 /**
- * @purpose Real-browser checks of the identity flow's Phases 1, 3 and 4 (#719, #722, #856): the identity sheet opens for a cold visitor on every ordinary page including not-found and closes on save or another tab's save, never opens on sign-in pages or on the report and contact pages, share links fill only what is missing, the first landing on a shared meme shows its content and leaving asks, route builders wait for a complete identity, sign-out clears the browser copy, and signed-out capture sends no name to the server; on a shared meme an in-page action asks first and then runs, and a signed-out heart goes straight to sign-in without asking; a cold fact page asks on arrival and never shows its fact before a name is saved, then renders whole, and the name tag never shows pronouns nobody chose.
+ * @purpose Real-browser checks of the identity flow's Phases 1, 3 and 4 (#719, #722, #856): the identity sheet opens for a cold visitor on every ordinary page including not-found and closes on save or another tab's save, never opens on sign-in pages or on the report and contact pages, share links fill only what is missing, the sheet's × closes it so the tab browses as David Franklin while creation still asks and closing there returns to the fact, the first landing on a shared meme shows its content and leaving asks, route builders wait for a complete identity, sign-out clears the browser copy, and signed-out capture sends no name to the server; on a shared meme an in-page action asks first and then runs, and a signed-out heart goes straight to sign-in without asking; a cold fact page asks on arrival and never shows its fact before a name is saved, then renders whole, and the name tag never shows pronouns nobody chose.
  * @subsystem public-site
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -424,5 +424,74 @@ test.describe("Identity flow, Phase 4: a fact page asks first; the name tag show
     await expect(tag).toBeVisible();
     await expect(tag).not.toContainText("he/him");
     await expect(tag).not.toContainText("(");
+  });
+});
+
+test.describe("The name sheet can be closed (#1557)", () => {
+  const PHONE = { width: 390, height: 844 };
+
+  for (const [label, viewport] of [["phone", PHONE], ["desktop", DESKTOP]] as const) {
+    test(`on a ${label}, the × lets a cold visitor read a fact as David Franklin, saving nothing`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await stubPublicFacts(page, { facts: [factDetail({ id: 701, text: "{NAME} taught {POSS} shadow to fetch." })] });
+      await page.goto("/facts/701");
+      await sheet(page).getByTestId("identity-close").click();
+      await expectNoSheet(page);
+      await expect(page.getByText(/David Franklin taught his shadow to fetch/).first()).toBeVisible();
+      expect(await stored(page)).toEqual({ name: null, pronouns: null });
+    });
+  }
+
+  test("Escape closes it too, and a reload of the tab keeps the close", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await stubPublicFacts(page, { facts: [factDetail({ id: 702, text: "{NAME} out-stared the sun." })] });
+    await page.goto("/facts/702");
+    await expect(sheet(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expectNoSheet(page);
+    await page.reload();
+    await expectNoSheet(page);
+    await expect(page.getByText(/David Franklin out-stared the sun/).first()).toBeVisible();
+  });
+
+  test("a freshly opened tab in the same browser asks again (Q15, Q19)", async ({ context, page }) => {
+    await page.setViewportSize(DESKTOP);
+    await stubPublicFacts(page, { facts: [] });
+    await page.goto("/");
+    await sheet(page).getByTestId("identity-close").click();
+    await expectNoSheet(page);
+    const fresh = await context.newPage();
+    await fresh.setViewportSize(DESKTOP);
+    await stubPublicFacts(fresh, { facts: [] });
+    await fresh.goto("/");
+    await expect(sheet(fresh)).toBeVisible();
+  });
+
+  test("making a meme asks again, and closing there returns to the fact (Q16, Q18)", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await stubPublicFacts(page, { facts: [factDetail({ id: 703, text: "{NAME} juggles thunder." })] });
+    await page.goto("/facts/703");
+    await sheet(page).getByTestId("identity-close").click();
+    await expectNoSheet(page);
+    await page.getByRole("button", { name: /make a meme/i }).filter({ visible: true }).first().click();
+    await expect(sheet(page)).toBeVisible();
+    await sheet(page).getByTestId("identity-close").click();
+    await page.waitForURL((u) => u.pathname === "/facts/703");
+    await expectNoSheet(page);
+    // Arriving at a builder's address directly asks too, and closing cancels it the same way.
+    await page.goto("/facts/703/overhype");
+    await expect(sheet(page)).toBeVisible();
+    await sheet(page).getByTestId("identity-close").click();
+    await page.waitForURL((u) => u.pathname === "/facts/703");
+    await expectNoSheet(page);
+  });
+
+  test("sign-up after a close starts with an empty name, never the fallback", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await stubPublicFacts(page, { facts: [] });
+    await page.goto("/");
+    await sheet(page).getByTestId("identity-close").click();
+    await page.goto("/signup");
+    await expect(page.getByPlaceholder("First").filter({ visible: true })).toHaveValue("");
   });
 });

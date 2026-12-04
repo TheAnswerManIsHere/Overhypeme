@@ -36,7 +36,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("Subscription panel — Manage billing (Issue #1189)", () => {
   it("takes this tab to the portal once its address arrives, and opens no new tab after the request", async () => {
-    render(<SubscriptionPanel />);
+    render(<SubscriptionPanel hasBillingAccount />);
     fireEvent.click(await screen.findByRole("button", { name: /Manage billing & receipts/ }));
     await waitFor(() => expect(assigned).toEqual(["https://billing.stripe.test/p/session_1"]));
     expect(opened).toEqual([]);
@@ -44,7 +44,7 @@ describe("Subscription panel — Manage billing (Issue #1189)", () => {
 
   it("a refused portal shows its error and goes nowhere", async () => {
     routes["/api/stripe/portal"] = { status: 400, body: { error: "No billing account found" } };
-    render(<SubscriptionPanel />);
+    render(<SubscriptionPanel hasBillingAccount />);
     fireEvent.click(await screen.findByRole("button", { name: /Manage billing & receipts/ }));
     expect(await screen.findByText("No billing account found")).toBeTruthy();
     expect(assigned).toEqual([]);

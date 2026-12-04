@@ -470,10 +470,3 @@ export async function listNotices(before: NoticeCursor | null = null, limit = NO
   return { rows, counters, strikes, next };
 }
 
-/** Counter-notices waiting on David: received and undecided, or accepted with the complainant not yet sent it. */
-export async function counterNoticesWaiting(): Promise<number> {
-  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(copyrightCounterNoticesTable).where(sql`
-    ${copyrightCounterNoticesTable.status} = 'received'
-    OR (${copyrightCounterNoticesTable.status} = 'accepted' AND ${copyrightCounterNoticesTable.forwardedAt} IS NULL AND ${copyrightCounterNoticesTable.restoredAt} IS NULL)`);
-  return n;
-}

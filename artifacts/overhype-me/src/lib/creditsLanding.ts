@@ -19,7 +19,7 @@ export function isCreditsArrival(pathname: string, hash: string): boolean {
 // (wouter v3 patches history.pushState); popstate and hashchange are the
 // browser's. replaceState is left out: it rewrites the URL without the
 // visitor asking to go anywhere.
-const NAVIGATION_EVENTS = ["pushState", "popstate", "hashchange"] as const;
+export const NAVIGATION_EVENTS = ["pushState", "popstate", "hashchange"] as const;
 
 /**
  * Mounted by the pricing page: it runs once the page exists, so a lazy load

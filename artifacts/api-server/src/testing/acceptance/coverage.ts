@@ -22,6 +22,7 @@ import path from "node:path";
 import { falUploadUrl } from "../../lib/aiDouble/doubles";
 import { SUGGEST_HASHTAGS_LIMIT, sanitizeHashtagsForPersistence } from "../../lib/hashtags";
 import { extractNsfwScore } from "../../lib/moderation/nsfwClassifier";
+import { parseSuggestion } from "../../lib/triageSuggestion";
 
 export type Mode = "acceptance" | "replay" | "record" | "live";
 export type Variant = "fresh" | "fixture";
@@ -97,6 +98,21 @@ export function operations(photoSha256: string): Operation[] {
       },
       min: 1,
       required: (_m, v) => v === "fixture",
+    },
+    {
+      key: "triage-suggestion",
+      journey: "2",
+      description: "the AI's triage suggestion (advice only; a background job the journey does not wait for)",
+      kind: "openai.chat",
+      target: /./,
+      matches: (r) => systemText(r).includes("You help a moderator triage submissions"),
+      // The product's own reader (lib/triageSuggestion.ts parseSuggestion): one
+      // of the five verdicts with a reason.
+      usable: (r) => parseSuggestion(content(r)) !== null,
+      min: 1,
+      // A background job: the journey moves on without waiting, so whether its
+      // call lands inside the run is timing, not a promise the journey makes.
+      required: () => false,
     },
     {
       key: "hashtags",

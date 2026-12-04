@@ -1,15 +1,16 @@
 /**
- * @purpose The identity sheet (#719): the one place a visitor is asked for their name and pronouns, mounted once at route level; it opens and closes on the identity module's decision, pre-fills whatever half is known, and suggests pronouns from the name in the browser only.
+ * @purpose The identity sheet (#719): the one place a visitor is asked for their name and pronouns, mounted once at route level; it opens and closes on the identity module's decision, pre-fills whatever half is known, suggests pronouns from the name in the browser only, and closes without saving on its × or Escape, which on a creation route also cancels the creation (#1557).
  * @subsystem public-site
  */
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useUpdateMyProfile } from "@workspace/api-client-react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { usePersonName } from "@/hooks/use-person-name";
-import { useIdentityGate } from "@/hooks/use-identity-gate";
+import { dismissIdentitySheet, useIdentityGate } from "@/hooks/use-identity-gate";
+import { creationRouteFactPath } from "@/lib/identity";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { DEFAULT_PRONOUNS, isCustomPronouns, parseCustom } from "@/lib/pronouns";
@@ -46,6 +47,7 @@ export function WelcomeModal() {
   const person = usePersonName();
   const { setName, setPronouns } = person;
   const { shouldAsk } = useIdentityGate();
+  const [location, setLocation] = useLocation();
   const { isAuthenticated, refreshUser, user } = useAuth();
   // What the sheet starts from. Signed in, each half the ACCOUNT already holds
   // wins over this browser's copy, so completing a missing name never offers
@@ -117,7 +119,7 @@ export function WelcomeModal() {
     }
   }, [open, name, pronouns, pronounsSupplied]);
 
-  // The sheet is a gate: focus moves into the visible layout when it opens
+  // The sheet holds focus while open: focus moves into the visible layout when it opens
   // (the name field, or the pronoun choices when the name is known) and Tab
   // and Shift+Tab stay inside it until it closes (#723).
   useEffect(() => {
@@ -132,6 +134,11 @@ export function WelcomeModal() {
       target?.focus();
     }, 100);
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        dismissRef.current();
+        return;
+      }
       if (e.key !== "Tab") return;
       const root = visibleRoot();
       if (!root) return;
@@ -157,6 +164,21 @@ export function WelcomeModal() {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open, knownName]);
+
+  /**
+   * The close (#1557): nothing typed is saved, and this tab browses with the
+   * fallback identity. On a creation route the creation is cancelled and the
+   * visitor returns to the fact page (Q18), which the close no longer asks on.
+   */
+  function handleDismiss() {
+    if (saving) return;
+    dismissIdentitySheet();
+    setOpen(false);
+    const factPage = creationRouteFactPath(location);
+    if (factPage) setLocation(factPage);
+  }
+  const dismissRef = useRef(handleDismiss);
+  dismissRef.current = handleDismiss;
 
   function handleNameValue(val: string) {
     nameTouchedRef.current = true;
@@ -316,10 +338,22 @@ export function WelcomeModal() {
     </>
   );
 
+  const closeButton = (
+    <button
+      type="button"
+      onClick={handleDismiss}
+      aria-label="Close"
+      data-testid="identity-close"
+      className="absolute top-3 right-3 z-20 flex items-center justify-center w-10 h-10 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+    >
+      <X className="w-5 h-5" />
+    </button>
+  );
+
   return (
     <>
       {/* ── Mobile: bottom sheet ───────────────────────────── */}
-      {/* The sheet cannot be dismissed, so it scrolls when taller than the
+      {/* The sheet scrolls when taller than the
           screen (short phones, the keyboard up, custom pronouns open); the
           inner min-h-full wrapper keeps it bottom-anchored when it fits, and
           the backdrop is fixed so it never scrolls away. */}
@@ -338,6 +372,7 @@ export function WelcomeModal() {
           transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", damping: 30, stiffness: 300 }}
           className="relative z-10 w-full bg-card rounded-t-[24px] shadow-[0_-20px_40px_rgba(0,0,0,0.5)] mt-6"
         >
+          {closeButton}
           <div className="flex justify-center pt-3">
             <div className="w-9 h-1 rounded-full bg-border" />
           </div>
@@ -357,6 +392,7 @@ export function WelcomeModal() {
 
         <div className="relative min-h-full flex p-6">
         <div className="relative z-10 w-full m-auto max-w-[1100px] grid grid-cols-[1.4fr_1fr] shadow-[0_40px_100px_rgba(0,0,0,0.7)] rounded-[28px] overflow-hidden">
+          {closeButton}
           {/* Billboard L */}
           <div className="bg-background px-20 py-24 flex flex-col justify-center">
             {billboard}

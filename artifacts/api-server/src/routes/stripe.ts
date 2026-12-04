@@ -689,7 +689,8 @@ router.post("/stripe/portal", async (req: Request, res: Response) => {
     const base = getSiteBaseUrl();
     const session = await stripe.billingPortal.sessions.create({
       customer: user.stripeCustomerId,
-      return_url: `${base}/profile?from_portal=1`,
+      // Back at Profile's Membership section, where the panel re-reads the subscription.
+      return_url: `${base}/profile?from_portal=1#membership`,
     });
 
     res.json({ url: session.url });

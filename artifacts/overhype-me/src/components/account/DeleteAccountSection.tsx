@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { useForgetThisBrowser } from "@/hooks/use-sign-out";
 import { pageNavigation } from "@/lib/navigation";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { PROFILE_SECTIONS, PROFILE_SECTION_ANCHOR } from "@/lib/profileLanding";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -43,7 +44,7 @@ export function DeleteAccountSection({ hasPassword, linkedProviders }: { hasPass
   }, [returned]);
 
   return (
-    <div className="bg-card border-2 border-destructive/40 p-6 rounded-sm shadow mb-8">
+    <div id={PROFILE_SECTIONS.deleteAccount} className={`bg-card border-2 border-destructive/40 p-6 rounded-sm shadow mb-8 ${PROFILE_SECTION_ANCHOR}`}>
       <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
         <Trash2 className="w-5 h-5 text-destructive" /> Delete your account
       </h2>

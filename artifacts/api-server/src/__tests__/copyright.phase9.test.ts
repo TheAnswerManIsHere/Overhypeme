@@ -35,6 +35,7 @@ import { addBusinessDays, isBusinessDay, isFederalHoliday, restorationWindow } f
 import { removalMail, counterForwardMail, restoredOwnerMail } from "../lib/reports/copyrightMail.js";
 import { runReportsUpkeep, CONTACT_RETENTION_MS } from "../jobs/reportsUpkeep.js";
 import { RECURRING_TASKS } from "../lib/recurringTasks.js";
+import { openReportCounts } from "../lib/reports/counts.js";
 
 const PREFIX = "t-p9cr-";
 const RUN = randomUUID().slice(0, 6);
@@ -565,5 +566,21 @@ describe("round 2 corrections (Codex, PR #1556)", () => {
     await placeRestriction(db, { kind: "meme", key: m.id, cause: "child_safety", placedBy: admin });
     const after = await request(app).post("/api/copyright/counter-notice/lookup").send({ token: a.token });
     assert.equal(after.body.what, null);
+  });
+});
+
+describe("the Reports count (merged with launch Phase 13's shared count)", () => {
+  it("a counter-notice waiting on David counts among the other reports, and leaves once decided", async () => {
+    const owner = await user();
+    const m = await meme(owner);
+    const a = await accepted(m.slug);
+    const before = await openReportCounts();
+    const id = await submitCounterNotice(a.noticeId, counter());
+    const waiting = await openReportCounts();
+    assert.equal(waiting.other.count - before.other.count, 1, "the waiting counter-notice is counted");
+    assert.equal(waiting.urgent.count, before.urgent.count, "never as urgent");
+    assert.ok(waiting.other.oldest, "the row has an oldest date");
+    await rejectCounterNotice(id, admin, null);
+    assert.equal((await openReportCounts()).other.count, before.other.count, "a decided counter-notice leaves the count");
   });
 });

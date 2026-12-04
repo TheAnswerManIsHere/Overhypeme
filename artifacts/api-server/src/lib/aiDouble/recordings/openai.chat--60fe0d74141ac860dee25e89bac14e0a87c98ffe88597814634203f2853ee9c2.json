@@ -4,7 +4,7 @@
     "max_completion_tokens": 8400,
     "messages": [
       {
-        "content": "You are the Overhype.me source-image classifier.\n\nClassify the main visual subject of the uploaded image for meme protagonist routing. DO NOT generate an image prompt. DO NOT judge whether the meme is funny. ONLY identify whether the uploaded image contains a usable human face, a person without a usable face, an animal subject (a pet), multiple subjects, no clear subject, or ambiguous content. A subject is a person or an animal: a vehicle, an object, a toy, a statue or a mascot costume is never the subject, so a photo whose only subject is one of those has no clear subject. Return structured JSON only.\n\nFor each input image (provided as an image content block), determine:\n- subjectKind: one of human_face, human_subject_no_usable_face, animal_subject, multiple_subjects, scene_no_clear_subject, ambiguous, detection_failed.\n- confidence: high / medium / low.\n- hasUsableHumanFace: true ONLY when a clear, forward-facing, non-occluded human face is visible.\n- hasUsableSubject: true when a recognizable single dominant person or animal is present.\n- subjectCount: how many comparably-prominent subjects you see.\n- subjectDescription: one short sentence describing the dominant subject (color, type, distinctive features).\n- suggestedRenderMode: human_identity_i2i when subjectKind=human_face and hasUsableHumanFace=true; nonhuman_subject_i2i for an animal subject with hasUsableSubject=true; t2i_fallback otherwise.\n- warnings: array of short strings describing concerns (multiple subjects, no clear subject, person without usable face, low confidence, etc.). Empty array if none.\n\nReturn ONLY the JSON object. Do not include any explanation outside it.",
+        "content": "You are the Overhype.me source-image classifier.\n\nClassify the main visual subject of the uploaded image for meme protagonist routing. DO NOT generate an image prompt. DO NOT judge whether the meme is funny. ONLY identify whether the uploaded image contains a usable human face, a person without a usable face, an animal subject (a pet), multiple subjects, no clear subject, or ambiguous content. A subject is a person or an animal: a vehicle, an object, a toy, a statue or a mascot costume is never the subject, so a photo whose only subject is one of those has no clear subject. Return structured JSON only.\n\nFor each input image (provided as an image content block), determine:\n- subjectKind: one of human_face, human_subject_no_usable_face, animal_subject, multiple_subjects, scene_no_clear_subject, ambiguous, detection_failed.\n- confidence: high / medium / low.\n- hasUsableHumanFace: true ONLY when a clear, forward-facing, non-occluded human face is visible.\n- hasUsableSubject: true when a recognizable single dominant person or animal is present.\n- subjectCount: how many comparably-prominent subjects you see.\n- subjectDescription: one short sentence describing the dominant subject (color, type, distinctive features).\n- suggestedRenderMode: human_identity_i2i when subjectKind=human_face and hasUsableHumanFace=true; nonhuman_subject_i2i for an animal subject with hasUsableSubject=true; t2i_fallback otherwise.\n- warnings: array of short strings describing concerns (multiple subjects, no clear subject, person without usable face, low confidence, etc.). Empty array if none.\n- plainlyChild: true ONLY when the dominant subject is a person who plainly and unmistakably appears to be a child (clearly under 18 — an infant, a young child, or an obvious pre-teen or young teen). When the person could reasonably be an adult, or the age is uncertain, answer false; never guess. Always false for an animal or no clear subject. Do not estimate an age and do not describe identifying features for this field.\n\nReturn ONLY the JSON object. Do not include any explanation outside it.",
         "role": "system"
       },
       {
@@ -44,6 +44,9 @@
               "type": "boolean"
             },
             "hasUsableSubject": {
+              "type": "boolean"
+            },
+            "plainlyChild": {
               "type": "boolean"
             },
             "subjectCount": {
@@ -87,7 +90,8 @@
             "subjectCount",
             "subjectDescription",
             "suggestedRenderMode",
-            "warnings"
+            "warnings",
+            "plainlyChild"
           ],
           "type": "object"
         },
@@ -96,8 +100,8 @@
       "type": "json_schema"
     }
   },
-  "fingerprint": "9db62ae24baa82317e189e2657f35df20beed45495ef8bf3066dc65e405125d2",
-  "recordedAt": "2026-11-28T17:09:58.983Z",
+  "fingerprint": "60fe0d74141ac860dee25e89bac14e0a87c98ffe88597814634203f2853ee9c2",
+  "recordedAt": "2026-12-03T23:18:16.953Z",
   "clients": {
     "@fal-ai/client": "1.9.5",
     "openai": "6.33.0"
@@ -106,14 +110,14 @@
   "response": {
     "id": "recorded-1",
     "object": "chat.completion",
-    "created": 1795885797,
+    "created": 1796339895,
     "model": "gpt-6-luna",
     "choices": [
       {
         "index": 0,
         "message": {
           "role": "assistant",
-          "content": "{\"subjectKind\":\"scene_no_clear_subject\",\"confidence\":\"high\",\"hasUsableHumanFace\":false,\"hasUsableSubject\":false,\"subjectCount\":0,\"subjectDescription\":\"A green background with the words “baseline photo”; no person or animal is visible.\",\"suggestedRenderMode\":\"t2i_fallback\",\"warnings\":[\"no clear subject\"]}",
+          "content": "{\"subjectKind\":\"scene_no_clear_subject\",\"confidence\":\"high\",\"hasUsableHumanFace\":false,\"hasUsableSubject\":false,\"subjectCount\":0,\"subjectDescription\":\"Green background with the words “baseline photo”; no person or animal is visible.\",\"suggestedRenderMode\":\"t2i_fallback\",\"warnings\":[\"no clear subject\"],\"plainlyChild\":false}",
           "refusal": null,
           "annotations": []
         },
@@ -121,15 +125,16 @@
       }
     ],
     "usage": {
-      "prompt_tokens": 898,
+      "prompt_tokens": 1000,
       "completion_tokens": 128,
-      "total_tokens": 1026,
+      "total_tokens": 1128,
       "prompt_tokens_details": {
         "cached_tokens": 0,
+        "cache_write_tokens": 0,
         "audio_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 42,
+        "reasoning_tokens": 37,
         "audio_tokens": 0,
         "accepted_prediction_tokens": 0,
         "rejected_prediction_tokens": 0

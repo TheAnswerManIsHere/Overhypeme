@@ -97,11 +97,11 @@ function mockFetch(subscriptionResponse: unknown, history: unknown[] = []) {
   });
 }
 
-function renderPanel() {
+function renderPanel(hasBillingAccount = true) {
   const { hook } = memoryLocation({ path: "/profile" });
   return render(
     <Router hook={hook}>
-      <SubscriptionPanel />
+      <SubscriptionPanel hasBillingAccount={hasBillingAccount} />
     </Router>,
   );
 }
@@ -528,4 +528,40 @@ describe("SubscriptionPanel card text the UAT steps name", () => {
     expect(screen.queryByRole("button", { name: /Reactivate Subscription/i })).toBeNull();
     expect(calls).toEqual(["POST cancel", "POST reactivate"]);
   });
+});
+
+/**
+ * The billing actions (plan PLAN_PROFILE_REDESIGN.md, Testing Plan "Billing
+ * action"; Q10: 1): Manage billing exactly when the profile read says the
+ * account has a billing account, whatever its payment history; Go Legendary
+ * exactly when the account is not a member (PR287 step 22), so a member with
+ * no billing account is offered neither. Each is asserted present AND absent.
+ */
+describe("SubscriptionPanel billing actions", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const PAID = [{ id: 1, event: "purchase", plan: "credits", amount: 499, currency: "usd", createdAt: "2026-11-01T00:00:00Z" }];
+  const ACCOUNTS = {
+    free: { member: false, sub: { subscription: null, appSubscription: null, membershipTier: "registered", isLifetime: false } },
+    legendary: { member: true, sub: { subscription: null, appSubscription: ACTIVE_MONTHLY_APP_SUB, membershipTier: "legendary", isLifetime: false } },
+    lifetime: { member: true, sub: { subscription: null, appSubscription: null, membershipTier: "legendary", isLifetime: true } },
+    // Granted by an admin: Legendary with no subscription and no purchase behind it.
+    adminGranted: { member: true, sub: { subscription: null, appSubscription: null, membershipTier: "legendary", isLifetime: false } },
+  } as const;
+
+  for (const [name, { member, sub }] of Object.entries(ACCOUNTS)) {
+    for (const hasBillingAccount of [true, false]) {
+      it(`${name}, ${hasBillingAccount ? "with" : "with no"} billing account: Manage billing ${hasBillingAccount ? "shown" : "absent"}, Go Legendary ${member ? "absent" : "shown"}, even with payment history`, async () => {
+        vi.stubGlobal("fetch", mockFetch(sub, PAID));
+        renderPanel(hasBillingAccount);
+        // The history has loaded, so a rule keyed on it would have shown by now.
+        expect(await screen.findByRole("button", { name: /Payment History \(1\)/ })).toBeTruthy();
+        expect(screen.queryAllByTestId("membership-manage-billing")).toHaveLength(hasBillingAccount ? 1 : 0);
+        expect(screen.queryByRole("button", { name: /View Charge History/i })).toBeNull();
+        expect(screen.queryAllByTestId("membership-go-legendary")).toHaveLength(member ? 0 : 1);
+      });
+    }
+  }
 });

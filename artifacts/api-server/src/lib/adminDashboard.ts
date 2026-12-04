@@ -47,6 +47,7 @@ import { fillState } from "./gags/prefill";
 import { loadGagsForFacts } from "./gags/resolver";
 import { readRecentIncidentsCached } from "../routes/adminOperations";
 import { firstCountedDay, shareOpenDays } from "./shareOpens";
+import { openReportCounts } from "./reports/counts";
 
 /** A section of the dashboard: its data, or "unavailable" — never a silent zero. */
 export type Section<T> = { status: "ok"; data: T } | { status: "unavailable" };
@@ -140,6 +141,12 @@ export interface NeedsYou {
   safety: Section<CountRow>;
   disputes: Section<DisputeRow>;
   triage: Section<CountRow>;
+  /** The AI's suggestions on the facts at triage (increment 3); advice, never a decision. */
+  triageSuggestions: Section<TriageSuggestionSummary>;
+  /** Open reports that involve a minor or an intimate picture (launch Phase 9). */
+  reportsUrgent: Section<CountRow>;
+  /** Every other open report. */
+  reportsOther: Section<CountRow>;
   rendersAwaiting: Section<CountRow & { capped: boolean }>;
   readyToPublish: Section<CountRow & { capped: boolean }>;
   stuck: Section<CountRow & { capped: boolean }>;
@@ -363,6 +370,25 @@ async function stuckRow(): Promise<CountRow & { capped: boolean }> {
   return { count: stuck.length, oldest: stuck.length ? iso(stuck[0]!.createdAt) : null, capped };
 }
 
+export interface TriageSuggestionSummary {
+  accept: number;
+  reject: number;
+  /** Being written, or not yet asked. */
+  waiting: number;
+  unavailable: number;
+}
+
+async function triageSuggestionsRow(): Promise<TriageSuggestionSummary> {
+  const [row] = await db.select({
+    accept: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} = 'ok' AND ${pendingReviewsTable.aiSuggestion} = 'accept')::int`,
+    reject: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} = 'ok' AND ${pendingReviewsTable.aiSuggestion} <> 'accept')::int`,
+    unavailable: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} = 'unavailable')::int`,
+    waiting: sql<number>`count(*) FILTER (WHERE ${pendingReviewsTable.aiSuggestionStatus} IS NULL OR ${pendingReviewsTable.aiSuggestionStatus} = 'pending')::int`,
+  }).from(pendingReviewsTable)
+    .where(and(eq(pendingReviewsTable.status, "pending"), eq(pendingReviewsTable.workflowStage, "triage")));
+  return row ?? { accept: 0, reject: 0, unavailable: 0, waiting: 0 };
+}
+
 async function heldCommentsRow(): Promise<CountRow> {
   const [row] = await db.select({ n: count(), oldest: min(commentsTable.createdAt) }).from(commentsTable).where(eq(commentsTable.status, "pending"));
   return { count: Number(row?.n ?? 0), oldest: iso(row?.oldest) };
@@ -370,10 +396,15 @@ async function heldCommentsRow(): Promise<CountRow> {
 
 async function needsYou(stages: Promise<Map<PipelineStage, CountRow>>, emailsP: Promise<{ count: number; since: string | null }>): Promise<NeedsYou> {
   const rendersP = renderRows();
-  const [safety, disputes, triage, rendersAwaiting, readyToPublish, stuck, heldComments, emails, paymentProblems] = await Promise.all([
+  const reportsP = openReportCounts();
+  reportsP.catch(() => {}); // each report row reports its own failure
+  const [safety, disputes, triage, triageSuggestions, reportsUrgent, reportsOther, rendersAwaiting, readyToPublish, stuck, heldComments, emails, paymentProblems] = await Promise.all([
     section("safety", safetyRow),
     section("disputes", disputesRow),
     section("triage", async () => (await stages).get("triage")!),
+    section("triageSuggestions", triageSuggestionsRow),
+    section("reportsUrgent", async () => (await reportsP).urgent),
+    section("reportsOther", async () => (await reportsP).other),
     section("rendersAwaiting", async () => (await rendersP).awaiting),
     section("readyToPublish", async () => (await rendersP).ready),
     section("stuck", stuckRow),
@@ -384,7 +415,7 @@ async function needsYou(stages: Promise<Map<PipelineStage, CountRow>>, emailsP: 
       return readStripeCheckDashboard();
     }),
   ]);
-  return { safety, disputes, triage, rendersAwaiting, readyToPublish, stuck, heldComments, failedEmails: emails, paymentProblems };
+  return { safety, disputes, triage, triageSuggestions, reportsUrgent, reportsOther, rendersAwaiting, readyToPublish, stuck, heldComments, failedEmails: emails, paymentProblems };
 }
 
 // ─── Pipeline and spending ──────────────────────────────────────────────────

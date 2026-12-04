@@ -13,8 +13,9 @@ import { requireAdmin } from "./admin";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
 import { referenceFor } from "../lib/reports/mail";
+import { openReportCounts } from "../lib/reports/counts";
 import { originalPaths } from "../lib/reports/targets";
-import { counterNoticesWaiting, strikeStanding, type StrikeStanding } from "../lib/reports/copyright";
+import { strikeStanding, type StrikeStanding } from "../lib/reports/copyright";
 import {
   ReportActionError,
   assessMinorReport,
@@ -71,16 +72,9 @@ function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; c
 }
 
 router.get("/admin/reports/count", requireAdmin, async (_req, res) => {
-  const [[{ n, urgent }], counterNotices] = await Promise.all([
-    db.select({
-      n: sql<number>`count(*)::int`,
-      urgent: sql<number>`count(*) FILTER (WHERE ${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))::int`,
-    }).from(contentReportsTable).where(ne(contentReportsTable.status, "closed")),
-    // Counter-notices waiting on David arrive after their notice's report closed (launch Phase 9, increment 3).
-    counterNoticesWaiting(),
-  ]);
+  const { urgent, other } = await openReportCounts();
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ count: n + counterNotices, urgent });
+  res.json({ count: urgent.count + other.count, urgent: urgent.count });
 });
 
 /** How a report's material stands, from its claim. */

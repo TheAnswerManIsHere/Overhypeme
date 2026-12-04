@@ -1368,7 +1368,7 @@ components:
 
     UserProfile:
       type: object
-      required: [id, likedFacts, favoriteHashtags, searchHistory]
+      required: [id, hasBillingAccount, likedFacts, favoriteHashtags, searchHistory]
       properties:
         id:
           type: string
@@ -1406,6 +1406,9 @@ components:
         hasPassword:
           type: boolean
           description: Whether the account has a local password set (true for email+password and merged accounts, false for OAuth-only).
+        hasBillingAccount:
+          type: boolean
+          description: Whether the account has a billing account (a Stripe customer), so the billing portal can open for it. Only this fact is sent, never the customer id.
         membershipTier:
           type: string
           enum: [unregistered, registered, legendary]

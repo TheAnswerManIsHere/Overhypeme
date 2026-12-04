@@ -365,6 +365,11 @@ export function PersonNameProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The chosen identity: what capture, account forms and anything that saves or
+ * sends a name read. A page that only RENDERS facts reads `useRenderIdentity`
+ * instead, which adds the fallback in a tab that closed the sheet (#1557).
+ */
 export function usePersonName() {
   return useContext(PersonNameContext);
 }

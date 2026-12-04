@@ -12,6 +12,7 @@ import type { AdminConfig } from "@workspace/db/schema";
 import { FACT_ENRICHMENT_PROMPT_DEFS } from "./factEnrichmentConfig";
 import { IMAGE_PROMPT_PROMPT_DEFS } from "./imagePromptConfig";
 import { READING_PROMPT_DEF } from "./readingConfig";
+import { TRIAGE_SUGGESTION_PROMPT_DEF } from "./triageSuggestion";
 import { REFERENCE_RESEARCH_PROMPT_DEF } from "./referenceResearchConfig";
 import { VISUAL_CONCEPTS_PROMPT_DEFS } from "./visualConceptsConfig";
 
@@ -20,6 +21,7 @@ export const CODE_OWNED_PROMPT_DEFS = [
   ...IMAGE_PROMPT_PROMPT_DEFS,
   REFERENCE_RESEARCH_PROMPT_DEF,
   READING_PROMPT_DEF,
+  TRIAGE_SUGGESTION_PROMPT_DEF,
   ...VISUAL_CONCEPTS_PROMPT_DEFS,
 ];
 

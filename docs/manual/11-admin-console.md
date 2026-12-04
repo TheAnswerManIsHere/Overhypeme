@@ -46,7 +46,11 @@ public — covered in full in [`3-moderation.md`](./3-moderation.md) and
 that [review queue](../ai-context/glossary.md#review-queue), there's a separate, broader facts screen for directly
 searching, editing, or removing any fact already in the system, plus
 tools for [bulk-importing](../ai-context/glossary.md#bulk-import) a batch of new facts at once and for
-re-running classification on facts that predate it.
+re-running classification on facts that predate it. The review queue can be
+worked from the keyboard: keys step between facts, accept, reject (a reject
+key must be pressed twice), save and draw a gag, approve a render and
+publish; each key is shown beside its button, and `?` lists them. Keys do
+nothing while you type in a field.
 
 ### Managing people
 

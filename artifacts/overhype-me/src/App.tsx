@@ -23,6 +23,7 @@ import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
 import SentryFallback from "@/components/SentryFallback";
 import { isCreditsArrival } from "@/lib/creditsLanding";
+import { isProfileSectionArrival } from "@/lib/profileLanding";
 
 // Pages — lazy-loaded so each route is its own JS chunk
 const Home = lazy(() => import("@/pages/Home"));
@@ -265,8 +266,10 @@ function GAPageTracker() {
 function ScrollToTop() {
   const [location] = useLocation();
   useEffect(() => {
-    // The credit pack's own landing owns this one destination (#1502).
+    // The credit pack's own landing owns this one destination (#1502), and
+    // Profile's section landing owns `/profile#<section>` (#1531).
     if (isCreditsArrival(window.location.pathname, window.location.hash)) return;
+    if (isProfileSectionArrival(window.location.pathname, window.location.hash)) return;
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
   return null;

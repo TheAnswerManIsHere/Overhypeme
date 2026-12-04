@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { FactSummary } from "@workspace/api-client-react";
 import { cn } from "@/components/ui/Button";
-import { usePersonName } from "@/hooks/use-person-name";
+import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { FactComments } from "./FactComments";
 import { FactActionCluster } from "./FactActionCluster";
 import { HighlightedFactText } from "./HighlightedFactText";
@@ -37,7 +37,7 @@ export function FactCard({
   onCommentClick?: () => void;
   index?: number;
 }) {
-  const { name, pronouns } = usePersonName();
+  const { name, pronouns } = useRenderIdentity();
   const isHero = size === "hero";
   const isDetail = size === "detail";
   // The detail page renders its own full-fidelity comment surface below the
