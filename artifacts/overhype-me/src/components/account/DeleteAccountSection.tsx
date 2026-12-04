@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { useForgetThisBrowser } from "@/hooks/use-sign-out";
 import { pageNavigation } from "@/lib/navigation";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { PROFILE_SECTIONS, PROFILE_SECTION_ANCHOR } from "@/lib/profileLanding";
+import { useUnsavedChanges } from "@/lib/unsavedChanges";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -44,10 +44,10 @@ export function DeleteAccountSection({ hasPassword, linkedProviders }: { hasPass
   }, [returned]);
 
   return (
-    <div id={PROFILE_SECTIONS.deleteAccount} className={`bg-card border-2 border-destructive/40 p-6 rounded-sm shadow mb-8 ${PROFILE_SECTION_ANCHOR}`}>
-      <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
+    <div className="bg-card border-2 border-destructive/40 p-5 md:p-6 rounded-sm shadow">
+      <h3 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
         <Trash2 className="w-5 h-5 text-destructive" /> Delete your account
-      </h2>
+      </h3>
       {open ? (
         <DeleteForm
           hasPassword={hasPassword}
@@ -98,6 +98,9 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
   const [error, setError] = useState("");
   const [reauthProviders, setReauthProviders] = useState<Provider[] | null>(null);
   const forgetThisBrowser = useForgetThisBrowser();
+  // Deletion keeps its own confirmation as the only one (plan PLAN_PROFILE_REDESIGN.md):
+  // its success has revoked the session, so no stay-or-leave can be offered after it.
+  const { allowLeave } = useUnsavedChanges();
   const unspentPaidCredits = useUnspentPaidCredits();
 
   async function submit() {
@@ -116,6 +119,7 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
         // this browser as Sign out does, then a full load starts the
         // signed-out page fresh.
         forgetThisBrowser();
+        allowLeave();
         pageNavigation.go(`${BASE_URL}account/deletion?scheduled=${encodeURIComponent(data.purgeAfter)}`);
         return;
       }
@@ -206,7 +210,7 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
           </p>
           <div className="flex flex-wrap gap-2">
             {reauthProviders.map((p) => (
-              <Button key={p} variant="outline" size="sm" onClick={() => pageNavigation.go(providerReauthUrl(p))}>
+              <Button key={p} variant="outline" size="sm" onClick={() => { allowLeave(); pageNavigation.go(providerReauthUrl(p)); }}>
                 Sign in with {PROVIDER_LABEL[p]}
               </Button>
             ))}

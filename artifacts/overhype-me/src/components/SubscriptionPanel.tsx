@@ -7,7 +7,7 @@ import { Star, CreditCard, Zap, ExternalLink, AlertCircle, RefreshCw, ArrowUpCir
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { planIntervalOf } from "@/lib/membershipPlan";
 import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
-import { PROFILE_SECTIONS, PROFILE_SECTION_ANCHOR } from "@/lib/profileLanding";
+import { useUnsavedChanges } from "@/lib/unsavedChanges";
 
 interface Subscription {
   id: string;
@@ -257,6 +257,9 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
    * blocked, and the portal's return address (`/profile?from_portal=1`)
    * brings the member back here, where the panel re-reads the subscription.
    */
+  // Going to Stripe leaves the page, so unsaved changes on it are asked about first.
+  const { guard } = useUnsavedChanges();
+
   async function openPortal() {
     setPortalLoading(true);
     setError(null);
@@ -529,7 +532,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   // and the tier offered the portal to an admin-granted member with no customer,
   // whose click the portal route refuses.
   const manageBilling = (
-    <Button variant="outline" size="sm" onClick={openPortal} disabled={portalLoading} className="gap-2 self-start" data-testid="membership-manage-billing">
+    <Button variant="outline" size="sm" onClick={() => guard(() => { void openPortal(); })} disabled={portalLoading} className="gap-2 self-start" data-testid="membership-manage-billing">
       <ExternalLink className="w-4 h-4" />
       {portalLoading ? "Opening..." : "Manage billing & receipts"}
     </Button>
@@ -541,10 +544,10 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   );
 
   return (
-    <div id={PROFILE_SECTIONS.membership} className={`bg-card border-2 border-border rounded-sm p-6 mb-8 ${PROFILE_SECTION_ANCHOR}`}>
+    <div className="bg-card border-2 border-border rounded-sm p-5 md:p-6" data-testid="profile-membership">
       <div className="flex items-center gap-2 mb-5">
         <Star className="w-5 h-5 text-primary" />
-        <h2 className="font-display text-xl uppercase tracking-wide text-foreground">Membership</h2>
+        <h3 className="font-display text-xl uppercase tracking-wide text-foreground">Membership</h3>
       </div>
 
       {/*

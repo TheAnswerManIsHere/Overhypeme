@@ -1,0 +1,396 @@
+/**
+ * @purpose Profile's picture, in the You group (plan PLAN_PROFILE_REDESIGN.md): upload a photo (framed in the crop editor first, a GIF sent as it is), pick one of your uploads, or remove it. A photo saves the moment its crop is confirmed, never waiting for a Save, and leaves every typed draft on the page as it was.
+ * @subsystem accounts-auth
+ */
+import { useRef, useState, type ReactElement } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
+import { Camera, Eraser, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { PhotoCropEditor } from "@/components/PhotoCropEditor";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { uploadUserImage } from "@/lib/image-upload";
+import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
+import { ProfileCard } from "@/components/profile/ProfileGroup";
+
+const BASE_URL = import.meta.env.BASE_URL ?? "/";
+
+/**
+ * The member's picture on Profile: their uploaded photo, or their initial
+ * (plan PLAN_PHOTO_IS_YOUR_PICTURE.md). The server decides which photo.
+ */
+export function ProfilePicture({ url, name, className }: { url: string | null | undefined; name: string | null | undefined; className: string }) {
+  if (url) return <img src={url} alt={name ?? "Your picture"} className={className} data-testid="profile-picture" />;
+  const initial = (name?.trim()[0] ?? "?").toUpperCase();
+  return (
+    <span role="img" aria-label={name ?? "Your picture"} data-testid="profile-picture-initial"
+      className={`${className} inline-flex items-center justify-center font-display font-bold text-foreground`}>
+      {initial}
+    </span>
+  );
+}
+
+/**
+ * Task #507 — thumbnail picker.
+ * Lists the user's raw library uploads (transform=raw) and lets them re-tag
+ * any of them as their profile photo. Hidden when there is nothing to switch to.
+ */
+function ProfilePhotoThumbnailPicker({
+  currentProfileImageUrl,
+  busy,
+  onPick,
+}: {
+  currentProfileImageUrl: string | null;
+  busy: boolean;
+  onPick: (objectPath: string) => void | Promise<void>;
+}) {
+  interface UploadRow {
+    objectPath: string;
+    isProfile: boolean;
+  }
+  interface UploadsResponse {
+    uploads: UploadRow[];
+    uploadCount: number;
+    nextCursor?: string | null;
+  }
+  // Paged like Library, so every upload can be picked, not only the first page (#875, R6).
+  const query = useInfiniteQuery({
+    queryKey: ["my-uploads-for-profile-picker"],
+    queryFn: async ({ pageParam }) => {
+      const cursor = pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : "";
+      const res = await fetch(`${BASE_URL}api/users/me/uploads?transform=raw${cursor}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to load uploads");
+      return (await res.json()) as UploadsResponse;
+    },
+    initialPageParam: "" as string,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const uploads = query.data ? query.data.pages.flatMap((p) => p.uploads) : [];
+  // One photo is enough to show when there is no picture: a member who removed
+  // their picture can choose it again (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md).
+  if (uploads.length < (currentProfileImageUrl ? 2 : 1)) return null;
+  return (
+    <div className="mt-4">
+      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">
+        Pick from your uploads
+      </p>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {uploads.map((u) => {
+          const url = `${BASE_URL}api/storage/objects${u.objectPath.replace(/^\/objects/, "")}`;
+          const isCurrent =
+            u.isProfile ||
+            (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
+          return (
+            <button
+              key={u.objectPath}
+              type="button"
+              disabled={busy || isCurrent}
+              onClick={() => onPick(u.objectPath)}
+              className={`relative shrink-0 h-16 w-16 overflow-hidden rounded-sm border-2 transition ${
+                isCurrent
+                  ? "border-primary ring-1 ring-primary/40"
+                  : "border-border hover:border-primary/70"
+              } ${busy ? "opacity-60" : ""}`}
+              title={isCurrent ? "Current profile photo" : "Use as profile photo"}
+            >
+              <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+              {isCurrent && (
+                <span className="absolute inset-x-0 bottom-0 bg-primary/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-primary-foreground">
+                  Profile
+                </span>
+              )}
+            </button>
+          );
+        })}
+        {query.hasNextPage && (
+          <button
+            type="button"
+            data-testid="profile-picker-load-more"
+            onClick={() => { void query.fetchNextPage(); }}
+            disabled={query.isFetchingNextPage}
+            className="shrink-0 h-16 w-16 rounded-sm border-2 border-dashed border-border text-[9px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/70 disabled:opacity-50"
+          >
+            {query.isFetchingNextPage ? "…" : "More"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export interface ProfilePhoto {
+  /** Opens the file picker; the identity card's Add Photo uses it too. */
+  choose(): void;
+  uploading: boolean;
+  error: string;
+  /** The file input and the crop dialog; rendered once, wherever the page likes. */
+  inputs: ReactElement;
+  /** Re-tags one of the member's uploads as their picture. */
+  pick(objectPath: string): Promise<void>;
+  remove(): Promise<void>;
+}
+
+/** The picture's state and operations, shared by the photo card and the identity card's Add Photo. */
+export function useProfilePhoto(): ProfilePhoto {
+  const queryClient = useQueryClient();
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  // A picked (non-GIF) photo being framed in the crop dialog; nothing uploads until it is confirmed.
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [cropError, setCropError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  /** The picture changed: the profile, the picker and the Library all re-read it, so a Profile badge never lingers. */
+  async function refreshPicture(): Promise<void> {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: ["my-uploads-for-profile-picker"] }),
+      queryClient.invalidateQueries({ queryKey: ["my-uploads"] }),
+    ]);
+  }
+
+  /**
+   * Task #507: re-tag an existing library upload as the user's profile photo.
+   * The endpoint clears the prior tag, sets the new one, updates
+   * users.profileImageUrl atomically, and re-asserts the public ACL.
+   */
+  async function setProfileImageFromUpload(objectPath: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}api/users/me/profile-image`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ objectPath }),
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(data.error ?? "Could not save your photo.");
+    }
+  }
+
+  /**
+   * Upload a ready file (the crop editor's square JPEG, or a GIF verbatim) as the
+   * member's profile photo. Throws on failure, leaving the current photo in place.
+   */
+  async function uploadAndSetPhoto(file: File): Promise<void> {
+    setUploading(true);
+    try {
+      const { objectPath } = await uploadUserImage(file, { kind: "avatar", preprocess: "none" });
+      await setProfileImageFromUpload(objectPath);
+      await refreshPicture();
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    // A picker opened before the pause would otherwise upload once a file is chosen (#1109).
+    if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.type)) {
+      setError("Please select a JPEG, PNG, WebP, or GIF image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image must be under 5 MB.");
+      return;
+    }
+
+    setError("");
+    // A GIF is sent verbatim so its animation is preserved; any other photo is
+    // framed by the member in the crop editor first.
+    if (file.type === "image/gif") {
+      try {
+        await uploadAndSetPhoto(file);
+      } catch (err: unknown) {
+        setError((err as { message?: string })?.message ?? "Photo upload failed.");
+      }
+      return;
+    }
+    setCropError("");
+    setCropFile(file);
+  }
+
+  /** The framed square from the crop editor (which has already refused it if a pause began while framing), saved. */
+  async function handleCropConfirm(cropped: File) {
+    setCropError("");
+    try {
+      await uploadAndSetPhoto(cropped);
+      setCropFile(null);
+    } catch (err: unknown) {
+      setCropError((err as { message?: string })?.message ?? "Photo upload failed.");
+    }
+  }
+
+  async function pick(objectPath: string): Promise<void> {
+    if (uploading) return;
+    setError("");
+    setUploading(true);
+    try {
+      await setProfileImageFromUpload(objectPath);
+      await refreshPicture();
+    } catch (err: unknown) {
+      setError((err as { message?: string })?.message ?? "Could not change your photo.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  /**
+   * "Remove my picture" (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q17): back
+   * to their initial; their photos stay in their library, and Google's
+   * picture is not copied in again. Throws on failure.
+   */
+  async function remove(): Promise<void> {
+    if (uploading) return;
+    setError("");
+    setUploading(true);
+    try {
+      const res = await fetch(`${BASE_URL}api/users/me/profile-image`, { method: "DELETE", credentials: "include" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error ?? "Could not remove your picture.");
+      }
+      await refreshPicture();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not remove your picture.");
+      throw err;
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const inputs = (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={handlePhotoChange}
+      />
+      <Dialog open={cropFile !== null} onOpenChange={(open) => { if (!open && !uploading) setCropFile(null); }}>
+        <DialogContent className="max-w-sm" data-testid="profile-photo-crop-dialog">
+          <DialogTitle className="font-display uppercase tracking-tight">Frame your photo</DialogTitle>
+          <DialogDescription className="text-xs">
+            Put your face in the circle.
+          </DialogDescription>
+          {cropFile && (
+            <PhotoCropEditor
+              file={cropFile}
+              onConfirm={handleCropConfirm}
+              onCancel={() => setCropFile(null)}
+              onDecodeError={() => { setCropFile(null); setError("Could not process that image. Try another one."); }}
+              busy={uploading}
+              error={cropError}
+              cancelLabel="Cancel"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+
+  return { choose: () => fileInputRef.current?.click(), uploading, error, inputs, pick, remove };
+}
+
+/** The You group's picture card: the picture itself, change or remove it, and the uploads to pick from. */
+export function ProfilePhotoCard({ photo, imageUrl, name }: { photo: ProfilePhoto; imageUrl: string | null; name: string | null }) {
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  return (
+    <ProfileCard title="Your picture" icon={<Camera className="w-5 h-5 text-primary" />} testId="profile-photo-card">
+      {photo.inputs}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+        <div className="relative group shrink-0 self-center sm:self-auto">
+          {/* The photo is inside the paused wrapper so it sizes it and grays with it. */}
+          <PausedWhenReadOnly className="rounded-full">
+            <ProfilePicture
+              url={imageUrl}
+              name={name}
+              className="w-24 h-24 md:w-[120px] md:h-[120px] rounded-full border-2 border-primary object-cover bg-secondary shadow-[0_0_24px_rgba(249,115,22,0.25)] text-5xl"
+            />
+            <button
+              type="button"
+              onClick={photo.choose}
+              disabled={photo.uploading}
+              className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+              title="Upload profile photo"
+            >
+              {photo.uploading ? <Loader2 className="w-6 h-6 text-white animate-spin" /> : <Camera className="w-6 h-6 text-white" />}
+            </button>
+          </PausedWhenReadOnly>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm text-muted-foreground mb-3">
+            {imageUrl
+              ? "This photo is your picture and your face in memes."
+              : "Add a photo of your face. It becomes your picture and stars in your memes. Free for everyone."}
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <PausedWhenReadOnly>
+              <Button type="button" variant="outline" size="sm" onClick={photo.choose} disabled={photo.uploading} className="gap-2" data-testid="profile-photo-choose">
+                {photo.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</> : <><Camera className="w-4 h-4" /> {imageUrl ? "Change photo" : "Upload photo"}</>}
+              </Button>
+            </PausedWhenReadOnly>
+            {imageUrl && !confirmRemove && (
+              <PausedWhenReadOnly>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmRemove(true)}
+                  disabled={photo.uploading}
+                  className="gap-2 text-muted-foreground hover:text-destructive"
+                  data-testid="remove-picture"
+                >
+                  <Eraser className="w-4 h-4" /> Remove my picture
+                </Button>
+              </PausedWhenReadOnly>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">JPEG, PNG, WebP or GIF, up to 5 MB. It saves as soon as you've framed it.</p>
+          {imageUrl && confirmRemove && (
+            <div className="mt-3 border-2 border-destructive/40 rounded-sm p-3 bg-card" data-testid="remove-picture-confirm">
+              <p className="text-sm text-foreground font-medium">Remove your picture?</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Your picture becomes your initial. Your photos stay in your library. Memes still need a photo — pick a saved one or upload one when you make a meme.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <PausedWhenReadOnly>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={() => { void photo.remove().then(() => setConfirmRemove(false), () => {}); }}
+                    disabled={photo.uploading}
+                    className="gap-2"
+                    data-testid="remove-picture-yes"
+                  >
+                    {photo.uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eraser className="w-4 h-4" />} Remove picture
+                  </Button>
+                </PausedWhenReadOnly>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmRemove(false)} disabled={photo.uploading}>
+                  Keep it
+                </Button>
+              </div>
+            </div>
+          )}
+          {photo.error && <p className="text-xs text-destructive mt-2" role="alert" data-testid="profile-photo-error">{photo.error}</p>}
+        </div>
+      </div>
+      <PausedWhenReadOnly className="w-full">
+        <ProfilePhotoThumbnailPicker
+          currentProfileImageUrl={imageUrl}
+          busy={photo.uploading}
+          onPick={photo.pick}
+        />
+      </PausedWhenReadOnly>
+    </ProfileCard>
+  );
+}

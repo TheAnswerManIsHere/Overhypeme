@@ -38,8 +38,8 @@ export function CreditsCard() {
   }
 
   return (
-    <div className="bg-card border-2 border-border p-6 rounded-sm shadow mb-8" data-testid="profile-credits">
-      <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
+    <div className="bg-card border-2 border-border p-5 md:p-6 rounded-sm shadow" data-testid="profile-credits">
+      <h3 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
         <Coins className="w-5 h-5 text-primary" /> Credits
         {/* Every tier, in every state of the read: the way to more never waits on the balance (#1502). */}
         <Link
@@ -49,7 +49,7 @@ export function CreditsCard() {
         >
           <Plus className="w-4 h-4" /> Get more credits
         </Link>
-      </h2>
+      </h3>
       {!data ? (
         q.isError ? (
           <div className="flex flex-wrap items-center gap-3 text-sm">
