@@ -12,6 +12,7 @@ import {
   ToggleLeft, ToggleRight, Loader2, RefreshCw, Send, Package,
   Users, Lock, ShieldCheck, Link, Copy, Cpu, Circle,
 } from "lucide-react";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type SyncResource =
   | "products"
@@ -538,7 +539,7 @@ export default function AdminBilling() {
                 <p className="font-display font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
                   Stripe Mode
                   <span className={`text-xs px-2 py-0.5 rounded-sm font-medium ${liveMode ? "bg-amber-500/20 text-amber-400" : "bg-blue-500/20 text-blue-400"}`}>
-                    {liveMode === null ? "Loading..." : liveMode ? "LIVE" : "TEST"}
+                    {liveMode === null ? <BusyLabel>Loading...</BusyLabel> : liveMode ? "LIVE" : "TEST"}
                   </span>
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -716,7 +717,7 @@ export default function AdminBilling() {
                 data-testid="plans-mode-badge"
                 className={`text-xs px-2 py-0.5 rounded-sm font-medium ${liveMode ? "bg-amber-500/20 text-amber-400" : "bg-blue-500/20 text-blue-400"}`}
               >
-                {liveMode === null ? "…" : liveMode ? "LIVE" : "TEST"}
+                {liveMode === null ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : liveMode ? "LIVE" : "TEST"}
               </span>
               <p className="text-xs text-muted-foreground" data-testid="plans-count">
                 {plans.length > 0 ? `${plans.length} product${plans.length !== 1 ? "s" : ""} found` : "No products synced yet"}

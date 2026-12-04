@@ -9,6 +9,7 @@
  */
 import { CAPTION_FONTS, type CaptionFontId } from "@workspace/api-zod";
 import { useCaptionFont } from "@/lib/captionFontLoader";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /**
  * Whether the chosen face is still loading or failed to load, with a retry.
@@ -21,7 +22,7 @@ export function CaptionFontStatus({ id, otherStylesHint }: { id: CaptionFontId; 
   if (status === "loading") {
     return (
       <p className="text-xs text-muted-foreground" role="status" data-testid="caption-font-loading">
-        Loading this caption style…
+        <BusyLabel>Loading this caption style…</BusyLabel>
       </p>
     );
   }

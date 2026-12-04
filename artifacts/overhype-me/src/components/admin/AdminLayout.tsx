@@ -34,6 +34,7 @@ import {
   HelpCircle,
   ScanSearch,
 } from "lucide-react";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -170,7 +171,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-muted-foreground">Loading…</div>
+        <div className="text-muted-foreground"><BusyLabel>Loading…</BusyLabel></div>
       </div>
     );
   }

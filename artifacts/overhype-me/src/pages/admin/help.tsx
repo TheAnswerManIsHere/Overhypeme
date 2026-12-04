@@ -8,6 +8,7 @@ import { useFragmentScroll, currentHash } from "@/components/admin/useFragmentSc
 import { searchHelp, type HelpSearchHit } from "@/components/admin/helpSearch";
 import { internalHelpTarget, helpHref } from "@/components/admin/helpLinkGuard";
 import { BookOpen, ExternalLink, Search, ChevronLeft, FileQuestion } from "lucide-react";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /**
  * Styling for generated Manual HTML. Written explicitly rather than via
@@ -175,7 +176,7 @@ function SearchPanel({ onNavigate }: { onNavigate: (path: string, fragment: stri
 
       {searching && (
         <div data-testid="help-search-results" className="space-y-1">
-          {loading && !index && <p className="text-sm text-muted-foreground px-1">Loading the index…</p>}
+          {loading && !index && <p className="text-sm text-muted-foreground px-1"><BusyLabel>Loading the index…</BusyLabel></p>}
           {indexFailed && (
             <p className="text-sm text-muted-foreground px-1">
               Search is unavailable — reload the page to try again. Chapters below still work.
@@ -331,7 +332,7 @@ function DocView({
         </p>
       ) : html === null ? (
         <div aria-busy="true" className="text-sm text-muted-foreground">
-          Loading…
+          <BusyLabel>Loading…</BusyLabel>
         </div>
       ) : (
         <>

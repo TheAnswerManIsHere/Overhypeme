@@ -13,6 +13,7 @@ import { StripeLink } from "@/components/StripeLink";
 import { makeAbortController } from "@/lib/makeAbortController";
 import { AccountDeletionsPanel } from "@/components/admin/AccountDeletionsPanel";
 import { UserCredits } from "@/components/admin/UserCredits";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface User {
   id: string;
@@ -885,7 +886,7 @@ export default function AdminUsers() {
 
           <div className="flex-1 overflow-auto divide-y divide-border">
             {loading ? (
-              <div className="p-8 text-center text-muted-foreground text-sm">Loading…</div>
+              <div className="p-8 text-center text-muted-foreground text-sm"><BusyLabel>Loading…</BusyLabel></div>
             ) : users.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground text-sm">No users found.</div>
             ) : (
@@ -1102,7 +1103,7 @@ export default function AdminUsers() {
               <div className="px-3 py-2 bg-muted/40 border-b border-border flex items-center gap-2">
                 <CreditCard className="w-3.5 h-3.5 text-primary" />
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Membership Status</span>
-                {membershipLoading && <span className="text-xs text-muted-foreground ml-auto">Loading…</span>}
+                {membershipLoading && <span className="text-xs text-muted-foreground ml-auto"><BusyLabel>Loading…</BusyLabel></span>}
               </div>
 
               <div className="p-3 flex flex-col gap-3">
@@ -1192,7 +1193,7 @@ export default function AdminUsers() {
                         disabled={lifetimeActionLoading}
                         className="text-xs px-2 py-1 rounded-sm border border-destructive/40 text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50 whitespace-nowrap"
                       >
-                        {lifetimeActionLoading ? "…" : "Revoke"}
+                        {lifetimeActionLoading ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : "Revoke"}
                       </button>
                     ) : membershipData?.isLifetime ? null : (
                       <button
@@ -1200,7 +1201,7 @@ export default function AdminUsers() {
                         disabled={lifetimeActionLoading}
                         className="text-xs px-2 py-1 rounded-sm border border-amber-500/40 text-amber-400 hover:bg-amber-500/10 transition-colors disabled:opacity-50 whitespace-nowrap"
                       >
-                        {lifetimeActionLoading ? "…" : "Grant"}
+                        {lifetimeActionLoading ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : "Grant"}
                       </button>
                     )
                   )}
@@ -1223,7 +1224,7 @@ export default function AdminUsers() {
                 <div className="border-t border-border pt-3">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Subscription</p>
                   {membershipLoading ? (
-                    <p className="text-xs text-muted-foreground">Loading…</p>
+                    <p className="text-xs text-muted-foreground"><BusyLabel>Loading…</BusyLabel></p>
                   ) : membershipData?.appSubscription ? (
                     <div className="flex flex-col gap-1.5">
                       <SubscriptionInfo
@@ -1338,7 +1339,7 @@ export default function AdminUsers() {
                   className="w-full h-9 flex items-center justify-center gap-2 rounded-sm border border-border text-muted-foreground hover:border-green-500/40 hover:text-green-500 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <MailCheck className="w-4 h-4" />
-                  {verifyingEmail ? "Verifying…" : "Mark as Verified"}
+                  {verifyingEmail ? <BusyLabel>Verifying…</BusyLabel> : "Mark as Verified"}
                 </button>
               )}
             </div>

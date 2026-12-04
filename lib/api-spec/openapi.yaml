@@ -159,6 +159,7 @@ paths:
         - name: hashtag
           in: query
           required: false
+          description: "One hashtag, or up to ten separated by commas: the facts carrying every one of them."
           schema:
             type: string
         - name: sort

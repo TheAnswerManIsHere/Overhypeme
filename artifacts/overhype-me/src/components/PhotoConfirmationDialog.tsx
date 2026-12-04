@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export interface PhotoConfirmationDialogProps {
   title: string;
@@ -37,7 +38,7 @@ export default function PhotoConfirmationDialog({ title, cancelLabel = "Cancel",
           <DialogDescription asChild>
             <div className="space-y-3 text-sm text-muted-foreground">
               {text ? <p data-testid="photo-confirmation-text">{text}</p> : null}
-              {!text && !failed ? <p>Loading…</p> : null}
+              {!text && !failed ? <p><BusyLabel>Loading…</BusyLabel></p> : null}
               {failed ? <p role="alert">The confirmation could not be loaded. Check your connection and try again.</p> : null}
               <p>
                 <Link href="/privacy" className="underline" onClick={onCancel}>
