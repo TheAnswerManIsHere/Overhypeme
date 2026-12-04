@@ -36,14 +36,9 @@ async function stubReads(page: Page): Promise<void> {
 }
 
 /** What shows the visitor they arrived: the section's heading (or, for You, the page's name heading). */
+/** Each of Profile's five groups is the section its fragment names, with its heading first (increment 2). */
 function sectionHeading(page: Page, section: string): Locator {
-  switch (section) {
-    case "you": return page.locator("h1:visible, h2:visible").first();
-    case "account": return page.locator("#account h2");
-    case "membership": return page.locator("#membership h2");
-    case "email": return page.locator("#email h2");
-    default: return page.locator("#delete-account h2");
-  }
+  return page.locator(`#${section} > h2`);
 }
 
 async function expectLandedOn(page: Page, section: string): Promise<void> {
@@ -85,17 +80,12 @@ test.describe("Profile lands at a section (#1531)", () => {
           await expectInViewUncovered(page, sectionHeading(page, "email"), "the email section's heading");
         });
 
-        for (const section of ["account", "membership", "delete-account"]) {
+        for (const section of ["you", "account", "membership", "delete-account"]) {
           test(`/profile#${section} lands there on a full load`, async ({ page }) => {
             await page.goto(`/profile#${section}`);
             await expectLandedOn(page, section);
           });
         }
-
-        test("/profile#you opens at the top of the page, on the name", async ({ page }) => {
-          await page.goto("/profile#you");
-          await expectLandedOn(page, "you");
-        });
 
         test("the billing portal's return lands at Membership, the return parameter stripped and the fragment kept", async ({ page }) => {
           await page.goto("/profile?from_portal=1#membership");

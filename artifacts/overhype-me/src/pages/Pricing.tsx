@@ -256,7 +256,7 @@ export default function Pricing() {
               : placeholder}
             perOverhype={perLabel(membershipOffer)}
             action={account?.isLegendary
-              ? <Link href="/profile" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage membership</Link>
+              ? <Link href="/profile#membership" className={LINK_BUTTON} data-testid="pricing-manage-membership">Manage membership</Link>
               : <PurchaseAction catalogue={catalogue.state} onRetry={retry} offer={membershipOffer} label="Join" testId="pricing-join" onBuy={membershipCheckout.start} busyPriceId={membershipCheckout.loadingPriceId} />}
           />
         </div>

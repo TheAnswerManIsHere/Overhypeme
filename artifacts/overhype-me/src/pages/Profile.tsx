@@ -1,156 +1,54 @@
+/**
+ * @purpose The Profile page (plan PLAN_PROFILE_REDESIGN.md): the account's one settings page, in five groups — You, Account, Membership and credits, Email and notifications, Delete account — each a landing target for `/profile#<group>`. Everything is edited where it sits, with no edit mode: a Save per server operation, switches and the photo saving at once, and one guard that asks before any way of leaving would lose unsaved typing. It also handles the return states other flows send here: checkout, email verification and sign-in-method linking.
+ * @subsystem accounts-auth
+ */
 import { useState, useEffect, useRef } from "react";
 import { HandleCard } from "@/components/creators/HandleCard";
-import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { useAuth } from "@workspace/replit-auth-web";
-import { useGetMyProfile, getGetMyProfileQueryKey, useUpdateMyProfile } from "@workspace/api-client-react";
+import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout/Layout";
-import { FactCard } from "@/components/facts/FactCard";
 import { Button } from "@/components/ui/Button";
 import { SubscriptionPanel } from "@/components/SubscriptionPanel";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
-import { SignInMethods } from "@/components/account/SignInMethods";
 import { EmailChoicesSection } from "@/components/account/EmailChoicesSection";
-import { ShieldAlert, ShieldCheck, ShieldOff, LogOut, Clock, ThumbsUp, FileText, Hash, Star, X, Pencil, Check, Mail, AlertTriangle, CheckCircle, Camera, Loader2, Images, ImageIcon, Eraser, ChevronLeft, ChevronRight, KeyRound, Eye, EyeOff, Bell, Crown } from "lucide-react";
-import { ImageCard } from "@/components/ui/ImageCard";
-import { Link, useLocation } from "wouter";
-import { useInfiniteQuery, useQueryClient, useQuery } from "@tanstack/react-query";
+import { Star, X, Pencil, AlertTriangle, CheckCircle, Camera, Loader2, Clock, Crown } from "lucide-react";
+import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { CreditsCard } from "@/components/account/CreditsCard";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
-import { PronounEditor } from "@/components/ui/PronounEditor";
-import { useSignOut } from "@/hooks/use-sign-out";
 import { AccessGate } from "@/components/AccessGate";
 import { Sentry } from "@/lib/sentry";
 import { trackUpgradeOnce } from "@/lib/analytics";
-import { AdminMediaInfo, AdminMediaInfoForUrl, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
-import { uploadUserImage } from "@/lib/image-upload";
-import { PhotoCropEditor } from "@/components/PhotoCropEditor";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { hasUploadedProfilePhoto } from "@/lib/profile-photo";
-import { PROFILE_SECTIONS, PROFILE_SECTION_ANCHOR, useProfileSectionLanding } from "@/lib/profileLanding";
+import { PROFILE_SECTIONS, useProfileSectionLanding } from "@/lib/profileLanding";
 import { STRIPE_UNVERIFIED_CODE, STRIPE_UNVERIFIED_CONFIRM_MESSAGE } from "@workspace/api-zod";
-import { confirmNotReadOnly, isReadOnlyNow, isReadOnlyRefusal, noteReadOnlyRefusal, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
-
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { resendVerification as requestVerificationEmail } from "@/lib/resendVerification";
-import { BusyLabel } from "@/components/ui/BusyLabel";
-
-/** The profile fields the server lets through while the site is read-only (api-server readOnlyGate, READ_ONLY_PROFILE_FIELDS). */
-const READ_ONLY_SAVABLE_FIELDS = ["displayName", "pronouns"];
-const PROFILE_HELD_BACK_MESSAGE =
-  "Your other changes aren't saved yet: they stay here, and you can save them once Overhype.me's maintenance is over.";
+import { UnsavedChangesGuard } from "@/lib/unsavedChanges";
+import { ProfileGroup } from "@/components/profile/ProfileGroup";
+import { ProfilePhotoCard, ProfilePicture, useProfilePhoto } from "@/components/profile/ProfilePhotoCard";
+import { IdentityCard } from "@/components/profile/IdentityCard";
+import { EmailAddressCard } from "@/components/profile/EmailAddressCard";
+import { SignInCard } from "@/components/profile/SignInCard";
+import { SessionCard } from "@/components/profile/SessionCard";
+import { AdminNotificationsCard } from "@/components/profile/AdminNotificationsCard";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
-/**
- * Task #507 — thumbnail picker.
- * Lists the user's raw library uploads (transform=raw) and lets them re-tag
- * any of them as their profile photo. Hidden when the user has fewer than
- * 2 uploads — there's nothing to switch to.
- */
-function ProfilePhotoThumbnailPicker({
-  currentProfileImageUrl,
-  busy,
-  onPick,
-}: {
-  currentProfileImageUrl: string | null;
-  busy: boolean;
-  onPick: (objectPath: string) => void | Promise<void>;
-}) {
-  interface UploadRow {
-    objectPath: string;
-    isProfile: boolean;
-  }
-  interface UploadsResponse {
-    uploads: UploadRow[];
-    uploadCount: number;
-    nextCursor?: string | null;
-  }
-  // Paged like Library, so every upload can be picked, not only the first page (#875, R6).
-  const query = useInfiniteQuery({
-    queryKey: ["my-uploads-for-profile-picker"],
-    queryFn: async ({ pageParam }) => {
-      const cursor = pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : "";
-      const res = await fetch(`${BASE_URL}api/users/me/uploads?transform=raw${cursor}`, {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to load uploads");
-      return (await res.json()) as UploadsResponse;
-    },
-    initialPageParam: "" as string,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
-  const uploads = query.data ? query.data.pages.flatMap((p) => p.uploads) : [];
-  // One photo is enough to show when there is no picture: a member who removed
-  // their picture can choose it again (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md).
-  if (uploads.length < (currentProfileImageUrl ? 2 : 1)) return null;
+function ProfileSkeleton() {
   return (
-    <div className="mt-4">
-      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">
-        Pick from your uploads
-      </p>
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {uploads.map((u) => {
-          const url = `${BASE_URL}api/storage/objects${u.objectPath.replace(/^\/objects/, "")}`;
-          const isCurrent =
-            u.isProfile ||
-            (currentProfileImageUrl !== null && currentProfileImageUrl.endsWith(u.objectPath));
-          return (
-            <button
-              key={u.objectPath}
-              type="button"
-              disabled={busy || isCurrent}
-              onClick={() => onPick(u.objectPath)}
-              className={`relative shrink-0 h-16 w-16 overflow-hidden rounded-sm border-2 transition ${
-                isCurrent
-                  ? "border-primary ring-1 ring-primary/40"
-                  : "border-border hover:border-primary/70"
-              } ${busy ? "opacity-60" : ""}`}
-              title={isCurrent ? "Current profile photo" : "Use as profile photo"}
-            >
-              <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
-              {isCurrent && (
-                <span className="absolute inset-x-0 bottom-0 bg-primary/90 py-0.5 text-center text-[8px] font-bold uppercase tracking-wider text-primary-foreground">
-                  Profile
-                </span>
-              )}
-            </button>
-          );
-        })}
-        {query.hasNextPage && (
-          <button
-            type="button"
-            data-testid="profile-picker-load-more"
-            onClick={() => { void query.fetchNextPage(); }}
-            disabled={query.isFetchingNextPage}
-            className="shrink-0 h-16 w-16 rounded-sm border-2 border-dashed border-border text-[9px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/70 disabled:opacity-50"
-          >
-            {query.isFetchingNextPage ? <Loader2 aria-label="Loading" className="mx-auto h-4 w-4 animate-spin" /> : "More"}
-          </button>
-        )}
+    <Layout>
+      <div className="max-w-5xl mx-auto px-4 py-12 animate-pulse space-y-8">
+        <div className="h-32 bg-card border-2 border-border rounded-sm" />
+        <div className="h-12 bg-card border-2 border-border rounded-sm w-full max-w-md" />
+        <div className="h-64 bg-card border-2 border-border rounded-sm" />
       </div>
-    </div>
-  );
-}
-
-/**
- * The member's picture on Profile: their uploaded photo, or their initial
- * (plan PLAN_PHOTO_IS_YOUR_PICTURE.md). The server decides which photo.
- */
-function ProfilePicture({ url, name, className }: { url: string | null | undefined; name: string | null | undefined; className: string }) {
-  if (url) return <img src={url} alt={name ?? "Your picture"} className={className} data-testid="profile-picture" />;
-  const initial = (name?.trim()[0] ?? "?").toUpperCase();
-  return (
-    <span role="img" aria-label={name ?? "Your picture"} data-testid="profile-picture-initial"
-      className={`${className} inline-flex items-center justify-center font-display font-bold text-foreground`}>
-      {initial}
-    </span>
+    </Layout>
   );
 }
 
 export default function Profile() {
   const [currentPath, setLocation] = useLocation();
-  const { isAuthenticated, isLoading: authLoading, login, role, realRole, refreshUser } = useAuth();
-  const signOut = useSignOut();
+  const { isAuthenticated, isLoading: authLoading, role, realRole, refreshUser } = useAuth();
   // `/profile#<section>` lands at that section once it exists (Issue #1531).
   useProfileSectionLanding();
   // `realRole` is the toggle-INDEPENDENT admin status; `role` is the
@@ -169,8 +67,6 @@ export default function Profile() {
     query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, retry: false }
   });
 
-  const updateProfile = useUpdateMyProfile();
-
   const [checkoutBanner, setCheckoutBanner] = useState<"success" | "cancel" | null>(null);
   /**
    * The server's client-safe reason when the payment provider connection could
@@ -185,113 +81,11 @@ export default function Profile() {
   // session_id captured from the Stripe success_url redirect — used for sync confirm
   const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null);
   const [emailVerifiedBanner, setEmailVerifiedBanner] = useState(false);
-
-  const [editing, setEditing] = useState(false);
-  const [draftDisplayName, setDraftDisplayName] = useState("");
-  const [draftFirstName, setDraftFirstName] = useState("");
-  const [draftLastName, setDraftLastName] = useState("");
-  // Every name field follows the shared name rule (identity-flow Phase 2).
-  const displayNameField = useNameField(draftDisplayName, setDraftDisplayName);
-  const firstNameField = useNameField(draftFirstName, setDraftFirstName);
-  const lastNameField = useNameField(draftLastName, setDraftLastName);
-  const [draftPronouns, setDraftPronouns] = useState("");
-  const [draftEmail, setDraftEmail] = useState("");
-  const [editError, setEditError] = useState("");
-  const [editSuccess, setEditSuccess] = useState("");
-  const [resendStatus, setResendStatus] = useState("");
-
-  const [photoUploading, setPhotoUploading] = useState(false);
-  const [photoError, setPhotoError] = useState("");
-  // A picked (non-GIF) photo being framed in the crop dialog; nothing uploads until it is confirmed.
-  const [cropFile, setCropFile] = useState<File | null>(null);
-  const [cropError, setCropError] = useState("");
-  const [removePictureConfirm, setRemovePictureConfirm] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const editFormRef = useRef<HTMLDivElement>(null);
-  const [forgetMeConfirm, setForgetMeConfirm] = useState(false);
-  const [forgetMeLoading, setForgetMeLoading] = useState(false);
-
-  const [showPasswordSection, setShowPasswordSection] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
-  const [showConfirmPw, setShowConfirmPw] = useState(false);
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccess, setPasswordSuccess] = useState("");
-  const [passwordLoading, setPasswordLoading] = useState(false);
-
   const [linkSuccess, setLinkSuccess] = useState("");
   const [linkError, setLinkError] = useState("");
 
-  const [notifAdminAlerts, setNotifAdminAlerts] = useState<boolean>(true);
-  const [notifDisputeAlerts, setNotifDisputeAlerts] = useState<boolean>(true);
-  const [notifSaving, setNotifSaving] = useState(false);
-  const [notifError, setNotifError] = useState("");
-  const [notifSuccess, setNotifSuccess] = useState("");
-
-  async function handleSetPassword() {
-    setPasswordError("");
-    setPasswordSuccess("");
-    if (!newPassword) { setPasswordError("New password is required."); return; }
-    if (newPassword.length < 8) { setPasswordError("Password must be at least 8 characters."); return; }
-    if (newPassword !== confirmPassword) { setPasswordError("Passwords do not match."); return; }
-    setPasswordLoading(true);
-    try {
-      const body: Record<string, string> = { newPassword };
-      if (profile?.hasPassword) body.currentPassword = currentPassword;
-      const res = await fetch(`${BASE_URL}api/auth/set-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-      const data = await res.json() as { message?: string; error?: string };
-      if (!res.ok) { setPasswordError(data.error ?? "Failed to update password."); return; }
-      setPasswordSuccess(data.message ?? "Password updated successfully.");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setShowPasswordSection(false);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-    } catch {
-      setPasswordError("Network error. Please try again.");
-    } finally {
-      setPasswordLoading(false);
-    }
-  }
-
-  async function handleForgetMe() {
-    setForgetMeLoading(true);
-    try {
-      // Destroy the server-side session and clear the auth cookie
-      const csrfToken = document.cookie
-        .split(";")
-        .find((c) => c.trim().startsWith("csrf_token="))
-        ?.split("=")?.[1];
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
-      });
-    } catch {
-      // Best-effort — continue with client wipe even if the request fails
-    }
-    // Wipe all client-side storage
-    localStorage.clear();
-    sessionStorage.clear();
-    // Clear all JS-accessible cookies for this domain
-    document.cookie.split(";").forEach((c) => {
-      document.cookie = c
-        .replace(/^ +/, "")
-        .replace(/=.*/, `=;expires=${new Date(0).toUTCString()};path=/`);
-    });
-    // Hard reload to the homepage — no cached state
-    window.location.replace("/");
-  }
-
+  const photo = useProfilePhoto();
+  const displayNameRef = useRef<HTMLInputElement>(null);
 
   // Deliberately still role-derived: the badge and the upsell button describe
   // MEMBERSHIP STATUS ("are you a Legendary member?"), which is not a feature
@@ -490,277 +284,15 @@ export default function Profile() {
     return () => { cancelled = true; };
   }, [checkoutBanner, checkoutSessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!profile || !isRealAdmin) return;
-    const data = profile as unknown as Record<string, unknown>;
-    if (typeof data["adminNotifications"] === "boolean") setNotifAdminAlerts(data["adminNotifications"]);
-    if (typeof data["disputeNotifications"] === "boolean") setNotifDisputeAlerts(data["disputeNotifications"]);
-  }, [profile, isRealAdmin]);
-
-  async function handleToggleNotification(field: "adminNotifications" | "disputeNotifications", value: boolean) {
-    setNotifError("");
-    setNotifSuccess("");
-    setNotifSaving(true);
-    const prev = field === "adminNotifications" ? notifAdminAlerts : notifDisputeAlerts;
-    if (field === "adminNotifications") setNotifAdminAlerts(value);
-    else setNotifDisputeAlerts(value);
-    try {
-      const res = await fetch(`${BASE_URL}api/users/me/notifications`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ [field]: value }),
-      });
-      const data = await res.json() as { error?: string; adminNotifications?: boolean; disputeNotifications?: boolean };
-      if (!res.ok) {
-        if (field === "adminNotifications") setNotifAdminAlerts(prev);
-        else setNotifDisputeAlerts(prev);
-        setNotifError(data.error ?? "Failed to update notification preferences.");
-        return;
-      }
-      if (typeof data.adminNotifications === "boolean") setNotifAdminAlerts(data.adminNotifications);
-      if (typeof data.disputeNotifications === "boolean") setNotifDisputeAlerts(data.disputeNotifications);
-      setNotifSuccess("Notification preferences saved.");
-      await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-    } catch {
-      if (field === "adminNotifications") setNotifAdminAlerts(prev);
-      else setNotifDisputeAlerts(prev);
-      setNotifError("Network error. Please try again.");
-    } finally {
-      setNotifSaving(false);
-    }
+  /** The identity prompt's Add Name: the display-name field is right there, so it is focused, not opened. */
+  function focusDisplayName() {
+    const input = displayNameRef.current;
+    if (!input) return;
+    input.scrollIntoView({ block: "center", behavior: "smooth" });
+    input.focus({ preventScroll: true });
   }
 
-  function openEditor() {
-    setDraftDisplayName(profile?.displayName ?? "");
-    setDraftFirstName(profile?.firstName ?? "");
-    setDraftLastName(profile?.lastName ?? "");
-    setDraftPronouns(profile?.pronouns ?? "");
-    setDraftEmail("");
-    setEditError("");
-    setEditSuccess("");
-    setEditing(true);
-    setTimeout(() => {
-      if (editFormRef.current) {
-        const navbarHeight = window.innerWidth < 768 ? 56 : 64;
-        const top = editFormRef.current.getBoundingClientRect().top + window.scrollY - navbarHeight - 16;
-        window.scrollTo({ top, behavior: "smooth" });
-      }
-    }, 50);
-  }
-
-  function cancelEditor() {
-    setEditing(false);
-    setEditError("");
-    setEditSuccess("");
-  }
-
-  async function saveProfile() {
-    setEditError("");
-    setEditSuccess("");
-
-    const body: Record<string, string> = {};
-    if (draftDisplayName.trim() !== (profile?.displayName ?? "")) body.displayName = draftDisplayName.trim();
-    if (draftFirstName.trim() !== (profile?.firstName ?? "")) body.firstName = draftFirstName.trim();
-    if (draftLastName.trim() !== (profile?.lastName ?? "")) body.lastName = draftLastName.trim();
-    if (draftPronouns !== (profile?.pronouns ?? "")) body.pronouns = draftPronouns;
-    if (draftEmail.trim()) body.email = draftEmail.trim();
-
-    if (Object.keys(body).length === 0) {
-      cancelEditor();
-      return;
-    }
-
-    // While the site is read-only only a name and pronouns can be saved (Phase 16
-    // Q11). Other edits stay in the form, shown as not saved, and save once the
-    // pause ends; nothing is sent that the server would refuse (#1109 D5).
-    const heldBack = isReadOnlyNow() ? Object.keys(body).filter((k) => !READ_ONLY_SAVABLE_FIELDS.includes(k)) : [];
-    for (const k of heldBack) delete body[k];
-    if (heldBack.length > 0 && Object.keys(body).length === 0) {
-      setEditError(PROFILE_HELD_BACK_MESSAGE);
-      return;
-    }
-
-    try {
-      const result = await updateProfile.mutateAsync({ data: body });
-      await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-      // The browser copy takes the saved identity from the account's
-      // re-read, through AccountIdentityMirror (identity-flow Phase 2), never
-      // from what was submitted: a re-read that did not land confirms nothing.
-      const confirmed = await refreshUser();
-      if (heldBack.length > 0) {
-        setEditSuccess(`Your name and pronouns are saved. ${PROFILE_HELD_BACK_MESSAGE}`);
-        return; // the editor stays open with the unsaved edits in it
-      }
-      if (!confirmed && (body.displayName !== undefined || body.pronouns !== undefined)) {
-        setEditSuccess("Profile saved. We couldn't refresh it here yet; reload the page to see the change everywhere.");
-        setEditing(false);
-        return;
-      }
-      if (result.emailVerificationPending) {
-        setEditSuccess(`Profile saved. A verification email has been sent to ${draftEmail}. Check your inbox to confirm the change.`);
-      } else {
-        setEditSuccess("Profile updated successfully.");
-      }
-      setEditing(false);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (err: unknown) {
-      const errObj = err as { response?: { data?: { error?: string } }; data?: { error?: string }; message?: string };
-      // The server's own words, never the client's "HTTP 503 …:" wrapper around them (#1109 D8).
-      setEditError(
-        isReadOnlyRefusal(err)
-          ? READ_ONLY_REFUSED_FULL
-          : errObj?.response?.data?.error ?? errObj?.data?.error ?? errObj?.message ?? "Failed to update profile.",
-      );
-    }
-  }
-
-  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!fileInputRef.current) fileInputRef.current = e.target;
-    e.target.value = "";
-    if (!file) return;
-    // A picker opened before the pause would otherwise upload once a file is chosen (#1109).
-    if (isReadOnlyNow()) { noteReadOnlyRefusal(); return; }
-
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowedTypes.includes(file.type)) {
-      setPhotoError("Please select a JPEG, PNG, WebP, or GIF image.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setPhotoError("Image must be under 5 MB.");
-      return;
-    }
-
-    setPhotoError("");
-    // A GIF is sent verbatim so its animation is preserved; any other photo is
-    // framed by the member in the crop editor first.
-    if (file.type === "image/gif") {
-      try {
-        await uploadAndSetPhoto(file);
-      } catch (err: unknown) {
-        const errObj = err as { message?: string };
-        setPhotoError(errObj?.message ?? "Photo upload failed.");
-      }
-      return;
-    }
-    setCropError("");
-    setCropFile(file);
-  }
-
-  /** The framed square from the crop editor (which has already refused it if a pause began while framing), saved. */
-  async function handleCropConfirm(cropped: File) {
-    setCropError("");
-    try {
-      await uploadAndSetPhoto(cropped);
-      setCropFile(null);
-    } catch (err: unknown) {
-      const errObj = err as { message?: string };
-      setCropError(errObj?.message ?? "Photo upload failed.");
-    }
-  }
-
-  function handleCropUndecodable() {
-    setCropFile(null);
-    setPhotoError("Could not process that image. Try another one.");
-  }
-
-  /**
-   * Upload a ready file (the crop editor's square JPEG, or a GIF verbatim) as the
-   * member's profile photo. Throws on failure, leaving the current photo in place.
-   */
-  async function uploadAndSetPhoto(file: File): Promise<void> {
-    setPhotoUploading(true);
-    try {
-      // The profile photo becomes the user's reusable identity asset (their
-      // picture and photo memes): a square face crop the member framed, or a
-      // GIF verbatim so its animation is preserved.
-      const { objectPath } = await uploadUserImage(file, {
-        kind: "avatar",
-        preprocess: "none",
-      });
-
-      // Task #507: the photo is now a library upload tagged with
-      // `is_profile=true`. The dedicated endpoint clears the prior tag,
-      // sets the new one, updates users.profileImageUrl atomically, and
-      // re-asserts the public ACL — all in one transaction.
-      await setProfileImageFromUpload(objectPath);
-      await refreshPicture();
-    } finally {
-      setPhotoUploading(false);
-    }
-  }
-
-  /**
-   * Task #507: re-tag an existing library upload as the user's profile photo.
-   * Wraps POST /api/users/me/profile-image so both the upload-and-set flow
-   * (handlePhotoChange) and the thumbnail picker in Edit Profile use the
-   * same call.
-   */
-  async function setProfileImageFromUpload(objectPath: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}api/users/me/profile-image`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ objectPath }),
-    });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(data.error ?? "Could not save your photo.");
-    }
-  }
-
-  /** The picture changed: the profile, the picker and the Library all re-read it, so a Profile badge never lingers. */
-  async function refreshPicture(): Promise<void> {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: ["my-uploads-for-profile-picker"] }),
-      queryClient.invalidateQueries({ queryKey: ["my-uploads"] }),
-    ]);
-  }
-
-  /**
-   * "Remove my picture" (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q17): back
-   * to their initial; their photos stay in their library, and Google's
-   * picture is not copied in again.
-   */
-  async function removePicture(): Promise<void> {
-    if (photoUploading) return;
-    setPhotoError("");
-    setPhotoUploading(true);
-    try {
-      const res = await fetch(`${BASE_URL}api/users/me/profile-image`, { method: "DELETE", credentials: "include" });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Could not remove your picture.");
-      }
-      setRemovePictureConfirm(false);
-      await refreshPicture();
-    } catch (err: unknown) {
-      setPhotoError(err instanceof Error ? err.message : "Could not remove your picture.");
-    } finally {
-      setPhotoUploading(false);
-    }
-  }
-
-  async function resendVerification() {
-    setResendStatus("");
-    setResendStatus((await requestVerificationEmail()).message);
-  }
-
-
-  if (authLoading) {
-    return (
-      <Layout>
-        <div className="max-w-5xl mx-auto px-4 py-12 animate-pulse space-y-8">
-          <div className="h-32 bg-card border-2 border-border rounded-sm" />
-          <div className="h-12 bg-card border-2 border-border rounded-sm w-full max-w-md" />
-          <div className="h-64 bg-card border-2 border-border rounded-sm" />
-        </div>
-      </Layout>
-    );
-  }
+  if (authLoading) return <ProfileSkeleton />;
 
   if (!isAuthenticated) {
     return (
@@ -770,17 +302,7 @@ export default function Profile() {
     );
   }
 
-  if (isLoading || !profile) {
-    return (
-      <Layout>
-        <div className="max-w-5xl mx-auto px-4 py-12 animate-pulse space-y-8">
-          <div className="h-32 bg-card border-2 border-border rounded-sm" />
-          <div className="h-12 bg-card border-2 border-border rounded-sm w-full max-w-md" />
-          <div className="h-64 bg-card border-2 border-border rounded-sm" />
-        </div>
-      </Layout>
-    );
-  }
+  if (isLoading || !profile) return <ProfileSkeleton />;
 
   // An uploaded photo is the only picture (#848); anything else still asks.
   const hasCustomPhoto = hasUploadedProfilePhoto(profile.profileImageUrl);
@@ -789,71 +311,8 @@ export default function Profile() {
 
   return (
     <Layout>
+      <UnsavedChangesGuard>
       <div className="max-w-5xl mx-auto px-4 py-12 md:py-20">
-
-        {/* Landing target for the You group: the photo, name and pronouns start here. */}
-        <div id={PROFILE_SECTIONS.you} className={PROFILE_SECTION_ANCHOR} aria-hidden="true" />
-
-        {/* ── Identity-first card ─────────────────────────────────────
-            The profile photo + display name are the user's reusable
-            identity asset. Every photo meme reuses them, so prompt the user to set them up the moment
-            they land here. Free for everyone — no upgrade gate. This card is
-            Profile's only ask for a photo: a separate "Add a real photo of
-            you" banner above it asked the same thing twice (David, 2026-11-24). */}
-        {identityIncomplete && (
-          <div className="bg-card border-2 border-primary/40 rounded-sm p-5 md:p-6 mb-6 shadow-[0_0_24px_rgba(249,115,22,0.12)]">
-            <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-6">
-              <div className="flex items-center gap-4 md:shrink-0">
-                <div className="relative shrink-0">
-                  <ProfilePicture
-                    url={profile.profileImageUrl}
-                    name={profile.displayName}
-                    className="w-16 h-16 md:w-20 md:h-20 rounded-sm border-2 border-primary/60 object-cover bg-secondary text-2xl"
-                  />
-                  {!hasCustomPhoto && (
-                    <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shadow">!</span>
-                  )}
-                </div>
-                <div className="md:hidden flex-1 min-w-0">
-                  <div className="text-[10px] font-display uppercase tracking-[0.18em] text-primary mb-0.5">Complete your identity</div>
-                  <h2 className="text-base font-display uppercase tracking-wide text-foreground leading-tight">Your face is the meme</h2>
-                </div>
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="hidden md:block text-[11px] font-display uppercase tracking-[0.18em] text-primary mb-1">Complete your identity</div>
-                <h2 className="hidden md:block text-xl font-display uppercase tracking-wide text-foreground mb-1">Your face is the meme</h2>
-                <p className="text-xs md:text-sm text-muted-foreground leading-snug">
-                  Add your <strong className="text-foreground">name</strong> and a <strong className="text-foreground">photo of you</strong> — your photo becomes your picture and stars in your memes. Free for everyone.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {!hasCustomPhoto && (
-                    <PausedWhenReadOnly>
-                    <Button
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={photoUploading}
-                      size="sm"
-                      className="gap-2"
-                    >
-                      {photoUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Uploading…</> : <><Camera className="w-4 h-4" /> Add Photo</>}
-                    </Button>
-                    </PausedWhenReadOnly>
-                  )}
-                  {!hasDisplayName && (
-                    <Button
-                      onClick={openEditor}
-                      variant={hasCustomPhoto ? "primary" : "outline"}
-                      size="sm"
-                      className="gap-2"
-                    >
-                      <Pencil className="w-4 h-4" /> Add Name
-                    </Button>
-                  )}
-                </div>
-                {photoError && <p className="text-xs text-destructive mt-2">{photoError}</p>}
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Checkout Success Banner */}
         {checkoutBanner === "success" && (
@@ -902,733 +361,111 @@ export default function Profile() {
           </div>
         )}
 
-        {/* Pending Email Banner */}
-        {profile.pendingEmail && (
-          <div className="flex items-center justify-between gap-4 bg-amber-500/20 border-2 border-amber-500 rounded-sm p-4 mb-8">
-            <div className="flex items-center gap-3">
-              <Mail className="w-5 h-5 text-amber-500 shrink-0" />
-              <p className="text-foreground">
-                <span className="font-bold">Email change pending</span> — Check your inbox to confirm <strong>{profile.pendingEmail}</strong>
-              </p>
-            </div>
-            <PausedWhenReadOnly>
-            <button
-              onClick={resendVerification}
-              className="text-xs text-amber-400 hover:text-amber-300 underline shrink-0 transition-colors"
-            >
-              Resend
-            </button>
-            </PausedWhenReadOnly>
-          </div>
-        )}
-        {resendStatus && (
-          <p className="text-sm text-muted-foreground mb-4 -mt-4">{resendStatus}</p>
-        )}
-
-        {/* Unverified Email Banner */}
-        {profile.email && !profile.emailVerified && !profile.pendingEmail && (
-          <div className="flex items-center justify-between gap-4 bg-amber-500/20 border-2 border-amber-500 rounded-sm p-4 mb-8">
-            <div className="flex items-center gap-3">
-              <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
-              <p className="text-foreground">
-                <span className="font-bold">Check your email</span> — We sent a verification link to <strong>{profile.email}</strong>. Verify to unlock all features.
-              </p>
-            </div>
-            <PausedWhenReadOnly>
-            <button
-              onClick={resendVerification}
-              className="text-xs text-amber-400 hover:text-amber-300 underline shrink-0 transition-colors"
-            >
-              Resend
-            </button>
-            </PausedWhenReadOnly>
-          </div>
-        )}
-
-        {/* Edit Success / Error */}
-        {editSuccess && !editing && (
-          <div className="flex items-center gap-3 bg-green-500/20 border-2 border-green-500 rounded-sm p-4 mb-8">
-            <CheckCircle className="w-5 h-5 text-green-500 shrink-0" />
-            <p className="text-foreground">{editSuccess}</p>
-          </div>
-        )}
-
-        {/* ── DESKTOP: Wide hero ──────────────────────────────────── */}
-        <div className="hidden md:flex items-end gap-10 pb-10 mb-10 border-b border-border">
-          {/* Avatar */}
-          <div className="relative group shrink-0">
-            {/* The photo is inside the paused wrapper so it sizes it and grays with it. */}
-            <PausedWhenReadOnly className="rounded-full">
-            <ProfilePicture
-              url={profile.profileImageUrl}
-              name={profile.displayName ?? profile.email}
-              className="w-[120px] h-[120px] rounded-full border-2 border-primary object-cover bg-secondary shadow-[0_0_24px_rgba(249,115,22,0.25)] text-5xl"
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={photoUploading}
-              className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-              title="Upload profile photo"
-            >
-              {photoUploading ? <Loader2 className="w-6 h-6 text-white animate-spin" /> : <Camera className="w-6 h-6 text-white" />}
-            </button>
-            </PausedWhenReadOnly>
-          </div>
-
-          {/* Name + stats */}
-          <div className="flex-1 pb-1">
-            <div className="flex items-center gap-3 mb-1">
+        {/* The page's own header: who this is, and the standing way into Pricing for a non-member (#1502). */}
+        <header className="flex flex-col sm:flex-row sm:items-end gap-5 sm:gap-8 pb-8 mb-10 border-b border-border">
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] font-display uppercase tracking-[0.18em] text-primary mb-2 flex items-center gap-3">
+              Your profile
               {isLegendaryMember && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-[10px] font-bold tracking-[0.14em] uppercase text-primary font-display">
                   <Star className="w-3 h-3" /> Legendary
                 </span>
               )}
-            </div>
+            </p>
             <h1
-              className="font-display font-bold uppercase tracking-tight leading-[0.9] text-foreground mb-1"
-              style={{ fontSize: "clamp(36px, 4vw, 56px)" }}
+              className="font-display font-bold uppercase tracking-tight leading-[0.9] text-foreground break-words"
+              style={{ fontSize: "clamp(36px, 6vw, 56px)" }}
             >
               {profile.displayName ?? profile.email}
             </h1>
-            {profile.email && (
-              <p className="text-sm text-muted-foreground mb-4">{profile.email}</p>
-            )}
           </div>
-
-          {/* Actions */}
-          <div className="flex flex-col gap-2 pb-1 shrink-0">
-            {!editing && (
-              <Button onClick={openEditor} variant="outline" className="gap-2">
-                <Pencil className="w-4 h-4" /> Edit Profile
-              </Button>
-            )}
-            {!isLegendaryMember && (
-              <Button onClick={() => setLocation("/pricing")} className="gap-2">
-                <Crown className="w-4 h-4" /> Go Legendary
-              </Button>
-            )}
-            {isRealAdmin && isAdminModeOn && (
-              <Button variant="outline" onClick={() => setLocation("/admin")} className="gap-2 border-primary/40 text-primary hover:text-primary hover:border-primary">
-                <ShieldCheck className="w-4 h-4" /> Admin Panel
-              </Button>
-            )}
-            {isRealAdmin && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={async () => {
-                  await fetch(`${BASE_URL}api/auth/toggle-admin-mode`, { method: "POST", credentials: "include" });
-                  window.location.reload();
-                }}
-                className="gap-2 text-muted-foreground hover:text-foreground"
-              >
-                {isAdminModeOn ? (
-                  <><ShieldOff className="w-4 h-4" /> Exit Admin</>
-                ) : (
-                  <><ShieldCheck className="w-4 h-4 text-primary" /> Resume Admin</>
-                )}
-              </Button>
-            )}
-            {isRealAdmin && (!forgetMeConfirm ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setForgetMeConfirm(true)}
-                className="gap-2 text-muted-foreground hover:text-destructive"
-              >
-                <Eraser className="w-4 h-4" /> Forget Me
-              </Button>
-            ) : (
-              <div className="border border-destructive/40 bg-destructive/5 rounded-sm p-3 space-y-2">
-                <p className="text-xs text-destructive font-medium flex items-start gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  This logs you out and wipes ALL local data — cookies, storage, preferences — so the site treats you as a brand-new visitor.
-                </p>
-                <div className="flex gap-2">
-                  <Button variant="danger" size="sm" onClick={handleForgetMe} disabled={forgetMeLoading} className="flex-1 gap-1.5">
-                    {forgetMeLoading ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Wiping…</> : <><Eraser className="w-3.5 h-3.5" /> Yes, forget me</>}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setForgetMeConfirm(false)} disabled={forgetMeLoading} className="flex-1">Cancel</Button>
-                </div>
-              </div>
-            ))}
-            <Button variant="ghost" size="sm" onClick={signOut} className="gap-2 text-muted-foreground hover:text-foreground">
-              <LogOut className="w-4 h-4" /> Sign Out
+          {!isLegendaryMember && (
+            <Button onClick={() => setLocation("/pricing")} className="gap-2 self-start sm:self-auto shrink-0" data-testid="profile-go-legendary">
+              <Crown className="w-4 h-4" /> Go Legendary
             </Button>
-          </div>
-        </div>
+          )}
+        </header>
 
-        {/* Profile Header */}
-        <div className="md:hidden bg-card border-2 border-border p-8 rounded-sm shadow-xl flex flex-col items-center gap-8 relative overflow-hidden mb-8">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-bl-full -mr-16 -mt-16 pointer-events-none" />
-
-          {/* Clickable avatar */}
-          <div className="relative group shrink-0 mx-auto flex flex-col items-center">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              onChange={handlePhotoChange}
-            />
-            <Dialog open={cropFile !== null} onOpenChange={(open) => { if (!open && !photoUploading) setCropFile(null); }}>
-              <DialogContent className="max-w-sm" data-testid="profile-photo-crop-dialog">
-                <DialogTitle className="font-display uppercase tracking-tight">Frame your photo</DialogTitle>
-                <DialogDescription className="text-xs">
-                  Put your face in the circle.
-                </DialogDescription>
-                {cropFile && (
-                  <PhotoCropEditor
-                    file={cropFile}
-                    onConfirm={handleCropConfirm}
-                    onCancel={() => setCropFile(null)}
-                    onDecodeError={handleCropUndecodable}
-                    busy={photoUploading}
-                    error={cropError}
-                    cancelLabel="Cancel"
-                  />
-                )}
-              </DialogContent>
-            </Dialog>
-            <PausedWhenReadOnly>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={photoUploading}
-              className="relative block rounded-full focus:outline-none focus:ring-2 focus:ring-primary"
-              title="Upload profile photo"
-            >
-              <ProfilePicture
-                url={profile.profileImageUrl}
-                name={profile.displayName ?? profile.email}
-                className="w-24 h-24 rounded-full border-2 border-primary object-cover bg-secondary shadow-[0_0_15px_rgba(249,115,22,0.3)] text-4xl"
-              />
-              <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                {photoUploading
-                  ? <Loader2 className="w-6 h-6 text-white animate-spin" />
-                  : <Camera className="w-6 h-6 text-white" />
-                }
-              </div>
-            </button>
-            </PausedWhenReadOnly>
-            {photoError && (
-              <p className="absolute top-full mt-1 left-0 w-48 text-xs text-destructive font-medium bg-card border border-destructive/40 rounded-sm px-2 py-1 z-20">{photoError}</p>
-            )}
-
-          </div>
-
-          <div className="flex-1 text-center md:text-left z-10">
-            <h1 className="text-3xl md:text-4xl font-display uppercase tracking-wide text-foreground mb-2">
-              {profile.displayName ?? profile.email}
-            </h1>
-            <p className="text-muted-foreground text-lg font-medium">{profile.email}</p>
-          </div>
-
-          <div className="flex flex-col gap-2 z-10">
-            {!editing && (
-              <Button variant="outline" onClick={openEditor} className="gap-2">
-                <Pencil className="w-4 h-4" /> Edit Profile
-              </Button>
-            )}
-            {/* The mobile block's Go Legendary, matching the desktop block's (#1502). */}
-            {!isLegendaryMember && (
-              <Button onClick={() => setLocation("/pricing")} className="gap-2" data-testid="profile-go-legendary-mobile">
-                <Crown className="w-4 h-4" /> Go Legendary
-              </Button>
-            )}
-            {isRealAdmin && isAdminModeOn && (
-              <Button variant="outline" onClick={() => setLocation("/admin")} className="gap-2 border-primary/40 text-primary hover:text-primary hover:border-primary">
-                <ShieldCheck className="w-4 h-4" /> Admin Panel
-              </Button>
-            )}
-            {isRealAdmin && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={async () => {
-                  await fetch(`${BASE_URL}api/auth/toggle-admin-mode`, { method: "POST", credentials: "include" });
-                  window.location.reload();
-                }}
-                className="gap-2 text-muted-foreground hover:text-foreground"
-              >
-                {isAdminModeOn ? (
-                  <><ShieldOff className="w-4 h-4" /> Exit Admin</>
-                ) : (
-                  <><ShieldCheck className="w-4 h-4 text-primary" /> Resume Admin</>
-                )}
-              </Button>
-            )}
-            {isRealAdmin && (!forgetMeConfirm ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setForgetMeConfirm(true)}
-                className="gap-2 text-muted-foreground hover:text-destructive"
-              >
-                <Eraser className="w-4 h-4" /> Forget Me
-              </Button>
-            ) : (
-              <div className="border border-destructive/40 bg-destructive/5 rounded-sm p-3 space-y-2">
-                <p className="text-xs text-destructive font-medium flex items-start gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  This logs you out and wipes ALL local data — cookies, storage, preferences — so the site treats you as a brand-new visitor.
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={handleForgetMe}
-                    disabled={forgetMeLoading}
-                    className="flex-1 gap-1.5"
-                  >
-                    {forgetMeLoading
-                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Wiping…</>
-                      : <><Eraser className="w-3.5 h-3.5" /> Yes, forget me</>
-                    }
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setForgetMeConfirm(false)}
-                    disabled={forgetMeLoading}
-                    className="flex-1"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            ))}
-            <Button variant="ghost" size="sm" onClick={signOut} className="gap-2 text-muted-foreground hover:text-foreground">
-              <LogOut className="w-4 h-4" /> Sign Out
-            </Button>
-          </div>
-        </div>
-
-        {/* Edit Profile Form */}
-        {editing && (
-          <div ref={editFormRef} className="bg-card border-2 border-border p-6 rounded-sm shadow mb-8">
-            <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-6 border-b border-border pb-4 flex items-center gap-2">
-              <Pencil className="w-5 h-5 text-primary" /> Edit Profile
-            </h2>
-            <div className="grid grid-cols-1 gap-5">
-              <div>
-                <label className="block text-sm font-bold text-muted-foreground uppercase tracking-wide mb-1">Display Name</label>
-                <input
-                  type="text"
-                  {...displayNameField.inputProps}
-                  placeholder="How you want to appear on the site"
-                  className="w-full max-w-md bg-secondary border border-border rounded-sm px-3 py-2 text-foreground outline-none focus:border-primary transition-colors"
-                />
-                <NameFieldHint hint={displayNameField.hint} />
-                <p className="text-xs text-muted-foreground mt-1">This name appears on your facts and profile.</p>
-              </div>
-
-              {/* Billing & Fulfillment Name */}
-              <div className="border border-border/50 rounded-sm p-4 bg-secondary/30">
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-3">Billing &amp; Store Orders</p>
-                <p className="text-xs text-muted-foreground mb-4">Used for payment invoices and personalized store orders. Not shown publicly.</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-bold text-muted-foreground uppercase tracking-wide mb-1">First Name</label>
-                    <PausedWhenReadOnly className="w-full">
-                    <input
-                      type="text"
-                      {...firstNameField.inputProps}
-                      placeholder="Legal first name"
-                      className="w-full bg-secondary border border-border rounded-sm px-3 py-2 text-foreground outline-none focus:border-primary transition-colors"
+        <ProfileGroup id={PROFILE_SECTIONS.you} title="You">
+          {/* ── Identity-first card ─────────────────────────────────────
+              The profile photo + display name are the user's reusable
+              identity asset. Every photo meme reuses them, so prompt the user to set them up the moment
+              they land here. Free for everyone — no upgrade gate. This card is
+              Profile's only ask for a photo: a separate "Add a real photo of
+              you" banner above it asked the same thing twice (David, 2026-11-24). */}
+          {identityIncomplete && (
+            <div className="bg-card border-2 border-primary/40 rounded-sm p-5 md:p-6 shadow-[0_0_24px_rgba(249,115,22,0.12)]" data-testid="profile-identity-prompt">
+              <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-6">
+                <div className="flex items-center gap-4 md:shrink-0">
+                  <div className="relative shrink-0">
+                    <ProfilePicture
+                      url={profile.profileImageUrl}
+                      name={profile.displayName}
+                      className="w-16 h-16 md:w-20 md:h-20 rounded-sm border-2 border-primary/60 object-cover bg-secondary text-2xl"
                     />
-                    </PausedWhenReadOnly>
-                    <NameFieldHint hint={firstNameField.hint} />
+                    {!hasCustomPhoto && (
+                      <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shadow">!</span>
+                    )}
                   </div>
-                  <div>
-                    <label className="block text-sm font-bold text-muted-foreground uppercase tracking-wide mb-1">Last Name</label>
-                    <PausedWhenReadOnly className="w-full">
-                    <input
-                      type="text"
-                      {...lastNameField.inputProps}
-                      placeholder="Legal last name"
-                      className="w-full bg-secondary border border-border rounded-sm px-3 py-2 text-foreground outline-none focus:border-primary transition-colors"
-                    />
-                    </PausedWhenReadOnly>
-                    <NameFieldHint hint={lastNameField.hint} />
+                  <div className="md:hidden flex-1 min-w-0">
+                    <div className="text-[10px] font-display uppercase tracking-[0.18em] text-primary mb-0.5">Complete your identity</div>
+                    <p className="text-base font-display uppercase tracking-wide text-foreground leading-tight">Your face is the meme</p>
                   </div>
                 </div>
-              </div>
-
-              {/* Your picture: the photo you upload or choose is your picture, for everyone */}
-              <div>
-                <label className="block text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-2">
-                  <Camera className="w-3.5 h-3.5" /> Your Profile Picture <span className="text-muted-foreground/70 text-[10px] font-normal normal-case tracking-normal">— free, and it stars in your memes</span>
-                </label>
-                <div className="flex items-center gap-4 flex-wrap">
-                  {profile.profileImageUrl && (
-                    <img src={profile.profileImageUrl} alt="Current photo" className="w-12 h-12 rounded-sm border border-border object-cover" />
-                  )}
-                  <PausedWhenReadOnly>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={photoUploading}
-                    className="gap-2 text-sm"
-                  >
-                    {photoUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Uploading…</> : <><Camera className="w-4 h-4" /> {profile.profileImageUrl ? "Change Photo" : "Upload Photo"}</>}
-                  </Button>
-                  </PausedWhenReadOnly>
-                  {profile.profileImageUrl && !removePictureConfirm && (
-                    <PausedWhenReadOnly>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setRemovePictureConfirm(true)}
-                      disabled={photoUploading}
-                      className="gap-2 text-sm text-muted-foreground hover:text-destructive"
-                      data-testid="remove-picture"
-                    >
-                      <Eraser className="w-4 h-4" /> Remove my picture
-                    </Button>
-                    </PausedWhenReadOnly>
-                  )}
-                </div>
-                {profile.profileImageUrl && removePictureConfirm && (
-                  <div className="mt-3 border-2 border-destructive/40 rounded-sm p-3 bg-card" data-testid="remove-picture-confirm">
-                    <p className="text-sm text-foreground font-medium">Remove your picture?</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Your picture becomes your initial. Your photos stay in your library. Memes still need a photo — pick a saved one or upload one when you make a meme.
-                    </p>
-                    <div className="mt-3 flex gap-2">
-                      <PausedWhenReadOnly>
-                      <Button type="button" variant="danger" size="sm" onClick={() => { void removePicture(); }} disabled={photoUploading} className="gap-2" data-testid="remove-picture-yes">
-                        {photoUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eraser className="w-4 h-4" />} Remove picture
-                      </Button>
-                      </PausedWhenReadOnly>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setRemovePictureConfirm(false)} disabled={photoUploading}>
-                        Keep it
-                      </Button>
-                    </div>
-                  </div>
-                )}
-                {photoError && <p className="text-xs text-destructive mt-1">{photoError}</p>}
-                <p className="text-xs text-muted-foreground mt-1">
-                  {profile.profileImageUrl
-                    ? "This photo is your picture and your face in memes. Upload a new one or choose another below."
-                    : "Upload a photo of your face. It becomes your picture and stars in your memes. JPEG, PNG, WebP or GIF, max 5 MB."}
-                </p>
-
-                {/* Task #507 — thumbnail picker.
-                    Once the user has 2+ raw uploads on file (or 1, with no
-                    picture), surface them as a horizontal strip so they can re-tag any previously uploaded
-                    photo as their profile photo without re-uploading. */}
-                <PausedWhenReadOnly className="w-full">
-                <ProfilePhotoThumbnailPicker
-                  currentProfileImageUrl={profile.profileImageUrl ?? null}
-                  busy={photoUploading}
-                  onPick={async (objectPath) => {
-                    if (photoUploading) return;
-                    setPhotoError("");
-                    setPhotoUploading(true);
-                    try {
-                      await setProfileImageFromUpload(objectPath);
-                      await refreshPicture();
-                    } catch (err: unknown) {
-                      const errObj = err as { message?: string };
-                      setPhotoError(errObj?.message ?? "Could not change your photo.");
-                    } finally {
-                      setPhotoUploading(false);
-                    }
-                  }}
-                />
-                </PausedWhenReadOnly>
-              </div>
-
-              <div>
-                <label className="block text-sm font-bold text-muted-foreground uppercase tracking-wide mb-1">Pronouns</label>
-                <PronounEditor value={draftPronouns} onChange={setDraftPronouns} />
-              </div>
-            </div>
-
-            <div className="mt-4 border-t border-border pt-4">
-              <h3 className="font-bold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
-                <Mail className="w-4 h-4" /> Email Address
-              </h3>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-foreground font-medium">{profile.email ?? "No email on file"}</span>
-                {profile.emailVerified ? (
-                  <span className="text-xs bg-green-500/20 text-green-400 border border-green-500/40 px-2 py-0.5 rounded-sm font-bold">Verified</span>
-                ) : profile.email ? (
-                  <span className="text-xs bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-sm font-bold">Unverified</span>
-                ) : null}
-              </div>
-              {profile.pendingEmail && (
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-muted-foreground text-sm">Pending: {profile.pendingEmail}</span>
-                  <span className="text-xs bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-sm font-bold">Awaiting Verification</span>
-                </div>
-              )}
-              <div className="mt-3">
-                <label className="block text-sm font-bold text-muted-foreground uppercase tracking-wide mb-1">New Email Address</label>
-                <PausedWhenReadOnly className="w-full max-w-md">
-                <input
-                  type="email"
-                  value={draftEmail}
-                  onChange={(e) => setDraftEmail(e.target.value)}
-                  placeholder="Enter new email to request a change"
-                  className="w-full max-w-md bg-secondary border border-border rounded-sm px-3 py-2 text-foreground outline-none focus:border-primary transition-colors"
-                />
-                </PausedWhenReadOnly>
-                <p className="text-xs text-muted-foreground mt-1">A verification email will be sent to the new address before the change takes effect.</p>
-              </div>
-            </div>
-
-            {editError && (
-              <p className="text-destructive text-sm font-medium mt-4">{editError}</p>
-            )}
-            {editing && editSuccess && (
-              <p className="text-sm font-medium mt-4 text-foreground" data-testid="profile-partial-save">{editSuccess}</p>
-            )}
-
-            <div className="flex gap-3 mt-6">
-              <Button onClick={saveProfile} disabled={updateProfile.isPending} className="gap-2">
-                {updateProfile.isPending ? <BusyLabel>Saving…</BusyLabel> : <><Check className="w-4 h-4" /> Save Changes</>}
-              </Button>
-              <Button variant="outline" onClick={cancelEditor}>Cancel</Button>
-            </div>
-          </div>
-        )}
-
-        <HandleCard />
-
-        <CreditsCard />
-
-        {/* Sign-in Method & Password */}
-        {(() => {
-          const hasPassword = profile?.hasPassword ?? false;
-          const linkedProviders = profile?.linkedProviders ?? [];
-          return (
-            <div id={PROFILE_SECTIONS.account} className={`bg-card border-2 border-border p-6 rounded-sm shadow mb-8 ${PROFILE_SECTION_ANCHOR}`}>
-              <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-primary" /> Sign-in Methods
-              </h2>
-
-              {/* Link success / error banners */}
-              {linkSuccess && (
-                <div className="flex items-center gap-3 bg-green-500/20 border border-green-500/40 rounded-sm p-3 mb-3">
-                  <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
-                  <p className="text-sm text-foreground">{linkSuccess}</p>
-                </div>
-              )}
-              {linkError && (
-                <div className="flex items-center gap-3 bg-destructive/10 border border-destructive/40 rounded-sm p-3 mb-3">
-                  <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />
-                  <p className="text-sm text-foreground">{linkError}</p>
-                </div>
-              )}
-
-              <div className="flex flex-col gap-3 mb-5">
-                {/* Google and Apple: each connected account, Confirm for an older link, Connect (Issue #846) */}
-                <SignInMethods hasPassword={hasPassword} onChanged={() => { void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); }} />
-
-                {/* Email + Password badge */}
-                <div className={`flex items-center gap-3 px-4 py-3 rounded-sm border ${hasPassword ? "border-green-500/40 bg-green-500/5" : "border-border bg-secondary/30 opacity-60"}`}>
-                  <Mail className="w-5 h-5 shrink-0 text-muted-foreground" />
-                  <div className="flex-1">
-                    <p className="font-bold text-sm text-foreground">Email + Password</p>
-                    <p className="text-xs text-muted-foreground">{hasPassword ? "Password set — you can sign in with your email and password" : "No password set"}</p>
-                  </div>
-                  {hasPassword && (
-                    <span className="text-xs bg-green-500/20 text-green-400 border border-green-500/40 px-2 py-0.5 rounded-sm font-bold">Active</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Password success message */}
-              {passwordSuccess && (
-                <div className="flex items-center gap-3 bg-green-500/20 border border-green-500/40 rounded-sm p-3 mb-4">
-                  <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
-                  <p className="text-sm text-foreground">{passwordSuccess}</p>
-                </div>
-              )}
-
-              {/* Toggle set/change password form */}
-              {!showPasswordSection ? (
-                <div className="space-y-2">
-                  <PausedWhenReadOnly>
-                  <Button variant="outline" size="sm" onClick={() => { setShowPasswordSection(true); setPasswordError(""); setPasswordSuccess(""); }} className="gap-2">
-                    <KeyRound className="w-4 h-4" />
-                    {hasPassword ? "Change Password" : "Set a Password"}
-                  </Button>
-                  </PausedWhenReadOnly>
-                  {linkedProviders.length > 0 && !hasPassword && (
-                    <p className="text-xs text-amber-500/80">Setting a password also lets you disconnect your social sign-in later.</p>
-                  )}
-                </div>
-              ) : (
-                <div className="border border-border rounded-sm p-4 bg-secondary/20 space-y-4">
-                  <p className="text-sm font-bold text-muted-foreground uppercase tracking-wide">
-                    {hasPassword ? "Change Password" : "Set a Password"}
+                <div className="flex-1 min-w-0">
+                  <div className="hidden md:block text-[11px] font-display uppercase tracking-[0.18em] text-primary mb-1">Complete your identity</div>
+                  <p className="hidden md:block text-xl font-display uppercase tracking-wide text-foreground mb-1">Your face is the meme</p>
+                  <p className="text-xs md:text-sm text-muted-foreground leading-snug">
+                    Add your <strong className="text-foreground">name</strong> and a <strong className="text-foreground">photo of you</strong> — your photo becomes your picture and stars in your memes. Free for everyone.
                   </p>
-                  {!hasPassword && (
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">Adding a password lets you sign in with your email and password in addition to any linked social accounts.</p>
-                      {linkedProviders.length > 0 && (
-                        <p className="text-xs text-amber-500/80">Setting a password also lets you disconnect your social sign-in later.</p>
-                      )}
-                    </div>
-                  )}
-
-                  {hasPassword && (
-                    <div>
-                      <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">Current Password</label>
-                      <div className="relative max-w-sm">
-                        <input
-                          type={showCurrentPw ? "text" : "password"}
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          placeholder="Your current password"
-                          className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground outline-none focus:border-primary transition-colors text-sm"
-                        />
-                        <button type="button" onClick={() => setShowCurrentPw(v => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                          {showCurrentPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">New Password</label>
-                    <div className="relative max-w-sm">
-                      <input
-                        type={showNewPw ? "text" : "password"}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="At least 8 characters"
-                        className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground outline-none focus:border-primary transition-colors text-sm"
-                      />
-                      <button type="button" onClick={() => setShowNewPw(v => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                        {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">Confirm New Password</label>
-                    <div className="relative max-w-sm">
-                      <input
-                        type={showConfirmPw ? "text" : "password"}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Repeat new password"
-                        className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground outline-none focus:border-primary transition-colors text-sm"
-                      />
-                      <button type="button" onClick={() => setShowConfirmPw(v => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                        {showConfirmPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {passwordError && (
-                    <p className="text-xs text-destructive font-medium">{passwordError}</p>
-                  )}
-
-                  <div className="flex gap-3">
-                    <PausedWhenReadOnly>
-                      <Button onClick={handleSetPassword} disabled={passwordLoading} size="sm" className="gap-2">
-                        {passwordLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</> : <><Check className="w-4 h-4" /> Save Password</>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {!hasCustomPhoto && (
+                      <PausedWhenReadOnly>
+                        <Button onClick={photo.choose} disabled={photo.uploading} size="sm" className="gap-2">
+                          {photo.uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Uploading…</> : <><Camera className="w-4 h-4" /> Add Photo</>}
+                        </Button>
+                      </PausedWhenReadOnly>
+                    )}
+                    {!hasDisplayName && (
+                      <Button onClick={focusDisplayName} variant={hasCustomPhoto ? "primary" : "outline"} size="sm" className="gap-2">
+                        <Pencil className="w-4 h-4" /> Add Name
                       </Button>
-                    </PausedWhenReadOnly>
-                    <Button variant="outline" size="sm" onClick={() => { setShowPasswordSection(false); setPasswordError(""); setCurrentPassword(""); setNewPassword(""); setConfirmPassword(""); }}>
-                      Cancel
-                    </Button>
+                    )}
                   </div>
                 </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {/* Email choices (launch Phase 12): Fact of the Day and Product news */}
-        {profile && <EmailChoicesSection />}
-
-        {/* Admin Notification Preferences — visible to admins only */}
-        {isRealAdmin && (
-          <div className="bg-card border-2 border-border p-6 rounded-sm shadow mb-8">
-            <h2 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
-              <Bell className="w-5 h-5 text-primary" /> Notification Preferences
-            </h2>
-            <p className="text-sm text-muted-foreground mb-5">Control which admin email alerts you receive.</p>
-
-            <div className="space-y-4">
-              {/* Moderation alerts toggle */}
-              <label className="flex items-center justify-between gap-4 cursor-pointer group">
-                <div>
-                  <p className="font-bold text-sm text-foreground">Moderation alerts</p>
-                  <p className="text-xs text-muted-foreground">Emails for new fact submissions awaiting review.</p>
-                </div>
-                <PausedWhenReadOnly>
-                <button
-                  role="switch"
-                  aria-checked={notifAdminAlerts}
-                  disabled={notifSaving}
-                  onClick={() => handleToggleNotification("adminNotifications", !notifAdminAlerts)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-card disabled:opacity-60 ${
-                    notifAdminAlerts ? "bg-primary border-primary" : "bg-secondary border-border"
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none block h-4 w-4 rounded-full bg-white shadow-sm transition-transform mt-0.5 ${
-                      notifAdminAlerts ? "translate-x-5" : "translate-x-0.5"
-                    }`}
-                  />
-                </button>
-                </PausedWhenReadOnly>
-              </label>
-
-              {/* Dispute alerts toggle */}
-              <label className="flex items-center justify-between gap-4 cursor-pointer group">
-                <div>
-                  <p className="font-bold text-sm text-foreground">Dispute alerts</p>
-                  <p className="text-xs text-muted-foreground">Emails for new payment disputes that need attention.</p>
-                </div>
-                <PausedWhenReadOnly>
-                <button
-                  role="switch"
-                  aria-checked={notifDisputeAlerts}
-                  disabled={notifSaving}
-                  onClick={() => handleToggleNotification("disputeNotifications", !notifDisputeAlerts)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-card disabled:opacity-60 ${
-                    notifDisputeAlerts ? "bg-primary border-primary" : "bg-secondary border-border"
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none block h-4 w-4 rounded-full bg-white shadow-sm transition-transform mt-0.5 ${
-                      notifDisputeAlerts ? "translate-x-5" : "translate-x-0.5"
-                    }`}
-                  />
-                </button>
-                </PausedWhenReadOnly>
-              </label>
-            </div>
-
-            {notifError && (
-              <p className="text-xs text-destructive font-medium mt-4">{notifError}</p>
-            )}
-            {notifSuccess && (
-              <div className="flex items-center gap-2 mt-4">
-                <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
-                <p className="text-xs text-green-400">{notifSuccess}</p>
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {/* Subscription Panel */}
-        <SubscriptionPanel refetchTrigger={checkoutConfirmed || undefined} hasBillingAccount={profile.hasBillingAccount} />
+          <ProfilePhotoCard photo={photo} imageUrl={profile.profileImageUrl ?? null} name={profile.displayName ?? profile.email ?? null} />
+          <IdentityCard ref={displayNameRef} profile={profile} />
+          <HandleCard />
+        </ProfileGroup>
+
+        <ProfileGroup id={PROFILE_SECTIONS.account} title="Account">
+          <EmailAddressCard profile={profile} />
+          <SignInCard profile={profile} linkSuccess={linkSuccess} linkError={linkError} />
+          <SessionCard email={profile.email} isRealAdmin={isRealAdmin} isAdminModeOn={isAdminModeOn} />
+        </ProfileGroup>
+
+        <ProfileGroup id={PROFILE_SECTIONS.membership} title="Membership and credits">
+          <SubscriptionPanel refetchTrigger={checkoutConfirmed || undefined} hasBillingAccount={profile.hasBillingAccount} />
+          <CreditsCard />
+        </ProfileGroup>
+
+        <ProfileGroup id={PROFILE_SECTIONS.email} title="Email and notifications">
+          {/* Email choices (launch Phase 12): Fact of the Day and Product news */}
+          <EmailChoicesSection />
+          {isRealAdmin && <AdminNotificationsCard profile={profile} />}
+        </ProfileGroup>
 
         {/* Delete your account — last, and deliberately hard to reach by accident */}
-        {profile && (
+        <ProfileGroup id={PROFILE_SECTIONS.deleteAccount} title="Delete account">
           <DeleteAccountSection hasPassword={profile.hasPassword ?? false} linkedProviders={profile.linkedProviders ?? []} />
-        )}
+        </ProfileGroup>
 
       </div>
+      </UnsavedChangesGuard>
     </Layout>
   );
 }
