@@ -72,7 +72,7 @@ const STATIC_ROUTES = new Set<string>([
   "/", "/search", "/submit", "/profile", "/onboard", "/check-email",
   "/account/deletion", "/account/suspended", "/account/adults-only", "/account/terms", "/top-facts", "/library",
   "/hall-of-fame", "/activity", "/pricing", "/login", "/signup", "/sign-in/connect", "/forgot-password", "/support", "/report", "/copyright/counter-notice",
-  "/reset-password", "/verify-email", "/admin",
+  "/reset-password", "/verify-email", "/invite", "/admin",
   ...LEGAL_SLUGS.map((slug) => `/${slug}`),
 ]);
 

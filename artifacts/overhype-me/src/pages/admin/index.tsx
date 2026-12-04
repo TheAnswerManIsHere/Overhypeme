@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { EmailCountsPanel } from "@/components/admin/EmailCountsPanel";
+import { SeedInvitesTile } from "@/components/admin/SeedInvitesTile";
 import { Loader2, RefreshCw } from "lucide-react";
 import {
   type DashboardData,
@@ -211,6 +212,8 @@ export default function AdminDashboard() {
           <NeedsYou data={data} />
           <Pipeline data={data} />
           <Numbers />
+          {/* Phase 13, increment 4: temporary, removed after launch with its file. */}
+          <SeedInvitesTile />
           {/* Phase 12, increment 5: the email counts (sent, bounced, list choices). */}
           <EmailCountsPanel />
           <Spending section={data.spending} />

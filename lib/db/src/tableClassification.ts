@@ -221,6 +221,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   email_list_choice_history: { class: "product" },
   email_address_tokens: { class: "product" },
   email_suppressions: { class: "product" },
+  // Seed invites an admin sent (0209, launch Phase 13, increment 4).
+  seed_invites: { class: "product" },
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },
   user_fact_preferences: { class: "product" },

@@ -224,6 +224,37 @@ the server enforces it:
   moment it is dropped. 0122 also dropped `nsfw_mode_enabled`
   (§ Age, audience and the NSFW opt-in).
 
+### Seed invites consumed at account creation
+
+Launch Phase 13, increment 4 (plan `PLAN_PHASE13_ADMIN_CONSOLE.md`; table
+`seed_invites`, migration 0209; code `artifacts/api-server/src/lib/seedInvites.ts`).
+An admin's invite email links to `/invite#t=<token>`; the token rides in the
+fragment, so it is never in a request line, a Referer or analytics. The page
+posts it to `POST /invite/open`, which records the first open since the
+latest send and, for a working invite, sets the HTTP-only `oh_invite`
+cookie. Nothing reached by that step consumes the invite, so a mail scanner
+cannot use it up.
+
+**Every journey that creates an account consumes it, inside the account's
+own transaction**: password sign-up (`POST /auth/register`, whose insert now
+runs in a transaction for this) and the Google and Apple path
+(`POST /auth/pending-identity/create`) call `consumeSeedInvite`, one
+`UPDATE … WHERE token_hash = $1 AND status IN ('sent','opened') AND
+expires_at > now()`. A sign-up that fails leaves the invite usable; an
+invite is consumed once, ever, by whoever holds the link (Q11: 1); the
+Invites screen shows the joined account's address beside the invited one.
+The admin's "Add user" takes no invite. `phase13.invites.test.ts` fails when
+a new account-creating route does not call it. **Until launch Phase 18 a
+sign-up without an invite still succeeds**; Phase 18 refuses on the same
+consume result.
+
+The invite email's "Don't send me these" link carries the invite's own
+`block_token`, not the shared per-address token a friend's share invite
+uses: `resolveInviteToken` accepts it only while the invite keeps its
+address, so the link ends when the retention job clears it and no second
+copy of the address outlives the invite. A block already made stays in
+`email_suppressions`.
+
 ## Email verification
 
 `GET /auth/verify-email?token=...` (`localAuth.ts:442-529`), `GET

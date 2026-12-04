@@ -462,12 +462,20 @@ async function spending(now: Date): Promise<Spending> {
 
 // ─── The summary ────────────────────────────────────────────────────────────
 
+/** The Seed tile's own "Not yet opened" (lib/seedInvites.ts), so the menu and the tile cannot disagree. */
+async function unopenedInvites(): Promise<{ count: number }> {
+  const { seedInviteSummary } = await import("./seedInvites");
+  return { count: (await seedInviteSummary()).notYetOpened };
+}
+
 export interface DashboardSummary {
   checkedAt: string;
   strip: StatusStrip;
   needsYou: NeedsYou;
   pipeline: Section<Pipeline>;
   spending: Section<Spending>;
+  /** Seed invites nobody has opened yet (launch Phase 13, increment 4): the Invites menu count, the same reading as the Seed tile's "Not yet opened". */
+  unopenedInvites: Section<{ count: number }>;
 }
 
 export async function dashboardSummary(now = new Date()): Promise<DashboardSummary> {
@@ -476,13 +484,14 @@ export async function dashboardSummary(now = new Date()): Promise<DashboardSumma
   // A rejected shared read is reported by each section that awaits it.
   stages.catch(() => undefined);
   emails.catch(() => undefined);
-  const [strip, needs, pipe, spend] = await Promise.all([
+  const [strip, needs, pipe, spend, invites] = await Promise.all([
     statusStrip(emails),
     needsYou(stages, emails),
     section("pipeline", () => pipeline(stages, now)),
     section("spending", () => spending(now)),
+    section("unopenedInvites", unopenedInvites),
   ]);
-  return { checkedAt: now.toISOString(), strip, needsYou: needs, pipeline: pipe, spending: spend };
+  return { checkedAt: now.toISOString(), strip, needsYou: needs, pipeline: pipe, spending: spend, unopenedInvites: invites };
 }
 
 // ─── The eight numbers ──────────────────────────────────────────────────────
@@ -638,6 +647,8 @@ export interface MenuCounts {
   safety: number | null;
   refundsDisputes: number | null;
   emailQueue: number | null;
+  /** Unopened Seed invites: information, not work waiting, so the collapsed menu's total leaves it out. */
+  invites: number | null;
 }
 
 /** The admin menu's counts, from the same reads as the dashboard, so the two cannot disagree. */
@@ -653,6 +664,7 @@ export function menuCountsOf(s: DashboardSummary): MenuCounts {
     safety: n(s.needsYou.safety),
     refundsDisputes: n(s.needsYou.disputes),
     emailQueue: n(s.needsYou.failedEmails),
+    invites: n(s.unopenedInvites),
   };
 }
 
@@ -685,8 +697,8 @@ export async function dashboardSummaryCached(): Promise<DashboardSummary> {
  */
 export async function menuCounts(): Promise<MenuCounts> {
   const value = <T>(p: Promise<T>) => p.then((v) => v, (err: unknown) => { logger.warn({ err }, "[dashboard] a menu count could not be read"); return null; });
-  const [stages, comments, safety, disputes, emails] = await Promise.all([
-    value(stageCounts()), value(heldCommentsRow()), value(safetySummary()), value(disputesRow()), value(failedEmails()),
+  const [stages, comments, safety, disputes, emails, invites] = await Promise.all([
+    value(stageCounts()), value(heldCommentsRow()), value(safetySummary()), value(disputesRow()), value(failedEmails()), value(unopenedInvites()),
   ]);
   const pending = stages ? PIPELINE_STAGES.reduce((acc, s) => acc + stages.get(s)!.count, 0) : null;
   return {
@@ -694,6 +706,7 @@ export async function menuCounts(): Promise<MenuCounts> {
     safety: safety?.needsFiling ?? null,
     refundsDisputes: disputes?.count ?? null,
     emailQueue: emails?.count ?? null,
+    invites: invites?.count ?? null,
   };
 }
 

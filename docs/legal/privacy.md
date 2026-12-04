@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-03.4
+version: 2026-12-04
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -63,6 +63,8 @@ We share personal information only with the providers that run parts of the Serv
 We also disclose information when the law requires it, to protect people from harm, in connection with a sale or reorganisation of the business, or with your permission.
 
 **Sharing by email.** If you share something by email, we send it to the address you enter. We use that address only to send that one message and to limit abuse of the feature.
+
+**Invites from us.** If we invite you to join, we keep your email address and the invite's state, so we can send it, send it again and see whether it was used. If you don't join, we delete the address 30 days after the invite expires or is cancelled.
 
 ## How long we keep it
 

@@ -112,6 +112,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /memes/:slug/restore": { allowed: false, why: "restores a meme" },
   "POST /share/invite": { allowed: false, why: "sends an invitation email" },
   "POST /share/opened": { allowed: false, why: "counts an opened shared link; a count lost while paused is harmless" },
+  "POST /invite/open": { allowed: true, why: "reads what a Seed invite link shows and keeps its token for the sign-up; the route records no open while paused" },
   "POST /stripe/checkout": { allowed: false, why: "starts a purchase" },
   "POST /stripe/credit-pack/checkout": { allowed: false, why: "starts a purchase" },
 

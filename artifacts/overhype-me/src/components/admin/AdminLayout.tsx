@@ -24,6 +24,7 @@ import {
   Flag,
   Undo2,
   Mail,
+  MailPlus,
   Menu,
   X,
   FlaskConical,
@@ -42,7 +43,7 @@ interface AdminLayoutProps {
 
 /** Which count a menu item carries, from the dashboard's one read (`GET /admin/dashboard`, `menu`). */
 /** `reports` is the Reports page's own count (`GET /admin/reports/count`), read beside the dashboard's. */
-type BadgeKey = "moderation" | "safety" | "reports" | "refundsDisputes" | "emailQueue";
+type BadgeKey = "moderation" | "safety" | "reports" | "refundsDisputes" | "emailQueue" | "invites";
 
 interface NavItem { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean; badge: BadgeKey | false }
 
@@ -62,6 +63,7 @@ export const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
   ] },
   { heading: "People", items: [
     { href: "/admin/users", label: "Users", icon: Users, badge: false },
+    { href: "/admin/invites", label: "Invites", icon: MailPlus, badge: "invites" },
   ] },
   { heading: "Money", items: [
     { href: "/admin/billing", label: "Billing", icon: CreditCard, badge: false },
@@ -100,6 +102,15 @@ async function resumeAdmin(): Promise<void> {
     /* best-effort — the reload re-reads real state either way */
   }
   window.location.reload();
+}
+
+/**
+ * The collapsed menu's one number: every count that is work waiting on the
+ * admin. Unopened invites are information, not work, so they are left out
+ * (launch Phase 13, increment 4); an unread count adds nothing.
+ */
+export function menuTotal(counts: Partial<Record<BadgeKey, number | null>>): number {
+  return Object.entries(counts).reduce<number>((acc, [key, n]) => acc + (key === "invites" ? 0 : (n ?? 0)), 0);
 }
 
 export function isAdminNavItemActive(location: string, href: string, exact?: boolean): boolean {
@@ -222,7 +233,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   }
 
   // The mobile menu button's dot: everything the menu's counts hold.
-  const totalBadge = Object.values(menuCounts).reduce<number>((acc, n) => acc + (n ?? 0), 0);
+  const totalBadge = menuTotal(menuCounts);
 
   function renderNav(forMobile: boolean) {
     return (

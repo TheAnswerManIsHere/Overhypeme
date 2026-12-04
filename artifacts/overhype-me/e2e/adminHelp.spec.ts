@@ -90,7 +90,7 @@ async function searchResultRows(page: Page): Promise<ResultRow[]> {
 /** The sidebar labels, top to bottom: every item kept from before PR472, then Help. */
 /** The menu in its groups' order (Review, People, Money, System, Reference; launch Phase 13, increment 1), Help last. */
 const KEPT_SIDEBAR = [
-  "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Billing", "Costs", "Refunds & Disputes",
+  "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Invites", "Billing", "Costs", "Refunds & Disputes",
   "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Configuration",
 ];
 

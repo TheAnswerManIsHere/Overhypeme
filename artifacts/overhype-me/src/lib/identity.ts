@@ -17,7 +17,7 @@ export type IdentityAuthState = "loading" | "signedOut" | "signedIn";
  * is not. Every routed page is classified, here or as an asking page in
  * `identity.routes.test.ts`, so a new page never asks by default unnoticed.
  */
-const SUPPRESSED_ROOTS: readonly string[] = ["login", "signup", "sign-in", "onboard", "forgot-password", "reset-password", "verify-email", "admin", "account", "support", "report", ...LEGAL_SLUGS];
+const SUPPRESSED_ROOTS: readonly string[] = ["login", "signup", "sign-in", "onboard", "forgot-password", "reset-password", "verify-email", "invite", "admin", "account", "support", "report", ...LEGAL_SLUGS];
 
 function segments(path: string): string[] {
   const clean = path.split(/[?#]/)[0] ?? "";

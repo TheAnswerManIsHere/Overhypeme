@@ -2,6 +2,8 @@
  * @purpose The contact page's one request (launch Phase 16, increment 5; plan design E and amendment 3): a visitor or member, signed out or in any account state, and while read-only mode is on (Q7: 1), sends a request that is queued to the support inbox with their address as reply-to, kept as a row in `support_requests`, and acknowledged to them by email.
  * @subsystem operations
  */
+import { isEmailShape } from "../lib/validators/emailShape";
+export { isEmailShape };
 import { Router, type IRouter, type Request, type Response } from "express";
 import * as Sentry from "@sentry/node";
 import { db } from "@workspace/db";
@@ -22,21 +24,6 @@ const MESSAGE_MIN = 10;
 const MESSAGE_MAX = 5000;
 /** A form sent faster than a person can fill it in is a script. */
 const MIN_FORM_AGE_MS = 3000;
-/**
- * One "@" with something before it, and a domain with a dot that is neither
- * first nor last; no whitespace. Checked by position rather than a regex, so
- * its cost is linear in the address whatever the visitor sends (CodeQL,
- * polynomial regex on user input). Callers bound the length first.
- */
-export function isEmailShape(email: string): boolean {
-  if (/\s/.test(email)) return false;
-  const at = email.indexOf("@");
-  if (at <= 0 || at !== email.lastIndexOf("@")) return false;
-  const domain = email.slice(at + 1);
-  const dot = domain.lastIndexOf(".");
-  return dot > 0 && dot < domain.length - 1;
-}
-
 function isCategory(v: unknown): v is SupportCategory {
   return typeof v === "string" && (SUPPORT_CATEGORIES as readonly string[]).includes(v);
 }

@@ -1300,6 +1300,51 @@ ${divider()}
   return { subject, text, html };
 }
 
+/**
+ * The Seed invite (launch Phase 13, increment 4; Q8: 1): one person, one
+ * link, which works once. Class `invite`, so it carries the address's
+ * "Don't send me these" link and a blocked address is never sent one.
+ */
+export function buildSeedInviteEmail(
+  inviteUrl: string,
+  expiryDays: number,
+  blockUrl: string | null,
+): Pick<EmailPayload, "subject" | "text" | "html"> {
+  const subject = "You're invited to Overhype.me";
+  const text = [
+    "YOU'RE INVITED.",
+    "",
+    "Overhype.me is a community-built collection of impossible facts about real people,",
+    "and the memes that go with them. We're opening it to a small group first,",
+    "and we'd like you in it.",
+    "",
+    "Accept your invite:",
+    inviteUrl,
+    "",
+    `This invite is just for you, works once, and expires in ${expiryDays} days.`,
+    "If you didn't expect it, you can ignore it.",
+    "",
+    "— The Overhype.me Team",
+    ...inviteBlockText(blockUrl),
+  ].join("\n");
+
+  const safeUrl = escapeHtml(inviteUrl);
+  const body = `
+<h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">You&#39;re<br/>Invited.</h1>
+<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Overhype.me is a community-built collection of impossible facts about real people, and the memes that go with&nbsp;them.</p>
+<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">We&#39;re opening it to a small group first, and we&#39;d like you in&nbsp;it.</p>
+${ctaButton(safeUrl, "Accept My Invite")}
+${linkFallback(safeUrl)}
+${divider()}
+<p style="margin:0;font-size:12px;color:#888888;line-height:1.7;font-family:'Inter',-apple-system,sans-serif;">This invite is just for you, works once, and expires in ${expiryDays}&nbsp;days. If you didn&#39;t expect it, you can ignore&nbsp;it.</p>`;
+
+  const html = buildEmailShell(
+    body,
+    `You&#39;re receiving this because the Overhype.me team invited you.${inviteBlockFooter(blockUrl)}`,
+  );
+  return { subject, text, html };
+}
+
 /** The invite for a meme or an Overhype: "X sent you a meme", one button to see it. */
 function buildItemShareEmail(
   recipientName: string | null,

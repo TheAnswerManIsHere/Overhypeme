@@ -85,6 +85,15 @@ describe("scrubObject", () => {
 });
 
 describe("scrubUrl", () => {
+  it("drops the fragment, where a link may carry a credential (a Seed invite's #t=)", () => {
+    const token = "a".repeat(64);
+    assert.equal(scrubUrl(`https://overhype.me/invite#t=${token}`), "https://overhype.me/invite");
+    assert.equal(scrubUrl(`/invite#t=${token}`, "https://overhype.me"), "/invite");
+    assert.equal(scrubUrl(`/search?q=Raena#t=${token}`, "https://overhype.me"), "/search?q=%5BFiltered%5D");
+    assert.equal(scrubUrl("/facts/12#comments", "https://overhype.me"), "/facts/12");
+    assert.equal(scrubUrl("/facts/12", "https://overhype.me"), "/facts/12", "a URL with nothing to drop is returned as it was");
+  });
+
   it("redacts sensitive query params in absolute URLs", () => {
     const result = scrubUrl("https://example.com/path?token=abc&name=david");
     assert.ok(result.includes("token=%5BFiltered%5D"));

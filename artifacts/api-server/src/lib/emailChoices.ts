@@ -3,7 +3,7 @@
  * @subsystem accounts-auth
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   asyncJobsTable,
@@ -16,6 +16,7 @@ import {
   type EmailChoiceSource,
   type EmailListTopic,
   type EmailSuppressionReason,
+  seedInvitesTable,
 } from "@workspace/db/schema";
 import { logger } from "./logger";
 
@@ -193,8 +194,8 @@ export async function setChoices(
 
 // ── The unsubscribe credential ───────────────────────────────────────────────
 
-/** 24 random bytes, URL-safe: 32 characters. */
-function newToken(): string {
+/** 24 random bytes, URL-safe: 32 characters. Also a Seed invite's block credential (lib/seedInvites.ts). */
+export function newToken(): string {
   return randomBytes(24).toString("base64url");
 }
 
@@ -292,7 +293,13 @@ export async function issueInviteToken(executor: Executor, address: string): Pro
   return kept!.token;
 }
 
-/** The address an `invite` token was issued for, or null. A `member_list` token never resolves here. */
+/**
+ * The address an invite's block link stands for, or null: an `invite` token
+ * (a friend's share invite), or a Seed invite's own block credential, which
+ * resolves only while that invite still keeps its address (launch Phase 13,
+ * increment 4), so the link ends when the address is cleared. A
+ * `member_list` token never resolves here.
+ */
 export async function resolveInviteToken(executor: Executor, token: unknown): Promise<string | null> {
   if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
   const [issued] = await executor
@@ -300,7 +307,13 @@ export async function resolveInviteToken(executor: Executor, token: unknown): Pr
     .from(emailAddressTokensTable)
     .where(and(eq(emailAddressTokensTable.token, token), eq(emailAddressTokensTable.kind, "invite")))
     .limit(1);
-  return issued?.addressNormalized ?? null;
+  if (issued) return issued.addressNormalized;
+  const [seed] = await executor
+    .select({ email: seedInvitesTable.email })
+    .from(seedInvitesTable)
+    .where(and(eq(seedInvitesTable.blockToken, token), isNotNull(seedInvitesTable.email)))
+    .limit(1);
+  return seed?.email ?? null;
 }
 
 /**

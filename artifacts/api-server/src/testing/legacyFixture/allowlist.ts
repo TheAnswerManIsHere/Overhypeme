@@ -654,6 +654,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.emailListChoiceHistoryTable, "not-catalogue", "every change of an account's list-email choices, written from 0192 on"),
   exclude(s.emailAddressTokensTable, "not-catalogue", "the random tokens unsubscribe links carry, with the addresses they were issued for, written from 0192 on"),
   exclude(s.emailSuppressionsTable, "not-catalogue", "blocked addresses and why, written from 0198 on"),
+  exclude(s.seedInvitesTable, "not-catalogue", "an admin's Seed invites and their addresses (0209); invites are not catalogue content"),
   exclude(s.emailWebhookEventsTable, "not-catalogue", "the ids of processed email-provider reports, written from 0198 on"),
   exclude(s.factOfTheDaySendsTable, "not-catalogue", "which fact went out on each New York day, written from 0195 on; the committed fixture predates it"),
   exclude(s.activityFeedTable, "telemetry", "per-user notification prose"),
