@@ -22,6 +22,8 @@ export interface PauseStatus {
     since: string | null;
     rearmDay: string | null;
     rearmUsd: number | null;
+    /** What the tripwire saw when it tripped (UTC day, unpaid total, the figure passed); absent on an older pause. */
+    trip?: { day: string; unpaidUsd: number; thresholdUsd: number } | null;
   };
   levelUsd: number;
   day: string;
@@ -55,7 +57,12 @@ function when(iso: string | null): string {
 export function pauseSentence(s: PauseStatus): string {
   const since = `since ${when(s.state.since)}`;
   if (s.state.reason === "tripwire") {
-    return `New paid AI work is paused by the tripwire, ${since}: today's unpaid AI spending reached ${usd(s.unpaidTodayUsd)}, past ${usd(s.thresholdTodayUsd)}.`;
+    // The figures the trip itself saw, never today's: after midnight UTC
+    // today's are a different day's, and read "$0.00, past $25.00" (#1567).
+    const trip = s.state.trip;
+    if (!trip) return `New paid AI work is paused by the tripwire, ${since}: that day's unpaid AI spending passed its figure.`;
+    const day = trip.day === s.day ? "today's" : `${trip.day}'s (UTC)`;
+    return `New paid AI work is paused by the tripwire, ${since}: ${day} unpaid AI spending reached ${usd(trip.unpaidUsd)}, past ${usd(trip.thresholdUsd)}.`;
   }
   return `New paid AI work is stopped, ${since}. Nothing on the site can make a picture, check an upload or write with AI until it is resumed.`;
 }
