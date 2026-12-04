@@ -1,4 +1,4 @@
-import { useListFacts, useListHashtags, getListHashtagsQueryKey, type FactSummary } from "@workspace/api-client-react";
+import { useListHashtags, getListHashtagsQueryKey, type FactSummary } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { FactComments } from "@/components/facts/FactComments";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -6,13 +6,15 @@ import { Layout } from "@/components/layout/Layout";
 import { Flame, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { FALLBACK_NAME } from "@/lib/identity";
 import { useHeroFact } from "@/hooks/use-hero-fact";
 import { cn } from "@/components/ui/Button";
+import { LoadMoreFacts } from "@/components/facts/LoadMoreFacts";
+import { useFactPages } from "@/hooks/use-fact-pages";
 
 // default: the hero and the latest facts; trending: facts by heat, what is
 // hot now (launch Phase 6, increment 4); hashtags: facts under picked tags.
@@ -195,28 +197,23 @@ export default function Home() {
   const isCold = !name;
   const { fact: heroFact, isLoading: heroLoading, shuffle: shuffleHero } = useHeroFact();
 
-  const primaryTag = selectedTags[0] ?? undefined;
-
-  const { data, isLoading, error } = useListFacts(
+  // Every mode pages from the server, the tag filter included, so "Load more"
+  // reaches every fact the filter names (launch Phase 6, increment 6).
+  const pickingTags = filterMode === "hashtags" && selectedTags.length === 0;
+  const pages = useFactPages(
     filterMode === "trending"
-      ? { sort: "trending", limit: 20 }
-      : filterMode === "hashtags" && primaryTag
-      ? { hashtag: primaryTag, sort: "newest", limit: 100 }
-      : { sort: "newest", limit: 20 },
+      ? { sort: "trending" }
+      : filterMode === "hashtags"
+      ? { hashtag: selectedTags.join(","), sort: "newest" }
+      : { sort: "newest" },
+    { enabled: !pickingTags },
   );
+  const { facts, isLoading, error } = pages;
 
   const { data: hashtagData, isLoading: hashtagsLoading } = useListHashtags(
     { limit: 30 },
     { query: { queryKey: getListHashtagsQueryKey({ limit: 30 }), staleTime: 60_000 } },
   );
-
-  const filteredFacts = useMemo(() => {
-    if (!data?.facts) return [];
-    if (filterMode !== "hashtags" || selectedTags.length <= 1) return data.facts;
-    return data.facts.filter(fact =>
-      selectedTags.every(tag => fact.hashtags.includes(tag))
-    );
-  }, [data?.facts, filterMode, selectedTags]);
 
   const toggleTag = (tagName: string) => {
     setFilterMode("hashtags");
@@ -400,16 +397,19 @@ export default function Home() {
         )}
 
         {isLoaded && !error && (filterMode !== "hashtags" || selectedTags.length > 0) && (
-          filteredFacts.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
-              {filteredFacts.map((fact, idx) => (
-                <FactCard
-                  key={fact.id}
-                  fact={fact}
-                  index={idx}
-                />
-              ))}
-            </div>
+          facts.length > 0 ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+                {facts.map((fact, idx) => (
+                  <FactCard
+                    key={fact.id}
+                    fact={fact}
+                    index={idx}
+                  />
+                ))}
+              </div>
+              <LoadMoreFacts pages={pages} />
+            </>
           ) : (
             <p className="text-muted-foreground text-center py-12 text-lg">No facts found. Better start running.</p>
           )

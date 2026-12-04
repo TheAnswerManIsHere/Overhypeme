@@ -1,14 +1,18 @@
-import { useLocation } from "wouter";
 import { useEffect, useState } from "react";
-import { useListFacts, useRecordSearch } from "@workspace/api-client-react";
+import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { FactCard } from "@/components/facts/FactCard";
+import { LoadMoreFacts } from "@/components/facts/LoadMoreFacts";
 import { Input } from "@/components/ui/Input";
-import { Search as SearchIcon } from "lucide-react";
+import { Clock, Search as SearchIcon } from "lucide-react";
 import { useAppMutations } from "@/hooks/use-mutations";
+import { useFactPages } from "@/hooks/use-fact-pages";
+
+/** Recent searches shown on the search screen; the server keeps twenty. */
+const RECENT_SHOWN = 8;
 
 export default function Search() {
-  const [location] = useLocation();
   const queryParams = new URLSearchParams(window.location.search);
   const initialQuery = queryParams.get("q") || "";
   
@@ -22,11 +26,21 @@ export default function Search() {
   const searchQuery = isHashtagSearch ? "" : debouncedSearch;
   const hashtagQuery = isHashtagSearch ? debouncedSearch.slice(1) : "";
 
-  const { data, isLoading } = useListFacts({ 
-    search: searchQuery || undefined, 
+  const pages = useFactPages({
+    search: searchQuery || undefined,
     hashtag: hashtagQuery || undefined,
-    sort: "newest" 
+    sort: "newest",
   });
+  const { facts, total, isLoading } = pages;
+
+  // A member's recent searches, newest first, each one tap from running again
+  // (launch Phase 6, increment 6; the Library keeps the full list).
+  const { isAuthenticated } = useAuth();
+  const { data: profile } = useGetMyProfile({
+    query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, retry: false },
+  });
+  const recent = isAuthenticated ? (profile?.searchHistory ?? []).slice(0, RECENT_SHOWN) : [];
+  const runSearch = (query: string) => { setInputValue(query); setDebouncedSearch(query); };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -51,12 +65,32 @@ export default function Search() {
             icon={<SearchIcon className="w-6 h-6" />}
             className="h-16 text-xl font-bold bg-card border-border"
           />
+          {inputValue.trim() === "" && recent.length > 0 && (
+            <div className="mt-4" data-testid="recent-searches">
+              <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                <Clock className="h-3.5 w-3.5" /> Your recent searches
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {recent.map((query) => (
+                  <button
+                    key={query}
+                    type="button"
+                    onClick={() => runSearch(query)}
+                    className="rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                    data-testid="recent-search"
+                  >
+                    {query}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-8">
           <div className="border-b-2 border-border pb-4 flex justify-between items-end">
             <h2 className="text-xl font-display text-muted-foreground uppercase">
-              {isLoading ? "Searching..." : `Results (${data?.total || 0})`}
+              {isLoading ? "Searching..." : `Results (${total})`}
             </h2>
           </div>
 
@@ -68,15 +102,22 @@ export default function Search() {
             </div>
           )}
 
-          {!isLoading && data?.facts && (
-            <div className="space-y-6">
-              {data.facts.map(fact => (
-                <FactCard key={fact.id} fact={fact} />
-              ))}
+          {!isLoading && pages.error && facts.length === 0 && (
+            <div className="text-center py-12" data-testid="search-error">
+              <p className="text-muted-foreground">The search didn't load. Check your connection and try again.</p>
             </div>
           )}
-          
-          {!isLoading && data?.facts?.length === 0 && (
+
+          {!isLoading && facts.length > 0 && (
+            <div className="space-y-6">
+              {facts.map(fact => (
+                <FactCard key={fact.id} fact={fact} />
+              ))}
+              <LoadMoreFacts pages={pages} />
+            </div>
+          )}
+
+          {!isLoading && !pages.error && facts.length === 0 && (
             <div className="text-center py-20 bg-card border-2 border-dashed border-border rounded-sm">
               <SearchIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-50" />
               <h3 className="text-2xl font-display uppercase text-muted-foreground">No matches found</h3>
