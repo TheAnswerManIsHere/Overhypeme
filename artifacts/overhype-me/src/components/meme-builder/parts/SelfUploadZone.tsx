@@ -7,6 +7,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface Props {
   onUploaded: (objectPath: string) => void;
@@ -82,7 +83,7 @@ export function SelfUploadZone({ onUploaded, onUploadStart, allowReplace = true 
 
       {status === "uploading" && (
         <div className="space-y-2">
-          <p className="font-display text-lg uppercase">Uploading…</p>
+          <p className="font-display text-lg uppercase"><BusyLabel>Uploading…</BusyLabel></p>
           <p className="text-sm text-muted-foreground">Running moderation checks.</p>
         </div>
       )}

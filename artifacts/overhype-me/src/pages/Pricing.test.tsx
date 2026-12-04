@@ -239,7 +239,9 @@ describe("Pricing — the signed-in account", () => {
     signIn("registered");
     routes["/api/member-pictures"] = { pending: true };
     const { unmount } = render(<Pricing />);
-    expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have …");
+    // Still loading: a spinner where the number goes, never a zero (async-ui-status.md).
+    expect(screen.getByTestId("pricing-account-credits").textContent).toBe("You have ");
+    expect(screen.getByTestId("pricing-account-credits").querySelector("svg.animate-spin")).not.toBeNull();
     unmount();
     routes["/api/member-pictures"] = { status: 500 };
     render(<Pricing />);
@@ -252,7 +254,8 @@ describe("Pricing — the signed-in account", () => {
     routes["/api/member-pictures"] = { body: { credits: 1 } };
     routes["/api/stripe/subscription"] = { pending: true };
     render(<Pricing />);
-    expect(screen.getByTestId("pricing-account-membership").textContent).toBe("Membership: …");
+    expect(screen.getByTestId("pricing-account-membership").textContent).toBe("Membership: ");
+    expect(screen.getByTestId("pricing-account-membership").querySelector("svg.animate-spin")).not.toBeNull();
   });
 });
 

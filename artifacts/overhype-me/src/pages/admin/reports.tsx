@@ -9,6 +9,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { ConfirmedAction, KIND, ThirdStrike, post, type Kind, type StrikeStanding } from "@/components/admin/reportControls";
 import { CopyrightNotices } from "@/components/admin/CopyrightNotices";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type Category = "spam" | "harassment" | "sexual_violent" | "minor" | "about_me" | "copyright" | "other";
 
@@ -265,7 +266,7 @@ function ReportsList({ status }: { status: "open" | "closed" }) {
       </div>
     );
   }
-  if (reports === null) return <p className="text-sm text-muted-foreground" aria-busy="true">Loading reports…</p>;
+  if (reports === null) return <p className="text-sm text-muted-foreground" aria-busy="true"><BusyLabel>Loading reports…</BusyLabel></p>;
   if (reports.length === 0) return <p className="text-sm text-muted-foreground">{status === "open" ? "No reports are waiting." : "No closed reports yet."}</p>;
   return <>{reports.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}</>;
 }

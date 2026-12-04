@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/reportLink";
 import { loginHrefHere } from "@/lib/safe-return-to";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type Category = "spam" | "harassment" | "sexual_violent" | "other" | "minor" | "about_me" | "copyright";
 const LEGAL = new Set<Category>(["minor", "about_me", "copyright"]);
@@ -206,7 +207,7 @@ export default function Report() {
 
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         <Button type="submit" disabled={busy || !category || !target} data-testid="report-submit">
-          {busy ? "Sending…" : "Send report"}
+          {busy ? <BusyLabel>Sending…</BusyLabel> : "Send report"}
         </Button>
       </form>
     </Layout>

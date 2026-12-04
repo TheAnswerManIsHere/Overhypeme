@@ -926,6 +926,7 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
         className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm text-foreground disabled:opacity-60"
       />
       <p className={`text-xs ${version.drafting === "failed" ? "text-destructive" : "text-muted-foreground"}`} data-testid="gag-description-status">
+        {version.drafting === "drafting" && <Loader2 aria-hidden="true" className="mr-1 inline h-3 w-3 animate-spin align-[-2px]" />}
         {descriptionStatus(version)} {!version.reviewed && note}
       </p>
       {/* Offered while this version is unreviewed, AI draft or none (Codex 4713938194). */}

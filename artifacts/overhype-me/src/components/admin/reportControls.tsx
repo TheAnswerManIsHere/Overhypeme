@@ -7,6 +7,7 @@ import { Link } from "wouter";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export async function post(path: string, body: unknown = {}): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -27,7 +28,7 @@ export function ConfirmedAction(props: { label: string; confirmText: string; var
       <div className="flex gap-2">
         <Button size="sm" variant={props.variant ?? "primary"} disabled={busy} data-testid={`${props.testId}-confirm`}
           onClick={async () => { setBusy(true); try { await props.onRun(note.trim()); } finally { setBusy(false); setOpen(false); } }}>
-          {busy ? "Working…" : props.label}
+          {busy ? <BusyLabel>Working…</BusyLabel> : props.label}
         </Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
       </div>

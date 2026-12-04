@@ -7,6 +7,7 @@ import { LoadMore } from "@/components/ui/LoadMore";
 import { Input } from "@/components/ui/Input";
 import { Clock, Search as SearchIcon } from "lucide-react";
 import { useAppMutations } from "@/hooks/use-mutations";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 import { useFactPages } from "@/hooks/use-fact-pages";
 
 /** Recent searches shown on the search screen; the server keeps twenty. */
@@ -89,7 +90,7 @@ export default function Search() {
         <div className="space-y-8">
           <div className="border-b-2 border-border pb-4 flex justify-between items-end">
             <h2 className="text-xl font-display text-muted-foreground uppercase">
-              {isLoading ? "Searching..." : `Results (${total})`}
+              {isLoading ? <BusyLabel>Searching...</BusyLabel> : `Results (${total})`}
             </h2>
           </div>
 

@@ -3,6 +3,7 @@
  * @subsystem public-site
  */
 import { Button } from "@/components/ui/Button";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export function LoadMore({ hasMore, loading, failed = false, onMore, endText = "That's everything." }: {
   hasMore: boolean;
@@ -21,7 +22,7 @@ export function LoadMore({ hasMore, loading, failed = false, onMore, endText = "
       )}
       {hasMore || failed ? (
         <Button variant="outline" onClick={onMore} disabled={loading} data-testid="load-more">
-          {loading ? "Loading…" : failed ? "Try again" : "Load more"}
+          {loading ? <BusyLabel>Loading…</BusyLabel> : failed ? "Try again" : "Load more"}
         </Button>
       ) : (
         <p className="text-xs text-muted-foreground" data-testid="list-end">{endText}</p>

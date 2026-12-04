@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface Props {
   /** The action saves something: grayed out while the site is read-only. */
@@ -46,7 +47,7 @@ export function WizardPrimaryAction({
         className="w-full h-14 rounded-full text-white font-bold text-base tracking-wide shadow-[0_0_25px_rgba(255,107,53,0.45)] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-opacity"
         style={{ backgroundColor: BRAND_ORANGE }}
       >
-        {loading ? "Working…" : label}
+        {loading ? <BusyLabel>Working…</BusyLabel> : label}
       </button>
   );
   return (

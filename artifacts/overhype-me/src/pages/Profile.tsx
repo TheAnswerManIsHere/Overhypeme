@@ -32,6 +32,7 @@ import { confirmNotReadOnly, isReadOnlyNow, isReadOnlyRefusal, noteReadOnlyRefus
 
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { resendVerification as requestVerificationEmail } from "@/lib/resendVerification";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /** The profile fields the server lets through while the site is read-only (api-server readOnlyGate, READ_ONLY_PROFILE_FIELDS). */
 const READ_ONLY_SAVABLE_FIELDS = ["displayName", "pronouns"];
@@ -123,7 +124,7 @@ function ProfilePhotoThumbnailPicker({
             disabled={query.isFetchingNextPage}
             className="shrink-0 h-16 w-16 rounded-sm border-2 border-dashed border-border text-[9px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/70 disabled:opacity-50"
           >
-            {query.isFetchingNextPage ? "…" : "More"}
+            {query.isFetchingNextPage ? <Loader2 aria-label="Loading" className="mx-auto h-4 w-4 animate-spin" /> : "More"}
           </button>
         )}
       </div>
@@ -1387,7 +1388,7 @@ export default function Profile() {
 
             <div className="flex gap-3 mt-6">
               <Button onClick={saveProfile} disabled={updateProfile.isPending} className="gap-2">
-                <Check className="w-4 h-4" /> {updateProfile.isPending ? "Saving…" : "Save Changes"}
+                {updateProfile.isPending ? <BusyLabel>Saving…</BusyLabel> : <><Check className="w-4 h-4" /> Save Changes</>}
               </Button>
               <Button variant="outline" onClick={cancelEditor}>Cancel</Button>
             </div>
