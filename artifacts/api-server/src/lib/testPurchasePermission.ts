@@ -41,23 +41,19 @@ export function effectiveMayTestPurchase(row: TestPurchaseSubject): boolean {
   return row.mayTestPurchase ?? isRealAdminRow(row);
 }
 
-/** True when no admin has chosen, so the value shown is the admin default. */
-export function mayTestPurchaseIsDefault(row: Pick<TestPurchaseSubject, "mayTestPurchase">): boolean {
-  return row.mayTestPurchase === null || row.mayTestPurchase === undefined;
-}
-
-export interface TestPurchaseRefusal {
-  status: 403;
-  body: { error: string; code: typeof TEST_PURCHASES_NOT_ALLOWED_CODE };
-}
-
 /**
- * Null when this account may start a purchase now; otherwise the 403 to send.
- * Live mode always admits. Called before anything that talks to Stripe or
- * writes a row, so a refused buyer leaves no customer, ledger row or session.
+ * What Admin → Users shows: the effective value, and whether it is still the
+ * admin default (no one has chosen). The stored column alone would show every
+ * admin as "off" until someone set it.
  */
-export function testPurchaseRefusal(input: { liveMode: boolean; user: TestPurchaseSubject }): TestPurchaseRefusal | null {
-  if (input.liveMode) return null;
-  if (effectiveMayTestPurchase(input.user)) return null;
-  return { status: 403, body: { error: TEST_PURCHASE_REFUSAL_MESSAGE, code: TEST_PURCHASES_NOT_ALLOWED_CODE } };
+export function testPurchaseView(row: TestPurchaseSubject): { mayTestPurchase: boolean; mayTestPurchaseIsDefault: boolean } {
+  return { mayTestPurchase: effectiveMayTestPurchase(row), mayTestPurchaseIsDefault: row.mayTestPurchase == null };
+}
+
+/** The 403 body a refused buyer gets (Q17: 1). */
+export const TEST_PURCHASE_REFUSAL_BODY = { error: TEST_PURCHASE_REFUSAL_MESSAGE, code: TEST_PURCHASES_NOT_ALLOWED_CODE } as const;
+
+/** May this account start a purchase now? Live mode always admits. */
+export function mayStartPurchase(input: { liveMode: boolean; user: TestPurchaseSubject }): boolean {
+  return input.liveMode || effectiveMayTestPurchase(input.user);
 }

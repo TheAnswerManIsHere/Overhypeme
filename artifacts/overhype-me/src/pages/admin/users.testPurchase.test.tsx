@@ -46,12 +46,12 @@ describe("Admin → Users: May make test purchases", () => {
   it("shows the admin default, and saves an explicit choice on its own", async () => {
     const control = await openUser();
     expect(control.getAttribute("aria-checked")).toBe("true");
-    expect(control.textContent).toContain("(admin default)");
+    expect(screen.getByText("(admin default)")).toBeTruthy();
     expect(screen.getByText(/Has no effect in live mode\./)).toBeTruthy();
     fireEvent.click(control);
     await waitFor(() => expect(screen.getByTestId("admin-user-may-test-purchase").getAttribute("aria-checked")).toBe("false"));
     expect(patches).toEqual([{ mayTestPurchase: false }]);
-    expect(screen.getByTestId("admin-user-may-test-purchase").textContent).not.toContain("(admin default)");
+    expect(screen.queryByText("(admin default)")).toBeNull();
   });
 
   it("a failed save keeps the old value and says so", async () => {

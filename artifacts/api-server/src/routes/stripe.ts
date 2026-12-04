@@ -33,7 +33,7 @@ import { paymentErrorResponse } from "../lib/paymentErrorResponse";
 import { STRIPE_UNVERIFIED_CONFIRM_MESSAGE, STRIPE_UNVERIFIED_RECEIPT_MESSAGE } from "@workspace/api-zod";
 import { handleReceiptRequest } from "../lib/receiptHandler";
 import { resolveCheckoutRequestKey } from "../lib/checkoutIdempotency";
-import { testPurchaseRefusal } from "../lib/testPurchasePermission";
+import { mayStartPurchase, TEST_PURCHASE_REFUSAL_BODY } from "../lib/testPurchasePermission";
 import { priceGrantsMembership } from "../lib/membershipPricing";
 import { STRIPE_APP_TAG } from "../lib/stripeAppTag";
 import { applyPack, isPackSession, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
@@ -270,6 +270,24 @@ async function checkoutCustomerFor(
   return customerId!;
 }
 
+/**
+ * The opening every purchase start shares, in this order: the Stripe client and
+ * its mode from one strict read, the buyer's row, then the tester gate (Issue
+ * #1604) — before anything that talks to Stripe or writes a row, so a refused
+ * buyer leaves no customer, ledger row or session, and the gate and the session
+ * can never disagree about the mode. Null means the response is already sent.
+ */
+async function openPurchase(req: Request, res: Response): Promise<{
+  stripe: StripeApi;
+  user: NonNullable<Awaited<ReturnType<typeof stripeStorage.getUserById>>>;
+} | null> {
+  const { client: stripe, liveMode } = await getVerifiedStripeClient();
+  const user = await stripeStorage.getUserById(req.user!.id);
+  if (!user) { res.status(404).json({ error: "User not found" }); return null; }
+  if (!mayStartPurchase({ liveMode, user })) { res.status(403).json(TEST_PURCHASE_REFUSAL_BODY); return null; }
+  return { stripe, user };
+}
+
 // POST /stripe/checkout — create a Stripe Checkout session
 router.post("/stripe/checkout", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
@@ -278,16 +296,9 @@ router.post("/stripe/checkout", async (req: Request, res: Response) => {
   if (!priceId) { res.status(400).json({ error: "priceId required" }); return; }
 
   try {
-    // The client and its mode come from one strict read, so the tester gate
-    // below and the session this route creates can never disagree about mode.
-    const { client: stripe, liveMode } = await getVerifiedStripeClient();
-    const user = await stripeStorage.getUserById(req.user.id);
-    if (!user) { res.status(404).json({ error: "User not found" }); return; }
-
-    // Test mode: only accounts allowed to make test purchases may start one
-    // (Issue #1604). Before anything that talks to Stripe or writes a row.
-    const notATester = testPurchaseRefusal({ liveMode, user });
-    if (notATester) { res.status(notATester.status).json(notATester.body); return; }
+    const opened = await openPurchase(req, res);
+    if (!opened) return;
+    const { stripe, user } = opened;
 
     // Validate + resolve price — confirm it exists and is active in Stripe.
     // Expand the product so we can read its membership tag without a 2nd call.
@@ -481,14 +492,9 @@ router.post("/stripe/credit-pack/checkout", async (req: Request, res: Response) 
   if (!priceId || typeof priceId !== "string") { res.status(400).json({ error: "priceId required" }); return; }
 
   try {
-    // One strict read for the client and its mode, as the membership route.
-    const { client: stripe, liveMode } = await getVerifiedStripeClient();
-    const user = await stripeStorage.getUserById(req.user.id);
-    if (!user) { res.status(404).json({ error: "User not found" }); return; }
-
-    // Test mode: only allowed testers may start a purchase (Issue #1604).
-    const notATester = testPurchaseRefusal({ liveMode, user });
-    if (notATester) { res.status(notATester.status).json(notATester.body); return; }
+    const opened = await openPurchase(req, res);
+    if (!opened) return;
+    const { stripe, user } = opened;
 
     const priceObj = await stripe.prices.retrieve(priceId, { expand: ["product"] });
     if (!priceObj.active || priceObj.type !== "one_time" || priceObj.unit_amount == null || priceObj.unit_amount <= 0) {

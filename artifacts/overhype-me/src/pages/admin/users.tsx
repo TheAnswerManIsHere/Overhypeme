@@ -14,6 +14,7 @@ import { makeAbortController } from "@/lib/makeAbortController";
 import { AccountDeletionsPanel } from "@/components/admin/AccountDeletionsPanel";
 import { UserCredits } from "@/components/admin/UserCredits";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { Switch } from "@/components/ui/switch";
 
 interface User {
   id: string;
@@ -1358,30 +1359,24 @@ export default function AdminUsers() {
 
             {/* May make test purchases (Issue #1604) */}
             <div>
-              <FieldLabel>May make test purchases</FieldLabel>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={selectedUser.mayTestPurchase}
-                data-testid="admin-user-may-test-purchase"
-                disabled={testPurchaseSaving}
-                onClick={() => void toggleMayTestPurchase()}
-                className={`w-full h-9 flex items-center justify-center gap-2 rounded-sm border text-sm font-medium transition-colors disabled:opacity-60 ${
-                  selectedUser.mayTestPurchase
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:border-primary/40"
-                }`}
-              >
-                {testPurchaseSaving ? <BusyLabel>Saving…</BusyLabel> : (
-                  <>
-                    {selectedUser.mayTestPurchase ? "On" : "Off"}
-                    {selectedUser.mayTestPurchaseIsDefault && <span className="text-xs font-normal text-muted-foreground">(admin default)</span>}
-                  </>
-                )}
-              </button>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Lets this account buy with Stripe&apos;s test card while payments are in test mode. Has no effect in live mode.
-              </p>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-bold text-sm text-foreground" id="admin-user-may-test-purchase-label">
+                    May make test purchases
+                    {selectedUser.mayTestPurchaseIsDefault && <span className="ml-1 text-xs font-normal text-muted-foreground">(admin default)</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Lets this account buy with Stripe&apos;s test card while payments are in test mode. Has no effect in live mode.
+                  </p>
+                </div>
+                <Switch
+                  checked={selectedUser.mayTestPurchase}
+                  onCheckedChange={() => { void toggleMayTestPurchase(); }}
+                  aria-labelledby="admin-user-may-test-purchase-label"
+                  disabled={testPurchaseSaving}
+                  data-testid="admin-user-may-test-purchase"
+                />
+              </div>
               {testPurchaseError && <p className="mt-1 text-xs text-destructive" role="alert">{testPurchaseError}</p>}
             </div>
 

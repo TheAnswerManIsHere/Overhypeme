@@ -31,8 +31,8 @@ import { resolveCheckoutRequestKey } from "../lib/checkoutIdempotency.js";
 import { creditBalance } from "../lib/credits/ledger.js";
 import {
   effectiveMayTestPurchase,
-  mayTestPurchaseIsDefault,
-  testPurchaseRefusal,
+  mayStartPurchase,
+  testPurchaseView,
   TEST_PURCHASE_REFUSAL_MESSAGE,
   TEST_PURCHASES_NOT_ALLOWED_CODE,
 } from "../lib/testPurchasePermission.js";
@@ -186,24 +186,21 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
       assertAdmitted(await start(route, unset.sid), "never chosen, live mode");
     });
 
-    it(`${route.name}: the gate follows the client's strict mode, not the cached read`, async () => {
-      // Stored (cached) says test; the strict read that builds the client says live → admitted.
-      useAccount(true);
-      const restoreStrict = __setStrictModeReaderForTests(async () => true);
-      try {
-        const u = await buyer({ mayTestPurchase: false });
-        assertAdmitted(await start(route, u.sid), "strict live, cached test");
-      } finally { restoreStrict(); }
-      __resetVerificationStateForTests();
-      // Stored (cached) says live; the strict read says test → refused.
-      useAccount(false);
-      await setStoredMode(true);
-      const restoreStrict2 = __setStrictModeReaderForTests(async () => false);
-      try {
-        const u = await buyer({ mayTestPurchase: false });
-        assertRefused(await start(route, u.sid), "strict test, cached live");
-      } finally { restoreStrict2(); }
-    });
+    for (const c of [
+      { cachedLive: false, strictLive: true, admitted: true },
+      { cachedLive: true, strictLive: false, admitted: false },
+    ]) {
+      it(`${route.name}: the gate follows the client's strict mode (${c.strictLive ? "live" : "test"}), not the cached read (${c.cachedLive ? "live" : "test"})`, async () => {
+        useAccount(c.strictLive);
+        await setStoredMode(c.cachedLive);
+        const restoreStrict = __setStrictModeReaderForTests(async () => c.strictLive);
+        try {
+          const u = await buyer({ mayTestPurchase: false });
+          const res = await start(route, u.sid);
+          if (c.admitted) assertAdmitted(res, "strict live"); else assertRefused(res, "strict test");
+        } finally { restoreStrict(); }
+      });
+    }
 
     it(`${route.name}: an admin's change applies on the next request, both ways`, async () => {
       useAccount(false);
@@ -313,13 +310,13 @@ describe("effectiveMayTestPurchase (Issue #1604)", () => {
     assert.equal(effectiveMayTestPurchase(row({ isAdmin: false, mayTestPurchase: true })), true);
   });
 
-  it("reports whether the value is the default", () => {
-    assert.equal(mayTestPurchaseIsDefault({ mayTestPurchase: null }), true);
-    assert.equal(mayTestPurchaseIsDefault({ mayTestPurchase: false }), false);
+  it("the admin view reports the effective value and whether it is the default", () => {
+    assert.deepEqual(testPurchaseView(row({ isAdmin: true })), { mayTestPurchase: true, mayTestPurchaseIsDefault: true });
+    assert.deepEqual(testPurchaseView(row({ isAdmin: true, mayTestPurchase: false })), { mayTestPurchase: false, mayTestPurchaseIsDefault: false });
   });
 
   it("live mode always admits", () => {
-    assert.equal(testPurchaseRefusal({ liveMode: true, user: row({ mayTestPurchase: false }) }), null);
-    assert.notEqual(testPurchaseRefusal({ liveMode: false, user: row({}) }), null);
+    assert.equal(mayStartPurchase({ liveMode: true, user: row({ mayTestPurchase: false }) }), true);
+    assert.equal(mayStartPurchase({ liveMode: false, user: row({}) }), false);
   });
 });

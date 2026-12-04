@@ -90,7 +90,7 @@ import {
   respondToGuardError,
 } from "../lib/adminLockoutGuard";
 import { isReachableAdminSql, isRealAdminRow, isRealAdminSql } from "../lib/adminIdentity";
-import { effectiveMayTestPurchase, mayTestPurchaseIsDefault } from "../lib/testPurchasePermission";
+import { effectiveMayTestPurchase, testPurchaseView } from "../lib/testPurchasePermission";
 import {
   getAllTierFeatureMatrix,
   setTierFeature,
@@ -138,16 +138,6 @@ router.get("/admin/stats", requireAdmin, async (_req: Request, res: Response) =>
   res.json({ totalFacts, totalUsers });
 });
 
-/**
- * What Admin → Users shows for the "May make test purchases" switch (Issue
- * #1604): the effective value, and whether it is still the admin default
- * (nobody has chosen). The stored column alone would show every admin as
- * "off" until someone set it.
- */
-function withTestPurchaseView<T extends { id: string; email: string | null; isAdmin: boolean | null; mayTestPurchase: boolean | null }>(u: T) {
-  return { ...u, mayTestPurchase: effectiveMayTestPurchase(u), mayTestPurchaseIsDefault: mayTestPurchaseIsDefault(u) };
-}
-
 router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => {
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "50"), 10)));
@@ -179,7 +169,7 @@ router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => 
   ]);
 
   // The same picture rule as every other surface: the uploaded photo or none.
-  res.json({ users: users.map((u) => ({ ...withTestPurchaseView(u), profileImageUrl: profilePictureUrl(u.profileImageUrl) })), total, page, limit });
+  res.json({ users: users.map((u) => ({ ...u, ...testPurchaseView(u), profileImageUrl: profilePictureUrl(u.profileImageUrl) })), total, page, limit });
 });
 
 router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
@@ -276,25 +266,20 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     // the boundary-crossing check alone would reject changing a genuinely
     // multi-mechanism admin's email as `last_admin` even though nothing is
     // actually being removed.
-    // The audit line below names the switch's value before and after.
-    let previousMayTestPurchase: boolean | null = null;
-    if (updates.mayTestPurchase !== undefined) {
-      const [current] = await tx
+    // One read of the row, for the email-crossing check below and for the
+    // switch's audit line (its value before the update).
+    const [current] = updates.email !== undefined || updates.mayTestPurchase !== undefined
+      ? await tx
         .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, mayTestPurchase: usersTable.mayTestPurchase })
         .from(usersTable)
         .where(eq(usersTable.id, id))
-        .limit(1);
-      if (current) previousMayTestPurchase = effectiveMayTestPurchase(current);
-    }
+        .limit(1)
+      : [];
+    const previousMayTestPurchase = current ? effectiveMayTestPurchase(current) : null;
 
     let emailCrossesBootstrap = false;
     let previousEmail: string | null = null;
     if (updates.email !== undefined) {
-      const [current] = await tx
-        .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin })
-        .from(usersTable)
-        .where(eq(usersTable.id, id))
-        .limit(1);
       previousEmail = current?.email ?? null;
       if (current && crossesBootstrapBoundary(current.email, updates.email as string | null)) {
         const nextIsAdmin =
@@ -347,7 +332,7 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     return;
   }
 
-  res.json({ success: true, user: withTestPurchaseView(updated) });
+  res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
 });
 
 router.get("/admin/administrators", requireAdmin, async (_req: Request, res: Response) => {
