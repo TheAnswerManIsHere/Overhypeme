@@ -482,7 +482,7 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
     await expect(adminPanel, "in admin mode Profile offers the Admin Panel").toBeVisible();
 
     // R8 — the admin's notification preferences are visible and a toggle saves.
-    await expect(page.getByRole("heading", { name: "Notification Preferences" }), "PR425 R8: the preferences should be visible on the admin's Profile").toBeVisible();
+    await expect(page.getByRole("heading", { name: "Admin alerts" }), "PR425 R8: the preferences should be visible on the admin's Profile").toBeVisible();
     const alerts = page.getByRole("switch", { name: /^Moderation alerts/ });
     // The stored value, read before anything changes, is what cleanup restores —
     // never the switch's displayed state, which is the thing under test.

@@ -166,6 +166,54 @@ for (const vp of VIEWPORTS) {
       await expect(firstName(page)).toHaveValue(`${before}AB`);
     });
 
+    test("typing a field back to its old value while its save is in flight stays as typed once the save lands", async ({ page }) => {
+      // PR #1584 round 1: the save goes through to the real server, so the
+      // re-read afterwards shows the newly saved value; the typed-back old value
+      // must survive it, marked unsaved. afterAll puts the names back.
+      await openProfile(page);
+      const before = await firstName(page).inputValue();
+      const next = `${before}Z`;
+      let release!: () => void;
+      const held = new Promise<void>((r) => { release = r; });
+      await page.route("**/api/users/me", async (route) => {
+        if (route.request().method() !== "PATCH") return route.fallback();
+        await held;
+        await route.continue();
+      });
+      await firstName(page).fill(next);
+      await identitySave(page).click();
+      await firstName(page).fill(before);
+      release();
+      await expect.poll(async () => ((await (await page.request.get("/api/users/me")).json()) as { firstName: string }).firstName).toBe(next);
+      await expect(page.getByTestId("profile-identity-status")).toBeVisible();
+      await expect(firstName(page)).toHaveValue(before);
+      await expect(identitySave(page)).toBeEnabled();
+    });
+
+    test("the password form is locked while its save is in flight, and a refusal keeps what was typed", async ({ page }) => {
+      await openProfile(page);
+      await page.getByRole("button", { name: /(change|set a) password/i }).click();
+      const current = page.getByLabel("Current Password", { exact: true });
+      const fresh = page.getByLabel("New Password", { exact: true });
+      const confirm = page.getByLabel("Confirm New Password", { exact: true });
+      let release!: () => void;
+      const held = new Promise<void>((r) => { release = r; });
+      await page.route("**/api/auth/set-password", async (route) => {
+        await held;
+        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Your current password is wrong." }) });
+      });
+      await current.fill("not-the-password");
+      await fresh.fill("a-new-password-1");
+      await confirm.fill("a-new-password-1");
+      await page.getByRole("button", { name: "Save Password" }).click();
+      for (const field of [current, fresh, confirm]) await expect(field).toBeDisabled();
+      await expect(page.getByTestId("profile-sign-in").getByRole("button", { name: "Cancel" })).toBeDisabled();
+      release();
+      await expect(page.getByText("Your current password is wrong.")).toBeVisible();
+      for (const field of [current, fresh, confirm]) await expect(field).toBeEditable();
+      await expect(fresh).toHaveValue("a-new-password-1");
+    });
+
     test("with nothing unsaved, leaving asks nothing", async ({ page }) => {
       await openProfile(page);
       await page.getByRole("link", { name: /^library$/i }).filter({ visible: true }).first().click();

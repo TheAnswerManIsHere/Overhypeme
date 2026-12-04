@@ -14,7 +14,7 @@ import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
-function PasswordInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder: string }) {
+function PasswordInput({ label, value, onChange, placeholder, disabled }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; disabled: boolean }) {
   const [visible, setVisible] = useState(false);
   return (
     <div>
@@ -26,7 +26,8 @@ function PasswordInput({ label, value, onChange, placeholder }: { label: string;
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-label={label}
-          className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground outline-none focus:border-primary transition-colors text-sm"
+          disabled={disabled}
+          className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground outline-none focus:border-primary transition-colors text-sm disabled:opacity-60"
         />
         <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
           {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -150,9 +151,10 @@ export function SignInCard({ profile, linkSuccess, linkError }: { profile: UserP
               )}
             </div>
           )}
-          {hasPassword && <PasswordInput label="Current Password" value={currentPassword} onChange={setCurrentPassword} placeholder="Your current password" />}
-          <PasswordInput label="New Password" value={newPassword} onChange={setNewPassword} placeholder="At least 8 characters" />
-          <PasswordInput label="Confirm New Password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat new password" />
+          {/* Locked while the save is in flight: success closes the form and clears these fields, so typing in them meanwhile would be lost (PR #1584 round 1). */}
+          {hasPassword && <PasswordInput label="Current Password" value={currentPassword} onChange={setCurrentPassword} placeholder="Your current password" disabled={loading} />}
+          <PasswordInput label="New Password" value={newPassword} onChange={setNewPassword} placeholder="At least 8 characters" disabled={loading} />
+          <PasswordInput label="Confirm New Password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat new password" disabled={loading} />
           {error && <p className="text-xs text-destructive font-medium" role="alert">{error}</p>}
           <div className="flex gap-3">
             <PausedWhenReadOnly>
@@ -160,7 +162,7 @@ export function SignInCard({ profile, linkSuccess, linkError }: { profile: UserP
                 {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</> : <><Check className="w-4 h-4" /> Save Password</>}
               </Button>
             </PausedWhenReadOnly>
-            <Button variant="outline" size="sm" onClick={close}>Cancel</Button>
+            <Button variant="outline" size="sm" onClick={close} disabled={loading}>Cancel</Button>
           </div>
         </div>
       )}

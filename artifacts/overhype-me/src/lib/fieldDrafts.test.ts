@@ -61,4 +61,49 @@ describe("field drafts", () => {
     const d = typed({}, saved, "displayName", " Annabel ");
     expect(settle(d, { ...d }, { ...saved, displayName: "Annabel" }, trim)).toEqual({});
   });
+
+  describe("typing back the old value while the field's own save is in flight (PR #1584 round 1)", () => {
+    it("the save lands: the typed-back value stays, unsaved", () => {
+      let d = typed({}, saved, "displayName", "Annabel");
+      const sent = { ...d };
+      d = typed(d, saved, "displayName", "Ann", true); // pending: saved is still "Ann"
+      expect(d).toEqual({ displayName: "Ann" });
+      const landed = { ...saved, displayName: "Annabel" };
+      const after = settle(d, sent, landed, trim);
+      expect(shown(after, landed, "displayName")).toBe("Ann");
+      expect(changed(after, landed, trim)).toEqual(["displayName"]);
+    });
+
+    it("the same for pronouns, one tap back to the old set", () => {
+      let d = typed({}, saved, "pronouns", "they/them");
+      const sent = { ...d };
+      d = typed(d, saved, "pronouns", "she/her", true);
+      const landed = { ...saved, pronouns: "they/them" };
+      const after = settle(d, sent, landed, trim);
+      expect(shown(after, landed, "pronouns")).toBe("she/her");
+      expect(changed(after, landed, trim)).toEqual(["pronouns"]);
+    });
+
+    it("the save fails: the field is clean and holds no draft, so a later re-read shows the newest value", () => {
+      let d = typed({}, saved, "displayName", "Annabel");
+      const sent = { ...d };
+      d = typed(d, saved, "displayName", "Ann", true);
+      const after = settle(d, sent, saved, trim); // nothing changed on the server
+      expect(after).toEqual({});
+      expect(changed(after, saved, trim)).toEqual([]);
+      expect(shown(after, { ...saved, displayName: "Anne" }, "displayName")).toBe("Anne");
+    });
+
+    it("the save fails with the sent value still typed: it stays as typed, unsaved", () => {
+      const d = typed({}, saved, "displayName", "Annabel");
+      const after = settle(d, { ...d }, saved, trim);
+      expect(after).toEqual({ displayName: "Annabel" });
+    });
+
+    it("a field the save did not send keeps today's rule", () => {
+      const d = typed({}, saved, "firstName", "Annie", true);
+      expect(settle(d, { displayName: "Annabel" }, saved, trim)).toEqual({ firstName: "Annie" });
+      expect(typed({}, saved, "firstName", "Annie")).toEqual({});
+    });
+  });
 });

@@ -2,7 +2,7 @@
  * @purpose The You group's names-and-pronouns card: display name, pronouns, and first and last name, edited where they sit with one Save, because one profile update saves them all (plan PLAN_PROFILE_REDESIGN.md, Editing model; Q8). The Save enables exactly when something here differs from what is saved, sends only what changed, and acknowledges only what the server then confirms; while the site is read-only it sends only a name and pronouns and keeps the rest, shown as not saved (#1109 D5).
  * @subsystem accounts-auth
  */
-import { forwardRef, useState } from "react";
+import { forwardRef, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/replit-auth-web";
 import { getGetMyProfileQueryKey, useUpdateMyProfile, type UserProfile } from "@workspace/api-client-react";
@@ -50,7 +50,15 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
   const [status, setStatus] = useSaveStatus();
   const saving = status.kind === "saving";
 
-  const set = (field: Field) => (value: string) => setDrafts((d) => typed(d, saved, field, value));
+  // The fields of the save in flight. Typing in one of them is kept as typed
+  // even when it matches the saved value, which that save is about to replace
+  // (PR #1584 round 1); `settle` decides once the save has finished.
+  const pending = useRef<ReadonlySet<Field>>(new Set());
+  const set = (field: Field) => (value: string) => {
+    // Read when the person types, not when React later runs the update.
+    const inFlight = pending.current.has(field);
+    setDrafts((d) => typed(d, saved, field, value, inFlight));
+  };
 
   const displayName = useNameField(shown(drafts, saved, "displayName"), set("displayName"));
   const firstName = useNameField(shown(drafts, saved, "firstName"), set("firstName"));
@@ -78,6 +86,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
     for (const f of Object.keys(sent) as Field[]) body[f] = normalise(f, sent[f]!);
 
     setStatus({ kind: "saving" });
+    pending.current = new Set(Object.keys(sent) as Field[]);
     try {
       await updateProfile.mutateAsync({ data: body });
       // The browser copy takes the saved identity from the account's re-read,
@@ -98,7 +107,13 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
         setStatus({ kind: "saved" });
       }
     } catch (err: unknown) {
+      // Nothing was saved: a field typed back to the saved value meanwhile is
+      // clean again; everything else stays as typed.
+      const current = queryClient.getQueryData<UserProfile>(getGetMyProfileQueryKey()) ?? profile;
+      setDrafts((d) => settle(d, sent, savedValues(current), normalise));
       setStatus({ kind: "failed", message: saveFailureMessage(err) });
+    } finally {
+      pending.current = new Set();
     }
   }
 

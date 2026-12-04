@@ -18,11 +18,20 @@ export function shown<K extends string>(drafts: Drafts<K>, saved: Record<K, stri
 
 /**
  * The person typed. Typing the saved value back exactly drops the draft, so
- * the field is clean again and a later re-read shows whatever is newest.
+ * the field is clean again and a later re-read shows whatever is newest —
+ * except while this field's own save is in flight: the saved value it would
+ * compare with is about to be replaced, so the typing is kept as a draft and
+ * `settle` decides once the save has finished.
  */
-export function typed<K extends string>(drafts: Drafts<K>, saved: Record<K, string>, key: K, value: string): Drafts<K> {
+export function typed<K extends string>(
+  drafts: Drafts<K>,
+  saved: Record<K, string>,
+  key: K,
+  value: string,
+  pending = false,
+): Drafts<K> {
   const next = { ...drafts };
-  if (value === saved[key]) delete next[key];
+  if (value === saved[key] && !pending) delete next[key];
   else next[key] = value;
   return next;
 }
@@ -37,10 +46,15 @@ export function changed<K extends string>(
 }
 
 /**
- * A save came back. A field's draft is dropped only when the field still holds
- * exactly what was sent and the saved value now confirms it: typing after the
- * request began stays as typed and unsaved, and so does a field the save held
- * back or a re-read that has not landed.
+ * A save finished, successfully or not; `nowSaved` is what the server holds
+ * afterwards (unchanged after a failure). For each field the save sent:
+ * - its draft is dropped when the field still holds exactly what was sent and
+ *   the saved value now confirms it;
+ * - its draft is also dropped when it now equals the saved value exactly
+ *   (typed back to it while the save was in flight), so a clean field shows
+ *   the newest saved value again;
+ * - anything else stays as typed and unsaved: typing after the request began,
+ *   a re-read that has not landed. Fields the save did not send are untouched.
  */
 export function settle<K extends string>(
   drafts: Drafts<K>,
@@ -51,8 +65,10 @@ export function settle<K extends string>(
   const next = { ...drafts };
   for (const key of Object.keys(sent) as K[]) {
     const value = sent[key];
-    if (value === undefined || next[key] !== value) continue;
-    if (normalise(key, value) === nowSaved[key]) delete next[key];
+    const draft = next[key];
+    if (value === undefined || draft === undefined) continue;
+    const confirmed = draft === value && normalise(key, value) === nowSaved[key];
+    if (confirmed || draft === nowSaved[key]) delete next[key];
   }
   return next;
 }

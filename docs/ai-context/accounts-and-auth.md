@@ -663,7 +663,10 @@ There is no edit mode. Its rules:
 - **A draft belongs to its field** (`src/lib/fieldDrafts.ts`): it starts as the
   saved value and changes only when the person types or when that field's own
   save is confirmed by the re-read. A profile re-read for any other reason
-  never overwrites typing, and typing after a Save was pressed stays unsaved.
+  never overwrites typing, and typing after a Save was pressed stays unsaved,
+  even typing back the value the save is about to replace; when the save
+  finishes, either way, a field equal to what is then saved is clean. The
+  password form, which clears itself on success, is locked while its save runs.
 - **Switches and the photo save at once** and say "Saved", leaving every draft
   as it was.
 - **One leave guard** (`src/lib/unsavedChanges.tsx`): while any unit is
