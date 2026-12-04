@@ -9,6 +9,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 
 import { toast } from "@/hooks/use-toast";
 import { usePhotoConfirmation } from "@/components/PhotoConfirmationProvider";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const OFFER = "/api/users/me/provider-picture-offer";
 const TITLE = "Use your Google picture as your photo?";
@@ -47,7 +48,8 @@ export function ProviderPictureOffer() {
         void answerOffer({ accept: false }).catch(() => {});
         return;
       }
-      const progress = toast({ title: "Adding your Google picture…", description: "This takes a few seconds." });
+      // The toast title is typed string (Radix's HTML title attribute), so the spinner rides the description.
+      const progress = toast({ title: "Adding your Google picture…", description: <BusyLabel>This takes a few seconds.</BusyLabel> });
       try {
         const done = await answerOffer({ accept: true, version });
         const result = (await done.json().catch(() => ({}))) as { outcome?: string };

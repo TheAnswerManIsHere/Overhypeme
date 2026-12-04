@@ -11,6 +11,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { returnToFromSearch } from "@/lib/safe-return-to";
 import { deferTermsForThisVisit } from "@/lib/setup-redirect";
 import { shownLegalVersions } from "@/lib/legal-versions";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -95,7 +96,7 @@ export default function AcceptTerms() {
       )}
       <PausedWhenReadOnly className="w-full">
         <Button onClick={() => void accept()} disabled={!agreed || saving} className="w-full" data-testid="accept-terms-submit">
-          {saving ? "Saving…" : "Agree and continue"}
+          {saving ? <BusyLabel>Saving…</BusyLabel> : "Agree and continue"}
         </Button>
       </PausedWhenReadOnly>
       <button type="button" onClick={notNow} className="text-sm text-muted-foreground underline hover:text-primary" data-testid="accept-terms-not-now">

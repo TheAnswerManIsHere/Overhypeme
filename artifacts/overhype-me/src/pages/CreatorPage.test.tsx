@@ -57,10 +57,10 @@ describe("the creator page", () => {
     expect(screen.getByTestId("creator-pronouns").textContent).toBe("he/him");
     expect(screen.getByTestId("creator-counts").textContent).toContain("7");
     expect(await screen.findAllByTestId("creator-meme")).toHaveLength(1);
-    fireEvent.click(screen.getByTestId("creator-load-more"));
+    fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(2));
-    expect(screen.getByTestId("creator-list-end")).toBeTruthy();
-    expect(screen.queryByTestId("creator-load-more")).toBeNull();
+    expect(screen.getByTestId("list-end")).toBeTruthy();
+    expect(screen.queryByTestId("load-more")).toBeNull();
   });
 
   it("says nothing public yet when there is nothing, and lists nothing", async () => {
@@ -85,6 +85,36 @@ describe("the creator page", () => {
     renderAt("/@chuck", (url) => (url === "/api/creators/chuck" ? ok({ creator: creator() }) : ok({ redirectTo: "newchuck" })));
     expect(await screen.findByTestId("creator-list-error")).toBeTruthy();
     expect(screen.getByTestId("creator-name")).toBeTruthy();
+  });
+
+  // PR #1577 round 1: a tab visited before starts again from its first page,
+  // and a failed later page keeps what is shown.
+  it("going back to a tab shows its first page; a failed Load more keeps the items and tries again", async () => {
+    const meme = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/memes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
+    let failMore = false;
+    renderAt("/@chuck", (url) => {
+      if (url === "/api/creators/chuck") return ok({ creator: creator({ counts: { memes: 2, overhypes: 1, facts: 0 } }) });
+      if (url === "/api/creators/chuck/memes") return ok({ kind: "memes", items: [meme(9)], next: "9" });
+      if (url === "/api/creators/chuck/memes?before=9") {
+        if (failMore) { failMore = false; return ok({ error: "down" }, 503); }
+        return ok({ kind: "memes", items: [meme(4)], next: null });
+      }
+      if (url === "/api/creators/chuck/overhypes") return ok({ kind: "overhypes", items: [], next: null });
+      return ok({}, 500);
+    });
+    expect(await screen.findAllByTestId("creator-meme")).toHaveLength(1);
+    failMore = true;
+    fireEvent.click(screen.getByTestId("load-more"));
+    expect(await screen.findByTestId("load-more-failed")).toBeTruthy();
+    expect(screen.getAllByTestId("creator-meme")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("load-more"));
+    await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(2));
+
+    fireEvent.click(screen.getByTestId("creator-tab-overhypes"));
+    expect(await screen.findByTestId("creator-list-empty")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("creator-tab-memes"));
+    await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(1));
+    expect(screen.getByTestId("load-more")).toBeTruthy();
   });
 
   it("the route matches a handle, and not a path under it or a non-handle", () => {

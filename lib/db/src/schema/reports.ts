@@ -170,8 +170,10 @@ export type HandlingCopy = typeof handlingCopiesTable.$inferSelect;
 /**
  * The keys of a legal report's `form` that identify the reporter, beside its
  * `reporter_name` and `reporter_email` columns: the typed signature (a full
- * name), whom they act for, and the account they were signed in as. Cleared
+ * name), whom they act for, the account they were signed in as, and a
+ * copyright complainant's postal address and telephone (launch Phase 9,
+ * increment 3). Cleared
  * with the name and email (Q13: 3 years after the report closes), and the
  * account link when that account is deleted (Codex, PR #1517 round 7).
  */
-export const REPORTER_IDENTITY_FORM_KEYS = ["signature", "onBehalfOf", "signedInAs"] as const;
+export const REPORTER_IDENTITY_FORM_KEYS = ["signature", "onBehalfOf", "signedInAs", "address", "phone"] as const;

@@ -683,6 +683,7 @@ export type HandleBrowserLoginCallbackParams = {
 
 export type ListFactsParams = {
   search?: string;
+  /** One hashtag, or up to ten separated by commas: the facts carrying every one of them. */
   hashtag?: string;
   /** top is all-time Wilson; trending is decayed heat, what is hot now (Wilson breaks ties); newest is by creation time. */
   sort?: ListFactsSort;

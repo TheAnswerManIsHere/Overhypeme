@@ -22,6 +22,7 @@ import { AttentionStrip } from "@/components/admin/factsList/AttentionStrip";
 import { BulkBar, BulkRuns } from "@/components/admin/factsList/BulkActions";
 import { loadFactIds } from "@/components/admin/factsList/factBulkApi";
 import { FACT_BULK_MAX_FACTS, type AttentionReason } from "@workspace/api-zod";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /** One row of GET /admin/facts. */
 interface FactRow {
@@ -333,7 +334,7 @@ export default function AdminFacts() {
             {loadError ? (
               <div className="p-8 text-center text-destructive text-sm" role="alert">{loadError}</div>
             ) : loading ? (
-              <div className="p-8 text-center text-muted-foreground text-sm">Loading…</div>
+              <div className="p-8 text-center text-muted-foreground text-sm"><BusyLabel>Loading…</BusyLabel></div>
             ) : facts.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground text-sm">{attention ? `No facts need attention for "${ATTENTION_WORDS[attention].label}".` : "No facts found."}</div>
             ) : (

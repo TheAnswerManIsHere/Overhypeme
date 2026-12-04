@@ -5,6 +5,7 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "wouter";
 import { MAKE_YOUR_OWN_LABEL, MAKE_YOUR_OWN_SUBLINE } from "@/lib/loop-journey";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const BASE =
   "inline-flex w-full flex-col items-center justify-center gap-0.5 rounded-[14px] bg-primary px-5 py-2.5 text-white transition";
@@ -13,7 +14,7 @@ function Words({ waiting }: { waiting: boolean }) {
   return (
     <>
       <span className="inline-flex items-center gap-2 font-display text-[13px] font-bold uppercase tracking-wider">
-        {waiting ? "Loading…" : MAKE_YOUR_OWN_LABEL} {!waiting && <ArrowRight className="h-4 w-4" />}
+        {waiting ? <BusyLabel>Loading…</BusyLabel> : MAKE_YOUR_OWN_LABEL} {!waiting && <ArrowRight className="h-4 w-4" />}
       </span>
       <span className="text-[11px] font-medium normal-case opacity-90">{MAKE_YOUR_OWN_SUBLINE}</span>
     </>

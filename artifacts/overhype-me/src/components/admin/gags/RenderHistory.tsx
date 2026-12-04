@@ -18,6 +18,7 @@ import {
   type RenderRole,
 } from "@workspace/api-zod";
 import { renderHistoryApi } from "./gagApi";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /** A render still queued or drawing: it shows a spinner, offers no draw, and can't be deleted. */
 export const IN_FLIGHT = new Set(["queued", "rendering"]);
@@ -200,7 +201,7 @@ function EntryRecord({ entry: e, canDelete, onDelete }: { entry: RenderHistoryEn
         <dt className="text-muted-foreground">Drawn</dt>
         <dd className="text-foreground">{when(e.createdAt)} by {e.drawnBy.name ?? "no admin on record"} · render #{e.attemptId}</dd>
         <dt className="text-muted-foreground">Outcome</dt>
-        <dd className="text-foreground">{statusWords(e)}</dd>
+        <dd className="text-foreground">{e.status === "queued" || e.status === "rendering" ? <BusyLabel>{statusWords(e)}</BusyLabel> : statusWords(e)}</dd>
         <dt className="text-muted-foreground">Approval</dt>
         <dd className="text-foreground" data-testid="gag-history-approval">{approvalWords(e.approval)}</dd>
         <dt className="text-muted-foreground">Cost</dt>

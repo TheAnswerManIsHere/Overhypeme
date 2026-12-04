@@ -67,6 +67,11 @@ const SUPPORT: readonly RouteKey[] = [
   // account state (Product Intent 14; Q4: 2): a suspended member can still
   // report a picture of themselves.
   "POST /reports/legal",
+  // Launch Phase 9, increment 3: a counter-notice, by the link in the
+  // removal mail, works from every account state, a suspended one included
+  // (plan, *Copyright*).
+  "POST /copyright/counter-notice/lookup",
+  "POST /copyright/counter-notice",
 ];
 // Launch Phase 12, increment 1: stopping list email by an email's link works
 // from every account state (plan: a member held at a sign-in step, or

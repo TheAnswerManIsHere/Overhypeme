@@ -8,6 +8,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { planIntervalOf } from "@/lib/membershipPlan";
 import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
 import { PROFILE_SECTIONS, PROFILE_SECTION_ANCHOR } from "@/lib/profileLanding";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface Subscription {
   id: string;
@@ -123,7 +124,7 @@ function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, l
               disabled={loading}
               className={isDestructive ? "border-destructive text-destructive hover:bg-destructive/10" : "border-primary text-primary hover:bg-primary/10"}
             >
-              {loading ? "Processing..." : confirmLabel}
+              {loading ? <BusyLabel>Processing...</BusyLabel> : confirmLabel}
             </Button>
           </PausedWhenReadOnly>
           <Button variant="outline" size="sm" onClick={onCancel} disabled={loading}>
@@ -531,7 +532,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   const manageBilling = (
     <Button variant="outline" size="sm" onClick={openPortal} disabled={portalLoading} className="gap-2 self-start" data-testid="membership-manage-billing">
       <ExternalLink className="w-4 h-4" />
-      {portalLoading ? "Opening..." : "Manage billing & receipts"}
+      {portalLoading ? <BusyLabel>Opening...</BusyLabel> : "Manage billing & receipts"}
     </Button>
   );
   const goLegendary = (
@@ -609,7 +610,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
                   className="gap-2 self-start border-orange-500/40 text-orange-400 hover:bg-orange-500/10 hover:border-orange-500/60"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  {reactivateLoading ? "Reactivating..." : "Reactivate Subscription"}
+                  {reactivateLoading ? <BusyLabel>Reactivating...</BusyLabel> : "Reactivate Subscription"}
                 </Button>
                 </PausedWhenReadOnly>
               ) : undefined
@@ -743,7 +744,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           onConfirm={handleSwitchPlan}
           onCancel={() => { setShowSwitchDialog(false); setProrationPreview(null); }}
         >
-          {previewLoading && <p className="animate-pulse">Loading proration preview...</p>}
+          {previewLoading && <p><BusyLabel>Loading proration preview...</BusyLabel></p>}
           {prorationPreview && !previewLoading && (
             <div className="space-y-3">
               <p>You will be switched to annual billing immediately. Here is the cost breakdown:</p>

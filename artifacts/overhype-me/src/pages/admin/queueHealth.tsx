@@ -14,6 +14,7 @@ import {
   SkipForward,
   XCircle,
 } from "lucide-react";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /** Steady cadence. Never a timeout: a legitimately long job may run for an hour. */
 const POLL_INTERVAL_MS = 5_000;
@@ -397,7 +398,7 @@ export default function AdminQueueHealth() {
                   {isOpen && (
                     <div className="px-3 pb-3 border-t pt-2 flex flex-col gap-1">
                       {jobsLoading[q.queue] && !(q.queue in jobs) && (
-                        <p className="text-xs text-muted-foreground">Loading…</p>
+                        <p className="text-xs text-muted-foreground"><BusyLabel>Loading…</BusyLabel></p>
                       )}
                       {jobsErrors[q.queue] != null && (
                         <p className="text-xs text-destructive">Could not load items: {jobsErrors[q.queue]}</p>

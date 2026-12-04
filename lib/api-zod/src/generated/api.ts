@@ -170,7 +170,12 @@ export const listFactsQueryOffsetMin = 0;
 
 export const ListFactsQueryParams = zod.object({
   search: zod.coerce.string().optional(),
-  hashtag: zod.coerce.string().optional(),
+  hashtag: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "One hashtag, or up to ten separated by commas: the facts carrying every one of them.",
+    ),
   sort: zod
     .enum(["top", "newest", "trending"])
     .default(listFactsQuerySortDefault)

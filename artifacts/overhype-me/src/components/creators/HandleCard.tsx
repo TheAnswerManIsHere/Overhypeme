@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { HandleField, useHandleStatus } from "./HandleField";
 import { creatorHref } from "./CreatorName";
 import { changeMyHandle, creatorKeys, fetchMyHandle } from "./creatorApi";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
@@ -59,7 +60,7 @@ export function HandleCard() {
           </p>
           <PausedWhenReadOnly>
             <Button onClick={() => void save()} disabled={saving || status.state !== "available"} data-testid="profile-handle-save">
-              {saving ? "Saving…" : "Change handle"}
+              {saving ? <BusyLabel>Saving…</BusyLabel> : "Change handle"}
             </Button>
           </PausedWhenReadOnly>
         </div>

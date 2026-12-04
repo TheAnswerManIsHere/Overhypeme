@@ -17,6 +17,7 @@ import { FactCard } from "@/components/facts/FactCard";
 import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export type SubmissionType = "facts" | "comments";
 export type SubmissionStatus = "review" | "live" | "declined" | "gone";
@@ -278,7 +279,7 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
       {list.hasNextPage && (
         <div className="flex justify-center mt-6">
           <Button variant="outline" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-            {list.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
+            {list.isFetchingNextPage ? <BusyLabel>LOADING…</BusyLabel> : "LOAD MORE"}
           </Button>
         </div>
       )}

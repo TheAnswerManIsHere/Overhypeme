@@ -1,4 +1,4 @@
-import { useListFacts, useListHashtags, getListHashtagsQueryKey, type FactSummary } from "@workspace/api-client-react";
+import { useListHashtags, getListHashtagsQueryKey, type FactSummary } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { FactComments } from "@/components/facts/FactComments";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -6,13 +6,15 @@ import { Layout } from "@/components/layout/Layout";
 import { Flame, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { FALLBACK_NAME } from "@/lib/identity";
 import { useHeroFact } from "@/hooks/use-hero-fact";
 import { cn } from "@/components/ui/Button";
+import { LoadMore } from "@/components/ui/LoadMore";
+import { useFactPages } from "@/hooks/use-fact-pages";
 
 // default: the hero and the latest facts; trending: facts by heat, what is
 // hot now (launch Phase 6, increment 4); hashtags: facts under picked tags.
@@ -195,28 +197,23 @@ export default function Home() {
   const isCold = !name;
   const { fact: heroFact, isLoading: heroLoading, shuffle: shuffleHero } = useHeroFact();
 
-  const primaryTag = selectedTags[0] ?? undefined;
-
-  const { data, isLoading, error } = useListFacts(
+  // Every mode pages from the server, the tag filter included, so "Load more"
+  // reaches every fact the filter names (launch Phase 6, increment 6).
+  const pickingTags = filterMode === "hashtags" && selectedTags.length === 0;
+  const pages = useFactPages(
     filterMode === "trending"
-      ? { sort: "trending", limit: 20 }
-      : filterMode === "hashtags" && primaryTag
-      ? { hashtag: primaryTag, sort: "newest", limit: 100 }
-      : { sort: "newest", limit: 20 },
+      ? { sort: "trending" }
+      : filterMode === "hashtags"
+      ? { hashtag: selectedTags.join(","), sort: "newest" }
+      : { sort: "newest" },
+    { enabled: !pickingTags },
   );
+  const { facts, isLoading, error } = pages;
 
   const { data: hashtagData, isLoading: hashtagsLoading } = useListHashtags(
     { limit: 30 },
     { query: { queryKey: getListHashtagsQueryKey({ limit: 30 }), staleTime: 60_000 } },
   );
-
-  const filteredFacts = useMemo(() => {
-    if (!data?.facts) return [];
-    if (filterMode !== "hashtags" || selectedTags.length <= 1) return data.facts;
-    return data.facts.filter(fact =>
-      selectedTags.every(tag => fact.hashtags.includes(tag))
-    );
-  }, [data?.facts, filterMode, selectedTags]);
 
   const toggleTag = (tagName: string) => {
     setFilterMode("hashtags");
@@ -225,7 +222,6 @@ export default function Home() {
     );
   };
 
-  const isLoaded = !isLoading;
   const showTrending = () => { setFilterMode("trending"); setSelectedTags([]); };
 
   return (
@@ -393,23 +389,26 @@ export default function Home() {
           </div>
         )}
 
-        {filterMode === "hashtags" && selectedTags.length === 0 && isLoaded && !error && (
+        {pickingTags && !isLoading && !error && (
           <div className="text-center py-20 bg-card border border-border rounded-[20px]">
             <p className="text-muted-foreground text-lg font-bold uppercase">Pick a hashtag above to filter facts.</p>
           </div>
         )}
 
-        {isLoaded && !error && (filterMode !== "hashtags" || selectedTags.length > 0) && (
-          filteredFacts.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
-              {filteredFacts.map((fact, idx) => (
-                <FactCard
-                  key={fact.id}
-                  fact={fact}
-                  index={idx}
-                />
-              ))}
-            </div>
+        {!isLoading && !error && !pickingTags && (
+          facts.length > 0 ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+                {facts.map((fact, idx) => (
+                  <FactCard
+                    key={fact.id}
+                    fact={fact}
+                    index={idx}
+                  />
+                ))}
+              </div>
+              <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
+            </>
           ) : (
             <p className="text-muted-foreground text-center py-12 text-lg">No facts found. Better start running.</p>
           )

@@ -49,7 +49,7 @@ import { flushCostWrites } from "../lib/costLedger/record.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __resetHandlersForTest, asyncJobsTick, enqueueJob, registerJobHandler, terminalFailure, AI_PAUSE_RETRY_MS, AI_PAUSE_WAITING } from "../lib/asyncJobs.js";
 
-const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null };
+const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null, trip: null };
 const STOPPED: AiPauseState = { ...RUNNING, paused: true, reason: "stop", since: "2099-01-01T00:00:00Z" };
 const QUEUE_PREFIX = "test_ai_pause_";
 
@@ -234,6 +234,31 @@ describe("the pause (launch Phase 11, increment 4)", () => {
       assert.equal(status.state.rearmUsd, null);
       const moved = await db.select().from(costLedgerChangesTable).where(eq(costLedgerChangesTable.action, "ai_rearm_moved"));
       assert.equal(moved.length, 0);
+    });
+
+    it("a tripped pause keeps the figures it tripped on, so the next UTC day still reads them, and a resume clears them (#1567)", async () => {
+      const day = "2099-02-07";
+      const next = "2099-02-08";
+      await setUnpaidLevel(1, null);
+      await spend(day, 1.234567, "unpaid");
+      assert.equal((await runTripwire(at(day, "23:52:43"))).tripped, true);
+
+      const after = await readPauseStatus(at(next, "00:23:00"));
+      assert.equal(after.unpaidTodayUsd, 0, "today is a new UTC day with nothing spent");
+      assert.deepEqual(after.state.trip, { day, unpaidUsd: 1.23, thresholdUsd: 1 }, "the trip's own day and figures");
+      assert.ok(after.state.trip!.unpaidUsd > after.state.trip!.thresholdUsd, "the figure shown is past the figure it passed");
+
+      await resumeAi(null, at(next, "00:24:00"));
+      assert.equal((await readPauseStatus(at(next))).state.trip, null, "a resume clears the trip");
+      await stopAi(null, at(next));
+      assert.equal((await readPauseStatus(at(next))).state.trip, null, "a stop carries no trip");
+    });
+
+    it("a pause saved before the trip's figures existed reads with none", () => {
+      const legacy = JSON.stringify({ paused: true, reason: "tripwire", since: "2099-01-01T00:00:00Z", rearmDay: null, rearmUsd: null });
+      assert.equal(parsePauseState(legacy).trip, null);
+      const stray = JSON.stringify({ paused: true, reason: "stop", since: "2099-01-01T00:00:00Z", trip: { day: "2099-01-01", unpaidUsd: 2, thresholdUsd: 1 } });
+      assert.equal(parsePauseState(stray).trip, null, "only a tripwire pause carries one");
     });
 
     it("every change is logged with who made it", async () => {
