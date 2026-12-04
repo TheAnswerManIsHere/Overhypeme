@@ -289,7 +289,9 @@ source itself (`livemode`, #454; *Known, accepted gaps* item 2 below).
 ## A missed event is replayed, never marked
 
 When Stripe sent an event that never reached processing — its endpoint was
-gone, or every retry failed — the way back is the **Missed Stripe events**
+gone, or every retry failed — the daily check against Stripe replays it
+automatically once it is safe to (*The daily check against Stripe*, below), and
+an admin can replay it at once from the **Missed Stripe events**
 panel on the admin Billing page (Issue #1244,
 `docs/plans/PLAN_REPLAY_MISSED_STRIPE_EVENT.md`). It lists exactly what the
 payment alert counts (`compareStripeEvents`'s own `missing` set), and Replay
@@ -710,9 +712,9 @@ table above).
 
 **Reinstating a deactivated user is retired** (launch Phase 5, PR #837),
 and with it the only admin action that forced a re-verification of every
-Stripe-backed source — so a missed cancellation or refund now has no manual
-repair on the admin surface (*Known, accepted gaps*, below, and
-[`deferred-work.md`](../engineering/deferred-work.md#code-level-tech-debt)).
+Stripe-backed source. A missed cancellation or refund is now repaired by the
+daily check against Stripe, and by **Repair from Stripe** on admin Billing
+(*The daily check against Stripe*, below).
 `loadSourceStateVersions` in `membershipSources.ts` — the per-source
 committed-version comparison it used, not a sequence watermark (see the
 known-failure-patterns entry on why the watermark version was wrong) — is
@@ -787,8 +789,8 @@ repair after the stop, and that repair is missing from the run's summary
 
 ## Known, accepted gaps
 
-Two are stated here rather than only in review threads, so a fresh reader finds
-them without archaeology:
+Both are now closed, and kept here struck through so a fresh reader finds what
+replaced them without archaeology:
 
 1. ~~**No repair for an event Stripe never successfully delivers — and not
    every delivered event type is modeled.**~~ Closed by launch Phase 10
@@ -830,8 +832,8 @@ them without archaeology:
    proven in CI in both directions (`phase10.modeSwitch.test.ts`).
 
 The **grace sweep** (`membershipGraceSweep.ts`, hourly by default —
-`grace_sweep_interval_seconds`, operator-configurable) is not a mitigation for
-either gap — it converges the *stored* `membership_tier` toward what
+`grace_sweep_interval_seconds`, operator-configurable) was never a mitigation
+for either gap — it converges the *stored* `membership_tier` toward what
 `effectiveTierExpr` already enforces on every read. If the sweep died
 entirely, nobody would keep access past their deadline; only the stored
 column's accuracy would drift, which is why it's safe to let it fail loudly
