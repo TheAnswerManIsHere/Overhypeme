@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmedAction, KIND, ThirdStrike, post, type Kind, type StrikeStanding } from "@/components/admin/reportControls";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface Counter {
   id: number;
@@ -228,7 +229,7 @@ export function CopyrightNotices() {
     <div className="space-y-4" data-testid="copyright-notices">
       <EnterNotice onDone={reload} />
       {failed && <div className="text-sm text-destructive" role="alert">The notices could not be loaded. <Button size="sm" variant="outline" onClick={reload}>Try again</Button></div>}
-      {!failed && notices === null && <p className="text-sm text-muted-foreground" aria-busy="true">Loading notices…</p>}
+      {!failed && notices === null && <p className="text-sm text-muted-foreground" aria-busy="true"><BusyLabel>Loading notices…</BusyLabel></p>}
       {notices?.length === 0 && <p className="text-sm text-muted-foreground">No copyright notices yet.</p>}
       {notices?.map((n) => {
         const link = itemLink(n);

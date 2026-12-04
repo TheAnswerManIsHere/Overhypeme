@@ -30,6 +30,7 @@ import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Flag, Loader2 }
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { readError } from "@/components/admin/readError";
 import { COMPARISON_SCORE_MAX, COMPARISON_SCORE_MIN, JUDGING_CATEGORIES, type JudgingCategoryKey } from "@workspace/api-zod";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type CategoryScores = Partial<Record<JudgingCategoryKey, number>>;
 interface Judgement { scores: Record<string, CategoryScores>; bestToken: string | null; brokenTokens: string[]; judgedAt: string }
@@ -248,7 +249,7 @@ export function UseAsLookSample({ panelId, token, lookStyleId, label }: { panelI
         className="underline text-primary disabled:opacity-60"
         data-testid={`look-sample-${label}`}
       >
-        {state.kind === "saving" ? "Saving…" : `Use as the ${lookStyleId} sample`}
+        {state.kind === "saving" ? <BusyLabel>Saving…</BusyLabel> : `Use as the ${lookStyleId} sample`}
       </button>
       {state.kind === "done" && <p className="text-foreground" role="status" data-testid={`look-sample-done-${label}`}>Now the {lookStyleId} sample members see.</p>}
       {state.kind === "error" && <p className="text-destructive" role="alert" data-testid={`look-sample-error-${label}`}>Not set: {state.message}</p>}

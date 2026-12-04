@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/auth/ProviderIcon";
 import { AlertTriangle, Link2, LogIn, UserPlus } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -155,7 +156,7 @@ export default function SignInConnect() {
     <Layout>
       <div className="min-h-[80vh] flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md bg-card border-2 border-border rounded-sm p-8" data-testid="sign-in-connect">
-          {load.state === "loading" && <p className="text-muted-foreground text-center">Loading…</p>}
+          {load.state === "loading" && <p className="text-muted-foreground text-center"><BusyLabel>Loading…</BusyLabel></p>}
 
           {load.state === "expired" && (
             <div className="text-center space-y-5" data-testid="sign-in-connect-expired">

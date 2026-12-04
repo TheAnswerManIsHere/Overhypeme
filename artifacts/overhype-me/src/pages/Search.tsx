@@ -6,6 +6,7 @@ import { FactCard } from "@/components/facts/FactCard";
 import { Input } from "@/components/ui/Input";
 import { Search as SearchIcon } from "lucide-react";
 import { useAppMutations } from "@/hooks/use-mutations";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export default function Search() {
   const [location] = useLocation();
@@ -56,7 +57,7 @@ export default function Search() {
         <div className="space-y-8">
           <div className="border-b-2 border-border pb-4 flex justify-between items-end">
             <h2 className="text-xl font-display text-muted-foreground uppercase">
-              {isLoading ? "Searching..." : `Results (${data?.total || 0})`}
+              {isLoading ? <BusyLabel>Searching...</BusyLabel> : `Results (${data?.total || 0})`}
             </h2>
           </div>
 

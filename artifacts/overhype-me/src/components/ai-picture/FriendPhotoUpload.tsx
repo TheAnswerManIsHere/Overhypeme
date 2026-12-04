@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { uploadUserImage } from "@/lib/image-upload";
 import { MEME_PICKER_ACCEPT, browserShows, imageTypeOf } from "@/lib/image-types";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -63,7 +64,7 @@ export function FriendPhotoUpload({ photo, onUploaded, onUploadStart }: Props) {
         className="rounded-md border border-white/20 px-4 py-2 text-sm disabled:opacity-50"
         data-testid="ai-picture-friend-upload"
       >
-        {busy ? "Uploading…" : photo ? "Use a different photo" : "Upload a photo of them"}
+        {busy ? <BusyLabel>Uploading…</BusyLabel> : photo ? "Use a different photo" : "Upload a photo of them"}
       </button>
       <p className="text-xs text-muted-foreground">Used for this Overhype only. It's never kept with your photos, and it's deleted soon after.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

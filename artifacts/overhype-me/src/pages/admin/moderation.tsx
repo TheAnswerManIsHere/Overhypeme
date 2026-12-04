@@ -41,6 +41,7 @@ import { SubmissionWording, type WordingSaved } from "@/components/admin/Submiss
 import { DuplicateMatchPanel, DuplicateVerdictLine, NOT_CHECKED, duplicateMatchShown, useDuplicateCheck, verdictLabel, type DuplicateView } from "@/components/admin/DuplicateVerdict";
 import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
 import { DEFAULT_SUBJECT_EXAMPLE_NAMES } from "@/components/admin/subjectExampleNames";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /** Names the Gags panel's tokenizer recognises as the subject. */
 const SUBJECT_NAMES: string[] = [...DEFAULT_SUBJECT_EXAMPLE_NAMES];
@@ -1613,7 +1614,7 @@ function CommentReviewsPanel() {
         Everything else posts at once. Each approval counts toward the member's {trustThreshold ?? "first few"}.
       </p>
 
-      {loading && <div className="text-muted-foreground text-sm">Loading…</div>}
+      {loading && <div className="text-muted-foreground text-sm"><BusyLabel>Loading…</BusyLabel></div>}
       {error && <div className="text-destructive text-sm">Error: {error}</div>}
 
       {!loading && !error && pending.length === 0 && (

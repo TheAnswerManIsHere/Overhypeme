@@ -22,6 +22,7 @@ import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { track, trackPersonaliseOnce } from "@/lib/analytics";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -650,7 +651,7 @@ export default function Onboard() {
 
         <PausedWhenReadOnly className="w-full">
         <Button onClick={handleSubmit} disabled={!canSubmit} className="w-full">
-          {submitting ? "Saving…" : "Finish set-up"}
+          {submitting ? <BusyLabel>Saving…</BusyLabel> : "Finish set-up"}
         </Button>
         </PausedWhenReadOnly>
         {!pronouns && (

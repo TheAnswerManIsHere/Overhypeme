@@ -9,6 +9,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface Context {
   reference: string;
@@ -84,7 +85,7 @@ export default function CounterNotice() {
     <Layout><div className="max-w-xl mx-auto px-4 py-12 space-y-4">{body}</div></Layout>
   );
 
-  if (lookup === "loading") return wrap(<p className="text-muted-foreground" aria-busy="true">Loading…</p>);
+  if (lookup === "loading") return wrap(<p className="text-muted-foreground" aria-busy="true"><BusyLabel>Loading…</BusyLabel></p>);
   if (lookup === "failed") return wrap(<p role="alert">This page could not be loaded. Check your connection and reload it.</p>);
   if (lookup === "none" || !ctx) {
     return wrap(<>
@@ -139,7 +140,7 @@ export default function CounterNotice() {
         </div>
 
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-        <Button type="submit" disabled={busy} data-testid="counter-submit">{busy ? "Sending…" : "Send counter-notice"}</Button>
+        <Button type="submit" disabled={busy} data-testid="counter-submit">{busy ? <BusyLabel>Sending…</BusyLabel> : "Send counter-notice"}</Button>
       </form>
     </Layout>
   );
