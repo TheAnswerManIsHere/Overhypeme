@@ -18,6 +18,7 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { checkSharedRateLimit, refundSharedRateLimit } from "../lib/sharedRateLimiter";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { logger } from "../lib/logger";
+import { clearInviteCookie, consumeSeedInvite, inviteTokenFrom } from "../lib/seedInvites";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
 import { effectiveTierForRow } from "../lib/membershipState";
 import {
@@ -194,24 +195,32 @@ router.post("/auth/register", async (req: Request, res: Response) => {
   const firstNameTrimmed = firstNameResult.value;
   const lastNameTrimmed = lastNameResult.value;
 
-  const [user] = await db
-    .insert(usersTable)
-    .values({
-      passwordHash,
-      email: emailNormalized,
-      displayName: displayNameTrimmed,
-      firstName: firstNameTrimmed,
-      lastName:  lastNameTrimmed,
-      pronouns: sanitizedPronouns,
-      isActive: true,
-      // A self-registration: cleaned up if never onboarded (0118).
-      registeredUnderOnboarding: true,
-      // The page they signed up from (Issue #1203, Q6): any confirmation
-      // link, first or resent, returns them here after set-up. Unsafe values,
-      // the home page and sign-in-flow pages store nothing.
-      signupReturnTo: getSafeSignupReturnTo(returnTo),
-    })
-    .returning();
+  // The account and the consume of the invite this browser followed commit
+  // together (launch Phase 13, increment 4): a sign-up that fails leaves the
+  // invite usable. Until Phase 18 a sign-up without one still succeeds.
+  const { user, invite } = await db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(usersTable)
+      .values({
+        passwordHash,
+        email: emailNormalized,
+        displayName: displayNameTrimmed,
+        firstName: firstNameTrimmed,
+        lastName:  lastNameTrimmed,
+        pronouns: sanitizedPronouns,
+        isActive: true,
+        // A self-registration: cleaned up if never onboarded (0118).
+        registeredUnderOnboarding: true,
+        // The page they signed up from (Issue #1203, Q6): any confirmation
+        // link, first or resent, returns them here after set-up. Unsafe values,
+        // the home page and sign-in-flow pages store nothing.
+        signupReturnTo: getSafeSignupReturnTo(returnTo),
+      })
+      .returning();
+    const invite = await consumeSeedInvite(tx, inviteTokenFrom(req), user!.id);
+    return { user: user!, invite };
+  });
+  if (invite !== "none") clearInviteCookie(res);
 
   const sessionData: SessionData = {
     user: {

@@ -138,6 +138,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["email_suppressions"],
   },
   {
+    information: "An email address we invited to join",
+    howLong: "Until the invite expires or is cancelled, then 30 days more if you don't join, then deleted. If you join, it is kept as part of your account",
+    covers: ["seed_invites"],
+  },
+  {
     information: "An account that never finished signing up",
     howLong: "Once it is 30 days old it is scheduled for deletion and we email you; it is deleted 14 days later unless you choose to keep it. An account you choose to keep is then kept like any other",
     covers: ["users"],

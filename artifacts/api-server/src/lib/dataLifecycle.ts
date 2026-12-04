@@ -1,5 +1,5 @@
 /**
- * @purpose exportUserData returns one user's row, sessions, search history and membership history; runRetentionWindowJobs deletes expired email-verification and password-reset tokens, search history over 90 days old, what pictures cost after 13 months, Stripe webhook audit rows and processed-event ids after 90 days, and Someone Else permission events (and the attempt's own copy of the tick) after 3 years, and is run hourly while the process is up (index.ts) and daily by the maintenance call (lib/maintenance.ts).
+ * @purpose exportUserData returns one user's row, sessions, search history and membership history; runRetentionWindowJobs deletes expired email-verification and password-reset tokens, search history over 90 days old, what pictures cost after 13 months, Stripe webhook audit rows and processed-event ids after 90 days, Someone Else permission events (and the attempt's own copy of the tick) after 3 years, and expires Seed invites and clears their addresses after their window, and is run hourly while the process is up (index.ts) and daily by the maintenance call (lib/maintenance.ts).
  * @subsystem accounts-auth
  */
 import { db, usersTable, sessionsTable, emailVerificationTokensTable, passwordResetTokensTable } from "@workspace/db";
@@ -28,6 +28,10 @@ export interface RetentionWindowResult {
   oldAttemptConsentsCleared: number;
   /** handle_history rows past their hold, except admin reassignments (0203). */
   releasedHandlesDeleted: number;
+  /** Seed invites past their time, marked expired (0207). */
+  invitesExpired: number;
+  /** Seed invite addresses cleared: 30 days after expiry or revocation, or once the joined account is gone (0207). */
+  inviteAddressesCleared: number;
 }
 
 /**
@@ -111,6 +115,11 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
   const { purgeResolvedStripeCheckItems } = await import("./stripeCheck/state");
   const oldStripeCheckItems = await purgeResolvedStripeCheckItems(now);
 
+  // Seed invites (launch Phase 13, increment 4): expire those past their
+  // time, and clear an address once its window is over (lib/seedInvites.ts).
+  const { runSeedInviteRetention } = await import("./seedInvites");
+  const invites = await runSeedInviteRetention(now);
+
   return {
     oldStripeCheckItemsDeleted: oldStripeCheckItems,
     expiredEmailTokensDeleted: expiredEmailTokens.length,
@@ -122,5 +131,7 @@ export async function runRetentionWindowJobs(now = new Date()): Promise<Retentio
     oldPermissionEventsDeleted: oldPermissions.length,
     oldAttemptConsentsCleared: oldConsents.length,
     releasedHandlesDeleted: releasedHandles.length,
+    invitesExpired: invites.invitesExpired,
+    inviteAddressesCleared: invites.inviteAddressesCleared,
   };
 }

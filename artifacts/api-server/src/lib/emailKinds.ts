@@ -44,6 +44,8 @@ export const EMAIL_KINDS = {
   /** No sender until after launch (Q3: 1); classified so the list exists when one does. */
   product_news: { class: "list", topic: "product_news" },
   share_invite: { class: "invite" },
+  /** Launch Phase 13, increment 4: an admin's Seed invite, one per person (Q8: 1). */
+  seed_invite: { class: "invite" },
 } as const satisfies Record<string, EmailClass>;
 
 export type EmailKind = keyof typeof EMAIL_KINDS;

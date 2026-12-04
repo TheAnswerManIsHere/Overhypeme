@@ -59,6 +59,14 @@ export const ACCOUNT_PURGE = {
   unfinishedSignUpAfterDays: 30,
 } as const;
 
+/**
+ * How long a Seed invite's address is kept after the invite expires or is
+ * revoked, in days (plan PLAN_PHASE13_ADMIN_CONSOLE.md, increment 4): an
+ * invitee who never joined has agreed to nothing. The retention-windows job
+ * reads this value.
+ */
+export const SEED_INVITE_ADDRESS_RETENTION_DAYS = 30;
+
 const configKept: RetentionEntry = { personal: null, rules: [{ kind: "kept", reason: "configuration: how the system behaves" }] };
 const systemKept = (reason: string): RetentionEntry => ({ personal: null, rules: [{ kind: "kept", reason }] });
 const adminRecord = (parent: string | null, reason: string): RetentionEntry => ({
@@ -223,6 +231,14 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     rules: [
       { kind: "kept", reason: "while the account exists: every list email's unsubscribe link must keep working (plan PLAN_PHASE12_EMAIL_AND_LIST.md); an invite token, issued for a bare address with no account, is kept so every invite's block link keeps working" },
       { kind: "account-deletion", effect: "deleted" },
+    ],
+  },
+  seed_invites: {
+    personal: "an invited address, the admin who sent or revoked the invite, and the account that joined with it",
+    rules: [
+      { kind: "job", job: "retention-windows", window: `the invited address is cleared ${SEED_INVITE_ADDRESS_RETENTION_DAYS} days after the invite expires or is revoked, and once the account that joined with it is deleted; the row keeps its dates and state` },
+      { kind: "account-deletion", effect: "anonymised" },
+      { kind: "kept", reason: "the invite's state and dates, with no address, so the Seed numbers stay true (plan PLAN_PHASE13_ADMIN_CONSOLE.md, increment 4)" },
     ],
   },
   email_suppressions: {
