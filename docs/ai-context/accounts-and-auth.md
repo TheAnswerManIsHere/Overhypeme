@@ -642,6 +642,42 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   under the lock that the upload is still live and the member's, so a
   selection that checked before a takedown cannot put the photo back.
 
+## Profile, the settings page
+
+Profile (`artifacts/overhype-me/src/pages/Profile.tsx`) is the account's one
+settings page; content lives in the Library (Issue #1549 Q7, plan
+[`PLAN_PROFILE_REDESIGN.md`](../plans/PLAN_PROFILE_REDESIGN.md)). It has five
+groups, each a landing target `/profile#<id>` (`src/lib/profileLanding.ts`):
+**You** (`#you`: picture, display name, pronouns, first and last name, the
+handle), **Account** (`#account`: email and its change, sign-in methods and
+password, Sign Out and the admin-only session controls), **Membership and
+credits** (`#membership`), **Email and notifications** (`#email`, which every
+email footer links to) and **Delete account** (`#delete-account`).
+
+There is no edit mode. Its rules:
+
+- **A Save per server operation, never per group.** Display name, pronouns and
+  first/last name share one (one `PATCH /users/me`); the handle, the email
+  change and the password each have their own. A Save is enabled exactly when
+  its unit differs from what is saved, and sends only that unit.
+- **A draft belongs to its field** (`src/lib/fieldDrafts.ts`): it starts as the
+  saved value and changes only when the person types or when that field's own
+  save is confirmed by the re-read. A profile re-read for any other reason
+  never overwrites typing, and typing after a Save was pressed stays unsaved.
+- **Switches and the photo save at once** and say "Saved", leaving every draft
+  as it was.
+- **One leave guard** (`src/lib/unsavedChanges.tsx`): while any unit is
+  unsaved, every way of leaving asks first — an in-app navigation (the history
+  write is held back), Back/Forward (cancelled at the Navigation API's
+  `navigate` event where the browser has it, otherwise undone in a capture-phase
+  `popstate` listener before the router renders), Sign Out, Exit/Resume Admin,
+  Forget Me, Manage billing and connecting a sign-in method; reload and close
+  get the browser's own question, which iPhone Safari does not show (Q9).
+  Account deletion keeps its own confirmation as the only one.
+- **Read-only mode** keeps each operation's own rule: of the profile fields
+  only a name and pronouns save, the rest staying in their fields shown as not
+  saved (#1109).
+
 ## Age, audience and the NSFW opt-in
 
 - **An account requires 18+** (launch Phase 14, Q3; `MINIMUM_AGE = 18` in

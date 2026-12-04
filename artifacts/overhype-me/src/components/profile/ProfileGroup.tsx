@@ -6,10 +6,14 @@ import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle, Loader2 } from "lucide-react";
 import { PROFILE_SECTION_ANCHOR, type ProfileSection } from "@/lib/profileLanding";
 
-/** One of Profile's five groups: its heading, and the landing target `/profile#<id>` lands on. */
+/**
+ * One of Profile's five groups: its heading, and the landing target `/profile#<id>` lands on.
+ * The top padding keeps a landed heading clear of the sticky bars below the header
+ * (the desktop navigation row, the phone's name pill), which the anchor's scroll margin does not cover.
+ */
 export function ProfileGroup({ id, title, children }: { id: ProfileSection; title: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className={`mb-14 ${PROFILE_SECTION_ANCHOR}`} data-testid={`profile-group-${id}`}>
+    <section id={id} aria-labelledby={`${id}-heading`} className={`pt-6 mb-8 ${PROFILE_SECTION_ANCHOR}`} data-testid={`profile-group-${id}`}>
       <h2
         id={`${id}-heading`}
         className="font-display uppercase tracking-tight leading-none text-foreground text-3xl md:text-4xl mb-5 pb-3 border-b-2 border-primary/60"

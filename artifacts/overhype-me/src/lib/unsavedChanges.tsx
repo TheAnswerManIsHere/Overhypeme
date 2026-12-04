@@ -33,6 +33,18 @@ export function useReportUnsaved(what: string, dirty: boolean): void {
 
 type HistoryWrite = History["pushState"];
 
+/** The part of the Navigation API this guard uses (not yet in TypeScript's DOM types here). */
+interface NavigateEventLike extends Event {
+  navigationType: "push" | "replace" | "reload" | "traverse";
+  cancelable: boolean;
+  destination: { url: string; key: string };
+}
+interface NavigationLike {
+  addEventListener(type: "navigate", listener: (e: NavigateEventLike) => void): void;
+  removeEventListener(type: "navigate", listener: (e: NavigateEventLike) => void): void;
+  traverseTo(key: string): unknown;
+}
+
 /** The question's wording, kept here so the page and its tests say the same thing. */
 export const LEAVE_TITLE = "Leave without saving?";
 export const LEAVE_STAY = "Keep editing";
@@ -42,8 +54,10 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
   const [unsaved, setUnsaved] = useState<readonly string[]>([]);
   // The question is open while this holds the action it would run.
   const [pending, setPending] = useState<{ leave: () => void } | null>(null);
-  const dirty = useRef(false);
-  dirty.current = unsaved.length > 0;
+  // The units holding unsaved changes, kept current the moment one reports, so
+  // a leave straight after a keystroke is asked about (the state is only for
+  // the question's wording).
+  const dirtyUnits = useRef(new Set<string>());
   // Set once the person has chosen to leave (or a flow with its own question
   // has): the leave then runs without asking again, whatever route it takes.
   const allowed = useRef(false);
@@ -51,13 +65,15 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
   const report = useCallback((what: string, isDirty: boolean) => {
     // New unsaved work asks again, even after a leave that did not complete.
     if (isDirty) allowed.current = false;
+    if (isDirty) dirtyUnits.current.add(what);
+    else dirtyUnits.current.delete(what);
     setUnsaved((prev) => {
       if (prev.includes(what) === isDirty) return prev;
       return isDirty ? [...prev, what] : prev.filter((w) => w !== what);
     });
   }, []);
 
-  const asks = () => dirty.current && !allowed.current;
+  const asks = () => dirtyUnits.current.size > 0 && !allowed.current;
 
   const guard = useCallback((leave: () => void) => {
     if (asks()) setPending({ leave });
@@ -74,9 +90,12 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
   useEffect(() => {
     const page = window.location.pathname;
     const originals = { pushState: history.pushState, replaceState: history.replaceState };
+    // Others wrap these too (analytics wraps them after this does), so on
+    // unmount the wrapper may not be on top to be taken off: it goes inert.
+    let active = true;
     const hold = (original: HistoryWrite): HistoryWrite =>
       function (this: History, data, unused, url) {
-        if (url != null && asks() && new URL(String(url), window.location.href).pathname !== page) {
+        if (active && url != null && asks() && new URL(String(url), window.location.href).pathname !== page) {
           setPending({ leave: () => original.call(history, data, unused, url) });
           return;
         }
@@ -87,11 +106,27 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
     history.pushState = push;
     history.replaceState = replace;
 
-    // Back and Forward have already moved the address when popstate fires, but
-    // the page has not unmounted yet: the router re-reads the address when it
-    // renders, after this handler. Putting this page's address back here keeps
-    // the page, its drafts and its scroll position; leaving then goes to where
-    // Back or Forward was taking the person.
+    // Back and Forward. Where the browser has the Navigation API, its navigate
+    // event comes before the address moves and a same-document traversal can be
+    // cancelled there, so nothing on the page changes. That matters: once the
+    // address has moved, the browser blurs the focused field before popstate,
+    // and any render that blur causes unmounts this page (measured in Chromium).
+    const navigation = (window as unknown as { navigation?: NavigationLike }).navigation;
+    const onNavigate = (e: NavigateEventLike) => {
+      if (e.navigationType !== "traverse" || !e.cancelable || !asks()) return;
+      if (new URL(e.destination.url).pathname === page) return;
+      e.preventDefault();
+      const key = e.destination.key;
+      setPending({ leave: () => { void navigation?.traverseTo(key); } });
+    };
+    navigation?.addEventListener("navigate", onNavigate);
+
+    // Without it, the fallback: popstate comes after the address has moved.
+    // This listener runs in the capture phase, before the router's (React
+    // renders the router's update in the microtask after the router's listener
+    // returns, which would unmount this page and remove this listener first).
+    // Putting this page's address back keeps the page and its drafts; leaving
+    // then goes to where Back or Forward was taking the person.
     let here = window.location.href;
     const track = () => { if (window.location.pathname === page) here = window.location.href; };
     const onPopState = () => {
@@ -103,7 +138,7 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
     };
     const tracked = ["pushState", "replaceState", "hashchange"] as const;
     for (const e of tracked) window.addEventListener(e, track);
-    window.addEventListener("popstate", onPopState);
+    window.addEventListener("popstate", onPopState, true);
 
     // Reload, close, or an address typed into the browser: only the browser's
     // own question is possible (and on iPhone Safari, none: Q9).
@@ -115,10 +150,12 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
     window.addEventListener("beforeunload", onBeforeUnload);
 
     return () => {
+      active = false;
       if (history.pushState === push) history.pushState = originals.pushState;
       if (history.replaceState === replace) history.replaceState = originals.replaceState;
       for (const e of tracked) window.removeEventListener(e, track);
-      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("popstate", onPopState, true);
+      navigation?.removeEventListener("navigate", onNavigate);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
   }, []);

@@ -102,7 +102,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
             </p>
           </div>
           {c.isYou && (
-            <Link href="/profile" className="text-sm underline text-muted-foreground" data-testid="creator-edit">Edit your handle</Link>
+            <Link href="/profile#you" className="text-sm underline text-muted-foreground" data-testid="creator-edit">Edit your handle</Link>
           )}
         </header>
 

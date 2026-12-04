@@ -549,7 +549,7 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
       // 17, 18 and 20, which tested the retired Legendary photo avatar).
       await withStoredPhoto(page);
       await page.goto("/profile", { waitUntil: "domcontentloaded" });
-      await expect(page.getByRole("button", { name: "Edit Profile" }).filter({ visible: true })).toBeVisible();
+      await expect(page.getByLabel("Display name")).toBeVisible();
       await expect(profileAvatar(page), "a free member's Profile shows their photo").toHaveAttribute("src", STUB_PHOTO_URL);
       await expect(headerAvatar(page), "...and so does the header").toHaveAttribute("src", STUB_PHOTO_URL);
       // PR425 step 6's comparison: a registered member's Profile has no Admin Panel.
