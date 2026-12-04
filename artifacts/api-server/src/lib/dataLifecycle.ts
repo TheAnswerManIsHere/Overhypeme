@@ -28,9 +28,9 @@ export interface RetentionWindowResult {
   oldAttemptConsentsCleared: number;
   /** handle_history rows past their hold, except admin reassignments (0203). */
   releasedHandlesDeleted: number;
-  /** Seed invites past their time, marked expired (0207). */
+  /** Seed invites past their time, marked expired (0209). */
   invitesExpired: number;
-  /** Seed invite addresses cleared: 30 days after expiry or revocation, or once the joined account is gone (0207). */
+  /** Seed invite addresses cleared: 30 days after expiry or revocation, or once the joined account is gone (0209). */
   inviteAddressesCleared: number;
 }
 

@@ -143,6 +143,11 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   content_restrictions: { class: "excluded", excluded: "childSafety" },
   preservation_claims: { class: "excluded", excluded: "childSafety" },
   handling_copies: { class: "excluded", excluded: "childSafety" },
+  // Launch Phase 9, increment 3: copyright notices, counter-notices and
+  // strikes hang off a report, which is never copied, and name real people.
+  copyright_notices: { class: "excluded", excluded: "childSafety" },
+  copyright_counter_notices: { class: "excluded", excluded: "childSafety" },
+  copyright_strikes: { class: "excluded", excluded: "childSafety" },
   entitlement_source_disputes: { class: "excluded", excluded: "payments" },
   membership_entitlements: { class: "excluded", excluded: "payments" },
   credit_ledger: { class: "excluded", excluded: "payments" },
@@ -216,7 +221,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   email_list_choice_history: { class: "product" },
   email_address_tokens: { class: "product" },
   email_suppressions: { class: "product" },
-  // Seed invites an admin sent (0207, launch Phase 13, increment 4).
+  // Seed invites an admin sent (0209, launch Phase 13, increment 4).
   seed_invites: { class: "product" },
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },

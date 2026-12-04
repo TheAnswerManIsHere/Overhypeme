@@ -34,12 +34,10 @@ import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
+import { ReportActionError, auditFactId, record, type Tx } from "./common";
+import { acceptNoticeIn } from "./copyright";
 
-export class ReportActionError extends Error {
-  constructor(public status: number, message: string) { super(message); }
-}
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export { ReportActionError };
 
 /**
  * Run one decision on one report: under the report row's lock, open, with its
@@ -56,27 +54,6 @@ async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) =
   });
 }
 
-/**
- * The audit entry's fact: the target's id only when it names a fact that
- * still exists. A report's key is history, not a live foreign key (Codex,
- * PR #1517 round 2): a deleted fact, or a key that was never a fact id, must
- * not roll the decision back.
- */
-async function auditFactId(tx: Tx, kind: ContentReport["targetKind"], key: string): Promise<number | null> {
-  const id = kind === "fact" ? positiveInt(key) : null;
-  if (id === null) return null;
-  const [f] = await tx.select({ id: factsTable.id }).from(factsTable).where(eq(factsTable.id, id)).limit(1);
-  return f?.id ?? null;
-}
-
-async function record(tx: Tx, adminId: string, action: AdminAction, report: ContentReport, detail: Record<string, unknown> = {}): Promise<void> {
-  await tx.insert(adminActionsTable).values({
-    factId: await auditFactId(tx, report.targetKind, report.targetKey),
-    actorId: adminId,
-    action,
-    detail: { reportId: report.id, kind: report.targetKind, key: report.targetKey, category: report.category, ...detail },
-  });
-}
 
 /** Place a restriction in `tx`; a comment's through its lifecycle, which moves the fact's count. */
 async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
@@ -161,18 +138,25 @@ function notMinor(report: ContentReport): void {
  * known copies are hidden with it. Not for an involves-a-minor report.
  */
 export async function upholdReport(reportId: number, adminId: string, note: string | null): Promise<void> {
-  const { report } = await decide(reportId, async (tx, report) => {
+  const { report, out: copyright } = await decide(reportId, async (tx, report) => {
     notMinor(report);
-    if (report.targetSnapshot.existed !== false) {
+    const existed = report.targetSnapshot.existed !== false;
+    if (existed) {
       await restrictIn(tx, { kind: report.targetKind, key: report.targetKey, cause: "report", reportId, placedBy: adminId });
     }
     if (report.category === "about_me" && report.intimate) {
       for (const c of report.knownCopies) await restrictIn(tx, { kind: c.kind, key: c.key, cause: "known_copy", reportId, placedBy: adminId });
     }
+    // A copyright notice accepted: the removal above, a strike against the
+    // poster and the counter-notice link (launch Phase 9, increment 3). A
+    // notice about nothing that existed removes nothing and strikes no one.
+    const accepted = report.category === "copyright" && existed ? await acceptNoticeIn(tx, report) : null;
     await close(tx, report, adminId, "upheld", note);
-    await record(tx, adminId, "report_upheld", report, { note, copies: report.knownCopies.length });
+    await record(tx, adminId, "report_upheld", report, { note, copies: report.knownCopies.length, ...(accepted ? { strike: accepted.struck } : {}) });
+    return accepted;
   });
-  if (report.targetSnapshot.existed !== false) await notifyOwner(report, "removed");
+  // A copyright acceptance queued the poster's mail inside the decision.
+  if (!copyright && report.targetSnapshot.existed !== false) await notifyOwner(report, "removed");
   await notifyReporter(report, true);
 }
 

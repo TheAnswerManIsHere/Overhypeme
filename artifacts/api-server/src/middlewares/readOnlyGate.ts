@@ -52,6 +52,10 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   // taken whatever the site's state; an ordinary report waits.
   "POST /reports/legal": { allowed: true, why: "a legal report (intimate image, a minor, copyright)" },
   "POST /reports": { allowed: false, why: "an ordinary report: a member action" },
+  // Launch Phase 9, increment 3: a copyright counter-notice is a legal notice,
+  // taken whatever the site's state, like the report intake.
+  "POST /copyright/counter-notice/lookup": { allowed: true, why: "reads which notice a counter-notice link names" },
+  "POST /copyright/counter-notice": { allowed: true, why: "a copyright counter-notice (a legal notice)" },
   "PUT /users/me/handle": { allowed: false, why: "changes a member's public handle and the address of their page" },
   // Q11: 1 — a member may save a name and pronouns, and nothing else (checked on the body below).
   "PATCH /users/me": { allowed: true, why: "a name and pronouns only (Q11); any other field is refused" },

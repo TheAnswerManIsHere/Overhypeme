@@ -53,6 +53,16 @@ export const ADMIN_ACTION_VALUES = [
   "report_child_safety",
   "report_not_child_safety",
   "restriction_lifted",
+  // Launch Phase 9, increment 3: a copyright notice entered by hand, a
+  // counter-notice entered, accepted or rejected, sent by post, a court action
+  // reported, and the restoration that voids the strike.
+  "copyright_notice_entered",
+  "copyright_counter_entered",
+  "copyright_counter_accepted",
+  "copyright_counter_rejected",
+  "copyright_counter_posted",
+  "copyright_court_action",
+  "copyright_restored",
   // A missed Stripe event replayed from the admin Billing page (Issue #1244)
   "stripe_event_replayed",
   // A run of the automatic check against Stripe, scheduled or started by an admin (launch Phase 10, increment 4)

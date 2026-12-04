@@ -4,7 +4,7 @@
 // resume, and the tripwire's level.
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
-import { AiPausePanel, PAUSE_POLL_MS, type PauseStatus } from "./costsPause";
+import { AiPausePanel, PAUSE_POLL_MS, pauseSentence, type PauseStatus } from "./costsPause";
 
 const RUNNING: PauseStatus = {
   state: { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null },
@@ -60,6 +60,23 @@ describe("the AI pause panel", () => {
     await screen.findByTestId("costs-pause-running");
     expect(calls.find((c) => c.method === "POST")?.url).toBe("/api/admin/costs/pause/resume");
     expect(screen.getByTestId("costs-pause-running").textContent).toContain("higher than the level because AI was resumed today");
+  });
+
+  it("a tripwire pause names the figures it tripped on, not today's, after midnight UTC (#1567)", async () => {
+    const crossed: PauseStatus = {
+      ...TRIPPED,
+      day: "2026-12-04",
+      unpaidTodayUsd: 0,
+      thresholdTodayUsd: 25,
+      state: { ...TRIPPED.state, since: "2026-12-03T23:52:43Z", trip: { day: "2026-12-03", unpaidUsd: 0.56, thresholdUsd: 0.12 } },
+    };
+    expect(pauseSentence(crossed)).toContain("2026-12-03's (UTC) unpaid AI spending reached $0.56, past $0.12.");
+    expect(pauseSentence(crossed)).not.toContain("$0.00");
+    const sameDay: PauseStatus = { ...crossed, day: "2026-12-03" };
+    expect(pauseSentence(sameDay)).toContain("today's unpaid AI spending reached $0.56, past $0.12.");
+    const legacy: PauseStatus = { ...crossed, state: { ...crossed.state, trip: undefined } };
+    expect(pauseSentence(legacy)).toContain("that day's unpaid AI spending passed its figure.");
+    expect(pauseSentence(legacy)).not.toContain("$0.00");
   });
 
   it("the level: refuses an amount out of range, saves a valid one", async () => {

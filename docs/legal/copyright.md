@@ -1,6 +1,7 @@
 ---
 title: Copyright Policy
-version: 2026-11-18
+version: 2026-12-03
+editorial: true
 summary: How to report copyright infringement on Overhype.me, how to respond to a report, and our repeat-infringer policy.
 ---
 
@@ -18,7 +19,7 @@ Our agent's designation with the U.S. Copyright Office's DMCA Designated Agent D
 
 ## Reporting infringement
 
-If you believe material on Overhype.me infringes a copyright you own or are authorised to enforce, send our agent a written notice that includes:
+If you believe material on Overhype.me infringes a copyright you own or are authorised to enforce, send a written notice through our [Report page](/report) (choose "Copyright"), or to our agent at the address above. Either way, it must include:
 
 1. your physical or electronic signature;
 2. identification of the copyrighted work you say is infringed;
@@ -31,14 +32,14 @@ We remove or disable access to the material when we receive a notice that meets 
 
 ## Responding to a report (counter-notice)
 
-If your material was removed and you believe that was a mistake or a misidentification, you can send our agent a counter-notice that includes:
+If your material was removed and you believe that was a mistake or a misidentification, you can send a counter-notice. The email telling you of the removal has a link to a counter-notice form, which works whether or not you are signed in; or you can send one to our agent at the address above. It must include:
 
 1. your physical or electronic signature;
 2. identification of the material that was removed and where it appeared before removal;
 3. a statement, under penalty of perjury, that you have a good-faith belief that the material was removed as a result of mistake or misidentification;
 4. your name, address and telephone number, and a statement that you consent to the jurisdiction of the federal district court for your address (or, if you are outside the United States, any district in which we may be found), and that you will accept service of process from the person who sent the original notice or that person's agent.
 
-We send the counter-notice to the person who sent the original notice. Unless they tell us within 10 business days that they have filed a court action to stop the infringement, we restore the material between 10 and 14 business days after we received the counter-notice.
+We send the counter-notice to the person who sent the original notice. Unless they tell us within 10 business days that they have filed a court action to stop the infringement, we restore the material between 10 and 14 business days after we received the counter-notice. Business days are weekdays other than US federal holidays, counted in New York. If you deleted the material in the meantime, there is nothing left to restore.
 
 ## Repeat infringers
 

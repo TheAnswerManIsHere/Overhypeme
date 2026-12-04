@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, varchar, boolean, timestamp, index, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, varchar, timestamp, index, jsonb } from "drizzle-orm/pg-core";
 import type { ReactionCounts } from "./reactions";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -12,7 +12,7 @@ export const commentsTable = pgTable("comments", {
   authorId: varchar("author_id").references(() => usersTable.id),
   text: text("text").notNull(),
   status: varchar("status", { length: 20 }).notNull().default("pending"),
-  flagged: boolean("flagged").notNull().default(false),
+  /** A comment an admin removed (`status = 'rejected'`): the note its author is shown. */
   flagReason: text("flag_reason"),
   /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0199). */
   reactionTotal: integer("reaction_total").notNull().default(0),
@@ -43,6 +43,6 @@ export const commentsTable = pgTable("comments", {
   index("idx_comments_author_pending").on(t.authorId, t.factId).where(sql`status = 'pending'`),
 ]);
 
-export const insertCommentSchema = createInsertSchema(commentsTable).omit({ id: true, status: true, flagged: true, flagReason: true, reactionTotal: true, reactionCounts: true, authorDeletedAt: true, approval: true, approvedBy: true, approvedAt: true, holdReason: true, aiSuggestion: true, aiReason: true, aiAssessedAt: true, createdAt: true });
+export const insertCommentSchema = createInsertSchema(commentsTable).omit({ id: true, status: true, flagReason: true, reactionTotal: true, reactionCounts: true, authorDeletedAt: true, approval: true, approvedBy: true, approvedAt: true, holdReason: true, aiSuggestion: true, aiReason: true, aiAssessedAt: true, createdAt: true });
 export type InsertComment = z.infer<typeof insertCommentSchema>;
 export type Comment = typeof commentsTable.$inferSelect;

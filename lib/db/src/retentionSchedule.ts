@@ -414,6 +414,16 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   },
   content_restrictions: { personal: "the admin who placed or lifted a restriction", rules: [{ kind: "kept", reason: "the record of what a report kept hidden, and why it came back" }] },
   preservation_claims: { personal: "the owner's account id, and a fact's or comment's text, held while a report needs it", rules: [{ kind: "kept", reason: "a claim is the record that reported material was preserved, and released" }] },
+  // ── Copyright (launch Phase 9, increment 3; Q13: 1) ────────────────────────
+  copyright_notices: { personal: "the admin who entered a notice that came by email or post", rules: [{ kind: "kept", reason: "the record of when a copyright notice reached us; the complainant's details live on its report and are cleared with it" }] },
+  copyright_counter_notices: {
+    personal: "the sender's name, email, postal address, telephone and signature, and the admins who decided it",
+    rules: [
+      { kind: "job", job: "reports-upkeep", window: "the sender's name, email, address, telephone and signature, 3 years after the material is restored, a court action is reported, or the counter-notice is refused" },
+      { kind: "kept", reason: "the record of a counter-notice and the restoration it scheduled" },
+    ],
+  },
+  copyright_strikes: { personal: "the account a strike is against", rules: [{ kind: "kept", reason: "the repeat-infringer record the published policy promises; the account is cleared from it by its foreign key when deleted" }] },
   handling_copies: {
     personal: "a copy of reported material and who owned it",
     rules: [

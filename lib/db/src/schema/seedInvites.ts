@@ -1,5 +1,5 @@
 /**
- * @purpose The Seed invites an admin sends (launch Phase 13, increment 4; plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, migration 0207): one row per invite, holding only the hash of its link's token, its state and dates, and the invited address until the retention-windows job clears it.
+ * @purpose The Seed invites an admin sends (launch Phase 13, increment 4; plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, migration 0209): one row per invite, holding only the hash of its link's token, its state and dates, and the invited address until the retention-windows job clears it.
  * @subsystem accounts-auth
  */
 import { sql } from "drizzle-orm";

@@ -230,6 +230,26 @@ function listFrom<T extends { id: string }>(read: (a: FakeStripeAccount, p: Reco
     list(account_ ? read(account_, asParams(params)).map(clone) : [], params);
 }
 
+/**
+ * A list filtered by a parent object answers Stripe's 404 when the installed
+ * account has no such parent — measured on a Stripe test account 2026-12-04:
+ * invoices by `subscription`, refunds and disputes by `payment_intent` each
+ * answer "No such …", while charges by `payment_intent` answer an empty list.
+ */
+function listUnderParent<T extends { id: string }>(
+  param: string, kind: string, parents: (a: FakeStripeAccount) => Map<string, unknown>,
+  read: (a: FakeStripeAccount, p: Record<string, unknown>) => T[],
+) {
+  const answer = listFrom(read);
+  return (params?: unknown): Stripe.ApiListPromise<T> => {
+    const parent = asParams(params)[param];
+    if (account_ && typeof parent === "string" && !parents(account_).has(parent)) {
+      return Promise.reject(resourceMissing(kind, parent)) as Stripe.ApiListPromise<T>;
+    }
+    return answer(params);
+  };
+}
+
 // Stripe's default omits cancelled subscriptions; `status: "all"` includes them.
 const listSubscriptions = listFrom((a, p) => a.listSubscriptions(p as { customer?: string; status?: string }));
 
@@ -304,7 +324,7 @@ const appSurface: StripeApi = {
     list: (params?: unknown): Stripe.ApiListPromise<Stripe.Dispute> => {
       const failed = fault("dispute_list", String(asParams(params).payment_intent ?? ""));
       if (failed) return Promise.reject(failed) as Stripe.ApiListPromise<Stripe.Dispute>;
-      return listFrom((a, p) => a.listDisputes(p as { payment_intent?: string; charge?: string }))(params);
+      return listUnderParent("payment_intent", "paymentintent", (a) => a.paymentIntents, (a, p) => a.listDisputes(p as { payment_intent?: string; charge?: string }))(params);
     },
     retrieve: fromAccount("dispute", (a) => a.disputes),
   },
@@ -319,7 +339,7 @@ const appSurface: StripeApi = {
   },
   invoices: {
     createPreview: () => refuse("invoices.createPreview"),
-    list: listFrom((a, p) => a.listInvoices(p as Parameters<FakeStripeAccount["listInvoices"]>[0])),
+    list: listUnderParent("subscription", "subscription", (a) => a.subscriptions, (a, p) => a.listInvoices(p as Parameters<FakeStripeAccount["listInvoices"]>[0])),
     listLineItems: (id: string, params?: unknown) =>
       listFrom((a) => (a.invoices.get(id)?.lines.data ?? []) as Stripe.InvoiceLineItem[])(params),
     retrieve: fromAccount("invoice", (a) => a.invoices),
@@ -327,7 +347,7 @@ const appSurface: StripeApi = {
   paymentIntents: { retrieve: fromAccount("payment_intent", (a) => a.paymentIntents) },
   prices: { retrieve: retrievePrice },
   products: { retrieve: retrieveProduct },
-  refunds: { list: listFrom((a, p) => a.listRefunds(p as { payment_intent?: string; charge?: string })) },
+  refunds: { list: listUnderParent("payment_intent", "payment_intent", (a) => a.paymentIntents, (a, p) => a.listRefunds(p as { payment_intent?: string; charge?: string })) },
   subscriptionItems: {
     list: listFrom((a, p) => a.subscriptionItems(String(p.subscription))),
   },

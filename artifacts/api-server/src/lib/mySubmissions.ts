@@ -5,6 +5,7 @@
 import { db } from "@workspace/db";
 import { commentsTable, factsTable, pendingReviewsTable } from "@workspace/db/schema";
 import { commentVisible } from "./comments/visibility";
+import { rowRestricted } from "./reports/restrictions";
 import type { Page } from "./myContent";
 import { likeContains } from "./sqlLike";
 import { and, asc, desc, eq, sql, type AnyColumn, type SQL } from "drizzle-orm";
@@ -50,14 +51,14 @@ const FACT_STATUS = {
   gone: sql`NOT ${f.isActive}`,
 } as const;
 
-/** Visible on the site, wherever its fact stands: approved and not flagged. */
+/** Visible on the site, wherever its fact stands: approved and not restricted. */
 const commentApprovedVisible = commentVisible();
 const commentDeclined = sql`${c.status} = 'rejected'`;
 
 /**
  * A comment's status. Under Review is written as "everything else", so the
  * four are total and disjoint by construction: an unrecognised status, or an
- * approved comment flagged for another look, can never read as live.
+ * approved comment a report keeps hidden, can never read as live.
  */
 const COMMENT_STATUS: Record<SubmissionStatus, SQL> = {
   declined: commentDeclined,
@@ -283,7 +284,7 @@ export async function listMySubmissions(userId: string, opts: ListOptions): Prom
   const w = window(key, c.id);
   const rows = await db.select({
     key: sql<string>`(${key})::text`,
-    id: c.id, text: c.text, createdAt: c.createdAt, status: c.status, flagged: c.flagged,
+    id: c.id, text: c.text, createdAt: c.createdAt, status: c.status, restricted: rowRestricted("comment"),
     flagReason: c.flagReason, factId: c.factId, factText: f.text, factLive: f.isActive,
   })
     .from(c)
@@ -299,7 +300,7 @@ export async function listMySubmissions(userId: string, opts: ListOptions): Prom
     factId: row.factId,
     factText: row.factText,
     factLive: row.factLive,
-    hidden: row.status === "approved" && row.flagged,
+    hidden: row.status === "approved" && row.restricted,
     // On a declined comment this is the moderator's note to the author; on
     // any other it can be an automated flag's explanation, not theirs.
     teamNote: row.status === "rejected" ? (row.flagReason ?? null) : null,

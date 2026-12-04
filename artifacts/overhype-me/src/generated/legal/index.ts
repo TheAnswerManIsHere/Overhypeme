@@ -10,7 +10,7 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
   {
     "slug": "terms",
     "title": "Terms of Service",
-    "version": "2026-12-03.2",
+    "version": "2026-12-03.3",
     "summary": "The agreement between you and the company that runs Overhype.me."
   },
   {
@@ -22,21 +22,21 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
   {
     "slug": "copyright",
     "title": "Copyright Policy",
-    "version": "2026-11-18",
+    "version": "2026-12-03",
     "summary": "How to report copyright infringement on Overhype.me, how to respond to a report, and our repeat-infringer policy."
   },
   {
     "slug": "guidelines",
     "title": "Community Guidelines",
-    "version": "2026-12-03",
+    "version": "2026-12-03.2",
     "summary": "What belongs on Overhype.me, what does not, and how to report a problem."
   }
 ];
 
 /** The current version of each document, which an acceptance record stores. */
 export const LEGAL_VERSIONS: Record<string, string> = {
-  "terms": "2026-12-03.2",
+  "terms": "2026-12-03.3",
   "privacy": "2026-12-04",
-  "copyright": "2026-11-18",
-  "guidelines": "2026-12-03"
+  "copyright": "2026-12-03",
+  "guidelines": "2026-12-03.2"
 };

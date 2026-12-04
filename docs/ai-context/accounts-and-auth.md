@@ -227,7 +227,7 @@ the server enforces it:
 ### Seed invites consumed at account creation
 
 Launch Phase 13, increment 4 (plan `PLAN_PHASE13_ADMIN_CONSOLE.md`; table
-`seed_invites`, migration 0207; code `artifacts/api-server/src/lib/seedInvites.ts`).
+`seed_invites`, migration 0209; code `artifacts/api-server/src/lib/seedInvites.ts`).
 An admin's invite email links to `/invite#t=<token>`; the token rides in the
 fragment, so it is never in a request line, a Referer or analytics. The page
 posts it to `POST /invite/open`, which records the first open since the
