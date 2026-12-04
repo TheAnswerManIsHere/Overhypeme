@@ -6,13 +6,16 @@
 > `membershipLease.ts` (concurrency), `webhookHandlers.ts` (event entry),
 > `membershipGraceSweep.ts` + `membershipSchedules.ts` (the background sweep),
 > `stripeAccountGuard.ts` + `stripeInit.ts` + `stripeVerificationErrors.ts`
-> (the account guard, PR #577).
+> (the account guard, PR #577), `stripeCheck/` (the daily check against
+> Stripe and its repair, launch Phase 10).
 > Schema: `lib/db/src/schema/membershipEntitlements.ts`. Shipped in PR #287
 > (34 commits, 11 code-review rounds, 101 findings), replacing code that had
 > never had an independent review since its original build.
 >
 > **Human-facing narrative:** [`docs/manual/10-payments-and-membership.md`](../manual/10-payments-and-membership.md).
-> **Decision history:** [`decisions.md`](./decisions.md#2026-07-30--reconciliation-is-deferred-out-of-the-entitlement-model-pr-the-gap-is-accepted).
+> **Decision history:** [`decisions.md`](./decisions.md#2026-07-30--reconciliation-is-deferred-out-of-the-entitlement-model-pr-the-gap-is-accepted),
+> overridden by its 2026-12-03 entry (*Launch Phase 10: the check against
+> Stripe is automatic*).
 > **Superseded:** [`stripe-payments-audit-findings.md`](./stripe-payments-audit-findings.md)
 > is the audit that commissioned this rewrite — read it for history, not for
 > current architecture.
@@ -355,8 +358,12 @@ subscription live from Stripe, and refuses when it no longer qualifies.
 
 - It is written by Stripe webhooks, by a manual or full admin sync, and by
   the full backfill (`syncBackfill({ object: "all" })`) that runs once after
-  each verified boot (`stripeInit.ts`). There is no periodic reconciliation,
-  so a dropped webhook leaves a mirror row stale until an admin sync or a
+  each verified boot (`stripeInit.ts`), and by a missed event's replay,
+  which runs the library's mirror as a delivery would (*A missed event is
+  replayed, never marked*; the daily check replays what it safely can, below).
+  The daily check against Stripe corrects the **app's** records, not the
+  mirror: a dropped webhook whose event is not replayed (held, or older than
+  the seven-day lookback) leaves a mirror row stale until an admin sync or a
   later restart's backfill succeeds — and that backfill can fail silently
   (logged, not retried), so on a long-lived process the row can stay stale
   indefinitely. On the #600
@@ -376,8 +383,9 @@ can be the stale one: a monthly → annual switch whose entitlement refresh did
 not complete leaves the row on `monthly`, with the old renewal date, while
 the mirror already says annual. The card then shows the old plan. Both
 directions depend on reaching Stripe, so one Stripe outage can cause both.
-The remedy is the deferred Stripe↔local reconciliation (*Known, accepted
-gaps*, item 1).
+The daily check against Stripe now bounds it: a stored plan or renewal date
+that differs from Stripe's is a `record_differs` finding, repaired by the
+next run (*The daily check against Stripe*, below).
 
 ## Concurrency — leases, fencing, and the prepare/apply split
 
@@ -710,32 +718,89 @@ committed-version comparison it used, not a sequence watermark (see the
 known-failure-patterns entry on why the watermark version was wrong) — is
 still exported.
 
+## The daily check against Stripe
+
+**Why it exists.** Every event this system receives is authoritative, fenced
+and idempotent, but an event Stripe never delivers across its whole retry
+window used to be found by nobody, and in the direction that costs money
+(access kept after a cancel, refund or lost dispute) nothing on the admin
+surface could correct it. David made the remedy automatic, with no person in
+the loop (`decisions.md`, 2026-12-03, overriding the 2026-07-30 deferral).
+
+**What a run does** (`lib/stripeCheck/run.ts`), as a leased job on the job
+lanes, started daily by the `stripe_check` recurring task or by **Check now**:
+
+1. **Check, writing nothing** (`compare.ts`). Both directions, in the active
+   mode. *Ours → Stripe*: every Stripe-backed source and credit purchase is
+   re-read through the webhook's own preparers and compared with what a
+   repair would write. *Stripe → ours*: every subscription of ours, each of
+   its paid invoices' credit grants, each dispute on a membership payment,
+   and every completed checkout of ours since the discovery mark must have
+   its local record. Enumerating from Stripe is what finds a payer with no
+   local row, the case that made the 2026-07-30 design hard.
+2. **Repair** each repairable finding from Stripe's current answer
+   (`repair.ts`): the same preparers and appliers the webhook runs, under the
+   same leases and fencing, in one transaction per repair, so a finding and
+   its repair cannot disagree. The standard is the effect the missed events
+   would have had, taken together, as Stripe stands now, including the
+   notices they would send. One failure does not stop the others.
+3. **Replay** each missed event that is now safe to replay, through the admin
+   replay path, except one about an object whose repair was held, failed or
+   refused.
+4. **Record and escalate** what remains on the worklist
+   (`stripe_check_items`, migration 0205).
+
+**The rules a run keeps:**
+
+- **Only a complete read changes anything.** A truncated list, an object that
+  could not be read or Stripe being unavailable repairs nothing, resolves
+  nothing and leaves the coverage mark (`stripe_check_coverage`) where it
+  was; such a run is retried within the hour. So an interruption of any
+  length is covered by the next complete run, never lost behind a fixed
+  lookback.
+- **A change still being delivered is not a finding.** An object with a
+  Stripe event in the last 15 minutes is left out of that run.
+- **The brake on removals** (Q5: 1). Restorations and grants apply without
+  limit. A repair that ends access or takes credits back applies only while
+  the members such repairs reach in one run stay at or under the Settings row
+  `stripe_check_removal_brake` (5; migration 0210); above it none applies,
+  each is listed as held, and the run alerts. Whether a repair removes is
+  measured in a rolled-back pass, not predicted from the finding.
+- **Stripe's "no such object"** for something our records name is an
+  `unverifiable` item for a person, and the run still completes (PR #1568).
+- **An item stays open until a complete run reads its object and finds
+  nothing wrong.** One push per newly found item, none for re-observing.
+- **It answers to the health check.** While any item is open, or the check
+  stops completing, the payments part of the combined health check is
+  unhealthy and pages; it pages again on recovery.
+
+**Where an admin sees it.** Admin → Billing, *Check against Stripe — test mode* (or *live mode*):
+the last run, what it repaired, each remaining item in words with what to do,
+**Check now**, and **Repair from Stripe** per item (admin-only, 20 a minute per
+admin). The admin dashboard's "Needs you" list carries the open items and the
+week's automatic repairs. Every repair and finished run is in `admin_actions`,
+under the automatic actor or the admin.
+
+**Known gap.** A run stopped mid-repair can still finish its one in-flight
+repair after the stop, and that repair is missing from the run's summary
+(Issue #1590; it is still in `admin_actions`).
+
 ## Known, accepted gaps
 
 Two are stated here rather than only in review threads, so a fresh reader finds
 them without archaeology:
 
-1. **No repair for an event Stripe never successfully delivers — and not
-   every delivered event type is modeled.** Every event type this system
-   handles is authoritative, fenced and idempotent. But `prepareDomainEvent`'s
-   `default: break` silently no-ops any event type it doesn't recognize,
-   while the event is still claimed as processed — and this is reachable
-   today, not merely theoretical: the webhook endpoint is required to subscribe
-   to every event type the sync library supports, which includes types with no
-   `prepareDomainEvent` case (e.g. `customer.updated`, `product.updated`), so
-   Stripe delivers and this path silently no-ops them in production now.
-   Card-only checkout narrows only one specific corner of this — the
-   delayed/async-payment scenario can't occur, so that particular case stays
-   theoretical until a delayed-payment method is enabled — it doesn't mean
-   unmodeled events in general go undelivered. And
-   if Stripe's whole retry window for a *modeled* event fails, nothing sweeps
-   up afterward and finds the discrepancy — and in the direction that costs
-   money, nothing on the admin surface can either (grant/revoke only touch
-   admin grants). See "Stripe↔local membership reconciliation" in
-   [`deferred-work.md`](../engineering/deferred-work.md#code-level-tech-debt)
-   for the design constraint that makes the delivery-failure half harder than
-   "write the job": it can't enumerate from local rows, because a first
-   purchase whose checkout webhook never landed leaves no row to scan.
+1. ~~**No repair for an event Stripe never successfully delivers — and not
+   every delivered event type is modeled.**~~ Closed by launch Phase 10
+   (Issue #1494). An event type `prepareDomainEvent` does not handle is
+   recorded as **ignored**, never as processed (increment 3). A modeled event
+   that never lands is found and repaired by the daily check against Stripe
+   (*The daily check against Stripe*, above; increments 4a and 4b), which
+   enumerates from Stripe, so a first purchase that left no local row is
+   found too. What remains is narrower: a removal over the brake, an object
+   with no establishable owner, and a record naming an object the Stripe
+   account does not have wait for an admin, and are on the Billing panel and
+   the health check until one acts.
 2. ~~**Entitlement sources don't record which Stripe mode created them.**~~
    Closed 2026-11-23 (#454): each provider-backed source stores the
    `livemode` of the Stripe object it was verified from, and

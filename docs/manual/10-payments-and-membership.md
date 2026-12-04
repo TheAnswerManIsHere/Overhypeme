@@ -5,7 +5,8 @@
 >
 > Deep spec: [`membership-entitlements.md`](../ai-context/membership-entitlements.md).
 > Rationale history:
-> [`decisions.md`](../ai-context/decisions.md#2026-07-30--reconciliation-is-deferred-out-of-the-entitlement-model-pr-the-gap-is-accepted).
+> [`decisions.md`](../ai-context/decisions.md#2026-07-30--reconciliation-is-deferred-out-of-the-entitlement-model-pr-the-gap-is-accepted),
+> and its 2026-12-03 override, which made the check against Stripe automatic.
 > The audit that started this work:
 > [`stripe-payments-audit-findings.md`](../ai-context/stripe-payments-audit-findings.md).
 
@@ -47,6 +48,10 @@ as Legendary. From there:
   prorated charge shown before confirming — reliably so for the common case
   of a subscription with a single item. See *Boundaries & known limitations*
   below for the multi-item edge case.
+- A member whose subscription can still bill who starts another membership
+  checkout is stopped with "You already have a membership." and sent to
+  **Manage billing**, so nobody pays for two by accident. Stripe is asked at
+  that moment, not our records, so a purchase made minutes ago counts.
 - If a payment fails, the subscription enters a **bounded grace window**
   before access is actually lost — one missed card doesn't cut anyone off
   immediately, but it isn't meant to be indefinite either. (In the rare case
@@ -118,12 +123,35 @@ by hand. There is deliberately **no tier dropdown** — an admin cannot type
 **Admin → Billing** shows whether the server has confirmed which Stripe
 account it is talking to, separately for test and live mode. Switching between
 test and live is refused, with the reason, unless the target mode's account
-checks out first. Once an account is confirmed, the server still has to
+checks out first, and the dev app refuses live mode outright. After a switch,
+memberships and credits bought in the other mode stop counting, and count
+again if it is switched back; nothing is deleted, and free or admin-granted
+credits count in both. Once an account is confirmed, the server still has to
 register the webhook Stripe sends its events to (a subscription starting, a
 refund); until that finishes, the status reads **Account verified — Stripe
 setup not finished**, with the step that failed if one did, rather than an
 unqualified "verified". The status covers only the server instances it has
 sampled, so one instance looking healthy doesn't prove every instance is.
+
+**Admin → Billing → Check against Stripe** is where the daily check reports.
+Once a day, with nobody starting it, the server reads Stripe, compares it with
+our own records in both directions, and puts right what it can, exactly as
+the lost Stripe message would have: access that should have ended is ended,
+access that should exist is restored, a payment never recorded is recorded,
+and credits are granted or taken back to match what was paid or refunded.
+It also replays the lost messages it safely can. Every change is in the admin
+History. What it cannot fix waits on the panel, each item saying what is
+wrong, why it was not fixed and what to do; each also raises a phone alert
+once, and keeps the site's health check red until a later check confirms it
+is resolved. One kind waits on purpose: if a single run would end access or
+take credits from more than five members (a setting), none of those removals
+is made and the admin is asked to confirm, since that many at once is more
+likely a fault than a coincidence. **Check now** and a per-item **Repair from
+Stripe** are there for an admin who wants them, never required. Beside it, the
+**Missed Stripe events** list shows, for the mode it names, any message Stripe
+holds that never reached us, with a Replay button. The admin dashboard's
+"Needs you" list shows payment items waiting and the past week's automatic
+fixes.
 
 **Admin → Refunds & Disputes** lists refund and chargeback activity, and
 carries a small status strip for the background job (below). Admin → Users
@@ -252,29 +280,15 @@ down.
   actual membership one, so the switch can be rejected based on the add-on's
   interval, or can replace the add-on while leaving the membership item on
   its original plan.
-- **No repair for a webhook Stripe never successfully delivers, or for an
-  event type membership doesn't model.** Every event type this system
-  handles is applied correctly, including duplicates and events arriving out
-  of order. The webhook endpoint (the operator's, in Stripe) must be subscribed to every event type
-  the sync library supports, not just the ones membership models — so an
-  event type without a handler (e.g. a `customer.updated` or a
-  `product.updated`) is delivered and silently ignored today, not merely a
-  theoretical gap. Card-only checkout only rules out one specific corner of
-  this: the *delayed/async-payment* scenario (a checkout that can't resolve
-  synchronously) never occurs, so that particular path is unreachable — it
-  doesn't mean unmodeled events in general go undelivered. And if Stripe's
-  delivery
-  attempts for a *handled* event all fail — the endpoint down for its whole
-  retry window, say — nothing currently notices and fixes it afterward. In
-  the direction that would cost the business money (a cancellation or refund
-  that never arrived), grant/revoke only create and end admin grants — they
-  can't force a re-check of a Stripe source. Until launch Phase 5 there was
-  one indirect route by hand — deactivating the account and reinstating it,
-  which re-verified every Stripe-backed source — and it went with
-  deactivation (PR #837). Suspension does not stand in for it: it touches no
-  billing. So today nothing on the admin surface forces that correction.
-  This is a known, accepted gap — not an oversight — recorded in
-  [`deferred-work.md`](../engineering/deferred-work.md#code-level-tech-debt).
+- **A lost Stripe message is put right by the next daily check, not at
+  once.** If Stripe can never deliver a message (a cancellation, a refund, a
+  purchase), the member's access and credits stay as they were until the
+  daily check finds it, usually within a day; a check that cannot read all of
+  Stripe changes nothing and tries again within the hour. Three things it
+  leaves for a person: removals over the five-member brake, a payment it
+  cannot tie to any account, and a record naming something this Stripe
+  account does not have. Stripe message types we do not act on are recorded
+  as "ignored", so the log never reads as if they were handled.
 - **The stored tier column itself can lag reality between [background sweeps](../ai-context/glossary.md#entitlement-sweep)
   — a failed or delayed sweep run stretches that lag further — and it can
   surface on the admin screen, though never in a way that affects access.**
@@ -290,25 +304,14 @@ down.
   the next full refetch. The sweep's own status strip on Admin → Refunds &
   Disputes exists specifically to report the underlying internal drift, not
   this display-level side effect of it.
-- **A test-mode purchase can keep granting access after switching Stripe to
-  live mode.** Entitlement sources don't currently record which Stripe
-  account created them, so nothing notices a source belongs to the wrong one.
-  Reachable only by an operator flipping that setting with test data still
-  around — no customer path touches it. Filed as pre-launch hardening in
-  [`current-roadmap.md`](../ai-context/current-roadmap.md#pre-launch-hardening-must-do-before-go-live).
 - **Right after a plan switch, the panel can show the old plan if our own
   update didn't complete.** The panel trusts our own records over the slower
   Stripe copy, which is right in the common case. If the switch went through at
   Stripe but our record of it failed to update (Stripe briefly unreachable at
   that moment), the panel keeps showing the old plan and renewal date until
-  something refreshes it. Accepted by David (2026-09-28); the remedy is the
-  same deferred reconciliation as the webhook gap above.
-- **Nothing stops a member from buying a second subscription.** Checkout has
-  no check for an existing active subscription. If someone did this, the
-  panel and its buttons would act on only one of the two subscriptions while
-  the other kept billing. Whether that should be refused is an open product
-  question
-  ([`current-roadmap.md`](../ai-context/current-roadmap.md#open-product-questions)).
+  something refreshes it. Accepted by David (2026-09-28); the daily check now
+  bounds it, since a stored plan or renewal date that differs from Stripe's
+  is one of the things it corrects.
 - **The customer portal (managed by Stripe) still uses Stripe's default
   configuration**, not a custom-branded one. Independent of everything above;
   deliberately left for separate work.
@@ -319,7 +322,7 @@ down.
   the full model: source types, the trust boundary, concurrency, grace-episode
   math, the reader inventory.
 - [`decisions.md`](../ai-context/decisions.md) — why reconciliation was
-  deferred, why dispute alerts can duplicate rather than risk going missing,
+  first deferred and then made automatic (2026-12-03), why dispute alerts can duplicate rather than risk going missing,
   why a config write locks the whole related set.
 - [`stripe-payments-audit-findings.md`](../ai-context/stripe-payments-audit-findings.md) —
   the original audit; now history, but the record of what this model replaced.
