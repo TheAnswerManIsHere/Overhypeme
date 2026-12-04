@@ -245,7 +245,7 @@ await db.insert(t.reactionsTable).values([
   { userId, targetType: "meme", targetId: quarantined!.id, reactionType: "love" },
 ]);
 
-await db.insert(t.commentsTable).values({ factId: activeFact!.id, authorId: userId, text: S.comment, flagged: true, flagReason: S.flagReason });
+await db.insert(t.commentsTable).values({ factId: activeFact!.id, authorId: userId, text: S.comment, status: "rejected", flagReason: S.flagReason });
 await db.insert(t.externalLinksTable).values({ factId: activeFact!.id, url: S.linkUrl, title: S.linkUrl, addedById: userId });
 
 // Money: test-mode, live-mode and unsynced provider references; an admin grant (C5).

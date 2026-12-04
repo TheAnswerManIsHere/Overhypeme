@@ -160,7 +160,7 @@ export async function setCommentRestriction(
   const r = await changeComment(commentId, async (tx, cur) => {
     if ("place" in op) await placeRestriction(tx, { ...op.place, kind: "comment", key: commentId });
     else await liftRestrictions(tx, op.lift, op.by);
-    return cur.status === "approved" && !cur.flagged;
+    return cur.status === "approved";
   }, true, outer);
   return r.ok ? { ok: true } : r;
 }
@@ -169,7 +169,7 @@ export async function setCommentRestriction(
 export async function approveComment(commentId: number, adminId: string): Promise<LifecycleResult> {
   const r = await changeComment(commentId, async (tx) => {
     await tx.update(commentsTable).set({
-      status: "approved", flagged: false, flagReason: null,
+      status: "approved", flagReason: null,
       approval: "human", approvedBy: adminId, approvedAt: new Date(), holdReason: null,
     }).where(eq(commentsTable.id, commentId));
     return true;
@@ -190,7 +190,7 @@ export async function approveComment(commentId: number, adminId: string): Promis
 export async function rejectComment(commentId: number, note: string | null): Promise<LifecycleResult> {
   const r = await changeComment(commentId, async (tx) => {
     await tx.update(commentsTable).set({
-      status: "rejected", flagged: true, flagReason: note, approval: null, holdReason: null,
+      status: "rejected", flagReason: note, approval: null, holdReason: null,
     }).where(eq(commentsTable.id, commentId));
     return false;
   });

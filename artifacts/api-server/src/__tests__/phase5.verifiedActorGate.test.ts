@@ -41,7 +41,8 @@ const RECOVERY = [
   "POST /auth/dev-admin-login",
 ];
 // Launch Phase 16, increment 5 (plan design E): asking for help works from every state.
-const SUPPORT = ["POST /support/contact", "POST /reports/legal"];
+// Launch Phase 9: the legal report intake (increment 2) and the copyright counter-notice by its link (increment 3).
+const SUPPORT = ["POST /support/contact", "POST /reports/legal", "POST /copyright/counter-notice/lookup", "POST /copyright/counter-notice"];
 // Launch Phase 12, increment 1: stopping list email by an email's link works
 // from every account state (plan: a member held at a sign-in step, or
 // suspended, can still unsubscribe). These routes are mounted ahead of the
