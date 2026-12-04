@@ -235,8 +235,10 @@ same reading as the Reports menu count. The triage row says what the AI's
 suggestions on those facts say, and that David decides
 ([`moderation-workflow.md`](./moderation-workflow.md#the-ais-triage-suggestion)).
 "New members" counts people who signed themselves up
-(`users.registered_under_onboarding`), not accounts an admin added. Phase
-10's payment-problems row is absent until its source exists. The money number is revenue minus AI spend
+(`users.registered_under_onboarding`), not accounts an admin added. The
+payments row reads the daily check against Stripe (`readStripeCheckDashboard`,
+`lib/stripeCheck/panel.ts`): items waiting on David and the week's automatic
+repairs ([`membership-entitlements.md`](./membership-entitlements.md#the-daily-check-against-stripe)). The money number is revenue minus AI spend
 (`ai.topLineUsd`), never the Costs report's whole-ledger `netUsd`.
 
 **Friend-link opens** are counted per UTC day in `share_link_open_days`
