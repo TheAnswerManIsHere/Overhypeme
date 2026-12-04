@@ -79,9 +79,9 @@ was waiting on it) finishing on its own, or a fresh webhook for the same
 change arriving. The rechecks run on a finite schedule and stop once
 exhausted, so if the record catches up only after the last one, the notice
 can outlive the actual fix until a remount or another mutation runs a fresh
-round of rechecks. If the record never catches up at all, the notice can
-persist — the same
-known gap described under *Boundaries & known limitations* below.
+round of rechecks. If the record never catches up on its own, the daily
+check against Stripe corrects it, usually within a day — the plan-switch gap
+described under *Boundaries & known limitations* below.
 
 The panel's own information — whether you're on a monthly or annual plan, the
 renewal date, and the Cancel / Switch to Annual buttons — comes from our own
