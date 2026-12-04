@@ -254,6 +254,36 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     assert.deepEqual(kinds, [`credits_missing:${bought.invoice.id}`, `payment_unrecorded:${bought.subscription.id}`].sort());
   });
 
+  it("records naming objects this Stripe account does not have are findings, and the run stays complete", async () => {
+    // The dev app's first run: a subscription left from an earlier sandbox
+    // account made every run incomplete, so nothing could ever resolve.
+    useAccount();
+    const m = await member();
+    const sub = account.subscribe(m.customer, m.userId);
+    await deliver(...sub.events);
+    const life = account.buyOnce(m.customer, m.userId, "lifetime");
+    await deliver(...life.events);
+    const pack = account.buyOnce(m.customer, m.userId, "pack");
+    await deliver(...pack.events);
+    const invoicePayment = account.paymentIntentOfInvoice(sub.invoice.id);
+    useAccount(); // a new Stripe account: none of those objects is in it
+    const summary = await check();
+    assert.equal(summary.complete, true, summary.incomplete.join("; "));
+    const items = await openItems();
+    const byObject = new Map(items.map((i) => [i.objectId, i]));
+    for (const id of [sub.subscription.id, life.paymentIntent.id, pack.paymentIntent.id, invoicePayment]) {
+      assert.equal(byObject.get(id)?.kind, "unverifiable", `${id}: ${JSON.stringify(items)}`);
+      assert.match(byObject.get(id)!.sentence, /this Stripe account does not have/);
+    }
+    assert.match(byObject.get(sub.subscription.id)!.sentence, /still gives this member access/);
+    assert.equal(items.length, 4, JSON.stringify(items));
+    // Found again the next day, the same items stay open, and nothing else is reported.
+    const again = await check();
+    assert.equal(again.complete, true, again.incomplete.join("; "));
+    assert.equal(again.newItems, 0);
+    assert.equal((await openItems()).length, 4);
+  });
+
   it("a withheld pack purchase and a withheld pack refund are each found", async () => {
     useAccount();
     const m = await member();
