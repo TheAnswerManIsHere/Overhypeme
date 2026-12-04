@@ -300,6 +300,15 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     duplicateOutcome: "drop",
     matchingReviewId: "drop",
     duplicateCheckedAt: "drop",
+    // 0206: the AI's triage suggestion; the committed fixture predates it, so
+    // every loaded review reads "no suggestion".
+    aiSuggestion: "drop",
+    aiSuggestionReason: "drop",
+    aiSuggestionModel: "drop",
+    aiSuggestionStatus: "drop",
+    aiSuggestionNote: "drop",
+    aiSuggestionInput: "drop",
+    aiSuggestedAt: "drop",
     createdAt: "keep",
     reviewedAt: "keep",
   }),
