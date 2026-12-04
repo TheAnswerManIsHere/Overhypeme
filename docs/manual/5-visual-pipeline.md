@@ -45,7 +45,7 @@ the joke to another person.
 
 ### Candidate concepts, so no moderator starts from a blank page
 
-Once a fact reaches Visual Concept review, the pipeline starts drafting
+Once a fact's reading is approved, the pipeline starts drafting
 [candidate scenes](../ai-context/glossary.md#candidate-visual-concepts) in the background for a moderator to consider — full
 concepts, not just fragments, each usable regardless of which [render mode](../ai-context/glossary.md#render-mode)
 the fact ends up using. Picking one adopts it whole; nothing from a
@@ -158,7 +158,7 @@ it for a given fact.
   planner, the compiler's section-by-section assembly, the prompt budget,
   render-mode resolution, frozen-input mechanics, and the full list of
   retired mistakes this pipeline must not reintroduce.
-- Related: [`3-moderation.md`](./3-moderation.md) (the Visual Concept gate and
+- Related: [`3-moderation.md`](./3-moderation.md) (the Gags and renders step and
   the moderator's review experience), [`4-taxonomy-and-enrichment.md`](./4-taxonomy-and-enrichment.md)
   ([enrichment](../ai-context/glossary.md#enrichment) as a planner *input*, never the prompt itself),
   [`token-rendering-and-grammar.md`](../ai-context/token-rendering-and-grammar.md)

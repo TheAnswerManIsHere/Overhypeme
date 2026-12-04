@@ -14,6 +14,8 @@ import { ProviderPictureOffer } from "@/components/ProviderPictureOffer";
 import { page, trackRouteVisit, getTopRoutes, identify, resetIdentity } from "@/lib/analytics";
 import { PersonNameProvider } from "@/hooks/use-person-name";
 import { WelcomeModal } from "@/components/WelcomeModal";
+import { MemberHelpHost } from "@/components/help/MemberHelpContext";
+import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
 import { AnalyticsNotice } from "@/components/legal/AnalyticsNotice";
 import { PendingActionRunner, ShareLinkResolver } from "@/hooks/use-identity-gate";
@@ -74,6 +76,7 @@ const CounterNotice = lazy(() => import("@/pages/CounterNotice"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const Invite = lazy(() => import("@/pages/Invite"));
+const HelpPage = lazy(() => import("@/pages/HelpPage"));
 const TopFacts = lazy(() => import("@/pages/TopFacts"));
 const Library = lazy(() => import("@/pages/Library"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -345,6 +348,8 @@ function Router() {
         <Route path="/reset-password" component={ResetPassword} />
         <Route path="/verify-email" component={VerifyEmail} />
         <Route path="/invite" component={Invite} />
+        <Route path="/help/:page" component={HelpPage} />
+        <Route path="/help" component={HelpPage} />
         {LEGAL_SLUGS.map((slug) => (
           <Route key={slug} path={`/${slug}`}>{() => <LegalPage slug={slug} />}</Route>
         ))}
@@ -353,6 +358,8 @@ function Router() {
       </Suspense>
       <WelcomeModal />
       <AnalyticsNotice />
+      <MemberHelpControl />
+      <MemberHelpHost />
     </>
   );
 }

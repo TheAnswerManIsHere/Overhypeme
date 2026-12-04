@@ -299,6 +299,31 @@ action) — neither of them, and nothing
 else on the site, tracks a share all the way to "someone actually opened
 the link."
 
+## Member help (launch Phase 13, increment 5)
+
+Help written for members, from `docs/manual/help/` (one page per member
+surface; rules in `docs/manual/README.md`, *Help for members lives beside the
+chapters*), built by `generate:help`'s second output into
+`artifacts/overhype-me/src/generated/memberHelp/` and gated by the same
+`check:help-content`.
+
+- **The control:** `components/help/MemberHelpControl.tsx`, mounted once in
+  `App.tsx`, so every non-admin route has it; `memberHelpMap.ts` maps each
+  route to its page (string literals only; `memberHelpMap.test.ts` holds it to
+  the router). It opens `MemberHelpPanel.tsx`, loaded on first open.
+- **Public pages:** `/help` and `/help/<page>` (`pages/HelpPage.tsx`),
+  exempt from the set-up redirects (`artifacts/overhype-me/src/lib/setup-redirect.ts`) and the name
+  sheet (`artifacts/overhype-me/src/lib/identity.ts`), so a signed-out or suspended visitor can read
+  them and a support reply can link to one.
+- **Tips:** `<HelpTip passage="page#section">` beside a confusing control
+  shows that section's opening paragraph. Generation scans the app for tips
+  and fails on a passage that does not exist; ordinary pages import only
+  `generated/memberHelp/tipIds.ts` (no text), and a tip's words load on open.
+  The boundary is asserted in `components/admin/helpBundleBoundary.test.ts`.
+- **"Still stuck? Contact us"** ends every page, opening `/support` with the
+  page's category; `pages/Support.tsx` follows a category change while open,
+  keeping a draft. The categories live in `artifacts/overhype-me/src/lib/supportCategories.ts`.
+
 ## Files to inspect before public-site/sharing work
 
 - `artifacts/overhype-me/src/pages/Home.tsx`, `Search.tsx`,

@@ -134,6 +134,25 @@ for that pass's history. From here on, growth is incremental only.
 Chapters describe the system **as it is now**. History and chronology belong to
 `decisions.md` and git — no "changelog" sections accumulate here.
 
+## Help for members lives beside the chapters
+
+[`help/`](help/) holds the help **members** read (launch Phase 13, increment
+5): one page per member surface, written for members, never for operators.
+The same generator builds it into a second bundle, shown in the side panel the
+"?" control opens on every member page, and at its own public address
+(`/help/<page>`). Its rules, all enforced by generation:
+
+- a page opens with `<!-- support-category: … -->`, naming the contact
+  category its "Still stuck? Contact us" link chooses;
+- it links only to another member page (`other-page.md#section`), a page of
+  the site written as its live address (`https://overhype.me/pricing`), or
+  the open web — never to a chapter here, an admin screen or a repository
+  file;
+- a section's **first paragraph** may be shown alone as a "?" tip beside a
+  control (`<HelpTip passage="page#section">` in the app), so it stands on its
+  own, with no link, in a few sentences;
+- it states no counts or defaults, which change.
+
 ## This manual is also a shipped surface — editing it can fail CI
 
 Since PR #472 these files are rendered inside the admin console at

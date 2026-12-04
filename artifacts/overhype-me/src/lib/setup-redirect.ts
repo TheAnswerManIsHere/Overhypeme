@@ -10,7 +10,9 @@ const SETUP_EXEMPT_ROOTS = ["/onboard", "/check-email", "/verify-email", "/login
   // Asking for help works from every account state (launch Phase 16, increment 5).
   "/support",
   // A legal report is open to every account state, as its server intake is (launch Phase 9, increment 2).
-  "/report", ...LEGAL_SLUGS.map((s) => `/${s}`)];
+  "/report",
+  // Member help is readable from every account state, so a support reply can link to an answer (launch Phase 13, increment 5).
+  "/help", ...LEGAL_SLUGS.map((s) => `/${s}`)];
 
 /** The account states that cannot act yet, each sent to its own screen. */
 const REDIRECTED_STATES = new Set<string | null | undefined>(["suspended", "underage", "deletion_pending", "unverified", "unonboarded", "terms_unaccepted"]);

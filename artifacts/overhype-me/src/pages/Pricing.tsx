@@ -17,6 +17,7 @@ import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
 import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { HelpTip } from "@/components/help/HelpTip";
 
 type Catalogue = { state: "loading" } | { state: "failed" } | { state: "loaded"; plans: StripePlan[] };
 type Interval = "month" | "year";
@@ -47,6 +48,8 @@ function useCatalogue() {
 }
 
 interface OfferCardProps {
+  /** A "?" beside the offer's name (launch Phase 13, increment 5). */
+  tip?: React.ReactNode;
   id?: string;
   testId: string;
   name: string;
@@ -60,7 +63,7 @@ interface OfferCardProps {
 }
 
 /** One offer: a compact row on a phone, a column from tablet width up. */
-function OfferCard({ id, testId, name, featured, badge, control, gist, price, perOverhype, action }: OfferCardProps) {
+function OfferCard({ id, testId, name, featured, badge, control, gist, price, perOverhype, action, tip }: OfferCardProps) {
   return (
     <div
       id={id}
@@ -70,6 +73,7 @@ function OfferCard({ id, testId, name, featured, badge, control, gist, price, pe
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className={`font-display uppercase tracking-tight text-[20px] leading-none md:text-[28px] ${featured ? "text-primary" : "text-foreground"}`}>{name}</h2>
+          {tip}
           {badge && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">{badge}</span>}
         </div>
         {control && <div className="mt-2">{control}</div>}
@@ -239,6 +243,7 @@ export default function Pricing() {
             id={CREDITS_TARGET_ID}
             testId="pricing-offer-pack"
             name="Credit pack"
+            tip={<HelpTip passage="credits-and-membership#what-are-credits" label="credits" />}
             gist={packOffer?.credits ? `${packOffer.credits} credits, bought once. They never expire.` : "Credits, bought once. They never expire."}
             price={packOffer ? formatDollars(packOffer.unitAmount) : placeholder}
             perOverhype={perLabel(packOffer)}

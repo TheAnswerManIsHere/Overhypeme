@@ -19,8 +19,10 @@ vi.mock("@/components/ui/Turnstile", async () => {
   };
 });
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+let currentSearch = "";
 vi.mock("wouter", () => ({
   Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
+  useSearch: () => currentSearch,
 }));
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false, user: { email: "sam@example.com", eligibility: "suspended" } }),
@@ -30,6 +32,7 @@ import Support from "./Support";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
+  currentSearch = "";
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("scrollTo", vi.fn());
@@ -82,5 +85,27 @@ describe("Support", () => {
     await fillAndSend();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Too many messages/));
     expect((screen.getByLabelText(/Message/i) as HTMLTextAreaElement).value).toBe("I can't sign in since yesterday.");
+  });
+
+  // Launch Phase 13, increment 5: a help page's "Still stuck? Contact us"
+  // opens this page with the category chosen — including from this page's own
+  // help panel, where only the query changes and the form stays mounted.
+  it("chooses the category from the address, and follows it while the form is open, keeping the draft", () => {
+    currentSearch = "category=billing";
+    const { rerender } = render(<Support />);
+    const select = screen.getByLabelText(/What's it about/i) as HTMLSelectElement;
+    expect(select.value).toBe("billing");
+    fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "Half-written question" } });
+
+    currentSearch = "category=content";
+    rerender(<Support />);
+    expect((screen.getByLabelText(/What's it about/i) as HTMLSelectElement).value).toBe("content");
+    expect((screen.getByLabelText(/Message/i) as HTMLTextAreaElement).value).toBe("Half-written question");
+  });
+
+  it("ignores a category that is not one of the form's", () => {
+    currentSearch = "category=nonsense";
+    render(<Support />);
+    expect((screen.getByLabelText(/What's it about/i) as HTMLSelectElement).value).toBe("");
   });
 });

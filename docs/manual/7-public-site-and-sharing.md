@@ -89,6 +89,22 @@ passing along as-is, while sharing a *fact* rewrites the link so the
 person who opens it sees it personalized with the name you typed for
 them.
 
+### Counting the friends who open a share
+
+Every link Overhype.me hands out for sharing — a fact, a meme, an
+[Overhype](../ai-context/glossary.md#overhype), the emailed invite to a fact, copied or sent through a
+platform's share button — carries one small marker that says only "this
+link was shared". When a page loads with that marker, it tells the server
+once per browser session and then takes the marker out of the address bar,
+so a reload or a copied address doesn't count again. The server adds one to
+a per-day total and stores nothing about who opened it.
+
+That total is the admin dashboard's "Friend links opened"
+([`11-admin-console.md`](./11-admin-console.md#the-dashboard-what-needs-you-now)):
+the one number that shows whether shares are actually pulling the next
+visitor in. It counts **opens, not people**. A rich preview in a chat app
+never counts, because previews don't run the page's script.
+
 ### Merch
 
 There is none. Ordering a meme on a shirt or mug through Zazzle was deleted
@@ -112,6 +128,12 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   genuinely different sharing intents — "look at this exact thing" versus
   "this one's about you now" — so they get separate share flows instead of
   one generic "share" button trying to do both.
+- **The share counter records a fact about a link, never about a person.**
+  The loop only closes if shared links get opened, so the dashboard needs
+  that number — but a marker that identified the sharer or the friend would
+  turn every share into tracking. One fixed marker and a daily total answer
+  the product question and nothing more; the cost is that the number is
+  approximate (opens, not people), and it is labelled that way.
 
 ## Boundaries & known limitations
 
@@ -136,6 +158,13 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
 - **[Rich link previews](../ai-context/glossary.md#rich-preview) only exist for meme links.** Sharing a fact page,
   a search result, or the home page itself doesn't produce a preview
   image/description the way sharing a meme does.
+- **"Friend links opened" is approximate, and has no history before it began.** One
+  friend opening a link in two browsers counts twice; a shared link opened
+  with the marker stripped off (pasted by hand without it) counts never; and
+  days before the counter existed read "not yet collected", not zero. The
+  public counting endpoint is rate-limited per address, so abuse can only
+  inflate one internal number (the limit is in
+  `artifacts/api-server/src/routes/share.ts`).
 - **A private meme's own page says it is private; nothing else does.**
   Someone who can't see it gets "This Meme Is Private" on its page (with a
   Sign in button if they're signed out, in case it's theirs). Its image,
@@ -158,4 +187,5 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
 ratings, comments, comment hearts, meme hearts, and the
 [activity feed](../ai-context/glossary.md#activity-feed).
 
-*Verified against `d7a6847` (2026-08-09) · claim inventory in PR #373.*
+*Verified against `d7a6847` (2026-08-09) · claim inventory in PR #373. The
+share counter verified against `4ca179d` (2026-12-04).*

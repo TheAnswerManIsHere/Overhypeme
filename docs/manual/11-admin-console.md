@@ -12,10 +12,12 @@
 ## What it does
 
 Everything an admin does to operate the product — reviewing submitted
-facts and comments, managing users, adjusting what each [membership tier](../ai-context/glossary.md#membership-tier)
+facts and comments, managing users and inviting the first members,
+adjusting what each [membership tier](../ai-context/glossary.md#membership-tier)
 can do, watching background jobs and render quality, handling billing
 questions — happens behind one gated console, reachable only to
-signed-in admin accounts.
+signed-in admin accounts. Its front page is a dashboard that answers the
+first question of any working session: *what needs me right now?*
 
 ## How it works
 
@@ -28,8 +30,21 @@ repeats.
 Admins sign in the same way anyone does (see
 [`9-accounts-and-auth.md`](./9-accounts-and-auth.md)); the console itself
 checks that [role](../ai-context/glossary.md#role) and turns visitors away otherwise. A sidebar groups
-every admin surface together, with a live counter on the [moderation](../ai-context/glossary.md#moderation)
-section so the team can see at a glance whether anything's waiting.
+every admin surface under headings — **Review** (moderation, safety,
+reports, facts), **People** (users, invites), **Money** (billing, costs,
+refunds and disputes), **System** (operations, queue health, the email
+queue, image tracing) and **Reference** (eval, AI settings, features,
+configuration, this manual) — with the Dashboard above them all.
+
+The items where work waits carry a count: [Moderation](../ai-context/glossary.md#moderation) (facts under review
+plus held comments), Safety, Reports, Refunds & Disputes and the Email
+Queue. Invites carries the number of invites nobody has opened yet, which
+is information rather than work, so it is left out of the single total the
+collapsed menu shows. The counts come from the same reads as the
+dashboard's rows, so the menu and the dashboard cannot disagree. A menu
+count that could not be read is simply not shown, so an empty badge is not
+proof that nothing waits — the dashboard, which names a source it could not
+check, is the place to be sure.
 
 An admin can also switch into "view as user" mode to see the product the
 way an ordinary member does — the console stays reachable underneath, and
@@ -37,6 +52,48 @@ a control on the profile page and inside the console itself (labeled
 Resume Admin while previewing) switches back. Access to the console
 itself never depends on this toggle either way: it's a preview of what a
 regular account sees, not a separate permission level.
+
+### The dashboard: what needs you now
+
+The console opens on a dashboard (launch Phase 13, increment 1; plan
+[`PLAN_PHASE13_ADMIN_CONSOLE.md`](../plans/PLAN_PHASE13_ADMIN_CONSOLE.md)).
+It is built so that a morning's work can be run from it alone. Top to
+bottom:
+
+- **A status strip** — whether the site is healthy (and any incident
+  open), whether read-only mode is on, whether paid AI work is running or
+  paused, whether background work has anything stuck or any email failed,
+  and which Stripe mode is live and whether its webhooks are keeping up. A
+  state that could not be confirmed says so in amber rather than guessing
+  green.
+- **"Needs you"**, most urgent first, in David's order: child-safety cases
+  waiting to be filed; urgent reports (one involving a minor, or an intimate
+  picture of the reporter); payment disputes needing a response, with
+  Stripe's deadline; payment mismatches the automatic check against Stripe
+  could not fix; facts needing a first pass, with a summary of what the AI's
+  [triage](../ai-context/glossary.md#triage) suggestions on them say; facts with renders ready to approve;
+  facts ready to publish; facts stuck in preparation; other reports; held
+  comments; and emails that failed to send. Each row says how long its
+  oldest item has waited (or when a deadline falls) and has one button to
+  the screen that clears it. A row appears only when it has something in
+  it, and "Nothing needs you right now" appears only when every source
+  answered — a source that could not be read is named as unchecked instead.
+- **The moderation pipeline** — how many facts sit at each stage and how
+  long the oldest has waited, the stuck count, and the facts that went live
+  this week. Each stage opens the moderation queue narrowed to it.
+- **The numbers** — the past week's figures, in whole days, against the
+  week before: new members, facts submitted, memes made, shares with
+  a friend, friend links opened, [Overhypes](../ai-context/glossary.md#overhype) made, paying members, and money
+  in against AI cost. The days are UTC days, because that is how costs are
+  recorded, and the heading says so.
+- **A Seed invites tile** — invites sent, joined, not yet opened, and joined
+  and submitted a fact (see *Seed invites* below).
+- **Email counts and spending today** — today's AI spend, unpaid spend
+  against the pause's tripwire, and the month so far.
+
+The page re-reads itself while it is open and says when it last did. It
+shows counts, ages and links only — never the content of a child-safety
+case, a report or any evidence.
 
 ### Reviewing content
 
@@ -63,11 +120,46 @@ that live only here: manually granting or revoking a lifetime membership
 independent of any payment, manually marking an email verified, and
 creating an account directly rather than through normal sign-up.
 
+### Seed invites
+
+The Invites screen, under People, is how the first members are asked in
+(launch Phase 13, increment 4). An admin pastes one address or a list; each
+address gets its own emailed, single-use invite and its own outcome in
+words — sent, already a member (nothing sent), already invited (use
+Resend), not a valid address, or an address that asked not to receive
+invites. How many addresses one send takes, and how often an admin may
+send, are set in the code (`artifacts/api-server/src/lib/seedInvites.ts`
+and `artifacts/api-server/src/routes/seedInvites.ts`).
+
+The list shows every invite's state in words — sent, opened, joined,
+revoked, expired — with its dates. **Resend** issues a fresh link and
+restarts its time, and the old link stops working; **Revoke** ends an
+invite at once. An invite is used by whoever holds the link, once, so the
+list shows the address the account joined as beside the address that was
+invited: a forwarded invite is visible rather than refused.
+
+The invitee's side: the email's link opens a page that checks the invite
+and keeps it for sign-up; following the link only marks it opened, so a
+mail scanner can't use it up. Creating an account — by password, Google or
+Apple — uses the invite in the same step that creates the account (the
+mechanics are in
+[`accounts-and-auth.md`](../ai-context/accounts-and-auth.md#seed-invites-consumed-at-account-creation)).
+A used, withdrawn or expired link explains itself and offers ordinary
+sign-in, and the page never says who an invite was sent to.
+
+The dashboard's Seed invites tile is deliberately temporary: it is one
+self-contained piece, so removing it after launch is a deletion.
+
 ### Money
 
 Separate screens cover the product's Stripe-facing side: billing
-configuration and plan pricing, and a log of refunds and disputes as
-they happen.
+configuration and plan pricing, what AI work costs (and the pause that
+stops all paid AI at once), and a log of refunds and disputes as they
+happen — covered in
+[`10-payments-and-membership.md`](./10-payments-and-membership.md#for-the-admin).
+The dashboard's disputes row reads open disputes from Stripe itself, with
+their evidence deadlines; when Stripe can't be reached it falls back to the
+product's own records and says so, never showing zero.
 
 ### Tuning how the product behaves
 
@@ -107,16 +199,21 @@ engines themselves are settled ([decisions.md](../ai-context/decisions.md#2026-1
 ### Watching the machinery
 
 A handful of screens exist purely to keep an eye on things running in
-the background: the health of the [job queues](../ai-context/glossary.md#async-job-queue) that do async work. (The
-dashboard's count of which pages get the most visits was removed in launch
-Phase 4; [`docs/retired/README.md`](../retired/README.md).)
+the background: the health of the [job queues](../ai-context/glossary.md#async-job-queue) that do async work, the
+outbound email queue, and Operations — whether each alert source is
+healthy, the incidents still open, read-only mode, and a test alert to
+David's phone. The error-reporting test buttons that used to sit on the
+console's front page live on Operations now. See
+[`12-background-work.md`](./12-background-work.md). (A count of which pages
+get the most visits was removed in launch Phase 4;
+[`docs/retired/README.md`](../retired/README.md).)
 
 ### Reading this manual without leaving the console
 
 This manual is readable inside the console itself. Every chapter has its
 own address, so a section can be bookmarked or pasted to a colleague and
 it opens on that section rather than at the top of the page. A search box
-covers all twelve chapters and every result names both the chapter and
+covers every chapter and every result names both the chapter and
 the section it came from, so it's clear where an answer lives before
 clicking it.
 
@@ -140,6 +237,18 @@ section.
   it, keeps oversight legible.** Anyone on the team can go to one place
   and find every lever, instead of hunting for a one-off internal tool
   built for a single task.
+- **One place says what needs you, and it reads the same functions as the
+  screens that clear it.** Before the dashboard, the front page showed two
+  totals and some test buttons, and what was waiting was spread across
+  separate screens. Each "Needs you" row is computed by the function its own
+  screen uses, so the dashboard and the screen can't disagree — and a
+  source that fails is shown as unchecked rather than as empty, because
+  "nothing needs you" is a claim that must be earned.
+- **Invites are single-use and tracked, not a shared code.** One invite per
+  person shows who was asked, who opened it and who joined; letting
+  whoever holds the link use it once (rather than only the invited address)
+  keeps real invitees from being turned away when Apple hides their
+  address or they sign in with a different Google account (plan Q11).
 - **Product-wide settings and tier-specific permissions are split into
   two screens because they answer different questions.** One is "how does
   the product behave in general," the other is "what does this
@@ -164,12 +273,23 @@ section.
 
 ## Boundaries & known limitations
 
-- **The console's real footprint is a little smaller than what exists in
-  the codebase.** A couple of older admin screens are still present as
-  files but aren't actually reachable anymore — their replacements
-  absorbed the same functionality and the old ones were never cleaned
-  up. Nothing to route around; just don't be surprised if a stray file
-  doesn't correspond to a live page.
+- **The dashboard reads only what is already recorded, with named
+  exceptions** — friend-link opens (counted for it), dispute deadlines (read
+  from Stripe) and the AI triage suggestion. So a child-safety row shows how
+  long a case has waited, not a legal deadline: none is stored, and
+  inventing one would be a legal claim the product can't back.
+- **Some rows count only the oldest reviews.** Renders to approve, facts
+  ready to publish and stuck facts are checked over the oldest reviews at
+  their stages (the limit is `PER_FACT_CAP` in
+  `artifacts/api-server/src/lib/adminDashboard.ts`); past it a count reads
+  "at least", a zero reads "partly checked", and "Nothing needs you" is
+  withheld.
+- **"Friend links opened" counts opens, not people**, and only from the
+  day the counter began — a week before then reads "not yet collected"
+  rather than zero (see
+  [`7-public-site-and-sharing.md`](./7-public-site-and-sharing.md#counting-the-friends-who-open-a-share)).
+- **An invite doesn't yet gate sign-up.** Until launch Phase 18, signing
+  up without one still works; the invite records who joined with it.
 - **There's no dedicated screen for browsing or managing every meme the
   way there is for facts.** The only meme-facing admin surfaces today
   are the ones tied to moderation and to a [legal/safety](../ai-context/glossary.md#legalsafety-moderation) review path that
@@ -208,4 +328,5 @@ async jobs, the scheduling lanes, and how status is surfaced.
 
 *Verified against `4fd4c66` (2026-08-09) · claim inventory in PR #379. The
 view-as-user/Resume-Admin control and the permission-grid coverage claims
-re-verified against `91fa048` (2026-08-14, PR #425).*
+re-verified against `91fa048` (2026-08-14, PR #425). The dashboard, menu and
+Seed invites sections verified against `4ca179d` (2026-12-04).*

@@ -1,0 +1,36 @@
+<!-- support-category: content -->
+# Making memes
+
+The meme builder puts a fact over a picture to make a meme you can share. Every meme also gets its own page, with its own link.
+
+## How do I make a meme?
+
+Open a fact and tap **Make a meme**. Pick a picture, check the preview, and choose **Make my meme**. Your meme opens on its own page, ready to share.
+
+For the picture, the **Photos** tab uses one of your photos or uploads a new one. The **Overhypes** tab uses an Overhype you made of this fact. You need to be signed in to use your own photo.
+
+## Whose name goes in the caption?
+
+Choose **Me** to use your own name and pronouns. Choose **Someone Else** and type their name and pronouns to make the caption about a friend. The picture stays the one you chose.
+
+## How do I change how the text looks?
+
+Open **Adjust the text** to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. **Advanced options** changes the text color, outline, effect and capitals.
+
+**Ratio** sets the shape: landscape, square or portrait. On the preview, drag the photo to reposition it.
+
+## Who can see my meme?
+
+New memes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private memes are only for you: they stay out of the gallery and their link won't open for anyone else. Making memes private is a Legendary feature.
+
+You can change who can see a meme later from its page. If you make a meme private, someone who already loaded it may still see their copy for a little while.
+
+## What is the watermark?
+
+The **Include Overhype.me watermark** box adds a small overhype.me mark to your meme. Legendary members can untick it. A meme made from an Overhype always keeps its **Made with AI** mark.
+
+## What can I do on a meme's page?
+
+If it's your meme, you'll see **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch and **Delete**. A meme made on your photo also offers **Overhype it**.
+
+On someone else's meme, **Make your own** starts one of your own from the same fact. Deleted memes go to **Recently Deleted** in your [Library](https://overhype.me/library), where you can restore them.

@@ -29,7 +29,7 @@ until the moderator asks for it, one render at a time.
 
 Going live is gated just as strictly on the way out: a fact cannot be
 published, by any code path, without an approved gag, and a gag is offered
-only with its approved male example (female and pet are optional since
+only with its approved male [example](../ai-context/glossary.md#example) (female and pet are optional since
 2026-11-28) — the database itself refuses both
 ([decision](../ai-context/decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)).
 
@@ -68,7 +68,7 @@ increment 2):
    versions**: pick two to see their scenes side by side with the changes
    marked, and "Use this version" to bring an earlier scene back.
 
-4. **Approved Renders.** What has been approved: each gag's **hero render**
+4. **Approved Renders.** What has been approved: each gag's **[hero render](../ai-context/glossary.md#hero-render)**
    (its male example) and any female and pet examples, the final hashtags,
    and **Approve for Production**, which publishes the fact. A place per gag
    waits for styled examples, which come later.
@@ -77,13 +77,25 @@ increment 2):
 confirmation once past triage. Rejecting a submission that never went live
 deletes its unpublished fact and its renders; the review and its reason stay.
 
-**Working in batches.** The moderation queue has two more views. **Renders
+**Working in batches.** The moderation queue has two more views, and the
+[admin dashboard](./11-admin-console.md#the-dashboard-what-needs-you-now)'s
+"Needs you" rows open them directly. **Renders
 to review** lists every finished render waiting for approval across all facts
 being tested; the moderator ticks several and approves them together, each
 through the same approval as one click. **Ready to publish** lists the facts
 whose every gag has its approved male example; ticking several and publishing
 them runs the same production approval once per fact. A render or fact that
 changed since it was shown is refused with the reason, and the rest go ahead.
+**Approving renders never publishes anything**: a fact goes live only when
+someone asks for it to be published, one at a time or as a batch.
+
+**Working from the keyboard.** The queue and every step take single keys —
+next and previous fact, accept, reject for a reason, save, save and draw,
+approve a render, publish — each shown beside its button. A key only presses
+a button that is already on screen and enabled, it does nothing while you are
+typing in a field, and a reject key has to be pressed a second time to
+confirm. The full list is in
+[`11-admin-console.md`](./11-admin-console.md#reviewing-content).
 
 Throughout, the queue and the modal show live status at [two altitudes](../ai-context/glossary.md#two-altitudes) — a
 per-fact "what's happening now" and an aggregate view — so a moderator never
@@ -91,21 +103,20 @@ has to guess whether [background work](../ai-context/glossary.md#background-work
 
 ### Taking a fact down, and bringing it back
 
-An admin can deactivate a live fact ([Active](../ai-context/glossary.md#active) → not) at any time from the [Facts editor](../ai-context/glossary.md#facts-editor) — that
-always works, immediately. Bringing one back is deliberately **not** a
-same-click undo: the Active toggle can't be switched back on directly, because
-doing so would skip the whole review this chapter describes. Instead, an
-inactive fact gets a **"[Resubmit for Moderation](../ai-context/glossary.md#resubmit-for-moderation)"** button, which re-enters
-it directly at prep and clears the two remaining gates — Visual Concept, then
-Test Renders — under its existing history; Triage is not presented again.
-Nothing about a deactivated fact is ever truly stuck: it's always one
-resubmit away from re-entering the queue.
+An admin can deactivate a live fact ([Active](../ai-context/glossary.md#active) → not) at any time from its
+sheet on the [Facts](../ai-context/glossary.md#facts-editor) screen — that always works, immediately, and keeps
+members' memes, pictures and comments. **Reactivate** puts it back on the
+site, but only if its published gags still meet the same go-live rule
+publication checks: every offered gag has its approved male example. If they
+don't, it is refused with what is missing. A fact is never sent back through
+the review queue: the old "Resubmit for Moderation" path was removed in the
+fact lifecycle rebuild (plan `docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md`).
 
 ### Underneath (plain-language machinery)
 
 A submission becomes a row in a review table with a coarse status
 (`pending/approved/rejected`) and a fine-grained **[workflow stage](../ai-context/glossary.md#workflow-stage)** that drives
-the three gates. Provisional approval creates an **inactive "[staging fact](../ai-context/glossary.md#staging-fact)"** — a
+the four steps. Provisional approval creates an **inactive "[staging fact](../ai-context/glossary.md#staging-fact)"** — a
 real catalogue row that isn't published yet — and all the paid prep (AI
 classification) runs against *that*, with no renders yet;
 test renders are a separate, later spend, each one drawn only when the
@@ -113,9 +124,16 @@ moderator asks for it. The live catalogue is never touched by in-progress work.
 Approving for production simply flips the staging fact to live.
 
 Renders are **matched to their input**: a gag whose content has not changed
-keeps its render, so bouncing a fact back to the Visual Concept step and
-re-approving draws only what an edit made new. (Until 2026-11-15 every
-re-approval re-rendered from scratch.)
+keeps its render, and a gag returned to earlier content — "Use this version"
+included — shows that content's render again rather than drawing a new one.
+(Until 2026-11-15 every re-approval re-rendered from scratch.)
+
+The two steps a moderator sees as **Gags and renders** are still two stored
+stages underneath — writing gags, then testing renders — and the first "Save
+and draw" is what moves a fact from one to the other. Keeping the stages
+separate is what keeps a rule from before the merge true: once rendering has
+begun, freshly written gag ideas arrive only as cards to use, and never
+replace a drawn gag or its approved example by themselves.
 
 ## The other moderation system: legal and safety
 
@@ -246,13 +264,15 @@ or by anyone downstream, as if it did.
   that gate is the triage suggestion, a small text-model call that only
   advises, because deciding the queue faster was worth its cost. → [Staged, cost-gated moderation](../ai-context/decisions.md)
 
-- **The Visual Concept earned its own gate.** It used to be one control buried in
+- **The [Visual Concept](../ai-context/glossary.md#visual-concept) earned its own gate.** It used to be one control buried in
   a single bundled "visual review" step, and renders fired the instant
   classification finished. But with a strong [visual planner](../ai-context/glossary.md#visual-planner), the concept became
   *the* description of how a gag works as a picture — so it now deserves a human
   eval on every fact, and the full set of renders shouldn't be drawn until that
   eval passes. That's why the flow was split into an explicit **Visual Concept**
-  gate before **Test Renders**. From 2026-11-15 to 2026-11-25 a save or the
+  gate before **Test Renders**. (Launch Phase 13 later put writing and drawing
+  gags on one screen; the gate survives as the check the first "Save and
+  draw" makes.) From 2026-11-15 to 2026-11-25 a save or the
   Gags approval drew one male render by itself; since 2026-11-25 every render is
   drawn when the moderator asks, because a render drawn by itself paid for a
   version that was still changing.
@@ -277,29 +297,56 @@ or by anyone downstream, as if it did.
   gate only applies if a moderator voluntarily sends one back. No risky
   back-migration of live moderation state.
 
-- **Reactivating a fact always re-earns its way through review.** A direct
-  "flip it back on" toggle would let a fact go live again without anyone
-  re-checking its Visual Concept still holds up — so bringing a deactivated
-  fact back always means resubmitting it through the same gates a brand-new
-  fact goes through, never a shortcut. → [Fact lifecycle closed: one entrance,
+- **One go-live rule, wherever a fact goes live.** Publication, publishing a
+  batch and reactivating a deactivated fact all apply the same check, so no
+  path can put a fact on the site without an approved example for every gag
+  it offers. → [Fact lifecycle closed: one entrance,
   one exit](../ai-context/decisions.md#2026-07-23--fact-lifecycle-closed-one-entrance-one-exit--activation-is-moderation-only-and-deactivation-is-reversible-through-moderation-not-a-direct-toggle)
+  (its "resubmit through moderation" half was later replaced by Reactivate's
+  check)
+
+- **Gags and renders became one screen because that loop was the slow part.**
+  Writing a gag and seeing how it draws used to sit on two steps, with an
+  "approve the gags" step between them, so every tweak was a round trip. The
+  merge keeps every gate it replaced — the first draw still checks that a
+  scene is saved and the gag ideas are written — and still draws nothing
+  unless the moderator asks (launch Phase 13, increment 2; plan
+  `docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md`, Q9).
+
+- **Batches save clicks, never checks.** Approving several renders or
+  publishing several facts runs each one through exactly the path a single
+  click takes, and refuses any item that changed after the moderator looked
+  at it — so a batch can't publish something nobody saw. Approving renders
+  and publishing stay two separate acts on purpose.
+
+- **The AI suggests; the moderator decides.** The triage suggestion never
+  accepts, rejects or moves a fact, and the queue's header counts how often
+  the moderator agreed with it, so whether it is earning its cost stays
+  visible.
 
 ## Boundaries & known limitations
 
-- **Nothing draws by itself.** Saving a gag, or approving the Gags step, draws
-  nothing; every render, male included, is drawn when the moderator asks, on
+- **Nothing draws by itself.** Saving a gag, switching its render window's
+  subject, or bringing back an earlier version draws nothing; every render, male included, is drawn when the moderator asks, on
   the moderation screen and the fact sheet alike. Iterating on a gag costs only
   the pictures the moderator chooses to draw, and its female and pet renders
   are usually drawn once the gag works. A render is matched to its input, so a
   gag returned to earlier content shows that content's render again rather
   than drawing a new one.
-- **Every offered gag carries three examples.** A gag reaches users only with
-  its male, female and pet renders approved as its examples; there is no waiver
-  and no "no-hero fallback" (decided 2026-10-06, reshaped by the
+- **Every offered gag needs its male example.** A gag reaches users only with
+  its male render approved as its example; female and pet examples are
+  optional (since 2026-11-28), and there is no waiver and no "no-hero
+  fallback" (decided 2026-10-06, reshaped by the
   [product strategy](../ai-context/product-strategy.md#gags-and-examples) on
-  2026-11-11 and made three examples on 2026-11-15). Gags approved before then
-  are grandfathered: they stay offered until they complete a set, which the
-  [launch definition](../ai-context/launch-definition.md) requires before Seed.
+  2026-11-11). The Approved Renders step shows the male example as the gag's
+  hero render.
+- **Styled examples are not drawn yet.** Approved Renders keeps a place per
+  gag for examples in each look, but nothing draws or approves them in this
+  version.
+- **The triage suggestion can be missing.** It is a paid AI call, so it stops
+  while paid AI is paused, and it can fail; the triage step then says why it
+  has none rather than showing a blank. A submission from before suggestions
+  existed has none and says so.
   ([Stock images](../ai-context/glossary.md#stock-image) were a further review
   aid until Pexels was deleted in the launch programme's cut phase.)
 - **Visual ideas can fail or be absent.** Generation is a real AI call; a failed
@@ -330,4 +377,6 @@ or by anyone downstream, as if it did.
 what happens to an approved fact's classification and how a refresh keeps it
 current.
 
-*Verified against `4fd4c66` (2026-08-09) · claim inventory in PR #381.*
+*Verified against `4fd4c66` (2026-08-09) · claim inventory in PR #381. The
+launch Phase 13 refresh (the workbench, batches, the triage suggestion,
+keys and Reactivate) verified against `4ca179d` (2026-12-04).*

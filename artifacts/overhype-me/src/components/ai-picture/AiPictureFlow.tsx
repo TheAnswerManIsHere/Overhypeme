@@ -44,6 +44,7 @@ import {
   type StoredSubjectCheck,
 } from "./pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { HelpTip } from "@/components/help/HelpTip";
 
 export interface AiPictureFlowProps {
   factId: string;
@@ -639,6 +640,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <label className="flex items-start gap-2 text-sm" data-testid="ai-picture-consent">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" data-testid="ai-picture-consent-box" />
                 <span>{tick?.[subject]}</span>
+                <HelpTip passage="overhypes#why-do-i-have-to-tick-a-permission-box" label="the permission box" className="mt-0.5" />
               </label>
             )}
             {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}

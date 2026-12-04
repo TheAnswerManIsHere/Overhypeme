@@ -44,6 +44,11 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 2
       },
       {
+        "id": "help-for-members-lives-beside-the-chapters",
+        "title": "Help for members lives beside the chapters",
+        "depth": 2
+      },
+      {
         "id": "this-manual-is-also-a-shipped-surface--editing-it-can-fail-ci",
         "title": "This manual is also a shipped surface — editing it can fail CI",
         "depth": 2
@@ -469,6 +474,11 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 3
       },
       {
+        "id": "counting-the-friends-who-open-a-share",
+        "title": "Counting the friends who open a share",
+        "depth": 3
+      },
+      {
         "id": "merch",
         "title": "Merch",
         "depth": 3
@@ -699,6 +709,11 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 3
       },
       {
+        "id": "the-dashboard-what-needs-you-now",
+        "title": "The dashboard: what needs you now",
+        "depth": 3
+      },
+      {
         "id": "reviewing-content",
         "title": "Reviewing content",
         "depth": 3
@@ -706,6 +721,11 @@ export const HELP_DOCS: HelpDocMeta[] = [
       {
         "id": "managing-people",
         "title": "Managing people",
+        "depth": 3
+      },
+      {
+        "id": "seed-invites",
+        "title": "Seed invites",
         "depth": 3
       },
       {

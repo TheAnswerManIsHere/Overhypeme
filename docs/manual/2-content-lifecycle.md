@@ -24,8 +24,9 @@ every fact, regardless of how it arrived.
 
 This chapter covers the two entrances themselves — what a [submitter](../ai-context/glossary.md#submitter) sees, what
 an importer sends — and the cheap, pre-review checks each route runs before a fact ever reaches a human.
-What happens after that hand-off ([triage](../ai-context/glossary.md#triage), [enrichment](../ai-context/glossary.md#enrichment), the [Visual Concept](../ai-context/glossary.md#visual-concept) and
-[Test Renders](../ai-context/glossary.md#test-renders) gates, publication) belongs to [moderation](../ai-context/glossary.md#moderation) and taxonomy, and
+What happens after that hand-off ([triage](../ai-context/glossary.md#triage), [enrichment](../ai-context/glossary.md#enrichment), writing each gag's
+[Visual Concept](../ai-context/glossary.md#visual-concept) and drawing its
+[test renders](../ai-context/glossary.md#test-renders), publication) belongs to [moderation](../ai-context/glossary.md#moderation) and taxonomy, and
 this chapter links out rather than repeating it.
 
 ## How it works
