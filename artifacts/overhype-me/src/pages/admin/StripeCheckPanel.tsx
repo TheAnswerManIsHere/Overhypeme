@@ -65,7 +65,6 @@ export interface CheckView {
   lastCompleteRunAt: string | null;
   running: { jobId: number; status: string; progress: { step: "reading" | "repairing" | "recording"; examined: number; startedAt: string } | null } | null;
   overdue: boolean;
-  brakeLimit: number;
   items: CheckItem[];
   repaired: Array<{ objectId: string; kind: string; title: string; sentence: string; removed: boolean; member: { id: string; label: string } | null }>;
 }

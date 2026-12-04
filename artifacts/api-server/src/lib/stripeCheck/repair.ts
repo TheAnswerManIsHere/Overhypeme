@@ -70,12 +70,14 @@ import {
   releasePrepared,
   runNotifications,
   subscriptionIdForInvoice,
+  withoutRecordedInvoicePaid,
   type NotificationAction,
   type Prepared,
 } from "../membershipRefresh";
 import { runBoundedApply } from "../membershipLease";
 
 type Tx = Parameters<Parameters<typeof runBoundedApply>[0]>[0];
+import { findSourceByProviderRef } from "../membershipSources";
 import { applyPack, isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "../credits/pack";
 import { isAppSubscription, prepareMembershipGrant } from "../credits/membership";
 import { notifyAdminsOfDispute } from "../adminNotify";
@@ -116,8 +118,6 @@ export interface RepairOptions {
   jobId?: number | null;
   /** The plain sentence of the finding, kept on the History row so the dashboard can say what was fixed. */
   sentence?: string;
-  /** A seam: writes one admin_actions row (a failed write can be tested). */
-  record?: (actorId: string | null, detail: Record<string, unknown>) => Promise<void>;
 }
 
 /** Each kind's object, by its Stripe id prefix: the kind selects a path, and the object must be of the type that path reads. */
@@ -164,12 +164,11 @@ async function recordRow(actorId: string | null, detail: Record<string, unknown>
  * unreadable object is `failed`, and nothing is written.
  */
 export async function repairFromStripe(req: RepairRequest, opts: RepairOptions): Promise<RepairOutcome> {
-  const record = opts.record ?? recordRow;
   const actorId = opts.actor.kind === "admin" ? opts.actor.adminId : null;
   const base = { objectId: req.objectId, kind: req.kind, mode: opts.live ? "live" : "test", jobId: opts.jobId ?? null };
   if (!isRepairable(req.kind, req.objectId)) return { outcome: "refused", reason: "no repair from Stripe applies to this kind of finding" };
   try {
-    await record(actorId, { phase: "attempt", ...base });
+    await recordRow(actorId, { phase: "attempt", ...base });
   } catch (err) {
     logger.error({ err, objectId: req.objectId }, "[stripeCheck] repair: the attempt could not be recorded, so nothing was repaired");
     return { outcome: "failed", reason: "the attempt could not be recorded" };
@@ -182,7 +181,7 @@ export async function repairFromStripe(req: RepairRequest, opts: RepairOptions):
     result = { outcome: "failed", reason: err instanceof Error ? err.message.slice(0, 300) : String(err) };
   }
   try {
-    await record(actorId, { phase: "outcome", ...base, outcome: result.outcome, ...("reason" in result ? { reason: result.reason } : {}), ...(opts.sentence ? { sentence: opts.sentence } : {}) });
+    await recordRow(actorId, { phase: "outcome", ...base, outcome: result.outcome, ...("reason" in result ? { reason: result.reason } : {}), ...(opts.sentence ? { sentence: opts.sentence } : {}) });
   } catch (err) {
     logger.error({ err, objectId: req.objectId, outcome: result.outcome }, "[stripeCheck] repair: the outcome could not be recorded");
   }
@@ -224,8 +223,7 @@ async function userOfCustomer(customerId: string | null): Promise<string | null>
 async function subscriptionWork(stripe: StripeApi, subscriptionId: string): Promise<Work | RepairOutcome> {
   let sub: Stripe.Subscription;
   try { sub = await stripe.subscriptions.retrieve(subscriptionId); } catch { return noop("retrieval_failed"); }
-  const [local] = await db.select({ userId: membershipEntitlementsTable.userId }).from(membershipEntitlementsTable)
-    .where(and(eq(membershipEntitlementsTable.sourceType, "stripe_subscription"), eq(membershipEntitlementsTable.providerRef, subscriptionId))).limit(1);
+  const local = await findSourceByProviderRef(db, "stripe_subscription", subscriptionId);
   if (!local && !isAppSubscription(sub)) return { outcome: "refused", reason: "this subscription is not one of ours" };
   const hint = local ? null : await existingUser(sub.metadata?.userId);
   const prepared = await prepareSubscriptionRefresh(stripe, subscriptionId, hint ? { linkHintUserId: hint } : {});
@@ -255,8 +253,10 @@ async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean,
   if (purchase.kind !== "lifetime_purchase") { await releasePrepared(purchase); return noop("unexpected_preparation"); }
   // Its refund and disputes, as Stripe stands now, applied in the same transaction that creates the source.
   const pi = purchase.verified.providerRef;
-  const charges = await listAllPages<Stripe.Charge>((p) => stripe.charges.list({ payment_intent: pi, ...p }));
-  const disputes = await listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: pi, ...p }));
+  const [charges, disputes] = await Promise.all([
+    listAllPages<Stripe.Charge>((p) => stripe.charges.list({ payment_intent: pi, ...p })),
+    listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: pi, ...p })),
+  ]);
   if (!charges.complete || !disputes.complete) { await releasePrepared(purchase); return noop("incomplete_enumeration"); }
   const entitlements: Prepared[] = [purchase];
   const refunded = charges.items.find((c) => c.amount_refunded > 0);
@@ -301,8 +301,7 @@ async function disputeWork(stripe: StripeApi, disputeId: string, req: RepairRequ
   const prepared = await prepareDisputeEvent(stripe, disputeId);
   if (prepared.kind === "noop") return noop(prepared.reason);
   if (prepared.kind !== "dispute") { await releasePrepared(prepared); return noop("unexpected_preparation"); }
-  const [source] = await db.select({ userId: membershipEntitlementsTable.userId }).from(membershipEntitlementsTable)
-    .where(and(eq(membershipEntitlementsTable.sourceType, prepared.sourceType), eq(membershipEntitlementsTable.providerRef, prepared.providerRef))).limit(1);
+  const source = await findSourceByProviderRef(db, prepared.sourceType, prepared.providerRef);
   const [recorded] = await db.select({ id: entitlementSourceDisputesTable.stripeDisputeId }).from(entitlementSourceDisputesTable)
     .where(eq(entitlementSourceDisputesTable.stripeDisputeId, disputeId)).limit(1);
   return {
@@ -318,8 +317,7 @@ async function lifetimeRefundWork(stripe: StripeApi, paymentIntentId: string): P
   if (!charges.complete) return noop("incomplete_enumeration");
   const full = charges.items.find((c) => c.refunded === true || c.amount_refunded >= c.amount);
   if (!full) return { outcome: "nothing_to_change", userId: null };
-  const [source] = await db.select({ userId: membershipEntitlementsTable.userId }).from(membershipEntitlementsTable)
-    .where(and(eq(membershipEntitlementsTable.sourceType, "stripe_lifetime_payment"), eq(membershipEntitlementsTable.providerRef, paymentIntentId))).limit(1);
+  const source = await findSourceByProviderRef(db, "stripe_lifetime_payment", paymentIntentId);
   if (!source) return { outcome: "refused", reason: "we hold no lifetime purchase for this payment" };
   const prepared = await prepareLifetimeRefund({ paymentIntentId, amountRefunded: full.amount_refunded, chargeAmount: full.amount, currency: full.currency });
   if (prepared.kind === "noop") return noop(prepared.reason);
@@ -366,20 +364,6 @@ async function snapshot(tx: Tx, userId: string): Promise<{ tier: string | null; 
   return { tier: user?.tier ?? null, state: JSON.stringify({ tier: user?.tier, sources, purchases, ledger, disputes }) };
 }
 
-/** History rows for an invoice that already has its `invoice_paid` row are left out: an invoice is paid once. */
-async function newHistory(tx: Tx, rows: HistoryRow[]): Promise<HistoryRow[]> {
-  const out: HistoryRow[] = [];
-  for (const row of rows) {
-    if (row.event === "invoice_paid" && row.stripeInvoiceId) {
-      const [had] = await tx.select({ id: membershipHistoryTable.id }).from(membershipHistoryTable)
-        .where(and(eq(membershipHistoryTable.event, "invoice_paid"), eq(membershipHistoryTable.stripeInvoiceId, row.stripeInvoiceId))).limit(1);
-      if (had) continue;
-    }
-    out.push(row);
-  }
-  return out;
-}
-
 async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutcome> {
   const release = async () => {
     // One lease may stand behind several prepared writes (a composed purchase): released once.
@@ -404,7 +388,7 @@ async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutco
         granted = applied.granted;
       }
       // A grant's own history row goes only with the grant (once per invoice besides).
-      const history = await newHistory(tx, work.pack && !granted ? [] : work.history);
+      const history = await withoutRecordedInvoicePaid(tx, work.pack && !granted ? [] : work.history);
       if (history.length) await tx.insert(membershipHistoryTable).values(history);
       const after = userId ? await snapshot(tx, userId) : null;
       const lostAccess = before?.tier === "legendary" && after?.tier !== "legendary";

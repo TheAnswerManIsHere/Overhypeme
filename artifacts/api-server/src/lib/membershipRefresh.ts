@@ -1371,6 +1371,27 @@ export async function refreshAllSourcesForUser(
   return { refreshed, failed, verifiedSourceIds };
 }
 
+/**
+ * History rows to insert, less any `invoice_paid` row whose invoice already
+ * has one: an invoice is paid once. A repair by the check against Stripe
+ * (launch Phase 10, increment 4b) and the late `invoice.paid` it stood in for
+ * both write one; both callers hold the paying PaymentIntent's credit lease
+ * (`prepareMembershipGrant`), so the read and the insert are not raced.
+ */
+export async function withoutRecordedInvoicePaid<T extends { event: string; stripeInvoiceId?: string | null }>(tx: Tx, rows: T[]): Promise<T[]> {
+  const out: T[] = [];
+  for (const row of rows) {
+    if (row.event === "invoice_paid" && row.stripeInvoiceId) {
+      const [had] = await tx.select({ id: membershipHistoryTable.id }).from(membershipHistoryTable)
+        .where(and(eq(membershipHistoryTable.event, "invoice_paid"), eq(membershipHistoryTable.stripeInvoiceId, row.stripeInvoiceId)))
+        .limit(1);
+      if (had) continue;
+    }
+    out.push(row);
+  }
+  return out;
+}
+
 /** Execute post-commit notifications. Best-effort by construction. */
 export async function runNotifications(actions: NotificationAction[]): Promise<void> {
   for (const action of actions) {

@@ -20,9 +20,9 @@ const ITEM = {
   repairable: true, heldByBrake: true,
   member: { id: "u1", label: "Pat" }, firstSeenAt: "2026-12-03T10:01:00Z", lastVerifiedAt: "2026-12-03T10:01:00Z", notRechecked: false,
 };
-const view = (over: Partial<CheckView>): CheckView => ({ mode: "test", declared: true, lastRun: RUN, lastCompleteRunAt: RUN.finishedAt, running: null, overdue: false, brakeLimit: 5, items: [], repaired: [], ...over });
+const view = (over: Partial<CheckView>): CheckView => ({ mode: "test", declared: true, lastRun: RUN, lastCompleteRunAt: RUN.finishedAt, running: null, overdue: false, items: [], repaired: [], ...over });
 
-function stub(views: CheckView[], run: { status: number; body: unknown } = { status: 202, body: { started: true, jobId: 2 } }, repair: { status: number; body: unknown } = { status: 200, body: { outcome: "repaired", resolved: true } }) {
+function stub(views: CheckView[], run: { status: number; body: unknown } = { status: 202, body: { started: true, jobId: 2 } }, repair: { status: number; body: unknown } = { status: 200, body: { outcome: "repaired" } }) {
   let call = 0;
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/admin/stripe/check") return { ok: true, status: 200, json: async () => views[Math.min(call++, views.length - 1)] } as Response;
@@ -102,7 +102,7 @@ describe("StripeCheckPanel", () => {
   });
 
   it("a refused or failed repair says so on its row and leaves it listed", async () => {
-    stub([view({ items: [ITEM] })], undefined, { status: 200, body: { outcome: "failed", reason: "Stripe's answer could not be used: retrieval failed", resolved: false } });
+    stub([view({ items: [ITEM] })], undefined, { status: 200, body: { outcome: "failed", reason: "Stripe's answer could not be used: retrieval failed" } });
     render(<StripeCheckPanel />);
     fireEvent.click(await screen.findByTestId("stripe-check-repair"));
     expect((await screen.findByTestId("stripe-check-repair-result")).textContent).toMatch(/The repair failed: Stripe's answer could not be used.*Nothing was changed/);

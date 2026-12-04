@@ -9,11 +9,8 @@
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { adminActionsTable, asyncJobsTable, usersTable, IN_FLIGHT_JOB_STATUSES, type StripeCheckAction, type StripeCheckKind, type StripeCheckRunSummary, type StripeCheckProgress } from "@workspace/db/schema";
-import { STRIPE_CHECK_BRAKE_DEFAULT, STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_CADENCE_MS, STRIPE_CHECK_QUEUE } from "./run";
+import { STRIPE_CHECK_CADENCE_MS, STRIPE_CHECK_QUEUE } from "./run";
 import { isRepairable } from "./repair";
-import { getConfigInt } from "../adminConfig";
-
-const readBrakeLimit = () => getConfigInt(STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_BRAKE_DEFAULT);
 import { readStripeCheckState, type StripeCheckState } from "./state";
 
 /** Past this since the last complete run, the panel says the check is overdue (the task's cadence plus its grace). */
@@ -115,8 +112,6 @@ export interface StripeCheckView {
   /** The run in progress: queued (no progress yet) or reading/recording. */
   running: { jobId: number; status: string; progress: StripeCheckProgress | null } | null;
   overdue: boolean;
-  /** The brake's current setting: members one run may remove access or credits from. */
-  brakeLimit: number;
   items: StripeCheckItemView[];
   /** What the last run repaired, in words, with each member's name. */
   repaired: Array<{ objectId: string; kind: StripeCheckKind; title: string; sentence: string; removed: boolean; member: { id: string; label: string } | null }>;
@@ -152,7 +147,6 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
     lastCompleteRunAt: lastComplete?.toISOString() ?? null,
     running: job ? { jobId: job.id, status: job.status, progress: state.coverage?.runProgress ?? null } : null,
     overdue: overdueOf(state, now),
-    brakeLimit: await readBrakeLimit(),
     repaired: repairedItems.map((r) => {
       const u = r.userId ? byId.get(r.userId) : undefined;
       return { objectId: r.objectId, kind: r.kind as StripeCheckKind, title: KIND_TITLE[r.kind as StripeCheckKind] ?? r.kind, sentence: r.sentence, removed: r.removed, member: u ? { id: u.id, label: memberLabel(u) } : null };
