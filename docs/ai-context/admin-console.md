@@ -237,7 +237,7 @@ suggestions on those facts say, and that David decides
 "New members" counts people who signed themselves up
 (`users.registered_under_onboarding`), not accounts an admin added. The
 payments row reads the daily check against Stripe (`readStripeCheckDashboard`,
-`lib/stripeCheck/panel.ts`): items waiting on David and the week's automatic
+`artifacts/api-server/src/lib/stripeCheck/panel.ts`): items waiting on David and the week's automatic
 repairs ([`membership-entitlements.md`](./membership-entitlements.md#the-daily-check-against-stripe)). The money number is revenue minus AI spend
 (`ai.topLineUsd`), never the Costs report's whole-ledger `netUsd`.
 

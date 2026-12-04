@@ -729,7 +729,7 @@ window used to be found by nobody, and in the direction that costs money
 surface could correct it. David made the remedy automatic, with no person in
 the loop (`decisions.md`, 2026-12-03, overriding the 2026-07-30 deferral).
 
-**What a run does** (`lib/stripeCheck/run.ts`), as a leased job on the job
+**What a run does** (`artifacts/api-server/src/lib/stripeCheck/run.ts`), as a leased job on the job
 lanes, started daily by the `stripe_check` recurring task or by **Check now**:
 
 1. **Check, writing nothing** (`compare.ts`). Both directions, in the active
