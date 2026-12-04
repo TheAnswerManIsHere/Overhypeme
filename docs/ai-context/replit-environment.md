@@ -509,6 +509,18 @@ So:
   the Production Sandbox, not real money (`membership-entitlements.md`,
   the per-environment Stripe accounts).
 
+## The dev site's address, and the Repl's id
+
+**The dev site is https://1f4dceef-1d85-4176-b8e7-de6afe117cc4-00-2g4ys2kfyzqjj.spock.replit.dev**
+(David, 2026-12-04): the address every direction to him uses, a UAT step's
+link included, with the page's path appended (`/profile`, `/library`). The
+Replit connector's `replId` for this Repl is
+`1f4dceef-1d85-4176-b8e7-de6afe117cc4` (its title is "Overhype.me";
+`resolve_app_by_name` with "Overhypeme" finds nothing). Neither is ever
+guessed: before this was written down, sessions composed addresses such as
+`overhype.me.replit.dev`, which do not exist, and David had to correct them.
+If he reports a different address, it replaces this one here.
+
 ## The dev preview address is public, so its admin shortcut needs a key
 
 The workspace preview address (`*.replit.dev`) answers the open internet
