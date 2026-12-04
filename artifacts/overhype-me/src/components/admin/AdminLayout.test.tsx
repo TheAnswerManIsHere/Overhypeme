@@ -8,7 +8,7 @@ vi.mock("@workspace/replit-auth-web", () => ({
     role: "admin",
   }),
 }));
-import { isAdminNavItemActive } from "./AdminLayout";
+import { isAdminNavItemActive, menuTotal, NAV_ITEMS } from "./AdminLayout";
 
 describe("isAdminNavItemActive", () => {
   it("matches exact dashboard links only at /admin", () => {
@@ -24,5 +24,16 @@ describe("isAdminNavItemActive", () => {
   it("does not mark sibling routes with the same prefix as active", () => {
     expect(isAdminNavItemActive("/admin/facts-archive", "/admin/facts")).toBe(false);
     expect(isAdminNavItemActive("/admin/email-queue-history", "/admin/email-queue")).toBe(false);
+  });
+});
+
+describe("the menu's invite count (launch Phase 13, increment 4)", () => {
+  it("the Invites entry carries the unopened-invite count", () => {
+    expect(NAV_ITEMS.find((i) => i.href === "/admin/invites")?.badge).toBe("invites");
+  });
+  it("the collapsed menu's total counts work waiting, not unopened invites", () => {
+    expect(menuTotal({ moderation: 2, emailQueue: 1, invites: 7 })).toBe(3);
+    expect(menuTotal({ invites: 5 })).toBe(0);
+    expect(menuTotal({ moderation: null, safety: 1 })).toBe(1);
   });
 });

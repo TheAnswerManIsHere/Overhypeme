@@ -20,6 +20,10 @@
 --   revoked_at, revoked_by
 --   expires_at      30 days after the latest send
 --   sent_by         the admin who last sent it
+--   block_token     the random credential the invite email's "Don't send me
+--                   these" link carries. It resolves to the invite's address
+--                   only while the address is kept, so the link ends with the
+--                   address and no second copy of it outlives the invite.
 --
 -- Constraints:
 --   one live invite per address: a partial unique index on email where
@@ -47,6 +51,7 @@ CREATE TABLE IF NOT EXISTS "seed_invites" (
   "revoked_by" varchar REFERENCES "users"("id") ON DELETE SET NULL,
   "expires_at" timestamp with time zone NOT NULL,
   "sent_by" varchar REFERENCES "users"("id") ON DELETE SET NULL,
+  "block_token" varchar(32) NOT NULL,
   "created_at" timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT "seed_invites_status_check" CHECK ((("status")::text = ANY (ARRAY['sent'::text, 'opened'::text, 'joined'::text, 'revoked'::text, 'expired'::text]))),
   CONSTRAINT "seed_invites_joined_check" CHECK (((("status")::text = 'joined'::text) = ("joined_at" IS NOT NULL)) AND (("joined_user_id" IS NULL) OR (("status")::text = 'joined'::text))),
@@ -55,5 +60,6 @@ CREATE TABLE IF NOT EXISTS "seed_invites" (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS "UQ_seed_invites_token_hash" ON "seed_invites" ("token_hash");
+CREATE UNIQUE INDEX IF NOT EXISTS "UQ_seed_invites_block_token" ON "seed_invites" ("block_token");
 CREATE UNIQUE INDEX IF NOT EXISTS "UQ_seed_invites_live_email" ON "seed_invites" ("email") WHERE (("status")::text = ANY (ARRAY['sent'::text, 'opened'::text]));
 CREATE INDEX IF NOT EXISTS "idx_seed_invites_sent_at" ON "seed_invites" ("sent_at");

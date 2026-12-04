@@ -43,6 +43,16 @@ function scrubSentryEvent(event: Sentry.Event): void {
   }
 }
 
+/** The URL-valued attributes a span or trace may carry (the page's own address among them), scrubbed like every other URL. */
+const SPAN_URL_KEYS = ["url", "url.full", "http.url", "sentry.origin.url"] as const;
+
+function scrubUrlFields(data: Record<string, unknown> | undefined): void {
+  if (!data) return;
+  for (const key of SPAN_URL_KEYS) {
+    if (typeof data[key] === "string") data[key] = scrubUrl(data[key] as string, window.location.origin);
+  }
+}
+
 let monitoringStarted = false;
 
 /**
@@ -83,6 +93,8 @@ export function startMonitoring(): void {
     },
     beforeSendTransaction(event) {
       scrubSentryEvent(event);
+      scrubUrlFields(event.contexts?.trace?.data as Record<string, unknown> | undefined);
+      for (const span of event.spans ?? []) scrubUrlFields(span.data as Record<string, unknown> | undefined);
       return event;
     },
     beforeBreadcrumb(breadcrumb) {

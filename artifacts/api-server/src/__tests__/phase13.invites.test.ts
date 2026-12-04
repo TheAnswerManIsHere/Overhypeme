@@ -40,6 +40,9 @@ import {
   seedInviteSummary,
 } from "../lib/seedInvites.js";
 import { buildSeedInviteEmail } from "../lib/email.js";
+import { issueInviteToken, newToken, resolveInviteToken } from "../lib/emailChoices.js";
+import { menuCounts } from "../lib/adminDashboard.js";
+import { emailAddressTokensTable } from "@workspace/db/schema";
 
 process.env.RESEND_API_KEY = process.env.RESEND_API_KEY ?? "re_test_dummy";
 
@@ -72,6 +75,7 @@ async function invite(opts: { email?: string; status?: "sent" | "opened" | "expi
     expiresAt: new Date(now + (opts.expiresInMs ?? 30 * DAY)),
     revokedAt: status === "revoked" ? new Date(now - (opts.revokedAgoMs ?? 0)) : null,
     sentBy: admin,
+    blockToken: newToken(),
   }).returning({ id: seedInvitesTable.id });
   return { id: row!.id, token, email };
 }
@@ -144,6 +148,7 @@ after(async () => {
     await db.delete(usersTable).where(inArray(usersTable.id, ids));
   }
   await db.delete(emailSuppressionsTable).where(like(emailSuppressionsTable.addressNormalized, `${PREFIX}%`));
+  await db.delete(emailAddressTokensTable).where(like(emailAddressTokensTable.addressNormalized, `${PREFIX}%`));
 });
 
 describe("sending", () => {
@@ -420,5 +425,43 @@ describe("retention", () => {
     await createUser({ email: inv.email });
     const res = await request(adminApp).post(`/api/admin/invites/${inv.id}/resend`).send({});
     assert.equal(res.body.code, "ALREADY_MEMBER");
+  });
+});
+
+describe("the address leaves on schedule (Codex round 1, F3)", () => {
+  it("a sent invite keeps no second copy of the address; its own block link ends when the address is cleared; a friend's invite link to the same address keeps working", async () => {
+    const email = addr();
+    const res = await request(adminApp).post("/api/admin/invites").send({ addresses: email });
+    assert.equal(res.body.results[0].outcome, "sent", JSON.stringify(res.body));
+    const id = res.body.results[0].inviteId as number;
+    assert.equal((await db.select().from(emailAddressTokensTable).where(eq(emailAddressTokensTable.addressNormalized, email))).length, 0, "the send writes no shared per-address token");
+    const row = await rowOf(id);
+    assert.equal(await resolveInviteToken(db, row.blockToken), email, "the email's block link works while the invite keeps its address");
+
+    // A friend later shares a page with the same address: Phase 12's shared token.
+    const friendToken = await issueInviteToken(db, email);
+
+    assert.equal((await request(adminApp).post(`/api/admin/invites/${id}/revoke`).send({})).status, 200);
+    await db.update(seedInvitesTable).set({ revokedAt: new Date(Date.now() - 31 * DAY) }).where(eq(seedInvitesTable.id, id));
+    await runSeedInviteRetention();
+
+    assert.equal((await rowOf(id)).email, null);
+    assert.equal(await resolveInviteToken(db, row.blockToken), null, "the Seed invite's block link ends with its address");
+    assert.equal(await resolveInviteToken(db, friendToken), email, "a friend's invite link to the same address is untouched");
+    const left = await db.select({ email: seedInvitesTable.email }).from(seedInvitesTable).where(eq(seedInvitesTable.email, email));
+    assert.equal(left.length, 0, "no Seed row holds the address any more");
+  });
+});
+
+describe("the Invites menu count (Codex round 1, F4)", () => {
+  it("counts live, unopened invites, the same reading as the Seed tile's", async () => {
+    const before = await menuCounts();
+    await invite();
+    await invite();
+    await invite({ status: "opened" });
+    await invite({ expiresInMs: -1000 });
+    const after = await menuCounts();
+    assert.equal((after.invites ?? 0) - (before.invites ?? 0), 2);
+    assert.equal(after.invites, (await seedInviteSummary()).notYetOpened);
   });
 });

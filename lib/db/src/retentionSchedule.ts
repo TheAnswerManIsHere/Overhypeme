@@ -234,7 +234,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   seed_invites: {
-    personal: "an invited address, the admin who sent or revoked the invite, and the account that joined with it",
+    personal: "an invited address, the random credential its email's block link carries (which resolves only while the address is kept), the admin who sent or revoked the invite, and the account that joined with it",
     rules: [
       { kind: "job", job: "retention-windows", window: `the invited address is cleared ${SEED_INVITE_ADDRESS_RETENTION_DAYS} days after the invite expires or is revoked, and once the account that joined with it is deleted; the row keeps its dates and state` },
       { kind: "account-deletion", effect: "anonymised" },

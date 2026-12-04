@@ -28,9 +28,12 @@ export const seedInvitesTable = pgTable("seed_invites", {
   revokedBy: varchar("revoked_by").references(() => usersTable.id, { onDelete: "set null" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   sentBy: varchar("sent_by").references(() => usersTable.id, { onDelete: "set null" }),
+  /** The email's "Don't send me these" credential; resolves to the address only while the address is kept. */
+  blockToken: varchar("block_token", { length: 32 }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("UQ_seed_invites_token_hash").on(t.tokenHash),
+  uniqueIndex("UQ_seed_invites_block_token").on(t.blockToken),
   uniqueIndex("UQ_seed_invites_live_email").on(t.email).where(sql`((${t.status})::text = ANY (ARRAY['sent'::text, 'opened'::text]))`),
   index("idx_seed_invites_sent_at").on(t.sentAt),
   check("seed_invites_status_check", sql`((${t.status})::text = ANY (ARRAY['sent'::text, 'opened'::text, 'joined'::text, 'revoked'::text, 'expired'::text]))`),

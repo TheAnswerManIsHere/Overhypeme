@@ -13,7 +13,7 @@ import { SEED_INVITE_ADDRESS_RETENTION_DAYS } from "@workspace/db/retention-sche
 import type { DbTransaction } from "./auth";
 import { buildSeedInviteEmail, sendEmail } from "./email";
 import { inviteBlockUrl } from "./emailLinks";
-import { issueInviteToken, normalizeAddress, suppressionBlock } from "./emailChoices";
+import { newToken, normalizeAddress, suppressionBlock } from "./emailChoices";
 import { randomToken, sha256Hex } from "./signInIdentities";
 import { getSiteBaseUrl } from "./siteUrl";
 import { isEmailShape } from "./validators/emailShape";
@@ -89,9 +89,14 @@ async function hasAccount(tx: Executor, email: string): Promise<boolean> {
   return !!row;
 }
 
-/** The new token's link goes out in the same transaction that stores its hash, so a failed queue leaves no invite and no email. */
-async function queueInviteEmail(tx: DbTransaction, email: string, token: string): Promise<void> {
-  const blockUrl = inviteBlockUrl(getSiteBaseUrl(), await issueInviteToken(tx, email));
+/**
+ * The new token's link goes out in the same transaction that stores its hash,
+ * so a failed queue leaves no invite and no email. Its "Don't send me these"
+ * link carries the invite's own block credential, never the shared per-address
+ * one, so no copy of the address outlives the invite's retention.
+ */
+async function queueInviteEmail(tx: DbTransaction, email: string, token: string, blockToken: string): Promise<void> {
+  const blockUrl = inviteBlockUrl(getSiteBaseUrl(), blockToken);
   await sendEmail(
     { to: email, kind: "seed_invite", ...buildSeedInviteEmail(inviteUrl(token), SEED_INVITE_EXPIRY_DAYS, blockUrl) },
     tx,
@@ -113,9 +118,9 @@ export async function sendSeedInvite(adminId: string, rawAddress: string): Promi
     const { token, fields } = freshSend(adminId);
     const [row] = await tx
       .insert(seedInvitesTable)
-      .values({ email, ...fields })
-      .returning({ id: seedInvitesTable.id });
-    await queueInviteEmail(tx, email, token);
+      .values({ email, blockToken: newToken(), ...fields })
+      .returning({ id: seedInvitesTable.id, blockToken: seedInvitesTable.blockToken });
+    await queueInviteEmail(tx, email, token, row!.blockToken);
     return { address: email, outcome: "sent", inviteId: row!.id };
   });
 }
@@ -156,7 +161,7 @@ export async function resendSeedInvite(adminId: string, id: number): Promise<Inv
       .update(seedInvitesTable)
       .set({ ...fields, openedAt: null })
       .where(eq(seedInvitesTable.id, id));
-    await queueInviteEmail(tx, email, token);
+    await queueInviteEmail(tx, email, token, row.blockToken);
     return { ok: true };
   });
 }

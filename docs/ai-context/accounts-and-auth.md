@@ -248,6 +248,13 @@ a new account-creating route does not call it. **Until launch Phase 18 a
 sign-up without an invite still succeeds**; Phase 18 refuses on the same
 consume result.
 
+The invite email's "Don't send me these" link carries the invite's own
+`block_token`, not the shared per-address token a friend's share invite
+uses: `resolveInviteToken` accepts it only while the invite keeps its
+address, so the link ends when the retention job clears it and no second
+copy of the address outlives the invite. A block already made stays in
+`email_suppressions`.
+
 ## Email verification
 
 `GET /auth/verify-email?token=...` (`localAuth.ts:442-529`), `GET

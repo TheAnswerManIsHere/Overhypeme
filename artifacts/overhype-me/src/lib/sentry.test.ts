@@ -202,3 +202,26 @@ describe("sentry.ts beforeBreadcrumb filter", () => {
     expect(() => hooks.beforeBreadcrumb(crumb)).not.toThrow();
   });
 });
+
+describe("sentry.ts keeps a Seed invite's token out of monitoring (launch Phase 13, increment 4)", () => {
+  const TOKEN = "f".repeat(64);
+  const page = `https://overhype.me/invite#t=${TOKEN}`;
+
+  it("drops the fragment from an error's page address and from a navigation breadcrumb", async () => {
+    const { hooks } = await loadSentry(false);
+    const event = hooks.beforeSend({ request: { url: page } });
+    expect(JSON.stringify(event)).not.toContain(TOKEN);
+    const crumb = hooks.beforeBreadcrumb({ category: "navigation", data: { from: `/invite#t=${TOKEN}`, to: "/invite" } });
+    expect(JSON.stringify(crumb)).not.toContain(TOKEN);
+  });
+
+  it("drops it from a transaction's page address, its trace and its spans", async () => {
+    const { hooks } = await loadSentry(false);
+    const tx = hooks.beforeSendTransaction({
+      request: { url: page },
+      contexts: { trace: { data: { "url.full": page } } },
+      spans: [{ data: { url: page, "http.url": page } }],
+    });
+    expect(JSON.stringify(tx)).not.toContain(TOKEN);
+  });
+});

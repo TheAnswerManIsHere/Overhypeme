@@ -40,10 +40,18 @@ export function scrubObject(value: unknown, depth = 0): unknown {
   return value;
 }
 
+/**
+ * A URL as monitoring may keep it: sensitive query values filtered, and the
+ * fragment dropped. A fragment never reaches a server, so the only place it
+ * travels is the browser's own record of the page; the site carries
+ * credentials there on purpose (a Seed invite's link, `/invite#t=…`), so no
+ * fragment is ever kept (launch Phase 13, increment 4).
+ */
 export function scrubUrl(rawUrl: string, base = "http://internal.invalid"): string {
   try {
     const url = new URL(rawUrl, base);
-    let mutated = false;
+    let mutated = url.hash !== "" || rawUrl.includes("#");
+    url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (isSensitiveKey(key)) {
         url.searchParams.set(key, "[Filtered]");
@@ -51,7 +59,7 @@ export function scrubUrl(rawUrl: string, base = "http://internal.invalid"): stri
       }
     }
     if (!mutated) return rawUrl;
-    if (rawUrl.startsWith("/")) return `${url.pathname}${url.search}${url.hash}`;
+    if (rawUrl.startsWith("/")) return `${url.pathname}${url.search}`;
     return url.toString();
   } catch {
     return rawUrl;
