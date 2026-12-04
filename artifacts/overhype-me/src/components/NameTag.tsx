@@ -7,6 +7,7 @@ import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { useState, useRef, useEffect } from "react";
 import { Pencil } from "lucide-react";
 import { usePersonName } from "@/hooks/use-person-name";
+import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useLocation } from "wouter";
 import {
@@ -31,6 +32,9 @@ function canApply(draftPronouns: string): boolean {
 
 export function NameTag() {
   const { name, pronouns, pronounsSupplied, setName, setPronouns } = usePersonName();
+  // The label shows what facts render with, the fallback included (#1557);
+  // the editor's draft starts from the chosen name, never the fallback.
+  const shown = useRenderIdentity();
   const { user, isAuthenticated, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
@@ -146,7 +150,7 @@ export function NameTag() {
   if (isAuthenticated && user) {
     // Always read displayName from PersonNameContext — synced from auth on login
     // and updated immediately after a profile save without needing a token refresh.
-    const displayName = name || (user as { displayName?: string }).displayName || "User";
+    const displayName = shown.name || (user as { displayName?: string }).displayName || "User";
     // Signed in, the pronouns shown are the ACCOUNT's own, or none (identity-flow
     // Phase 4): the browser copy can hold a different choice, or the rendering
     // fallback, and the account mirror does not always replace it. A Profile
@@ -184,7 +188,7 @@ export function NameTag() {
         title="Change name & pronouns"
       >
         <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide hidden sm:block">As:</span>
-        <span className="text-sm font-bold text-foreground font-display">{name}</span>
+        <span className="text-sm font-bold text-foreground font-display">{shown.name}</span>
         {displayPron && <span className="text-xs text-muted-foreground">({displayPron})</span>}
         <Pencil className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
       </button>

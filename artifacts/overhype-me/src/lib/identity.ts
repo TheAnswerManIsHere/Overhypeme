@@ -88,6 +88,31 @@ export interface IdentityDecisionInput {
    * asked to do something, so the content-first exception has done its job.
    */
   actionPending?: boolean;
+  /**
+   * The visitor closed the sheet in this browser tab without a name (#1557).
+   * Outside a creation route the sheet then stays away and pages render with
+   * the fallback identity; it never makes the chosen identity complete.
+   */
+  dismissed?: boolean;
+}
+
+/** The fallback identity a dismissed tab renders with: the system's default example person (#983, #1557). */
+export const FALLBACK_NAME = "David Franklin";
+
+/**
+ * The creation routes (#1557, Q16): the meme and Overhype builders under a
+ * fact, and the old picture path that redirects to the Overhype one. They put
+ * the visitor's name into something made, so a dismissal never stops them
+ * asking, and closing the sheet on one cancels the creation.
+ */
+export function isCreationRoute(path: string): boolean {
+  return creationRouteFactPath(path) !== null;
+}
+
+/** The fact page a creation route belongs to (`/facts/:id`), or null when the path is not a creation route. */
+export function creationRouteFactPath(path: string): string | null {
+  const s = segments(path);
+  return s.length === 3 && s[0] === "facts" && (s[2] === "meme" || s[2] === "overhype" || s[2] === "picture") ? `/facts/${s[1]}` : null;
 }
 
 /**
@@ -115,6 +140,10 @@ export function shouldAskForIdentity(input: IdentityDecisionInput): boolean {
   const { auth, completeness, accountDisplayName, location, landingLocation, landingLapsed } = input;
   if (auth === "loading") return false;
   if (isSuppressedPath(location)) return false;
+  // A dismissed tab is not asked again outside a creation route (#1557): an
+  // action waiting there runs with the fallback, since none of them puts the
+  // visitor's name into anything made.
+  if (input.dismissed && !isCreationRoute(location)) return false;
   if (!input.actionPending && !landingLapsed && location === landingLocation && isLandingExceptionPath(landingLocation)) {
     return false;
   }

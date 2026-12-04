@@ -8,8 +8,7 @@ import { useState } from "react";
 import { NameTag } from "@/components/NameTag";
 import { AccountMenuAvatarTrigger } from "@/components/layout/AccountMenu";
 import { CreditsChip } from "@/components/layout/CreditsChip";
-import { usePersonName } from "@/hooks/use-person-name";
-import { useAskBefore } from "@/hooks/use-identity-gate";
+import { useAskBefore, useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { storeBearerToken } from "@/lib/bearerToken";
 
@@ -35,7 +34,7 @@ function FlameMark({ className = "" }: { className?: string }) {
 
 export function Navbar() {
   const { user, isAuthenticated, isLoading: authLoading, role } = useAuth();
-  const { name } = usePersonName();
+  const { name } = useRenderIdentity();
   const { data: profile } = useGetMyProfile({
     query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, staleTime: 60_000 }
   });

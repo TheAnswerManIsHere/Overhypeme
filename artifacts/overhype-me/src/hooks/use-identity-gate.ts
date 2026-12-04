@@ -6,7 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "r
 import { useAuth } from "@workspace/replit-auth-web";
 import { useLocation } from "wouter";
 import { LANDING_LOCATION, usePersonName } from "@/hooks/use-person-name";
-import { canShowPersonalizedContent, canStartBuilder, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, type IdentityAuthState, type IdentityDecisionInput } from "@/lib/identity";
+import { canShowPersonalizedContent, canStartBuilder, FALLBACK_NAME, identityAuthStateFor, isAccountComplete, mustWaitForIdentity, shouldAskForIdentity, type IdentityAuthState, type IdentityDecisionInput } from "@/lib/identity";
+import { DEFAULT_PRONOUNS } from "@/lib/pronouns";
 
 export interface IdentityGate {
   /** The identity sheet should be open on this page now. */
@@ -54,6 +55,47 @@ export function builderSeedFor(
  * is a fresh page load, so it lands afresh.
  */
 let landingLapsed = false;
+
+/**
+ * Whether the visitor closed the sheet in this browser tab without a name
+ * (#1557). Tab lifetime is the browser's session storage (Q15, Q19): a reload
+ * keeps it, a freshly opened tab or a later visit asks again, and a tab the
+ * browser duplicates or restores carries it over. Held at module level, like
+ * the pending action, so every consumer sees the same answer; sign-out clears
+ * it with the rest of the browser identity.
+ */
+const DISMISSED_KEY = "identity_sheet_dismissed";
+function readDismissed(): boolean {
+  try { return sessionStorage.getItem(DISMISSED_KEY) === "1"; } catch { return false; }
+}
+let dismissed = readDismissed();
+const dismissedListeners = new Set<() => void>();
+function setDismissed(next: boolean) {
+  dismissed = next;
+  try {
+    if (next) sessionStorage.setItem(DISMISSED_KEY, "1");
+    else sessionStorage.removeItem(DISMISSED_KEY);
+  } catch { /* blocked storage: the close lasts this page load only */ }
+  dismissedListeners.forEach((l) => l());
+}
+function subscribeDismissed(listener: () => void) {
+  dismissedListeners.add(listener);
+  return () => dismissedListeners.delete(listener);
+}
+const getDismissed = () => dismissed;
+function useIdentityDismissed(): boolean {
+  return useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
+}
+
+/** The sheet's close (×, Escape): this tab browses with the fallback identity until a name is chosen. */
+export function dismissIdentitySheet() {
+  setDismissed(true);
+}
+
+/** Sign-out: forget this tab's close, so the next page asks like any other. */
+export function clearIdentityDismissal() {
+  setDismissed(false);
+}
 
 /**
  * The one in-page action waiting for a complete identity (Phase 3). Held at
@@ -105,6 +147,7 @@ export function resetIdentityGateForTest() {
   landingLapsed = false;
   askSnapshot = null;
   pendingListeners.forEach((l) => l());
+  setDismissed(false);
 }
 
 interface GateState {
@@ -117,6 +160,7 @@ interface GateState {
 
 function useGateState(): GateState {
   const { user, isAuthenticated, isLoading, status } = useAuth();
+  const isDismissed = useIdentityDismissed();
   const { name, pronouns, pronounsSupplied, shareLinkResolved } = usePersonName();
   const [location] = useLocation();
   if (location !== LANDING_LOCATION) landingLapsed = true;
@@ -137,6 +181,7 @@ function useGateState(): GateState {
       location,
       landingLocation: LANDING_LOCATION,
       landingLapsed,
+      dismissed: isDismissed,
     },
     auth,
     builderReady: shareLinkResolved && canStartBuilder(auth, completeness, accountComplete),
@@ -239,4 +284,48 @@ export function ShareLinkResolver(): null {
     if (!isLoading) resolveShareLink(isAuthenticated);
   }, [isLoading, isAuthenticated, resolveShareLink]);
   return null;
+}
+
+/** What a page renders the visitor's facts with (#1557). */
+export interface RenderIdentity {
+  name: string;
+  pronouns: string;
+  /** Some half came from the fallback, not from the visitor, a link or the account. */
+  isFallback: boolean;
+}
+
+/**
+ * The identity a page RENDERS with, never the one anything saves or sends
+ * (#1557). Until the tab is dismissed it is the browser copy, exactly as
+ * before. Once dismissed, each half resolves account first when signed in
+ * (the browser mirror copies nothing for an account without a name, so an
+ * account's own pronouns would otherwise be lost), then the browser copy's
+ * supplied half, and only a half still missing takes the fallback, David
+ * Franklin, he/him. The fallback is known by where it came from, never by
+ * comparing names: a visitor may choose David Franklin. It writes nothing and
+ * changes neither completeness nor the builder seed.
+ */
+export function renderIdentityFor(
+  dismissedTab: boolean,
+  auth: IdentityAuthState,
+  account: { displayName?: string | null; pronouns?: string | null } | null,
+  browser: { name: string; pronouns: string; pronounsSupplied: boolean },
+): RenderIdentity {
+  if (!dismissedTab) return { name: browser.name, pronouns: browser.pronouns, isFallback: false };
+  const signedIn = auth === "signedIn";
+  const name = (signedIn ? account?.displayName?.trim() : "") || browser.name.trim();
+  const pronouns = (signedIn ? account?.pronouns?.trim() : "") || (browser.pronounsSupplied ? browser.pronouns.trim() : "");
+  return {
+    name: name || FALLBACK_NAME,
+    pronouns: pronouns || DEFAULT_PRONOUNS,
+    isFallback: !name || !pronouns,
+  };
+}
+
+export function useRenderIdentity(): RenderIdentity {
+  const { user, isAuthenticated } = useAuth();
+  const { name, pronouns, pronounsSupplied } = usePersonName();
+  const isDismissed = useIdentityDismissed();
+  const account = user as { displayName?: string | null; pronouns?: string | null } | null;
+  return renderIdentityFor(isDismissed, isAuthenticated ? "signedIn" : "signedOut", account, { name, pronouns, pronounsSupplied });
 }

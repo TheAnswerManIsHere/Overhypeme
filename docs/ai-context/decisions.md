@@ -13,6 +13,18 @@
 
 ---
 
+### 2026-12-03 · The name sheet can be closed; a closed tab browses as David Franklin (Issue #1557, Q15: 1, Q16: 1, Q17: 1, Q18: 1, Q19: 1)
+- **Decision:** David, 2026-12-03: *"Actually, I changed my mind. We really do need a close button. If someone closes it without setting a name, default to "David Franklin" "he/him"."* He then answered Q15–Q19 with 1 and approved `PLAN_IDENTITY_SHEET_CLOSE.md`.
+  - The sheet has a × (and Escape) on phone and desktop. Closing it saves nothing.
+  - **A closed tab renders as David Franklin, he/him** (the default example person, #983), only for the halves nobody supplied. Signed in, the account's own halves come first. It is never saved to the browser or an account, and it never makes the identity complete (Q15, Q17).
+  - **Tab lifetime** is the browser's session storage: a reload keeps it, a freshly opened tab or a later visit asks again, and a tab the browser duplicates or restores carries it over (Q19). Sign-out clears it.
+  - **Creation still asks** (Q16). The meme and Overhype builders under a fact open the sheet again, and closing it there cancels the creation and returns to the fact page (Q18).
+- **Supersedes:** the identity flow's "the welcome sheet … cannot be dismissed without saving" (`PLAN_IDENTITY_FLOW.md`, *The prompt is the welcome sheet*).
+- **Dissent:** none on the reversal itself. Claude recommended keeping the gate under Q14 (Issue #1547) because a closed sheet would show facts with a blank name; the David Franklin fallback answers that.
+- **Why:** a visitor who will not give a name should still be able to use the site.
+- **Reference:** Issue #1557; `docs/plans/PLAN_IDENTITY_SHEET_CLOSE.md`; `artifacts/overhype-me/src/lib/identity.ts`, `src/hooks/use-identity-gate.ts`.
+- **Revisit if:** David Franklin starts appearing in shared content, or visitors close the sheet so often that personalisation suffers.
+
 ### 2026-12-03 · Someone Else ships behind a switch, off on the published site, United States only; Illinois is served (Issue #1521, Q43: 2, Q50: 1, Q52: 1)
 - **Decision:** David, 2026-12-03, answering the plan "A friend's photo goes live at launch: the protections" (`PLAN_FRIEND_PHOTO_PROTECTIONS.md`): *"q43 2. … q50 1"*, then at approval *"q51 1. q52 1. approved"*.
   - **The switch (Q50: 1).** Someone Else (an AI picture made from a friend's photo) is off unless an administrator turns it on, on the admin Operations page. It ships first and is off on the published site at merge. Off means: not offered on any page, a link asking for it (Fact of the Day's "Overhype It") lands on Me, and the server refuses a friend's photo upload, "Check again" on a friend's photo and the Someone Else command, each before any outside call or credit. A picture already admitted finishes. Me is unaffected. David turns it on himself at the end of the plan.

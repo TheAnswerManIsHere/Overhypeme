@@ -3,7 +3,7 @@
  * pronouns is asked once through the welcome sheet, and the answer saves to
  * the account, not only to this browser.
  *
- * @purpose Proves the welcome sheet, for a signed-in account, saves through the validated profile write and then re-reads the account before closing; that a refused write or a re-read that does not land keeps what was typed, says so and offers Save again; and that signed out it saves only to the browser.
+ * @purpose Proves the welcome sheet, for a signed-in account, saves through the validated profile write and then re-reads the account before closing; that a refused write or a re-read that does not land keeps what was typed, says so and offers Save again; that signed out it saves only to the browser; and that its close (× or Escape, #1557) saves nothing anywhere, typed text included.
  * @subsystem accounts-auth
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +19,8 @@ let browser = { name: "Raena", pronouns: "she/her", pronounsSupplied: true };
 
 vi.mock("@workspace/api-client-react", () => ({ useUpdateMyProfile: () => ({ mutateAsync }) }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: signedIn, refreshUser, user: accountUser }) }));
-vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ shouldAsk: true }) }));
+const dismissIdentitySheet = vi.fn();
+vi.mock("@/hooks/use-identity-gate", () => ({ useIdentityGate: () => ({ shouldAsk: true }), dismissIdentitySheet: () => dismissIdentitySheet() }));
 vi.mock("@/hooks/use-person-name", () => ({
   usePersonName: () => ({ ...browser, setName, setPronouns }),
 }));
@@ -37,6 +38,7 @@ beforeEach(() => {
   refreshUser.mockReset();
   setName.mockReset();
   setPronouns.mockReset();
+  dismissIdentitySheet.mockReset();
   signedIn = true;
   accountUser = null;
   browser = { name: "Raena", pronouns: "she/her", pronounsSupplied: true };
@@ -98,4 +100,26 @@ describe("the welcome sheet signed out", () => {
     await waitFor(() => expect(setName).toHaveBeenCalledWith("Raena"));
     expect(mutateAsync).not.toHaveBeenCalled();
   });
+});
+
+describe("closing the sheet (#1557)", () => {
+  for (const how of ["the ×", "Escape"] as const) {
+    it(`${how} closes it without saving anything, signed in or out, even with a name typed`, async () => {
+      for (const who of [true, false]) {
+        signedIn = who;
+        const { unmount } = render(<WelcomeModal />);
+        const input = (await screen.findAllByTestId("identity-name-input", {}, { timeout: 2000 }))[0]! as HTMLInputElement;
+        fireEvent.change(input, { target: { value: "Someone Typed" } });
+        if (how === "the ×") fireEvent.click(screen.getAllByTestId("identity-close")[0]!);
+        else fireEvent.keyDown(document, { key: "Escape" });
+        await waitFor(() => expect(screen.queryAllByTestId("identity-sheet")).toHaveLength(0));
+        expect(dismissIdentitySheet).toHaveBeenCalledTimes(1);
+        expect(mutateAsync).not.toHaveBeenCalled();
+        expect(setName).not.toHaveBeenCalled();
+        expect(setPronouns).not.toHaveBeenCalled();
+        unmount();
+        dismissIdentitySheet.mockReset();
+      }
+    });
+  }
 });
