@@ -42,6 +42,7 @@ import {
   asyncJobsTable,
   creditLedgerTable,
   creditPurchasesTable,
+  entitlementSourceDisputesTable,
   membershipEntitlementsTable,
   membershipHistoryTable,
   stripeCheckCoverageTable,
@@ -62,7 +63,8 @@ import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setOperationalHealthDepsForTest, evaluateOperationalHealth } from "../lib/operationalHealth.js";
 import { __setStripeCheckDepsForTest, runStripeCheck, scheduledStripeCheck, STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_QUEUE } from "../lib/stripeCheck/run.js";
-import { repairFromStripe } from "../lib/stripeCheck/repair.js";
+import { __setDisputeNoticeForTest, repairFromStripe } from "../lib/stripeCheck/repair.js";
+import { eventObjectIds } from "../lib/stripeEventObjects.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
@@ -113,6 +115,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     __setFakeStripeAccountForTests(null);
     __setStripeCheckAccountForTest(null);
     __setStripeCheckDepsForTest(null);
+    __setDisputeNoticeForTest(null);
     __setAlertCaptureForTest(null);
     __setOperationalHealthDepsForTest(null);
     while (restores.length > 0) restores.pop()!();
@@ -289,7 +292,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     assert.deepEqual(await history(m.userId), rows, "no second history row");
     // Retried by hand: nothing to change.
     const { client } = await (await import("../lib/stripeClient.js")).getVerifiedStripeClient();
-    const retry = await repairFromStripe({ objectId: pack.session.id, kind: "payment_unrecorded", explained: false }, { stripe: client, live: false, allowRemoval: true, actor: { kind: "schedule" } });
+    const retry = await repairFromStripe({ objectId: pack.session.id, kind: "payment_unrecorded", missedIds: new Set() }, { stripe: client, live: false, allowRemoval: true, actor: { kind: "schedule" } });
     assert.equal(retry.outcome, "nothing_to_change");
   });
 
@@ -357,6 +360,49 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     assert.deepEqual(await openItems(), []);
   });
 
+  it("an invoice event names its subscription, as the invoice handlers read it", () => {
+    const ids = eventObjectIds({ data: { object: { id: "in_1", object: "invoice", parent: { type: "subscription_details", subscription_details: { subscription: "sub_1" } } } } } as unknown as Stripe.Event);
+    assert.deepEqual(ids.sort(), ["in_1", "sub_1"]);
+  });
+
+  it("a subscription never recorded, whose payment is disputed, is recorded with the dispute's hold and never gives access, even at a brake of 0", async () => {
+    useAccount();
+    await setBrake(0);
+    const m = await member();
+    const bought = account.subscribe(m.customer, m.userId); // withheld
+    const dispute = account.openDispute(account.paymentIntentOfInvoice(bought.invoice.id)); // withheld
+    const summary = await check();
+    assert.equal(summary.complete, true, summary.incomplete.join("; "));
+    assert.equal(await tier(m.userId), "registered", "the open dispute holds the access from the start");
+    assert.equal(await sourceStatus(bought.subscription.id), "active", "the subscription is recorded");
+    const [row] = await db.select().from(entitlementSourceDisputesTable).where(eq(entitlementSourceDisputesTable.stripeDisputeId, dispute.dispute.id));
+    assert.equal(row?.status, "needs_response", "with its dispute, in the same step");
+    assert.equal(summary.brake?.engaged, false, "recording a hold on access never had is no removal");
+  });
+
+  it("a credit pack's dispute repaired from Stripe raises the admin alert once, unless its own missed event will on replay", async () => {
+    useAccount();
+    const sent: string[] = [];
+    __setDisputeNoticeForTest(async (o) => { sent.push(o.disputeId); });
+    const m = await member();
+    const p = account.buyOnce(m.customer, m.userId, "pack");
+    await deliver(...p.events);
+    const d = account.openDispute(p.paymentIntent.id); // withheld, and past the replay window
+    __setStripeCheckDepsForTest({ missedEvents: async () => [] });
+    await check();
+    assert.deepEqual(sent, [d.dispute.id], "the repair raised the alert the webhook would have");
+    await check();
+    assert.deepEqual(sent, [d.dispute.id], "once: a later run knows the dispute");
+
+    // A second pack whose dispute's own event is still replayable: the replay raises it, not the repair.
+    const q = account.buyOnce(m.customer, m.userId, "pack");
+    await deliver(...q.events);
+    const e = account.openDispute(q.paymentIntent.id); // withheld
+    __setStripeCheckDepsForTest({ missedEvents: async () => [{ id: e.events[0]!.id, objectIds: eventObjectIds(e.events[0]!) }], replay: async () => ({ outcome: "processed" }) });
+    await check();
+    assert.deepEqual(sent, [d.dispute.id], "no second alert from the repair");
+  });
+
   it("one failing repair does not stop the others, stays listed with why, and its missed event is not replayed", async () => {
     useAccount();
     const m = await member();
@@ -384,7 +430,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
   });
 
   it("above the brake no access is removed and each removal is held, restorations still apply, and health stays red with the events unreplayed", async () => {
-    useAccount();
+    useAccount(33); // the renewal below lands about three days ago: outside the in-flight window, inside the missed-event lookback
     await setBrake(1);
     const a = await member();
     const b = await member();
@@ -392,6 +438,8 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const subB = account.subscribe(b.customer, b.userId);
     await deliver(...subA.events, ...subB.events);
     account.advance(60);
+    // A renewal of A, its events withheld: the invoice names A only under parent.subscription_details.
+    const renewA = account.renew(subA.subscription.id, { paid: true });
     const cancelA = account.cancel(subA.subscription.id); // withheld
     const cancelB = account.cancel(subB.subscription.id); // withheld
     const c = await member();
@@ -399,7 +447,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
 
     __setOperationalHealthDepsForTest({ lanes: async () => [], tasks: async () => [], jobs: async () => ({ unclaimedQueues: [], held: [] }) });
     const summary = await check();
-    assert.equal(summary.brake?.engaged, true, JSON.stringify(summary.brake));
+    assert.equal(summary.brake?.engaged, true, JSON.stringify(summary));
     assert.equal(summary.brake?.members, 2);
     assert.deepEqual([...summary.brake!.held].sort(), [subA.subscription.id, subB.subscription.id].sort());
     assert.equal(await tier(a.userId), "legendary", "no access removed above the brake");
@@ -407,6 +455,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     assert.ok((await balance(c.userId)) >= FAKE_PACK_CREDITS, "the restoration in the same run applied");
     assert.equal(await claimed(pack.events), pack.events.length);
     assert.equal(await claimed([...cancelA, ...cancelB]), 0, "held removals' events are not replayed");
+    assert.equal(await claimed(renewA.events.filter((e) => e.type.startsWith("invoice."))), 0, "nor an invoice event about the held subscription");
     const held = alerts.filter((x) => x.extra["heldByBrake"] !== undefined);
     assert.equal(held.length, 1, "one push for the brake");
     assert.equal((await evaluateOperationalHealth()).healthy, false, "held removals leave the address unhealthy");

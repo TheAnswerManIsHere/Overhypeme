@@ -79,7 +79,7 @@ import { runBoundedApply } from "../membershipLease";
 type Tx = Parameters<Parameters<typeof runBoundedApply>[0]>[0];
 import { findSourceByProviderRef } from "../membershipSources";
 import { applyPack, isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "../credits/pack";
-import { isAppSubscription, prepareMembershipGrant } from "../credits/membership";
+import { isAppSubscription, paymentIntentForInvoice, prepareMembershipGrant } from "../credits/membership";
 import { notifyAdminsOfDispute } from "../adminNotify";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import { logger } from "../logger";
@@ -104,8 +104,13 @@ export type RepairOutcome =
 export interface RepairRequest {
   objectId: string;
   kind: StripeCheckKind;
-  /** Whether a missed event about this object is in Stripe's list (its replay then sends the new-dispute notice). */
-  explained: boolean;
+  /**
+   * Every object id a missed Stripe event names (the health check's list). A
+   * dispute whose own id is here has its creation event still to be replayed,
+   * and that replay sends its admin alert; for any other dispute this repair
+   * records for the first time, the repair sends it.
+   */
+  missedIds: ReadonlySet<string>;
 }
 
 export interface RepairOptions {
@@ -155,6 +160,22 @@ interface Work {
   newDisputes?: Stripe.Dispute[];
 }
 
+/** Disputes whose admin alert this repair owes: those no missed event will bring on replay. */
+const noticesOwed = (disputes: Stripe.Dispute[], missedIds: ReadonlySet<string>): Stripe.Dispute[] =>
+  disputes.filter((d) => !missedIds.has(d.id));
+
+/** Every dispute Stripe holds on one payment, or null when the list could not be read to the end. */
+async function disputesOn(stripe: StripeApi, paymentIntentId: string): Promise<Stripe.Dispute[] | null> {
+  const listed = await listAllPages<Stripe.Dispute>((p) => stripe.disputes.list({ payment_intent: paymentIntentId, ...p }));
+  return listed.complete ? listed.items : null;
+}
+
+let disputeNotice: typeof notifyAdminsOfDispute = notifyAdminsOfDispute;
+/** Test seam: where a repair's new-dispute admin alert goes. */
+export function __setDisputeNoticeForTest(fn: typeof notifyAdminsOfDispute | null): void {
+  disputeNotice = fn ?? notifyAdminsOfDispute;
+}
+
 async function recordRow(actorId: string | null, detail: Record<string, unknown>): Promise<void> {
   await db.insert(adminActionsTable).values({ actorId, action: REPAIR_ACTION, detail });
 }
@@ -192,12 +213,12 @@ async function repair(req: RepairRequest, opts: RepairOptions): Promise<RepairOu
   const { stripe } = opts;
   const id = req.objectId;
   let work: Work | RepairOutcome;
-  if (id.startsWith("sub_")) work = await subscriptionWork(stripe, id);
-  else if (id.startsWith("cs_")) work = await checkoutWork(stripe, id, opts.live, req.explained);
+  if (id.startsWith("sub_")) work = await subscriptionWork(stripe, id, req.missedIds);
+  else if (id.startsWith("cs_")) work = await checkoutWork(stripe, id, opts.live, req.missedIds);
   else if (id.startsWith("in_")) work = await invoiceWork(stripe, id);
   else if (id.startsWith("du_") || id.startsWith("dp_")) work = await disputeWork(stripe, id, req);
   else if (req.kind === "access_kept") work = await lifetimeRefundWork(stripe, id);
-  else work = await purchaseWork(stripe, id);
+  else work = await purchaseWork(stripe, id, req.missedIds);
   if ("outcome" in work) return work;
   return applyWork(work, opts.allowRemoval);
 }
@@ -219,20 +240,56 @@ async function userOfCustomer(customerId: string | null): Promise<string | null>
   return row?.id ?? null;
 }
 
-/** A subscription: its refresh, which also creates a missing source (linking the customer as the first purchase's event does). */
-async function subscriptionWork(stripe: StripeApi, subscriptionId: string): Promise<Work | RepairOutcome> {
+/**
+ * A subscription: its refresh, which also creates a missing source (linking
+ * the customer as the first purchase's event does), with every dispute Stripe
+ * holds on its paid invoices applied in the same transaction. A subscription
+ * repaired into existence or back into access while one of its payments is
+ * disputed therefore never shows the access at any committed point: the
+ * dispute's hold (or a lost one's revocation) lands with it, as a lifetime
+ * purchase's does (PR #1589 round 1).
+ */
+async function subscriptionWork(stripe: StripeApi, subscriptionId: string, missedIds: ReadonlySet<string>): Promise<Work | RepairOutcome> {
   let sub: Stripe.Subscription;
   try { sub = await stripe.subscriptions.retrieve(subscriptionId); } catch { return noop("retrieval_failed"); }
   const local = await findSourceByProviderRef(db, "stripe_subscription", subscriptionId);
   if (!local && !isAppSubscription(sub)) return { outcome: "refused", reason: "this subscription is not one of ours" };
+  // Its disputes, read before the lease is taken (the refresh holds it across one bounded read only).
+  const invoices = await listAllPages<Stripe.Invoice>((p) => stripe.invoices.list({ subscription: subscriptionId, status: "paid", ...p }));
+  if (!invoices.complete) return noop("incomplete_enumeration");
+  const disputes: Stripe.Dispute[] = [];
+  for (const invoice of invoices.items) {
+    if (!invoice.id || invoice.amount_paid <= 0) continue;
+    let pi: string | null;
+    try { pi = await paymentIntentForInvoice(stripe, invoice.id); } catch { return noop("retrieval_failed"); }
+    if (!pi) continue;
+    const listed = await disputesOn(stripe, pi);
+    if (!listed) return noop("incomplete_enumeration");
+    disputes.push(...listed);
+  }
+  const recorded = new Map(disputes.length
+    ? (await db.select({ id: entitlementSourceDisputesTable.stripeDisputeId, status: entitlementSourceDisputesTable.status }).from(entitlementSourceDisputesTable)
+      .where(inArray(entitlementSourceDisputesTable.stripeDisputeId, disputes.map((d) => d.id)))).map((r) => [r.id, r.status as string] as const)
+    : []);
   const hint = local ? null : await existingUser(sub.metadata?.userId);
   const prepared = await prepareSubscriptionRefresh(stripe, subscriptionId, hint ? { linkHintUserId: hint } : {});
   if (prepared.kind === "noop") return noop(prepared.reason);
-  return { userId: prepared.kind === "subscription" ? prepared.verified.userId : local?.userId ?? null, entitlements: [prepared], history: [] };
+  if (prepared.kind !== "subscription") { await releasePrepared(prepared); return noop("unexpected_preparation"); }
+  const entitlements: Prepared[] = [prepared];
+  // Only what differs from our records: an unchanged dispute has no transition to write.
+  for (const dispute of [...disputes].sort((a, b) => a.created - b.created)) {
+    if (recorded.get(dispute.id) === dispute.status) continue;
+    entitlements.push({ kind: "dispute", lease: prepared.lease, dispute, sourceType: "stripe_subscription", providerRef: subscriptionId });
+  }
+  const unrecorded = disputes.filter((d) => !recorded.has(d.id));
+  return {
+    userId: prepared.verified.userId, entitlements, history: [], judgeNoticesByTier: disputes.length > 0,
+    ...(unrecorded.length ? { newDisputes: noticesOwed(unrecorded, missedIds) } : {}),
+  };
 }
 
 /** A completed checkout we have no record of: a pack's grant (its refunds and disputes read with it), or a lifetime purchase with its refund and disputes. */
-async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean, explained: boolean): Promise<Work | RepairOutcome> {
+async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean, missedIds: ReadonlySet<string>): Promise<Work | RepairOutcome> {
   let session: Stripe.Checkout.Session;
   try { session = await stripe.checkout.sessions.retrieve(sessionId); } catch { return noop("retrieval_failed"); }
   if (session.metadata?.[STRIPE_APP_TAG.key] !== STRIPE_APP_TAG.value || session.mode !== "payment") {
@@ -244,7 +301,11 @@ async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean,
   if (isPackSession(session)) {
     const pack = await preparePackGrant(stripe, sessionId, { expectedUserId });
     if (pack.kind === "noop") return noop(pack.reason);
-    return { userId: expectedUserId, entitlements: [], pack, history: [] };
+    // A pack's dispute has no entitlement repair of its own to raise the admin alert (PR #1589 round 1).
+    const disputed = pack.kind === "credit_pack" && (pack.money.disputeOpen || pack.money.disputedCents > 0);
+    const disputes = disputed ? await disputesOn(stripe, pack.paymentIntentId) : [];
+    if (disputes === null) { await releasePackPrepared(pack); return noop("incomplete_enumeration"); }
+    return { userId: expectedUserId, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedIds) } : {}) };
   }
   const purchase = await prepareOneTimeCheckout(stripe, sessionId, { expectedUserId });
   if (purchase.kind === "noop") return purchase.reason === "not_membership_product"
@@ -268,7 +329,7 @@ async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean,
   }
   return {
     userId: expectedUserId, entitlements, history: [], judgeNoticesByTier: true,
-    ...(!explained && disputes.items.length ? { newDisputes: disputes.items } : {}),
+    ...(disputes.items.length ? { newDisputes: noticesOwed(disputes.items, missedIds) } : {}),
   };
 }
 
@@ -307,7 +368,7 @@ async function disputeWork(stripe: StripeApi, disputeId: string, req: RepairRequ
   return {
     userId: source?.userId ?? null, entitlements: [prepared], history: [],
     // The admin alert a new dispute raises, unless a missed event will bring it on replay.
-    ...(!recorded && !req.explained ? { newDisputes: [prepared.dispute] } : {}),
+    ...(!recorded ? { newDisputes: noticesOwed([prepared.dispute], req.missedIds) } : {}),
   };
 }
 
@@ -324,14 +385,23 @@ async function lifetimeRefundWork(stripe: StripeApi, paymentIntentId: string): P
   return { userId: source.userId, entitlements: [prepared], history: [] };
 }
 
-/** A recorded credit purchase (a pack, or a membership invoice's credits): its reconciliation to Stripe's refunds and disputes. */
-async function purchaseWork(stripe: StripeApi, paymentIntentId: string): Promise<Work | RepairOutcome> {
+/**
+ * A recorded credit purchase (a pack, or a membership invoice's credits): its
+ * reconciliation to Stripe's refunds and disputes. A dispute on a purchase
+ * that recorded none until now is new to us: its admin alert is owed here,
+ * unless a missed event will bring it on replay (PR #1589 round 1).
+ */
+async function purchaseWork(stripe: StripeApi, paymentIntentId: string, missedIds: ReadonlySet<string>): Promise<Work | RepairOutcome> {
+  const [purchase] = await db.select({ userId: creditPurchasesTable.userId, disputeOpen: creditPurchasesTable.disputeOpen, disputedCents: creditPurchasesTable.disputedCents })
+    .from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, paymentIntentId)).limit(1);
   const pack = await preparePackReconcile(stripe, paymentIntentId);
   if (pack.kind === "not_pack") return { outcome: "refused", reason: "we hold no credit purchase for this payment" };
   if (pack.kind === "noop") return noop(pack.reason);
-  const [purchase] = await db.select({ userId: creditPurchasesTable.userId }).from(creditPurchasesTable)
-    .where(eq(creditPurchasesTable.providerRef, paymentIntentId)).limit(1);
-  return { userId: purchase?.userId ?? null, entitlements: [], pack, history: [] };
+  const knewOfDispute = !!purchase && (purchase.disputeOpen || purchase.disputedCents > 0);
+  const disputedNow = pack.kind === "credit_pack" && (pack.money.disputeOpen || pack.money.disputedCents > 0);
+  const disputes = !knewOfDispute && disputedNow ? await disputesOn(stripe, paymentIntentId) : [];
+  if (disputes === null) { await releasePackPrepared(pack); return noop("incomplete_enumeration"); }
+  return { userId: purchase?.userId ?? null, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedIds) } : {}) };
 }
 
 // ─── The apply: one transaction, no network ─────────────────────────────────
@@ -343,7 +413,7 @@ async function purchaseWork(stripe: StripeApi, paymentIntentId: string): Promise
  * the repair changed anything — "nothing to change" is read off the
  * database, never inferred from a writer's flag.
  */
-async function snapshot(tx: Tx, userId: string): Promise<{ tier: string | null; state: string }> {
+async function snapshot(tx: Tx, userId: string): Promise<{ tier: string | null; credits: number; state: string }> {
   const [user] = await tx.select({ tier: usersTable.membershipTier }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
   const sources = await tx.select({
     id: membershipEntitlementsTable.id, ref: membershipEntitlementsTable.providerRef, status: membershipEntitlementsTable.lifecycleStatus,
@@ -361,7 +431,7 @@ async function snapshot(tx: Tx, userId: string): Promise<{ tier: string | null; 
     ? await tx.select({ id: entitlementSourceDisputesTable.stripeDisputeId, status: entitlementSourceDisputesTable.status })
       .from(entitlementSourceDisputesTable).where(inArray(entitlementSourceDisputesTable.sourceId, ids)).orderBy(entitlementSourceDisputesTable.stripeDisputeId)
     : [];
-  return { tier: user?.tier ?? null, state: JSON.stringify({ tier: user?.tier, sources, purchases, ledger, disputes }) };
+  return { tier: user?.tier ?? null, credits: ledger?.sum ?? 0, state: JSON.stringify({ tier: user?.tier, sources, purchases, ledger, disputes }) };
 }
 
 async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutcome> {
@@ -380,11 +450,9 @@ async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutco
         const applied = await applyPrepared(tx, prepared);
         notifications.push(...applied.notifications);
       }
-      let takenBack = 0;
       let granted = false;
       if (work.pack) {
         const applied = await applyPack(tx, work.pack);
-        takenBack = Math.max(applied.reconciled, 0);
         granted = applied.granted;
       }
       // A grant's own history row goes only with the grant (once per invoice besides).
@@ -392,9 +460,12 @@ async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutco
       if (history.length) await tx.insert(membershipHistoryTable).values(history);
       const after = userId ? await snapshot(tx, userId) : null;
       const lostAccess = before?.tier === "legendary" && after?.tier !== "legendary";
-      const removed = lostAccess || takenBack > 0;
+      // Credits are judged by the member's net balance: a grant taken back in the same step (a purchase
+      // already refunded or disputed) removes nothing the member had (PR #1589 round 1).
+      const lostCredits = before !== null && after !== null && after.credits < before.credits;
+      const removed = lostAccess || lostCredits;
       if (removed && !allowRemoval) throw new Held();
-      const changed = before === null || after === null ? notifications.length > 0 || granted || takenBack !== 0 : before.state !== after.state || history.length > 0;
+      const changed = before === null || after === null ? notifications.length > 0 || granted : before.state !== after.state || history.length > 0;
       // A composed purchase's notices are judged on the whole transaction: a member who never had the access is not told they lost it.
       const notices = work.judgeNoticesByTier
         ? (lostAccess ? notifications.slice(-1) : [])
@@ -405,7 +476,7 @@ async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutco
     await runNotifications(result.notices);
     if (result.changed) {
       for (const d of work.newDisputes ?? []) {
-        await notifyAdminsOfDispute({ kind: "created", disputeId: d.id, amount: d.amount, currency: d.currency, livemode: d.livemode === true })
+        await disputeNotice({ kind: "created", disputeId: d.id, amount: d.amount, currency: d.currency, livemode: d.livemode === true })
           .catch((err: unknown) => logger.error({ err, disputeId: d.id }, "[stripeCheck] repair: the new-dispute alert could not be sent"));
       }
     }

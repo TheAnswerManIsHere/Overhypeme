@@ -279,7 +279,7 @@ async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Findi
     return false; // held
   };
   const attempt = (f: Finding, allowRemoval: boolean) => deps.repair(
-    { objectId: f.objectId, kind: f.kind, explained: f.relatedIds.some((id) => explained.has(id)) },
+    { objectId: f.objectId, kind: f.kind, missedIds: explained },
     { stripe, live, allowRemoval, actor: { kind: "schedule" }, jobId, sentence: f.sentence },
   );
 
@@ -577,8 +577,9 @@ export async function repairItemAsAdmin(itemId: number, adminId: string): Promis
     logger.warn({ err }, "[stripeCheck] Stripe could not be reached for a repair");
     return { outcome: "failed", reason: "Stripe could not be reached." };
   }
+  const missed = await deps.missedEvents().catch(() => null);
   const r = await repairFromStripe(
-    { objectId: item.objectId, kind: item.kind, explained: item.explained },
+    { objectId: item.objectId, kind: item.kind, missedIds: new Set((missed ?? []).flatMap((m) => m.objectIds)) },
     { stripe: client, live, allowRemoval: true, actor: { kind: "admin", adminId }, sentence: item.sentence },
   );
   if (r.outcome === "repaired" || r.outcome === "nothing_to_change") {
