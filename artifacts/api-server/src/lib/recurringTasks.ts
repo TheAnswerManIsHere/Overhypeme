@@ -165,6 +165,14 @@ export const RECURRING_TASKS = [
     graceMs: 45 * MINUTE,
   },
   {
+    id: "copyright_restoration",
+    label: "Copyright restoration (material back 10 to 14 business days after an accepted counter-notice, unless a court action is reported)",
+    site: "index.ts",
+    cadenceMs: () => 15 * MINUTE,
+    firstRunMs: 3 * MINUTE,
+    graceMs: 45 * MINUTE,
+  },
+  {
     id: "content_purge",
     label: "Deleted content purge",
     site: "index.ts",

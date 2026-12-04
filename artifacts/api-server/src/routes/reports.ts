@@ -64,8 +64,13 @@ const LegalReport = z.discriminatedUnion("category", [
     ...Target,
     category: z.literal("copyright"),
     details: z.string().trim().max(4000).optional(),
+    // The notice's statutory elements, as the published Copyright policy
+    // lists them: name, address, telephone and email (launch Phase 9,
+    // increment 3), the work, a signature and the two statements.
     name: z.string().trim().min(2).max(200),
     email: z.string().trim().toLowerCase().email().max(320),
+    address: z.string().trim().min(5).max(500),
+    phone: z.string().trim().min(5).max(40),
     work: z.string().trim().min(3).max(2000),
     signature: z.string().trim().min(2).max(200),
     goodFaith: affirmed,

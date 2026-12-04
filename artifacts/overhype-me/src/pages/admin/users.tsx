@@ -153,8 +153,9 @@ export default function AdminUsers() {
   const [users, setUsers] = useState<User[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // `?search=` opens the page on one account: the Reports page's third-strike prompt links here (launch Phase 9, increment 3).
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [loading, setLoading] = useState(false);
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
