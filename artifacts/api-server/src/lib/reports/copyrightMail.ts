@@ -96,22 +96,27 @@ export function courtActionMail(reference: string): Mail {
   };
 }
 
-/** `visible`: back on the site; `gone`: deleted meanwhile; `still_hidden`: another report keeps it hidden. */
-export type RestoredState = "visible" | "gone" | "still_hidden";
+/**
+ * `lifted`: the copyright removal is lifted (whether the item then shows is
+ * for its own state to say: a rejected comment or a deactivated fact stays
+ * off the site, so the mail never claims it is visible); `gone`: deleted
+ * meanwhile; `still_hidden`: another report keeps it hidden.
+ */
+export type RestoredState = "lifted" | "gone" | "still_hidden";
 
 export function restoredOwnerMail(kind: ReportTargetKind, reference: string, state: RestoredState): Mail {
   const noun = NOUN[kind];
   const text = {
-    visible: `Your counter-notice about copyright notice ${reference} ran its course: your ${noun} is visible again and the strike is removed.`,
+    lifted: `Your counter-notice about copyright notice ${reference} ran its course: we have lifted the copyright removal from your ${noun} and removed the strike. Anything separate about the ${noun}, such as another decision we made about it, still applies.`,
     gone: `Your counter-notice about copyright notice ${reference} ran its course and the strike is removed. The ${noun} itself was deleted before it could be restored, so there is nothing to bring back.`,
     still_hidden: `Your counter-notice about copyright notice ${reference} ran its course and the strike is removed. The ${noun} stays hidden for now because of a separate report about it.`,
   }[state];
-  return { subject: state === "visible" ? `Your ${noun} is restored` : `Copyright notice ${reference}: the strike is removed`, text };
+  return { subject: state === "lifted" ? `Copyright notice ${reference}: the removal is lifted` : `Copyright notice ${reference}: the strike is removed`, text };
 }
 
 export function restoredComplainantMail(reference: string): Mail {
   return {
-    subject: `Copyright notice ${reference}: the material is restored`,
-    text: `No court action was reported to us within the counter-notice period, so we have restored the material your copyright notice ${reference} asked us to remove.`,
+    subject: `Copyright notice ${reference}: the removal has ended`,
+    text: `No court action was reported to us within the counter-notice period, so the removal your copyright notice ${reference} asked for has ended.`,
   };
 }

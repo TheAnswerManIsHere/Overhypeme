@@ -385,7 +385,7 @@ export async function restoreCounterNotice(counterId: number, now = new Date()):
   if (!done) return false;
   const { c, report, there } = done;
   const reference = referenceFor(report.id);
-  const state: RestoredState = !there ? "gone" : (await isRestricted(report.targetKind, report.targetKey)) ? "still_hidden" : "visible";
+  const state: RestoredState = !there ? "gone" : (await isRestricted(report.targetKind, report.targetKey)) ? "still_hidden" : "lifted";
   await send((await ownerEmailOf(report)) ?? c.email, "report_owner_notice", restoredOwnerMail(report.targetKind, reference, state), { counterId });
   await send(report.reporterEmail, "report_outcome", restoredComplainantMail(reference), { counterId });
   return true;

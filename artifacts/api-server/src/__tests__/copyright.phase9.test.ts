@@ -32,7 +32,9 @@ import {
   runCopyrightRestorations, strikeStanding, submitCounterNotice, type CounterSubmission,
 } from "../lib/reports/copyright.js";
 import { addBusinessDays, isBusinessDay, isFederalHoliday, restorationWindow } from "../lib/reports/businessDays.js";
-import { removalMail, counterForwardMail, restoredOwnerMail } from "../lib/reports/copyrightMail.js";
+import { removalMail, counterForwardMail, restoredOwnerMail, restoredComplainantMail, type RestoredState } from "../lib/reports/copyrightMail.js";
+import { ownerNoticeEmail } from "../lib/reports/mail.js";
+import { rejectComment } from "../lib/comments/lifecycle.js";
 import { runReportsUpkeep, CONTACT_RETENTION_MS } from "../jobs/reportsUpkeep.js";
 import { RECURRING_TASKS } from "../lib/recurringTasks.js";
 import { openReportCounts } from "../lib/reports/counts.js";
@@ -582,5 +584,43 @@ describe("the Reports count (merged with launch Phase 13's shared count)", () =>
     assert.ok(waiting.other.oldest, "the row has an oldest date");
     await rejectCounterNotice(id, admin, null);
     assert.equal((await openReportCounts()).other.count, before.other.count, "a decided counter-notice leaves the count");
+  });
+});
+
+describe("round 6 correction (Codex 4793544833, PR #1556)", () => {
+  const CLAIMS_VISIBLE = /visible again|is back|is restored|have restored|restored the material/i;
+
+  it("no restoration mail claims the item is visible: lifting a hold says what was lifted, never what shows", () => {
+    for (const kind of ["comment", "fact", "meme", "overhype", "photo"] as const) {
+      for (const state of ["lifted", "gone", "still_hidden"] as RestoredState[]) {
+        const m = restoredOwnerMail(kind, "R-1", state);
+        assert.doesNotMatch(`${m.subject}\n${m.text}`, CLAIMS_VISIBLE, `${kind}/${state}`);
+        assert.match(m.text, /strike is removed|removed the strike/, `${kind}/${state} still says the strike is removed`);
+      }
+      const r = ownerNoticeEmail(kind, "spam", "restored");
+      assert.doesNotMatch(`${r.subject}\n${r.text}`, CLAIMS_VISIBLE, `${kind}: the dismiss-or-lift notice`);
+      assert.match(r.text, /no longer hidden because of that report/);
+    }
+    const c = restoredComplainantMail("R-1");
+    assert.doesNotMatch(`${c.subject}\n${c.text}`, CLAIMS_VISIBLE);
+    assert.match(c.text, /the removal your copyright notice R-1 asked for has ended/);
+    assert.match(restoredOwnerMail("comment", "R-1", "lifted").text, /lifted the copyright removal from your comment/);
+  });
+
+  it("a comment rejected while its copyright removal stood stays rejected after restoration, and its strike is voided", async () => {
+    const owner = await user();
+    const c = await postComment({ factId, authorId: owner, text: `rejected later ${RUN} ${randomUUID()}`, isAdmin: true });
+    const r = await submitReport(notice({ kind: "comment", key: String(c.id) }), asReq(null));
+    const reportId = parseInt((r as { reference: string }).reference.slice(2), 36);
+    await upholdReport(reportId, admin, null);
+    await rejectComment(c.id, "separate decision");
+    const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.reportId, reportId));
+    const id = await submitCounterNotice(n!.id, counter());
+    await acceptCounterNotice(id, admin, null);
+    assert.equal(await restoreCounterNotice(id, new Date(Date.now() + 60 * DAY)), true);
+    const [after] = await db.select({ status: commentsTable.status }).from(commentsTable).where(eq(commentsTable.id, c.id));
+    assert.equal(after!.status, "rejected", "restoration leaves the separate decision alone");
+    assert.ok((await strikeOf(n!.id))!.voidedAt, "the strike is voided");
+    assert.equal(await isRestricted("comment", c.id), false, "the copyright hold is lifted");
   });
 });

@@ -46,8 +46,8 @@ export function ownerNoticeEmail(kind: ReportTargetKind, category: ContentReport
     };
   }
   return {
-    subject: `Your ${noun} is back`,
-    text: `We reviewed a report about one of your ${noun}s on Overhype.me and it is visible again. Nothing else changed.`,
+    subject: `A report about your ${noun} is closed`,
+    text: `We reviewed a report about one of your ${noun}s on Overhype.me, and it is no longer hidden because of that report. Nothing else about it changed.`,
   };
 }
 
