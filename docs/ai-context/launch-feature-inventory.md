@@ -262,8 +262,8 @@ Video is cut from launch (scope gate) and PuLID is retired (D17). Items: builder
 | F10 | Lifetime "Legendary for Life" | existing purchases honoured; new sales cut if monthly-only |
 | F11 | Access-revocation notice + banner | ship, verify |
 | F12 | Grace window after failed payment (hourly sweep) | ship; money-rehearsal phase (doc notes a rare unset-deadline case) |
-| F13 | Refund / dispute handling | ship; money-rehearsal phase; **operator-run reconciliation runbook** for undelivered webhooks (Astra gate 3) |
-| F14 | Stripe webhook | ship; unmodeled events silently ignored → log them |
+| F13 | Refund / dispute handling | ship; money-rehearsal phase; **operator-run reconciliation runbook** for undelivered webhooks (Astra gate 3); *superseded: an automatic daily check against Stripe (decisions.md, 2026-12-03, *Launch Phase 10: the check against Stripe is automatic*)* |
+| F14 | Stripe webhook | ship; unmodeled events silently ignored → log them; *done: recorded as ignored (launch Phase 10, increment 3, PR #1536)* |
 | F15 | Entitlement grid (`/admin/features`) | ship; single chokepoint |
 | F16 | Budget / spend gate | spend-controls phase (launch gate) |
 | F17 | Tester role (`is_tester`) | **doc only** — no column, no code; decide: implement or delete from docs |

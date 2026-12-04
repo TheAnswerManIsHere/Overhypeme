@@ -787,6 +787,16 @@ under the automatic actor or the admin.
 repair after the stop, and that repair is missing from the run's summary
 (Issue #1590; it is still in `admin_actions`).
 
+## A second membership is refused at checkout
+
+Launch Phase 10, increment 3. `POST /stripe/checkout` asks Stripe, not our rows, whether the customer
+holds a subscription that can still bill (`holdsBillableMembershipSubscription`,
+`BILLABLE_SUBSCRIPTION_STATUSES`), and answers 409
+`membership_already_active`; the client shows "You already have a membership."
+with Manage billing. A lifetime or admin-granted member with no subscription
+may still subscribe. Recorded gap: the check reads only the first page of a
+subscription's line items (Issue #1540).
+
 ## Known, accepted gaps
 
 Both are now closed, and kept here struck through so a fresh reader finds what

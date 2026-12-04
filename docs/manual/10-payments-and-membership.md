@@ -3,7 +3,8 @@
 > Free vs. [Legendary](../ai-context/glossary.md#legendary): what membership unlocks, how someone gets it, and how
 > the system decides — at any moment — whether they still have it.
 >
-> Deep spec: [`membership-entitlements.md`](../ai-context/membership-entitlements.md).
+> Deep spec: [`membership-entitlements.md`](../ai-context/membership-entitlements.md);
+> the daily check against Stripe is its section [*The daily check against Stripe*](../ai-context/membership-entitlements.md#the-daily-check-against-stripe).
 > Rationale history:
 > [`decisions.md`](../ai-context/decisions.md#2026-07-30--reconciliation-is-deferred-out-of-the-entitlement-model-pr-the-gap-is-accepted),
 > and its 2026-12-03 override, which made the check against Stripe automatic.
@@ -320,7 +321,7 @@ down.
 
 - [`membership-entitlements.md`](../ai-context/membership-entitlements.md) —
   the full model: source types, the trust boundary, concurrency, grace-episode
-  math, the reader inventory.
+  math, the reader inventory, the daily check against Stripe.
 - [`decisions.md`](../ai-context/decisions.md) — why reconciliation was
   first deferred and then made automatic (2026-12-03), why dispute alerts can duplicate rather than risk going missing,
   why a config write locks the whole related set.
