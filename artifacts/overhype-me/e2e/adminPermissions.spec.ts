@@ -482,7 +482,7 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
     await expect(adminPanel, "in admin mode Profile offers the Admin Panel").toBeVisible();
 
     // R8 — the admin's notification preferences are visible and a toggle saves.
-    await expect(page.getByRole("heading", { name: "Notification Preferences" }), "PR425 R8: the preferences should be visible on the admin's Profile").toBeVisible();
+    await expect(page.getByRole("heading", { name: "Admin alerts" }), "PR425 R8: the preferences should be visible on the admin's Profile").toBeVisible();
     const alerts = page.getByRole("switch", { name: /^Moderation alerts/ });
     // The stored value, read before anything changes, is what cleanup restores —
     // never the switch's displayed state, which is the thing under test.
@@ -549,7 +549,7 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
       // 17, 18 and 20, which tested the retired Legendary photo avatar).
       await withStoredPhoto(page);
       await page.goto("/profile", { waitUntil: "domcontentloaded" });
-      await expect(page.getByRole("button", { name: "Edit Profile" }).filter({ visible: true })).toBeVisible();
+      await expect(page.getByLabel("Display name")).toBeVisible();
       await expect(profileAvatar(page), "a free member's Profile shows their photo").toHaveAttribute("src", STUB_PHOTO_URL);
       await expect(headerAvatar(page), "...and so does the header").toHaveAttribute("src", STUB_PHOTO_URL);
       // PR425 step 6's comparison: a registered member's Profile has no Admin Panel.

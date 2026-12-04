@@ -26,6 +26,7 @@ import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/
 import SentryFallback from "@/components/SentryFallback";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
+import { useRoutedLocation, useRoutedSearch } from "@/lib/routeHold";
 
 // Pages — lazy-loaded so each route is its own JS chunk
 const Home = lazy(() => import("@/pages/Home"));
@@ -371,7 +372,8 @@ function App() {
             <PersonNameProvider>
               <FactExpansionProvider>
                 <ReadOnlyNotice />
-                <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                {/* The location hook reads through Profile's unsaved-changes hold (src/lib/routeHold.ts). */}
+                <WouterRouter hook={useRoutedLocation} searchHook={useRoutedSearch} base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                   {/* Inside the router: its dialog links to the Privacy page. */}
                   <PhotoConfirmationProvider>
                     <MemberHelpProvider>

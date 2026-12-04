@@ -85,8 +85,7 @@ test("read-only mode grays out every action that saves, explains why, and gives 
     // Profile: an edit to a non-name field made before the pause (D5).
     const profile = await memberContext.newPage();
     await profile.goto("/profile");
-    await profile.getByRole("button", { name: /edit profile/i }).first().click();
-    const firstName = profile.getByPlaceholder("Legal first name");
+    const firstName = profile.getByLabel("First name");
     await firstName.fill("Pedicured");
 
     await setSwitch(admin.page, true);
@@ -127,10 +126,11 @@ test("read-only mode grays out every action that saves, explains why, and gives 
     await expect(paused(member, "SUBMIT A FACT")).toBeVisible();
 
     // Profile (the page opened before the pause): only name and pronouns can change.
+    // The reload drops the unsaved first name, so the browser asks first (plan PLAN_PROFILE_REDESIGN.md).
+    profile.once("dialog", (d) => { void d.accept(); });
     await profile.reload(); // learns of the pause from config
-    await profile.getByRole("button", { name: /edit profile/i }).first().click();
-    await expect(paused(profile, "").filter({ has: profile.getByPlaceholder("Legal first name") })).toBeVisible();
-    await expect(profile.getByPlaceholder("How you want to appear on the site")).toBeEditable();
+    await expect(paused(profile, "").filter({ has: profile.getByLabel("First name") })).toBeVisible();
+    await expect(profile.getByLabel("Display name")).toBeEditable();
   } finally {
     await switchOff(admin);
     await memberContext.close();
@@ -227,9 +227,8 @@ test("read-only mode: a held-back profile edit saves once the pause ends (D5)", 
   try {
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/profile");
-    await page.getByRole("button", { name: /edit profile/i }).first().click();
-    const firstName = page.getByPlaceholder("Legal first name");
-    const displayName = page.getByPlaceholder("How you want to appear on the site");
+    const firstName = page.getByLabel("First name");
+    const displayName = page.getByLabel("Display name");
     const originalFirst = await firstName.inputValue();
     const newFirst = originalFirst === "Pedicured" ? "Unpainted" : "Pedicured";
     const newDisplay = `Toes ${Date.now() % 100000}`;
@@ -240,8 +239,8 @@ test("read-only mode: a held-back profile edit saves once the pause ends (D5)", 
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // the page re-reads the switch
     await expect(page.getByTestId("read-only-notice")).toBeVisible();
 
-    await page.getByText("Save Changes").click();
-    await expect(page.getByTestId("profile-partial-save")).toContainText("Your name and pronouns are saved.");
+    await page.getByTestId("profile-identity-save").click();
+    await expect(page.getByTestId("profile-identity-status")).toContainText("Your name and pronouns are saved.");
     await expect(firstName).toHaveValue(newFirst); // kept, not saved
     const during = await (await page.request.get("/api/users/me")).json();
     expect(during.displayName).toBe(newDisplay);
@@ -250,7 +249,7 @@ test("read-only mode: a held-back profile edit saves once the pause ends (D5)", 
     await setSwitch(admin.page, false);
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(page.getByTestId("read-only-notice")).toHaveCount(0); // controls come back without a reload
-    await page.getByText("Save Changes").click();
+    await page.getByTestId("profile-identity-save").click();
     await expect.poll(async () => (await (await page.request.get("/api/users/me")).json()).firstName).toBe(newFirst);
   } finally {
     await switchOff(admin);

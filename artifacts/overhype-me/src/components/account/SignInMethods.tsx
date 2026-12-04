@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/Input";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { ProviderIcon, PROVIDER_NAME, type SignInProvider } from "@/components/auth/ProviderIcon";
 import { confirmNotReadOnly } from "@/lib/readOnlyNotice";
+import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { CheckCircle, Loader2 } from "lucide-react";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
@@ -23,6 +24,7 @@ interface Methods {
 type Proving = { provider: SignInProvider; step: "password" | "sign-in-again" } | null;
 
 export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolean; onChanged?: () => void }) {
+  const { guard } = useUnsavedChanges();
   const [methods, setMethods] = useState<Methods | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [proving, setProving] = useState<Proving>(null);
@@ -49,7 +51,8 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
 
   const goLink = async (provider: SignInProvider) => {
     if (!(await confirmNotReadOnly())) return;
-    window.location.href = `${BASE_URL}api/link/${provider}?returnTo=/profile`;
+    // Going to the provider leaves the page, so unsaved changes on it are asked about first.
+    guard(() => { window.location.href = `${BASE_URL}api/link/${provider}?returnTo=/profile`; });
   };
 
   function startConnect(provider: SignInProvider) {
@@ -208,7 +211,7 @@ export function SignInMethods({ hasPassword, onChanged }: { hasPassword?: boolea
           </p>
           <div className="flex gap-3">
             {reSignInWith && (
-              <Button variant="primary" size="sm" onClick={() => { window.location.href = `${BASE_URL}api/login/${reSignInWith}?returnTo=/profile`; }}>
+              <Button variant="primary" size="sm" onClick={() => guard(() => { window.location.href = `${BASE_URL}api/login/${reSignInWith}?returnTo=/profile`; })}>
                 Sign in again
               </Button>
             )}

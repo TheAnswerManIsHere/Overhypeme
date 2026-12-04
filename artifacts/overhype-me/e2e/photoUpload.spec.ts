@@ -158,7 +158,6 @@ test("Remove my picture returns the member to their initial, keeps the photo, an
 
   await page.goto("/profile");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Edit Profile" }).filter({ visible: true }).first().click();
   await page.getByTestId("remove-picture").click();
   const confirm = page.getByTestId("remove-picture-confirm");
   await expect(confirm).toContainText("Your picture becomes your initial. Your photos stay in your library.");

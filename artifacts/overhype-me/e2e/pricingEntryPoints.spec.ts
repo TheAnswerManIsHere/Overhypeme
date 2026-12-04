@@ -159,7 +159,7 @@ test.describe("Pricing entry points (#1502)", () => {
     await stubReads(page);
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/profile");
-    await expect(page.getByTestId("profile-go-legendary-mobile")).toBeVisible();
+    await expect(page.getByTestId("profile-go-legendary")).toBeVisible();
     await expect(page.getByTestId("profile-credits-get-more")).toHaveAttribute("href", "/pricing#credits");
     await page.getByTestId("profile-credits-get-more").click();
     await expectLandedOnPack(page);
@@ -171,7 +171,7 @@ test.describe("Pricing entry points (#1502)", () => {
     await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/profile");
     await expect(page.getByTestId("profile-credits-get-more")).toBeVisible();
-    await expect(page.getByTestId("profile-go-legendary-mobile")).toHaveCount(0);
+    await expect(page.getByTestId("profile-go-legendary")).toHaveCount(0);
     await expect(page.getByTestId("footer-pricing")).toHaveAttribute("href", "/pricing");
   });
 });
