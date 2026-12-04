@@ -12,20 +12,36 @@ import { PronounEditor } from "@/components/ui/PronounEditor";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
+import { normalizePersonalName, splitCustomPronounSet } from "@workspace/api-zod";
 import { changed, settle, shown, typed, type Drafts } from "@/lib/fieldDrafts";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
-type Field = "displayName" | "pronouns" | "firstName" | "lastName";
+export type Field = "displayName" | "pronouns" | "firstName" | "lastName";
 
 /** The profile fields the server lets through while the site is read-only (api-server readOnlyGate, READ_ONLY_PROFILE_FIELDS). */
 const READ_ONLY_SAVABLE_FIELDS: readonly Field[] = ["displayName", "pronouns"];
 const PROFILE_HELD_BACK_MESSAGE =
   "Your other changes aren't saved yet: they stay here, and you can save them once Overhype.me's maintenance is over.";
 
-// The server keeps names trimmed; pronouns are kept exactly as chosen.
-const normalise = (field: Field, value: string) => (field === "pronouns" ? value : value.trim());
+/**
+ * What the server will store for a value it accepts, so a confirmed save is
+ * recognised as one (PR #1584 round 3). Names go through the shared name rule
+ * (NFC, apostrophes, whitespace runs collapsed, trimmed); a custom pronoun set
+ * has each form trimmed, as the shared parser reads it; preset pronouns are
+ * kept as chosen. Never re-implemented here: the rule is the shared one.
+ * Not covered: a character the server strips from a custom pronoun form
+ * (its own sanitizer, not shared), which stays shown as not saved.
+ */
+export function normaliseProfileField(field: Field, value: string): string {
+  if (field !== "pronouns") return normalizePersonalName(value);
+  const custom = splitCustomPronounSet(value);
+  if (!custom) return value;
+  const { subj, obj, poss, possPro, refl, plural } = custom;
+  return [subj, obj, poss, possPro, refl, plural ? "p" : "s"].join("|");
+}
+const normalise = normaliseProfileField;
 
 function savedValues(profile: UserProfile): Record<Field, string> {
   return {

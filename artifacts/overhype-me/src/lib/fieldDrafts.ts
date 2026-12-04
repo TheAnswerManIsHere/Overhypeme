@@ -6,7 +6,7 @@
 /** Only fields the person has typed in have a draft; every other field shows its saved value. */
 export type Drafts<K extends string> = Partial<Record<K, string>>;
 
-/** How a field's text compares with what the server keeps (names are kept trimmed). */
+/** What the server will store for a field's text, so a save is recognised once it is confirmed (each card supplies its own, from the shared rules). */
 export type Normalise<K extends string> = (key: K, value: string) => string;
 
 const asIs = <K extends string>(_key: K, value: string) => value;

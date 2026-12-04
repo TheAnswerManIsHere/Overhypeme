@@ -134,6 +134,20 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(new RegExp(next, "i"));
     });
 
+    test("a name the server tidies (two spaces inside it) counts as saved once it is saved", async ({ page }) => {
+      await openProfile(page);
+      const n = Date.now() % 100000;
+      await displayName(page).fill(`Tester  ${n}`);
+      await identitySave(page).click();
+      await expect(page.getByTestId("profile-identity-status")).toHaveText(/saved/i);
+      await expect(displayName(page)).toHaveValue(`Tester ${n}`);
+      await expect(identitySave(page)).toBeDisabled();
+      await expect(page.getByText("Not saved yet.")).toHaveCount(0);
+      await page.getByRole("link", { name: /^library$/i }).filter({ visible: true }).first().click();
+      await expect(page).toHaveURL(/\/library/);
+      await expect(leaveDialog(page)).toHaveCount(0);
+    });
+
     test("a failed save keeps what was typed and says why, beside its Save", async ({ page }) => {
       await openProfile(page);
       await page.route("**/api/users/me", (route) =>
