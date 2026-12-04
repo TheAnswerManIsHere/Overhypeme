@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-04 · Changing the tripwire's level moves a re-armed day's figure with it (Issue #1572, Q1: 1)
+- **Decision:** David, 2026-12-04, answered Q1 with 1. On a day a resume re-armed the tripwire, its trip figure stays the unpaid total at the resume plus one level, and the level is whatever is set now. A raise or a cut takes effect at once; a cut below what is already spent trips within the minute. Another day's re-arm is never touched.
+- **Supersedes:** "today's re-armed figure, if any, stands until the day ends" (`setUnpaidLevel`, Launch Phase 11, increment 4). `PLAN_PHASE11_SPEND_CONTROLS.md` did not say what a level change does after a re-arm.
+- **Dissent:** none; Claude recommended option 1.
+- **Why:** on 2026-12-03 a resume at a $0.01 test level re-armed the day at $0.12, the level was raised to $25 five seconds later, and the tripwire still paused paid AI at $0.56 that evening. The level typed should be the level that applies.
+- **Reference:** Issue #1572; `artifacts/api-server/src/lib/costLedger/pause.ts` (`setUnpaidLevel`).
+- **Revisit if:** a level cut tripping at once proves surprising in practice.
+
 ### 2026-12-03 · The name sheet can be closed; a closed tab browses as David Franklin (Issue #1557, Q15: 1, Q16: 1, Q17: 1, Q18: 1, Q19: 1)
 - **Decision:** David, 2026-12-03: *"Actually, I changed my mind. We really do need a close button. If someone closes it without setting a name, default to "David Franklin" "he/him"."* He then answered Q15–Q19 with 1 and approved `PLAN_IDENTITY_SHEET_CLOSE.md`.
   - The sheet has a × (and Escape) on phone and desktop. Closing it saves nothing.

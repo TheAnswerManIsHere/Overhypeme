@@ -29,6 +29,8 @@
  *   Resuming a tripwire pause re-arms it at the day's total at that moment
  *   plus one level, so it does not re-trip on the same total and does trip
  *   again if the spending continues; the next UTC day starts from the level.
+ *   Changing the level moves a re-armed day's figure with it, so the level
+ *   typed applies at once (#1572).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { and, eq, sql } from "drizzle-orm";
@@ -387,15 +389,29 @@ export async function resumeAi(actorId: string | null, now = new Date()): Promis
   return state;
 }
 
-/** Set the tripwire's level; today's re-armed figure, if any, stands until the day ends. */
+/**
+ * Set the tripwire's level. A day a resume re-armed moves with it: its figure
+ * stays the unpaid total at the resume plus one level, now the new one, so a
+ * raise or a cut takes effect at once (#1572, David 2026-12-04, Q1: 1). A
+ * cut below what is already spent trips within the minute.
+ */
 export async function setUnpaidLevel(levelUsd: number, actorId: string | null, now = new Date()): Promise<number> {
   if (!Number.isFinite(levelUsd) || levelUsd < MIN_UNPAID_LEVEL_USD || levelUsd > MAX_UNPAID_LEVEL_USD) {
     throw new RangeError(`The level must be between $${MIN_UNPAID_LEVEL_USD} and $${MAX_UNPAID_LEVEL_USD.toLocaleString("en-US")}.`);
   }
   const value = String(cents(levelUsd));
   await db.transaction(async (tx) => {
+    // The pause row first, as a resume and the tripwire take it, so the
+    // re-armed figure and the level change together.
+    const { state } = await lockState(tx);
     const [before] = await tx.select({ value: adminConfigTable.value }).from(adminConfigTable)
       .where(eq(adminConfigTable.key, AI_UNPAID_LEVEL_CONFIG_KEY)).for("update");
+    const day = utcDay(now);
+    if (state.rearmDay === day && state.rearmUsd != null) {
+      const rearmUsd = cents(state.rearmUsd - parseLevel(before?.value) + Number(value));
+      await saveState(tx, { ...state, rearmUsd }, actorId);
+      await logChange(tx, actorId, "ai_rearm_moved", { rearmDay: day, rearmUsd: state.rearmUsd }, { rearmDay: day, rearmUsd }, now);
+    }
     await tx.insert(adminConfigTable).values({
       key: AI_UNPAID_LEVEL_CONFIG_KEY,
       value,

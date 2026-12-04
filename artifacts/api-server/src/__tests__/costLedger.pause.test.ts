@@ -201,6 +201,41 @@ describe("the pause (launch Phase 11, increment 4)", () => {
       assert.equal((await readPauseStatus(at(quiet))).thresholdTodayUsd, 1, "not passed: today's figure kept");
     });
 
+    it("a level change moves a re-armed day's figure with it, so the level typed applies at once (#1572)", async () => {
+      // The dev sequence of 2026-12-03: trip at a $0.01 test level, resume
+      // (re-armed at the day's total plus $0.01), then the level raised.
+      const day = "2099-02-09";
+      await setUnpaidLevel(0.01, null, at(day));
+      await spend(day, 0.112, "unpaid");
+      assert.equal((await runTripwire(at(day, "01:33:30"))).tripped, true);
+      await resumeAi(null, at(day, "01:35:12"));
+      assert.equal((await readPauseStatus(at(day))).thresholdTodayUsd, 0.12, "re-armed at the total plus the $0.01 level");
+
+      await setUnpaidLevel(25, null, at(day, "01:35:17"));
+      assert.equal((await readPauseStatus(at(day))).thresholdTodayUsd, 25.11, "the total at the resume plus the new level");
+      await spend(day, 0.45, "unpaid");
+      assert.equal((await runTripwire(at(day, "23:52:43"))).tripped, false, "$0.56 does not trip a day raised to $25");
+
+      await setUnpaidLevel(0.2, null, at(day, "23:53:00"));
+      assert.equal((await readPauseStatus(at(day))).thresholdTodayUsd, 0.31, "a cut takes effect at once too");
+      assert.equal((await runTripwire(at(day, "23:54:00"))).tripped, true, "and trips when already passed");
+
+      const next = "2099-02-10";
+      await setUnpaidLevel(3, null, at(next));
+      assert.equal((await readPauseStatus(at(next))).thresholdTodayUsd, 3, "another day's re-arm is not touched: the level applies");
+    });
+
+    it("a level change on a day no resume re-armed changes only the level", async () => {
+      const day = "2099-02-11";
+      await setUnpaidLevel(1, null, at(day));
+      await setUnpaidLevel(2, null, at(day));
+      const status = await readPauseStatus(at(day));
+      assert.equal(status.thresholdTodayUsd, 2);
+      assert.equal(status.state.rearmUsd, null);
+      const moved = await db.select().from(costLedgerChangesTable).where(eq(costLedgerChangesTable.action, "ai_rearm_moved"));
+      assert.equal(moved.length, 0);
+    });
+
     it("every change is logged with who made it", async () => {
       await stopAi(null, at("2099-02-06"));
       await resumeAi(null, at("2099-02-06"));
