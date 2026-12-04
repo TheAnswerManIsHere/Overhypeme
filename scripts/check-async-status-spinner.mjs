@@ -89,12 +89,12 @@ const ALLOWLIST = [
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
-    text: "return \"Checking your photo…\";",
+    text: "return \"Make it is disabled while we check your photo…\";",
     why: "A blocker string; the blocker paragraph wraps any blocker ending in … in <BusyLabel>.",
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
-    text: "return \"Loading the permission wording…\";",
+    text: "return \"Make it is disabled while the permission wording loads…\";",
     why: "A blocker string; the blocker paragraph wraps any blocker ending in … in <BusyLabel>.",
   },
   {
@@ -144,7 +144,7 @@ const ALLOWLIST = [
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
-    text: "return \"Loading this fact's Overhypes…\";",
+    text: "return \"Make it is disabled while this fact's Overhypes load…\";",
     why: "A blocker string; the blocker paragraph wraps any blocker ending in … in <BusyLabel>.",
   },
   {
