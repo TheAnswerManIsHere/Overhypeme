@@ -98,7 +98,11 @@ export type StripeCheckActor = RepairActor;
 
 // ─── Test seams ─────────────────────────────────────────────────────────────
 
-type MissedEvent = { id: string; objectIds: string[] };
+type MissedEvent = { id: string; type: string; objectIds: string[] };
+
+/** Disputes whose creation event is missed: its replay sends the new-dispute alert (repair.ts, `noticesOwed`). */
+const missedDisputeCreationsOf = (missed: MissedEvent[] | null): Set<string> =>
+  new Set((missed ?? []).filter((m) => m.type === "charge.dispute.created").flatMap((m) => m.objectIds));
 
 interface RunDeps {
   client: () => Promise<{ client: StripeApi; liveMode: boolean }>;
@@ -119,7 +123,7 @@ const realDeps: RunDeps = {
     // Imported at call time: the health check reads this module's state.
     const { compareStripeEvents } = await import("../operationalHealth");
     const c = await compareStripeEvents();
-    return c.status === "ok" ? c.missing.map((m) => ({ id: m.id, objectIds: m.objectIds })) : null;
+    return c.status === "ok" ? c.missing.map((m) => ({ id: m.id, type: m.type, objectIds: m.objectIds })) : null;
   },
   replay: async (eventId) => {
     const { replayStripeEvent } = await import("../stripeEventReplay");
@@ -253,7 +257,7 @@ async function brakeLimit(): Promise<number> {
  * removal when they would reach more members than the brake allows, then
  * replay each missed event whose object's repair did not stay undone.
  */
-async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Finding[], explained: Set<string>, missed: MissedEvent[] | null, inFlight: ReadonlySet<string>, jobId: number | null): Promise<RepairStep> {
+async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Finding[], missed: MissedEvent[] | null, inFlight: ReadonlySet<string>, jobId: number | null): Promise<RepairStep> {
   const fixed = new Set<string>();
   const repairedItems: NonNullable<StripeCheckRunSummary["repairedItems"]> = [];
   const notRepaired: NonNullable<StripeCheckRunSummary["notRepaired"]> = [];
@@ -261,6 +265,7 @@ async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Findi
   // Seeded with what this run left out as still being delivered: a change it never weighed against
   // the brake must not arrive through the replay of an older event about the same object (PR #1589 round 3).
   const blocked = new Set<string>(inFlight);
+  const disputeCreations = missedDisputeCreationsOf(missed);
   let repaired = 0;
   const stopped = () => { if (jobAbortSignal()?.aborted) throw new JobOwnershipLostError(jobId ?? 0, "the run was stopped while repairing"); };
 
@@ -281,7 +286,7 @@ async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Findi
     return false; // held
   };
   const attempt = (f: Finding, allowRemoval: boolean) => deps.repair(
-    { objectId: f.objectId, kind: f.kind, missedIds: explained },
+    { objectId: f.objectId, kind: f.kind, missedDisputeCreations: disputeCreations },
     { stripe, live, allowRemoval, actor: { kind: "schedule" }, jobId, sentence: f.sentence },
   );
 
@@ -419,7 +424,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   if (outcome.complete && stripe && deps.repairs) {
     await setProgress("repairing", outcome.examined.size);
     try {
-      repairStep = await repairAndReplay(stripe, live, findings, explained, missed, inFlight, jobId);
+      repairStep = await repairAndReplay(stripe, live, findings, missed, inFlight, jobId);
     } catch (err) {
       rethrowIfOwnershipLost(err);
       throw err;
@@ -546,7 +551,11 @@ export async function scheduledStripeCheck(now = new Date()): Promise<{ followUp
     }
   }
   await enqueueStripeCheck({ kind: "schedule" });
-  return {};
+  // The job runs on its own and finishes later; the scheduler's timer would
+  // otherwise wait a whole cadence on the strength of a dispatch alone. Look
+  // again within the hour: an incomplete run is then retried, and a complete
+  // one answers with when the next is due (PR #1589 round 4).
+  return { followUpMs: STRIPE_CHECK_RETRY_MS };
 }
 
 // ─── Repair from Stripe, pressed by an admin ────────────────────────────────
@@ -584,7 +593,7 @@ export async function repairItemAsAdmin(itemId: number, adminId: string): Promis
   }
   const missed = await deps.missedEvents().catch(() => null);
   const r = await repairFromStripe(
-    { objectId: item.objectId, kind: item.kind, missedIds: new Set((missed ?? []).flatMap((m) => m.objectIds)) },
+    { objectId: item.objectId, kind: item.kind, missedDisputeCreations: missedDisputeCreationsOf(missed) },
     { stripe: client, live, allowRemoval: true, actor: { kind: "admin", adminId }, sentence: item.sentence },
   );
   if (r.outcome === "repaired" || r.outcome === "nothing_to_change") {

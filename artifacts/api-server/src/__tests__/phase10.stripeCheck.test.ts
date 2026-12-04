@@ -471,7 +471,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     assert.ok(skipped.followUpMs !== undefined && Math.abs(skipped.followUpMs - 3 * 3_600_000) < 1000, `wakes when due, about 3 hours on: ${JSON.stringify(skipped)}`);
     assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 0, "nothing queued on a skip");
     await db.update(stripeCheckCoverageTable).set({ lastRunAt: new Date(now.getTime() - 24 * 3_600_000) }).where(eq(stripeCheckCoverageTable.accountId, acct));
-    assert.deepEqual(await scheduledStripeCheck(now), {}, "due: it queues and asks for nothing special");
+    assert.deepEqual(await scheduledStripeCheck(now), { followUpMs: 60 * 60_000 }, "due: it queues, and looks again within the hour (an incomplete run is retried then; PR #1589 round 4)");
     assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 1);
     await db.delete(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE));
   });

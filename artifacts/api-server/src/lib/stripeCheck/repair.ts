@@ -106,12 +106,13 @@ export interface RepairRequest {
   objectId: string;
   kind: StripeCheckKind;
   /**
-   * Every object id a missed Stripe event names (the health check's list). A
-   * dispute whose own id is here has its creation event still to be replayed,
-   * and that replay sends its admin alert; for any other dispute this repair
-   * records for the first time, the repair sends it.
+   * Disputes whose `charge.dispute.created` event is in Stripe's list of
+   * missed events: that event's replay sends the new-dispute admin alert, as
+   * the webhook does. For any other dispute this repair records for the first
+   * time, the repair sends it — a missed `.updated` or `.closed` event does not
+   * (PR #1589 round 4).
    */
-  missedIds: ReadonlySet<string>;
+  missedDisputeCreations: ReadonlySet<string>;
 }
 
 export interface RepairOptions {
@@ -161,9 +162,9 @@ interface Work {
   newDisputes?: Stripe.Dispute[];
 }
 
-/** Disputes whose admin alert this repair owes: those no missed event will bring on replay. */
-const noticesOwed = (disputes: Stripe.Dispute[], missedIds: ReadonlySet<string>): Stripe.Dispute[] =>
-  disputes.filter((d) => !missedIds.has(d.id));
+/** Disputes whose admin alert this repair owes: those whose missed creation event will not bring it on replay. */
+const noticesOwed = (disputes: Stripe.Dispute[], missedDisputeCreations: ReadonlySet<string>): Stripe.Dispute[] =>
+  disputes.filter((d) => !missedDisputeCreations.has(d.id));
 
 /** Every dispute Stripe holds on one payment, or null when the list could not be read to the end. */
 async function disputesOn(stripe: StripeApi, paymentIntentId: string): Promise<Stripe.Dispute[] | null> {
@@ -214,12 +215,12 @@ async function repair(req: RepairRequest, opts: RepairOptions): Promise<RepairOu
   const { stripe } = opts;
   const id = req.objectId;
   let work: Work | RepairOutcome;
-  if (id.startsWith("sub_")) work = await subscriptionWork(stripe, id, req.missedIds);
-  else if (id.startsWith("cs_")) work = await checkoutWork(stripe, id, opts.live, req.missedIds);
+  if (id.startsWith("sub_")) work = await subscriptionWork(stripe, id, req.missedDisputeCreations);
+  else if (id.startsWith("cs_")) work = await checkoutWork(stripe, id, opts.live, req.missedDisputeCreations);
   else if (id.startsWith("in_")) work = await invoiceWork(stripe, id);
   else if (id.startsWith("du_") || id.startsWith("dp_")) work = await disputeWork(stripe, id, req);
   else if (req.kind === "access_kept") work = await lifetimeRefundWork(stripe, id);
-  else work = await purchaseWork(stripe, id, req.missedIds);
+  else work = await purchaseWork(stripe, id, req.missedDisputeCreations);
   if ("outcome" in work) return work;
   return applyWork(work, opts.allowRemoval);
 }
@@ -250,7 +251,7 @@ async function userOfCustomer(customerId: string | null): Promise<string | null>
  * dispute's hold (or a lost one's revocation) lands with it, as a lifetime
  * purchase's does (PR #1589 round 1).
  */
-async function subscriptionWork(stripe: StripeApi, subscriptionId: string, missedIds: ReadonlySet<string>): Promise<Work | RepairOutcome> {
+async function subscriptionWork(stripe: StripeApi, subscriptionId: string, missedDisputeCreations: ReadonlySet<string>): Promise<Work | RepairOutcome> {
   let sub: Stripe.Subscription;
   try { sub = await stripe.subscriptions.retrieve(subscriptionId); } catch { return noop("retrieval_failed"); }
   const local = await findSourceByProviderRef(db, "stripe_subscription", subscriptionId);
@@ -285,12 +286,12 @@ async function subscriptionWork(stripe: StripeApi, subscriptionId: string, misse
   const unrecorded = disputes.filter((d) => !recorded.has(d.id));
   return {
     userId: prepared.verified.userId, entitlements, history: [], judgeNoticesByTier: disputes.length > 0,
-    ...(unrecorded.length ? { newDisputes: noticesOwed(unrecorded, missedIds) } : {}),
+    ...(unrecorded.length ? { newDisputes: noticesOwed(unrecorded, missedDisputeCreations) } : {}),
   };
 }
 
 /** A completed checkout we have no record of: a pack's grant (its refunds and disputes read with it), or a lifetime purchase with its refund and disputes. */
-async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean, missedIds: ReadonlySet<string>): Promise<Work | RepairOutcome> {
+async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean, missedDisputeCreations: ReadonlySet<string>): Promise<Work | RepairOutcome> {
   let session: Stripe.Checkout.Session;
   try { session = await stripe.checkout.sessions.retrieve(sessionId); } catch { return noop("retrieval_failed"); }
   if (session.metadata?.[STRIPE_APP_TAG.key] !== STRIPE_APP_TAG.value || session.mode !== "payment") {
@@ -306,7 +307,7 @@ async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean,
     const disputed = pack.kind === "credit_pack" && (pack.money.disputeOpen || pack.money.disputedCents > 0);
     const disputes = disputed ? await disputesOn(stripe, pack.paymentIntentId) : [];
     if (disputes === null) { await releasePackPrepared(pack); return noop("incomplete_enumeration"); }
-    return { userId: expectedUserId, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedIds) } : {}) };
+    return { userId: expectedUserId, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedDisputeCreations) } : {}) };
   }
   const purchase = await prepareOneTimeCheckout(stripe, sessionId, { expectedUserId });
   if (purchase.kind === "noop") return purchase.reason === "not_membership_product"
@@ -330,7 +331,7 @@ async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean,
   }
   return {
     userId: expectedUserId, entitlements, history: [], judgeNoticesByTier: true,
-    ...(disputes.items.length ? { newDisputes: noticesOwed(disputes.items, missedIds) } : {}),
+    ...(disputes.items.length ? { newDisputes: noticesOwed(disputes.items, missedDisputeCreations) } : {}),
   };
 }
 
@@ -369,7 +370,7 @@ async function disputeWork(stripe: StripeApi, disputeId: string, req: RepairRequ
   return {
     userId: source?.userId ?? null, entitlements: [prepared], history: [],
     // The admin alert a new dispute raises, unless a missed event will bring it on replay.
-    ...(!recorded ? { newDisputes: noticesOwed([prepared.dispute], req.missedIds) } : {}),
+    ...(!recorded ? { newDisputes: noticesOwed([prepared.dispute], req.missedDisputeCreations) } : {}),
   };
 }
 
@@ -392,7 +393,7 @@ async function lifetimeRefundWork(stripe: StripeApi, paymentIntentId: string): P
  * that recorded none until now is new to us: its admin alert is owed here,
  * unless a missed event will bring it on replay (PR #1589 round 1).
  */
-async function purchaseWork(stripe: StripeApi, paymentIntentId: string, missedIds: ReadonlySet<string>): Promise<Work | RepairOutcome> {
+async function purchaseWork(stripe: StripeApi, paymentIntentId: string, missedDisputeCreations: ReadonlySet<string>): Promise<Work | RepairOutcome> {
   const [purchase] = await db.select({ userId: creditPurchasesTable.userId, disputeOpen: creditPurchasesTable.disputeOpen, disputedCents: creditPurchasesTable.disputedCents })
     .from(creditPurchasesTable).where(eq(creditPurchasesTable.providerRef, paymentIntentId)).limit(1);
   const pack = await preparePackReconcile(stripe, paymentIntentId);
@@ -402,7 +403,7 @@ async function purchaseWork(stripe: StripeApi, paymentIntentId: string, missedId
   const disputedNow = pack.kind === "credit_pack" && (pack.money.disputeOpen || pack.money.disputedCents > 0);
   const disputes = !knewOfDispute && disputedNow ? await disputesOn(stripe, paymentIntentId) : [];
   if (disputes === null) { await releasePackPrepared(pack); return noop("incomplete_enumeration"); }
-  return { userId: purchase?.userId ?? null, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedIds) } : {}) };
+  return { userId: purchase?.userId ?? null, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedDisputeCreations) } : {}) };
 }
 
 // ─── The apply: one transaction, no network ─────────────────────────────────

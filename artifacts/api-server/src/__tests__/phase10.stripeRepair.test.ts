@@ -292,7 +292,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     assert.deepEqual(await history(m.userId), rows, "no second history row");
     // Retried by hand: nothing to change.
     const { client } = await (await import("../lib/stripeClient.js")).getVerifiedStripeClient();
-    const retry = await repairFromStripe({ objectId: pack.session.id, kind: "payment_unrecorded", missedIds: new Set() }, { stripe: client, live: false, allowRemoval: true, actor: { kind: "schedule" } });
+    const retry = await repairFromStripe({ objectId: pack.session.id, kind: "payment_unrecorded", missedDisputeCreations: new Set() }, { stripe: client, live: false, allowRemoval: true, actor: { kind: "schedule" } });
     assert.equal(retry.outcome, "nothing_to_change");
   });
 
@@ -398,9 +398,19 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const q = account.buyOnce(m.customer, m.userId, "pack");
     await deliver(...q.events);
     const e = account.openDispute(q.paymentIntent.id); // withheld
-    __setStripeCheckDepsForTest({ missedEvents: async () => [{ id: e.events[0]!.id, objectIds: eventObjectIds(e.events[0]!) }], replay: async () => ({ outcome: "processed" }) });
+    __setStripeCheckDepsForTest({ missedEvents: async () => [{ id: e.events[0]!.id, type: e.events[0]!.type, objectIds: eventObjectIds(e.events[0]!) }], replay: async () => ({ outcome: "processed" }) });
     await check();
     assert.deepEqual(sent, [d.dispute.id], "no second alert from the repair");
+
+    // A third whose creation event has left the list, while a later update is still missed: the update's replay brings no
+    // new-dispute alert, so the repair sends it (PR #1589 round 4).
+    const r = account.buyOnce(m.customer, m.userId, "pack");
+    await deliver(...r.events);
+    const f = account.openDispute(r.paymentIntent.id); // withheld
+    const updated = { ...f.events[0]!, id: `${f.events[0]!.id}_upd`, type: "charge.dispute.updated" } as Stripe.Event;
+    __setStripeCheckDepsForTest({ missedEvents: async () => [{ id: updated.id, type: updated.type, objectIds: eventObjectIds(updated) }], replay: async () => ({ outcome: "processed" }) });
+    await check();
+    assert.deepEqual(sent, [d.dispute.id, f.dispute.id], "a missed update does not stand in for the creation alert");
   });
 
   it("a removal is measured against the account as locked: a concurrent grant from another payment cannot mask it from the brake", async () => {
@@ -423,7 +433,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     });
     await lockedNow;
     const repair = repairFromStripe(
-      { objectId: p.paymentIntent.id, kind: "credits_not_taken_back", missedIds: new Set() },
+      { objectId: p.paymentIntent.id, kind: "credits_not_taken_back", missedDisputeCreations: new Set() },
       { stripe: client, live: false, allowRemoval: false, actor: { kind: "schedule" } },
     );
     await new Promise((r) => setTimeout(r, 300)); // the repair is now waiting on the account
@@ -563,6 +573,19 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     assert.equal((await repairRows()).filter((r) => (r.detail as Record<string, unknown>)["objectId"] === sub.subscription.id).length, 0);
     const next = await scheduledStripeCheck(new Date());
     assert.ok(next.followUpMs !== undefined && next.followUpMs <= 60 * 60_000 && next.followUpMs > 50 * 60_000, JSON.stringify(next));
+    // The scheduler's own sequence: an hour on, it queues the retry and asks to look again within the hour.
+    await db.delete(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE));
+    const retry = await scheduledStripeCheck(new Date(Date.now() + 61 * 60_000));
+    assert.deepEqual(retry, { followUpMs: 60 * 60_000 }, "queued, with a follow-up rather than a whole day");
+    assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 1);
+    assert.deepEqual(await scheduledStripeCheck(new Date(Date.now() + 61 * 60_000)), { followUpMs: 60 * 60_000 }, "pressed again while it waits: still one run queued");
+    assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 1);
+    await db.delete(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE));
+    // That run completes: the follow-up then answers with the normal day.
+    const done = await check();
+    assert.equal(done.complete, true, done.incomplete.join("; "));
+    const after = await scheduledStripeCheck(new Date());
+    assert.ok(after.followUpMs !== undefined && after.followUpMs > 20 * 60 * 60_000, `back to the daily cadence: ${JSON.stringify(after)}`);
   });
 
   it("the repair route refuses a non-admin, an item that is not open, and an item no repair from Stripe applies to", async () => {
