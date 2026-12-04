@@ -183,6 +183,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     isAdmin: "keep",
     adminNotifications: "keep",
     disputeNotifications: "keep",
+    mayTestPurchase: "keep",
     isActive: "keep",
     // 0120: a suspension is an admin's judgement about a real person, not catalogue data.
     suspendedAt: "null",

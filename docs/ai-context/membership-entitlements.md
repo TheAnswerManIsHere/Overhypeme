@@ -771,3 +771,17 @@ either gap — it converges the *stored* `membership_tier` toward what
 entirely, nobody would keep access past their deadline; only the stored
 column's accuracy would drift, which is why it's safe to let it fail loudly
 rather than building a guarantee on top of a background job's health.
+
+## Not an entitlement: "May make test purchases" (Issue #1604)
+
+While Stripe is in test mode, the two purchase starts (`POST /stripe/checkout`,
+`POST /stripe/credit-pack/checkout`) admit only an account whose "May make
+test purchases" switch is on. That switch is a plain **account permission**,
+`users.may_test_purchase`, which an admin sets in Admin → Users. It is never a
+membership source and never an input to tier, role, entitlement or credits.
+`null` means no admin has chosen, and the effective value is then whether the
+account is really an admin (`isRealAdminRow`). The gate reads the mode
+returned with the client (`getVerifiedStripeClient`). In live mode it does
+nothing. Confirmation, webhooks, refunds and disputes are not gated.
+`lib/testPurchasePermission.ts`; the 2026-12-04 entry in
+[`decisions.md`](./decisions.md).

@@ -1478,6 +1478,13 @@
       "when": 1793500600000,
       "tag": "0210_stripe_check_brake",
       "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1793500700000,
+      "tag": "0211_may_test_purchase",
+      "breakpoints": true
     }
   ]
 }

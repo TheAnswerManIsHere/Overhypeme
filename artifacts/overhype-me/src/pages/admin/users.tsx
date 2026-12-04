@@ -36,6 +36,10 @@ interface User {
   /** When the account answered set-up with a date under 18 (launch Phase 14, increment 4). */
   ageRefusedAt: string | null;
   monthlyGenerationLimitOverrideUsd: string | null;
+  /** "May make test purchases" as it applies (Issue #1604): an admin's choice, or the admin default. */
+  mayTestPurchase: boolean;
+  /** True while no admin has chosen, so the value above is the admin default. */
+  mayTestPurchaseIsDefault: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -277,6 +281,7 @@ export default function AdminUsers() {
 
   function selectUser(user: User) {
     setSelectedUser(user);
+    setTestPurchaseError(null);
     setSuspendDraft(null);
     setDraft({
       displayName: user.displayName ?? "",
@@ -427,6 +432,33 @@ export default function AdminUsers() {
       setSaveResult({ type: "error", message: err instanceof Error ? err.message : "Save failed" });
     } finally {
       setSaving(false);
+    }
+  }
+
+  // Saved on its own, at once, so saving the rest of the form never turns the
+  // admin default into an explicit choice nobody made (Issue #1604).
+  const [testPurchaseSaving, setTestPurchaseSaving] = useState(false);
+  const [testPurchaseError, setTestPurchaseError] = useState<string | null>(null);
+  async function toggleMayTestPurchase() {
+    if (!selectedUser) return;
+    setTestPurchaseSaving(true);
+    setTestPurchaseError(null);
+    try {
+      const res = await fetch(`/api/admin/users/${selectedUser.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mayTestPurchase: !selectedUser.mayTestPurchase }),
+      });
+      const data = (await res.json()) as { user?: User; error?: string };
+      if (!res.ok || !data.user) throw new Error(data.error ?? "Couldn't save. Try again.");
+      const updated = data.user;
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setSelectedUser(updated);
+    } catch (err) {
+      setTestPurchaseError(err instanceof Error ? err.message : "Couldn't save. Try again.");
+    } finally {
+      setTestPurchaseSaving(false);
     }
   }
 
@@ -1322,6 +1354,35 @@ export default function AdminUsers() {
                   </span>
                 </div>
               </div>
+            </div>
+
+            {/* May make test purchases (Issue #1604) */}
+            <div>
+              <FieldLabel>May make test purchases</FieldLabel>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={selectedUser.mayTestPurchase}
+                data-testid="admin-user-may-test-purchase"
+                disabled={testPurchaseSaving}
+                onClick={() => void toggleMayTestPurchase()}
+                className={`w-full h-9 flex items-center justify-center gap-2 rounded-sm border text-sm font-medium transition-colors disabled:opacity-60 ${
+                  selectedUser.mayTestPurchase
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:border-primary/40"
+                }`}
+              >
+                {testPurchaseSaving ? <BusyLabel>Saving…</BusyLabel> : (
+                  <>
+                    {selectedUser.mayTestPurchase ? "On" : "Off"}
+                    {selectedUser.mayTestPurchaseIsDefault && <span className="text-xs font-normal text-muted-foreground">(admin default)</span>}
+                  </>
+                )}
+              </button>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Lets this account buy with Stripe&apos;s test card while payments are in test mode. Has no effect in live mode.
+              </p>
+              {testPurchaseError && <p className="mt-1 text-xs text-destructive" role="alert">{testPurchaseError}</p>}
             </div>
 
             {/* Email verification */}

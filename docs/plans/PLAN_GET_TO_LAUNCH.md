@@ -57,10 +57,11 @@ and cognitive load.
   highs, the operational safety path usable, spend controls demonstrated,
   the admin console finished, every compliance page and consent flow live.
 - **Soft launch:** a wider invited group uses the whole loop; the real-data
-  verification pass runs here; friends exercise test-mode payments.
-- **Full launch (US):** gate off; live Stripe (per the S7 evidence split:
-  every adverse event proven in test mode, the live configuration verified on
-  the deployed site, genuine payments observed under the launch watch);
+  verification pass runs here; live Stripe, real cards only (Q15, David,
+  2026-12-04; #1604), per the S7 evidence split: every adverse event proven
+  in test mode, the live configuration verified on the deployed site before
+  the first payment, genuine payments observed under the launch watch.
+- **Full launch (US):** gate off; Stripe stays live;
   everyone admitted except the GDPR territories (EEA and UK) and
   OFAC-sanctioned countries (S9), proven at the deployment edge (S8); Terms
   name the admitted territories.
@@ -955,8 +956,10 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
   5, 6-dispositions, 7, 8, 9; row 3 in test mode); go/no-go; the content push
   to **50 approved facts** by invited users; the moderation stress test;
   seed users making and sharing memes (photos, likeness consent, reports all
-  real from day one); the Sentry feedback widget stays.
-- **Depends on:** 2–17 complete except Phase 10's live-mode items.
+  real from day one); the Sentry feedback widget stays. Stripe stays in test
+  mode, and only accounts an admin allows may make test purchases (#1604).
+- **Depends on:** 2–17 complete except Phase 10's live-mode items, which are
+  due before Soft launch's first payment (Q15).
 - **David's batch:** the invite list; whether production keeps any admin
   override; go/no-go.
 - **Exit evidence:** 50 approved facts; every seed fact rendered and at least
@@ -966,34 +969,41 @@ multi-step thing by definition). Phase 6's settled scope is on #873.*
 ### Phase 19 — Soft launch
 
 - **Outcome:** a wider invited group uses the whole loop; the real-data
-  verification pass has run on production.
+  verification pass has run on production; money is real (Q15).
 - **Scope:** wider invitations; the real-data pass (every live-lane UAT step
-  run on the real database); friends exercising test-mode payments through
-  the full lifecycle; reactions, comments and reports under real use;
-  the lessons list dispositioned; readiness rows re-checked.
+  run on the real database); live Stripe, real cards only (Q15, David,
+  2026-12-04; #1604): the live configuration verified on the deployed site
+  (account, monthly price, credentials, webhook, boot guard) and retained
+  test purchases proven unable to grant live benefits, before the first
+  payment; the launch watch observing the first genuine payments;
+  reactions, comments and reports under real use; the lessons list
+  dispositioned; readiness rows re-checked.
 - **Depends on:** Phase 18 and its lessons.
 - **David's batch:** the wider invite list; go/no-go.
 - **Exit evidence:** the real-data pass recorded; test-mode lifecycle
-  evidence complete (S7); nothing in the lessons list left undispositioned.
+  evidence complete (S7); live configuration verified and the first genuine
+  payments and their entitlements observed and recorded; nothing in the
+  lessons list left undispositioned.
 - **Tier:** product. **Lane:** closing.
 
 ### Phase 20 — Full launch (US)
 
-- **Outcome:** the gate is off, money is real, the site is watched, and the
+- **Outcome:** the gate is off, money stays real (live since Soft launch,
+  Q15), the site is watched, and the
   geography policy is enforced: everyone admitted except the GDPR
   territories (EEA and UK) and OFAC-sanctioned countries (S9, settled;
   Phase 14).
-- **Scope:** live Stripe configuration verified on the deployed site
-  (account, monthly price, credentials, webhook, boot guard); retained test
-  purchases proven unable to grant live benefits; geography blocks on with
+- **Scope:** live Stripe configuration re-verified on the deployed site
+  (first verified before Soft launch's first payment, Q15); geography blocks on with
   the origin-bypass proof (S8); marketing list at scale; Sentry widget
   removed; readiness rows re-checked in their full-launch column; go/no-go;
-  publish; the launch watch observing the first genuine payments; rollback.
+  publish; the launch watch observing payments under open registration;
+  rollback.
 - **Depends on:** Phase 19; Phase 15 green on the current head.
 - **David's batch:** go/no-go; the date.
 - **Exit evidence:** every readiness row green in the US column; the first
-  week's incidents handled from the dashboard; first genuine payments and
-  their entitlements observed and recorded.
+  week's incidents handled from the dashboard; payments and their
+  entitlements under open registration observed and recorded.
 - **Tier:** product. **Lane:** closing.
 
 ### Phase 21 — Full launch (Global)
