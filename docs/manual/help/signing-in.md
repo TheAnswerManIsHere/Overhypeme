@@ -1,0 +1,38 @@
+<!-- support-category: account -->
+# Signing in
+
+Sign in to react, comment, submit facts and make memes and Overhypes. You can use your email and a password, Google, or Apple.
+
+## How do I create an account?
+
+On the sign-in page, choose **Create account**. Enter your email, the name facts should use for you, and a password, or choose **Continue with Google** or **Continue with Apple**. We then send a link to verify your email.
+
+Go to [Create account](https://overhype.me/signup) to start. The switch at the top of the page moves between **Sign in** and **Create account**.
+
+## Why do I need to verify my email?
+
+Verifying proves the email address is yours. Until you do, you can browse, but some features need a verified email. Click the link in the email we sent you.
+
+On the **Check your email** screen, choose **I've clicked the link** once you have, or **Send the link again** if it didn't arrive. Check your spam folder too.
+
+## Why am I asked "Already have an account?"
+
+You signed in with Google or Apple, but no Overhype.me account uses it yet. Choose **Sign in and connect it** if you already have an account, so both ways sign you in to it. Choose **Create a new account** only if you're new.
+
+If this screen says the sign-in expired, just start again from the [sign-in page](https://overhype.me/login).
+
+## I forgot my password
+
+Choose **Forgot password?** on the sign-in page and enter your email. If an account with that email has a password, we send a link to set a new one. The link expires, so use it soon.
+
+If you only ever signed in with Google or Apple, you don't have a password. Sign in with Google or Apple, then set one under **Sign-in Methods** on your profile if you'd like one.
+
+## My verification or reset link didn't work
+
+A link may already have been used, or may have expired. Request a new one: **Send the link again** for verifying your email, or **Forgot password?** for a reset. Open the whole link exactly as it came in the email.
+
+## It says my account is suspended
+
+A suspended account can't sign in. If you think that's a mistake, contact us.
+
+Use the [contact page](https://overhype.me/support?category=account), and see [Your account's status](account-status.md#this-account-is-suspended).

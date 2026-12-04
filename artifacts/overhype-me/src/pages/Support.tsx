@@ -3,7 +3,8 @@
  * @subsystem operations
  */
 import { useEffect, useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
+import { SUPPORT_CATEGORIES, isSupportCategory } from "@/lib/supportCategories";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
@@ -15,20 +16,14 @@ import { Mail, Send } from "lucide-react";
 /** Shown when the API cannot be reached at all; the API names its own address otherwise. */
 export const SUPPORT_ADDRESS = "support@overhype.me";
 
-export const SUPPORT_CATEGORIES = [
-  { value: "account", label: "My account" },
-  { value: "billing", label: "Billing or membership" },
-  { value: "bug", label: "Something isn't working" },
-  { value: "content", label: "A fact, meme or comment" },
-  { value: "other", label: "Something else" },
-] as const;
+export { SUPPORT_CATEGORIES };
 
 const MESSAGE_MIN = 10;
 const MESSAGE_MAX = 5000;
 
-function categoryParam(): string {
-  const c = new URLSearchParams(window.location.search).get("category") ?? "";
-  return SUPPORT_CATEGORIES.some((o) => o.value === c) ? c : "";
+function categoryFrom(search: string): string {
+  const c = new URLSearchParams(search).get("category") ?? "";
+  return isSupportCategory(c) ? c : "";
 }
 
 type Outcome = { kind: "sent"; acknowledged: boolean } | { kind: "unavailable"; address: string } | null;
@@ -36,7 +31,15 @@ type Outcome = { kind: "sent"; acknowledged: boolean } | { kind: "unavailable"; 
 export default function Support() {
   const { user } = useAuth();
   const [email, setEmail] = useState("");
-  const [category, setCategory] = useState(categoryParam);
+  const search = useSearch();
+  const [category, setCategory] = useState(() => categoryFrom(search));
+  // A help page's "Still stuck? Contact us" can be followed from this page's
+  // own help panel, which changes only the query: pick the new category up
+  // without remounting, so a typed email or message is kept.
+  useEffect(() => {
+    const next = categoryFrom(search);
+    if (next) setCategory(next);
+  }, [search]);
   const [message, setMessage] = useState("");
   const [hpField, setHpField] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");

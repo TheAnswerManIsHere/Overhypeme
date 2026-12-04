@@ -3,6 +3,7 @@
  * @subsystem meme-studio
  */
 import { Lock } from "lucide-react";
+import { HelpTip } from "@/components/help/HelpTip";
 
 interface Props {
   checked: boolean;
@@ -16,6 +17,7 @@ export const LEGENDARY_WATERMARK_TIP = "Removing the Overhype.me watermark is a 
 export function WatermarkCheckbox({ checked, onChange, canRemove }: Props) {
   const locked = !canRemove;
   return (
+    <div className="flex items-center gap-1.5">
     <label
       className={`flex items-center gap-2 text-sm ${locked ? "text-muted-foreground" : ""}`}
       title={locked ? LEGENDARY_WATERMARK_TIP : undefined}
@@ -37,5 +39,7 @@ export function WatermarkCheckbox({ checked, onChange, canRemove }: Props) {
         </>
       )}
     </label>
+    <HelpTip passage="making-memes#what-is-the-watermark" label="the watermark" />
+    </div>
   );
 }

@@ -31,6 +31,7 @@ import { track } from "@/lib/analytics";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
+import { HelpTip } from "@/components/help/HelpTip";
 
 type Step = "write" | "preview";
 
@@ -542,7 +543,7 @@ export default function SubmitFact() {
 
               {/* Intro */}
               <div>
-                <h2 className="text-2xl font-bold text-foreground mb-2">Does this look right?</h2>
+                <h2 className="text-2xl font-bold text-foreground mb-2 flex items-center gap-2">Does this look right? <HelpTip passage="submitting-facts#what-does-preview-check" label="the preview" /></h2>
                 <p className="text-muted-foreground text-lg leading-relaxed">
                   The system automatically adjusts grammar so the fact sounds natural for any person —
                   regardless of their name or pronouns. Review the three examples below and make sure they all read correctly.

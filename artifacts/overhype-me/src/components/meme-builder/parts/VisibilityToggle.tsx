@@ -1,5 +1,7 @@
 import { Globe, Lock } from "lucide-react";
 import { VISIBILITY_COPY } from "../copy";
+import { HelpTip } from "@/components/help/HelpTip";
+import { HelpTip } from "@/components/help/HelpTip";
 
 interface Props {
   /** Current choice. `true` = public (the server-side default). */
@@ -73,6 +75,7 @@ export function VisibilityToggle({
 
   return (
     <div className={className} data-testid="meme-visibility">
+      <div className="flex items-center gap-1.5">
       <div
         role="group"
         aria-label={copy.groupLabel}
@@ -107,6 +110,8 @@ export function VisibilityToggle({
             </span>
           )}
         </button>
+      </div>
+      <HelpTip passage="making-memes#who-can-see-my-meme" label="who can see your meme" />
       </div>
       {privateSelected && (
         <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">

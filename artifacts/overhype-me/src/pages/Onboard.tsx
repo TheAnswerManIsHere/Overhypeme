@@ -23,6 +23,7 @@ import { track, trackPersonaliseOnce } from "@/lib/analytics";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { HelpTip } from "@/components/help/HelpTip";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -550,7 +551,10 @@ export default function Onboard() {
         </section>
 
         <section className="space-y-2" aria-labelledby="onboard-handle" data-testid="onboard-handle">
-          <h2 id="onboard-handle" className="text-sm font-semibold text-foreground">Your handle</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 id="onboard-handle" className="text-sm font-semibold text-foreground">Your handle</h2>
+            <HelpTip passage="getting-started#what-is-my-handle" label="your handle" />
+          </div>
           <p className="text-xs text-muted-foreground">
             The address of your public page, where what you make public shows. You can change it later.
           </p>

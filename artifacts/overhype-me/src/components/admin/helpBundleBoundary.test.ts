@@ -182,5 +182,49 @@ describe("help bundle boundary", () => {
   });
 });
 
+// Member help (launch Phase 13, increment 5): the same property for the
+// member bundle. Ordinary pages may reach `generated/memberHelp/tipIds.ts`,
+// which names the tips and carries no help text; everything else — page text,
+// search, the tips' words — loads only through the help panel or `/help`.
+const isMemberHelpText = (f: string) =>
+  rel(f).startsWith("generated/memberHelp/") && rel(f) !== "generated/memberHelp/tipIds.ts";
+
+describe("member help bundle boundary", () => {
+  it("cannot reach member help text statically from the app entry", () => {
+    const reachable = staticallyReachable(join(SRC, "App.tsx"));
+    const leaked = [...reachable.keys()].filter(isMemberHelpText);
+    const chains = leaked.map((f) => reachable.get(f)!.map(rel).join("\n      → "));
+    expect(leaked.map(rel), chains.join("\n\n      ")).toEqual([]);
+  });
+
+  it("cannot reach member help text statically from any page but the help page", () => {
+    const pagesDir = join(SRC, "pages");
+    const entries = readdirSync(pagesDir)
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && f !== "HelpPage.tsx");
+    expect(entries.length, "found no page entries to check").toBeGreaterThan(20);
+    const offenders: string[] = [];
+    for (const entry of entries) {
+      for (const f of staticallyReachable(join(pagesDir, entry)).keys()) {
+        if (isMemberHelpText(f)) offenders.push(`${entry} → ${rel(f)}`);
+      }
+    }
+    expect(offenders, `pages reaching member help text: ${offenders.join(", ")}`).toEqual([]);
+  });
+
+  it("keeps a closed tip free of help text: HelpTip reaches only the tip names", () => {
+    const reachable = [...staticallyReachable(join(SRC, "components", "help", "HelpTip.tsx")).keys()].map(rel);
+    expect(reachable).toContain("generated/memberHelp/tipIds.ts");
+    expect(reachable.filter((f) => f.startsWith("generated/memberHelp/") && f !== "generated/memberHelp/tipIds.ts")).toEqual([]);
+  });
+
+  it("sees member help text where it belongs (guards the assertions above)", () => {
+    const fromPage = [...staticallyReachable(join(SRC, "pages", "HelpPage.tsx")).keys()].map(rel);
+    expect(fromPage).toContain("generated/memberHelp/manifest.ts");
+    expect(fromPage).toContain("generated/memberHelp/searchIndex.ts");
+    const fromApp = [...staticallyReachable(join(SRC, "App.tsx")).keys()].map(rel);
+    expect(fromApp).toContain("components/help/MemberHelpControl.tsx");
+  });
+});
+
 // The navigation-consolidation guard lives in ./helpNavigationGuard.test.ts —
 // it is an AST check on the help page, not a bundling property.
