@@ -68,7 +68,7 @@
   - Credits bought in one Stripe mode, with every ledger row naming their lot, are invisible in the other; free and admin-granted lots count in both, so a used one stays used.
 - **Why:** a control that depends on someone remembering to press a button is a weak one; Claude had kept the operator-run screen only because the launch plan named it. The brake exists because, with no person approving each change, a fault that makes many wrong removals look individually right is visible only as a pattern.
 - **Dissent:** none outstanding. Claude had recommended the operator-run screen before David's instruction; Astra reviewed the automatic design over four assessments and supported offering Q5: 1.
-- **Reference:** Issue #1494; the plan above; `docs/ai-context/membership-entitlements.md`, *Known, accepted gaps*, item 1.
+- **Reference:** Issue #1494; the plan above; `docs/ai-context/membership-entitlements.md`, *The daily check against Stripe*.
 - **Revisit if:** a run is held by the brake for a legitimate backlog more than once, or the account grows too large for a daily full read.
 
 ---
