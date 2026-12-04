@@ -436,6 +436,25 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     assert.equal(rows.filter((r) => r.ref?.startsWith(`${p.paymentIntent.id}#`)).length, 0, "and nothing was taken back");
   });
 
+  it("a change still being delivered is not applied by replaying an older missed event about the same subscription, even at a brake of 0", async () => {
+    useAccount(33);
+    await setBrake(0);
+    const m = await member();
+    const bought = account.subscribe(m.customer, m.userId);
+    await deliver(...bought.events);
+    const renewal = account.renew(bought.subscription.id, { paid: true }); // about three days ago; its events withheld (missed)
+    account.advance(Math.floor(Date.now() / 1000) - 60 - account.now);
+    const cancel = account.cancel(bought.subscription.id); // a minute ago: still being delivered
+    const summary = await check();
+    assert.equal(summary.complete, true, summary.incomplete.join("; "));
+    assert.equal(await tier(m.userId), "legendary", "the in-flight cancellation was neither repaired nor replayed in");
+    assert.equal(await claimed(renewal.events.filter((e) => e.type.startsWith("invoice."))), 0, "the older invoice event about it is not replayed");
+    assert.ok((summary.replayWithheld ?? 0) >= 1, JSON.stringify(summary));
+    // Delivered as normal, the webhook applies it.
+    await deliver(...cancel);
+    assert.equal(await tier(m.userId), "registered");
+  });
+
   it("one failing repair does not stop the others, stays listed with why, and its missed event is not replayed", async () => {
     useAccount();
     const m = await member();

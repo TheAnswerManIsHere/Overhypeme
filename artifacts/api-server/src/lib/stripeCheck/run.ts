@@ -253,12 +253,14 @@ async function brakeLimit(): Promise<number> {
  * removal when they would reach more members than the brake allows, then
  * replay each missed event whose object's repair did not stay undone.
  */
-async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Finding[], explained: Set<string>, missed: MissedEvent[] | null, jobId: number | null): Promise<RepairStep> {
+async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Finding[], explained: Set<string>, missed: MissedEvent[] | null, inFlight: ReadonlySet<string>, jobId: number | null): Promise<RepairStep> {
   const fixed = new Set<string>();
   const repairedItems: NonNullable<StripeCheckRunSummary["repairedItems"]> = [];
   const notRepaired: NonNullable<StripeCheckRunSummary["notRepaired"]> = [];
   /** Objects whose repair stayed undone: a missed event about any of them is not replayed. */
-  const blocked = new Set<string>();
+  // Seeded with what this run left out as still being delivered: a change it never weighed against
+  // the brake must not arrive through the replay of an older event about the same object (PR #1589 round 3).
+  const blocked = new Set<string>(inFlight);
   let repaired = 0;
   const stopped = () => { if (jobAbortSignal()?.aborted) throw new JobOwnershipLostError(jobId ?? 0, "the run was stopped while repairing"); };
 
@@ -409,12 +411,15 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   }
 
   let findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));
+  // Every object a deferred change touches, by the findings' own relationships: none of them is replayed this run.
+  const inFlight = new Set<string>(deferred);
+  for (const f of outcome.findings) if (f.relatedIds.some((id) => deferred.has(id))) for (const id of f.relatedIds) inFlight.add(id);
   // Steps 2 and 3: only on a complete read. "Stripe did not answer" is never "Stripe says it ended".
   let repairStep: RepairStep | null = null;
   if (outcome.complete && stripe && deps.repairs) {
     await setProgress("repairing", outcome.examined.size);
     try {
-      repairStep = await repairAndReplay(stripe, live, findings, explained, missed, jobId);
+      repairStep = await repairAndReplay(stripe, live, findings, explained, missed, inFlight, jobId);
     } catch (err) {
       rethrowIfOwnershipLost(err);
       throw err;
