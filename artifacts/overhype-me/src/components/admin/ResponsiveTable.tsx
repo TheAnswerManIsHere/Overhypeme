@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export interface ResponsiveColumn<T> {
   key: string;
@@ -161,7 +162,7 @@ export function ResponsiveTable<T>({
             {loading && rows.length === 0 ? (
               <tr>
                 <td colSpan={desktopColspan} className="px-3 py-10 text-center text-muted-foreground">
-                  Loading…
+                  <BusyLabel>Loading…</BusyLabel>
                 </td>
               </tr>
             ) : rows.length === 0 ? (
@@ -194,7 +195,7 @@ export function ResponsiveTable<T>({
       {/* Mobile card stack — shown only on small screens */}
       <div className={`md:hidden ${mobileContainerClassName ?? ""}`}>
         {loading && rows.length === 0 ? (
-          <div className="px-4 py-10 text-center text-muted-foreground text-sm">Loading…</div>
+          <div className="px-4 py-10 text-center text-muted-foreground text-sm"><BusyLabel>Loading…</BusyLabel></div>
         ) : rows.length === 0 ? (
           <div className="px-4 py-10 text-center text-muted-foreground text-sm">
             {emptyState ?? "No records."}

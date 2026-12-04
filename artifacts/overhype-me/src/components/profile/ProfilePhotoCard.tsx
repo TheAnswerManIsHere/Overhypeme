@@ -115,7 +115,7 @@ function ProfilePhotoThumbnailPicker({
             disabled={query.isFetchingNextPage}
             className="shrink-0 h-16 w-16 rounded-sm border-2 border-dashed border-border text-[9px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/70 disabled:opacity-50"
           >
-            {query.isFetchingNextPage ? "…" : "More"}
+            {query.isFetchingNextPage ? <Loader2 aria-label="Loading" className="mx-auto h-4 w-4 animate-spin" /> : "More"}
           </button>
         )}
       </div>

@@ -15,6 +15,7 @@ import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { changed, settle, shown, typed, type Drafts } from "@/lib/fieldDrafts";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type Field = "displayName" | "pronouns" | "firstName" | "lastName";
 
@@ -151,7 +152,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
 
       <div className="flex flex-wrap items-center gap-3 mt-6">
         <Button onClick={() => { void save(); }} disabled={dirty.length === 0 || saving} className="gap-2" data-testid="profile-identity-save">
-          <Check className="w-4 h-4" /> {saving ? "Saving…" : "Save"}
+          {saving ? <BusyLabel>Saving…</BusyLabel> : <><Check className="w-4 h-4" /> Save</>}
         </Button>
         {dirty.length > 0 && !saving && status.kind !== "note" && status.kind !== "failed" && (
           <p className="text-xs text-muted-foreground" data-testid="profile-identity-unsaved">Not saved yet.</p>

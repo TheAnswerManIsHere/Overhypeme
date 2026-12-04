@@ -146,7 +146,9 @@ describe("the Overhype page", () => {
     checks = {};
     stub((url, _b, method) => (url.startsWith("/api/users/me/uploads/subject-check") && method === "GET" ? { subjectCheck: state } : undefined));
     renderFlow();
-    await screen.findByText("Checking your photo…", { selector: "[data-testid=ai-picture-photo-check] p" }, S);
+    const checking = await screen.findByText("Checking your photo…", { selector: "[data-testid=ai-picture-photo-check] p span" }, S);
+    // The status shows a spinner beside it, not words alone (async-ui-status.md).
+    expect(checking.closest("p")?.querySelector("svg.animate-spin")).not.toBeNull();
     state = { state: "checked", subject: "pet" };
     await screen.findByTestId("ai-picture-pet-detected", {}, { timeout: 8000 });
   }, 12000);
@@ -477,6 +479,23 @@ describe("the Overhype page", () => {
     const width = parseFloat((screen.getByTestId("ai-picture-bar") as HTMLElement).style.width);
     expect(width).toBeGreaterThan(39);
     expect(width).toBeLessThan(46);
+  });
+
+  it("another Overhype's row spins while it draws and stops once it finishes, keeping its outcome (async-ui-status.md; PR #1570 round 1)", async () => {
+    const followed = picture("drawing", { serverNow: "2026-11-27T00:00:02Z" });
+    let other = picture("drawing", { attemptId: 6 });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [followed, other], credits: 1 } : url === "/api/member-pictures/5" ? { picture: followed, credits: 1 } : undefined));
+    const { client } = renderFlow();
+    const row = await screen.findByTestId("ai-picture-other-drawing", {}, S);
+    expect(row.textContent).toContain("Drawing your Overhype…");
+    expect(row.querySelector("svg.animate-spin")).not.toBeNull();
+    for (const status of ["done", "failed"] as const) {
+      other = picture(status, { attemptId: 6 });
+      await client.refetchQueries({ queryKey: ["member-pictures", "list"] });
+      await waitFor(() => expect(screen.getByTestId("ai-picture-other-drawing").textContent).not.toContain("Drawing"), S);
+      expect(screen.getByTestId("ai-picture-other-drawing").querySelector("svg.animate-spin")).toBeNull();
+    }
+    expect(screen.getByTestId("ai-picture-other-drawing").textContent).toContain("This Overhype couldn't be made.");
   });
 
   it("elapsed time is the server's, never the device's: a device clock far ahead claims no long wait", async () => {

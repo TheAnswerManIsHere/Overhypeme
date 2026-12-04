@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Check, Lock } from "lucide-react";
+import { Check, Loader2, Lock } from "lucide-react";
 import { signupHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -16,6 +16,7 @@ import { LEGENDARY_GIST, LEGENDARY_PERKS } from "@/components/pricing/legendaryP
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
 import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type Catalogue = { state: "loading" } | { state: "failed" } | { state: "loaded"; plans: StripePlan[] };
 type Interval = "month" | "year";
@@ -145,7 +146,7 @@ function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyP
   return (
     <PausedWhenReadOnly className="w-full">
       <Button size="sm" className="w-full" onClick={() => onBuy(offer.priceId)} disabled={busy} data-testid={testId}>
-        {busy ? "Loading…" : label}
+        {busy ? <BusyLabel>Loading…</BusyLabel> : label}
       </Button>
     </PausedWhenReadOnly>
   );
@@ -203,12 +204,12 @@ export default function Pricing() {
             {account.credits !== null && (
               <span data-testid="pricing-account-credits">
                 You have{" "}
-                <b className="text-foreground">{account.credits === undefined ? "…" : `${account.credits} ${account.credits === 1 ? "credit" : "credits"}`}</b>
+                <b className="text-foreground">{account.credits === undefined ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : `${account.credits} ${account.credits === 1 ? "credit" : "credits"}`}</b>
               </span>
             )}
             {account.membership !== null && (
               <span data-testid="pricing-account-membership">
-                Membership: <b className="text-foreground">{account.membership === undefined ? "…" : account.membership}</b>
+                Membership: <b className="text-foreground">{account.membership === undefined ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : account.membership}</b>
               </span>
             )}
           </div>

@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export function AuthFailedBanner() {
   const { status, retry } = useAuth();
@@ -33,7 +34,7 @@ export function AuthFailedBanner() {
         }}
         className="font-bold text-primary hover:underline disabled:opacity-50"
       >
-        {retrying ? "Retrying…" : "Retry"}
+        {retrying ? <BusyLabel>Retrying…</BusyLabel> : "Retry"}
       </button>
     </div>
   );

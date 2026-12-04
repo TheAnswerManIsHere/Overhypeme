@@ -25,6 +25,7 @@ import {
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { MemberPicturesSection } from "@/components/library/MemberPicturesSection";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -276,7 +277,7 @@ export default function Library() {
     return (
       <Layout>
         <div className="max-w-5xl mx-auto px-4 py-12">
-          <p className="text-muted-foreground">Loading…</p>
+          <p className="text-muted-foreground"><BusyLabel>Loading…</BusyLabel></p>
         </div>
       </Layout>
     );
@@ -655,7 +656,7 @@ function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; lo
   return (
     <div className="flex justify-center mt-6">
       <Button variant="outline" onClick={list.loadMore} disabled={list.loadingMore}>
-        {list.loadingMore ? "LOADING…" : "LOAD MORE"}
+        {list.loadingMore ? <BusyLabel>LOADING…</BusyLabel> : "LOAD MORE"}
       </Button>
     </div>
   );
@@ -759,7 +760,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge 
                     </p>
                     <PausedWhenReadOnly>
                     <Button size="sm" variant="outline" className="gap-2" disabled={restoring === id || purging === id} onClick={() => void restoreItem(item)}>
-                      <RotateCcw className="w-4 h-4" /> {restoring === id ? "RESTORING…" : "RESTORE"}
+                      {restoring === id ? <BusyLabel>RESTORING…</BusyLabel> : <><RotateCcw className="w-4 h-4" /> RESTORE</>}
                     </Button>
                     {confirming === id ? (
                       <div className="flex flex-col gap-1" data-testid="deleted-item-confirm">
@@ -767,7 +768,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge 
                         <div className="flex gap-2">
                           <Button size="sm" variant="danger" className="flex-1" disabled={purging === id}
                             data-testid="deleted-item-confirm-delete" onClick={() => void purgeItem(item)}>
-                            {purging === id ? "DELETING…" : "DELETE"}
+                            {purging === id ? <BusyLabel>DELETING…</BusyLabel> : "DELETE"}
                           </Button>
                           <Button size="sm" variant="outline" className="flex-1" disabled={purging === id} onClick={() => setConfirming(null)}>
                             KEEP

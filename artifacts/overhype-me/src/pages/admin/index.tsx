@@ -23,6 +23,7 @@ import {
   pipelineColumns,
   stripTiles,
 } from "./dashboardModel";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const REFRESH_MS = 60_000;
 
@@ -191,7 +192,7 @@ export default function AdminDashboard() {
     <AdminLayout title="Dashboard">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
         <p className="text-sm text-muted-foreground" data-testid="dashboard-updated">
-          {loadedAt ? `Updated ${ago(loadedAt.toISOString())}` : "Reading the current state…"}
+          {loadedAt ? `Updated ${ago(loadedAt.toISOString())}` : <BusyLabel>Reading the current state…</BusyLabel>}
           {error && data && <span className="text-amber-500"> · refreshing failed, showing the last reading</span>}
         </p>
         <button onClick={reload} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">

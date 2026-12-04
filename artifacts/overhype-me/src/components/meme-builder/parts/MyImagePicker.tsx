@@ -6,6 +6,7 @@ import { useMyImages, type MyImageRow } from "../hooks/useMyImages";
 import { useAutoSelectDefault } from "../hooks/useAutoSelectDefault";
 import { SelfUploadZone } from "./SelfUploadZone";
 import type { MyImageSource } from "../types";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface Props {
   selected: MyImageSource | null;
@@ -106,7 +107,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
           disabled={library.loadingMore}
           className="mt-2 w-full rounded-md border border-border py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/60 disabled:opacity-50"
         >
-          {library.loadingMore ? "Loading…" : "Show more photos"}
+          {library.loadingMore ? <BusyLabel>Loading…</BusyLabel> : "Show more photos"}
         </button>
       )}
 

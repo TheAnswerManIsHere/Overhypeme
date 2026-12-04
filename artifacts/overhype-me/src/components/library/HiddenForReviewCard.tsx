@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export function HiddenForReviewCard(props: {
   aspectRatio?: string;
@@ -30,7 +31,7 @@ export function HiddenForReviewCard(props: {
           <div className="flex justify-center gap-2">
             <Button size="sm" variant="danger" disabled={busy}
               onClick={async () => { setBusy(true); try { await props.onDelete!(); } finally { setBusy(false); setConfirming(false); } }}>
-              {busy ? "Deleting…" : "Delete"}
+              {busy ? <BusyLabel>Deleting…</BusyLabel> : "Delete"}
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>
           </div>

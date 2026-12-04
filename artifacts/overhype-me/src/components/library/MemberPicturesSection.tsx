@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { AlertTriangle } from "lucide-react";
 import type { MemberPictureState } from "@/components/ai-picture/pictureApi";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /**
  * The Library's My Overhypes tab (launch Phase 7; plan PLAN_PHASE7_OVERHYPES.md
@@ -29,7 +30,7 @@ export function MemberPicturesSection({ drawing, recentlyFailed, list, empty, ch
         <ul className="mb-6 space-y-2" aria-live="polite">
           {drawing.map((p) => (
             <li key={p.attemptId} className="rounded-sm border-2 border-border bg-card px-3 py-2 text-sm">
-              {p.status === "queued" ? "Waiting to start drawing…" : "Drawing…"}{" "}
+              {p.status === "queued" ? <BusyLabel>Waiting to start drawing…</BusyLabel> : <BusyLabel>Drawing…</BusyLabel>}{" "}
               <Link href={`/facts/${p.factId}`} className="underline text-muted-foreground">this fact</Link>
             </li>
           ))}

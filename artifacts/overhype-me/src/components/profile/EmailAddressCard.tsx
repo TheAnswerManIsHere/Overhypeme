@@ -12,6 +12,7 @@ import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { resendVerification } from "@/lib/resendVerification";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /** An amber notice about the address with its Resend link (paused while the site is read-only). */
 function ResendNotice({ testId, onResend, children }: { testId: string; onResend: () => void; children: ReactNode }) {
@@ -108,7 +109,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
           </PausedWhenReadOnly>
           <PausedWhenReadOnly>
             <Button onClick={() => { void save(); }} disabled={!dirty || saving} variant="outline" className="gap-2 shrink-0" data-testid="profile-email-save">
-              <Send className="w-4 h-4" /> {saving ? "Sending…" : "Send link"}
+              {saving ? <BusyLabel>Sending…</BusyLabel> : <><Send className="w-4 h-4" /> Send link</>}
             </Button>
           </PausedWhenReadOnly>
         </div>

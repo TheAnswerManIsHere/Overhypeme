@@ -24,6 +24,7 @@ import { useAskBefore, useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { isReadOnlyNow, isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { accountHrefFrom } from "@/lib/account-entry";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type FormState = "idle" | "submitting" | "error";
 
@@ -446,7 +447,7 @@ export function FactComments({
             disabled={!canSubmit}
             className="px-4 py-1.5 bg-primary text-white rounded-full text-xs font-display font-bold uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {formState === "submitting" ? "Posting…" : "Post"}
+            {formState === "submitting" ? <BusyLabel>Posting…</BusyLabel> : "Post"}
           </button>
           </PausedWhenReadOnly>
         </div>
