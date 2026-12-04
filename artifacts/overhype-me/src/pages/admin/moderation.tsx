@@ -1158,8 +1158,16 @@ function FactReviewsPanel() {
     return () => clearTimeout(h);
   }, [searchInput, search]);
 
+  // (Re)load the list when a filter change clears `initialized`. In an effect,
+  // not during render: a render React throws away and redoes would otherwise
+  // start a request whose answer lands on a component that never mounted
+  // (#1591; the routeLoadSmoke moderation check catches React's warning).
   const [initialized, setInitialized] = useState(false);
-  if (!initialized) { setInitialized(true); void load(); }
+  useEffect(() => {
+    if (initialized) return;
+    setInitialized(true);
+    void load();
+  }, [initialized, load]);
 
   // Live list refresh (rule 8, aggregate altitude): while any row is still
   // "working" — prep running, visual ideas generating, or test renders in flight

@@ -14,7 +14,7 @@ import { ProviderPictureOffer } from "@/components/ProviderPictureOffer";
 import { page, trackRouteVisit, getTopRoutes, identify, resetIdentity } from "@/lib/analytics";
 import { PersonNameProvider } from "@/hooks/use-person-name";
 import { WelcomeModal } from "@/components/WelcomeModal";
-import { MemberHelpProvider } from "@/components/help/MemberHelpContext";
+import { MemberHelpHost } from "@/components/help/MemberHelpContext";
 import { MemberHelpControl } from "@/components/help/MemberHelpControl";
 import { LEGAL_SLUGS } from "@/generated/legal";
 import { AnalyticsNotice } from "@/components/legal/AnalyticsNotice";
@@ -359,6 +359,7 @@ function Router() {
       <WelcomeModal />
       <AnalyticsNotice />
       <MemberHelpControl />
+      <MemberHelpHost />
     </>
   );
 }
@@ -376,9 +377,7 @@ function App() {
                 <WouterRouter hook={useRoutedLocation} searchHook={useRoutedSearch} base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                   {/* Inside the router: its dialog links to the Privacy page. */}
                   <PhotoConfirmationProvider>
-                    <MemberHelpProvider>
-                      <Router />
-                    </MemberHelpProvider>
+                    <Router />
                     <ProviderPictureOffer />
                   </PhotoConfirmationProvider>
                 </WouterRouter>
