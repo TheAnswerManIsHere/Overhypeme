@@ -337,20 +337,20 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   // Why Make it cannot be pressed yet, in words (#1315: no silent disabled form).
   const blocker = (() => {
-    if (someone && !drawn.name) return "Give their name.";
-    if (someone && !simplePronouns(drawn.pronouns)) return "Pick their pronouns.";
-    if (!uploadKey) return someone ? "Upload a photo of them first." : "Choose a photo of you or your pet first.";
-    if (photoCheck.isPending || check?.state === "pending") return "Checking your photo…";
+    if (someone && !drawn.name) return "Make it is disabled until you give their name.";
+    if (someone && !simplePronouns(drawn.pronouns)) return "Make it is disabled until you pick their pronouns.";
+    if (!uploadKey) return someone ? "Make it is disabled until you upload a photo of them." : "Make it is disabled until you choose a photo of you or your pet.";
+    if (photoCheck.isPending || check?.state === "pending") return "Make it is disabled while we check your photo…";
     if (photoUnusable) return photoUnusable;
     if (!subject) return cannotOpen ? "We couldn't open this photo to check it. Choose a different photo." : "We couldn't check this photo. Check it again.";
-    if (isPet && !drawn.name) return "Give your pet's name, for the Overhype.";
-    if (options.isPending) return "Loading this fact's Overhypes…";
+    if (isPet && !drawn.name) return "Make it is disabled until you give your pet's name.";
+    if (options.isPending) return "Make it is disabled while this fact's Overhypes load…";
     // A failed re-read leaves the last answer cached; its cost line may be stale, so it waits for Try again.
     if (!options.data || options.isError) return "This fact's Overhypes didn't load. Try again above.";
     if (options.data.gags.length === 0) return "This fact has nothing to Overhype yet.";
     if (!canAfford) return "You have no credits left for an Overhype.";
-    if (someone && !tick) return "Loading the permission wording…";
-    if (someone && !consent) return "Tick the box to confirm you have permission.";
+    if (someone && !tick) return "Make it is disabled while the permission wording loads…";
+    if (someone && !consent) return "Make it is disabled until you tick the box to confirm you have permission.";
     return null;
   })();
 

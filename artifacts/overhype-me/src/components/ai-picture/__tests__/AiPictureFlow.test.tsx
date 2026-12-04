@@ -233,12 +233,12 @@ describe("the Overhype page", () => {
     fireEvent.click(screen.getByText("Upload new"));
     expect(screen.queryAllByText("This photo cannot be used: no face."), "the old photo's verdict is gone at the tap").toHaveLength(0);
     expect(screen.getByTestId("ai-picture-photo-check").textContent).toBe("");
-    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Choose a photo");
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("until you choose a photo");
     // Back on My photos with nothing uploaded, nothing is re-picked (the default was the unusable photo); a tap chooses again.
     fireEvent.click(screen.getByText("My photos"));
     await waitFor(() => tile("me.jpg"), S);
     expect(screen.queryAllByText("This photo cannot be used: no face.")).toHaveLength(0);
-    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Choose a photo");
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("until you choose a photo");
     fireEvent.click(tile("pet.jpg"));
     await ready();
     fireEvent.click(tile("me.jpg"));
@@ -257,7 +257,7 @@ describe("the Overhype page", () => {
     await screen.findAllByText("This photo cannot be used: no face.", {}, S);
     fireEvent.click(screen.getByText("Upload new"));
     expect(screen.queryAllByText("This photo cannot be used: no face."), "the stored photo's verdict is gone at the tap").toHaveLength(0);
-    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Upload a photo of them first.");
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Make it is disabled until you upload a photo of them.");
   });
 
   it("#1428: their uploaded photo stays chosen, with its own message, across a trip to My photos and back", async () => {
@@ -313,7 +313,7 @@ describe("the Overhype page", () => {
     await ready();
     fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
     expect(screen.getByText("What name and pronoun should we use?")).toBeTruthy();
-    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("Give their name");
+    expect(screen.getByTestId("ai-picture-blocker").textContent).toContain("until you give their name");
     fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
     fireEvent.change(screen.getByTestId("ai-picture-someone-pronouns"), { target: { value: "she/her" } });
     expect(screen.getByTestId("ai-picture-fact").textContent).toBe("Mary Jane lifts cars.");
