@@ -512,14 +512,17 @@ So:
 ## The dev site's address, and the Repl's id
 
 **The dev site is https://1f4dceef-1d85-4176-b8e7-de6afe117cc4-00-2g4ys2kfyzqjj.spock.replit.dev**
-(David, 2026-12-04): the address every direction to him uses, a UAT step's
-link included, with the page's path appended (`/profile`, `/library`). The
-Replit connector's `replId` for this Repl is
-`1f4dceef-1d85-4176-b8e7-de6afe117cc4` (its title is "Overhype.me";
-`resolve_app_by_name` with "Overhypeme" finds nothing). Neither is ever
-guessed: before this was written down, sessions composed addresses such as
-`overhype.me.replit.dev`, which do not exist, and David had to correct them.
-If he reports a different address, it replaces this one here.
+(David, in session chat, 2026-12-04): the address every direction to him
+uses, a UAT step's link included, with the page's path appended (`/profile`,
+`/library`). The Replit connector's `replId` for this Repl is
+`1f4dceef-1d85-4176-b8e7-de6afe117cc4`, with the title "Overhype.me" (read
+from the connector's `list_apps` with the query "overhype", 2026-12-04, during
+PR #1584's close-out; `resolve_app_by_name` with "Overhypeme" returned
+`found: false` in the same session, so the title has the dot). The `replId` is
+also the address's first part. Neither is ever guessed: that session first
+handed David `https://overhype.me.replit.dev/profile`, a composed address that
+is not the dev site, and David corrected it, noting the same had happened in
+other sessions. If he reports a different address, it replaces this one here.
 
 ## The dev preview address is public, so its admin shortcut needs a key
 
