@@ -673,7 +673,9 @@ There is no edit mode. Its rules:
   `popstate` listener before the router renders), Sign Out, Exit/Resume Admin,
   Forget Me, Manage billing and connecting a sign-in method; reload and close
   get the browser's own question, which iPhone Safari does not show (Q9).
-  Account deletion keeps its own confirmation as the only one.
+  Account deletion keeps its own confirmation as the only one. Choosing to
+  leave lets that one leave through; if it does not happen (the portal
+  refused), the person's next tap or key press on the page arms the guard again.
 - **Read-only mode** keeps each operation's own rule: of the profile fields
   only a name and pronouns save, the rest staying in their fields shown as not
   saved (#1109).

@@ -15,16 +15,9 @@ const BASE_URL = import.meta.env.BASE_URL ?? "/";
 /** Logs out, wipes every client-side trace, and reloads to the homepage as a brand-new visitor. */
 async function forgetMe(): Promise<void> {
   try {
-    // Destroy the server-side session and clear the auth cookie
-    const csrfToken = document.cookie
-      .split(";")
-      .find((c) => c.trim().startsWith("csrf_token="))
-      ?.split("=")?.[1];
-    await fetch("/api/auth/logout", {
-      method: "POST",
-      credentials: "include",
-      headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
-    });
+    // Destroy the server-side session and clear the auth cookie (the app's
+    // fetch interceptor adds the CSRF header, main.tsx).
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
   } catch {
     // Best-effort — continue with client wipe even if the request fails
   }

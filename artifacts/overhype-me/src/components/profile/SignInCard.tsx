@@ -48,7 +48,8 @@ export function SignInCard({ profile, linkSuccess, linkError }: { profile: UserP
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
-  useReportUnsaved("your password", open && (currentPassword !== "" || newPassword !== "" || confirmPassword !== ""));
+  // Closing the form clears its fields, so a typed field means the form is open.
+  useReportUnsaved("your password", currentPassword !== "" || newPassword !== "" || confirmPassword !== "");
 
   function close() {
     setOpen(false);

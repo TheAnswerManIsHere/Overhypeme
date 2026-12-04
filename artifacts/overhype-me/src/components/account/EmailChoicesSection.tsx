@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/switch";
+import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 const ENDPOINT = `${BASE_URL}api/users/me/email-choices`;
@@ -68,10 +69,7 @@ export function EmailChoicesSection() {
   }
 
   return (
-    <div className="bg-card border-2 border-border p-5 md:p-6 rounded-sm shadow" data-testid="email-choices">
-      <h3 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
-        <Mail className="w-5 h-5 text-primary" /> Emails from us
-      </h3>
+    <ProfileCard title="Emails from us" icon={<Mail className="w-5 h-5 text-primary" />} testId="email-choices">
       <p className="text-sm text-muted-foreground mb-5">Choose which emails you get. Account and billing emails always arrive.</p>
 
       {query.isPending && (
@@ -131,6 +129,6 @@ export function EmailChoicesSection() {
           <p className="text-xs text-green-400">Saved.</p>
         </div>
       )}
-    </div>
+    </ProfileCard>
   );
 }

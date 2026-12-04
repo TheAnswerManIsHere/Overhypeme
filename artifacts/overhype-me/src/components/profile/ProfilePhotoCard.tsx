@@ -16,6 +16,8 @@ import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
+const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message) || fallback;
+
 /**
  * The member's picture on Profile: their uploaded photo, or their initial
  * (plan PLAN_PHOTO_IS_YOUR_PICTURE.md). The server decides which photo.
@@ -209,7 +211,7 @@ export function useProfilePhoto(): ProfilePhoto {
       try {
         await uploadAndSetPhoto(file);
       } catch (err: unknown) {
-        setError((err as { message?: string })?.message ?? "Photo upload failed.");
+        setError(messageOf(err, "Photo upload failed."));
       }
       return;
     }
@@ -224,7 +226,7 @@ export function useProfilePhoto(): ProfilePhoto {
       await uploadAndSetPhoto(cropped);
       setCropFile(null);
     } catch (err: unknown) {
-      setCropError((err as { message?: string })?.message ?? "Photo upload failed.");
+      setCropError(messageOf(err, "Photo upload failed."));
     }
   }
 
@@ -236,7 +238,7 @@ export function useProfilePhoto(): ProfilePhoto {
       await setProfileImageFromUpload(objectPath);
       await refreshPicture();
     } catch (err: unknown) {
-      setError((err as { message?: string })?.message ?? "Could not change your photo.");
+      setError(messageOf(err, "Could not change your photo."));
     } finally {
       setUploading(false);
     }
@@ -259,7 +261,7 @@ export function useProfilePhoto(): ProfilePhoto {
       }
       await refreshPicture();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not remove your picture.");
+      setError(messageOf(err, "Could not remove your picture."));
       throw err;
     } finally {
       setUploading(false);

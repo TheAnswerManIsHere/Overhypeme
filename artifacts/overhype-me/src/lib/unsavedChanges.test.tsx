@@ -65,6 +65,22 @@ describe("UnsavedChangesGuard", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
+  it("a leave that did not happen asks again once the person is back at the page", () => {
+    // The portal refused, say: the page is still here with its drafts.
+    renderAt("/profile", <Unit initiallyDirty onLeave={() => {}} />);
+    fireEvent.click(screen.getByText("sign out"));
+    fireEvent.click(screen.getByText(LEAVE_GO));
+    // Straight after the choice, the leave's own navigation goes without asking twice.
+    act(() => { window.history.pushState(null, "", "/elsewhere"); });
+    expect(window.location.pathname).toBe("/elsewhere");
+    window.history.replaceState(null, "", "/profile");
+    // The person's next tap on the page re-arms the guard.
+    fireEvent.pointerDown(window);
+    act(() => { window.history.pushState(null, "", "/library"); });
+    expect(window.location.pathname).toBe("/profile");
+    expect(screen.getByText(LEAVE_STAY)).toBeTruthy();
+  });
+
   it("asks the browser on reload or close only while something is unsaved", () => {
     renderAt("/profile", <Unit />);
     const clean = new Event("beforeunload", { cancelable: true });

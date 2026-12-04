@@ -10,6 +10,7 @@ import { useForgetThisBrowser } from "@/hooks/use-sign-out";
 import { pageNavigation } from "@/lib/navigation";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
+import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -44,10 +45,7 @@ export function DeleteAccountSection({ hasPassword, linkedProviders }: { hasPass
   }, [returned]);
 
   return (
-    <div className="bg-card border-2 border-destructive/40 p-5 md:p-6 rounded-sm shadow">
-      <h3 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
-        <Trash2 className="w-5 h-5 text-destructive" /> Delete your account
-      </h3>
+    <ProfileCard title="Delete your account" icon={<Trash2 className="w-5 h-5 text-destructive" />} tone="danger">
       {open ? (
         <DeleteForm
           hasPassword={hasPassword}
@@ -65,7 +63,7 @@ export function DeleteAccountSection({ hasPassword, linkedProviders }: { hasPass
           </Button>
         </div>
       )}
-    </div>
+    </ProfileCard>
   );
 }
 

@@ -2,7 +2,7 @@
  * @purpose The You group's names-and-pronouns card: display name, pronouns, and first and last name, edited where they sit with one Save, because one profile update saves them all (plan PLAN_PROFILE_REDESIGN.md, Editing model; Q8). The Save enables exactly when something here differs from what is saved, sends only what changed, and acknowledges only what the server then confirms; while the site is read-only it sends only a name and pronouns and keeps the rest, shown as not saved (#1109 D5).
  * @subsystem accounts-auth
  */
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/replit-auth-web";
 import { getGetMyProfileQueryKey, useUpdateMyProfile, type UserProfile } from "@workspace/api-client-react";
@@ -11,16 +11,16 @@ import { Button } from "@/components/ui/Button";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
-import { isReadOnlyNow, isReadOnlyRefusal, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
+import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { changed, settle, shown, typed, type Drafts } from "@/lib/fieldDrafts";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
-import { ProfileCard, SaveStatusLine, type SaveStatus } from "@/components/profile/ProfileGroup";
+import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
 
 type Field = "displayName" | "pronouns" | "firstName" | "lastName";
 
 /** The profile fields the server lets through while the site is read-only (api-server readOnlyGate, READ_ONLY_PROFILE_FIELDS). */
-export const READ_ONLY_SAVABLE_FIELDS: readonly Field[] = ["displayName", "pronouns"];
-export const PROFILE_HELD_BACK_MESSAGE =
+const READ_ONLY_SAVABLE_FIELDS: readonly Field[] = ["displayName", "pronouns"];
+const PROFILE_HELD_BACK_MESSAGE =
   "Your other changes aren't saved yet: they stay here, and you can save them once Overhype.me's maintenance is over.";
 
 // The server keeps names trimmed; pronouns are kept exactly as chosen.
@@ -46,12 +46,10 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
   const updateProfile = useUpdateMyProfile();
   const saved = savedValues(profile);
   const [drafts, setDrafts] = useState<Drafts<Field>>({});
-  const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
+  const [status, setStatus] = useSaveStatus();
   const saving = status.kind === "saving";
 
-  const set = (field: Field) => (value: string) => setDrafts((d) => typed(d, savedValues(profileRef()), field, value));
-  // The saved values a keystroke compares against are the newest the cache holds.
-  const profileRef = () => queryClient.getQueryData<UserProfile>(getGetMyProfileQueryKey()) ?? profile;
+  const set = (field: Field) => (value: string) => setDrafts((d) => typed(d, saved, field, value));
 
   const displayName = useNameField(shown(drafts, saved, "displayName"), set("displayName"));
   const firstName = useNameField(shown(drafts, saved, "firstName"), set("firstName"));
@@ -59,13 +57,6 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
 
   const dirty = changed(drafts, saved, normalise);
   useReportUnsaved("your name and pronouns", dirty.length > 0);
-
-  // A "Saved." fades; anything else stays until the next change.
-  useEffect(() => {
-    if (status.kind !== "saved") return;
-    const t = window.setTimeout(() => setStatus({ kind: "idle" }), 4000);
-    return () => window.clearTimeout(t);
-  }, [status]);
 
   async function save() {
     if (dirty.length === 0 || saving) return;
@@ -88,11 +79,14 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
     setStatus({ kind: "saving" });
     try {
       await updateProfile.mutateAsync({ data: body });
-      await queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
       // The browser copy takes the saved identity from the account's re-read,
       // through AccountIdentityMirror (identity-flow Phase 2), never from what
-      // was submitted: a re-read that did not land confirms nothing.
-      const confirmed = await refreshUser();
+      // was submitted: a re-read that did not land confirms nothing. The two
+      // re-reads are independent.
+      const [, confirmed] = await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }),
+        refreshUser(),
+      ]);
       const fresh = queryClient.getQueryData<UserProfile>(getGetMyProfileQueryKey());
       if (fresh) setDrafts((d) => settle(d, sent, savedValues(fresh), normalise));
       if (heldBack.length > 0) {
@@ -103,14 +97,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
         setStatus({ kind: "saved" });
       }
     } catch (err: unknown) {
-      const errObj = err as { response?: { data?: { error?: string } }; data?: { error?: string }; message?: string };
-      // The server's own words, never the client's "HTTP 503 …:" wrapper around them (#1109 D8).
-      setStatus({
-        kind: "failed",
-        message: isReadOnlyRefusal(err)
-          ? READ_ONLY_REFUSED_FULL
-          : errObj?.response?.data?.error ?? errObj?.data?.error ?? errObj?.message ?? "That didn't save. Try again.",
-      });
+      setStatus({ kind: "failed", message: saveFailureMessage(err) });
     }
   }
 

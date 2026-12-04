@@ -8,6 +8,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { planIntervalOf } from "@/lib/membershipPlan";
 import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
+import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 interface Subscription {
   id: string;
@@ -544,11 +545,7 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
   );
 
   return (
-    <div className="bg-card border-2 border-border rounded-sm p-5 md:p-6" data-testid="profile-membership">
-      <div className="flex items-center gap-2 mb-5">
-        <Star className="w-5 h-5 text-primary" />
-        <h3 className="font-display text-xl uppercase tracking-wide text-foreground">Membership</h3>
-      </div>
+    <ProfileCard title="Membership" icon={<Star className="w-5 h-5 text-primary" />} testId="profile-membership">
 
       {/*
         Rendered above both branches, not inside the Legendary one: a plan
@@ -770,6 +767,6 @@ export function SubscriptionPanel({ refetchTrigger, hasBillingAccount }: { refet
           )}
         </ConfirmDialog>
       )}
-    </div>
+    </ProfileCard>
   );
 }

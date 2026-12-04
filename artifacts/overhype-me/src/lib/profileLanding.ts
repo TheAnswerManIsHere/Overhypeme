@@ -22,8 +22,13 @@ export type ProfileSection = (typeof PROFILE_SECTIONS)[keyof typeof PROFILE_SECT
 
 const SECTION_IDS: ReadonlySet<string> = new Set(Object.values(PROFILE_SECTIONS));
 
-/** The space a landed section leaves above it for the sticky header (h-14 on phones, h-16 above). */
-export const PROFILE_SECTION_ANCHOR = "scroll-mt-20 md:scroll-mt-24";
+/**
+ * The space a landed section leaves above it for the sticky bars: on phones the
+ * h-14 header and, signed in, the name pill under it (about 88px); above, the
+ * h-16 header and the primary navigation row under it (110px). The landing reads
+ * this back from the computed style, so it is the one number to change.
+ */
+export const PROFILE_SECTION_ANCHOR = "scroll-mt-28 md:scroll-mt-32";
 
 /** The section this address lands on, or null when it is not a Profile section address. */
 export function profileSectionArrival(pathname: string, hash: string): ProfileSection | null {

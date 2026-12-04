@@ -45,42 +45,51 @@ interface NavigationLike {
   traverseTo(key: string): unknown;
 }
 
-/** The question's wording, kept here so the page and its tests say the same thing. */
-export const LEAVE_TITLE = "Leave without saving?";
+/** The question's answers, kept here so the page and its tests say the same thing. */
 export const LEAVE_STAY = "Keep editing";
 export const LEAVE_GO = "Leave without saving";
 
 export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
-  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
-  // The question is open while this holds the action it would run.
-  const [pending, setPending] = useState<{ leave: () => void } | null>(null);
+  // The question is open while this holds the action it would run, and the
+  // units it names as they stood when it was asked.
+  const [pending, setPending] = useState<{ leave: () => void; what: readonly string[] } | null>(null);
   // The units holding unsaved changes, kept current the moment one reports, so
-  // a leave straight after a keystroke is asked about (the state is only for
-  // the question's wording).
+  // a leave straight after a keystroke is asked about.
   const dirtyUnits = useRef(new Set<string>());
   // Set once the person has chosen to leave (or a flow with its own question
   // has): the leave then runs without asking again, whatever route it takes.
   const allowed = useRef(false);
 
   const report = useCallback((what: string, isDirty: boolean) => {
-    // New unsaved work asks again, even after a leave that did not complete.
-    if (isDirty) allowed.current = false;
-    if (isDirty) dirtyUnits.current.add(what);
-    else dirtyUnits.current.delete(what);
-    setUnsaved((prev) => {
-      if (prev.includes(what) === isDirty) return prev;
-      return isDirty ? [...prev, what] : prev.filter((w) => w !== what);
-    });
+    if (isDirty) {
+      dirtyUnits.current.add(what);
+      allowed.current = false;
+    } else {
+      dirtyUnits.current.delete(what);
+    }
   }, []);
 
   const asks = () => dirtyUnits.current.size > 0 && !allowed.current;
+  const ask = (leave: () => void) => setPending({ leave, what: [...dirtyUnits.current] });
 
-  const guard = useCallback((leave: () => void) => {
-    if (asks()) setPending({ leave });
-    else leave();
+  // A leave that was allowed but did not happen (the billing portal refused,
+  // a sign-out failed) leaves the person on the page with their drafts: their
+  // next tap or key press here asks again before anything else can discard them.
+  const allow = useCallback(() => {
+    allowed.current = true;
+    const rearm = () => {
+      allowed.current = false;
+      window.removeEventListener("pointerdown", rearm, true);
+      window.removeEventListener("keydown", rearm, true);
+    };
+    window.addEventListener("pointerdown", rearm, true);
+    window.addEventListener("keydown", rearm, true);
   }, []);
 
-  const allowLeave = useCallback(() => { allowed.current = true; }, []);
+  const guard = useCallback((leave: () => void) => {
+    if (asks()) ask(leave);
+    else leave();
+  }, []);
 
   // In-app navigation. The router, its links and the primary navigation all
   // write to history.pushState/replaceState (wouter patches them to announce the
@@ -96,7 +105,7 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
     const hold = (original: HistoryWrite): HistoryWrite =>
       function (this: History, data, unused, url) {
         if (active && url != null && asks() && new URL(String(url), window.location.href).pathname !== page) {
-          setPending({ leave: () => original.call(history, data, unused, url) });
+          ask(() => original.call(history, data, unused, url));
           return;
         }
         return original.call(this, data, unused, url);
@@ -117,7 +126,7 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
       if (new URL(e.destination.url).pathname === page) return;
       e.preventDefault();
       const key = e.destination.key;
-      setPending({ leave: () => { void navigation?.traverseTo(key); } });
+      ask(() => { void navigation?.traverseTo(key); });
     };
     navigation?.addEventListener("navigate", onNavigate);
 
@@ -134,7 +143,7 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
       if (!asks()) return;
       const target = window.location.href;
       originals.pushState.call(history, null, "", here);
-      setPending({ leave: () => originals.pushState.call(history, null, "", target) });
+      ask(() => originals.pushState.call(history, null, "", target));
     };
     const tracked = ["pushState", "replaceState", "hashchange"] as const;
     for (const e of tracked) window.addEventListener(e, track);
@@ -160,12 +169,12 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value = useMemo(() => ({ guard, allowLeave, report }), [guard, allowLeave, report]);
+  const value = useMemo(() => ({ guard, allowLeave: allow, report }), [guard, allow, report]);
 
   const leave = () => {
     const action = pending?.leave;
     setPending(null);
-    allowed.current = true;
+    allow();
     action?.();
   };
 
@@ -174,10 +183,10 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
       {children}
       <Dialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }}>
         <DialogContent className="max-w-sm" data-testid="unsaved-changes-dialog">
-          <DialogTitle className="font-display uppercase tracking-tight">{LEAVE_TITLE}</DialogTitle>
+          <DialogTitle className="font-display uppercase tracking-tight">Leave without saving?</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            {unsaved.length > 0
-              ? `${capitalise(joinWithAnd(unsaved))} ${unsaved.length > 1 ? "have" : "has"} changes that aren't saved. If you leave now, they're lost.`
+            {pending && pending.what.length > 0
+              ? `${capitalise(joinWithAnd(pending.what))} ${pending.what.length > 1 ? "have" : "has"} changes that aren't saved. If you leave now, they're lost.`
               : "You have changes that aren't saved. If you leave now, they're lost."}
           </DialogDescription>
           <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end mt-2">

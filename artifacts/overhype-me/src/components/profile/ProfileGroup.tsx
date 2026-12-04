@@ -1,19 +1,16 @@
 /**
- * @purpose The two containers Profile is built from (plan PLAN_PROFILE_REDESIGN.md): a group — one of You, Account, Membership and credits, Email and notifications, Delete account — which carries the section's landing id, and a card inside it. A small save status line for a save unit lives here too, so every unit reports saving, saved and failed the same way.
+ * @purpose The containers Profile is built from (plan PLAN_PROFILE_REDESIGN.md): a group — one of You, Account, Membership and credits, Email and notifications, Delete account — which carries the section's landing id, and the card every part of a group is drawn in. Each save unit's status lives here too (where it stands, a "Saved." that fades, and the words for a failure), so every unit reports saving, saved and failed the same way.
  * @subsystem accounts-auth
  */
-import type { ReactNode } from "react";
-import { AlertTriangle, CheckCircle, Loader2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle } from "lucide-react";
 import { PROFILE_SECTION_ANCHOR, type ProfileSection } from "@/lib/profileLanding";
+import { isReadOnlyRefusal, READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
 
-/**
- * One of Profile's five groups: its heading, and the landing target `/profile#<id>` lands on.
- * The top padding keeps a landed heading clear of the sticky bars below the header
- * (the desktop navigation row, the phone's name pill), which the anchor's scroll margin does not cover.
- */
+/** One of Profile's five groups: its heading, and the landing target `/profile#<id>` lands on. */
 export function ProfileGroup({ id, title, children }: { id: ProfileSection; title: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className={`pt-6 mb-8 ${PROFILE_SECTION_ANCHOR}`} data-testid={`profile-group-${id}`}>
+    <section id={id} aria-labelledby={`${id}-heading`} className={`mb-14 ${PROFILE_SECTION_ANCHOR}`} data-testid={`profile-group-${id}`}>
       <h2
         id={`${id}-heading`}
         className="font-display uppercase tracking-tight leading-none text-foreground text-3xl md:text-4xl mb-5 pb-3 border-b-2 border-primary/60"
@@ -68,15 +65,27 @@ export type SaveStatus =
   /** Part saved, part held back (a pause, or a re-read that did not land): a note, not an error. */
   | { kind: "note"; message: string };
 
+/** A save unit's status; a "Saved." goes back to idle after `fadeMs`, anything else stays until the next change. */
+export function useSaveStatus(fadeMs = 4000): [SaveStatus, (status: SaveStatus) => void] {
+  const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
+  useEffect(() => {
+    if (status.kind !== "saved") return;
+    const t = window.setTimeout(() => setStatus({ kind: "idle" }), fadeMs);
+    return () => window.clearTimeout(t);
+  }, [status, fadeMs]);
+  return [status, setStatus];
+}
+
+/** A failed save in the server's own words, never the client's "HTTP 503 …:" wrapper around them (#1109 D8). */
+export function saveFailureMessage(err: unknown): string {
+  if (isReadOnlyRefusal(err)) return READ_ONLY_REFUSED_FULL;
+  const e = err as { data?: { error?: string }; message?: string } | null;
+  return e?.data?.error ?? e?.message ?? "That didn't save. Try again.";
+}
+
+/** The status beside a Save. Saving shows on the Save itself, so it shows nothing here. */
 export function SaveStatusLine({ status, testId }: { status: SaveStatus; testId: string }) {
-  if (status.kind === "idle") return null;
-  if (status.kind === "saving") {
-    return (
-      <p className="text-xs text-muted-foreground flex items-center gap-1.5" role="status" data-testid={testId}>
-        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…
-      </p>
-    );
-  }
+  if (status.kind === "idle" || status.kind === "saving") return null;
   if (status.kind === "saved") {
     return (
       <p className="text-xs text-green-400 flex items-center gap-1.5" role="status" data-testid={testId}>

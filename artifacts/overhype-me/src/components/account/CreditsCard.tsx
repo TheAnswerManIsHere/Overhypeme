@@ -10,6 +10,7 @@ import { MEMBER_CREDIT_PAGE, memberCreditLineWords } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { CREDITS_REFRESH_MS, creditStatementQuery, creditsWord } from "@/components/account/creditsQuery";
 import { CREDITS_HREF } from "@/lib/creditsLanding";
+import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : n === 0 ? "±0" : `−${Math.abs(n)}`);
 const credits = (n: number): string => `${n} ${creditsWord(n)}`;
@@ -38,18 +39,21 @@ export function CreditsCard() {
   }
 
   return (
-    <div className="bg-card border-2 border-border p-5 md:p-6 rounded-sm shadow" data-testid="profile-credits">
-      <h3 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
-        <Coins className="w-5 h-5 text-primary" /> Credits
-        {/* Every tier, in every state of the read: the way to more never waits on the balance (#1502). */}
+    <ProfileCard
+      title="Credits"
+      icon={<Coins className="w-5 h-5 text-primary" />}
+      testId="profile-credits"
+      // Every tier, in every state of the read: the way to more never waits on the balance (#1502).
+      action={
         <Link
           href={CREDITS_HREF}
-          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-sm border-2 border-primary bg-primary px-3 text-sm text-primary-foreground transition-colors hover:border-orange-600 hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="inline-flex h-9 items-center gap-1.5 rounded-sm border-2 border-primary bg-primary px-3 font-display text-sm uppercase tracking-wide text-primary-foreground transition-colors hover:border-orange-600 hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           data-testid="profile-credits-get-more"
         >
           <Plus className="w-4 h-4" /> Get more credits
         </Link>
-      </h3>
+      }
+    >
       {!data ? (
         q.isError ? (
           <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -105,6 +109,6 @@ export function CreditsCard() {
           ) : null}
         </>
       )}
-    </div>
+    </ProfileCard>
   );
 }

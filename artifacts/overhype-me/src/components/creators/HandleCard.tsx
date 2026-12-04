@@ -13,6 +13,7 @@ import { HandleField, useHandleStatus } from "./HandleField";
 import { creatorHref } from "./CreatorName";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { changeMyHandle, creatorKeys, fetchMyHandle } from "./creatorApi";
+import { ProfileCard } from "@/components/profile/ProfileGroup";
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
@@ -49,10 +50,7 @@ export function HandleCard() {
   };
 
   return (
-    <div className="bg-card border-2 border-border p-5 md:p-6 rounded-sm shadow" data-testid="profile-handle">
-      <h3 className="font-display text-xl uppercase tracking-wide text-foreground mb-4 border-b border-border pb-4 flex items-center gap-2">
-        <AtSign className="w-5 h-5 text-primary" /> Your handle
-      </h3>
+    <ProfileCard title="Your handle" icon={<AtSign className="w-5 h-5 text-primary" />} testId="profile-handle">
       <p className="text-sm text-muted-foreground mb-3">
         Your public page is <Link href={creatorHref(current)} className="underline text-foreground" data-testid="profile-public-page">overhype.me/@{current}</Link>. It shows what you've made public.
       </p>
@@ -73,6 +71,6 @@ export function HandleCard() {
           You've changed your handle twice in the last 14 days. You can change it again on {nextChangeAt ? day(nextChangeAt) : "a later day"}.
         </p>
       )}
-    </div>
+    </ProfileCard>
   );
 }
