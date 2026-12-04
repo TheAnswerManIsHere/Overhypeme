@@ -1,5 +1,5 @@
 /**
- * @purpose The admin Billing page's "Check against Stripe" panel (launch Phase 10, increment 4): the newest automatic run — when, by whom, complete or not, in which Stripe mode — every payment mismatch still waiting, each with why it was not fixed and what to do, and a Check now button that is never required.
+ * @purpose The admin Billing page's "Check against Stripe" panel (launch Phase 10, increment 4): the newest automatic run — when, by whom, complete or not, in which Stripe mode, and what it repaired — every payment mismatch still waiting, each with why it was not fixed, what to do and Repair from Stripe where that applies, and a Check now button that is never required.
  * @subsystem payments
  *
  * The check runs itself daily on the server (lib/stripeCheck/run.ts). This
@@ -7,6 +7,12 @@
  * in progress it shows the step and how many objects have been read, and
  * re-reads every few seconds until the run ends. An incomplete run is shown
  * as incomplete, never as "nothing wrong".
+ *
+ * Increment 4b: a run repairs what it can from Stripe by itself, so the panel
+ * lists what it repaired, says when the brake on removals held some, and
+ * offers Repair from Stripe on each remaining row a repair applies to — the
+ * same repair, run as the admin, with no brake. Each row's button shows its
+ * own running, repaired, nothing-to-change, refused and failed states.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
@@ -27,6 +33,11 @@ interface RunSummary {
   resolved: number;
   open: number;
   passedOverDeleted: number;
+  repaired?: number;
+  brake?: { limit: number; members: number; engaged: boolean; held: string[] };
+  replayed?: number;
+  replayFailed?: number;
+  replayWithheld?: number;
 }
 
 export interface CheckItem {
@@ -39,6 +50,8 @@ export interface CheckItem {
   explained: boolean;
   why: string;
   todo: string;
+  repairable: boolean;
+  heldByBrake: boolean;
   member: { id: string; label: string } | null;
   firstSeenAt: string;
   lastVerifiedAt: string;
@@ -50,12 +63,23 @@ export interface CheckView {
   declared: boolean;
   lastRun: RunSummary | null;
   lastCompleteRunAt: string | null;
-  running: { jobId: number; status: string; progress: { step: "reading" | "recording"; examined: number; startedAt: string } | null } | null;
+  running: { jobId: number; status: string; progress: { step: "reading" | "repairing" | "recording"; examined: number; startedAt: string } | null } | null;
   overdue: boolean;
   items: CheckItem[];
+  repaired: Array<{ objectId: string; kind: string; title: string; sentence: string; removed: boolean; member: { id: string; label: string } | null }>;
 }
 
+/** One row's Repair from Stripe, as it goes. */
+type RepairState =
+  | { state: "running" }
+  | { state: "done"; text: string; ok: boolean };
+
 const POLL_MS = 3_000;
+
+const REPAIR_WORDS: Record<string, string> = {
+  repaired: "Repaired from Stripe.",
+  nothing_to_change: "Nothing to change: our record already matches Stripe.",
+};
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -65,6 +89,7 @@ function when(iso: string): string {
 function runningLine(r: NonNullable<CheckView["running"]>): string {
   if (!r.progress) return "Queued: the check starts in a moment.";
   if (r.progress.step === "recording") return `Recording what it found (${r.progress.examined} objects read).`;
+  if (r.progress.step === "repairing") return `Repairing what it found from Stripe (${r.progress.examined} objects read).`;
   return `Reading Stripe: ${r.progress.examined} objects read so far.`;
 }
 
@@ -83,8 +108,14 @@ function stateLine(v: CheckView): { text: string; tone: "ok" | "warn" | "bad" } 
       tone: "bad",
     };
   }
-  if (v.items.length === 0) return { text: `Nothing wrong. Last checked ${by} on ${when(r.finishedAt)}: ${r.examined} payments and records compared.`, tone: "ok" };
-  return { text: `${v.items.length} ${v.items.length === 1 ? "mismatch is" : "mismatches are"} waiting. Last checked ${by} on ${when(r.finishedAt)}.`, tone: "warn" };
+  const fixed = r.repaired ?? 0;
+  const fixedWords = fixed > 0 ? ` It repaired ${fixed} from Stripe.` : "";
+  if (v.items.length === 0) {
+    return fixed > 0
+      ? { text: `Repaired ${fixed} from Stripe, nothing remaining. Last checked ${by} on ${when(r.finishedAt)}: ${r.examined} payments and records compared.`, tone: "ok" }
+      : { text: `Nothing wrong. Last checked ${by} on ${when(r.finishedAt)}: ${r.examined} payments and records compared.`, tone: "ok" };
+  }
+  return { text: `${v.items.length} ${v.items.length === 1 ? "mismatch is" : "mismatches are"} waiting. Last checked ${by} on ${when(r.finishedAt)}.${fixedWords}`, tone: "warn" };
 }
 
 export function StripeCheckPanel() {
@@ -94,6 +125,7 @@ export function StripeCheckPanel() {
   const [starting, setStarting] = useState(false);
   const [startNote, setStartNote] = useState<{ text: string; ok: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [repairs, setRepairs] = useState<Record<number, RepairState>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -134,7 +166,25 @@ export function StripeCheckPanel() {
     }
   }
 
+  async function repair(item: CheckItem) {
+    setRepairs((r) => ({ ...r, [item.id]: { state: "running" } }));
+    let done: RepairState;
+    try {
+      const res = await fetch(`/api/admin/stripe/check/items/${item.id}/repair`, { method: "POST", credentials: "include" });
+      const body = (await res.json().catch(() => null)) as { outcome?: string; reason?: string; error?: string } | null;
+      if (!res.ok) done = { state: "done", text: body?.error ?? `The repair could not be run (HTTP ${res.status}).`, ok: false };
+      else if (body?.outcome && REPAIR_WORDS[body.outcome]) done = { state: "done", text: REPAIR_WORDS[body.outcome]!, ok: true };
+      else if (body?.outcome === "refused") done = { state: "done", text: `Refused: ${body.reason ?? "no repair from Stripe applies"}`, ok: false };
+      else done = { state: "done", text: `The repair failed: ${body?.reason ?? "unknown reason"}. Nothing was changed.`, ok: false };
+    } catch {
+      done = { state: "done", text: "The repair could not be run: the connection was lost.", ok: false };
+    }
+    setRepairs((r) => ({ ...r, [item.id]: done }));
+    if (done.state === "done" && done.ok) await load();
+  }
+
   const state = view ? stateLine(view) : null;
+  const brake = view?.lastRun?.complete ? view.lastRun.brake : undefined;
 
   return (
     <div className="bg-card border border-border rounded-lg overflow-hidden" data-testid="stripe-check-panel">
@@ -167,8 +217,8 @@ export function StripeCheckPanel() {
       </div>
 
       <p className="px-5 pt-3 text-xs text-muted-foreground">
-        Once a day, by itself, the site compares every payment Stripe holds for it with its own records and lists
-        anything that does not match. You never need to press Check now.
+        Once a day, by itself, the site compares every payment Stripe holds for it with its own records, repairs what it
+        can from Stripe, and lists anything it could not. You never need to press Check now.
       </p>
 
       {loadError && <p className="px-5 py-3 text-sm text-destructive" role="alert">{loadError}</p>}
@@ -206,6 +256,33 @@ export function StripeCheckPanel() {
             </p>
           )}
 
+          {brake?.engaged && (
+            <p className="text-sm text-destructive" data-testid="stripe-check-brake">
+              Removals held: the last check would have removed access or credits from {brake.members} members, more than
+              its limit of {brake.limit} a run, so it removed none. Each is listed below; confirm it in Stripe and press
+              Repair from Stripe. The limit is the "Payment check" setting on the Settings page.
+            </p>
+          )}
+          {view.lastRun?.complete && ((view.lastRun.replayed ?? 0) > 0 || (view.lastRun.replayFailed ?? 0) > 0) && (
+            <p className="text-xs text-muted-foreground">
+              After its repairs it replayed {view.lastRun.replayed ?? 0} missed Stripe {view.lastRun.replayed === 1 ? "event" : "events"}
+              {(view.lastRun.replayFailed ?? 0) > 0 ? `; ${view.lastRun.replayFailed} could not be replayed (listed under Missed Stripe events)` : ""}.
+            </p>
+          )}
+          {view.repaired.length > 0 && (
+            <details className="text-sm" data-testid="stripe-check-repaired">
+              <summary className="cursor-pointer text-foreground">What the last check repaired ({view.lastRun?.repaired ?? view.repaired.length})</summary>
+              <ul className="mt-2 space-y-1">
+                {view.repaired.map((r) => (
+                  <li key={`${r.kind}:${r.objectId}`} className="text-xs text-muted-foreground">
+                    <span className="text-foreground">{r.title}</span> · {r.member ? r.member.label : "no account"} · {r.sentence}
+                    {r.removed ? " (access or credits removed)" : ""}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
           {view.items.length > 0 && (
             <ul className="divide-y divide-border border border-border rounded-md" data-testid="stripe-check-items">
               {view.items.map((item) => (
@@ -226,6 +303,28 @@ export function StripeCheckPanel() {
                     First found {when(item.firstSeenAt)}
                     {item.notRechecked ? ` · not rechecked since ${when(item.lastVerifiedAt)}` : ` · last checked ${when(item.lastVerifiedAt)}`}
                   </p>
+                  {item.repairable && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs gap-1"
+                        onClick={() => void repair(item)}
+                        disabled={repairs[item.id]?.state === "running"}
+                        data-testid="stripe-check-repair"
+                      >
+                        {repairs[item.id]?.state === "running" ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+                        Repair from Stripe
+                      </Button>
+                      {repairs[item.id]?.state === "running" && <span className="text-xs text-muted-foreground">Re-reading Stripe and repairing…</span>}
+                      {(() => {
+                        const r = repairs[item.id];
+                        return r?.state === "done"
+                          ? <span className={`text-xs ${r.ok ? "text-foreground" : "text-destructive"}`} role={r.ok ? "status" : "alert"} data-testid="stripe-check-repair-result">{r.text}</span>
+                          : null;
+                      })()}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

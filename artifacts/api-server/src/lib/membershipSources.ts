@@ -641,12 +641,13 @@ export async function findSourceByProviderRef(
   tx: Db,
   sourceType: EntitlementSourceType,
   providerRef: string,
-): Promise<{ id: number; userId: string; graceExpiresAt: Date | null } | null> {
+): Promise<{ id: number; userId: string; graceExpiresAt: Date | null; lifecycleStatus: string } | null> {
   const [row] = await tx
     .select({
       id: membershipEntitlementsTable.id,
       userId: membershipEntitlementsTable.userId,
       graceExpiresAt: membershipEntitlementsTable.graceExpiresAt,
+      lifecycleStatus: membershipEntitlementsTable.lifecycleStatus,
     })
     .from(membershipEntitlementsTable)
     .where(

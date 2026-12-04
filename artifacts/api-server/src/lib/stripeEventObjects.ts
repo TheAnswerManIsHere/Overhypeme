@@ -18,5 +18,15 @@ export function eventObjectIds(event: Pick<Stripe.Event, "data">): string[] {
     if (typeof v === "string") ids.add(v);
     else if (v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string") ids.add((v as { id: string }).id);
   }
+  // An invoice names its subscription under `parent.subscription_details` in
+  // current API versions (the top-level `subscription` is the legacy place):
+  // the invoice handlers act on that subscription (`subscriptionIdForInvoice`),
+  // so an invoice event is about it too. Without this, replaying a missed
+  // invoice event could apply a subscription change the brake held
+  // (launch Phase 10, increment 4b; PR #1589 round 1).
+  const parent = o["parent"] as { subscription_details?: { subscription?: unknown } } | null | undefined;
+  const nested = parent?.subscription_details?.subscription;
+  if (typeof nested === "string") ids.add(nested);
+  else if (nested && typeof nested === "object" && typeof (nested as { id?: unknown }).id === "string") ids.add((nested as { id: string }).id);
   return [...ids];
 }

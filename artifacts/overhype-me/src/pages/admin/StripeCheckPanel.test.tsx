@@ -1,5 +1,5 @@
 /**
- * @purpose The Check against Stripe panel (launch Phase 10, increment 4) names its mode, says "never run", "nothing wrong", "incomplete" and "Stripe could not be reached" as different things, lists each waiting item with why it was not fixed and what to do, shows a run's progress, and starts a run with Check now.
+ * @purpose The Check against Stripe panel (launch Phase 10, increment 4) names its mode, says "never run", "nothing wrong", "incomplete" and "Stripe could not be reached" as different things, lists each waiting item with why it was not fixed and what to do, shows a run's progress, and starts a run with Check now; increment 4b's Repair from Stripe button with its states, the brake's notice and the list of what a run repaired.
  * @subsystem payments
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,16 +15,19 @@ const RUN = {
 const ITEM = {
   id: 7, objectId: "sub_123", kind: "access_kept", title: "Access kept that should have ended", action: "repair" as const,
   sentence: "Stripe says this membership no longer gives access (status canceled), but our record still does (status active).",
-  explained: true, why: "Automatic repair is not switched on yet.", todo: "A missed Stripe event explains it: replay that event under Missed Stripe events, and the next check will confirm.",
+  explained: true, why: "It would remove access or credits, and the last check's removals reached 6 members, more than its limit of 5. None was applied.",
+  todo: "Confirm in Stripe's dashboard that this member's access or credits should go, then press Repair from Stripe.",
+  repairable: true, heldByBrake: true,
   member: { id: "u1", label: "Pat" }, firstSeenAt: "2026-12-03T10:01:00Z", lastVerifiedAt: "2026-12-03T10:01:00Z", notRechecked: false,
 };
-const view = (over: Partial<CheckView>): CheckView => ({ mode: "test", declared: true, lastRun: RUN, lastCompleteRunAt: RUN.finishedAt, running: null, overdue: false, items: [], ...over });
+const view = (over: Partial<CheckView>): CheckView => ({ mode: "test", declared: true, lastRun: RUN, lastCompleteRunAt: RUN.finishedAt, running: null, overdue: false, items: [], repaired: [], ...over });
 
-function stub(views: CheckView[], run: { status: number; body: unknown } = { status: 202, body: { started: true, jobId: 2 } }) {
+function stub(views: CheckView[], run: { status: number; body: unknown } = { status: 202, body: { started: true, jobId: 2 } }, repair: { status: number; body: unknown } = { status: 200, body: { outcome: "repaired" } }) {
   let call = 0;
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/admin/stripe/check") return { ok: true, status: 200, json: async () => views[Math.min(call++, views.length - 1)] } as Response;
     if (url === "/api/admin/stripe/check/run" && init?.method === "POST") return { ok: run.status < 400, status: run.status, json: async () => run.body } as Response;
+    if (/^\/api\/admin\/stripe\/check\/items\/\d+\/repair$/.test(url) && init?.method === "POST") return { ok: repair.status < 400, status: repair.status, json: async () => repair.body } as Response;
     throw new Error(`unexpected ${url}`);
   });
   vi.stubGlobal("fetch", fn);
@@ -88,5 +91,40 @@ describe("StripeCheckPanel", () => {
     await screen.findByTestId("stripe-check-state");
     fireEvent.click(screen.getByTestId("stripe-check-run"));
     expect(await screen.findByText(/Another can start in 4 minute/)).toBeTruthy();
+  });
+
+  it("Repair from Stripe runs the one repair, says it was repaired, and re-reads the panel", async () => {
+    const fn = stub([view({ items: [ITEM] }), view({})]);
+    render(<StripeCheckPanel />);
+    fireEvent.click(await screen.findByTestId("stripe-check-repair"));
+    expect((await screen.findByTestId("stripe-check-state")).textContent).toMatch(/Nothing wrong/);
+    expect(fn.mock.calls.some(([u, i]) => u === "/api/admin/stripe/check/items/7/repair" && (i as RequestInit)?.method === "POST")).toBe(true);
+  });
+
+  it("a refused or failed repair says so on its row and leaves it listed", async () => {
+    stub([view({ items: [ITEM] })], undefined, { status: 200, body: { outcome: "failed", reason: "Stripe's answer could not be used: retrieval failed" } });
+    render(<StripeCheckPanel />);
+    fireEvent.click(await screen.findByTestId("stripe-check-repair"));
+    expect((await screen.findByTestId("stripe-check-repair-result")).textContent).toMatch(/The repair failed: Stripe's answer could not be used.*Nothing was changed/);
+    expect(screen.getByTestId("stripe-check-item")).toBeTruthy();
+  });
+
+  it("an item no repair applies to offers no button", async () => {
+    stub([view({ items: [{ ...ITEM, kind: "two_billable_subscriptions", action: "another_action", repairable: false, heldByBrake: false }] })]);
+    render(<StripeCheckPanel />);
+    await screen.findByTestId("stripe-check-item");
+    expect(screen.queryByTestId("stripe-check-repair")).toBeNull();
+  });
+
+  it("says when the brake held removals, and lists what the run repaired", async () => {
+    stub([view({
+      lastRun: { ...RUN, repaired: 2, brake: { limit: 5, members: 6, engaged: true, held: ["sub_123"] } },
+      items: [ITEM],
+      repaired: [{ objectId: "cs_1", kind: "payment_unrecorded", title: "Payment with no record here", sentence: "A credit pack of 30 credits was paid for on 2026-12-02, and we have no record of it.", removed: false, member: { id: "u2", label: "Sam" } }],
+    })]);
+    render(<StripeCheckPanel />);
+    expect((await screen.findByTestId("stripe-check-brake")).textContent).toMatch(/6 members, more than\s+its limit of 5/);
+    expect(screen.getByTestId("stripe-check-repaired").textContent).toMatch(/What the last check repaired \(2\).*Sam.*credit pack of 30 credits/);
+    expect(screen.getByTestId("stripe-check-state").textContent).toMatch(/It repaired 2 from Stripe/);
   });
 });

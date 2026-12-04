@@ -2,10 +2,27 @@
  * @purpose One run of the automatic check against Stripe: reads Stripe through the comparison, records what it found on the worklist, resolves what a complete read shows put right, moves coverage, and raises one alert per newly found item — as a job on the job lanes, started daily or by an admin.
  * @subsystem payments
  *
- * Launch Phase 10, increment 4a (plan section E, *The check runs itself*;
- * Issue #1494). Increment 4b adds the repair and replay steps between the
- * comparison and the record; until then every finding is recorded and
- * escalated, and nothing is changed.
+ * Launch Phase 10, increments 4a and 4b (plan section E, *The check runs
+ * itself*; Issue #1494). Each run does four things in order:
+ *
+ *  1. **Check**, writing nothing (compare.ts).
+ *  2. **Repair** every finding repairable from Stripe, one at a time, as the
+ *     automatic actor (repair.ts); one failure does not stop the rest. Only a
+ *     complete read repairs anything: a run that could not read all of Stripe
+ *     changes nothing.
+ *  3. **Replay what is now safe to replay**: each missed Stripe event, through
+ *     the admin replay path, except one about an object whose repair was held,
+ *     failed or was refused — replaying it would apply the change that was held.
+ *  4. **Record and escalate** what remains on the worklist.
+ *
+ * **The brake on removals (Q5: 1, David, 2026-12-03).** A repair that restores
+ * access or grants credits applies without limit. One that ends access or
+ * takes credits back applies only while the members such repairs reach in
+ * this run stay at or under the admin setting `stripe_check_removal_brake`;
+ * above it, none of them applies, each stays listed as held, and the run
+ * alerts. Whether a repair removes is measured, not predicted: each repair is
+ * first applied with removals refused (a removal rolls back and is counted),
+ * then, within the limit, applied again with removals allowed.
  *
  * The rules a run keeps:
  *
@@ -35,6 +52,7 @@ import {
   adminActionsTable,
   stripeCheckCoverageTable,
   stripeCheckItemsTable,
+  type StripeCheckProgress,
   type StripeCheckRunSummary,
 } from "@workspace/db/schema";
 import { enqueueJob, registerJobHandler, RESUMES_FROM_CHECKPOINTS, terminalFailure, type ClaimedJobRow, type JobHandler } from "../asyncJobs";
@@ -49,6 +67,8 @@ import { eventObjectIds } from "../stripeEventObjects";
 import type { AdminAction } from "@workspace/api-zod";
 import { declaredAccountId, itemsOf, modeName, readCoverage } from "./state";
 import { checkAgainstStripe, type CheckOutcome, type Finding } from "./compare";
+import { isRepairable, repairFromStripe, type RepairActor, type RepairOutcome } from "./repair";
+import { getConfigInt } from "../adminConfig";
 
 export const STRIPE_CHECK_QUEUE = "stripe_check";
 /** One run at a time across every server: the job's dedupe key. */
@@ -66,25 +86,51 @@ const CHECK_ORIGIN = new Date("2026-10-28T00:00:00Z");
 const IN_FLIGHT_MS = 15 * 60_000;
 /** How often the check runs on its own. */
 export const STRIPE_CHECK_CADENCE_MS = 24 * 60 * 60_000;
+/** After an incomplete run, how soon the next is tried (Stripe was unreadable; the health check is red meanwhile). */
+export const STRIPE_CHECK_RETRY_MS = 60 * 60_000;
+/** The admin setting: how many members one run may remove access or credits from before it holds every removal. */
+export const STRIPE_CHECK_BRAKE_KEY = "stripe_check_removal_brake";
+export const STRIPE_CHECK_BRAKE_DEFAULT = 5;
+/** How many repaired findings the run's summary lists in words. */
+const REPAIRED_LISTED = 20;
 
-export type StripeCheckActor = { kind: "schedule" } | { kind: "admin"; adminId: string };
+export type StripeCheckActor = RepairActor;
 
 // ─── Test seams ─────────────────────────────────────────────────────────────
+
+type MissedEvent = { id: string; type: string; objectIds: string[] };
+
+/** Disputes whose creation event is missed: its replay sends the new-dispute alert (repair.ts, `noticesOwed`). */
+const missedDisputeCreationsOf = (missed: MissedEvent[] | null): Set<string> =>
+  new Set((missed ?? []).filter((m) => m.type === "charge.dispute.created").flatMap((m) => m.objectIds));
 
 interface RunDeps {
   client: () => Promise<{ client: StripeApi; liveMode: boolean }>;
   now: () => Date;
-  missedObjectIds: () => Promise<Set<string>>;
+  /** Missed Stripe events (the health check's own comparison), or null when they could not be listed. */
+  missedEvents: () => Promise<MissedEvent[] | null>;
+  /** Replays one missed event as the automatic actor. */
+  replay: (eventId: string) => Promise<{ outcome: string }>;
+  /** False: the run checks and records only (a seam for the comparison's own tests). */
+  repairs: boolean;
+  /** One repair (a seam, so a test can make one fail). */
+  repair: typeof repairFromStripe;
 }
 const realDeps: RunDeps = {
   client: () => getVerifiedStripeClient(),
   now: () => new Date(),
-  missedObjectIds: async () => {
+  missedEvents: async () => {
     // Imported at call time: the health check reads this module's state.
     const { compareStripeEvents } = await import("../operationalHealth");
     const c = await compareStripeEvents();
-    return new Set(c.status === "ok" ? c.missing.flatMap((m) => m.objectIds) : []);
+    return c.status === "ok" ? c.missing.map((m) => ({ id: m.id, type: m.type, objectIds: m.objectIds })) : null;
   },
+  replay: async (eventId) => {
+    const { replayStripeEvent } = await import("../stripeEventReplay");
+    return replayStripeEvent(eventId, null);
+  },
+  repairs: true,
+  repair: repairFromStripe,
 };
 let deps: RunDeps = realDeps;
 export function __setStripeCheckDepsForTest(next: Partial<RunDeps> | null): void {
@@ -192,6 +238,113 @@ async function countOpen(tx: Executor, accountId: string, live: boolean): Promis
   return row?.n ?? 0;
 }
 
+// ─── Repair and replay ──────────────────────────────────────────────────────
+
+interface RepairStep {
+  /** Identities (object, kind) of findings put right, or found already right: they leave the worklist. */
+  fixed: Set<string>;
+  summary: Pick<StripeCheckRunSummary, "repaired" | "repairedItems" | "notRepaired" | "brake" | "replayed" | "replayFailed" | "replayWithheld">;
+}
+
+/** The limit on members one run may remove access or credits from; a setting an admin changes on the Settings page. */
+async function brakeLimit(): Promise<number> {
+  const n = await getConfigInt(STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_BRAKE_DEFAULT);
+  return Number.isInteger(n) && n >= 0 ? n : STRIPE_CHECK_BRAKE_DEFAULT;
+}
+
+/**
+ * Step 2 and 3 of a run: repair what is repairable from Stripe, holding every
+ * removal when they would reach more members than the brake allows, then
+ * replay each missed event whose object's repair did not stay undone.
+ */
+async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Finding[], missed: MissedEvent[] | null, inFlight: ReadonlySet<string>, jobId: number | null): Promise<RepairStep> {
+  const fixed = new Set<string>();
+  const repairedItems: NonNullable<StripeCheckRunSummary["repairedItems"]> = [];
+  const notRepaired: NonNullable<StripeCheckRunSummary["notRepaired"]> = [];
+  /** Objects whose repair stayed undone: a missed event about any of them is not replayed. */
+  // Seeded with what this run left out as still being delivered: a change it never weighed against
+  // the brake must not arrive through the replay of an older event about the same object (PR #1589 round 3).
+  const blocked = new Set<string>(inFlight);
+  const disputeCreations = missedDisputeCreationsOf(missed);
+  let repaired = 0;
+  const stopped = () => { if (jobAbortSignal()?.aborted) throw new JobOwnershipLostError(jobId ?? 0, "the run was stopped while repairing"); };
+
+  const settle = (f: Finding, r: RepairOutcome): boolean => {
+    if (r.outcome === "repaired" || r.outcome === "nothing_to_change") {
+      fixed.add(identity(f.objectId, f.kind));
+      if (r.outcome === "repaired") repaired += 1;
+      if (r.outcome === "repaired" && repairedItems.length < REPAIRED_LISTED) {
+        repairedItems.push({ objectId: f.objectId, kind: f.kind, userId: r.userId ?? f.userId, sentence: f.sentence, removed: r.removed });
+      }
+      return true;
+    }
+    if (r.outcome === "failed" || r.outcome === "refused") {
+      notRepaired.push({ objectId: f.objectId, kind: f.kind, outcome: r.outcome, reason: r.reason });
+      for (const id of f.relatedIds) blocked.add(id);
+      return true;
+    }
+    return false; // held
+  };
+  const attempt = (f: Finding, allowRemoval: boolean) => deps.repair(
+    { objectId: f.objectId, kind: f.kind, missedDisputeCreations: disputeCreations },
+    { stripe, live, allowRemoval, actor: { kind: "schedule" }, jobId, sentence: f.sentence },
+  );
+
+  // First pass: everything, with removals refused. A removal rolls back and is counted.
+  const removals: Array<{ f: Finding; userId: string | null }> = [];
+  for (const f of findings) {
+    if (f.action !== "repair" || !isRepairable(f.kind, f.objectId)) continue;
+    stopped();
+    const r = await attempt(f, false);
+    if (!settle(f, r)) removals.push({ f, userId: r.outcome === "held" ? r.userId ?? f.userId : f.userId });
+  }
+  // The brake: members, not findings — one member's two removals are one member affected.
+  const limit = await brakeLimit();
+  const members = new Set(removals.map((x, i) => x.userId ?? `unknown-${i}`)).size;
+  const engaged = members > limit;
+  const held: string[] = [];
+  if (engaged) {
+    for (const { f } of removals) { held.push(f.objectId); for (const id of f.relatedIds) blocked.add(id); }
+  } else {
+    for (const { f } of removals) {
+      stopped();
+      const r = await attempt(f, true);
+      if (!settle(f, r)) { held.push(f.objectId); for (const id of f.relatedIds) blocked.add(id); }
+    }
+  }
+
+  // Replay what is now safe to replay. A replayed event finds the state already
+  // right and changes nothing further; an event about something held stays missed.
+  let replayed = 0;
+  let replayFailed = 0;
+  let replayWithheld = 0;
+  for (const e of missed ?? []) {
+    if (e.objectIds.some((id) => blocked.has(id))) { replayWithheld += 1; continue; }
+    stopped();
+    try {
+      const r = await deps.replay(e.id);
+      if (r.outcome === "failed" || r.outcome === "refused") replayFailed += 1;
+      else replayed += 1;
+    } catch (err) {
+      logger.warn({ err, eventId: e.id }, "[stripeCheck] replay failed");
+      replayFailed += 1;
+    }
+  }
+
+  return {
+    fixed,
+    summary: {
+      repaired,
+      repairedItems,
+      notRepaired,
+      brake: { limit, members, engaged, held },
+      replayed,
+      replayFailed,
+      replayWithheld,
+    },
+  };
+}
+
 const UNDECLARED = "no Stripe account is declared for the active mode";
 
 /**
@@ -220,7 +373,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   // Every write a run makes goes through the job fence: a run that has lost its
   // job (its time limit passed, or its lease lapsed and another took it) can
   // write nothing more, not even progress over its successor's.
-  const setProgress = (step: "reading" | "recording", examined: number) =>
+  const setProgress = (step: StripeCheckProgress["step"], examined: number) =>
     fencedTransaction(db, (tx) => writeCoverage(accountId, live, { runProgress: { jobId, startedAt: startedAt.toISOString(), step, examined } }, tx));
   await setProgress("reading", 0);
   // One progress write in flight at a time; a count that arrives meanwhile is skipped, the next one catches up.
@@ -239,16 +392,21 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   let outcome: CheckOutcome;
   let deferred = new Set<string>();
   let explained = new Set<string>();
+  /** The health check's missed events, read once: "explained" for the record, and what step 3 replays (repairs claim no event). */
+  let missed: MissedEvent[] | null = null;
+  let stripe: StripeApi | null = null;
   try {
     const { client, liveMode } = await deps.client();
     if (liveMode !== live) throw new Error("the Stripe mode changed as the check started");
+    stripe = client;
     const openRows = await db.select({ objectId: stripeCheckItemsTable.objectId }).from(stripeCheckItemsTable)
       .where(itemsOf(accountId, live, true));
     outcome = await checkAgainstStripe({ stripe: client, live, windowFrom, windowTo, progress, signal: jobAbortSignal() }, [...new Set(openRows.map((r) => r.objectId))]);
     const recent = await inFlightObjectIds(client, deps.now());
     if (recent === null) outcome = { ...outcome, complete: false, incomplete: [...outcome.incomplete, "Stripe's recent events could not be read, so changes still being delivered could not be told apart"] };
     else deferred = recent;
-    explained = await deps.missedObjectIds().catch(() => new Set<string>());
+    missed = await deps.missedEvents().catch(() => null);
+    explained = new Set((missed ?? []).flatMap((m) => m.objectIds));
   } catch (err) {
     // A run stopped for losing its job ends here, writing nothing more.
     rethrowIfOwnershipLost(err);
@@ -257,14 +415,33 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
     outcome = { complete: false, incomplete: ["Stripe could not be reached"], findings: [], examined: new Set(), passedOverDeleted: 0 };
   }
 
+  let findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));
+  // Every object a deferred change touches, by the findings' own relationships: none of them is replayed this run.
+  const inFlight = new Set<string>(deferred);
+  for (const f of outcome.findings) if (f.relatedIds.some((id) => deferred.has(id))) for (const id of f.relatedIds) inFlight.add(id);
+  // Steps 2 and 3: only on a complete read. "Stripe did not answer" is never "Stripe says it ended".
+  let repairStep: RepairStep | null = null;
+  if (outcome.complete && stripe && deps.repairs) {
+    await setProgress("repairing", outcome.examined.size);
+    try {
+      repairStep = await repairAndReplay(stripe, live, findings, missed, inFlight, jobId);
+    } catch (err) {
+      rethrowIfOwnershipLost(err);
+      throw err;
+    }
+    const fixed = repairStep.fixed;
+    findings = findings.filter((f) => !fixed.has(identity(f.objectId, f.kind)));
+  }
+  // A finding put right is not evidence its item remains.
+  const stillFound = repairStep ? outcome.findings.filter((f) => !repairStep.fixed.has(identity(f.objectId, f.kind))) : outcome.findings;
+
   await setProgress("recording", outcome.examined.size);
   const now = deps.now();
-  const findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));
   // The record, the resolutions, the announcement marks, the coverage and the
   // History row commit together, and only while this run still owns its job.
   const { summary, newItems, open } = await fencedTransaction(db, async (tx) => {
     await recordFindings(tx, accountId, live, findings, explained, now);
-    const resolved = outcome.complete ? await resolveVerified(tx, accountId, live, outcome.examined, outcome.findings, deferred, now) : 0;
+    const resolved = outcome.complete ? await resolveVerified(tx, accountId, live, outcome.examined, stillFound, deferred, now) : 0;
     const newItems = await announceNew(tx, accountId, live, now);
     const open = await countOpen(tx, accountId, live);
     const summary = summarize({
@@ -278,6 +455,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
       resolved,
       open,
       passedOverDeleted: outcome.passedOverDeleted,
+      ...(repairStep?.summary ?? {}),
     });
     await writeCoverage(accountId, live, {
       lastRunAt: now,
@@ -297,8 +475,11 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
   });
 
   // After the commit: the push and the completion record describe what committed.
-  if (newItems > 0) {
-    reportOperationalAlert("stripe_check", { newItems, open, mode: modeName(live) });
+  const brakeHeld = repairStep?.summary.brake?.engaged ? repairStep.summary.brake.held.length : 0;
+  const brakeWasHeld = coverage?.lastRunSummary?.brake?.engaged === true;
+  if (newItems > 0 || (brakeHeld > 0 && !brakeWasHeld)) {
+    // The brake holding is pushed on the change to held, like an incomplete run; staying held is the health check's.
+    reportOperationalAlert("stripe_check", { newItems, open, mode: modeName(live), ...(brakeHeld > 0 ? { heldByBrake: brakeHeld } : {}) });
   } else if (!outcome.complete && previousComplete) {
     // Once on the change to incomplete; the health check stays unhealthy meanwhile (overdue).
     reportOperationalAlert("stripe_check", { newItems: 0, open, mode: modeName(live), incomplete: outcome.incomplete.slice(0, 3).join("; ") });
@@ -362,10 +543,65 @@ export async function scheduledStripeCheck(now = new Date()): Promise<{ followUp
   if (accountId) {
     const coverage = await readCoverage(accountId, live);
     if (coverage?.lastRunAt) {
-      const dueAt = coverage.lastRunAt.getTime() + STRIPE_CHECK_CADENCE_MS - 60 * 60_000;
+      // An incomplete run is tried again within the hour, not the next day (the gap recorded in 4a).
+      const dueAt = coverage.lastRunComplete === false
+        ? coverage.lastRunAt.getTime() + STRIPE_CHECK_RETRY_MS
+        : coverage.lastRunAt.getTime() + STRIPE_CHECK_CADENCE_MS - 60 * 60_000;
       if (now.getTime() < dueAt) return { followUpMs: Math.max(dueAt - now.getTime(), MIN_FOLLOW_UP_MS) };
     }
   }
   await enqueueStripeCheck({ kind: "schedule" });
-  return {};
+  // The job runs on its own and finishes later; the scheduler's timer would
+  // otherwise wait a whole cadence on the strength of a dispatch alone. Look
+  // again within the hour: an incomplete run is then retried, and a complete
+  // one answers with when the next is due (PR #1589 round 4).
+  return { followUpMs: STRIPE_CHECK_RETRY_MS };
+}
+
+// ─── Repair from Stripe, pressed by an admin ────────────────────────────────
+
+export type ItemRepairResult =
+  | { outcome: "repaired" | "nothing_to_change" }
+  | { outcome: "held" | "failed" | "refused"; reason: string };
+
+/**
+ * One open item's repair, run by an admin from the Billing panel: the same
+ * repair the automatic run makes, with no brake (the admin is the person the
+ * brake hands a removal to). The item is read from the worklist by its id —
+ * nothing from the browser's row is trusted — and must belong to the active
+ * mode's account. Repaired, or found already matching Stripe, it is resolved:
+ * the repair re-read its object from Stripe and wrote what Stripe says.
+ */
+export async function repairItemAsAdmin(itemId: number, adminId: string): Promise<ItemRepairResult | null> {
+  const live = await readStripeLiveModeStrict();
+  const accountId = declaredAccountId(live);
+  if (!accountId) return { outcome: "refused", reason: UNDECLARED };
+  const [item] = await db.select().from(stripeCheckItemsTable)
+    .where(and(eq(stripeCheckItemsTable.id, itemId), itemsOf(accountId, live, true))).limit(1);
+  if (!item) return null;
+  if (item.action !== "repair" || !isRepairable(item.kind, item.objectId)) {
+    return { outcome: "refused", reason: "No repair from Stripe applies to this item; a person has to act in Stripe's dashboard." };
+  }
+  let client: StripeApi;
+  try {
+    const verified = await deps.client();
+    if (verified.liveMode !== live) return { outcome: "refused", reason: "The Stripe mode changed; reload the page." };
+    client = verified.client;
+  } catch (err) {
+    logger.warn({ err }, "[stripeCheck] Stripe could not be reached for a repair");
+    return { outcome: "failed", reason: "Stripe could not be reached." };
+  }
+  const missed = await deps.missedEvents().catch(() => null);
+  const r = await repairFromStripe(
+    { objectId: item.objectId, kind: item.kind, missedDisputeCreations: missedDisputeCreationsOf(missed) },
+    { stripe: client, live, allowRemoval: true, actor: { kind: "admin", adminId }, sentence: item.sentence },
+  );
+  if (r.outcome === "repaired" || r.outcome === "nothing_to_change") {
+    const now = deps.now();
+    await db.update(stripeCheckItemsTable).set({ status: "resolved", resolvedAt: now, lastVerifiedAt: now })
+      .where(and(eq(stripeCheckItemsTable.id, item.id), eq(stripeCheckItemsTable.status, "open")));
+    return { outcome: r.outcome };
+  }
+  if (r.outcome === "held") return { outcome: "held", reason: "It would remove access or credits, and was not applied." };
+  return { outcome: r.outcome, reason: r.reason };
 }

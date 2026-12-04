@@ -95,6 +95,8 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     const acct = `acct_check_${RUN}_${accountIds.length}`;
     accountIds.push(acct);
     __setStripeCheckAccountForTest(() => acct);
+    // The comparison's own proof: every finding is recorded, none repaired (increment 4b's repairs are proven in phase10.stripeRepair.test.ts).
+    __setStripeCheckDepsForTest({ repairs: false });
     alerts = [];
     __setAlertCaptureForTest((message, context) => {
       alerts.push({ title: message, extra: ((context as { extra?: Record<string, unknown> })?.extra ?? {}) });
@@ -105,6 +107,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
   afterEach(async () => {
     __setFakeStripeAccountForTests(null);
     __setStripeCheckAccountForTest(null);
+    __setStripeCheckDepsForTest(null);
     __setAlertCaptureForTest(null);
     __setOperationalHealthDepsForTest(null);
     while (restores.length > 0) restores.pop()!();
@@ -426,11 +429,11 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     }).returning({ id: asyncJobsTable.id });
     const invocation = new JobInvocation(job!.id, STRIPE_CHECK_QUEUE, token);
     // Stripe answers; then the job is lost (its time limit passed) before the run records anything.
-    __setStripeCheckDepsForTest({ client: async () => { const c = await getVerifiedStripeClient(); invocation.stop("time limit"); return c; } });
+    __setStripeCheckDepsForTest({ repairs: false, client: async () => { const c = await getVerifiedStripeClient(); invocation.stop("time limit"); return c; } });
     try {
       await assert.rejects(runAsInvocation(invocation, () => runStripeCheck({ kind: "schedule" }, job!.id)), JobOwnershipLostError);
     } finally {
-      __setStripeCheckDepsForTest(null);
+      __setStripeCheckDepsForTest({ repairs: false });
       await db.delete(asyncJobsTable).where(eq(asyncJobsTable.id, job!.id));
     }
     assert.deepEqual(await openItems(), [], "no finding recorded");
@@ -468,7 +471,7 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     assert.ok(skipped.followUpMs !== undefined && Math.abs(skipped.followUpMs - 3 * 3_600_000) < 1000, `wakes when due, about 3 hours on: ${JSON.stringify(skipped)}`);
     assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 0, "nothing queued on a skip");
     await db.update(stripeCheckCoverageTable).set({ lastRunAt: new Date(now.getTime() - 24 * 3_600_000) }).where(eq(stripeCheckCoverageTable.accountId, acct));
-    assert.deepEqual(await scheduledStripeCheck(now), {}, "due: it queues and asks for nothing special");
+    assert.deepEqual(await scheduledStripeCheck(now), { followUpMs: 60 * 60_000 }, "due: it queues, and looks again within the hour (an incomplete run is retried then; PR #1589 round 4)");
     assert.equal((await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE))).length, 1);
     await db.delete(asyncJobsTable).where(eq(asyncJobsTable.queue, STRIPE_CHECK_QUEUE));
   });

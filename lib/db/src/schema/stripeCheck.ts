@@ -102,13 +102,39 @@ export interface StripeCheckRunSummary {
   open: number;
   /** Objects passed over because they belong to a deleted account (never findings). */
   passedOverDeleted: number;
+  /**
+   * What the run's repair step did (launch Phase 10, increment 4b); absent on
+   * a run that repaired nothing (an incomplete one, or one before 4b).
+   */
+  repaired?: number;
+  /** Findings put right from Stripe, in words, newest run only (at most 20). */
+  repairedItems?: StripeCheckRepairedItem[];
+  /** Findings whose repair failed or was refused, with why, by object. */
+  notRepaired?: Array<{ objectId: string; kind: string; outcome: "failed" | "refused"; reason: string }>;
+  /** The brake on removals: the limit read for this run, members a removal would have reached, and whether that held every removal. */
+  brake?: { limit: number; members: number; engaged: boolean; held: string[] };
+  /** Missed Stripe events replayed after the repairs, and how many of those failed. */
+  replayed?: number;
+  replayFailed?: number;
+  /** Missed events left unreplayed because their object's repair was held, failed or refused. */
+  replayWithheld?: number;
+}
+
+/** One repaired finding as the panel lists it. */
+export interface StripeCheckRepairedItem {
+  objectId: string;
+  kind: string;
+  userId: string | null;
+  sentence: string;
+  /** True when the repair ended access or took credits back. */
+  removed: boolean;
 }
 
 /** What the panel shows while a run is in progress. */
 export interface StripeCheckProgress {
   jobId: number | null;
   startedAt: string;
-  step: "reading" | "recording";
+  step: "reading" | "repairing" | "recording";
   /** Objects read so far. */
   examined: number;
 }

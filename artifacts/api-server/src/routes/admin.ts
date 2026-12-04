@@ -2054,6 +2054,38 @@ router.post("/admin/stripe/check/run", requireAdmin, async (req: Request, res: R
   }
 });
 
+/**
+ * Repair from Stripe, on one remaining row of the panel (launch Phase 10,
+ * increment 4b): the item is named by its worklist id only; the server reads
+ * its object and kind from the worklist and re-reads the object from Stripe.
+ * No brake applies: this is the admin applying what the brake held. Bounded
+ * per admin, so the panel cannot be made into a Stripe-API hammer.
+ */
+const STRIPE_REPAIR_PER_MINUTE = 20;
+const stripeRepairsByAdmin = new Map<string, number[]>();
+router.post("/admin/stripe/check/items/:itemId/repair", requireAdmin, async (req: Request, res: Response) => {
+  const itemId = Number(req.params["itemId"]);
+  if (!Number.isSafeInteger(itemId) || itemId <= 0) { res.status(400).json({ error: "That is not an item of the check." }); return; }
+  const adminId = req.user!.id;
+  const now = Date.now();
+  const recent = (stripeRepairsByAdmin.get(adminId) ?? []).filter((t) => now - t < 60_000);
+  if (recent.length >= STRIPE_REPAIR_PER_MINUTE) {
+    res.status(429).json({ error: "Too many repairs in a minute. Wait a moment and try again.", code: "too_many" });
+    return;
+  }
+  recent.push(now);
+  stripeRepairsByAdmin.set(adminId, recent);
+  try {
+    const { repairItemAsAdmin } = await import("../lib/stripeCheck/run");
+    const result = await repairItemAsAdmin(itemId, adminId);
+    if (!result) { res.status(404).json({ error: "That item is not open any more. Reload the page.", code: "not_open" }); return; }
+    res.json(result);
+  } catch (err) {
+    logger.error({ err, itemId }, "[admin] Stripe repair failed");
+    res.status(500).json({ error: "The repair could not be run" });
+  }
+});
+
 router.post("/admin/stripe/test-event", requireAdmin, async (req: Request, res: Response) => {
   try {
     // The gate and the client come from ONE operation, deliberately.

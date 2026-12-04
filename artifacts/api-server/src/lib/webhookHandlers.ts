@@ -31,6 +31,7 @@ import {
   resolveInvoiceForPaymentIntent,
   runNotifications,
   subscriptionIdForInvoice,
+  withoutRecordedInvoicePaid,
   type NotificationAction,
   type Prepared,
 } from "./membershipRefresh";
@@ -1128,8 +1129,10 @@ async function applyDomainEvent(
   const result = await applyPrepared(tx, prepared.entitlement);
   if (prepared.pack) await applyPack(tx, prepared.pack);
 
-  if (prepared.historyWrites.length > 0) {
-    await tx.insert(membershipHistoryTable).values(prepared.historyWrites);
+  // An invoice is paid once: a repair by the check against Stripe may already have written its row.
+  const historyWrites = await withoutRecordedInvoicePaid(tx, prepared.historyWrites);
+  if (historyWrites.length > 0) {
+    await tx.insert(membershipHistoryTable).values(historyWrites);
   }
 
   return result.notifications;
