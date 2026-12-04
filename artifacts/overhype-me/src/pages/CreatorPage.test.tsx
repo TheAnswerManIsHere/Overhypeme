@@ -57,10 +57,10 @@ describe("the creator page", () => {
     expect(screen.getByTestId("creator-pronouns").textContent).toBe("he/him");
     expect(screen.getByTestId("creator-counts").textContent).toContain("7");
     expect(await screen.findAllByTestId("creator-meme")).toHaveLength(1);
-    fireEvent.click(screen.getByTestId("creator-load-more"));
+    fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(2));
-    expect(screen.getByTestId("creator-list-end")).toBeTruthy();
-    expect(screen.queryByTestId("creator-load-more")).toBeNull();
+    expect(screen.getByTestId("list-end")).toBeTruthy();
+    expect(screen.queryByTestId("load-more")).toBeNull();
   });
 
   it("says nothing public yet when there is nothing, and lists nothing", async () => {

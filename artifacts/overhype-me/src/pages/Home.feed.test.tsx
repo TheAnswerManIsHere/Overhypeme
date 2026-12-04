@@ -46,9 +46,9 @@ describe("Home's feed", () => {
   it("pages the default feed with Load more to its end", async () => {
     renderHome(() => 30);
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
-    fireEvent.click(screen.getByTestId("facts-load-more"));
+    fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(30));
-    expect(screen.getByTestId("facts-list-end")).toBeTruthy();
+    expect(screen.getByTestId("list-end")).toBeTruthy();
     expect(factCalls.map((p) => [p.get("sort"), p.get("offset")])).toEqual([["newest", "0"], ["newest", "20"]]);
   });
 
@@ -62,14 +62,14 @@ describe("Home's feed", () => {
     await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja,kicks"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
 
-    fireEvent.click(screen.getByTestId("facts-load-more"));
+    fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(25));
-    expect(screen.getByTestId("facts-list-end")).toBeTruthy();
+    expect(screen.getByTestId("list-end")).toBeTruthy();
     expect(factCalls.filter((p) => p.get("hashtag") === "ninja,kicks").map((p) => p.get("offset"))).toEqual(["0", "20"]);
 
     // Dropping a tag is a different filter: its list starts from its first page.
     fireEvent.click(screen.getAllByRole("button", { name: "#kicks" })[0]!);
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
-    expect(screen.getByTestId("facts-load-more")).toBeTruthy();
+    expect(screen.getByTestId("load-more")).toBeTruthy();
   });
 });

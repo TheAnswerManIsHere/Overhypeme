@@ -12,7 +12,7 @@ import { AlertCircle, UserX } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { UserAvatar } from "@/components/UserAvatar";
 import { FactCard } from "@/components/facts/FactCard";
-import { Button } from "@/components/ui/Button";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { displayPronouns } from "@/lib/pronouns";
 import {
   creatorKeys, fetchCreator, fetchCreatorItems,
@@ -185,15 +185,7 @@ function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }
             ))}
         </div>
       )}
-      <div className="mt-6 text-center">
-        {list.hasNextPage ? (
-          <Button variant="outline" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage} data-testid="creator-load-more">
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
-        ) : (
-          <p className="text-xs text-muted-foreground" data-testid="creator-list-end">That's everything.</p>
-        )}
-      </div>
+      <LoadMore hasMore={list.hasNextPage} loading={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
     </div>
   );
 }

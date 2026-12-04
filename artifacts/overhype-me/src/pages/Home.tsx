@@ -13,7 +13,7 @@ import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { FALLBACK_NAME } from "@/lib/identity";
 import { useHeroFact } from "@/hooks/use-hero-fact";
 import { cn } from "@/components/ui/Button";
-import { LoadMoreFacts } from "@/components/facts/LoadMoreFacts";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { useFactPages } from "@/hooks/use-fact-pages";
 
 // default: the hero and the latest facts; trending: facts by heat, what is
@@ -222,7 +222,6 @@ export default function Home() {
     );
   };
 
-  const isLoaded = !isLoading;
   const showTrending = () => { setFilterMode("trending"); setSelectedTags([]); };
 
   return (
@@ -390,13 +389,13 @@ export default function Home() {
           </div>
         )}
 
-        {filterMode === "hashtags" && selectedTags.length === 0 && isLoaded && !error && (
+        {pickingTags && !isLoading && !error && (
           <div className="text-center py-20 bg-card border border-border rounded-[20px]">
             <p className="text-muted-foreground text-lg font-bold uppercase">Pick a hashtag above to filter facts.</p>
           </div>
         )}
 
-        {isLoaded && !error && (filterMode !== "hashtags" || selectedTags.length > 0) && (
+        {!isLoading && !error && !pickingTags && (
           facts.length > 0 ? (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
@@ -408,7 +407,7 @@ export default function Home() {
                   />
                 ))}
               </div>
-              <LoadMoreFacts pages={pages} />
+              <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} onMore={pages.loadMore} endText="That's every fact here." />
             </>
           ) : (
             <p className="text-muted-foreground text-center py-12 text-lg">No facts found. Better start running.</p>

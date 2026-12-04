@@ -3,7 +3,7 @@ import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
 import { FactCard } from "@/components/facts/FactCard";
-import { LoadMoreFacts } from "@/components/facts/LoadMoreFacts";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Input } from "@/components/ui/Input";
 import { Clock, Search as SearchIcon } from "lucide-react";
 import { useAppMutations } from "@/hooks/use-mutations";
@@ -37,10 +37,9 @@ export default function Search() {
   // (launch Phase 6, increment 6; the Library keeps the full list).
   const { isAuthenticated } = useAuth();
   const { data: profile } = useGetMyProfile({
-    query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, retry: false },
+    query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, retry: false, staleTime: 60_000 },
   });
   const recent = isAuthenticated ? (profile?.searchHistory ?? []).slice(0, RECENT_SHOWN) : [];
-  const runSearch = (query: string) => { setInputValue(query); setDebouncedSearch(query); };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -75,7 +74,7 @@ export default function Search() {
                   <button
                     key={query}
                     type="button"
-                    onClick={() => runSearch(query)}
+                    onClick={() => setInputValue(query)}
                     className="rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
                     data-testid="recent-search"
                   >
@@ -113,7 +112,7 @@ export default function Search() {
               {facts.map(fact => (
                 <FactCard key={fact.id} fact={fact} />
               ))}
-              <LoadMoreFacts pages={pages} />
+              <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} onMore={pages.loadMore} endText="That's every match." />
             </div>
           )}
 

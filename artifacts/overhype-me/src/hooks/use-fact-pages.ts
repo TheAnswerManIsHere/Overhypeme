@@ -15,7 +15,7 @@ export type FactPages = {
   isLoading: boolean;
   error: Error | null;
   hasMore: boolean;
-  isLoadingMore: boolean;
+  loadingMore: boolean;
   loadMore: () => void;
 };
 
@@ -25,23 +25,23 @@ export type FactPages = {
  * under new ones. A fact that a page boundary shifted onto the next page
  * (something new arrived between loads) is shown once.
  */
-export function useFactPages(params: Omit<ListFactsParams, "limit" | "offset">, opts: { enabled?: boolean } = {}): FactPages {
+export function useFactPages(params: Omit<ListFactsParams, "limit" | "offset">, { enabled = true }: { enabled?: boolean } = {}): FactPages {
   const query = useInfiniteQuery({
     queryKey: [...getListFactsQueryKey(params), "pages"],
     queryFn: ({ pageParam }) => listFacts({ ...params, limit: FACT_PAGE_SIZE, offset: pageParam }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const loaded = pages.length * FACT_PAGE_SIZE;
-      return (last.facts?.length ?? 0) === FACT_PAGE_SIZE && loaded < last.total ? loaded : undefined;
+      return loaded < last.total ? loaded : undefined;
     },
-    enabled: opts.enabled ?? true,
+    enabled,
   });
 
   const facts = useMemo(() => {
     const seen = new Set<number>();
     const out: FactSummary[] = [];
     for (const page of query.data?.pages ?? []) {
-      for (const f of page.facts ?? []) {
+      for (const f of page.facts) {
         if (!seen.has(f.id)) { seen.add(f.id); out.push(f); }
       }
     }
@@ -51,10 +51,10 @@ export function useFactPages(params: Omit<ListFactsParams, "limit" | "offset">, 
   return {
     facts,
     total: query.data?.pages.at(-1)?.total ?? 0,
-    isLoading: query.isPending && (opts.enabled ?? true),
+    isLoading: query.isLoading,
     error: query.error,
     hasMore: query.hasNextPage,
-    isLoadingMore: query.isFetchingNextPage,
-    loadMore: () => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); },
+    loadingMore: query.isFetchingNextPage,
+    loadMore: () => void query.fetchNextPage(),
   };
 }

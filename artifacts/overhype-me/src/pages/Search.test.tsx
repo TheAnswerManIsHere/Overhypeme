@@ -68,12 +68,12 @@ describe("the search screen", () => {
     renderSearch(() => 45, []);
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
     expect(screen.getByText("Results (45)")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("facts-load-more"));
+    fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(40));
-    fireEvent.click(screen.getByTestId("facts-load-more"));
+    fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(45));
-    expect(screen.getByTestId("facts-list-end")).toBeTruthy();
-    expect(screen.queryByTestId("facts-load-more")).toBeNull();
+    expect(screen.getByTestId("list-end")).toBeTruthy();
+    expect(screen.queryByTestId("load-more")).toBeNull();
     const ids = screen.getAllByTestId("fact-card").map((c) => c.textContent);
     expect(new Set(ids).size).toBe(45);
   });
@@ -81,10 +81,10 @@ describe("the search screen", () => {
   it("starts a changed search again from its first page", async () => {
     renderSearch((s) => (s === "kick" ? 4 : 45), ["kick"]);
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
-    fireEvent.click(screen.getByTestId("facts-load-more"));
+    fireEvent.click(screen.getByTestId("load-more"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(40));
     fireEvent.click(screen.getByTestId("recent-search"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
-    expect(screen.getByTestId("facts-list-end")).toBeTruthy();
+    expect(screen.getByTestId("list-end")).toBeTruthy();
   });
 });
