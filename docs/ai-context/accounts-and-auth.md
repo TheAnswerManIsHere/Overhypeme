@@ -672,8 +672,13 @@ There is no edit mode. Its rules:
 - **One leave guard** (`src/lib/unsavedChanges.tsx`): while any unit is
   unsaved, every way of leaving asks first — an in-app navigation (the history
   write is held back), Back/Forward (cancelled at the Navigation API's
-  `navigate` event where the browser has it, otherwise undone in a capture-phase
-  `popstate` listener before the router renders), Sign Out, Exit/Resume Admin,
+  `navigate` event where the browser allows it; otherwise the address has
+  already moved, and the router is held on Profile until the question is
+  answered — `src/lib/routeHold.ts`, the app router's location hook — so
+  Leave shows the page Back or Forward went to and Keep editing puts Profile's
+  address back. A `popstate` listener cannot do this: window listeners run in
+  registration order whatever their capture flag, so the router's always runs
+  first, measured in Chromium on PR #1584), Sign Out, Exit/Resume Admin,
   Forget Me, Manage billing and connecting a sign-in method; reload and close
   get the browser's own question, which iPhone Safari does not show (Q9).
   Account deletion keeps its own confirmation as the only one. Choosing to

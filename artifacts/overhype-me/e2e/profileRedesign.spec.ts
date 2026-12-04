@@ -256,6 +256,88 @@ for (const vp of VIEWPORTS) {
       await expect(page).toHaveURL(/\/library/);
     });
 
+    // Older Safari and Firefox have no Navigation API, so Back and Forward move
+    // the address before the page hears of it; Chromium takes that path too once
+    // the API is hidden. The router is held on Profile until the question is
+    // answered (src/lib/routeHold.ts), which works the same in every engine, so
+    // this run stands for those browsers (PR #1584 round 2).
+    test.describe("without the Navigation API", () => {
+      test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, "navigation", { value: undefined, configurable: true });
+        });
+      });
+
+      const arriveFromLibrary = async (page: Page) => {
+        await page.goto("/");
+        await page.goto("/library");
+        await page.getByRole("button", { name: "Open your profile" }).filter({ visible: true }).first().click();
+        await expect(displayName(page)).toBeVisible({ timeout: 20_000 });
+        expect(await page.evaluate(() => (window as { navigation?: unknown }).navigation)).toBeUndefined();
+      };
+
+      test("Back asks with Profile still showing; Keep editing keeps the address and the typing; Leave goes back once", async ({ page }) => {
+        await arriveFromLibrary(page);
+        await newEmail(page).fill("someone-else@example.test");
+        await expect(newEmail(page)).toBeFocused();
+        const scrolled = await page.evaluate(() => window.scrollY);
+        await page.goBack({ timeout: 3_000 }).catch(() => {});
+        await expect(leaveDialog(page)).toBeVisible();
+        await expect(displayName(page)).toBeVisible();
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+        await page.getByTestId("unsaved-changes-stay").click();
+        await expect(page).toHaveURL(/\/profile$/);
+        await expect(newEmail(page)).toHaveValue("someone-else@example.test");
+
+        await page.goBack({ timeout: 3_000 }).catch(() => {});
+        await expect(leaveDialog(page)).toBeVisible();
+        await page.getByTestId("unsaved-changes-leave").click();
+        await expect(page).toHaveURL(/\/library/);
+        await expect(displayName(page)).toHaveCount(0);
+
+        // Leaving added no entry: one more Back is the page before Library, not Profile.
+        await page.goBack();
+        await expect(page).not.toHaveURL(/\/(profile|library)/);
+      });
+
+      test("Forward asks the same way", async ({ page }) => {
+        await arriveFromLibrary(page);
+        await page.getByRole("link", { name: /^library$/i }).filter({ visible: true }).first().click();
+        await expect(page).toHaveURL(/\/library/);
+        await page.goBack();
+        await expect(displayName(page)).toBeVisible({ timeout: 20_000 });
+        await newEmail(page).fill("someone-else@example.test");
+
+        await page.goForward({ timeout: 3_000 }).catch(() => {});
+        await expect(leaveDialog(page)).toBeVisible();
+        await expect(displayName(page)).toBeVisible();
+        await page.getByTestId("unsaved-changes-leave").click();
+        await expect(page).toHaveURL(/\/library/);
+        await expect(displayName(page)).toHaveCount(0);
+
+        await page.goBack();
+        await expect(displayName(page)).toBeVisible({ timeout: 20_000 });
+        await newEmail(page).fill("someone-else@example.test");
+        await page.goForward({ timeout: 3_000 }).catch(() => {});
+        await expect(leaveDialog(page)).toBeVisible();
+        await page.getByTestId("unsaved-changes-stay").click();
+        await expect(page).toHaveURL(/\/profile$/);
+        await expect(newEmail(page)).toHaveValue("someone-else@example.test");
+      });
+
+      test("with nothing unsaved, Back leaves with no question and the next pages navigate normally", async ({ page }) => {
+        await arriveFromLibrary(page);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/library/);
+        await expect(leaveDialog(page)).toHaveCount(0);
+        await expect(displayName(page)).toHaveCount(0);
+        await page.getByRole("button", { name: "Open your profile" }).filter({ visible: true }).first().click();
+        await expect(displayName(page)).toBeVisible({ timeout: 20_000 });
+        await page.getByRole("link", { name: /^library$/i }).filter({ visible: true }).first().click();
+        await expect(page).toHaveURL(/\/library/);
+      });
+    });
+
     test("Sign Out asks before it signs out", async ({ page }) => {
       await openProfile(page);
       await displayName(page).fill("Leaving soon");
