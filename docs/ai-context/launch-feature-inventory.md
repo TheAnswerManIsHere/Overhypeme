@@ -262,13 +262,13 @@ Video is cut from launch (scope gate) and PuLID is retired (D17). Items: builder
 | F10 | Lifetime "Legendary for Life" | existing purchases honoured; new sales cut if monthly-only |
 | F11 | Access-revocation notice + banner | ship, verify |
 | F12 | Grace window after failed payment (hourly sweep) | ship; money-rehearsal phase (doc notes a rare unset-deadline case) |
-| F13 | Refund / dispute handling | ship; money-rehearsal phase; **operator-run reconciliation runbook** for undelivered webhooks (Astra gate 3); *superseded: an automatic daily check against Stripe (decisions.md, 2026-12-03, *Launch Phase 10: the check against Stripe is automatic*)* |
+| F13 | Refund / dispute handling | ship; money-rehearsal phase; **operator-run reconciliation runbook** for undelivered webhooks (Astra gate 3); *superseded: an automatic daily check against Stripe (`membership-entitlements.md`, *The daily check against Stripe*; decisions.md, 2026-12-03)* |
 | F14 | Stripe webhook | ship; unmodeled events silently ignored → log them; *done: recorded as ignored (launch Phase 10, increment 3, PR #1536)* |
 | F15 | Entitlement grid (`/admin/features`) | ship; single chokepoint |
 | F16 | Budget / spend gate | spend-controls phase (launch gate) |
 | F17 | Tester role (`is_tester`) | **doc only** — no column, no code; decide: implement or delete from docs |
 | F18 | Admin comp (grant/revoke lifetime) | ship, verify |
-| F19 | Test-mode entitlement leak (`livemode` column, #454) | **must-do before go-live**; David's backfill call |
+| F19 | Test-mode entitlement leak (`livemode` column, #454) | **must-do before go-live**; David's backfill call; *done 2026-11-23 (#454), and credits follow the mode since launch Phase 10, increment 2 (`membership-entitlements.md`, *Credits*)* |
 | F20 | Stripe account boot guard | ship (PR577 UAT) |
 | F21 | Legendary feature set at launch | define: face-in-scene AI memes, private memes, custom avatar (+ video later); Fact of the Day is now free *Custom avatar left the Legendary set 2026-11-23 (Q1, Issue #849). See [*A member's picture*](accounts-and-auth.md#a-members-picture).* |
 | F22 | Upgrade messaging (D24) | written after F21 |
