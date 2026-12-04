@@ -11,14 +11,15 @@ export function MemberHelpControl() {
   const [location] = useLocation();
   const { openMemberHelp } = useMemberHelp();
   if (!hasMemberHelpControl(location)) return null;
+  const page = memberHelpPageFor(location);
   return (
     <button
       type="button"
-      onClick={() => openMemberHelp(memberHelpPageFor(location))}
+      onClick={() => openMemberHelp(page)}
       aria-label="Help for this page"
       title="Help for this page"
       data-testid="member-help-control"
-      data-help-page={memberHelpPageFor(location)}
+      data-help-page={page}
       className="fixed right-4 bottom-24 md:bottom-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-lg transition-colors hover:text-primary hover:border-primary/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <HelpCircle className="h-5 w-5" aria-hidden="true" />

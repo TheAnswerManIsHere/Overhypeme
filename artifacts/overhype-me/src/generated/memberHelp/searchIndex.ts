@@ -6,9 +6,15 @@ export interface MemberHelpSearchEntry { doc: string; section: string; sectionTi
 export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   {
     "doc": "home",
+    "section": "the-home-feed",
+    "sectionTitle": "The home feed",
+    "text": "The home feed The home page is where you browse facts. Type a name once and every fact you read is about that person."
+  },
+  {
+    "doc": "home",
     "section": "why-does-every-fact-have-a-name-in-it",
     "sectionTitle": "Why does every fact have a name in it?",
-    "text": "Why does every fact have a name in it? Every fact is written so it can be about anyone. The name you give, and its pronouns, are filled in wherever the fact talks about its hero, so the whole site reads as if it were written about that person. The first time you visit, we ask for a name. It can be yours or a friend's. To change it later, use the name tag beside As: at the top of the page. Signed in, the name tag opens your profile, where your own name and pronouns are kept."
+    "text": "Why does every fact have a name in it? Every fact is written so it can be about anyone. The name you give, and its pronouns, are filled in wherever the fact talks about its hero, so the whole site reads as if it were written about that person. The first time you visit, we ask for a name. It can be yours or a friend's. To change it later, use the name tag beside As: at the top of the page. Signed in, the name tag opens your profile , where your own name and pronouns are kept."
   },
   {
     "doc": "home",
@@ -32,13 +38,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "what-can-i-do-with-a-fact-in-the-feed",
     "sectionTitle": "What can I do with a fact in the feed?",
-    "text": "What can I do with a fact in the feed? Each fact card has the same actions as a fact's own page: reactions, comments, Share, Overhype me and Make a meme. Tap the fact itself to open its page. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
+    "text": "What can I do with a fact in the feed? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
   },
   {
     "doc": "home",
     "section": "i-landed-on-a-page-that-doesnt-exist",
     "sectionTitle": "I landed on a page that doesn't exist",
     "text": "I landed on a page that doesn't exist The address you opened doesn't match any page on Overhype.me. It may have been typed wrong, or the page may have been removed. Go back to the home page and start from there, or use search to find the fact you wanted. The home page is always a safe place to start again."
+  },
+  {
+    "doc": "getting-started",
+    "section": "getting-started",
+    "sectionTitle": "Getting started",
+    "text": "Getting started After you verify your email, one set-up screen gets your account ready. You fill it in once, and then you can post, react and make things."
   },
   {
     "doc": "getting-started",
@@ -56,7 +68,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "getting-started",
     "section": "what-is-my-handle",
     "sectionTitle": "What is my handle?",
-    "text": "What is my handle? Your handle is the address of your public page, where the memes, Overhypes and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you. You can change your handle later from your profile."
+    "text": "What is my handle? Your handle is the address of your public page, where the memes, Overhypes and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you. You can change your handle later from your profile ."
   },
   {
     "doc": "getting-started",
@@ -78,9 +90,15 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "finding-facts",
+    "section": "finding-facts",
+    "sectionTitle": "Finding facts",
+    "text": "Finding facts Search, the Top Facts leaderboard, your Library and your Activity feed all help you find facts and the things you've made."
+  },
+  {
+    "doc": "finding-facts",
     "section": "how-do-i-search",
     "sectionTitle": "How do I search?",
-    "text": "How do I search? Type in the search box at the top of any page. Results appear as you type. To find facts with one hashtag, start your search with #, as in #coffee. Load more at the bottom shows further matches. If you're signed in, your recent searches are kept in your Library under Search History."
+    "text": "How do I search? Type in the search box at the top of any page. Results appear as you type. To find facts with one hashtag, start your search with # , as in #coffee . Load more at the bottom shows further matches. If you're signed in, your recent searches are kept in your Library under Search History ."
   },
   {
     "doc": "finding-facts",
@@ -92,7 +110,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "whats-in-my-library",
     "sectionTitle": "What's in my Library?",
-    "text": "What's in my Library? Your Library holds everything you've made, liked and saved, with one tab for each kind of thing. Open your Library from the main menu. The tabs are: My Overhypes: pictures of you, a friend or your pet drawn into a fact.My Memes: memes you've made. A lock marks a private one.My Photos: photos you've uploaded, ready to reuse. The one marked Profile is your profile picture.Liked Facts, Submissions, Search History and Recently Deleted. You need to be signed in to see your Library. It also links to your public page, and has a Submit a Fact button."
+    "text": "What's in my Library? Your Library holds everything you've made, liked and saved, with one tab for each kind of thing. Open your Library from the main menu. The tabs are: My Overhypes : pictures of you, a friend or your pet drawn into a fact. My Memes : memes you've made. A lock marks a private one. My Photos : photos you've uploaded, ready to reuse. The one marked Profile is your profile picture. Liked Facts , Submissions , Search History and Recently Deleted . You need to be signed in to see your Library. It also links to your public page, and has a Submit a Fact button."
   },
   {
     "doc": "finding-facts",
@@ -110,13 +128,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "what-is-the-activity-feed",
     "sectionTitle": "What is the Activity feed?",
-    "text": "What is the Activity feed? Your Activity feed tells you what happened to the facts and comments you submitted: when they were received, approved or declined, with any note from the team. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report. See Reporting something for what that means."
+    "text": "What is the Activity feed? Your Activity feed tells you what happened to the facts and comments you submitted: when they were received, approved or declined, with any note from the team. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report . See Reporting something for what that means."
+  },
+  {
+    "doc": "facts",
+    "section": "a-facts-page",
+    "sectionTitle": "A fact's page",
+    "text": "A fact's page A fact's page shows one fact with the name you chose, the memes people made from it, and its comments. From here you can react, share it, or make something of your own."
   },
   {
     "doc": "facts",
     "section": "how-do-i-make-a-fact-about-someone-else",
     "sectionTitle": "How do I make a fact about someone else?",
-    "text": "How do I make a fact about someone else? Use the name tag beside As: at the top of the page. Type their name, pick their pronouns and choose Apply. Every fact then reads as if it were written about them. Signed in, the name tag opens your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
+    "text": "How do I make a fact about someone else? Use the name tag beside As: at the top of the page. Type their name, pick their pronouns and choose Apply . Every fact then reads as if it were written about them. Signed in, the name tag opens your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
   },
   {
     "doc": "facts",
@@ -128,7 +152,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-reactions-work",
     "sectionTitle": "How do reactions work?",
-    "text": "How do reactions work? Tap an emoji to react. You get one reaction per fact, meme or comment, and tapping a different one switches it. Your own reaction is marked. The small thumbs-down, Not for me, is never added to the visible counts. You need to be signed in to react."
+    "text": "How do reactions work? Tap an emoji to react. You get one reaction per fact, meme or comment, and tapping a different one switches it. Your own reaction is marked. The small thumbs-down, Not for me , is never added to the visible counts. You need to be signed in to react."
   },
   {
     "doc": "facts",
@@ -140,19 +164,25 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-comments-work",
     "sectionTitle": "How do comments work?",
-    "text": "How do comments work? Write in the comment box under the fact and choose Post. Some comments wait for a quick review before anyone else sees them; until then yours is marked Waiting for review and only you can see it. You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by Top or Newest."
+    "text": "How do comments work? Write in the comment box under the fact and choose Post . Some comments wait for a quick review before anyone else sees them; until then yours is marked Waiting for review and only you can see it. You can delete your own comment at any time. Deleting removes it for everyone and can't be undone. Sort comments by Top or Newest ."
   },
   {
     "doc": "facts",
     "section": "what-are-the-community-and-mine-tabs",
     "sectionTitle": "What are the Community and Mine tabs?",
-    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made, each marked Public or Private. Sort either list by Top or Newest. Your memes are public unless you make them private. Making a meme private is part of Legendary."
+    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made, each marked Public or Private . Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
+  },
+  {
+    "doc": "making-memes",
+    "section": "making-memes",
+    "sectionTitle": "Making memes",
+    "text": "Making memes The meme builder puts a fact over a picture to make a meme you can share. Every meme also gets its own page, with its own link."
   },
   {
     "doc": "making-memes",
     "section": "how-do-i-make-a-meme",
     "sectionTitle": "How do I make a meme?",
-    "text": "How do I make a meme? Open a fact and tap Make a meme. Pick a picture, check the preview, and choose Make my meme. Your meme opens on its own page, ready to share. For the picture, the Photos tab uses one of your photos or uploads a new one. The Overhypes tab uses an Overhype you made of this fact. You need to be signed in to use your own photo."
+    "text": "How do I make a meme? Open a fact and tap Make a meme . Pick a picture, check the preview, and choose Make my meme . Your meme opens on its own page, ready to share. For the picture, the Photos tab uses one of your photos or uploads a new one. The Overhypes tab uses an Overhype you made of this fact. You need to be signed in to use your own photo."
   },
   {
     "doc": "making-memes",
@@ -182,19 +212,25 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "what-can-i-do-on-a-memes-page",
     "sectionTitle": "What can I do on a meme's page?",
-    "text": "What can I do on a meme's page? If it's your meme, you'll see Share (or Make it public to share while it's private), Download, the public or private switch and Delete. A meme made on your photo also offers Overhype it. On someone else's meme, Make your own starts one of your own from the same fact. Deleted memes go to Recently Deleted in your Library, where you can restore them."
+    "text": "What can I do on a meme's page? If it's your meme, you'll see Share (or Make it public to share while it's private), Download , the public or private switch and Delete . A meme made on your photo also offers Overhype it . On someone else's meme, Make your own starts one of your own from the same fact. Deleted memes go to Recently Deleted in your Library , where you can restore them."
+  },
+  {
+    "doc": "overhypes",
+    "section": "overhypes",
+    "sectionTitle": "Overhypes",
+    "text": "Overhypes An Overhype is a picture of you, a friend or your pet acting out a fact, drawn from a photo. Each one gets its own page you can share."
   },
   {
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me. Choose who's in it and a photo, pick how the fact is pictured, then tap Make it. You need to be signed in with a verified email. The steps, in order: Who: Me or Someone Else, and a clear photo of their face.Fact Visual Interpretations: how the fact is pictured.Stylize it: a realistic photo look or a drawn style.Shape, then Sharing: who can see it and the watermark.Make it: check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who : Me or Someone Else , and a clear photo of their face. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. Shape , then Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
   },
   {
     "doc": "overhypes",
     "section": "can-i-overhype-a-friend-or-my-pet",
     "sectionTitle": "Can I Overhype a friend or my pet?",
-    "text": "Can I Overhype a friend or my pet? Yes. For a friend, choose Someone Else, give their name and pronouns, and add a photo of them. For your pet, stay on Me and choose a photo of your pet. When we spot a pet in the photo, we ask for its name and pronouns. A new photo you upload of a friend is used for that Overhype only. It isn't kept with your photos, and it's deleted soon after."
+    "text": "Can I Overhype a friend or my pet? Yes. For a friend, choose Someone Else , give their name and pronouns, and add a photo of them. For your pet, stay on Me and choose a photo of your pet. When we spot a pet in the photo, we ask for its name and pronouns. A new photo you upload of a friend is used for that Overhype only. It isn't kept with your photos, and it's deleted soon after."
   },
   {
     "doc": "overhypes",
@@ -212,7 +248,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
-    "text": "What does it cost? Making an Overhype uses credits. The Make it step shows the cost and how many credits you'll have left. If you don't have enough, Get more credits takes you to the pricing page. Prices are on the pricing page. Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+    "text": "What does it cost? Making an Overhype uses credits. The Make it step shows the cost and how many credits you'll have left. If you don't have enough, Get more credits takes you to the pricing page. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
   },
   {
     "doc": "overhypes",
@@ -224,13 +260,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
-    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme, Download, the public or private switch and Delete. Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch and Delete . Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+  },
+  {
+    "doc": "submitting-facts",
+    "section": "submitting-a-fact",
+    "sectionTitle": "Submitting a fact",
+    "text": "Submitting a fact Write a fact about anyone and we'll make it work for everyone's name. The team reviews every fact before it goes live."
   },
   {
     "doc": "submitting-facts",
     "section": "how-do-i-write-a-fact",
     "sectionTitle": "How do I write a fact?",
-    "text": "How do I write a fact? Write it about one person, using their name and pronouns as you normally would, then choose Preview. We turn it into a fact that can be about anybody. You need to be signed in and to have finished set-up. Your writing is saved as you go, so you can come back to it. Discard and start over clears it."
+    "text": "How do I write a fact? Write it about one person, using their name and pronouns as you normally would, then choose Preview . We turn it into a fact that can be about anybody. You need to be signed in and to have finished set-up. Your writing is saved as you go, so you can come back to it. Discard and start over clears it."
   },
   {
     "doc": "submitting-facts",
@@ -264,9 +306,15 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "your-profile",
+    "section": "your-profile",
+    "sectionTitle": "Your profile",
+    "text": "Your profile Your profile is where you change your name, photo, handle, sign-in and email choices, and see your credits and membership. Your public page shows others what you've made public."
+  },
+  {
+    "doc": "your-profile",
     "section": "how-do-i-change-my-name-pronouns-or-email",
     "sectionTitle": "How do I change my name, pronouns or email?",
-    "text": "How do I change my name, pronouns or email? Choose Edit Profile. Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Choose Save Changes when you're done. If you change your email, we send a link to the new address and the change happens once you click it. The first and last name under Billing & Store Orders go on payment invoices and are never shown publicly."
+    "text": "How do I change my name, pronouns or email? Choose Edit Profile . Your display name is the name shown on your facts and your profile, and your pronouns are used in facts about you. Choose Save Changes when you're done. If you change your email, we send a link to the new address and the change happens once you click it. The first and last name under Billing & Store Orders go on payment invoices and are never shown publicly."
   },
   {
     "doc": "your-profile",
@@ -284,7 +332,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "where-can-i-see-my-credits",
     "sectionTitle": "Where can I see my credits?",
-    "text": "Where can I see my credits? The Credits card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page. See Credits and membership."
+    "text": "Where can I see my credits? The Credits card shows your balance and every change to it, newest first, with the balance after each change. Your balance also shows beside your picture at the top of every page. See Credits and membership ."
   },
   {
     "doc": "your-profile",
@@ -302,7 +350,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "how-do-i-leave",
     "sectionTitle": "How do I leave?",
-    "text": "How do I leave? Sign Out signs you out on this device. To cancel a membership, use the Membership section. To delete your account for good, use Delete your account at the bottom. It explains exactly what happens before you confirm. See Your account's status."
+    "text": "How do I leave? Sign Out signs you out on this device. To cancel a membership, use the Membership section. To delete your account for good, use Delete your account at the bottom. It explains exactly what happens before you confirm. See Your account's status ."
+  },
+  {
+    "doc": "credits-and-membership",
+    "section": "credits-and-membership",
+    "sectionTitle": "Credits and membership",
+    "text": "Credits and membership The pricing page shows what's free, what credits buy, and what Legendary membership adds. Signed in, it also shows your credits and your membership."
   },
   {
     "doc": "credits-and-membership",
@@ -320,7 +374,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "credits-and-membership",
     "section": "should-i-buy-a-credit-pack-or-go-legendary",
     "sectionTitle": "Should I buy a credit pack or go Legendary?",
-    "text": "Should I buy a credit pack or go Legendary? A credit pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds credits with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the credits in each offer are shown on the pricing page. Payments are handled securely by Stripe."
+    "text": "Should I buy a credit pack or go Legendary? A credit pack is bought once, with no subscription. Legendary is a monthly or annual membership that adds credits with every payment, plus extra features. Use the switch on the Legendary card to see monthly or annual prices. Prices and the credits in each offer are shown on the pricing page . Payments are handled securely by Stripe."
   },
   {
     "doc": "credits-and-membership",
@@ -348,9 +402,15 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "signing-in",
+    "section": "signing-in",
+    "sectionTitle": "Signing in",
+    "text": "Signing in Sign in to react, comment, submit facts and make memes and Overhypes. You can use your email and a password, Google, or Apple."
+  },
+  {
+    "doc": "signing-in",
     "section": "how-do-i-create-an-account",
     "sectionTitle": "How do I create an account?",
-    "text": "How do I create an account? On the sign-in page, choose Create account. Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple. We then send a link to verify your email. Go to Create account to start. The switch at the top of the page moves between Sign in and Create account."
+    "text": "How do I create an account? On the sign-in page, choose Create account . Enter your email, the name facts should use for you, and a password, or choose Continue with Google or Continue with Apple . We then send a link to verify your email. Go to Create account to start. The switch at the top of the page moves between Sign in and Create account ."
   },
   {
     "doc": "signing-in",
@@ -362,7 +422,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "why-am-i-asked-already-have-an-account",
     "sectionTitle": "Why am I asked \"Already have an account?\"",
-    "text": "Why am I asked \"Already have an account?\" You signed in with Google or Apple, but no Overhype.me account uses it yet. Choose Sign in and connect it if you already have an account, so both ways sign you in to it. Choose Create a new account only if you're new. If this screen says the sign-in expired, just start again from the sign-in page."
+    "text": "Why am I asked \"Already have an account?\" You signed in with Google or Apple, but no Overhype.me account uses it yet. Choose Sign in and connect it if you already have an account, so both ways sign you in to it. Choose Create a new account only if you're new. If this screen says the sign-in expired, just start again from the sign-in page ."
   },
   {
     "doc": "signing-in",
@@ -380,13 +440,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "it-says-my-account-is-suspended",
     "sectionTitle": "It says my account is suspended",
-    "text": "It says my account is suspended A suspended account can't sign in. If you think that's a mistake, contact us. Use the contact page, and see Your account's status."
+    "text": "It says my account is suspended A suspended account can't sign in. If you think that's a mistake, contact us. Use the contact page , and see Your account's status ."
+  },
+  {
+    "doc": "invites",
+    "section": "invites",
+    "sectionTitle": "Invites",
+    "text": "Invites An invite link lets you create an Overhype.me account. This page explains what to do when you open one."
   },
   {
     "doc": "invites",
     "section": "how-do-i-accept-an-invite",
     "sectionTitle": "How do I accept an invite?",
-    "text": "How do I accept an invite? Open the link from your invite email and choose Create my account. Create your account in the same browser you opened the invite in, so the invite is kept for your sign-up. Already have an account? Choose I already have an account and sign in instead."
+    "text": "How do I accept an invite? Open the link from your invite email and choose Create my account . Create your account in the same browser you opened the invite in, so the invite is kept for your sign-up. Already have an account? Choose I already have an account and sign in instead."
   },
   {
     "doc": "invites",
@@ -404,7 +470,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "invites",
     "section": "my-invite-doesnt-work",
     "sectionTitle": "My invite doesn't work",
-    "text": "My invite doesn't work An invite can stop working if it has been used, withdrawn or expired. The page tells you which. If it says we couldn't find the invite, check that you opened the whole link from the email. If you already have an account, you can still sign in. If you need a new invite, ask the person who sent it, or contact us."
+    "text": "My invite doesn't work An invite can stop working if it has been used, withdrawn or expired. The page tells you which. If it says we couldn't find the invite, check that you opened the whole link from the email. If you already have an account, you can still sign in. If you need a new invite, ask the person who sent it, or contact us ."
+  },
+  {
+    "doc": "account-status",
+    "section": "your-accounts-status",
+    "sectionTitle": "Your account's status",
+    "text": "Your account's status Sometimes we need to tell you something about your account before you carry on. These screens explain where your account stands and what you can do."
   },
   {
     "doc": "account-status",
@@ -422,7 +494,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "account-status",
     "section": "why-am-i-asked-to-agree-to-the-terms-again",
     "sectionTitle": "Why am I asked to agree to the Terms again?",
-    "text": "Why am I asked to agree to the Terms again? We ask once, and again only if the Terms of Service or Privacy Policy change. Read them, tick the box, and choose Agree and continue to post, vote and make memes again. Not now — just look around lets you keep browsing for this visit, but you can't post until you agree. If you'd rather leave, you can still cancel your membership from your profile without agreeing first. The documents themselves are described in Privacy and terms."
+    "text": "Why am I asked to agree to the Terms again? We ask once, and again only if the Terms of Service or Privacy Policy change. Read them, tick the box, and choose Agree and continue to post, vote and make memes again. Not now — just look around lets you keep browsing for this visit, but you can't post until you agree. If you'd rather leave, you can still cancel your membership from your profile without agreeing first. The documents themselves are described in Privacy and terms ."
   },
   {
     "doc": "account-status",
@@ -434,19 +506,25 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "account-status",
     "section": "i-changed-my-mind-about-deleting",
     "sectionTitle": "I changed my mind about deleting",
-    "text": "I changed my mind about deleting Sign in before the date in your email, and you'll be taken to the screen with Keep my account. Choose it and your memes, photos and images come back where they were. We email you to confirm."
+    "text": "I changed my mind about deleting Sign in before the date in your email, and you'll be taken to the screen with Keep my account . Choose it and your memes, photos and images come back where they were. We email you to confirm."
+  },
+  {
+    "doc": "contacting-us",
+    "section": "contacting-us",
+    "sectionTitle": "Contacting us",
+    "text": "Contacting us The contact page sends a message to the Overhype.me team. A person reads every message, and we reply by email."
   },
   {
     "doc": "contacting-us",
     "section": "how-do-i-send-a-message",
     "sectionTitle": "How do I send a message?",
-    "text": "How do I send a message? Enter your email, choose what your message is about, write your message, and complete the quick check that you're a person. Then choose Send message. You don't need to be signed in."
+    "text": "How do I send a message? Enter your email, choose what your message is about, write your message, and complete the quick check that you're a person. Then choose Send message . You don't need to be signed in."
   },
   {
     "doc": "contacting-us",
     "section": "which-topic-should-i-choose",
     "sectionTitle": "Which topic should I choose?",
-    "text": "Which topic should I choose? Pick the closest match: My account, Billing or membership, Something isn't working, A fact, meme or comment, or Something else. It helps your message reach the right person, and you can't get it wrong."
+    "text": "Which topic should I choose? Pick the closest match: My account , Billing or membership , Something isn't working , A fact, meme or comment , or Something else . It helps your message reach the right person, and you can't get it wrong."
   },
   {
     "doc": "contacting-us",
@@ -464,7 +542,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "contacting-us",
     "section": "should-i-contact-you-or-report-something",
     "sectionTitle": "Should I contact you or report something?",
-    "text": "Should I contact you or report something? To tell us about a meme, Overhype, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of every page. See Reporting something."
+    "text": "Should I contact you or report something? To tell us about a meme, Overhype, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of every page. See Reporting something ."
   },
   {
     "doc": "contacting-us",
@@ -474,9 +552,15 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "reporting",
+    "section": "reporting-something",
+    "sectionTitle": "Reporting something",
+    "text": "Reporting something Use Report something to tell us about a meme, Overhype, fact or photo that shouldn't be on Overhype.me. Every report is reviewed."
+  },
+  {
+    "doc": "reporting",
     "section": "how-do-i-report-something",
     "sectionTitle": "How do I report something?",
-    "text": "How do I report something? Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report. The Report something link is at the bottom of every page."
+    "text": "How do I report something? Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report . The Report something link is at the bottom of every page."
   },
   {
     "doc": "reporting",
@@ -506,13 +590,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "reporting",
     "section": "what-if-something-of-mine-was-reported",
     "sectionTitle": "What if something of mine was reported?",
-    "text": "What if something of mine was reported? While a report about your item is reviewed, it stays in your Library marked Hidden while we review a report. It can't be shared or reused then, but you can still delete it. If something of yours was removed for copyright and you believe that was a mistake, the email we sent you has a link to a Counter-notice form. It's made under penalty of perjury, and we pass it, with your name and contact details, to the person who complained. Read the Copyright Policy first."
+    "text": "What if something of mine was reported? While a report about your item is reviewed, it stays in your Library marked Hidden while we review a report . It can't be shared or reused then, but you can still delete it. If something of yours was removed for copyright and you believe that was a mistake, the email we sent you has a link to a Counter-notice form. It's made under penalty of perjury, and we pass it, with your name and contact details, to the person who complained. Read the Copyright Policy first."
+  },
+  {
+    "doc": "privacy-and-terms",
+    "section": "privacy-and-terms",
+    "sectionTitle": "Privacy and terms",
+    "text": "Privacy and terms Our legal pages say what you agree to when you use Overhype.me, what we do with your information, and what's allowed. Links to all of them are at the bottom of every page."
   },
   {
     "doc": "privacy-and-terms",
     "section": "which-documents-are-there",
     "sectionTitle": "Which documents are there?",
-    "text": "Which documents are there? The Terms of Service, the Privacy Policy, the Copyright Policy and the Community Guidelines. Each page shows its current version. Terms of Service: the agreement between you and the company that runs Overhype.me.Privacy Policy: what we collect, why, who receives it, how long we keep it, and your choices.Copyright Policy: how to report copyright infringement and how to respond to a report.Community Guidelines: what belongs on Overhype.me and what doesn't."
+    "text": "Which documents are there? The Terms of Service, the Privacy Policy, the Copyright Policy and the Community Guidelines. Each page shows its current version. Terms of Service : the agreement between you and the company that runs Overhype.me. Privacy Policy : what we collect, why, who receives it, how long we keep it, and your choices. Copyright Policy : how to report copyright infringement and how to respond to a report. Community Guidelines : what belongs on Overhype.me and what doesn't."
   },
   {
     "doc": "privacy-and-terms",
@@ -530,12 +620,12 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "privacy-and-terms",
     "section": "what-happens-to-the-photos-i-upload",
     "sectionTitle": "What happens to the photos I upload?",
-    "text": "What happens to the photos I upload? Photos of you that you upload stay in My Photos in your Library until you delete them. A new photo of a friend, uploaded for an Overhype, is used for that Overhype only and deleted soon after. See Overhypes."
+    "text": "What happens to the photos I upload? Photos of you that you upload stay in My Photos in your Library until you delete them. A new photo of a friend, uploaded for an Overhype, is used for that Overhype only and deleted soon after. See Overhypes ."
   },
   {
     "doc": "privacy-and-terms",
     "section": "how-do-i-report-something-that-breaks-the-rules",
     "sectionTitle": "How do I report something that breaks the rules?",
-    "text": "How do I report something that breaks the rules? Use Report something, linked at the bottom of every page. Go to the report page, or see Reporting something for how it works."
+    "text": "How do I report something that breaks the rules? Use Report something , linked at the bottom of every page. Go to the report page , or see Reporting something for how it works."
   }
 ];

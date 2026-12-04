@@ -1,7 +1,6 @@
 import { Globe, Lock } from "lucide-react";
 import { VISIBILITY_COPY } from "../copy";
 import { HelpTip } from "@/components/help/HelpTip";
-import { HelpTip } from "@/components/help/HelpTip";
 
 interface Props {
   /** Current choice. `true` = public (the server-side default). */

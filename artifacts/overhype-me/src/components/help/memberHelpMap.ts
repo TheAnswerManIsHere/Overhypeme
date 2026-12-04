@@ -46,9 +46,14 @@ const FACT_SUBS: Record<string, MemberHelpSlug> = {
   picture: "overhypes",
 };
 
+/** A path's segments, without its query or fragment. */
+function segmentsOf(path: string): string[] {
+  return path.split(/[?#]/)[0].split("/").filter(Boolean);
+}
+
 /** Routes that carry their own help, or are help: no member help control there. */
 export function hasMemberHelpControl(path: string): boolean {
-  const first = path.split(/[?#]/)[0].split("/").filter(Boolean)[0] ?? "";
+  const first = segmentsOf(path)[0] ?? "";
   return first !== "admin" && first !== "help";
 }
 
@@ -57,7 +62,7 @@ export function hasMemberHelpControl(path: string): boolean {
  * anything unrouted (the not-found page) is Home's help.
  */
 export function memberHelpPageFor(path: string): MemberHelpSlug {
-  const segs = path.split(/[?#]/)[0].split("/").filter(Boolean);
+  const segs = segmentsOf(path);
   const first = segs[0] ?? "";
   if (first.startsWith("@")) return "your-profile";
   if (first === "facts") return FACT_SUBS[segs[2] ?? ""] ?? "facts";

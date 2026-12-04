@@ -23,18 +23,17 @@
  * page with closed tips loads no help text at all.
  */
 
-import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
-import remarkRehype from "remark-rehype";
-import rehypeStringify from "rehype-stringify";
 import { toString as mdastToString } from "mdast-util-to-string";
 import { visit } from "unist-util-visit";
-import GithubSlugger from "github-slugger";
 import { SUPPORT_CATEGORIES } from "../src/lib/supportCategories";
+import { LEGAL_SLUGS } from "../src/generated/legal";
+import {
+  fail, parseMarkdown, collectSections, isOnlyComments, buildSearchEntries,
+  toHtml, assertNoExecutableContent, tsLiteral, type Section,
+} from "./help-markdown";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..", "..", "..");
@@ -56,11 +55,6 @@ const ALLOWED_NODES = new Set([
   "link", "list", "listItem", "thematicBreak", "break", "html",
 ]);
 
-export class MemberHelpError extends Error {}
-
-function fail(message: string): never {
-  throw new MemberHelpError(message);
-}
 
 interface Node {
   type: string;
@@ -71,33 +65,8 @@ interface Node {
   data?: Record<string, unknown>;
 }
 
-interface Section { id: string; title: string; depth: number }
 
-function parse(src: string): Node {
-  return unified().use(remarkParse).use(remarkGfm).parse(src) as unknown as Node;
-}
 
-function sectionsOf(tree: Node): Section[] {
-  const slugger = new GithubSlugger();
-  const out: Section[] = [];
-  visit(tree as never, "heading", (node: Node) => {
-    const title = mdastToString(node as never);
-    out.push({ id: slugger.slug(title), title, depth: node.depth ?? 1 });
-  });
-  return out;
-}
-
-function isOnlyComments(raw: string): boolean {
-  let rest = raw.trim();
-  if (rest === "") return false;
-  while (rest.length > 0) {
-    if (!rest.startsWith("<!--")) return false;
-    const end = rest.indexOf("-->");
-    if (end === -1) return false;
-    rest = rest.slice(end + 3).trim();
-  }
-  return true;
-}
 
 function assertVocabulary(tree: Node, file: string): void {
   visit(tree as never, (node: Node) => {
@@ -163,16 +132,8 @@ function memberRouteRoots(): Set<string> {
   for (const m of src.matchAll(/<Route\s+path="\/([^"/:?]*)/g)) {
     if (m[1] !== "admin") roots.add(m[1]);
   }
-  // The generated legal pages are routed by slug from a list, not literally.
-  const legal = join(APP_SRC, "generated", "legal");
-  if (existsSync(legal)) {
-    for (const f of readdirSync(legal)) {
-      const body = statSync(join(legal, f)).isFile() ? readFileSync(join(legal, f), "utf8") : "";
-      for (const s of body.matchAll(/LEGAL_SLUGS\s*=\s*\[([^\]]*)\]/g)) {
-        for (const q of s[1].matchAll(/"([a-z0-9-]+)"/g)) roots.add(q[1]);
-      }
-    }
-  }
+  // The legal pages are routed by slug from a list, not literally.
+  for (const slug of LEGAL_SLUGS) roots.add(slug);
   return roots;
 }
 
@@ -225,52 +186,8 @@ function rewriteLinks(tree: Node, file: string, anchors: Map<string, Set<string>
   });
 }
 
-const toHtmlProcessor = unified().use(remarkRehype).use(rehypeStringify);
 
-function toHtml(tree: Node, sections: Section[]): string {
-  const hast = toHtmlProcessor.runSync(tree as never) as never;
-  let idx = -1;
-  visit(hast, "element", (node: { tagName: string; properties: Record<string, unknown> }) => {
-    if (/^h[1-6]$/.test(node.tagName)) {
-      idx += 1;
-      const s = sections[idx];
-      if (s) node.properties = { ...node.properties, id: s.id };
-    }
-  });
-  return toHtmlProcessor.stringify(hast);
-}
 
-function assertNoExecutableContent(html: string, file: string): void {
-  const checks: [RegExp, string][] = [
-    [/<script[\s>]/i, "<script>"], [/<iframe[\s>]/i, "<iframe>"], [/<object[\s>]/i, "<object>"],
-    [/<embed[\s>]/i, "<embed>"], [/\son[a-z]+\s*=/i, "an inline event handler"],
-    [/javascript:/i, "a javascript: URL"], [/data:text\/html/i, "a data:text/html URL"],
-  ];
-  for (const [re, label] of checks) if (re.test(html)) fail(`Generated member help for \`help/${file}\` contains ${label}.`);
-}
-
-/** Each section's visible text, for search; the index page is not indexed. */
-function searchEntries(tree: Node, slug: string, sections: Section[]): { doc: string; section: string; sectionTitle: string; text: string }[] {
-  const out: { doc: string; section: string; sectionTitle: string; text: string }[] = [];
-  let current: { section: Section; parts: string[] } | null = null;
-  let hIdx = -1;
-  const flush = () => {
-    if (current && current.section.depth >= 2) {
-      out.push({ doc: slug, section: current.section.id, sectionTitle: current.section.title, text: [current.section.title, ...current.parts].join(" ").replace(/\s+/g, " ").trim() });
-    }
-  };
-  for (const child of tree.children ?? []) {
-    if (child.type === "heading") {
-      flush();
-      hIdx += 1;
-      current = { section: sections[hIdx], parts: [] };
-    } else if (current && child.type !== "html") {
-      current.parts.push(mdastToString(child as never));
-    }
-  }
-  flush();
-  return out;
-}
 
 /** The first paragraph directly under each `##`/`###` heading: the passages a tip may show. */
 function passagesOf(tree: Node, sections: Section[]): Map<string, { text: string; node: Node | null }> {
@@ -312,14 +229,11 @@ function tipsUsedInApp(): Map<string, string[]> {
   return used;
 }
 
-function tsLiteral(value: unknown): string {
-  return JSON.stringify(value, null, 2);
-}
 
 /** Builds every file of `src/generated/memberHelp/`, keyed by path within it. */
 export function buildMemberHelp(banner: string): Map<string, string> {
   const readmeSrc = readFileSync(join(HELP_DIR, "README.md"), "utf8");
-  const readme = parse(readmeSrc);
+  const readme = parseMarkdown(readmeSrc) as Node;
   assertVocabulary(readme, "README.md");
   const files = declaredPages(readme);
 
@@ -328,14 +242,14 @@ export function buildMemberHelp(banner: string): Map<string, string> {
 
   const parsed: { file: string; slug: string; tree: Node; sections: Section[]; title: string; category: string | null }[] = [];
   const anchors = new Map<string, Set<string>>();
-  const readmeSections = sectionsOf(readme);
+  const readmeSections = collectSections(readme);
   anchors.set("", new Set(readmeSections.map((s) => s.id)));
   parsed.push({ file: "README.md", slug: "", tree: readme, sections: readmeSections, title: h1Title(readme, "README.md"), category: null });
 
   for (const file of files) {
-    const tree = parse(readFileSync(join(HELP_DIR, file), "utf8"));
+    const tree = parseMarkdown(readFileSync(join(HELP_DIR, file), "utf8")) as Node;
     assertVocabulary(tree, file);
-    const sections = sectionsOf(tree);
+    const sections = collectSections(tree);
     const slug = slugOf.get(file)!;
     anchors.set(slug, new Set(sections.map((s) => s.id)));
     parsed.push({ file, slug, tree, sections, title: h1Title(tree, file), category: supportCategoryOf(tree, file) });
@@ -361,13 +275,13 @@ export function buildMemberHelp(banner: string): Map<string, string> {
 
   const roots = memberRouteRoots();
   const out = new Map<string, string>();
-  const index: ReturnType<typeof searchEntries> = [];
+  const index: ReturnType<typeof buildSearchEntries> = [];
   for (const p of parsed) {
     rewriteLinks(p.tree, p.file, anchors, slugOf, roots);
     const html = toHtml(p.tree, p.sections);
-    assertNoExecutableContent(html, p.file);
+    assertNoExecutableContent(html, `docs/manual/help/${p.file}`);
     out.set(`content/${p.slug === "" ? "_index" : p.slug}.ts`, `${banner}\nexport const html = ${tsLiteral(html)};\n`);
-    if (p.slug !== "") index.push(...searchEntries(p.tree, p.slug, p.sections));
+    if (p.slug !== "") index.push(...buildSearchEntries(p.tree, p.slug, p.sections));
   }
 
   const manifest = parsed.filter((p) => p.slug !== "").map((p) => ({

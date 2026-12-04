@@ -16,7 +16,6 @@ import { Mail, Send } from "lucide-react";
 /** Shown when the API cannot be reached at all; the API names its own address otherwise. */
 export const SUPPORT_ADDRESS = "support@overhype.me";
 
-export { SUPPORT_CATEGORIES };
 
 const MESSAGE_MIN = 10;
 const MESSAGE_MAX = 5000;
