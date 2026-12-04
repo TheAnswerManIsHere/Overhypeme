@@ -85,10 +85,10 @@ describe("Payment history on admin Billing (Issue #1275)", () => {
     const out: Array<{ id: number; action: string; actorId: string | null; actorName: string | null; detail: Record<string, unknown> }> = [];
     let before: number | null = secondRun + 1;
     for (let guard = 0; before !== null && guard < 50; guard++) {
-      const res = await request(app).get(`/api/admin/stripe/history?before=${before}&limit=${limit}`).set("authorization", `Bearer ${adminSid}`);
+      const res: request.Response = await request(app).get(`/api/admin/stripe/history?before=${before}&limit=${limit}`).set("authorization", `Bearer ${adminSid}`);
       assert.equal(res.status, 200, JSON.stringify(res.body));
       out.push(...res.body.entries);
-      before = res.body.nextBefore;
+      before = res.body.nextBefore as number | null;
       if (out.some((e) => e.id < firstRun)) break;
     }
     return out.filter((e) => ids.includes(e.id));
