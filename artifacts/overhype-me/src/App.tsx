@@ -42,6 +42,7 @@ const LegalPage = lazy(() => import("@/pages/Legal"));
 const AdminDashboard = lazy(() => import("@/pages/admin/index"));
 const AdminFacts = lazy(() => import("@/pages/admin/facts"));
 const AdminUsers = lazy(() => import("@/pages/admin/users"));
+const AdminInvites = lazy(() => import("@/pages/admin/invites"));
 const AdminBilling = lazy(() => import("@/pages/admin/billing"));
 const AdminRefundsDisputes = lazy(() => import("@/pages/admin/refundsDisputes"));
 const AdminModeration = lazy(() => import("@/pages/admin/moderation"));
@@ -70,6 +71,7 @@ const Support = lazy(() => import("@/pages/Support"));
 const Report = lazy(() => import("@/pages/Report"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
+const Invite = lazy(() => import("@/pages/Invite"));
 const TopFacts = lazy(() => import("@/pages/TopFacts"));
 const Library = lazy(() => import("@/pages/Library"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -300,6 +302,7 @@ function Router() {
         <Route path="/account/terms" component={AcceptTerms} />
         <Route path="/admin/facts" component={AdminFacts} />
         <Route path="/admin/users" component={AdminUsers} />
+        <Route path="/admin/invites" component={AdminInvites} />
         <Route path="/admin/billing" component={AdminBilling} />
         <Route path="/admin/refunds-disputes" component={AdminRefundsDisputes} />
         <Route path="/admin/moderation" component={AdminModeration} />
@@ -338,6 +341,7 @@ function Router() {
         <Route path="/report" component={Report} />
         <Route path="/reset-password" component={ResetPassword} />
         <Route path="/verify-email" component={VerifyEmail} />
+        <Route path="/invite" component={Invite} />
         {LEGAL_SLUGS.map((slug) => (
           <Route key={slug} path={`/${slug}`}>{() => <LegalPage slug={slug} />}</Route>
         ))}

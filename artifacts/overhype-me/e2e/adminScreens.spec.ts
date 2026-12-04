@@ -25,7 +25,7 @@ const DESKTOP = { width: 1280, height: 900 };
 /** The sidebar's entries, in order (`components/admin/AdminLayout.tsx`, NAV_ITEMS). */
 /** The menu in its groups' order (Review, People, Money, System, Reference; launch Phase 13, increment 1). */
 const SIDEBAR = [
-  "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Billing", "Costs", "Refunds & Disputes",
+  "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Invites", "Billing", "Costs", "Refunds & Disputes",
   "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Configuration", "Help",
 ];
 /** Each entry's text: its label, then the count it carries when it has one. */
@@ -130,6 +130,18 @@ test.describe("Admin described screens", () => {
       content: async (page) => {
         await expect(page.getByRole("button", { name: /add user/i })).toBeVisible();
         await expect(page.getByText(/^\d+ users?$/)).toBeVisible();
+      },
+    },
+    {
+      // Seed invites (launch Phase 13, increment 4): the send form, then every invite.
+      path: "/admin/invites",
+      title: "Invites",
+      nav: "Invites",
+      content: async (page) => {
+        for (const section of [/^Send invites/, /^Every invite/]) {
+          await expect(page.getByRole("heading", { name: section })).toBeVisible();
+        }
+        await expect(page.getByRole("textbox", { name: "Addresses to invite" })).toBeVisible();
       },
     },
     {

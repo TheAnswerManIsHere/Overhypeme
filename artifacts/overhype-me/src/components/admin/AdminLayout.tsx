@@ -24,6 +24,7 @@ import {
   Flag,
   Undo2,
   Mail,
+  MailPlus,
   Menu,
   X,
   FlaskConical,
@@ -61,6 +62,7 @@ export const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
   ] },
   { heading: "People", items: [
     { href: "/admin/users", label: "Users", icon: Users, badge: false },
+    { href: "/admin/invites", label: "Invites", icon: MailPlus, badge: false },
   ] },
   { heading: "Money", items: [
     { href: "/admin/billing", label: "Billing", icon: CreditCard, badge: false },

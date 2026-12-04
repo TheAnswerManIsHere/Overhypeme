@@ -36,6 +36,10 @@ export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
   "/admin": { chapter: "11-admin-console" },
   "/admin/facts": { chapter: "2-content-lifecycle" },
   "/admin/users": { chapter: "11-admin-console", anchor: "managing-people" },
+  // No chapter covers Seed invites yet (launch Phase 13, increment 4; its
+  // Manual harvest is the batched Type 2 pass); managing people is the
+  // nearest neighbour.
+  "/admin/invites": { chapter: "11-admin-console", anchor: "managing-people" },
   "/admin/moderation": { chapter: "3-moderation" },
   // No chapter covers the eval dashboard yet; chapter 5 is the nearest
   // neighbour because eval scores image-prompt attempts. A real documentation
