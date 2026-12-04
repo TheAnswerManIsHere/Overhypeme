@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changed, settle, shown, typed, type Drafts } from "./fieldDrafts";
+import { changed, movedOffSent, settle, shown, typed, type Drafts } from "./fieldDrafts";
 
 type K = "displayName" | "firstName" | "pronouns";
 const trim = (k: K, v: string) => (k === "pronouns" ? v : v.trim());
@@ -105,5 +105,19 @@ describe("field drafts", () => {
       expect(settle(d, { displayName: "Annabel" }, saved, trim)).toEqual({ firstName: "Annie" });
       expect(typed({}, saved, "firstName", "Annie")).toEqual({});
     });
+  });
+});
+
+describe("movedOffSent", () => {
+  it("names a sent field typed back to the old value while its save runs (PR #1584 round 4)", () => {
+    const saved = { first: "Ann", last: "" };
+    const sent = { first: "Annabel" };
+    const drafts = typed({ first: "Annabel" }, saved, "first", "Ann", true);
+    expect(changed(drafts, saved)).toEqual([]);
+    expect(movedOffSent(drafts, sent)).toEqual(["first"]);
+  });
+  it("names nothing while the fields still hold what was sent, or for fields the save did not send", () => {
+    expect(movedOffSent({ first: "Annabel", last: "Smith" }, { first: "Annabel" })).toEqual([]);
+    expect(movedOffSent({}, { first: "Annabel" })).toEqual([]);
   });
 });

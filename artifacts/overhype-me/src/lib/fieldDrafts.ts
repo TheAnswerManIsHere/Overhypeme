@@ -72,3 +72,14 @@ export function settle<K extends string>(
   }
   return next;
 }
+
+/**
+ * While a save is in flight: the fields it sent whose draft no longer holds
+ * exactly what was sent. That typing is newer than the request, which is about
+ * to store the sent value instead, so the unit is unsaved for the leave
+ * question even when `changed` (comparing with the old saved value) sees
+ * nothing (PR #1584 round 4).
+ */
+export function movedOffSent<K extends string>(drafts: Drafts<K>, sent: Drafts<K>): K[] {
+  return (Object.keys(sent) as K[]).filter((k) => drafts[k] !== undefined && drafts[k] !== sent[k]);
+}

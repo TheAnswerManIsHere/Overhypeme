@@ -26,11 +26,14 @@ export function HandleCard() {
   const mine = useQuery({ queryKey: creatorKeys.myHandle, queryFn: fetchMyHandle });
   const [value, setValue] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // What the change in flight sent: while it runs, typing that differs from it
+  // is newer and unsaved, even if it matches the current handle (PR #1584 round 4).
+  const [sentHandle, setSentHandle] = useState<string | null>(null);
   const current = mine.data?.handle ?? null;
   const typed = value ?? current ?? "";
   const status = useHandleStatus(typed, current, value !== null);
   // The handle is its own save unit on Profile (plan PLAN_PROFILE_REDESIGN.md).
-  useReportUnsaved("your handle", value !== null && value !== current);
+  useReportUnsaved("your handle", value !== null && (sentHandle !== null ? value !== sentHandle : value !== current));
   if (!mine.data || !current) return null;
   const { changesLeft, nextChangeAt } = mine.data;
 
@@ -38,6 +41,7 @@ export function HandleCard() {
     // Typing after Change handle was pressed is newer than this request, and stays.
     const sent = typed;
     setSaving(true);
+    setSentHandle(sent);
     try {
       const next = await changeMyHandle(sent);
       queryClient.setQueryData(creatorKeys.myHandle, next);
@@ -47,6 +51,7 @@ export function HandleCard() {
       toast({ title: (err as Error).message, variant: "destructive" });
     } finally {
       setSaving(false);
+      setSentHandle(null);
     }
   };
 

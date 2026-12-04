@@ -13,7 +13,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { normalizePersonalName, splitCustomPronounSet } from "@workspace/api-zod";
-import { changed, settle, shown, typed, type Drafts } from "@/lib/fieldDrafts";
+import { changed, movedOffSent, settle, shown, typed, type Drafts } from "@/lib/fieldDrafts";
 import { useReportUnsaved } from "@/lib/unsavedChanges";
 import { ProfileCard, SaveStatusLine, saveFailureMessage, useSaveStatus } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -70,6 +70,9 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
   // even when it matches the saved value, which that save is about to replace
   // (PR #1584 round 1); `settle` decides once the save has finished.
   const pending = useRef<ReadonlySet<Field>>(new Set());
+  // What that save sent, so typing that moves a sent field off it counts as
+  // unsaved while the save runs (PR #1584 round 4).
+  const [inFlight, setInFlight] = useState<Drafts<Field>>({});
   const set = (field: Field) => (value: string) => {
     // Read when the person types, not when React later runs the update.
     const inFlight = pending.current.has(field);
@@ -81,7 +84,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
   const lastName = useNameField(shown(drafts, saved, "lastName"), set("lastName"));
 
   const dirty = changed(drafts, saved, normalise);
-  useReportUnsaved("your name and pronouns", dirty.length > 0);
+  useReportUnsaved("your name and pronouns", dirty.length > 0 || movedOffSent(drafts, inFlight).length > 0);
 
   async function save() {
     if (dirty.length === 0 || saving) return;
@@ -103,6 +106,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
 
     setStatus({ kind: "saving" });
     pending.current = new Set(Object.keys(sent) as Field[]);
+    setInFlight(sent);
     try {
       await updateProfile.mutateAsync({ data: body });
       // The browser copy takes the saved identity from the account's re-read,
@@ -130,6 +134,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
       setStatus({ kind: "failed", message: saveFailureMessage(err) });
     } finally {
       pending.current = new Set();
+      setInFlight({});
     }
   }
 

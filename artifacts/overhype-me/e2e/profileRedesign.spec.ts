@@ -197,6 +197,13 @@ for (const vp of VIEWPORTS) {
       await firstName(page).fill(next);
       await identitySave(page).click();
       await firstName(page).fill(before);
+      // Round 4: the save will store `next`, so the typed-back value is unsaved
+      // for the leave question too, while the save is still held.
+      await page.getByRole("link", { name: /^library$/i }).filter({ visible: true }).first().click();
+      await expect(leaveDialog(page)).toBeVisible();
+      await expect(page).toHaveURL(/\/profile$/);
+      await page.getByTestId("unsaved-changes-stay").click();
+      await expect(firstName(page)).toHaveValue(before);
       release();
       await expect.poll(async () => ((await (await page.request.get("/api/users/me")).json()) as { firstName: string }).firstName).toBe(next);
       await expect(page.getByTestId("profile-identity-status")).toBeVisible();
