@@ -160,6 +160,19 @@ describe("the triage suggestion card", () => {
     expect(waiting.textContent).toContain("Suggestion unavailable: Paid AI is paused");
   });
 
+  it("says plainly when it disagrees with the duplicate check, and nothing when it agrees (#1593)", () => {
+    render(<TriageSuggestionCard view={view({ suggestion: "duplicate", reason: "It repeats an existing joke.", differsFromDuplicateCheck: "distinct" })} />);
+    const card = screen.getByTestId("triage-suggestion");
+    expect(card.dataset.disagrees).toBe("distinct");
+    expect(screen.getByTestId("triage-suggestion-disagrees").textContent).toContain("disagrees with the duplicate check, which says it is not a duplicate");
+    cleanup();
+    render(<TriageSuggestionCard view={view({ suggestion: "accept", differsFromDuplicateCheck: "duplicate" })} />);
+    expect(screen.getByTestId("triage-suggestion-disagrees").textContent).toContain("which says it is a duplicate");
+    cleanup();
+    render(<TriageSuggestionCard view={view({ differsFromDuplicateCheck: null })} />);
+    expect(screen.queryByTestId("triage-suggestion-disagrees")).toBeNull();
+  });
+
   it("marks a shown suggestion out of date while the wording is being edited", () => {
     render(<TriageSuggestionCard view={view({})} wordingDirty />);
     const card = screen.getByTestId("triage-suggestion");

@@ -46,8 +46,11 @@ const SYSTEM_PROMPT =
   "written as templates about a person ({NAME} stands for whoever the fact is about). For one submission, suggest ONE verdict: " +
   "\"accept\" (a genuine boast worth preparing), \"duplicate\" (the same joke as an existing fact or pending submission), " +
   "\"spam\" (promotion, links, gibberish or not a boast at all), \"offensive\" (hateful, sexual, about a minor, or cruel to a real group), " +
-  "or \"lame\" (a boast, but flat, unclear or not funny). You are given the duplicate check's verdict and the closest match; " +
-  "if the check says it is a duplicate, say \"duplicate\" unless the match is plainly a different joke, and then say why. " +
+  "or \"lame\" (a boast, but flat, unclear or not funny). You are given the duplicate check's verdict and the closest match. " +
+  "If the check says it is a duplicate, say \"duplicate\" unless the match is plainly a different joke. " +
+  "If the check says it is not a duplicate, do not say \"duplicate\" unless the closest match is plainly the same joke. " +
+  "Whenever your verdict disagrees with the check, your reason must open by saying so, for example " +
+  "\"The duplicate check says it is not a duplicate, but ...\". " +
   "You only advise: the moderator decides. " +
   'Respond ONLY with JSON: {"verdict": "accept|duplicate|spam|offensive|lame", "reason": "one short sentence the moderator can read"}.';
 
@@ -235,11 +238,41 @@ export interface TriageSuggestionView {
   at: string | null;
   /** Why there is none, in words. */
   note: string | null;
+  /**
+   * The duplicate check's verdict, when the suggestion disagrees with it; null
+   * when they agree or the check gave no verdict. The screen says so in its own
+   * words, so a disagreement is never silent whatever the model's reason says.
+   */
+  differsFromDuplicateCheck: "duplicate" | "distinct" | null;
 }
 
-/** The suggestion as the triage view reads it; a pending one stays pending while paid AI is paused, its note saying so. */
-export async function triageSuggestionView(review: Pick<ReviewRow, "aiSuggestion" | "aiSuggestionReason" | "aiSuggestionModel" | "aiSuggestionStatus" | "aiSuggestionNote" | "aiSuggestedAt">, paused?: boolean): Promise<TriageSuggestionView> {
-  const base = { suggestion: null, reason: null, model: null, at: null };
+/**
+ * The duplicate verdict a screen shows (duplicateVerdict.ts `DuplicateState`),
+ * spelled out here because that module imports this one.
+ */
+export type DuplicateCheckState = "duplicate" | "distinct" | "unavailable" | "not_checked";
+
+/**
+ * Whether a suggested verdict disagrees with the duplicate check the screen
+ * shows: "duplicate" against a check that found none, or any other verdict
+ * against a check that found one. A check with no verdict (not run, stale,
+ * unavailable) has nothing to disagree with.
+ */
+export function duplicateDisagreement(suggestion: TriageSuggestion | null, check: DuplicateCheckState | null | undefined): "duplicate" | "distinct" | null {
+  if (suggestion == null) return null;
+  if (check === "distinct") return suggestion === "duplicate" ? "distinct" : null;
+  if (check === "duplicate") return suggestion === "duplicate" ? null : "duplicate";
+  return null;
+}
+
+/**
+ * The suggestion as the triage view reads it; a pending one stays pending while
+ * paid AI is paused, its note saying so. `duplicateCheck` is the duplicate
+ * verdict the same screen shows (`duplicateView(review).state`), which a shown
+ * suggestion is compared with.
+ */
+export async function triageSuggestionView(review: Pick<ReviewRow, "aiSuggestion" | "aiSuggestionReason" | "aiSuggestionModel" | "aiSuggestionStatus" | "aiSuggestionNote" | "aiSuggestedAt">, paused?: boolean, duplicateCheck?: DuplicateCheckState): Promise<TriageSuggestionView> {
+  const base = { suggestion: null, reason: null, model: null, at: null, differsFromDuplicateCheck: null };
   if (review.aiSuggestionStatus == null) return { status: "none", ...base, note: "No suggestion: submitted before suggestions." };
   if (review.aiSuggestionStatus === "pending") {
     const isPaused = paused ?? (await currentPauseRefusal()) != null;
@@ -255,6 +288,7 @@ export async function triageSuggestionView(review: Pick<ReviewRow, "aiSuggestion
     model: review.aiSuggestionModel ?? null,
     at: review.aiSuggestedAt ? review.aiSuggestedAt.toISOString() : null,
     note: null,
+    differsFromDuplicateCheck: duplicateDisagreement(review.aiSuggestion ?? null, duplicateCheck),
   };
 }
 
