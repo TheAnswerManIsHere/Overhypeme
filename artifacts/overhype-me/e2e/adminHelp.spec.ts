@@ -13,6 +13,7 @@
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { csrfToken } from "./helpers/testAccounts";
+import { HELP_CHAPTERS } from "../src/generated/help/manifest";
 
 const CHAPTER = "11-admin-console";
 const FRAGMENT = "managing-people";
@@ -354,13 +355,21 @@ test.describe("Admin · Help", () => {
     const visual = await resultsFor("visual concept", "PR472 step 5");
     expectRowsNameLocation(visual, "visual concept", "PR472 step 5");
 
-    // Step 6: click a result. The LAST row, being the weakest match, is the one
-    // least likely to be a chapter's opening section -- so landing on it is a
-    // real scroll, not the chapter top.
-    const chosen = visual[visual.length - 1];
+    // Step 6: click a result. The weakest match is the one least likely to be
+    // a chapter's opening section -- so landing on it is a real scroll, not the
+    // chapter top. A chapter's CLOSING section cannot be parked at the top of
+    // the pane (nothing below it to scroll into), so the weakest match that is
+    // not one is taken; which section closes a chapter is read from the
+    // manifest, so a Manual edit cannot make this step test something else.
+    const closing = new Set(
+      HELP_CHAPTERS.map((c) => `${c.slug}#${c.sections[c.sections.length - 1]?.id ?? ""}`),
+    );
+    const chosenIndex = visual.map((r) => r.href.split("/").pop()!).findLastIndex((key) => !closing.has(key));
+    expect(chosenIndex, "PR472 step 6: some result should be a section that is not a chapter's last").toBeGreaterThan(-1);
+    const chosen = visual[chosenIndex];
     const [chosenPath, chosenFragment] = chosen.href.split("#");
     await markDocument(page);
-    await results.locator("a").last().click();
+    await results.locator("a").nth(chosenIndex).click();
     await expect
       .poll(() => new URL(page.url()).pathname, { message: "PR472 step 6: the result should open its own chapter" })
       .toBe(chosenPath);

@@ -178,7 +178,7 @@ test.describe("member help", () => {
 
   // Review round 1 (Codex 4805508708): a failed help download is help's own
   // error — the page is not reloaded and a typed draft survives.
-  test("a failed help download leaves the page and its draft alone, and Try again opens help", async ({ page }) => {
+  test("a failed help download leaves the page and its draft alone, and offers Try again and help in a new tab", async ({ page }) => {
     await seedIdentity(page);
     await page.goto("/support");
     await page.getByLabel(/Message/i).fill("Half-written question");
@@ -189,9 +189,17 @@ test.describe("member help", () => {
     await page.getByTestId("member-help-control").click();
     await expect(page.getByTestId("member-help-panel-error")).toBeVisible();
     expect(navigations, "the page was not reloaded").toBe(0);
+    // The way out that always works: help in a new tab, this page left alone.
+    const newTab = page.getByTestId("member-help-new-tab");
+    await expect(newTab).toHaveAttribute("target", "_blank");
+    await expect(newTab).toHaveAttribute("href", /\/help\/contacting-us$/);
     await page.unroute("**/components/help/MemberHelpView.tsx*", block);
+    // Try again imports afresh. Whether the browser will fetch a module it once
+    // failed to download differs between browsers, so either outcome is allowed;
+    // what may never happen is a reload or a lost draft.
     await page.getByTestId("member-help-panel-error").getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByTestId("member-help-body").locator("h1")).toBeVisible();
+    await expect(page.getByTestId("member-help-body").locator("h1").or(page.getByTestId("member-help-panel-error"))).toBeVisible();
+    expect(navigations, "Try again did not reload the page").toBe(0);
     await page.keyboard.press("Escape");
     await expect(page.getByLabel(/Message/i)).toHaveValue("Half-written question");
   });

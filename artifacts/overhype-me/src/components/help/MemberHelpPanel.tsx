@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/Button";
 import type { MemberHelpViewProps } from "./MemberHelpView";
 import type { MemberHelpTarget } from "./MemberHelpContext";
 
+const ROUTER_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
 /** Wide enough that a usable page remains beside the panel. */
 const SIDE_BY_SIDE = "(min-width: 1024px)";
 
@@ -95,6 +97,21 @@ export function MemberHelpPanel({
             <div role="alert" className="space-y-3" data-testid="member-help-panel-error">
               <p className="text-sm">Help couldn't load. Check your connection and try again.</p>
               <Button variant="outline" size="sm" onClick={retry}>Try again</Button>
+              {/* Some browsers remember a failed download for the life of the page, so a
+                  retry here cannot always succeed; a new tab always starts fresh, and
+                  leaves this page and anything typed on it as it is. */}
+              <p className="text-sm text-muted-foreground">
+                Still not loading?{" "}
+                <a
+                  href={`${ROUTER_BASE}${target.page === "" ? "/help" : `/help/${target.page}`}${target.section ? `#${encodeURIComponent(target.section)}` : ""}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="text-primary underline underline-offset-2"
+                  data-testid="member-help-new-tab"
+                >
+                  Open help in a new tab
+                </a>
+              </p>
             </div>
           ) : (
             <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
