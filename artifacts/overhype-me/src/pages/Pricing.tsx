@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Check, Lock } from "lucide-react";
+import { Check, Loader2, Lock } from "lucide-react";
 import { signupHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -204,12 +204,12 @@ export default function Pricing() {
             {account.credits !== null && (
               <span data-testid="pricing-account-credits">
                 You have{" "}
-                <b className="text-foreground">{account.credits === undefined ? "…" : `${account.credits} ${account.credits === 1 ? "credit" : "credits"}`}</b>
+                <b className="text-foreground">{account.credits === undefined ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : `${account.credits} ${account.credits === 1 ? "credit" : "credits"}`}</b>
               </span>
             )}
             {account.membership !== null && (
               <span data-testid="pricing-account-membership">
-                Membership: <b className="text-foreground">{account.membership === undefined ? "…" : account.membership}</b>
+                Membership: <b className="text-foreground">{account.membership === undefined ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : account.membership}</b>
               </span>
             )}
           </div>

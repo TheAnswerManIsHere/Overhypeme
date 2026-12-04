@@ -444,7 +444,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
       {otherRows.map((p) => (
         <div key={p.attemptId} className="flex items-center justify-between rounded-md border border-white/10 px-3 py-2 text-sm" data-testid="ai-picture-other-drawing">
-          <span role="status"><BusyLabel>{STATUS_WORDS[p.status]}</BusyLabel></span>
+          <span role="status">{isInFlight(p) ? <BusyLabel>{STATUS_WORDS[p.status]}</BusyLabel> : STATUS_WORDS[p.status]}</span>
           <button type="button" className="text-xs underline" onClick={() => setActiveId(p.attemptId)}>Show</button>
         </div>
       ))}

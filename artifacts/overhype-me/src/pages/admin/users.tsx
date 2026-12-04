@@ -1192,7 +1192,7 @@ export default function AdminUsers() {
                         disabled={lifetimeActionLoading}
                         className="text-xs px-2 py-1 rounded-sm border border-destructive/40 text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50 whitespace-nowrap"
                       >
-                        {lifetimeActionLoading ? "…" : "Revoke"}
+                        {lifetimeActionLoading ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : "Revoke"}
                       </button>
                     ) : membershipData?.isLifetime ? null : (
                       <button
@@ -1200,7 +1200,7 @@ export default function AdminUsers() {
                         disabled={lifetimeActionLoading}
                         className="text-xs px-2 py-1 rounded-sm border border-amber-500/40 text-amber-400 hover:bg-amber-500/10 transition-colors disabled:opacity-50 whitespace-nowrap"
                       >
-                        {lifetimeActionLoading ? "…" : "Grant"}
+                        {lifetimeActionLoading ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : "Grant"}
                       </button>
                     )
                   )}

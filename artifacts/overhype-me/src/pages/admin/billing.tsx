@@ -717,7 +717,7 @@ export default function AdminBilling() {
                 data-testid="plans-mode-badge"
                 className={`text-xs px-2 py-0.5 rounded-sm font-medium ${liveMode ? "bg-amber-500/20 text-amber-400" : "bg-blue-500/20 text-blue-400"}`}
               >
-                {liveMode === null ? "…" : liveMode ? "LIVE" : "TEST"}
+                {liveMode === null ? <Loader2 aria-label="Loading" className="inline h-3 w-3 animate-spin align-[-2px]" /> : liveMode ? "LIVE" : "TEST"}
               </span>
               <p className="text-xs text-muted-foreground" data-testid="plans-count">
                 {plans.length > 0 ? `${plans.length} product${plans.length !== 1 ? "s" : ""} found` : "No products synced yet"}

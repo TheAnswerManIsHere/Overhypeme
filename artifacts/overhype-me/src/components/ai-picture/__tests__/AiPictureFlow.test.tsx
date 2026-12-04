@@ -481,6 +481,23 @@ describe("the Overhype page", () => {
     expect(width).toBeLessThan(46);
   });
 
+  it("another Overhype's row spins while it draws and stops once it finishes, keeping its outcome (async-ui-status.md; PR #1570 round 1)", async () => {
+    const followed = picture("drawing", { serverNow: "2026-11-27T00:00:02Z" });
+    let other = picture("drawing", { attemptId: 6 });
+    stub((url) => (url === "/api/member-pictures" ? { pictures: [followed, other], credits: 1 } : url === "/api/member-pictures/5" ? { picture: followed, credits: 1 } : undefined));
+    const { client } = renderFlow();
+    const row = await screen.findByTestId("ai-picture-other-drawing", {}, S);
+    expect(row.textContent).toContain("Drawing your Overhype…");
+    expect(row.querySelector("svg.animate-spin")).not.toBeNull();
+    for (const status of ["done", "failed"] as const) {
+      other = picture(status, { attemptId: 6 });
+      await client.refetchQueries({ queryKey: ["member-pictures", "list"] });
+      await waitFor(() => expect(screen.getByTestId("ai-picture-other-drawing").textContent).not.toContain("Drawing"), S);
+      expect(screen.getByTestId("ai-picture-other-drawing").querySelector("svg.animate-spin")).toBeNull();
+    }
+    expect(screen.getByTestId("ai-picture-other-drawing").textContent).toContain("This Overhype couldn't be made.");
+  });
+
   it("elapsed time is the server's, never the device's: a device clock far ahead claims no long wait", async () => {
     const state = picture("drawing", { createdAt: "2020-01-01T00:00:00Z", serverNow: "2020-01-01T00:00:05Z", pacing: { medianMs: 40_000, p90Ms: 70_000 }, showOrdinal: 0, showSeed: 1 });
     stub((url) => (url === "/api/member-pictures" ? { pictures: [state], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state, credits: 1 } : undefined));

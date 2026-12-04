@@ -100,7 +100,7 @@ export default function CheckEmail() {
           </p>
         ) : linkState === "checking" ? (
           <p className="text-muted-foreground text-sm">
-            Sending a link to <span className="text-foreground font-semibold">{user?.email ?? "your address"}</span>…
+            <BusyLabel>Sending a link to <span className="text-foreground font-semibold">{user?.email ?? "your address"}</span>…</BusyLabel>
           </p>
         ) : linkState === "error" ? (
           <p className="text-muted-foreground text-sm">

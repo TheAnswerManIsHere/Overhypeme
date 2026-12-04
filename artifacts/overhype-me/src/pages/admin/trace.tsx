@@ -420,7 +420,7 @@ export default function AdminTrace() {
           />
         </div>
 
-        {loading && traced && <p className="text-sm text-muted-foreground">Tracing {traced}…</p>}
+        {loading && traced && <p className="text-sm text-muted-foreground"><BusyLabel>Tracing {traced}…</BusyLabel></p>}
 
         {error && (
           <p className="flex items-center gap-1.5 text-sm text-destructive"><AlertTriangle className="h-4 w-4" />{error}</p>

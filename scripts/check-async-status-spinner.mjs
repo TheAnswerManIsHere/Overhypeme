@@ -11,8 +11,11 @@
  * ending in "ing", then optional words, then an ellipsis ("…" or "..."), in
  * a string literal or JSX text, in any case (`LOADING…` too), in .tsx and
  * in the .ts modules that hold status-word maps: `"Saving…"`, `Checking photo...`,
- * `{isPending ? "Sending…" : "Send"}`. A spread (`...props`) is not an
- * ellipsis. Comments, `placeholder=` hints and test files are skipped.
+ * `{isPending ? "Sending…" : "Send"}`, `Tracing {name}…`. Also a message
+ * whose ellipsis trails markup on a later line (`Sending a link to
+ * <span>{email}</span>…`), and a busy branch that is only an ellipsis
+ * (`busy ? "…" : "Grant"`). A spread (`...props`) is not an ellipsis;
+ * src/generated/ (the help bundle) is not scanned. Comments, `placeholder=` hints and test files are skipped.
  *
  * WHAT COUNTS AS A SPINNER. Within the few lines around the phrase (the same
  * JSX branch, as a formatter lays it out): `animate-spin`, `<Spinner`,
@@ -37,7 +40,15 @@ const ROOTS = [join(REPO_ROOT, "artifacts/overhype-me/src")];
 const WINDOW_BEFORE = 6;
 const WINDOW_AFTER = 3;
 
-const PHRASE = /\b[A-Za-z]+ing\b[^"`<>{}\n]{0,60}?(…|\.\.\.(?![\w$([]))/i;
+const ELLIPSIS = String.raw`(…|\.\.\.(?![\w$([]))`;
+/** "-ing" word, then anything on the line (markup, an interpolated name), then an ellipsis. */
+const PHRASE = new RegExp(String.raw`\b[A-Za-z]+ing\b[^\n]{0,200}?` + ELLIPSIS, "i");
+/** An ellipsis right after markup or a value: the tail of a message that may have started a line or two above. */
+const TRAILING = new RegExp(String.raw`(</\w+>|\})` + ELLIPSIS);
+/** A busy branch that is nothing but an ellipsis: `busy ? "…" : "Grant"`. */
+const BARE_BUSY = new RegExp(String.raw`\?\s*["'\`]` + ELLIPSIS + String.raw`["'\`]\s*:`);
+/** Lines of context a TRAILING tail looks back over for its "-ing" word. */
+const LOOKBACK = 2;
 const SPINNER =
   /animate-spin|<Spinner\b|\bLoader2(Icon)?\b|<BusyLabel\b|\bisLoading=\{/;
 
@@ -119,12 +130,12 @@ const ALLOWLIST = [
   {
     file: "artifacts/overhype-me/src/components/ai-picture/pictureApi.ts",
     text: "queued: \"Waiting to start drawing…\",",
-    why: "STATUS_WORDS; both render sites (AiPictureFlow, AiPictureSelector) wrap it in <BusyLabel>.",
+    why: "STATUS_WORDS; both render sites (AiPictureFlow, AiPictureSelector) wrap it in <BusyLabel> while the picture is in flight.",
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/pictureApi.ts",
     text: "drawing: \"Drawing your Overhype…\",",
-    why: "STATUS_WORDS; both render sites (AiPictureFlow, AiPictureSelector) wrap it in <BusyLabel>.",
+    why: "STATUS_WORDS; both render sites (AiPictureFlow, AiPictureSelector) wrap it in <BusyLabel> while the picture is in flight.",
   },
   {
     file: "artifacts/overhype-me/src/components/admin/gags/gagApi.ts",
@@ -136,13 +147,29 @@ const ALLOWLIST = [
     text: "return \"Loading this fact's Overhypes…\";",
     why: "A blocker string; the blocker paragraph wraps any blocker ending in … in <BusyLabel>.",
   },
+  {
+    file: "artifacts/overhype-me/src/components/admin/helpSearch.ts",
+    text: "return `${start > 0 ? \"…\" : \"\"}",
+    why: "A search snippet's elision marks, not a status: nothing is in flight.",
+  },
+  {
+    file: "artifacts/overhype-me/src/components/ai-picture/show/phrases.ts",
+    text: "return `${QUEUED_PHRASE}…`;",
+    why: "DrawingProgress's own animated show draws these phrases; it is the moving indicator.",
+  },
+  {
+    file: "artifacts/overhype-me/src/pages/admin/syncStatusSummary.ts",
+    text: "message: \"Sync in progress…\"",
+    why: "The running summary; billing.tsx draws a Loader2 beside it for tone \"running\".",
+  },
 ];
 
 function walk(dir, out) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) {
-      if (name === "node_modules" || name === "__tests__") continue;
+      // generated/ holds the help bundle, built from docs/manual/ prose.
+      if (name === "node_modules" || name === "__tests__" || name === "generated") continue;
       walk(p, out);
     } else if (/\.tsx?$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name) && !/\.d\.ts$/.test(name)) {
       out.push(p);
@@ -166,7 +193,9 @@ for (const root of ROOTS) {
     lines.forEach((line, i) => {
       // A trailing comment is prose, not UI ("// he, she, they, …").
       const code = line.replace(/\s\/\/.*$/, "");
-      if (isSkippable(line) || !PHRASE.test(code)) return;
+      if (isSkippable(line)) return;
+      const tail = TRAILING.test(code) && PHRASE.test(lines.slice(Math.max(0, i - LOOKBACK), i).join(" ") + " " + code);
+      if (!PHRASE.test(code) && !BARE_BUSY.test(code) && !tail) return;
       if (ALLOWLIST.some((a) => a.file === rel && line.includes(a.text))) return;
       const lo = Math.max(0, i - WINDOW_BEFORE);
       const hi = Math.min(lines.length, i + WINDOW_AFTER + 1);
