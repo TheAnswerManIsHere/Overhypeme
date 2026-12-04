@@ -122,9 +122,31 @@ export interface AiPauseState {
   /** The UTC day a resume re-armed the tripwire for, and the unpaid total it trips past that day. */
   rearmDay: string | null;
   rearmUsd: number | null;
+  /**
+   * While paused by the tripwire: the UTC day it tripped on, and the unpaid
+   * total and the figure it passed, as they stood when it tripped. The Costs
+   * page names these, never today's figures, which after midnight UTC belong
+   * to a different day (#1567). Absent on a pause saved before it existed.
+   */
+  trip?: TripFigures | null;
 }
 
-const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null };
+/** What the tripwire saw when it tripped. */
+export interface TripFigures {
+  day: string;
+  unpaidUsd: number;
+  thresholdUsd: number;
+}
+
+const RUNNING: AiPauseState = { paused: false, reason: null, since: null, rearmDay: null, rearmUsd: null, trip: null };
+
+function parseTrip(v: unknown): TripFigures | null {
+  const t = v as Partial<TripFigures> | null | undefined;
+  if (!t || typeof t !== "object" || typeof t.day !== "string") return null;
+  if (typeof t.unpaidUsd !== "number" || !Number.isFinite(t.unpaidUsd)) return null;
+  if (typeof t.thresholdUsd !== "number" || !Number.isFinite(t.thresholdUsd)) return null;
+  return { day: t.day, unpaidUsd: t.unpaidUsd, thresholdUsd: t.thresholdUsd };
+}
 
 /** The stored value, read leniently: a value that cannot be read is "paused by the stop", so a corruption errs towards refusing. */
 export function parsePauseState(value: string | null | undefined): AiPauseState {
@@ -132,12 +154,14 @@ export function parsePauseState(value: string | null | undefined): AiPauseState 
   try {
     const v = JSON.parse(value) as Partial<AiPauseState>;
     const paused = v.paused === true;
+    const reason = paused ? (v.reason === "tripwire" ? "tripwire" : "stop") : null;
     return {
       paused,
-      reason: paused ? (v.reason === "tripwire" ? "tripwire" : "stop") : null,
+      reason,
       since: paused && typeof v.since === "string" ? v.since : null,
       rearmDay: typeof v.rearmDay === "string" ? v.rearmDay : null,
       rearmUsd: typeof v.rearmUsd === "number" && Number.isFinite(v.rearmUsd) ? v.rearmUsd : null,
+      trip: reason === "tripwire" ? parseTrip(v.trip) : null,
     };
   } catch {
     return { ...RUNNING, paused: true, reason: "stop" };
@@ -356,7 +380,7 @@ export async function stopAi(actorId: string | null, now = new Date()): Promise<
   const { state } = await change(async (tx) => {
     const { state: before } = await lockState(tx);
     if (before.paused) return { state: before, updatedAt: 0 };
-    const after: AiPauseState = { ...before, paused: true, reason: "stop", since: now.toISOString() };
+    const after: AiPauseState = { ...before, paused: true, reason: "stop", since: now.toISOString(), trip: null };
     const updatedAt = await saveState(tx, after, actorId);
     await logChange(tx, actorId, "ai_stopped", before, after, now);
     return { state: after, updatedAt };
@@ -379,7 +403,7 @@ export async function resumeAi(actorId: string | null, now = new Date()): Promis
     const rearm = before.reason === "tripwire" || total >= current
       ? { rearmDay: day, rearmUsd: cents(total + levelUsd) }
       : { rearmDay: before.rearmDay, rearmUsd: before.rearmUsd };
-    const after: AiPauseState = { paused: false, reason: null, since: null, ...rearm };
+    const after: AiPauseState = { paused: false, reason: null, since: null, ...rearm, trip: null };
     const updatedAt = await saveState(tx, after, actorId);
     await logChange(tx, actorId, "ai_resumed", before, { ...after, unpaidTodayUsd: total }, now);
     return { state: after, updatedAt };
@@ -428,7 +452,10 @@ export async function runTripwire(now = new Date()): Promise<{ tripped: boolean;
     const thresholdUsd = thresholdFor(before, levelUsd, day);
     const unpaidUsd = await unpaidSpendOn(day, tx);
     if (before.paused || unpaidUsd <= thresholdUsd) return { state: before, updatedAt: 0, tripped: false, unpaidUsd, thresholdUsd, levelUsd };
-    const after: AiPauseState = { ...before, paused: true, reason: "tripwire", since: now.toISOString() };
+    const after: AiPauseState = {
+      ...before, paused: true, reason: "tripwire", since: now.toISOString(),
+      trip: { day, unpaidUsd: cents(unpaidUsd), thresholdUsd },
+    };
     const updatedAt = await saveState(tx, after, null);
     await logChange(tx, null, "ai_tripwire_tripped", before, { ...after, unpaidTodayUsd: unpaidUsd, thresholdUsd }, now);
     return { state: after, updatedAt, tripped: true, unpaidUsd, thresholdUsd, levelUsd };
