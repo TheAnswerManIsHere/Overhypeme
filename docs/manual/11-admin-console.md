@@ -153,9 +153,10 @@ self-contained piece, so removing it after launch is a deletion.
 ### Money
 
 Separate screens cover the product's Stripe-facing side: billing
-configuration and plan pricing, what AI work costs (and the pause that
-stops all paid AI at once), and a log of refunds and disputes as they
-happen — covered in
+configuration and plan pricing, the daily check against Stripe (what it
+repaired, what waits on an admin, **Check now** and **Repair from Stripe**),
+what AI work costs (and the pause that stops all paid AI at once), and a log
+of refunds and disputes as they happen — covered in
 [`10-payments-and-membership.md`](./10-payments-and-membership.md#for-the-admin).
 The dashboard's disputes row reads open disputes from Stripe itself, with
 their evidence deadlines; when Stripe can't be reached it falls back to the

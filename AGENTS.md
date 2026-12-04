@@ -102,7 +102,7 @@ For **billing, Stripe webhooks, or membership** work specifically, also read:
 
 - [`docs/ai-context/membership-entitlements.md`](docs/ai-context/membership-entitlements.md) —
   the entitlement model: derivation, the trust boundary, per-source leases,
-  grace episodes, the known reconciliation gap
+  grace episodes, the daily check against Stripe
 
 Engineering practice: [`docs/engineering/`](docs/engineering/) —
 [testing](docs/tests/TESTING.md),
