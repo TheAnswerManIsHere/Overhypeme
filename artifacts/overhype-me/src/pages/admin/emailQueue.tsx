@@ -3,6 +3,7 @@ import { emailQueueStatusLabel, isSkippedRow } from "@/lib/email-queue-status";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/admin/ResponsiveTable";
 import { Button } from "@/components/ui/Button";
+import { FocusedDialog } from "@/components/FocusedDialog";
 import {
   AlertTriangle,
   ChevronLeft,
@@ -84,7 +85,7 @@ class ModalErrorBoundary extends Component<ModalErrorBoundaryProps, ErrorBoundar
           onClick={this.props.onClose}
         >
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-          <div
+          <FocusedDialog aria-label="Email detail" onEscape={this.props.onClose}
             className="relative z-10 w-full max-w-2xl bg-card border border-border rounded-xl shadow-2xl p-6 flex flex-col gap-3"
             onClick={(e) => e.stopPropagation()}
           >
@@ -108,7 +109,7 @@ class ModalErrorBoundary extends Component<ModalErrorBoundaryProps, ErrorBoundar
             >
               Close
             </button>
-          </div>
+          </FocusedDialog>
         </div>
       );
     }
@@ -260,7 +261,7 @@ function EmailDetailModal({ row, onClose, onRetry, retrying, retryError }: Email
       onClick={onClose}
     >
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-      <div
+      <FocusedDialog aria-label={`Email detail #${row.id}`}
         className="relative z-10 w-full max-w-2xl max-h-[90vh] flex flex-col bg-card border border-border rounded-xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -405,7 +406,7 @@ function EmailDetailModal({ row, onClose, onRetry, retrying, retryError }: Email
             )}
           </div>
         )}
-      </div>
+      </FocusedDialog>
     </div>
   );
 }

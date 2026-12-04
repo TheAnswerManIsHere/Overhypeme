@@ -3,6 +3,7 @@
  * @subsystem accounts-auth
  */
 import { useState } from "react";
+import { scrollBehavior } from "@/lib/motion";
 import { useLocation } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
@@ -34,7 +35,7 @@ export default function ForgotPassword() {
     } finally {
       setLoading(false);
       setSubmitted(true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     }
   };
 

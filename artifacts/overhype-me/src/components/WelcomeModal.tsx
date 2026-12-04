@@ -119,6 +119,15 @@ export function WelcomeModal() {
     }
   }, [open, name, pronouns, pronounsSupplied]);
 
+  // When the sheet closes, focus goes back to where it was when it opened (Issue #1596).
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (previous && previous !== document.body && document.contains(previous)) previous.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   // The sheet holds focus while open: focus moves into the visible layout when it opens
   // (the name field, or the pronoun choices when the name is known) and Tab
   // and Shift+Tab stay inside it until it closes (#723).

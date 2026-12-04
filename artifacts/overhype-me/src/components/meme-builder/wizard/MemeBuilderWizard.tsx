@@ -13,6 +13,7 @@ import type { BuilderResult, EntryFlow, ViewerContext } from "../types";
 import { WizardTopBar } from "./WizardTopBar";
 import { Step2Image } from "./step2-image/Step2Image";
 import { useWizardState } from "./state/useWizardState";
+import { FocusedDialog } from "@/components/FocusedDialog";
 
 export interface MemeBuilderWizardProps {
   factId: string;
@@ -51,10 +52,9 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
   }, [onCancel]);
 
   return (
-    <div
+    <FocusedDialog
       className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 bg-[#111] text-white"
-      role="dialog"
-      aria-modal="true"
+      initialFocus="panel"
       aria-label="Meme builder"
       data-testid="meme-builder-wizard"
     >
@@ -84,6 +84,6 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
           </div>
         </div>
       </div>
-    </div>
+    </FocusedDialog>
   );
 }

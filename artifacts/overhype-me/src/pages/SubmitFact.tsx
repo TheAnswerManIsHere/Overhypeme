@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { scrollBehavior } from "@/lib/motion";
 import { useLocation, Link } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { applyHouseStyle, validateTemplate } from "@workspace/api-zod";
@@ -181,7 +182,7 @@ export default function SubmitFact() {
       setTemplate(data.template);
       setShowAdvanced(false);
       setStep("preview");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
       void fetchHashtagSuggestions(data.template);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
@@ -259,7 +260,7 @@ export default function SubmitFact() {
         track("submit");
         draft.clear();
         setSubmitted(true);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: scrollBehavior() });
       } else {
         const d = await r.json() as { error?: string; code?: string; matchingFactId?: number; matchingReviewId?: number; matchingFactRetired?: boolean; matchingCanonicalText?: string };
         if (d.code === "ONBOARDING_REQUIRED") {
@@ -295,7 +296,7 @@ export default function SubmitFact() {
     setTokenizeError("");
     setError("");
     setOnboardingRequired(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const hasDraftContent = !!(rawText || template || hashtagsStr);

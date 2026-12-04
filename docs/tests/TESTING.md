@@ -172,7 +172,10 @@ pnpm --filter @workspace/overhype-me run e2e:smoke
 pnpm --filter @workspace/overhype-me run e2e:surfaces
 ```
 
-Both, because CI runs both. `e2e:smoke` is the route-load suite; `e2e:surfaces`
+Both, because CI runs both. `e2e:smoke` is the route-load suite plus the
+accessibility guard (`a11yGuard.spec.ts`: an axe scan of every route by
+construct, against a baseline that only shrinks; Issue #1596) and the keyboard
+foundation (`a11yFoundation.spec.ts`); `e2e:surfaces`
 is the admin-surface suite drained out of the UAT documents (Queue Health and
 Admin Help). They are separate scripts rather than one so a red build names
 which suite broke — but a developer following this page should exercise

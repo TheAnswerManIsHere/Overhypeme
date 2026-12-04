@@ -26,6 +26,9 @@ import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/
 import SentryFallback from "@/components/SentryFallback";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
+import { useRouteFocus } from "@/lib/routeFocus";
+import { SkipLink } from "@/components/SkipLink";
+import { MotionConfig } from "framer-motion";
 import { useRoutedLocation, useRoutedSearch } from "@/lib/routeHold";
 
 // Pages — lazy-loaded so each route is its own JS chunk
@@ -281,10 +284,18 @@ function ScrollToTop() {
   return null;
 }
 
+/** Moves keyboard focus to the new page's heading, or the arrived-at section, on navigation (lib/routeFocus.ts). */
+function RouteFocus() {
+  const [location] = useLocation();
+  useRouteFocus(location);
+  return null;
+}
+
 function Router() {
   return (
     <>
       <ScrollToTop />
+      <RouteFocus />
       <GAPageTracker />
       <PrefetchCriticalRoutes />
       <AuthProfileSync />
@@ -367,6 +378,9 @@ function Router() {
 function App() {
   return (
     <Sentry.ErrorBoundary fallback={({ resetError }) => <SentryFallback resetError={resetError} />}>
+      {/* Every Framer Motion animation follows the device's reduced-motion setting (Issue #1596). */}
+      <MotionConfig reducedMotion="user">
+      <SkipLink />
       <AuthProvider>
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
@@ -388,6 +402,7 @@ function App() {
           </TooltipProvider>
         </QueryClientProvider>
       </AuthProvider>
+      </MotionConfig>
     </Sentry.ErrorBoundary>
   );
 }

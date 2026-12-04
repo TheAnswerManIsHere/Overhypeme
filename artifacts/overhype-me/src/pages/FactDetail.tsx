@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from "react";
+import { scrollBehavior } from "@/lib/motion";
 import { CreatorName } from "@/components/creators/CreatorName";
 import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -309,7 +310,7 @@ export default function FactDetail() {
               setBelowFoldMounted(true);
               requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                  document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  document.getElementById("comments")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
                 });
               });
             }}

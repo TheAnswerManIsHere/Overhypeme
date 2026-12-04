@@ -160,6 +160,14 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   // Close the mobile drawer whenever the route changes.
   useEffect(() => { setMobileNavOpen(false); }, [location]);
 
+  // Escape closes the mobile drawer, as a tap outside it does (Issue #1596).
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMobileNavOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileNavOpen]);
+
   // Lock body scroll while the mobile drawer is open.
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -356,7 +364,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
         </div>
       )}
 
-      <main className="flex-1 min-w-0 flex flex-col">
+      <main id="main-content" className="flex-1 min-w-0 flex flex-col">
         <header className="border-b border-border px-3 sm:px-6 py-3 bg-card flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
