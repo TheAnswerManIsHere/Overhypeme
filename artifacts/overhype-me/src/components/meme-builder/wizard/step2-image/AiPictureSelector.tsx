@@ -10,6 +10,7 @@ import {
   pictureKeys,
   STATUS_WORDS,
 } from "@/components/ai-picture/pictureApi";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /**
  * The builder's Overhypes tab (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §8):
@@ -58,7 +59,7 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
 
   return (
     <div className="space-y-3" data-testid="overhypes-tab">
-      {finishedQuery.isPending && <p className="text-sm text-muted-foreground">Loading your Overhypes…</p>}
+      {finishedQuery.isPending && <p className="text-sm text-muted-foreground"><BusyLabel>Loading your Overhypes…</BusyLabel></p>}
       {finishedQuery.isError && (
         <p role="alert" className="text-sm text-destructive">
           We couldn't load your Overhypes.{" "}
@@ -77,7 +78,7 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
         <ul className="space-y-1" data-testid="ai-picture-drawing" aria-live="polite">
           {drawing.map((p) => (
             <li key={p.attemptId} className="flex items-center justify-between gap-2 rounded-md border border-white/10 px-3 py-2 text-sm">
-              <span role="status">{STATUS_WORDS[p.status]}</span>
+              <span role="status"><BusyLabel>{STATUS_WORDS[p.status]}</BusyLabel></span>
               <Link href={overhypePagePath(factId)} className="shrink-0 text-xs underline">Follow it</Link>
             </li>
           ))}

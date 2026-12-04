@@ -146,7 +146,9 @@ describe("the Overhype page", () => {
     checks = {};
     stub((url, _b, method) => (url.startsWith("/api/users/me/uploads/subject-check") && method === "GET" ? { subjectCheck: state } : undefined));
     renderFlow();
-    await screen.findByText("Checking your photo…", { selector: "[data-testid=ai-picture-photo-check] p" }, S);
+    const checking = await screen.findByText("Checking your photo…", { selector: "[data-testid=ai-picture-photo-check] p span" }, S);
+    // The status shows a spinner beside it, not words alone (async-ui-status.md).
+    expect(checking.closest("p")?.querySelector("svg.animate-spin")).not.toBeNull();
     state = { state: "checked", subject: "pet" };
     await screen.findByTestId("ai-picture-pet-detected", {}, { timeout: 8000 });
   }, 12000);

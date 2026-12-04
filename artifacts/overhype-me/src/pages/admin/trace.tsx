@@ -16,6 +16,7 @@ import { AlertTriangle, ImageUp, Search } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface ProvenanceRecord {
   id: number;
@@ -200,7 +201,7 @@ function TakedownControl({ kind, itemKey }: { kind: "meme" | "photo"; itemKey: s
           <Input aria-label="Reason for the takedown" placeholder="Reason (recorded)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="flex gap-2">
             <Button size="sm" variant="danger" disabled={busy || reason.trim().length < 3} onClick={() => void submit()} data-testid="takedown-confirm">
-              {busy ? "Taking down…" : "Take down"}
+              {busy ? <BusyLabel>Taking down…</BusyLabel> : "Take down"}
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
           </div>

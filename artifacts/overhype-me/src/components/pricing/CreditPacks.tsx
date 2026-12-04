@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { accountHrefHere } from "@/lib/account-entry";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const PENDING = "Your credits will arrive as soon as Stripe confirms the payment.";
 
@@ -112,7 +113,7 @@ export function useCheckoutStart(endpoint: "/api/stripe/credit-pack/checkout" | 
 /** What the return from Stripe says, shown above the offers. */
 export function PackConfirmation({ confirming }: { confirming: PackConfirming }) {
   if (confirming.state === "confirming") {
-    return <p className="rounded-[12px] border border-border bg-card p-3 text-sm" role="status" data-testid="credit-pack-confirming">Adding your credits…</p>;
+    return <p className="rounded-[12px] border border-border bg-card p-3 text-sm" role="status" data-testid="credit-pack-confirming"><BusyLabel>Adding your credits…</BusyLabel></p>;
   }
   if (confirming.state === "done") {
     return (

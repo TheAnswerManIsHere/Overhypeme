@@ -17,6 +17,7 @@ import {
 import { readError } from "@/components/admin/readError";
 import { RECIPES_CHANGED_EVENT } from "@/components/admin/promoteRecipeVersion";
 import { gagApi } from "@/components/admin/gags/gagApi";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export type EvaluationKind = "engine" | "prompt" | "path";
 
@@ -227,7 +228,7 @@ export function EvaluationWizard({ kind, active = true, onGenerated }: { kind: E
           </label>
           <fieldset className="space-y-1">
             <legend className="text-sm font-bold text-foreground">Wordings to compare (two to four)</legend>
-            {!family && <p className="text-xs text-muted-foreground">Loading versions…</p>}
+            {!family && <p className="text-xs text-muted-foreground"><BusyLabel>Loading versions…</BusyLabel></p>}
             {family && [...family.versions.map((v) => ({ value: String(v.id), label: `Version ${v.number} — ${v.note}` })), { value: "0", label: "Baseline (today's wording)" }].map((o) => (
               <label key={o.value} className="flex items-center gap-2 text-sm text-foreground">
                 <input type="checkbox" checked={versions.has(o.value)} onChange={() => setVersions(toggle(versions, o.value, 4))} data-testid={`wizard-version-${o.value}`} />

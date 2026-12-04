@@ -43,6 +43,7 @@ import {
   type MemberPictureState,
   type StoredSubjectCheck,
 } from "./pictureApi";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export interface AiPictureFlowProps {
   factId: string;
@@ -443,7 +444,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
       {otherRows.map((p) => (
         <div key={p.attemptId} className="flex items-center justify-between rounded-md border border-white/10 px-3 py-2 text-sm" data-testid="ai-picture-other-drawing">
-          <span role="status">{STATUS_WORDS[p.status]}</span>
+          <span role="status"><BusyLabel>{STATUS_WORDS[p.status]}</BusyLabel></span>
           <button type="button" className="text-xs underline" onClick={() => setActiveId(p.attemptId)}>Show</button>
         </div>
       ))}
@@ -553,21 +554,21 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <MyImagePicker selected={photo} onSelect={setPhoto} onAutoSelect={setPhoto} onUploadStart={() => setPhoto(null)} onUploadTabOpen={() => setPhoto(null)} />
             )}
             <div aria-live="polite" data-testid="ai-picture-photo-check">
-              {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground">Checking your photo…</p>}
+              {uploadKey && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo…</BusyLabel></p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
               {uploadKey && couldNotCheck && (cannotOpen ? (
                 <p role="alert" className="text-sm text-destructive">
                   We couldn't open this photo to check it. Choose a different photo, or{" "}
                   <button type="button" className="underline" onClick={checkAgain} disabled={checkingAgain} data-testid="ai-picture-check-again">
-                    {checkingAgain ? "Asking…" : "check it again"}
+                    {checkingAgain ? <BusyLabel>Asking…</BusyLabel> : "check it again"}
                   </button>.
                 </p>
               ) : (
                 <p role="alert" className="text-sm text-destructive">
                   We couldn't check this photo.{" "}
                   <button type="button" className="underline" onClick={checkAgain} disabled={checkingAgain} data-testid="ai-picture-check-again">
-                    {checkingAgain ? "Asking…" : "Check again"}
+                    {checkingAgain ? <BusyLabel>Asking…</BusyLabel> : "Check again"}
                   </button>
                 </p>
               ))}
@@ -601,7 +602,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <button type="button" className="underline" onClick={retryLoad} data-testid="ai-picture-retry">Try again</button>
             </div>
           )}
-          {options.isPending && <p className="text-sm text-muted-foreground">Loading this fact's Overhypes…</p>}
+          {options.isPending && <p className="text-sm text-muted-foreground"><BusyLabel>Loading this fact's Overhypes…</BusyLabel></p>}
 
           {gagChoice && (
             <GagOptions step={step("gag")} who={whoWords} gags={gagChoice} selectedGagId={gagId} onSelect={setGagId} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
@@ -649,10 +650,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 className="w-full rounded-md bg-primary px-4 py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground disabled:opacity-50"
                 data-testid="ai-picture-confirm"
               >
-                {submitting ? "Starting…" : unconfirmed ? "Try again" : "Make it"}
+                {submitting ? <BusyLabel>Starting…</BusyLabel> : unconfirmed ? "Try again" : "Make it"}
               </button>
             </PausedWhenReadOnly>
-            {blocker && !unconfirmed && <p className="text-xs text-muted-foreground" data-testid="ai-picture-blocker">{blocker}</p>}
+            {blocker && !unconfirmed && <p className="text-xs text-muted-foreground" data-testid="ai-picture-blocker">{blocker.endsWith("…") ? <BusyLabel>{blocker}</BusyLabel> : blocker}</p>}
             {/* Out of credits: the way to more (launch Phase 7, increment 4). */}
             {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && (
               <a href="/pricing#credits" className="text-xs font-medium text-primary underline underline-offset-2" data-testid="ai-picture-buy-credits">Get more credits</a>

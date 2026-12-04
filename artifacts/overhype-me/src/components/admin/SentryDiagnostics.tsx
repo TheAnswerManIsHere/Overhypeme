@@ -7,6 +7,7 @@ import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { Bug } from "lucide-react";
 import { Sentry, markNextEventAsDebugTest } from "@/lib/sentry";
 import { getFeedback } from "@sentry/react";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 interface BackendSentryStatus {
   dsnConfigured: boolean;
@@ -105,7 +106,7 @@ export function SentryDiagnostics() {
                 backendStatusError ? (
                   <div className="text-red-400">Failed to load: {backendStatusError}</div>
                 ) : (
-                  <div className="text-muted-foreground">Loading…</div>
+                  <div className="text-muted-foreground"><BusyLabel>Loading…</BusyLabel></div>
                 )
               ) : (
                 <>
@@ -142,7 +143,7 @@ export function SentryDiagnostics() {
               disabled={backendSentryStatus === "loading"}
               className="w-full text-left px-3 py-2 rounded bg-muted border border-border text-sm hover:bg-red-950 hover:border-red-700 disabled:opacity-50 transition-colors"
             >
-              {backendSentryStatus === "loading" && "3. Sending…"}
+              {backendSentryStatus === "loading" && <BusyLabel>3. Sending…</BusyLabel>}
               {backendSentryStatus === "sent" && "3. Backend error sent — check Sentry (backend project)"}
               {backendSentryStatus === "error" && "3. Request failed — check credentials"}
               {backendSentryStatus === "idle" && "3. Trigger backend exception (POST /api/admin/_debug/sentry)"}

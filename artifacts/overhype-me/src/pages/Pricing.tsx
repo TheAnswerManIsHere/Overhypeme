@@ -16,6 +16,7 @@ import { LEGENDARY_GIST, LEGENDARY_PERKS } from "@/components/pricing/legendaryP
 import { useAccountSummary } from "@/components/pricing/useAccountSummary";
 import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
 import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type Catalogue = { state: "loading" } | { state: "failed" } | { state: "loaded"; plans: StripePlan[] };
 type Interval = "month" | "year";
@@ -145,7 +146,7 @@ function PurchaseAction({ catalogue, onRetry, offer, label, testId, onBuy, busyP
   return (
     <PausedWhenReadOnly className="w-full">
       <Button size="sm" className="w-full" onClick={() => onBuy(offer.priceId)} disabled={busy} data-testid={testId}>
-        {busy ? "Loading…" : label}
+        {busy ? <BusyLabel>Loading…</BusyLabel> : label}
       </Button>
     </PausedWhenReadOnly>
   );

@@ -8,6 +8,7 @@ import { AlertTriangle, Clock, Eye, ShieldCheck } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 type Kind = "meme" | "overhype" | "photo" | "fact" | "comment";
 type Category = "spam" | "harassment" | "sexual_violent" | "minor" | "about_me" | "copyright" | "other";
@@ -120,7 +121,7 @@ function ConfirmedAction(props: { label: string; confirmText: string; variant?: 
       <div className="flex gap-2">
         <Button size="sm" variant={props.variant ?? "primary"} disabled={busy} data-testid={`${props.testId}-confirm`}
           onClick={async () => { setBusy(true); try { await props.onRun(note.trim()); } finally { setBusy(false); setOpen(false); } }}>
-          {busy ? "Working…" : props.label}
+          {busy ? <BusyLabel>Working…</BusyLabel> : props.label}
         </Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
       </div>
@@ -278,7 +279,7 @@ export default function AdminReports() {
             The reports could not be loaded. <Button size="sm" variant="outline" onClick={load}>Try again</Button>
           </div>
         )}
-        {!failed && reports === null && <p className="text-sm text-muted-foreground" aria-busy="true">Loading reports…</p>}
+        {!failed && reports === null && <p className="text-sm text-muted-foreground" aria-busy="true"><BusyLabel>Loading reports…</BusyLabel></p>}
         {reports?.length === 0 && <p className="text-sm text-muted-foreground">{tab === "open" ? "No reports are waiting." : "No closed reports yet."}</p>}
         {reports?.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}
       </div>

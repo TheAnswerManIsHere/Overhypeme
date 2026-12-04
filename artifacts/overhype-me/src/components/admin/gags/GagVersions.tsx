@@ -15,6 +15,7 @@ import { History, Loader2, RotateCcw } from "lucide-react";
 import type { RenderHistoryEntry, VisualPromptStrategyOverride } from "@workspace/api-zod";
 import { renderHistoryApi } from "./gagApi";
 import { wordChanges, type WordRun } from "../wordChanges";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export interface DrawnVersion {
   key: string;
@@ -143,7 +144,7 @@ export function GagVersions({ factId, gagId, refreshKey, disabled, onUse }: {
       {entries != null && nextCursor && (
         <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} data-testid="gag-versions-older"
           className="text-[11px] underline text-muted-foreground hover:text-foreground disabled:opacity-40">
-          {loadingOlder ? "Loading older versions…" : "Load older versions"}
+          {loadingOlder ? <BusyLabel>Loading older versions…</BusyLabel> : "Load older versions"}
         </button>
       )}
       {pair.length === 2 && diff && (

@@ -4,6 +4,7 @@
  */
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /**
  * Manage billing goes to the portal in this tab: the tab is not opened after
@@ -31,7 +32,7 @@ export function AlreadyMember() {
     <div className="rounded-[12px] border border-primary/50 bg-primary/10 p-3 text-sm" role="status" data-testid="pricing-already-member">
       <p className="font-semibold text-foreground">You already have a membership.</p>
       <Button size="sm" className="mt-2" onClick={() => void manageBilling()} disabled={opening} data-testid="pricing-already-member-manage">
-        {opening ? "Opening…" : "Manage billing"}
+        {opening ? <BusyLabel>Opening…</BusyLabel> : "Manage billing"}
       </Button>
       {error && <p className="mt-2 text-destructive" role="alert">{error}</p>}
     </div>

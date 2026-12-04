@@ -19,6 +19,7 @@ import {
   type Creator, type CreatorListKind, type CreatorMeme, type CreatorOverhype,
 } from "@/components/creators/creatorApi";
 import type { FactSummary } from "@workspace/api-client-react";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 const TABS: Array<{ kind: CreatorListKind; label: string }> = [
   { kind: "memes", label: "Memes" },
@@ -153,7 +154,7 @@ function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next,
   });
-  if (list.isPending) return <div className="py-10 text-center text-muted-foreground" data-testid="creator-list-loading">Loading…</div>;
+  if (list.isPending) return <div className="py-10 text-center text-muted-foreground" data-testid="creator-list-loading"><BusyLabel>Loading…</BusyLabel></div>;
   if (list.isError) {
     return (
       <div className="py-10 text-center" data-testid="creator-list-error">
@@ -188,7 +189,7 @@ function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }
       <div className="mt-6 text-center">
         {list.hasNextPage ? (
           <Button variant="outline" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage} data-testid="creator-load-more">
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
+            {list.isFetchingNextPage ? <BusyLabel>Loading…</BusyLabel> : "Load more"}
           </Button>
         ) : (
           <p className="text-xs text-muted-foreground" data-testid="creator-list-end">That's everything.</p>

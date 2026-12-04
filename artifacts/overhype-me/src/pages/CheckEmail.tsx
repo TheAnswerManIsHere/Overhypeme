@@ -13,6 +13,7 @@ import { LegalLinks } from "@/components/legal/LegalLinks";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { resendVerification } from "@/lib/resendVerification";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 
 
 export default function CheckEmail() {
@@ -114,7 +115,7 @@ export default function CheckEmail() {
         )}
 
         <Button onClick={checkAgain} disabled={checking} className="w-full">
-          {checking ? "Checking…" : "I've clicked the link"}
+          {checking ? <BusyLabel>Checking…</BusyLabel> : "I've clicked the link"}
         </Button>
 
         <div className="space-y-1">
@@ -125,7 +126,7 @@ export default function CheckEmail() {
             disabled={resendState === "sending" || resendState === "sent"}
             className="text-sm text-primary hover:underline disabled:opacity-60 disabled:no-underline"
           >
-            {resendState === "sending" ? "Sending…" : resendState === "sent" ? "Sent. Check your inbox." : linkState === "error" ? "Send the link" : "Send the link again"}
+            {resendState === "sending" ? <BusyLabel>Sending…</BusyLabel> : resendState === "sent" ? "Sent. Check your inbox." : linkState === "error" ? "Send the link" : "Send the link again"}
           </button>
           </PausedWhenReadOnly>
           {resendState === "error" && (
