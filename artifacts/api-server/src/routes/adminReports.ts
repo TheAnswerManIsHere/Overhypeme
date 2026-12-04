@@ -10,12 +10,12 @@ import { z } from "zod";
 import { db } from "@workspace/db";
 import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, preservationClaimsTable, type ContentReport, type PreservationClaim } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
-import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
 import { referenceFor } from "../lib/reports/mail";
 import { openReportCounts } from "../lib/reports/counts";
 import { originalPaths } from "../lib/reports/targets";
+import { strikeStanding, type StrikeStanding } from "../lib/reports/copyright";
 import {
   ReportActionError,
   assessMinorReport,
@@ -26,37 +26,21 @@ import {
   upholdReport,
 } from "../lib/reports/actions";
 import { logger } from "../lib/logger";
+import { Note, act, adminId, idParam, str } from "./reportRouteHelpers";
 
 const router = Router();
 const storage = new ObjectStorageService();
 
-function adminId(req: Request): string {
-  return (req as AuthenticatedRequest).user.id;
-}
 
-function idParam(req: Request): number | null {
-  const raw = String(req.params["id"] ?? "");
-  return /^\d{1,16}$/.test(raw) ? Number(raw) : null;
-}
 
-async function act(res: Response, fn: () => Promise<unknown>): Promise<void> {
-  try {
-    const out = await fn();
-    res.json({ ok: true, ...(out && typeof out === "object" ? out : {}) });
-  } catch (err) {
-    if (err instanceof ReportActionError) { res.status(err.status).json({ error: err.message }); return; }
-    throw err;
-  }
-}
 
-const Note = z.object({ note: z.string().trim().max(2000).optional() });
 
 /**
  * What the queue shows of a report: never a minor report's material, and no
  * preview of an item child safety holds, whatever the report's category
  * (Codex, PR #1517 round 2): its one view is the audited "view to assess".
  */
-function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number }, childSafetyHolds: boolean) {
+function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number; ownerStrikes: StrikeStanding | null }, childSafetyHolds: boolean) {
   const minor = r.category === "minor";
   const snap = r.targetSnapshot;
   return {
@@ -73,6 +57,7 @@ function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; c
     details: minor ? null : r.details,
     form: minor ? null : r.form,
     reporter: r.intake === "legal" ? { name: r.reporterName, email: r.reporterEmail } : { memberId: r.reporterUserId },
+    ownerId: str(snap.ownerId),
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     deadlineAt: r.deadlineAt?.toISOString() ?? null,
@@ -100,7 +85,6 @@ function preservationState(claim: PreservationClaim | undefined): "none" | "pend
   return claim.satisfiedAt ? "kept" : "pending";
 }
 
-const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 router.get("/admin/reports", requireAdmin, async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
@@ -119,7 +103,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
   const targets = sql.join(rows.map((r) => sql`(${r.targetKind}, ${r.targetKey})`), sql`, `);
   const hashes = [...new Set(rows.map((r) => r.reporterAddressHash).filter((h): h is string => !!h))];
   const owners = [...new Set(rows.map((r) => str(r.targetSnapshot.ownerId)).filter((o): o is string => !!o))];
-  const [restrictions, claims, addressCounts, itemCounts, ownerCounts, held] = await Promise.all([
+  const [restrictions, claims, addressCounts, itemCounts, ownerCounts, held, standing] = await Promise.all([
     db.select({ id: contentRestrictionsTable.id, cause: contentRestrictionsTable.cause, reportId: contentRestrictionsTable.reportId, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey })
       .from(contentRestrictionsTable).where(and(isNull(contentRestrictionsTable.liftedAt), sql`(${contentRestrictionsTable.targetKind}, ${contentRestrictionsTable.targetKey}) IN (${targets})`)),
     db.select().from(preservationClaimsTable).where(inArray(preservationClaimsTable.reportId, ids)),
@@ -135,6 +119,8 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
     db.execute<{ k: string }>(sql`
       SELECT t.kind || ':' || t.key AS k FROM (VALUES ${targets}) AS t(kind, key)
       WHERE ${childSafetyHoldsTargetSql(sql`t.kind`, sql`t.key`)}`).then((r) => r.rows),
+    // The owner's copyright strikes: three in any twelve months shows "third strike" (launch Phase 9, increment 3).
+    strikeStanding(owners),
   ]);
   const heldItems = new Set(held.map((h) => h.k));
   const byAddress = new Map(addressCounts.map((a) => [a.h, a.n]));
@@ -156,6 +142,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
         addressDismissed: r.reporterAddressHash ? (byAddress.get(r.reporterAddressHash) ?? 0) : 0,
         itemReports: byItem.get(item) ?? 0,
         ownerReports: ownerId ? (byOwner.get(ownerId) ?? 0) : 0,
+        ownerStrikes: ownerId ? (standing.get(ownerId) ?? null) : null,
       }, heldItems.has(item));
     }),
   });

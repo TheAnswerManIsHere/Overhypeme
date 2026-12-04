@@ -339,15 +339,15 @@ describe("GET /facts/:factId/comments", () => {
     assert.equal(res.body.total, 0);
   });
 
-  it("returns approved non-flagged comments only, paginated", async () => {
+  it("returns visible (approved) comments only, paginated", async () => {
     const userId = await createTestUser();
     const factId = await insertFact("comment-test", { submittedById: userId });
 
     await db.insert(commentsTable).values([
-      { factId, authorId: userId, text: "approved-1", status: "approved", flagged: false, createdAt: new Date(Date.now() - 3000) },
-      { factId, authorId: userId, text: "approved-2", status: "approved", flagged: false, createdAt: new Date(Date.now() - 2000) },
-      { factId, authorId: userId, text: "pending",    status: "pending",  flagged: false },
-      { factId, authorId: userId, text: "flagged",    status: "approved", flagged: true  },
+      { factId, authorId: userId, text: "approved-1", status: "approved", createdAt: new Date(Date.now() - 3000) },
+      { factId, authorId: userId, text: "approved-2", status: "approved", createdAt: new Date(Date.now() - 2000) },
+      { factId, authorId: userId, text: "pending",    status: "pending" },
+      { factId, authorId: userId, text: "removed",    status: "rejected" },
     ]);
 
     const res = await request(makeApp()).get(`/facts/${factId}/comments`);
@@ -365,11 +365,11 @@ describe("GET /facts/:factId/comments", () => {
     const oldDate = new Date("2025-01-01T00:00:00Z");
     const newDate = new Date("2025-06-01T00:00:00Z");
     const [popular] = await db.insert(commentsTable).values({
-      factId, authorId: userId, text: "popular", status: "approved", flagged: false,
+      factId, authorId: userId, text: "popular", status: "approved",
       createdAt: oldDate, reactionTotal: 5,
     }).returning();
     const [unloved] = await db.insert(commentsTable).values({
-      factId, authorId: userId, text: "unloved", status: "approved", flagged: false,
+      factId, authorId: userId, text: "unloved", status: "approved",
       createdAt: newDate, reactionTotal: 0,
     }).returning();
 
@@ -385,11 +385,11 @@ describe("GET /facts/:factId/comments", () => {
     const t0 = new Date("2025-01-01T00:00:00Z");
     const t1 = new Date("2025-02-01T00:00:00Z");
     const [popularOld] = await db.insert(commentsTable).values({
-      factId, authorId: userId, text: "popular-but-old", status: "approved", flagged: false,
+      factId, authorId: userId, text: "popular-but-old", status: "approved",
       createdAt: t0, reactionTotal: 99,
     }).returning();
     const [newest] = await db.insert(commentsTable).values({
-      factId, authorId: userId, text: "newest", status: "approved", flagged: false,
+      factId, authorId: userId, text: "newest", status: "approved",
       createdAt: t1, reactionTotal: 0,
     }).returning();
 
@@ -415,7 +415,7 @@ describe("a member's picture on a fact and its comments (plan PLAN_PHOTO_IS_YOUR
 
     for (const [userId, expected] of [[withPhoto, photo], [noPhoto, null], [providerOnly, null]] as const) {
       const factId = await insertFact(`picture-fact-${userId}`, { submittedById: userId });
-      await db.insert(commentsTable).values({ factId, authorId: userId, text: "picture-comment", status: "approved", flagged: false });
+      await db.insert(commentsTable).values({ factId, authorId: userId, text: "picture-comment", status: "approved" });
 
       const detail = await request(makeApp()).get(`/facts/${factId}`);
       assert.equal(detail.status, 200);
