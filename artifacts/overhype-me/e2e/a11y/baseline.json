@@ -1,0 +1,1390 @@
+{
+  "entries": [
+    {
+      "entry": "account-adults-only",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "account-deletion",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Keep my account\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "account-deletion",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "account-suspended",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Sign out\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "account-suspended",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "account-terms",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "activity",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "activity",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "activity",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "check-email",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"I've clicked the link\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "check-email",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "counter-notice",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "counter-notice",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "counter-notice",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "counter-notice",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "creator",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "creator",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "creator",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "creator",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "fact",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "fact",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "fact",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"MAKE A MEME OF THIS\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "fact",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"OVERHYPE ME\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "fact",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "fact",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Sign up or sign in\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "fact",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "forgot-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "forgot-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "forgot-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SEND RESET LINK\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "forgot-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "forgot-password",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "hall-of-fame",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"fact-card-overhype\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "hall-of-fame",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "hall-of-fame",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "hall-of-fame",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "hall-of-fame",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help-page",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help-page",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help-page",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "help-page",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"fact-card-overhype\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-first-visit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button \"Got it\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-first-visit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"fact-card-overhype\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-first-visit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-first-visit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-first-visit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-first-visit",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"fact-card-overhype\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "help-panel",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"fact-card-overhype\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "help-panel",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "help-panel",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "home-member",
+      "state": "help-panel",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "invite",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "invite",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "invite",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Create my account\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "invite",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "invite",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-copyright",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-copyright",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-copyright",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-copyright",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-guidelines",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-guidelines",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-guidelines",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-guidelines",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-privacy",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-privacy",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-privacy",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-privacy",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-terms",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-terms",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-terms",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "legal-terms",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "library",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "library",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "library",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"auth-side-signin\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"auth-side-signin\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "div \"Invalid email or password\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "login",
+      "state": "validation-error",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"about you or a friend\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Make your own\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"guest-photo-signup\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"MAKE A MEME OF THIS\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"OVERHYPE ME\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Sign up or sign in\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "meme-builder",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "not-found",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "h1 \"# Page Not Found\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "not-found",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "p \"Did you forget to add the page to the router?\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "not-found",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "onboard",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"about you or a friend\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Make your own\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"ai-picture-who-me\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"meme-visibility-public\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"MAKE A MEME OF THIS\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype-builder",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"OVERHYPE ME\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "overhype-builder",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "pricing",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"pricing-interval-year\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "pricing",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "pricing",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "pricing",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Join\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "pricing",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Save #%\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "pricing",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "pricing",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "profile",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "a[data-testid=\"profile-credits-get-more\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "profile",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "profile",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "profile",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Add Photo\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "profile",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Go Legendary\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "profile",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "report",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "report",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "report",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "report",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "reset-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "reset-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "reset-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SET NEW PASSWORD\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "reset-password",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "reset-password",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "search",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"fact-card-overhype\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "search",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "search",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "search",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "search",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "sign-in-connect",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "sign-in-connect",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "sign-in-connect",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN AND CONNECT IT\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "sign-in-connect",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "sign-in-connect",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"auth-side-signup\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"CREATE ACCOUNT\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"auth-side-signup\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "span \"CREATE ACCOUNT\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "validation-error",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "signup",
+      "state": "validation-error",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "submit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"#Write\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "submit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "submit",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "submit",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SEND MESSAGE\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "help-panel",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "help-panel",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "help-panel",
+      "rule": "color-contrast",
+      "element": "span \"SEND MESSAGE\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "help-panel",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "support",
+      "state": "help-panel",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "top-facts",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button[data-testid=\"fact-card-overhype\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "top-facts",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "top-facts",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "top-facts",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "top-facts",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "unsubscribe",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "button \"Unsubscribe from all\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "verify-email",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"© # Availeron Consulting, Inc. ALL RIGHTS RESERVED.\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "verify-email",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "div \"Overhype.me\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "verify-email",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"Go to Home\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "verify-email",
+      "state": "default",
+      "rule": "color-contrast",
+      "element": "span \"SIGN IN\"",
+      "deadline": "full-us"
+    },
+    {
+      "entry": "verify-email",
+      "state": "default",
+      "rule": "meta-viewport",
+      "element": "meta[name=\"viewport\"]",
+      "deadline": "full-us"
+    }
+  ]
+}
