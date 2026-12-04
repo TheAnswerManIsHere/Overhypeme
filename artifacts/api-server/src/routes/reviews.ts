@@ -465,7 +465,7 @@ router.get("/admin/reviews/:id", requireAdmin, async (req: Request, res: Respons
     stagingFact,
     visualConcepts,
     reading,
-    triageSuggestion: await triageSuggestionView(review),
+    triageSuggestion: await triageSuggestionView(review, undefined, duplicate.state),
   });
 });
 

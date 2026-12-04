@@ -15,6 +15,8 @@ export interface TriageSuggestionView {
   model: string | null;
   at: string | null;
   note: string | null;
+  /** The duplicate check's verdict when the suggestion disagrees with it (the plan: never silently). */
+  differsFromDuplicateCheck?: "duplicate" | "distinct" | null;
 }
 
 const label = (s: NonNullable<TriageSuggestionView["suggestion"]>) =>
@@ -39,10 +41,15 @@ export function TriageSuggestionCard({ view, wordingDirty = false }: { view: Tri
     return <p className={`${shell} text-muted-foreground`} data-testid="triage-suggestion" data-status="unavailable">Suggestion unavailable: {view.note ?? "no reason was given."}</p>;
   }
   return (
-    <div className={shell} data-testid="triage-suggestion" data-status="ok" data-suggestion={view.suggestion}>
+    <div className={shell} data-testid="triage-suggestion" data-status="ok" data-suggestion={view.suggestion} data-disagrees={view.differsFromDuplicateCheck ?? undefined}>
       <p className="font-semibold text-foreground flex items-center gap-1.5">
         <Sparkles className="w-3.5 h-3.5 text-primary" /> AI suggests: {label(view.suggestion)}
       </p>
+      {view.differsFromDuplicateCheck && (
+        <p className="text-xs font-medium text-amber-700 dark:text-amber-400 mt-0.5" data-testid="triage-suggestion-disagrees">
+          This disagrees with the duplicate check, which says {view.differsFromDuplicateCheck === "distinct" ? "it is not a duplicate" : "it is a duplicate"}.
+        </p>
+      )}
       {view.reason && <p className="text-xs text-muted-foreground mt-0.5">{view.reason}</p>}
       <p className="text-[10px] text-muted-foreground mt-0.5">A suggestion only. You decide.</p>
     </div>

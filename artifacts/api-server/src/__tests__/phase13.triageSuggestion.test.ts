@@ -33,6 +33,8 @@ import {
   parseSuggestion,
   requestSuggestionFor,
   runTriageSuggestion,
+  duplicateDisagreement,
+  getTriageSuggestionSystem,
   suggestionAgreement,
   suggestionInput,
   triageSuggestionJobHandler,
@@ -152,6 +154,41 @@ describe("the triage suggestion", () => {
     assert.equal(view.status, "pending", "still pending, so the screen keeps watching it until paid AI resumes");
     assert.match(view.note ?? "", /paused/i);
     assert.equal(QUEUE_COST_KIND[TRIAGE_SUGGESTION_QUEUE], "triage_suggestion");
+  });
+
+  it("never contradicts the duplicate check silently (#1593)", async () => {
+    // Review #6900's shape: the check found no duplicate, the model said "duplicate"
+    // with a reason that did not mention the check.
+    const id = await review(`Mistakes learn from {NAME} ${randomUUID()}.`, { duplicateOutcome: "distinct" });
+    await requestSuggestionFor(id);
+    let sent = "";
+    __setTriageSuggestionAskerForTest(async (_system, user) => { sent = user; return { raw: JSON.stringify({ verdict: "duplicate", reason: "It repeats the existing joke that {NAME} is flawless." }), model: "test-model" }; });
+    assert.equal(await runTriageSuggestion({ reviewId: id, input: (await row(id)).aiSuggestionInput! }), "stored");
+    assert.match(sent, /Duplicate check: not a duplicate/, "the check's verdict is an input");
+    const view = await triageSuggestionView(await row(id), false, "distinct");
+    assert.equal(view.suggestion, "duplicate");
+    assert.equal(view.differsFromDuplicateCheck, "distinct", "the view names the check it disagrees with");
+    // Agreement, and a check with no verdict, flag nothing.
+    assert.equal((await triageSuggestionView(await row(id), false, "duplicate")).differsFromDuplicateCheck, null);
+    assert.equal((await triageSuggestionView(await row(id), false, "not_checked")).differsFromDuplicateCheck, null);
+    assert.equal((await triageSuggestionView(await row(id), false, "unavailable")).differsFromDuplicateCheck, null);
+  });
+
+  it("counts every verdict against the check's, both ways", () => {
+    for (const v of ["accept", "spam", "offensive", "lame"] as const) {
+      assert.equal(duplicateDisagreement(v, "distinct"), null, `${v} agrees with "not a duplicate"`);
+      assert.equal(duplicateDisagreement(v, "duplicate"), "duplicate", `${v} disagrees with "a duplicate"`);
+    }
+    assert.equal(duplicateDisagreement("duplicate", "distinct"), "distinct");
+    assert.equal(duplicateDisagreement("duplicate", "duplicate"), null);
+    assert.equal(duplicateDisagreement(null, "distinct"), null);
+  });
+
+  it("tells the model what to do with either verdict, and to say when it disagrees", async () => {
+    const system = await getTriageSuggestionSystem();
+    assert.match(system, /If the check says it is a duplicate/);
+    assert.match(system, /If the check says it is not a duplicate, do not say "duplicate"/);
+    assert.match(system, /disagrees with the check, your reason must open by saying so/);
   });
 
   it("reads a review from before suggestions as having none", async () => {
