@@ -21,7 +21,7 @@
  *
  * Brand: dark bg (#0d0d0e), danger orange (BRAND_ORANGE), Oswald + Inter typography.
  */
-import { escapeHtml } from "./htmlEscape";
+import { escapeHtml, textAsHtml } from "./htmlEscape";
 import { randomUUID } from "node:crypto";
 import { BRAND_ORANGE, type RejectionReason } from "@workspace/api-zod";
 import { Resend } from "resend";
@@ -307,7 +307,7 @@ async function resolveOutgoingMessage(ep: Pick<EmailJobPayload, "to" | "subject"
     ...(replyTo ? { replyTo } : {}),
     subject: ep.subject,
     text: ep.text,
-    html: ep.html ?? ep.text,
+    html: ep.html ?? textAsHtml(ep.text),
     ...(ep.headers && Object.keys(ep.headers).length > 0 ? { headers: ep.headers } : {}),
   };
 }

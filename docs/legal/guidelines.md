@@ -1,6 +1,6 @@
 ---
 title: Community Guidelines
-version: 2026-12-03
+version: 2026-12-03.2
 editorial: true
 summary: What belongs on Overhype.me, what does not, and how to report a problem.
 ---
@@ -33,8 +33,12 @@ Submitted facts are reviewed before they appear. We remove content that breaks t
 
 ## Reporting a problem
 
-Until reporting buttons are added to the site, write to us:
+Use our [Report page](/report): paste the link to the fact, meme, Overhype, photo or comment, and say what is wrong with it. It is also linked at the foot of every page.
 
-- **A picture of you made or shared without your permission**, including an intimate image: legal@overhype.me, with a link to it and a sentence saying it shows you. Say if it is intimate or sexual; we handle those first.
-- **Copyright**: follow our [Copyright Policy](/copyright).
-- **Anything else** that breaks these guidelines: support@overhype.me, with a link.
+- **Anyone, signed in or not**, can report something involving a minor, a picture of themselves (or about them) without their permission, or a copyright infringement. Those reports ask for the details and statements the law requires.
+- **Members** can also report spam, harassment or hate, sexual or violent content, or something else.
+- **An intimate or sexual image of you, or anything involving a minor, is hidden at once** while we review it, and we handle it first. We decide on an intimate image within 48 hours of your report.
+- **A comment is hidden once three members have reported it**, until we review it. Anything else stays up until we have looked at it.
+- **Copyright**: see our [Copyright Policy](/copyright) for what a notice must include and how the person who posted the material can respond.
+
+You can still write to legal@overhype.me about a picture of you, or to support@overhype.me about anything else, with a link.
