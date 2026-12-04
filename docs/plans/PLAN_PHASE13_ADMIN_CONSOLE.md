@@ -36,7 +36,9 @@ have stylized examples of each fact). q10 1. q11 1. Approved".*
      verdict and reason. You decide every one, by keyboard.
    - **Invites:** send one emailed, single-use invite per person; see who
      opened theirs and who joined; resend; revoke.
-   - **Help** on every member page, written for members.
+   - **Help** on every member page, written for members: a "?" beside the
+     confusing controls, each help page at its own public address, and
+     "Still stuck? Contact us" at the end of each (amended 2026-12-04, Q12).
    - **A short settings page** holding only what you change during an
      incident (the two daily upload caps, the per-credit spending ceiling,
      Stripe live mode); everything else lives in code, with nothing
@@ -697,6 +699,40 @@ reverses half of it.
   (admin console) are rewritten to match increments 1–4. Every other
   chapter gets a read for statements this phase made false.
 
+**Amendment, approved by David 2026-12-04 (Q12: 2; proposal #1507 comment
+7392669721).** Three additions; the fourth proposed item moves to Phase 17.
+
+- **A "?" beside individual confusing controls,** not only the page's help
+  control. It opens on tap or click (hover alone does nothing on a phone),
+  says two or three sentences, and ends with "Read more" into that page's
+  help.
+  - The tip's text is a named passage of the member help page, carried in
+    the member bundle; there is no second copy, so a tip and its page cannot
+    disagree. A tip naming a passage that does not exist fails generation.
+  - It reuses the admin `FieldInfo` popover's pattern (keyboard reachable,
+    Escape closes, labelled for screen readers).
+  - Which controls get one is a writing choice made page by page; each tip
+    names its passage, and the set of tips per page is asserted against the
+    passages that exist.
+- **Each member help page has its own public address** under `/help`
+  (`/help/<page>`, with `/help` listing them and offering the same search),
+  readable signed out, suspended or during read-only mode, as well as
+  opening in the side panel. A support reply can link to an answer.
+  - The pages render the member bundle only; operator chapters are never
+    reachable from `/help`, by the same generation-time refusal.
+  - Public help pages are ordinary public pages: they carry the site
+    layout and their own page title; an unknown page under `/help` is the
+    not-found page.
+  - The bundle still loads only on a help surface (the panel or `/help`),
+    never in another page's chunk.
+- **Every help page ends with "Still stuck? Contact us,"** opening `/support`
+  with the category already chosen. Each page names its category, which must
+  be one of `SUPPORT_CATEGORIES`, or generation fails.
+- **Moved to Phase 17 (UX polish), not built here:** what a member must know
+  to finish a task (limits, rules, what a credit buys) is written on the
+  screen, not in a tip.
+- **Not proposed:** guided tours.
+
 ### Increment 6 — Settings into code and the hardening
 
 Built **after Phase 14's automatic NCMEC filing (7b) is live in
@@ -870,7 +906,9 @@ increment 4's migrations.
   (sent, already a member, already invited, invalid address, blocked
   address).
 - **Help:** a panel with loading and "help couldn't load" states; it never
-  blocks the page.
+  blocks the page. The same states on `/help` pages. A "?" tip opens on tap,
+  closes on Escape or a tap outside, and its "Read more" opens that page's
+  help.
 - **Settings:** three levers, each with bounds shown and "takes effect
   within a minute".
 - **Moderation implications:** one "Gags and renders" screen, with gag
@@ -978,8 +1016,17 @@ Runners: `pnpm test` (API, against the local test database),
     page's own help control opens relevant generated help, in the browser
     suite;
   - member help cannot link to operator chapters;
-  - the member bundle stays out of page chunks;
-  - `--check` gates freshness.
+  - the member bundle stays out of every page chunk but the panel's and
+    `/help`'s;
+  - `--check` gates freshness;
+  - every "?" tip names a passage that exists, and its text equals that
+    passage (generation fails otherwise);
+  - every member help page has a working `/help/<page>` address, signed
+    out, and an unknown one is not-found; no `/help` address reaches an
+    operator chapter;
+  - every help page's "Still stuck?" link opens `/support` with a valid
+    category preselected;
+  - a tip opens on tap and on keyboard, in the browser suite.
 - **Settings:**
   - the migration refuses on any differing production value;
   - it is idempotent;
@@ -999,7 +1046,7 @@ Runners: `pnpm test` (API, against the local test database),
 - batch publishing on two facts;
 - the triage suggestion's usefulness over a morning's queue;
 - the invite email and landing page wording;
-- member help wording on three pages;
+- member help wording on three pages, and the "?" tips on one of them;
 - the short settings page.
 
 ## Implementation Steps
@@ -1015,7 +1062,8 @@ Runners: `pnpm test` (API, against the local test database),
 4. **Increment 4:** invites table, routes, email kind, landing, consume at
    registration, purge, screen and tile; the Privacy sentence.
 5. **Increment 5:** member help pages; generator second output; the panel;
-   the Manual refresh.
+   the "?" tips; the public `/help` pages; "Still stuck? Contact us"; the
+   Manual refresh.
 6. **Increment 6, after 7b is live:**
    - readers moved to code;
    - the capture-first migration (rows only, no table dropped);
@@ -1090,6 +1138,11 @@ Each increment is one PR off fresh `main` with its own UAT section.
   would refuse real invitees. Single use already limits how far one invite
   spreads.
 
+- **Q12 — the increment 5 help amendment (#1507 comment 7392669721).**
+  Answered 2026-12-04: **2** — the "?" tips, the public `/help` pages and
+  "Still stuck? Contact us" join increment 5; on-screen must-knows move to
+  Phase 17.
+
 ## Definition of Done
 
 - David runs a morning's moderation from the dashboard alone (exit
@@ -1098,7 +1151,9 @@ Each increment is one PR off fresh `main` with its own UAT section.
   facts are approved together with neither going live, and then both are
   published in one batch.
 - An invite is sent, opened and used to join, and the Seed tile shows it.
-- Help opens on every member page, and a page without help fails CI.
+- Help opens on every member page, and a page without help fails CI. Each
+  help page has a public `/help` address and ends with "Still stuck? Contact
+  us"; the "?" tips carry the help page's own words.
 - The settings page holds only the levers. Every moved value is unchanged
   on production, and the archive holds every retired row.
 - Every admin handler refuses out-of-bounds input before doing work,
