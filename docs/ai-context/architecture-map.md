@@ -395,8 +395,10 @@ deliberately excludes them and points here instead.
     the inventory of every timer, held to the source by a test; completions
     in `worker_lane_heartbeats` as `task:<id>` rows, outside the lane
     pruning), a due job is unclaimed or a claim is held past its queue's
-    `alertWhenHeldMs`, or Stripe holds an expected event the webhook has not
-    processed; and 503 when any part cannot be judged. States and counts
+    `alertWhenHeldMs`, Stripe holds an expected event the webhook has not
+    processed, or the daily check against Stripe has an open item
+    ([`membership-entitlements.md`](./membership-entitlements.md#the-daily-check-against-stripe));
+    and 503 when any part cannot be judged. States and counts
     only; the verdict is cached 20 s. The admin Operations page shows the
     same verdict with its detail.
 - **Two derived display states**, because raw `async_jobs.status` collapses
@@ -530,5 +532,5 @@ deliberately excludes them and points here instead.
 | Enrichment / taxonomy | [`taxonomy-and-enrichment.md`](./taxonomy-and-enrichment.md), `factEnrichment*.ts`, `enrichmentVersioning.ts`, `taxonomyHealth/` |
 | Tokenizer / grammar | [`token-rendering-and-grammar.md`](./token-rendering-and-grammar.md), `factTokenizer.ts`, `templateGrammar.ts`, `render-fact.ts` |
 | Schema / migration / backfill | [`../engineering/migrations-and-backfills.md`](../engineering/migrations-and-backfills.md), `lib/db/src/schema/*` |
-| Billing / membership | [`membership-entitlements.md`](./membership-entitlements.md), `routes/stripe.ts`, `routes/admin.ts` (grant/revoke), `lib/membershipState.ts`, `lib/membershipSources.ts`, `lib/db/src/schema/membershipEntitlements.ts` |
+| Billing / membership | [`membership-entitlements.md`](./membership-entitlements.md), `routes/stripe.ts`, `routes/admin.ts` (grant/revoke), `lib/membershipState.ts`, `lib/membershipSources.ts`, `lib/stripeCheck/` (the daily check against Stripe), `lib/db/src/schema/membershipEntitlements.ts` |
 | Async jobs | `lib/db/src/schema/asyncJobs.ts`, the `*Jobs.ts` handlers |

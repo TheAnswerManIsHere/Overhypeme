@@ -27,6 +27,7 @@
 > reconciliation (Stripe↔local drift repair, part of the approved plan rather
 > than one of the numbered findings below) was deferred, not fixed — see
 > [`decisions.md`](./decisions.md#2026-07-30--reconciliation-is-deferred-out-of-the-entitlement-model-pr-the-gap-is-accepted)
+> (since built and automatic, launch Phase 10: [`membership-entitlements.md`](./membership-entitlements.md#the-daily-check-against-stripe))
 > — and finding 10 (the customer portal still runs on Stripe's default
 > configuration) was out of scope for this PR from the start and remains so;
 > see the manual's

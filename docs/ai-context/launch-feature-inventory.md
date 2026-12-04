@@ -262,13 +262,13 @@ Video is cut from launch (scope gate) and PuLID is retired (D17). Items: builder
 | F10 | Lifetime "Legendary for Life" | existing purchases honoured; new sales cut if monthly-only |
 | F11 | Access-revocation notice + banner | ship, verify |
 | F12 | Grace window after failed payment (hourly sweep) | ship; money-rehearsal phase (doc notes a rare unset-deadline case) |
-| F13 | Refund / dispute handling | ship; money-rehearsal phase; **operator-run reconciliation runbook** for undelivered webhooks (Astra gate 3) |
-| F14 | Stripe webhook | ship; unmodeled events silently ignored → log them |
+| F13 | Refund / dispute handling | ship; money-rehearsal phase; **operator-run reconciliation runbook** for undelivered webhooks (Astra gate 3); *superseded: an automatic daily check against Stripe (`membership-entitlements.md`, *The daily check against Stripe*; decisions.md, 2026-12-03)* |
+| F14 | Stripe webhook | ship; unmodeled events silently ignored → log them; *done: recorded as ignored (launch Phase 10, increment 3, PR #1536)* |
 | F15 | Entitlement grid (`/admin/features`) | ship; single chokepoint |
 | F16 | Budget / spend gate | spend-controls phase (launch gate) |
 | F17 | Tester role (`is_tester`) | **doc only** — no column, no code; decide: implement or delete from docs |
 | F18 | Admin comp (grant/revoke lifetime) | ship, verify |
-| F19 | Test-mode entitlement leak (`livemode` column, #454) | **must-do before go-live**; David's backfill call |
+| F19 | Test-mode entitlement leak (`livemode` column, #454) | **must-do before go-live**; David's backfill call; *done 2026-11-23 (#454), and credits follow the mode since launch Phase 10, increment 2 (`membership-entitlements.md`, *Credits*)* |
 | F20 | Stripe account boot guard | ship (PR577 UAT) |
 | F21 | Legendary feature set at launch | define: face-in-scene AI memes, private memes, custom avatar (+ video later); Fact of the Day is now free *Custom avatar left the Legendary set 2026-11-23 (Q1, Issue #849). See [*A member's picture*](accounts-and-auth.md#a-members-picture).* |
 | F22 | Upgrade messaging (D24) | written after F21 |
@@ -388,5 +388,5 @@ Core of the product; everything ships. Notes per item: triage queue/reject/provi
 - **K2 Pexels: delete entirely.** It was a stock-image lookup run during prep as a "review tool" (`moderation-workflow.md:198-204`) and the source of user-facing stock backgrounds and the per-user fact-image preference (C12). With stock photos gone and hero renders replacing them, nothing needs it; test renders serve the moderator better. Removes a vendor and a prep job. C12/C13 preferences go with it.
 - **J12** Sentry feedback widget: keep through soft launch, remove at full launch. **K6/K9** Sentry alerts to David + uptime check: agreed.
 - **J7 "Download my data":** advice given (below); pending David with the geo question.
-- **Future tier captured:** "Legendary Pro" — a higher tier for stronger (more expensive) image-to-image and later image-to-video models. Not for launch; design the tier enum, the grid and the Stripe product tagging so a third tier is additive. User-facing text-to-image is retired in favour of the AI "stock photo" (hero renders).
+- **Future tier captured:** "Legendary Pro" (what the code assumes today about one paid tier: Issue #1603, read in launch Phase 10) — a higher tier for stronger (more expensive) image-to-image and later image-to-video models. Not for launch; design the tier enum, the grid and the Stripe product tagging so a third tier is additive. User-facing text-to-image is retired in favour of the AI "stock photo" (hero renders).
 - **Geo / GDPR (advice, 2026-10-05; compliance phase confirms with counsel):** GDPR applies when services are offered to EU/UK residents regardless of where the operator is; it brings access/portability, erasure, consent, cookie consent and potentially an EU representative. Recommendation: **soft launch is invite-only (moot); full launch US-first**, EU/UK geo-blocked at Cloudflare with a polite page until GDPR readiness is deliberately built; **OFAC-sanctioned countries blocked** (Stripe refuses them anyway); Terms state the service is offered in the US. Under that policy a self-service export is not required at launch (CCPA thresholds not met); deletion stays (already decided). Pending David.
