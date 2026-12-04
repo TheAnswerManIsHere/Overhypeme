@@ -29,6 +29,9 @@ import {
 
 const router: IRouter = Router();
 
+/** Tags one fact list may require together: more than Home's filter offers. */
+const MAX_TAGS = 10;
+
 // GET /facts
 router.get("/facts", async (req: Request, res: Response) => {
   const parsed = ListFactsQueryParams.safeParse(req.query);
@@ -49,21 +52,31 @@ router.get("/facts", async (req: Request, res: Response) => {
     conds.push(ilike(factsTable.text, "%{%"));
   }
 
-  if (hashtag) {
-    const [ht] = await db.select({ id: hashtagsTable.id }).from(hashtagsTable).where(eq(hashtagsTable.name, hashtag)).limit(1);
-    if (!ht) { res.json({ facts: [], total: 0 }); return; }
-    const fIds = (await db.select({ factId: factHashtagsTable.factId }).from(factHashtagsTable).where(eq(factHashtagsTable.hashtagId, ht.id))).map((r) => r.factId);
-    if (!fIds.length) { res.json({ facts: [], total: 0 }); return; }
-    conds.push(inArray(factsTable.id, fIds));
+  // One tag, or several separated by commas: the facts carrying every one of
+  // them, so a page and its total describe Home's whole tag filter (launch
+  // Phase 6, increment 6).
+  const tags = [...new Set((hashtag ?? "").split(",").map((t) => t.trim()).filter(Boolean))].slice(0, MAX_TAGS);
+  if (tags.length) {
+    const found = await db.select({ id: hashtagsTable.id }).from(hashtagsTable).where(inArray(hashtagsTable.name, tags));
+    if (found.length < tags.length) { res.json({ facts: [], total: 0 }); return; }
+    conds.push(inArray(
+      factsTable.id,
+      db.select({ factId: factHashtagsTable.factId }).from(factHashtagsTable)
+        .where(inArray(factHashtagsTable.hashtagId, found.map((h) => h.id)))
+        .groupBy(factHashtagsTable.factId)
+        .having(sql`count(distinct ${factHashtagsTable.hashtagId}) = ${tags.length}`),
+    ));
   }
 
   const where = and(...conds);
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where);
   // Trending is decayed heat (lib/heat.ts), Wilson breaking ties, so an
   // all-zero list is today's Wilson order; top stays all-time Wilson.
-  const order = sort === "newest" ? [desc(factsTable.createdAt)]
+  // Every order ends on the id, so "Load more" pages by offset without a fact
+  // appearing twice or never between two equal keys.
+  const order = sort === "newest" ? [desc(factsTable.createdAt), desc(factsTable.id)]
     : sort === "trending" ? [desc(decayedHeat()), desc(factsTable.wilsonScore), desc(factsTable.id)]
-    : [desc(factsTable.wilsonScore)];
+    : [desc(factsTable.wilsonScore), desc(factsTable.id)];
   const rows = await db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset);
   res.json({ facts: await buildFactSummaries(rows, req.user?.id), total: count });
 });
