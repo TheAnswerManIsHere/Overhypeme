@@ -78,6 +78,7 @@ import { runBoundedApply } from "../membershipLease";
 
 type Tx = Parameters<Parameters<typeof runBoundedApply>[0]>[0];
 import { findSourceByProviderRef } from "../membershipSources";
+import { lockAccountForSpend } from "../credits/pictures";
 import { applyPack, isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "../credits/pack";
 import { isAppSubscription, paymentIntentForInvoice, prepareMembershipGrant } from "../credits/membership";
 import { notifyAdminsOfDispute } from "../adminNotify";
@@ -444,6 +445,11 @@ async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutco
   try {
     const result = await runBoundedApply(async (tx) => {
       const userId = work.userId;
+      // The member's account lock first — the same row lock every credit and entitlement writer takes
+      // before it mutates — so the before-and-after measurement is this repair's alone: another
+      // payment's grant or a spend cannot commit in between and mask a removal from the brake
+      // (PR #1589 round 2).
+      if (userId) await lockAccountForSpend(userId, tx);
       const before = userId ? await snapshot(tx, userId) : null;
       const notifications: NotificationAction[] = [];
       for (const prepared of work.entitlements) {

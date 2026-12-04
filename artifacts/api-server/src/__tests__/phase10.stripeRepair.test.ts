@@ -403,6 +403,39 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     assert.deepEqual(sent, [d.dispute.id], "no second alert from the repair");
   });
 
+  it("a removal is measured against the account as locked: a concurrent grant from another payment cannot mask it from the brake", async () => {
+    useAccount();
+    const m = await member();
+    const p = account.buyOnce(m.customer, m.userId, "pack");
+    await deliver(...p.events);
+    account.refund(p.paymentIntent.id); // withheld: the repair would take the pack's credits back
+    const { client } = await (await import("../lib/stripeClient.js")).getVerifiedStripeClient();
+    // Another payment's grant to the same member, holding the account lock until released.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let locked!: () => void;
+    const lockedNow = new Promise<void>((r) => { locked = r; });
+    const other = db.transaction(async (tx) => {
+      await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, m.userId)).for("update");
+      await tx.insert(creditLedgerTable).values({ userId: m.userId, kind: "free_grant", credits: FAKE_PACK_CREDITS, ref: `concurrent-${RUN}-${m.userId}` });
+      locked();
+      await gate;
+    });
+    await lockedNow;
+    const repair = repairFromStripe(
+      { objectId: p.paymentIntent.id, kind: "credits_not_taken_back", missedIds: new Set() },
+      { stripe: client, live: false, allowRemoval: false, actor: { kind: "schedule" } },
+    );
+    await new Promise((r) => setTimeout(r, 300)); // the repair is now waiting on the account
+    release();
+    await other;
+    const outcome = await repair;
+    assert.equal(outcome.outcome, "held", `a removal with removals refused is held, whatever else commits meanwhile: ${JSON.stringify(outcome)}`);
+    const rows = await db.select({ credits: creditLedgerTable.credits, ref: creditLedgerTable.ref }).from(creditLedgerTable).where(eq(creditLedgerTable.userId, m.userId));
+    assert.ok(rows.some((r) => r.ref === `concurrent-${RUN}-${m.userId}`), "the other payment's grant survives");
+    assert.equal(rows.filter((r) => r.ref?.startsWith(`${p.paymentIntent.id}#`)).length, 0, "and nothing was taken back");
+  });
+
   it("one failing repair does not stop the others, stays listed with why, and its missed event is not replayed", async () => {
     useAccount();
     const m = await member();
