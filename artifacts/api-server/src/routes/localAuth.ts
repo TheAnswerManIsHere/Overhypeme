@@ -198,7 +198,7 @@ router.post("/auth/register", async (req: Request, res: Response) => {
   // The account and the consume of the invite this browser followed commit
   // together (launch Phase 13, increment 4): a sign-up that fails leaves the
   // invite usable. Until Phase 18 a sign-up without one still succeeds.
-  const { user, invite } = await db.transaction(async (tx) => {
+  const user = await db.transaction(async (tx) => {
     const [user] = await tx
       .insert(usersTable)
       .values({
@@ -217,10 +217,10 @@ router.post("/auth/register", async (req: Request, res: Response) => {
         signupReturnTo: getSafeSignupReturnTo(returnTo),
       })
       .returning();
-    const invite = await consumeSeedInvite(tx, inviteTokenFrom(req), user!.id);
-    return { user: user!, invite };
+    await consumeSeedInvite(tx, inviteTokenFrom(req), user!.id);
+    return user!;
   });
-  if (invite !== "none") clearInviteCookie(res);
+  clearInviteCookie(res);
 
   const sessionData: SessionData = {
     user: {

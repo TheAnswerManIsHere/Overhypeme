@@ -10,7 +10,11 @@ import { Button } from "@/components/ui/Button";
 import { Loader2, PartyPopper, XCircle } from "lucide-react";
 import { loginHrefFrom, signupHrefFrom } from "@/lib/safe-return-to";
 
-type InviteState = "loading" | "valid" | "used" | "revoked" | "expired" | "unknown" | "error";
+/** What the server can answer; the page adds its own loading and error. */
+const SERVER_STATES = ["valid", "used", "revoked", "expired", "unknown"] as const;
+type ServerState = (typeof SERVER_STATES)[number];
+type EndedState = Exclude<ServerState, "valid">;
+type InviteState = "loading" | "error" | ServerState;
 
 /** The token from `#t=…`, read once; the fragment is then removed so it is never shown, bookmarked or copied on. */
 function takeTokenFromFragment(): string | null {
@@ -22,7 +26,7 @@ function takeTokenFromFragment(): string | null {
   return token && token.length > 0 ? token : null;
 }
 
-const ENDED: Record<Exclude<InviteState, "loading" | "valid" | "error">, { title: string; body: string }> = {
+const ENDED: Record<EndedState, { title: string; body: string }> = {
   used: {
     title: "This invite has already been used",
     body: "Each invite works once, and this one has been used to join. If it was you, sign in.",
@@ -61,13 +65,14 @@ export default function Invite() {
       .then(async (res) => {
         if (!res.ok) { setState("error"); return; }
         const data = (await res.json()) as { state?: string };
-        const known: InviteState[] = ["valid", "used", "revoked", "expired", "unknown"];
-        setState(known.includes(data.state as InviteState) ? (data.state as InviteState) : "error");
+        setState((SERVER_STATES as readonly string[]).includes(data.state ?? "") ? (data.state as ServerState) : "error");
       })
       .catch(() => setState("error"));
   }, []);
 
   useEffect(() => { check(); }, [check]);
+
+  const ended = state in ENDED ? ENDED[state as EndedState] : null;
 
   return (
     <Layout>
@@ -116,11 +121,11 @@ export default function Invite() {
               </>
             )}
 
-            {(state === "used" || state === "revoked" || state === "expired" || state === "unknown") && (
+            {ended && (
               <>
                 <XCircle className="w-14 h-14 text-muted-foreground mx-auto mb-5" />
-                <h1 className="font-display text-2xl font-bold tracking-wider mb-2">{ENDED[state].title}</h1>
-                <p className="text-muted-foreground text-sm mb-6">{ENDED[state].body}</p>
+                <h1 className="font-display text-2xl font-bold tracking-wider mb-2">{ended.title}</h1>
+                <p className="text-muted-foreground text-sm mb-6">{ended.body}</p>
                 <div className="flex flex-col gap-3">
                   <Button variant="primary" className="w-full" onClick={() => setLocation(loginHrefFrom("/"))}>
                     Sign in

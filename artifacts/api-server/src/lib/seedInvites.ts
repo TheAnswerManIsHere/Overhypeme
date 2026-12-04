@@ -16,22 +16,23 @@ import { inviteBlockUrl } from "./emailLinks";
 import { issueInviteToken, normalizeAddress, suppressionBlock } from "./emailChoices";
 import { randomToken, sha256Hex } from "./signInIdentities";
 import { getSiteBaseUrl } from "./siteUrl";
+import { isEmailShape } from "./validators/emailShape";
 import { logger } from "./logger";
 
 type Executor = DbTransaction | typeof db;
 
 /** An invite's link works for this long after its latest send. */
-export const SEED_INVITE_EXPIRY_DAYS = 30;
+const SEED_INVITE_EXPIRY_DAYS = 30;
 /** The most addresses one send takes (plan: "up to 50 at a time"). */
 export const SEED_INVITE_BATCH_MAX = 50;
 /** The HTTP-only cookie that carries a followed invite's token to the sign-up that consumes it. */
 export const INVITE_COOKIE = "oh_invite";
 /** Where an invite's link lands; the token rides in the fragment, so it is never in a request line, a Referer or a page view. */
-export const INVITE_PAGE_PATH = "/invite";
+const INVITE_PAGE_PATH = "/invite";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const EXPIRY_MS = SEED_INVITE_EXPIRY_DAYS * DAY_MS;
 const TOKEN_SHAPE = /^[0-9a-f]{64}$/;
-const ADDRESS_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADDRESS_MAX = 320;
 
 export function inviteUrl(token: string): string {
@@ -43,7 +44,7 @@ export function parseAddressList(input: string): string[] {
   return input.split(/[\s,;]+/).map((s) => s.trim()).filter((s) => s.length > 0);
 }
 
-export type SendOutcome = "sent" | "already_member" | "already_invited" | "invalid" | "blocked";
+type SendOutcome = "sent" | "already_member" | "already_invited" | "invalid" | "blocked";
 
 export interface SendResult {
   address: string;
@@ -66,6 +67,23 @@ async function lockAddress(tx: Executor, email: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`seed_invite:${email}`}))`);
 }
 
+/** The live invite to an address, if one is held. */
+async function liveInviteFor(tx: Executor, email: string): Promise<{ id: number } | undefined> {
+  const [live] = await tx
+    .select({ id: seedInvitesTable.id })
+    .from(seedInvitesTable)
+    .where(and(eq(seedInvitesTable.email, email), inArray(seedInvitesTable.status, [...LIVE_SEED_INVITE_STATUSES])))
+    .limit(1);
+  return live;
+}
+
+/** A new link: its token, and the fields a send or a resend writes. */
+function freshSend(adminId: string) {
+  const token = randomToken();
+  const sentAt = new Date();
+  return { token, fields: { tokenHash: sha256Hex(token), status: "sent" as const, sentAt, expiresAt: new Date(sentAt.getTime() + EXPIRY_MS), sentBy: adminId } };
+}
+
 async function hasAccount(tx: Executor, email: string): Promise<boolean> {
   const [row] = await tx.select({ id: usersTable.id }).from(usersTable).where(sql`lower(${usersTable.email}) = ${email}`).limit(1);
   return !!row;
@@ -84,23 +102,18 @@ async function queueInviteEmail(tx: DbTransaction, email: string, token: string)
 /** Send one invite. Each address is its own transaction, so one address's failure leaves the rest of a list sent. */
 export async function sendSeedInvite(adminId: string, rawAddress: string): Promise<SendResult> {
   const email = normalizeAddress(rawAddress);
-  if (email.length > ADDRESS_MAX || !ADDRESS_SHAPE.test(email)) return { address: rawAddress, outcome: "invalid" };
+  if (email.length > ADDRESS_MAX || !isEmailShape(email)) return { address: rawAddress, outcome: "invalid" };
   return db.transaction(async (tx): Promise<SendResult> => {
     await lockAddress(tx, email);
     await expireStale(tx, eq(seedInvitesTable.email, email));
     if (await hasAccount(tx, email)) return { address: email, outcome: "already_member" };
-    const [live] = await tx
-      .select({ id: seedInvitesTable.id })
-      .from(seedInvitesTable)
-      .where(and(eq(seedInvitesTable.email, email), inArray(seedInvitesTable.status, [...LIVE_SEED_INVITE_STATUSES])))
-      .limit(1);
+    const live = await liveInviteFor(tx, email);
     if (live) return { address: email, outcome: "already_invited", inviteId: live.id };
     if (await suppressionBlock(tx, "invite", email)) return { address: email, outcome: "blocked" };
-    const token = randomToken();
-    const now = new Date();
+    const { token, fields } = freshSend(adminId);
     const [row] = await tx
       .insert(seedInvitesTable)
-      .values({ email, tokenHash: sha256Hex(token), status: "sent", sentAt: now, expiresAt: new Date(now.getTime() + SEED_INVITE_EXPIRY_DAYS * DAY_MS), sentBy: adminId })
+      .values({ email, ...fields })
       .returning({ id: seedInvitesTable.id });
     await queueInviteEmail(tx, email, token);
     return { address: email, outcome: "sent", inviteId: row!.id };
@@ -112,6 +125,8 @@ export type InviteActionResult =
   | { ok: false; status: 404 | 409; code: string; error: string };
 
 const NOT_FOUND = { ok: false, status: 404, code: "INVITE_NOT_FOUND", error: "That invite no longer exists." } as const;
+const conflict = (code: string, error: string) => ({ ok: false, status: 409, code, error }) as const;
+const JOINED = conflict("INVITE_JOINED", "This invite was already used to join.");
 
 /**
  * Resend: a new token (the old link stops working at once), a new 30 days,
@@ -127,25 +142,19 @@ export async function resendSeedInvite(adminId: string, id: number): Promise<Inv
     await expireStale(tx, eq(seedInvitesTable.id, id));
     const [row] = await tx.select().from(seedInvitesTable).where(eq(seedInvitesTable.id, id)).for("update");
     if (!row) return NOT_FOUND;
-    if (row.status === "joined") return { ok: false, status: 409, code: "INVITE_JOINED", error: "This invite was already used to join." };
-    if (row.status === "revoked") return { ok: false, status: 409, code: "INVITE_REVOKED", error: "This invite was revoked. Send a new one instead." };
-    if (!row.email) return { ok: false, status: 409, code: "INVITE_ADDRESS_GONE", error: "This invite's address has been deleted. Send a new one instead." };
+    if (row.status === "joined") return JOINED;
+    if (row.status === "revoked") return conflict("INVITE_REVOKED", "This invite was revoked. Send a new one instead.");
+    if (!row.email) return conflict("INVITE_ADDRESS_GONE", "This invite's address has been deleted. Send a new one instead.");
     const email = row.email;
-    if (await hasAccount(tx, email)) return { ok: false, status: 409, code: "ALREADY_MEMBER", error: "This address already has an account." };
-    if (row.status === "expired") {
-      const [other] = await tx
-        .select({ id: seedInvitesTable.id })
-        .from(seedInvitesTable)
-        .where(and(eq(seedInvitesTable.email, email), inArray(seedInvitesTable.status, [...LIVE_SEED_INVITE_STATUSES])))
-        .limit(1);
-      if (other) return { ok: false, status: 409, code: "ALREADY_INVITED", error: "A newer invite to this address is still open." };
+    if (await hasAccount(tx, email)) return conflict("ALREADY_MEMBER", "This address already has an account.");
+    if (row.status === "expired" && (await liveInviteFor(tx, email))) {
+      return conflict("ALREADY_INVITED", "A newer invite to this address is still open.");
     }
-    if (await suppressionBlock(tx, "invite", email)) return { ok: false, status: 409, code: "ADDRESS_BLOCKED", error: "This address asked not to receive invites." };
-    const token = randomToken();
-    const now = new Date();
+    if (await suppressionBlock(tx, "invite", email)) return conflict("ADDRESS_BLOCKED", "This address asked not to receive invites.");
+    const { token, fields } = freshSend(adminId);
     await tx
       .update(seedInvitesTable)
-      .set({ tokenHash: sha256Hex(token), status: "sent", sentAt: now, openedAt: null, expiresAt: new Date(now.getTime() + SEED_INVITE_EXPIRY_DAYS * DAY_MS), sentBy: adminId })
+      .set({ ...fields, openedAt: null })
       .where(eq(seedInvitesTable.id, id));
     await queueInviteEmail(tx, email, token);
     return { ok: true };
@@ -162,12 +171,12 @@ export async function revokeSeedInvite(adminId: string, id: number): Promise<Inv
   if (row) return { ok: true };
   const [existing] = await db.select({ status: seedInvitesTable.status }).from(seedInvitesTable).where(eq(seedInvitesTable.id, id));
   if (!existing) return NOT_FOUND;
-  if (existing.status === "joined") return { ok: false, status: 409, code: "INVITE_JOINED", error: "This invite was already used to join." };
+  if (existing.status === "joined") return JOINED;
   return { ok: true }; // already revoked: the state asked for holds
 }
 
 /** What a followed link shows. Never the invited address (plan: a token never reveals it). */
-export type InviteLinkState = "valid" | "used" | "revoked" | "expired" | "unknown";
+type InviteLinkState = "valid" | "used" | "revoked" | "expired" | "unknown";
 
 /**
  * Following the link: records the first open since the latest send, and
@@ -223,7 +232,7 @@ export async function consumeSeedInvite(tx: DbTransaction, rawToken: unknown, us
   return result;
 }
 
-export interface InviteListRow {
+interface InviteListRow {
   id: number;
   email: string | null;
   status: SeedInviteStatus;
@@ -260,7 +269,7 @@ export async function listSeedInvites(limit = 1000): Promise<InviteListRow[]> {
   }));
 }
 
-export interface SeedInviteSummary {
+interface SeedInviteSummary {
   sent: number;
   joined: number;
   notYetOpened: number;
@@ -286,7 +295,7 @@ export async function seedInviteSummary(): Promise<SeedInviteSummary> {
   return { sent: row?.sent ?? 0, joined: row?.joined ?? 0, notYetOpened: row?.notYetOpened ?? 0, joinedAndSubmitted: row?.joinedAndSubmitted ?? 0 };
 }
 
-export interface InviteRetentionResult {
+interface InviteRetentionResult {
   invitesExpired: number;
   inviteAddressesCleared: number;
 }
@@ -323,9 +332,10 @@ export async function runSeedInviteRetention(now = new Date()): Promise<InviteRe
 const INVITE_COOKIE_OPTIONS = { secure: true, sameSite: "none", path: "/", httpOnly: true } as const;
 
 export function setInviteCookie(res: Pick<import("express").Response, "cookie">, token: string): void {
-  res.cookie(INVITE_COOKIE, token, { ...INVITE_COOKIE_OPTIONS, maxAge: SEED_INVITE_EXPIRY_DAYS * DAY_MS });
+  res.cookie(INVITE_COOKIE, token, { ...INVITE_COOKIE_OPTIONS, maxAge: EXPIRY_MS });
 }
 
+/** After a sign-up commits: the invite cookie, used or not, has done its job. Clearing an absent one is harmless. */
 export function clearInviteCookie(res: Pick<import("express").Response, "clearCookie">): void {
   res.clearCookie(INVITE_COOKIE, INVITE_COOKIE_OPTIONS);
 }

@@ -7,6 +7,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/admin/ResponsiveTable";
 import { Button } from "@/components/ui/Button";
 import { Loader2, RefreshCw } from "lucide-react";
+import { readError } from "@/components/admin/readError";
 import {
   type InviteRow,
   type SendResultRow,
@@ -21,11 +22,6 @@ import {
 // A typed alias, not an inline JSX generic (see emailQueue.tsx: the dev
 // plugin breaks `<ResponsiveTable<T>`).
 const InvitesTable = ResponsiveTable<InviteRow>;
-
-async function errorOf(r: Response): Promise<string> {
-  const body = (await r.json().catch(() => null)) as { error?: string } | null;
-  return body?.error ?? `Something went wrong (HTTP ${r.status}).`;
-}
 
 function SendForm({ onSent }: { onSent: () => void }) {
   const [addresses, setAddresses] = useState("");
@@ -44,7 +40,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ addresses }),
       });
-      if (!r.ok) { setError(await errorOf(r)); return; }
+      if (!r.ok) { setError(await readError(r)); return; }
       const body = (await r.json()) as { results: SendResultRow[] };
       setResults(body.results);
       if (body.results.some((x) => x.outcome === "sent")) setAddresses("");
@@ -105,7 +101,7 @@ function RowActions({ row, onChanged }: { row: InviteRow; onChanged: () => void 
     setNote(null);
     try {
       const r = await fetch(`/api/admin/invites/${row.id}/${action}`, { method: "POST", credentials: "include" });
-      if (!r.ok) { setNote({ tone: "bad", text: await errorOf(r) }); return; }
+      if (!r.ok) { setNote({ tone: "bad", text: await readError(r) }); return; }
       setNote({ tone: "ok", text: action === "resend" ? "Sent again with a new link." : "Revoked." });
       onChanged();
     } catch {
@@ -116,20 +112,22 @@ function RowActions({ row, onChanged }: { row: InviteRow; onChanged: () => void 
     }
   };
 
-  if (!canResend(row) && !canRevoke(row)) return <span className="text-xs text-muted-foreground">—</span>;
+  const resendable = canResend(row);
+  const revocable = canRevoke(row);
+  if (!resendable && !revocable) return <span className="text-xs text-muted-foreground">—</span>;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {canResend(row) && (
+      {resendable && (
         <Button variant="outline" size="sm" disabled={busy != null} onClick={() => act("resend")}>
           {busy === "resend" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Resend"}
         </Button>
       )}
-      {canRevoke(row) && !confirmRevoke && (
+      {revocable && !confirmRevoke && (
         <Button variant="outline" size="sm" disabled={busy != null} onClick={() => setConfirmRevoke(true)}>
           Revoke
         </Button>
       )}
-      {canRevoke(row) && confirmRevoke && (
+      {revocable && confirmRevoke && (
         <>
           <Button variant="danger" size="sm" disabled={busy != null} onClick={() => act("revoke")}>
             {busy === "revoke" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Confirm revoke"}
@@ -151,7 +149,7 @@ export default function AdminInvites() {
   const load = useCallback(() => {
     fetch("/api/admin/invites", { credentials: "include" })
       .then(async (r) => {
-        if (!r.ok) throw new Error(await errorOf(r));
+        if (!r.ok) throw new Error(await readError(r));
         return (await r.json()) as { invites: InviteRow[] };
       })
       .then((b) => { setRows(b.invites); setError(null); })

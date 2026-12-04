@@ -2,7 +2,7 @@
  * @purpose OAuth and session routes: Google and Apple login, provider linking and the two callbacks, logout, GET /auth/user with the resolved entitlements, the entitlement-version probe, and the admin-mode toggle.
  * @subsystem accounts-auth
  */
-import { clearInviteCookie, consumeSeedInvite, inviteTokenFrom, type ConsumeResult } from "../lib/seedInvites";
+import { clearInviteCookie, consumeSeedInvite, inviteTokenFrom } from "../lib/seedInvites";
 import { isRealAdminRequest } from "../lib/adminIdentity";
 import {
   getGridRevision,
@@ -883,10 +883,8 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
 
   type Created = { ok: true; sid: string; pending: PendingRow } | { ok: false; status: number; body: Record<string, string> };
   let result: Created;
-  let invite = "none" as ConsumeResult;
   try {
     result = await db.transaction(async (tx): Promise<Created> => {
-      invite = "none";
       const pending = await claimPendingIdentity(tx, hash);
       if (!pending) return { ok: false, status: 404, body: PENDING_EXPIRED };
       if (pending.email) {
@@ -913,7 +911,7 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
       if (outcome !== "connected") throw new IdentityTakenError();
       // The invite this browser followed is consumed with the account, or not
       // at all (launch Phase 13, increment 4).
-      invite = await consumeSeedInvite(tx, inviteTokenFrom(req), user.id);
+      await consumeSeedInvite(tx, inviteTokenFrom(req), user.id);
       await tx.delete(pendingSignInIdentitiesTable).where(eq(pendingSignInIdentitiesTable.tokenHash, hash));
       const sessionData: SessionData = {
         user: {
@@ -946,7 +944,7 @@ router.post("/auth/pending-identity/create", async (req: Request, res: Response)
   if (!result.ok) { res.status(result.status).json(result.body); return; }
   setSessionCookie(res, result.sid);
   clearSignInCookie(res, PENDING_IDENTITY_COOKIE);
-  if (invite !== "none") clearInviteCookie(res);
+  clearInviteCookie(res);
   setLastSignInCookie(res, result.pending.provider as OAuthProvider);
   // `signup` tells the web app a provider created this account, so the funnel
   // can count the sign-up once (launch Phase 16, increment 3).

@@ -2,6 +2,7 @@
  * @purpose The Invites screen's words (launch Phase 13, increment 4): every invite state and every per-address send outcome said in plain words, and which actions an invite offers.
  * @subsystem admin-console
  */
+import { formatShortDate } from "@/lib/formatDate";
 
 export type InviteStatus = "sent" | "opened" | "joined" | "revoked" | "expired";
 export type SendOutcome = "sent" | "already_member" | "already_invited" | "invalid" | "blocked" | "failed";
@@ -59,8 +60,7 @@ export function canRevoke(row: Pick<InviteRow, "status">): boolean {
 
 /** A date for the list: the day, in the admin's own time zone, or a dash. */
 export function shortDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return iso ? formatShortDate(iso) : "—";
 }
 
 /** The send summary line: how many of how many went out. */
