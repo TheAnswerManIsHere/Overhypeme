@@ -284,6 +284,37 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     assert.equal((await openItems()).length, 4);
   });
 
+  it("a missing lifetime payment whose chargeback was lost says it gives no access, by the membership policy", async () => {
+    useAccount();
+    const m = await member();
+    const life = account.buyOnce(m.customer, m.userId, "lifetime");
+    await deliver(...life.events);
+    const opened = account.openDispute(life.paymentIntent.id);
+    await deliver(...opened.events);
+    await deliver(...account.closeDispute(opened.dispute.id, "lost"));
+    useAccount(); // a new Stripe account without that payment
+    const summary = await check();
+    assert.equal(summary.complete, true, summary.incomplete.join("; "));
+    const items = await openItems();
+    const item = items.find((i) => i.objectId === life.paymentIntent.id);
+    assert.equal(item?.kind, "unverifiable", JSON.stringify(items));
+    // Its lifecycle is still "active": only the policy knows the lost chargeback took the access.
+    assert.match(item!.sentence, /gives no access from it/);
+  });
+
+  it("a lifetime payment Stripe fails to return leaves the run incomplete, even when its other reads succeed", async () => {
+    useAccount();
+    const m = await member();
+    const life = account.buyOnce(m.customer, m.userId, "lifetime");
+    await deliver(...life.events);
+    account.failNextReads("payment_intent", 1); // a 500, not "no such object"
+    const summary = await check();
+    assert.equal(summary.complete, false);
+    assert.ok(summary.incomplete.some((r) => r.includes(life.paymentIntent.id)), summary.incomplete.join("; "));
+    const items = await openItems();
+    assert.deepEqual(items.map((i) => [i.objectId, i.kind]), [[life.paymentIntent.id, "unreadable"]]);
+  });
+
   it("a withheld pack purchase and a withheld pack refund are each found", async () => {
     useAccount();
     const m = await member();

@@ -182,23 +182,29 @@ class Run {
   }
 
   /**
-   * After a read of an object our records name failed: whether the failure was
-   * Stripe saying the object does not exist in this account. If so it is a
-   * finding a person settles — the record may come from an earlier Stripe
-   * account, or the object was deleted — and the object was read in full: no
-   * later read can answer differently, so it is never a reason the run is
-   * incomplete. Any other failure leaves the caller to record it unreadable.
+   * Reads an object our records name, by `probe`, and says which of three
+   * answers came back: it is there, Stripe says this account does not have it,
+   * or the read failed. "Absent" is a finding a person settles — the record may
+   * come from an earlier Stripe account, or the object was deleted — and the
+   * object was read in full: no later read can answer differently, so it is
+   * never a reason the run is incomplete. "Failed" is left to the caller, which
+   * records it unreadable: a caller never treats it as "there".
    */
-  async isAbsent(objectId: string, userId: string | null, what: string, probe: () => Promise<unknown>, gives?: boolean): Promise<boolean> {
-    try { await probe(); return false; } catch (err) {
-      if (!isStripeResourceMissing(err)) return false;
+  async lookUp(objectId: string, userId: string | null, what: string, probe: () => Promise<unknown>, gives?: boolean): Promise<"present" | "absent" | "failed"> {
+    try { await probe(); return "present"; } catch (err) {
+      if (!isStripeResourceMissing(err)) return "failed";
     }
     this.absent.add(objectId);
     this.examined.add(objectId);
     const access = gives === undefined ? "" : gives ? " Our record still gives this member access." : " Our record gives no access from it.";
     this.add("unverifiable", objectId, userId,
       `Our record names ${what} ${objectId}, which this Stripe account does not have: it may come from an earlier Stripe account, or have been deleted.${access} Look it up in Stripe's dashboard and decide what the record should say.`);
-    return true;
+    return "absent";
+  }
+
+  /** After another read of the object failed: true when Stripe says this account does not have it (recorded as above). */
+  async isAbsent(objectId: string, userId: string | null, what: string, probe: () => Promise<unknown>, gives?: boolean): Promise<boolean> {
+    return (await this.lookUp(objectId, userId, what, probe, gives)) === "absent";
   }
 
   async owner(metaUserId: string | null | undefined, customerId: string | null): Promise<Owner> {
@@ -227,7 +233,7 @@ const modeFilter = (live: boolean) =>
 
 type SourceRow = {
   userId: string;
-  sourceType: string;
+  sourceType: "stripe_subscription" | "stripe_lifetime_payment";
   providerRef: string | null;
   isMembershipProduct: boolean | null;
   lifecycleStatus: string;
@@ -247,7 +253,7 @@ type SourceRow = {
  */
 function qualifies(row: SourceRow, state: { lifecycleStatus: string; isMembershipProduct: boolean | null; graceExpiresAt: Date | null }, held: boolean, asOf: Date): boolean {
   return qualifySource({
-    id: row.id, sourceType: "stripe_subscription", providerRef: row.providerRef,
+    id: row.id, sourceType: row.sourceType, providerRef: row.providerRef,
     isMembershipProduct: state.isMembershipProduct, lifecycleStatus: state.lifecycleStatus,
     graceExpiresAt: state.graceExpiresAt, disputeLossRevokedAt: row.disputeLossRevokedAt, hasOpenDispute: held,
   }, asOf).qualifies;
@@ -313,12 +319,15 @@ async function checkSubscriptionSource(run: Run, stripe: StripeApi, row: SourceR
   }
 }
 
-/** False when the payment is not in this Stripe account, so its disputes are not listed. */
-async function checkLifetimeSource(run: Run, stripe: StripeApi, row: SourceRow): Promise<boolean> {
+/** False when the payment was not read (absent from this Stripe account, or unreadable), so its disputes are not listed. */
+async function checkLifetimeSource(run: Run, stripe: StripeApi, row: SourceRow, held: boolean): Promise<boolean> {
   const pi = row.providerRef!;
   // Read first: Stripe answers a payment it does not have with an empty list
-  // of charges, which would read as "paid, not refunded".
-  if (await run.isAbsent(pi, row.userId, "lifetime payment", () => stripe.paymentIntents.retrieve(pi), row.lifecycleStatus === "active")) return false;
+  // of charges, which would read as "paid, not refunded". Access is the
+  // membership policy's answer, an open dispute's hold and a lost chargeback included.
+  const found = await run.lookUp(pi, row.userId, "lifetime payment", () => stripe.paymentIntents.retrieve(pi), qualifies(row, row, held, new Date()));
+  if (found === "absent") return false;
+  if (found === "failed") { run.unreadable(pi, row.userId, "lifetime payment", "Stripe did not answer"); return false; }
   let read: { verified: boolean; refunded: boolean };
   try {
     read = await readLifetimeRefund(stripe, pi);
@@ -648,7 +657,7 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
     run.checkStop();
     if (row.sourceType === "stripe_subscription") await checkSubscriptionSource(run, stripe, row, local.held.has(row.id));
     else {
-      if (await checkLifetimeSource(run, stripe, row)) await checkDisputesOn(run, stripe, row.providerRef!, row.userId, local.disputes);
+      if (await checkLifetimeSource(run, stripe, row, local.held.has(row.id))) await checkDisputesOn(run, stripe, row.providerRef!, row.userId, local.disputes);
     }
   }
   for (const p of local.purchases) { run.checkStop(); await checkCreditPurchase(run, stripe, p); }
