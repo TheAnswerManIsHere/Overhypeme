@@ -13,6 +13,7 @@ import { Layout } from "@/components/layout/Layout";
 import { UserAvatar } from "@/components/UserAvatar";
 import { FactCard } from "@/components/facts/FactCard";
 import { LoadMore } from "@/components/ui/LoadMore";
+import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { displayPronouns } from "@/lib/pronouns";
 import {
   creatorKeys, fetchCreator, fetchCreatorItems,
@@ -138,7 +139,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
                 </button>
               ))}
             </div>
-            <CreatorList key={tab} handle={c.handle} kind={tab} />
+            <CreatorList handle={c.handle} kind={tab} />
           </>
         )}
       </div>
@@ -147,6 +148,9 @@ function CreatorView({ creator: c }: { creator: Creator }) {
 }
 
 function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }) {
+  // Switching tabs keeps this list mounted, so a tab visited before starts
+  // again from its first page (PR #1577 round 1).
+  useFirstPageOnFilterChange(creatorKeys.items(handle, kind));
   const list = useInfiniteQuery({
     queryKey: creatorKeys.items(handle, kind),
     queryFn: ({ pageParam }) => fetchCreatorItems(handle, kind, pageParam),
@@ -154,7 +158,7 @@ function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }
     getNextPageParam: (last) => last.next,
   });
   if (list.isPending) return <div className="py-10 text-center text-muted-foreground" data-testid="creator-list-loading">Loading…</div>;
-  if (list.isError) {
+  if (list.isError && !list.data?.pages.length) {
     return (
       <div className="py-10 text-center" data-testid="creator-list-error">
         <p className="text-muted-foreground">These didn't load.</p>
@@ -185,7 +189,12 @@ function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }
             ))}
         </div>
       )}
-      <LoadMore hasMore={list.hasNextPage} loading={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
+      <LoadMore
+        hasMore={list.hasNextPage}
+        loading={list.isFetchingNextPage || (list.isError && list.isFetching)}
+        failed={list.isError}
+        onMore={() => void (list.isError && !list.isFetchNextPageError ? list.refetch() : list.fetchNextPage())}
+      />
     </div>
   );
 }

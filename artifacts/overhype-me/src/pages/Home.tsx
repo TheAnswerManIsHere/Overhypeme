@@ -407,7 +407,7 @@ export default function Home() {
                   />
                 ))}
               </div>
-              <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} onMore={pages.loadMore} endText="That's every fact here." />
+              <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
             </>
           ) : (
             <p className="text-muted-foreground text-center py-12 text-lg">No facts found. Better start running.</p>

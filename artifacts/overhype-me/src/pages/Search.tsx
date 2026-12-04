@@ -101,7 +101,7 @@ export default function Search() {
             </div>
           )}
 
-          {!isLoading && pages.error && facts.length === 0 && (
+          {!isLoading && pages.error && (
             <div className="text-center py-12" data-testid="search-error">
               <p className="text-muted-foreground">The search didn't load. Check your connection and try again.</p>
             </div>
@@ -112,7 +112,7 @@ export default function Search() {
               {facts.map(fact => (
                 <FactCard key={fact.id} fact={fact} />
               ))}
-              <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} onMore={pages.loadMore} endText="That's every match." />
+              <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every match." />
             </div>
           )}
 

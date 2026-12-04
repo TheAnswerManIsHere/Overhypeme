@@ -27,14 +27,19 @@ function factsRoute(url: URL, totalFor: (search: string | null) => number): Resp
 }
 
 let calls: string[] = [];
+let failNext: ((url: URL) => boolean) | null = null;
 function renderSearch(totalFor: (search: string | null) => number, history: string[]) {
   calls = [];
+  failNext = null;
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = new URL(input, "http://localhost");
     calls.push(url.pathname + url.search);
     if (url.pathname === "/api/users/me") return ok({ searchHistory: history });
     if (url.pathname === "/api/users/me/search-history") return new Response(null, { status: 204 });
-    if (url.pathname === "/api/facts") return factsRoute(url, totalFor);
+    if (url.pathname === "/api/facts") {
+      if (failNext?.(url)) { failNext = null; return new Response("{}", { status: 503, headers: { "content-type": "application/json" } }); }
+      return factsRoute(url, totalFor);
+    }
     return ok({}, 404);
   }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -86,5 +91,32 @@ describe("the search screen", () => {
     fireEvent.click(screen.getByTestId("recent-search"));
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
     expect(screen.getByTestId("list-end")).toBeTruthy();
+  });
+
+  // PR #1577 round 1: going back to a search paged before starts again from its first page.
+  it("going back to a search paged before shows its first page", async () => {
+    renderSearch((s) => (s === "kick" ? 4 : 45), ["kick"]);
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    fireEvent.click(screen.getByTestId("load-more"));
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(40));
+    fireEvent.click(screen.getByTestId("recent-search"));
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
+    fireEvent.change(screen.getByPlaceholderText("Type to search..."), { target: { value: "" } });
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    expect(screen.getByTestId("load-more").textContent).toBe("Load more");
+  });
+
+  // PR #1577 round 1: a failed later page is said, not silent, and can be tried again.
+  it("a failed Load more keeps the results, says so, and Try again loads the page", async () => {
+    renderSearch(() => 30, []);
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    failNext = (u) => u.searchParams.get("offset") === "20";
+    fireEvent.click(screen.getByTestId("load-more"));
+    expect(await screen.findByTestId("load-more-failed")).toBeTruthy();
+    expect(screen.getAllByTestId("fact-card")).toHaveLength(20);
+    expect(screen.queryByTestId("search-error")).toBeNull();
+    fireEvent.click(screen.getByTestId("load-more"));
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(30));
+    expect(screen.queryByTestId("load-more-failed")).toBeNull();
   });
 });
