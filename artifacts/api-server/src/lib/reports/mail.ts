@@ -8,7 +8,7 @@ import { contentReportsTable, usersTable, type ContentReport, type ReportTargetK
 import { sendEmail } from "../email";
 import { logger } from "../logger";
 
-const NOUN: Record<ReportTargetKind, string> = {
+export const NOUN: Record<ReportTargetKind, string> = {
   meme: "meme", overhype: "Overhype", photo: "photo", fact: "fact", comment: "comment",
 };
 
@@ -46,19 +46,25 @@ export function ownerNoticeEmail(kind: ReportTargetKind, category: ContentReport
     };
   }
   return {
-    subject: `Your ${noun} is back`,
-    text: `We reviewed a report about one of your ${noun}s on Overhype.me and it is visible again. Nothing else changed.`,
+    subject: `A report about your ${noun} is closed`,
+    text: `We reviewed a report about one of your ${noun}s on Overhype.me, and it is no longer hidden because of that report. Nothing else about it changed.`,
   };
+}
+
+/** The email of the account that owned a reported item, while it still exists. */
+export async function ownerEmailOf(report: ContentReport): Promise<string | null> {
+  const ownerId = typeof report.targetSnapshot.ownerId === "string" ? report.targetSnapshot.ownerId : null;
+  if (!ownerId) return null;
+  const [u] = await db.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, ownerId)).limit(1);
+  return u?.email ?? null;
 }
 
 /** Tell an item's owner; recorded on the report. Never throws. */
 export async function notifyOwner(report: ContentReport, notice: OwnerNotice): Promise<void> {
-  const ownerId = typeof report.targetSnapshot.ownerId === "string" ? report.targetSnapshot.ownerId : null;
-  if (!ownerId) return;
   try {
-    const [u] = await db.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, ownerId)).limit(1);
-    if (!u?.email) return;
-    await sendEmail({ to: u.email, kind: "report_owner_notice", ...ownerNoticeEmail(report.targetKind, report.category, notice) });
+    const email = await ownerEmailOf(report);
+    if (!email) return;
+    await sendEmail({ to: email, kind: "report_owner_notice", ...ownerNoticeEmail(report.targetKind, report.category, notice) });
     await db.update(contentReportsTable).set({ ownerNotifiedAt: new Date() }).where(eq(contentReportsTable.id, report.id));
   } catch (err) {
     logger.warn({ err, reportId: report.id }, "[reports] owner notice not queued");

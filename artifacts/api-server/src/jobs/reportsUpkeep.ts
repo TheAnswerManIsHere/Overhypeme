@@ -1,5 +1,5 @@
 /**
- * @purpose The reports upkeep run (launch Phase 9, increment 2), every fifteen minutes: re-alerts an unresolved urgent report at 24 and 40 hours, retries handling copies still pending and re-alerts a report whose preservation or child-safety hand-off is pending, destroys handling copies past their Q13 expiry, and clears legal reporters' contact details 3 years after their matter closed.
+ * @purpose The reports upkeep run (launch Phase 9, increments 2 and 3), every fifteen minutes: re-alerts an unresolved urgent report at 24 and 40 hours, retries handling copies still pending and re-alerts a report whose preservation or child-safety hand-off is pending, destroys handling copies past their Q13 expiry, and clears legal reporters' and counter-notice senders' contact details 3 years after their matter closed.
  * @subsystem community
  *
  * Idempotent and safe on several instances: each re-alert is a conditional
@@ -8,7 +8,7 @@
  */
 import { and, eq, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { REPORTER_IDENTITY_FORM_KEYS, contentReportsTable } from "@workspace/db/schema";
+import { REPORTER_IDENTITY_FORM_KEYS, contentReportsTable, copyrightCounterNoticesTable } from "@workspace/db/schema";
 import { reportOperationalAlert } from "../lib/operationalAlerts";
 import { expireHandlingCopies, makeHandlingCopy, pendingCopyClaims } from "../lib/reports/handlingCopies";
 import { logger } from "../lib/logger";
@@ -70,6 +70,19 @@ export async function runReportsUpkeep(now = new Date()): Promise<UpkeepResult> 
     ))
     .returning({ id: contentReportsTable.id });
   result.contactsCleared = cleared.length;
+
+  // A counter-notice's sender, likewise 3 years after its matter closed: the
+  // material restored, a court action reported, or the counter-notice refused
+  // (launch Phase 9, increment 3).
+  const clearedCounters = await db.update(copyrightCounterNoticesTable)
+    .set({ name: null, email: null, address: null, phone: null, signature: null, contactClearedAt: now })
+    .where(and(
+      isNull(copyrightCounterNoticesTable.contactClearedAt),
+      lt(sql`COALESCE(${copyrightCounterNoticesTable.restoredAt}, ${copyrightCounterNoticesTable.courtActionAt},
+        CASE WHEN ${copyrightCounterNoticesTable.status} = 'rejected' THEN ${copyrightCounterNoticesTable.decidedAt} END)`, new Date(now.getTime() - CONTACT_RETENTION_MS)),
+    ))
+    .returning({ id: copyrightCounterNoticesTable.id });
+  result.contactsCleared += clearedCounters.length;
 
   if (result.realerted || result.copiesMade || result.copiesPending || result.copiesExpired || result.contactsCleared) {
     logger.info(result, "[reports] upkeep run");

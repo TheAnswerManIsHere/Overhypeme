@@ -14,10 +14,10 @@ import express, { type Express } from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { usersTable, factsTable, commentsTable, pendingReviewsTable, hashtagsTable, factHashtagsTable } from "@workspace/db/schema";
+import { usersTable, factsTable, commentsTable, contentRestrictionsTable, pendingReviewsTable, hashtagsTable, factHashtagsTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderGag } from "@workspace/api-zod";
-import { eq, inArray, like } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 
 import usersRouter from "../routes/users.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
@@ -45,6 +45,13 @@ async function cleanup() {
   const users = await db.select({ id: usersTable.id }).from(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
   const ids = users.map((u) => u.id);
   if (ids.length) {
+    const comments = await db.select({ id: commentsTable.id }).from(commentsTable).where(inArray(commentsTable.authorId, ids));
+    if (comments.length) {
+      await db.delete(contentRestrictionsTable).where(and(
+        eq(contentRestrictionsTable.targetKind, "comment"),
+        inArray(contentRestrictionsTable.targetKey, comments.map((c) => String(c.id))),
+      ));
+    }
     await db.delete(commentsTable).where(inArray(commentsTable.authorId, ids));
     await db.delete(pendingReviewsTable).where(inArray(pendingReviewsTable.submittedById, ids));
     await db.delete(factsTable).where(inArray(factsTable.submittedById, ids));
@@ -139,23 +146,25 @@ async function seedMix(userId: string, seed: number) {
 
   // Comments in every state, on live and taken-down facts, including a status
   // no code writes: it must read as Under Review, never as live.
-  const shapes: { status: string; flagged: boolean; on: "live" | "gone"; is: Status }[] = [
-    { status: "pending", flagged: false, on: "live", is: "review" },
-    { status: "pending", flagged: false, on: "gone", is: "review" },
-    { status: "approved", flagged: false, on: "live", is: "live" },
-    { status: "approved", flagged: true, on: "live", is: "review" },
-    { status: "approved", flagged: false, on: "gone", is: "gone" },
-    { status: "approved", flagged: true, on: "gone", is: "review" },
-    { status: "rejected", flagged: true, on: "live", is: "declined" },
-    { status: "rejected", flagged: false, on: "gone", is: "declined" },
-    { status: "weird", flagged: false, on: "live", is: "review" },
+  const shapes: { status: string; restricted: boolean; on: "live" | "gone"; is: Status }[] = [
+    { status: "pending", restricted: false, on: "live", is: "review" },
+    { status: "pending", restricted: false, on: "gone", is: "review" },
+    { status: "approved", restricted: false, on: "live", is: "live" },
+    { status: "approved", restricted: true, on: "live", is: "review" },
+    { status: "approved", restricted: false, on: "gone", is: "gone" },
+    { status: "approved", restricted: true, on: "gone", is: "review" },
+    { status: "rejected", restricted: true, on: "live", is: "declined" },
+    { status: "rejected", restricted: false, on: "gone", is: "declined" },
+    { status: "weird", restricted: false, on: "live", is: "review" },
   ];
   for (let i = 0; i < 40; i++) {
     const shape = shapes[i % shapes.length]!;
     const [row] = await db.insert(commentsTable).values({
       factId: shape.on === "live" ? pick(liveIds) : pick(goneIds), authorId: userId,
-      text: `comment ${i}`, status: shape.status, flagged: shape.flagged, createdAt: pick(INSTANTS),
+      text: `comment ${i}`, status: shape.status, createdAt: pick(INSTANTS),
     }).returning({ id: commentsTable.id });
+    // A report's restriction keeps an approved comment off the site (launch Phase 9, increment 2).
+    if (shape.restricted) await db.insert(contentRestrictionsTable).values({ targetKind: "comment", targetKey: String(row!.id), cause: "report" });
     expect("comments", shape.is, `comment:${row!.id}`);
   }
   return expected;
@@ -297,13 +306,14 @@ describe("GET /users/me/submissions — what each card may show", () => {
     assert.equal(byText.get("{NAME} second"), "preparing");
   });
 
-  it("shows a declined comment's note, marks a hidden one, and never shows a flag's explanation otherwise", async () => {
+  it("shows a declined comment's note, marks one a report hides, and never shows a note otherwise", async () => {
     const { id, bearer } = await createUser();
     const fact = await liveFact(id, "{NAME} has opinions", new Date());
-    await db.insert(commentsTable).values([
-      { factId: fact.id, authorId: id, text: "declined one", status: "rejected", flagged: true, flagReason: "Off topic." },
-      { factId: fact.id, authorId: id, text: "hidden one", status: "approved", flagged: true, flagReason: "Spam detected by AI" },
-    ]);
+    const [, hidden] = await db.insert(commentsTable).values([
+      { factId: fact.id, authorId: id, text: "declined one", status: "rejected", flagReason: "Off topic." },
+      { factId: fact.id, authorId: id, text: "hidden one", status: "approved", flagReason: "Spam detected by AI" },
+    ]).returning({ id: commentsTable.id });
+    await db.insert(contentRestrictionsTable).values({ targetKind: "comment", targetKey: String(hidden!.id), cause: "report" });
     const app = makeApp();
     const declined = await request(app).get("/users/me/submissions?type=comments&status=declined").set("authorization", bearer);
     assert.equal(declined.body.items[0].teamNote, "Off topic.");

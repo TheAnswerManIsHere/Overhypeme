@@ -705,7 +705,7 @@ async function purgeAccount(userId: string): Promise<void> {
       await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "comment"), inArray(reactionsTable.targetId, commentIds)));
       await tx.delete(commentsTable).where(inArray(commentsTable.id, commentIds));
       // Each fact the person commented on is recounted from the comments that
-      // survive, by the public listing's predicate (approved, not flagged):
+      // survive, by the public listing's predicate (approved, not restricted):
       // the same "recount what survives" the reactions get below.
       await tx.execute(sql`
         UPDATE facts f SET comment_count = (
