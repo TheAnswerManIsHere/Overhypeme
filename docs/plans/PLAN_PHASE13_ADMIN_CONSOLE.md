@@ -36,9 +36,13 @@ have stylized examples of each fact). q10 1. q11 1. Approved".*
      verdict and reason. You decide every one, by keyboard.
    - **Invites:** send one emailed, single-use invite per person; see who
      opened theirs and who joined; resend; revoke.
-   - **Help** on every member page, written for members: a "?" beside the
-     confusing controls, each help page at its own public address, and
-     "Still stuck? Contact us" at the end of each (amended 2026-12-04, Q12).
+   - **Help on every member page:** a side panel with search, plus
+     tap-open "?" tips beside confusing controls. Tips use the help page's
+     own words and link to more detail. Each help page also has a public
+     address that works signed out or suspended, and ends with "Still
+     stuck? Contact us" with the support category selected. Putting
+     task-essential limits, rules and credit explanations directly on the
+     screen belongs to Phase 17, as you decided in Q12.
    - **A short settings page** holding only what you change during an
      incident (the two daily upload caps, the per-credit spending ceiling,
      Stripe live mode); everything else lives in code, with nothing
@@ -706,9 +710,16 @@ reverses half of it.
   control. It opens on tap or click (hover alone does nothing on a phone),
   says two or three sentences, and ends with "Read more" into that page's
   help.
-  - The tip's text is a named passage of the member help page, carried in
-    the member bundle; there is no second copy, so a tip and its page cannot
-    disagree. A tip naming a passage that does not exist fails generation.
+  - The tip's text is a named passage of the member help page; there is
+    no second copy, so a tip and its page cannot disagree. A tip naming a
+    passage that does not exist fails generation.
+  - **Loading:** the generator derives each tip's short passage from the
+    same Markdown as its help page and emits it as separately loadable tip
+    content. Ordinary pages hold passage identifiers only; opening a tip
+    loads its short content; rendering a closed tip loads nothing. Full help
+    pages and search content load only through the side panel or `/help`.
+    "Read more" opens the corresponding help page in the panel. The
+    freshness check covers both outputs.
   - It reuses the admin `FieldInfo` popover's pattern (keyboard reachable,
     Escape closes, labelled for screen readers).
   - Which controls get one is a writing choice made page by page; each tip
@@ -725,9 +736,21 @@ reverses half of it.
     not-found page.
   - The bundle still loads only on a help surface (the panel or `/help`),
     never in another page's chunk.
+  - `/help` takes the same shell exemptions `/support` and the legal pages
+    already have: no suspended-account redirect (`setup-redirect.ts`) and
+    no name-and-pronouns sheet (`identity.ts`).
 - **Every help page ends with "Still stuck? Contact us,"** opening `/support`
   with the category already chosen. Each page names its category, which must
-  be one of `SUPPORT_CATEGORIES`, or generation fails.
+  be one of `SUPPORT_CATEGORIES`, or generation fails. The category is
+  selected whether `/support` is freshly opened or already open (its help
+  panel's link changes only the query); an already-typed email or message
+  is kept.
+- **Route inventory (implementation note):** the "24 non-admin routes"
+  count above is historical; the router-derived coverage must recognise the
+  current forms (literal paths, the creator-page pattern, the generated
+  legal routes, the not-found fallback), check redirect aliases at their
+  destinations, and exercise each distinct surface `/facts/:id/:sub?`
+  renders (fact page, meme builder, Overhype flow).
 - **Moved to Phase 17 (UX polish), not built here:** what a member must know
   to finish a task (limits, rules, what a credit buys) is written on the
   screen, not in a tip.
@@ -1026,7 +1049,14 @@ Runners: `pnpm test` (API, against the local test database),
     operator chapter;
   - every help page's "Still stuck?" link opens `/support` with a valid
     category preselected;
-  - a tip opens on tap and on keyboard, in the browser suite.
+  - a tip opens on tap and on keyboard, in the browser suite;
+  - opening a tip loads its tip content and not the full help bundle;
+    opening the panel loads the full bundle; a page with closed tips loads
+    neither;
+  - `/help` pages work through the real shell for a fresh signed-out
+    browser, a suspended account, and during read-only mode;
+  - "Still stuck?" selects the category on a fresh arrival and when
+    `/support` is already open, keeping a typed draft.
 - **Settings:**
   - the migration refuses on any differing production value;
   - it is idempotent;
