@@ -51,8 +51,10 @@ as Legendary. From there:
   below for the multi-item edge case.
 - A member whose subscription can still bill who starts another membership
   checkout is stopped with "You already have a membership." and sent to
-  **Manage billing**, so nobody pays for two by accident. Stripe is asked at
-  that moment, not our records, so a purchase made minutes ago counts.
+  **Manage billing**. Stripe is asked at that moment, not our records, so a
+  purchase made minutes ago counts. Two checkouts opened at the same moment
+  can still both go through; the daily check against Stripe then shows the
+  member as having two memberships, for an admin to cancel one.
 - If a payment fails, the subscription enters a **bounded grace window**
   before access is actually lost — one missed card doesn't cut anyone off
   immediately, but it isn't meant to be indefinite either. (In the rare case
@@ -285,10 +287,11 @@ down.
   once.** If Stripe can never deliver a message (a cancellation, a refund, a
   purchase), the member's access and credits stay as they were until the
   daily check finds it, usually within a day; a check that cannot read all of
-  Stripe changes nothing and tries again within the hour. Three things it
-  leaves for a person: removals over the five-member brake, a payment it
-  cannot tie to any account, and a record naming something this Stripe
-  account does not have. Stripe message types we do not act on are recorded
+  Stripe changes nothing and tries again within the hour. What it leaves for
+  a person includes removals over the five-member brake, a payment it cannot
+  tie to any account, a record naming something this Stripe account does not
+  have, a member with two memberships that can each bill (the panel says to
+  cancel the extra one in Stripe), and a repair that failed or was refused. Stripe message types we do not act on are recorded
   as "ignored", so the log never reads as if they were handled.
 - **The stored tier column itself can lag reality between [background sweeps](../ai-context/glossary.md#entitlement-sweep)
   — a failed or delayed sweep run stretches that lag further — and it can

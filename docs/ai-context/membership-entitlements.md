@@ -794,7 +794,10 @@ holds a subscription that can still bill (`holdsBillableMembershipSubscription`,
 `BILLABLE_SUBSCRIPTION_STATUSES`), and answers 409
 `membership_already_active`; the client shows "You already have a membership."
 with Manage billing. A lifetime or admin-granted member with no subscription
-may still subscribe. Recorded gap: the check reads only the first page of a
+may still subscribe. Two checkouts opened at the same moment can both complete
+at Stripe; that is not prevented, and the daily check reports the member as
+`two_billable_subscriptions` for an admin to cancel one (approved plan,
+section D). Recorded gap: the check reads only the first page of a
 subscription's line items (Issue #1540).
 
 ## Known, accepted gaps
@@ -809,10 +812,12 @@ replaced them without archaeology:
    that never lands is found and repaired by the daily check against Stripe
    (*The daily check against Stripe*, above; increments 4a and 4b), which
    enumerates from Stripe, so a first purchase that left no local row is
-   found too. What remains is narrower: a removal over the brake, an object
-   with no establishable owner, and a record naming an object the Stripe
-   account does not have wait for an admin, and are on the Billing panel and
-   the health check until one acts.
+   found too. What remains is narrower. Among what waits for an admin: a
+   removal over the brake, an object with no establishable owner, a record
+   naming an object the Stripe account does not have, a member holding two
+   billable membership subscriptions (`two_billable_subscriptions`, cancelled
+   in Stripe's dashboard), and a repair that failed or was refused. They are
+   on the Billing panel and the health check until one acts.
 2. ~~**Entitlement sources don't record which Stripe mode created them.**~~
    Closed 2026-11-23 (#454): each provider-backed source stores the
    `livemode` of the Stripe object it was verified from, and
