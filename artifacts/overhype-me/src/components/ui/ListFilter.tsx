@@ -7,7 +7,7 @@ import { ListFilter as FilterIcon, X } from "lucide-react";
 import { cn } from "./Button";
 
 /** The longest filter any list accepts; the server refuses a longer one. */
-export const MAX_FILTER_LENGTH = 100;
+const MAX_FILTER_LENGTH = 100;
 
 /** How long typing pauses before the list is asked to narrow. */
 const SETTLE_MS = 300;
@@ -31,6 +31,9 @@ export function ListFilter({
 }) {
   const [text, setText] = useState(value);
   const sent = useRef(value);
+  // The latest handler, so a parent re-render never restarts the pause.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   // A change from outside (Back, a link, a reset) replaces what is typed.
   useEffect(() => {
@@ -39,11 +42,11 @@ export function ListFilter({
 
   useEffect(() => {
     if (text === sent.current) return;
-    const t = setTimeout(() => { sent.current = text; onChange(text); }, SETTLE_MS);
+    const t = setTimeout(() => { sent.current = text; onChangeRef.current(text); }, SETTLE_MS);
     return () => clearTimeout(t);
-  }, [text, onChange]);
+  }, [text]);
 
-  const clear = () => { setText(""); sent.current = ""; onChange(""); };
+  const clear = () => { setText(""); sent.current = ""; onChangeRef.current(""); };
   const active = value.trim() !== "";
 
   return (

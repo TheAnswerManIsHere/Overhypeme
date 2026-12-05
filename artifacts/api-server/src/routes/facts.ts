@@ -72,7 +72,6 @@ router.get("/facts", async (req: Request, res: Response) => {
   }
 
   const where = and(...conds);
-  const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where);
   // Trending is decayed heat (lib/heat.ts), Wilson breaking ties, so an
   // all-zero list is today's Wilson order; top stays all-time Wilson.
   // Every order ends on the id, so "Load more" pages by offset without a fact
@@ -80,7 +79,10 @@ router.get("/facts", async (req: Request, res: Response) => {
   const order = sort === "newest" ? [desc(factsTable.createdAt), desc(factsTable.id)]
     : sort === "trending" ? [desc(decayedHeat()), desc(factsTable.wilsonScore), desc(factsTable.id)]
     : [desc(factsTable.wilsonScore), desc(factsTable.id)];
-  const rows = await db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset);
+  const [[{ count }], rows] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where),
+    db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset),
+  ]);
   res.json({ facts: await buildFactSummaries(rows, req.user?.id), total: count });
 });
 
