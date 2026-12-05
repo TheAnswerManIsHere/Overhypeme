@@ -11,7 +11,7 @@ import { SpendInline } from "@/components/ui/SpendHistory";
 import { StripeLink } from "@/components/StripeLink";
 import { eventLabel, formatAmount } from "@/components/subscriptionHelpers";
 import { formatShortDate } from "@/lib/formatDate";
-import { Field, Fields, InstantSwitch, runSave, SaveStatus, Section, type SaveState, type TabProps } from "./sheetParts";
+import { Field, Fields, InstantSwitch, ListFooter, runSave, SaveStatus, Section, usePagedList, type SaveState, type TabProps } from "./sheetParts";
 import {
   loadBilling,
   loadCheckItemsPage,
@@ -195,23 +195,33 @@ function LifetimeControl({ member, billing, onMember, onDirty, onChanged }: TabP
 }
 
 /** The re-check against Stripe: its button, where it stands, and its result in words. */
-function RecheckSection({ member, onFinished }: { member: AdminMember; onFinished: () => void }) {
+function RecheckSection({ member, onFinished, onMissedFinish }: { member: AdminMember; onFinished: () => void; onMissedFinish: () => void }) {
   const [status, setStatus] = useState<MemberStripeCheckStatus | null>(null);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
   /** A job this panel has seen queued or reading, whoever started it: its end refreshes billing and the member once. */
   const runningJob = useRef<number | null>(null);
+  /** The first status this panel reads. */
+  const firstRead = useRef(true);
 
   const read = useCallback(async (signal?: AbortSignal) => {
     try {
       const next = await loadStripeCheck(member.id, signal);
       if (next.state === "queued" || next.state === "reading") runningJob.current = next.jobId;
+      // A re-check already finished when Billing opens may have finished while it was closed, after the
+      // sheet read the member, and changed the tier and the billing flags the sheet shows: read the member
+      // once (Issue #1644). One small read whenever a finished re-check exists, rather than comparing this
+      // browser's clock with the server's. The tab's own lists were read just now, so they are current.
+      if (firstRead.current) {
+        firstRead.current = false;
+        if (next.state === "done" || next.state === "failed") onMissedFinish();
+      }
       setStatus(next);
       setError("");
     } catch (err) {
       if (!signal?.aborted) setError(err instanceof Error ? err.message : "Couldn't read the re-check.");
     }
-  }, [member.id]);
+  }, [member.id, onMissedFinish]);
   useEffect(() => { const ctrl = new AbortController(); void read(ctrl.signal); return () => ctrl.abort(); }, [read]);
 
   // While a re-check runs, its status is read on an interval, whatever each read returns: a failed read
@@ -224,7 +234,7 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
     return () => { clearInterval(t); ctrl.abort(); };
   }, [running, read]);
   // A re-check seen running that then finishes may have changed the member: read them and their billing again, once.
-  // One already finished when the tab first reads it was read fresh with the tab, so it refreshes nothing.
+  // One already finished when the tab first reads it refreshed the member above.
   useEffect(() => {
     if (status && (status.state === "done" || status.state === "failed") && runningJob.current === status.jobId) {
       runningJob.current = null;
@@ -303,45 +313,6 @@ function RecheckResult({ summary }: { summary: MemberStripeCheckSummary }) {
         <li key={i} className={l.tone === "bad" ? "text-destructive" : l.tone === "warn" ? "text-amber-600" : "text-foreground"}>{l.text}</li>
       ))}
     </ul>
-  );
-}
-
-/**
- * One of the tab's paged lists: its first page arrives with the billing read,
- * and Show more appends the next, so every record is reachable and appears
- * once. A failed page says so and can be tried again.
- */
-function usePagedList<T>(first: Page<T> | undefined, fetchPage: (offset: number) => Promise<Page<T>>) {
-  const [rows, setRows] = useState<T[]>(first?.rows ?? []);
-  const [total, setTotal] = useState(first?.total ?? 0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => { setRows(first?.rows ?? []); setTotal(first?.total ?? 0); setError(""); }, [first]);
-  const more = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const page = await fetchPage(rows.length);
-      setRows((prev) => [...prev, ...page.rows]);
-      setTotal(page.total);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load more.");
-    } finally {
-      setLoading(false);
-    }
-  };
-  return { rows, total, loading, error, more };
-}
-
-/** "Showing N of M", Show more while any are left, and a failed page in words. */
-function ListFooter({ shown, total, loading, error, onMore, testId }: { shown: number; total: number; loading: boolean; error: string; onMore: () => void; testId: string }) {
-  if (total <= shown && !error) return total > 0 ? <p className="text-xs text-muted-foreground" data-testid={`${testId}-count`}>Showing all {total}</p> : null;
-  return (
-    <div className="space-y-1">
-      <p className="text-xs text-muted-foreground" data-testid={`${testId}-count`}>Showing {shown} of {total}</p>
-      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
-      <Button size="sm" variant="outline" onClick={onMore} isLoading={loading} data-testid={`${testId}-more`}>{error ? "Try again" : "Show more"}</Button>
-    </div>
   );
 }
 
@@ -516,6 +487,11 @@ export function BillingTab({ member, onMember, onDirty }: TabProps) {
     loadMember(member.id).then(onMember).catch(() => { /* the sheet's own read reports a failure */ });
   }, [load, member.id, onMember]);
 
+  // A re-check that finished unseen: only the member (tier and flags) is stale.
+  const refreshMember = useCallback(() => {
+    loadMember(member.id).then(onMember).catch(() => { /* the sheet's own read reports a failure */ });
+  }, [member.id, onMember]);
+
   const liveMode = data?.liveMode ?? false;
   const tabProps = { member, onMember, onDirty };
 
@@ -541,7 +517,7 @@ export function BillingTab({ member, onMember, onDirty }: TabProps) {
         )}
       </Section>
 
-      <RecheckSection member={member} onFinished={refreshAll} />
+      <RecheckSection member={member} onFinished={refreshAll} onMissedFinish={refreshMember} />
 
       {data && <CheckItems member={member} first={data.checkItems} />}
 

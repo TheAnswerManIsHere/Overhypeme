@@ -7,7 +7,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { EmailCountsPanel, type EmailCounts } from "./EmailCountsPanel";
 
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
-const zero = { profile: 0, unsubscribe_link: 0, mail_client_one_click: 0, complaint: 0, hard_bounce: 0 };
+const zero = { profile: 0, unsubscribe_link: 0, mail_client_one_click: 0, complaint: 0, hard_bounce: 0, admin: 0 };
 const COUNTS: EmailCounts = {
   onboarded: 12,
   signupAnswers: {

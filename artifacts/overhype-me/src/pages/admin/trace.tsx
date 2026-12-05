@@ -14,6 +14,7 @@ import { useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent }
 import { Link } from "wouter";
 import { AlertTriangle, ImageUp, Search } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { takeDownContent } from "@/lib/adminTakedown";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -172,17 +173,11 @@ function TakedownControl({ kind, itemKey }: { kind: "meme" | "photo"; itemKey: s
   async function submit() {
     setBusy(true);
     try {
-      const res = await fetch("/api/admin/content/takedown", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, key: itemKey, reason }),
-      });
-      const body = await res.json().catch(() => ({})) as { error?: string; wasProfile?: boolean };
-      setOutcome(res.ok
-        ? { ok: true, text: `Taken down. It is gone from the site now and is removed from storage within the hour.${body.wasProfile ? " It was their profile photo; their account now shows no picture." : ""}` }
-        : { ok: false, text: body.error ?? "The takedown failed." });
-      if (res.ok) setOpen(false);
+      const { wasProfile } = await takeDownContent(kind, itemKey, reason);
+      setOutcome({ ok: true, text: `Taken down. It is gone from the site now and is removed from storage within the hour.${wasProfile ? " It was their profile photo; their account now shows no picture." : ""}` });
+      setOpen(false);
+    } catch (err) {
+      setOutcome({ ok: false, text: err instanceof Error ? err.message : "The takedown failed." });
     } finally {
       setBusy(false);
     }
