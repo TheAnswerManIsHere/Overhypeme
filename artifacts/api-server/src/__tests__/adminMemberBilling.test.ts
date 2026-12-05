@@ -226,7 +226,7 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
     assert.ok(source, JSON.stringify(res.body.sources));
     assert.equal(source!["givesAccess"], true);
     assert.equal(res.body.liveMode, false);
-    const purchase = (res.body.purchases as Array<Record<string, unknown>>).find((p) => p["stripePaymentIntentId"] === pack.paymentIntent.id);
+    const purchase = (res.body.purchases.rows as Array<Record<string, unknown>>).find((p) => p["stripePaymentIntentId"] === pack.paymentIntent.id);
     assert.ok(purchase, JSON.stringify(res.body.purchases));
     assert.equal(purchase!["disputeOpen"], true, "the pack's open dispute is shown");
 
@@ -237,6 +237,54 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
 
     const missing = await request(app).get(`/api/admin/users/no-such-${RUN}/billing`).set("authorization", `Bearer ${admin.sid}`);
     assert.equal(missing.status, 404);
+  });
+
+  it("a source recorded in the other Stripe mode is listed and gives no access, as the membership derivation reads it", async () => {
+    useAccount();
+    const admin = await member({ admin: true });
+    const m = await member();
+    const sub = account.subscribe(m.customer, m.userId);
+    await deliver(...sub.events);
+    const read = async () => ((await request(app).get(`/api/admin/users/${m.userId}/billing`).set("authorization", `Bearer ${admin.sid}`)).body.sources as Array<Record<string, unknown>>)
+      .find((s) => s["providerRef"] === sub.subscription.id)!;
+    assert.deepEqual([(await read())["givesAccess"], (await read())["notGivingReason"]], [true, null]);
+    // The same subscription, as if recorded in live mode while payments run in test mode.
+    await db.update(membershipEntitlementsTable).set({ livemode: true }).where(eq(membershipEntitlementsTable.providerRef, sub.subscription.id));
+    const other = await read();
+    assert.equal(other["givesAccess"], false, "a source of the other mode gives nothing");
+    assert.equal(other["notGivingReason"], "other_mode");
+  });
+
+  it("the credit purchases and the check's items page so every record is reachable, each once", async () => {
+    useAccount();
+    const admin = await member({ admin: true });
+    const m = await member();
+    for (let i = 0; i < 3; i++) { const p = account.buyOnce(m.customer, m.userId, "pack"); await deliver(...p.events); }
+    await db.insert(stripeCheckItemsTable).values(Array.from({ length: 5 }, (_, i) => ({
+      accountId: accountIds.at(-1)!, livemode: false, objectId: `cs_page_${RUN}_${i}`, kind: "unverifiable" as const, action: "another_action" as const,
+      userId: m.userId, sentence: `item ${i}`, status: (i % 2 ? "resolved" : "open") as "open" | "resolved",
+    })));
+    const all = async (path: string) => {
+      const ids: number[] = [];
+      let total = -1;
+      for (let offset = 0; ; offset += 2) {
+        const page = await request(app).get(`/api/admin/users/${m.userId}/billing/${path}?offset=${offset}&limit=2`).set("authorization", `Bearer ${admin.sid}`);
+        assert.equal(page.status, 200, JSON.stringify(page.body));
+        assert.deepEqual(forbiddenPaths(page.body), []);
+        total = page.body.total;
+        if (page.body.rows.length === 0) break;
+        ids.push(...(page.body.rows as Array<{ id: number }>).map((r) => r.id));
+      }
+      return { ids, total };
+    };
+    const purchases = await all("purchases");
+    assert.equal(purchases.total, 3);
+    assert.equal(new Set(purchases.ids).size, 3, "every purchase once");
+    const items = await all("check-items");
+    assert.equal(items.total, 5);
+    assert.equal(new Set(items.ids).size, 5, "every item once");
+    const first = await request(app).get(`/api/admin/users/${m.userId}/billing`).set("authorization", `Bearer ${admin.sid}`);
+    assert.deepEqual([first.body.purchases.total, first.body.checkItems.total], [3, 5], "the billing read carries each list's total");
   });
 
   it("the payment history and the credit ledger page so every row appears exactly once, with the total", async () => {
@@ -466,7 +514,7 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
     const failed = await request(app).get(`/api/admin/users/${m.userId}/stripe-recheck`).set("authorization", `Bearer ${admin.sid}`);
     assert.deepEqual([failed.body.state, failed.body.error], ["failed", "Stripe went away"]);
 
-    for (const [method, path] of [["get", "billing"], ["get", "billing/history"], ["get", "stripe-recheck"], ["post", "stripe-recheck"]] as const) {
+    for (const [method, path] of [["get", "billing"], ["get", "billing/history"], ["get", "billing/purchases"], ["get", "billing/check-items"], ["get", "stripe-recheck"], ["post", "stripe-recheck"]] as const) {
       const refused = await request(app)[method](`/api/admin/users/${m.userId}/${path}`).set("authorization", `Bearer ${m.sid}`);
       assert.equal(refused.status, 403, `${method} ${path}`);
       const signedOut = await request(app)[method](`/api/admin/users/${m.userId}/${path}`);

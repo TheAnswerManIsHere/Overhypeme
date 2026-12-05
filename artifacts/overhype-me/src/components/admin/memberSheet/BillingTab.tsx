@@ -14,8 +14,10 @@ import { formatShortDate } from "@/lib/formatDate";
 import { Field, Fields, InstantSwitch, runSave, SaveStatus, Section, type SaveState, type TabProps } from "./sheetParts";
 import {
   loadBilling,
+  loadCheckItemsPage,
   loadMember,
   loadPaymentHistory,
+  loadPurchasesPage,
   loadStripeCheck,
   memberAction,
   patchMember,
@@ -23,6 +25,9 @@ import {
   when,
   type AdminMember,
   type MemberBilling,
+  type MemberCheckItem,
+  type MemberCreditPurchase,
+  type Page,
   type MemberBillingSource,
   type MemberStripeCheckStatus,
   type MemberStripeCheckSummary,
@@ -49,6 +54,7 @@ const NOT_GIVING_WORDS: Record<string, string> = {
   dispute_loss: "a chargeback was lost",
   lifecycle: "ended or not active",
   grace_expired: "its grace period ran out",
+  other_mode: "recorded in the other Stripe mode (test or live)",
 };
 
 const words = (code: string) => code.replace(/_/g, " ");
@@ -205,13 +211,15 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
   }, [member.id]);
   useEffect(() => { const ctrl = new AbortController(); void read(ctrl.signal); return () => ctrl.abort(); }, [read]);
 
+  // While a re-check runs, its status is read on an interval, whatever each read returns: a failed read
+  // keeps the last known state and the next one tries again (the async-status rule; GagFoldPanel's pattern).
   const running = status?.state === "queued" || status?.state === "reading";
   useEffect(() => {
     if (!running) return;
     const ctrl = new AbortController();
-    const t = setTimeout(() => { void read(ctrl.signal); }, RECHECK_POLL_MS);
-    return () => { clearTimeout(t); ctrl.abort(); };
-  }, [running, status, read]);
+    const t = setInterval(() => { void read(ctrl.signal); }, RECHECK_POLL_MS);
+    return () => { clearInterval(t); ctrl.abort(); };
+  }, [running, read]);
   // A re-check that finishes while the tab is open may have changed the member: read them and their billing again, once.
   useEffect(() => {
     if (status && (status.state === "done" || status.state === "failed") && finishedJob.current !== null && finishedJob.current === status.jobId) {
@@ -245,7 +253,12 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
         </Button>
         <span className="text-xs" data-testid="member-stripe-recheck-state" role="status"><RecheckState status={status} /></span>
       </div>
-      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+      {error && (
+        <p className="text-xs text-destructive flex items-center gap-2" role="alert" data-testid="member-stripe-recheck-error">
+          {running ? `${error} Trying again…` : error}
+          {!running && <Button size="sm" variant="outline" onClick={() => void read()}>Retry</Button>}
+        </p>
+      )}
       {status?.state === "done" && <RecheckResult summary={status.summary} />}
     </Section>
   );
@@ -286,6 +299,45 @@ function RecheckResult({ summary }: { summary: MemberStripeCheckSummary }) {
         <li key={i} className={l.tone === "bad" ? "text-destructive" : l.tone === "warn" ? "text-amber-600" : "text-foreground"}>{l.text}</li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * One of the tab's paged lists: its first page arrives with the billing read,
+ * and Show more appends the next, so every record is reachable and appears
+ * once. A failed page says so and can be tried again.
+ */
+function usePagedList<T>(first: Page<T> | undefined, fetchPage: (offset: number) => Promise<Page<T>>) {
+  const [rows, setRows] = useState<T[]>(first?.rows ?? []);
+  const [total, setTotal] = useState(first?.total ?? 0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { setRows(first?.rows ?? []); setTotal(first?.total ?? 0); setError(""); }, [first]);
+  const more = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const page = await fetchPage(rows.length);
+      setRows((prev) => [...prev, ...page.rows]);
+      setTotal(page.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load more.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return { rows, total, loading, error, more };
+}
+
+/** "Showing N of M", Show more while any are left, and a failed page in words. */
+function ListFooter({ shown, total, loading, error, onMore, testId }: { shown: number; total: number; loading: boolean; error: string; onMore: () => void; testId: string }) {
+  if (total <= shown && !error) return total > 0 ? <p className="text-xs text-muted-foreground" data-testid={`${testId}-count`}>Showing all {total}</p> : null;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground" data-testid={`${testId}-count`}>Showing {shown} of {total}</p>
+      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+      <Button size="sm" variant="outline" onClick={onMore} isLoading={loading} data-testid={`${testId}-more`}>{error ? "Try again" : "Show more"}</Button>
+    </div>
   );
 }
 
@@ -379,6 +431,66 @@ function AiLimit({ member, onMember, onDirty }: TabProps) {
   );
 }
 
+/** What the check against Stripe holds about the member, open first, paged. */
+function CheckItems({ member, first }: { member: AdminMember; first: Page<MemberCheckItem> }) {
+  const list = usePagedList(first, (offset) => loadCheckItemsPage(member.id, offset));
+  return (
+    <Section title="Check against Stripe" testId="member-billing-check-items">
+      {list.rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">The check against Stripe has found nothing about this member.</p>
+      ) : (
+        <ul className="text-xs space-y-1.5">
+          {list.rows.map((i) => (
+            <li key={i.id} className={i.status === "open" ? "text-amber-600" : "text-muted-foreground"}>
+              <span className="font-semibold">{i.status === "open" ? "Open" : `Resolved ${day(i.resolvedAt) ?? ""}`}</span>
+              {" · "}found {day(i.firstSeenAt)}{i.livemode ? "" : " (test mode)"}: {i.sentence}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ListFooter shown={list.rows.length} total={list.total} loading={list.loading} error={list.error} onMore={() => void list.more()} testId="member-billing-check-items" />
+    </Section>
+  );
+}
+
+/** The member's credit packs and membership credits, newest first, paged, each with its refunds and disputes. */
+function Purchases({ member, first }: { member: AdminMember; first: Page<MemberCreditPurchase> }) {
+  const list = usePagedList(first, (offset) => loadPurchasesPage(member.id, offset));
+  return (
+    <Section title="Credit purchases" testId="member-billing-purchases">
+      {list.rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No credit packs or membership credits bought.</p>
+      ) : (
+        <ul className="text-xs divide-y divide-border border border-border rounded-sm">
+          {list.rows.map((p) => (
+            <li key={p.id} className="px-2 py-1.5 space-y-0.5" data-testid={`member-billing-purchase-${p.id}`}>
+              <div className="flex flex-wrap items-center gap-x-3">
+                <span className="text-muted-foreground font-mono">{formatShortDate(p.createdAt)}</span>
+                <span className="font-semibold">{p.kind === "pack" ? "Credit pack" : "Membership credits"}</span>
+                <span>{formatAmount(p.amountCents, p.currency)}</span>
+                <span>{p.creditsGranted} credits, {p.creditsUnspent} unspent</span>
+                {!p.livemode && <span className="text-muted-foreground">test mode</span>}
+                <StripeLink entity="payment_intents" id={p.stripePaymentIntentId} liveMode={p.livemode} />
+              </div>
+              {(p.refundedCents > 0 || p.disputedCents > 0 || p.disputeOpen) && (
+                <p className={p.disputeOpen ? "text-destructive font-semibold" : "text-muted-foreground"}>
+                  {p.refundedCents > 0 && `Refunded ${formatAmount(p.refundedCents, p.currency)}. `}
+                  {p.disputedCents > 0 && `Disputed ${formatAmount(p.disputedCents, p.currency)}. `}
+                  {p.disputeOpen && "A dispute is open."}
+                </p>
+              )}
+              {p.suggestedRefundCents > 0 && (
+                <p className="text-muted-foreground">A refund of the unspent credits would be {formatAmount(p.suggestedRefundCents, p.currency)}.</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ListFooter shown={list.rows.length} total={list.total} loading={list.loading} error={list.error} onMore={() => void list.more()} testId="member-billing-purchases" />
+    </Section>
+  );
+}
+
 export function BillingTab({ member, onMember, onDirty }: TabProps) {
   const [data, setData] = useState<MemberBilling | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -427,55 +539,9 @@ export function BillingTab({ member, onMember, onDirty }: TabProps) {
 
       <RecheckSection member={member} onFinished={refreshAll} />
 
-      {data && (
-        <Section title="Check against Stripe" testId="member-billing-check-items">
-          {data.checkItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">The check against Stripe has found nothing about this member.</p>
-          ) : (
-            <ul className="text-xs space-y-1.5">
-              {data.checkItems.map((i) => (
-                <li key={i.id} className={i.status === "open" ? "text-amber-600" : "text-muted-foreground"}>
-                  <span className="font-semibold">{i.status === "open" ? "Open" : `Resolved ${day(i.resolvedAt) ?? ""}`}</span>
-                  {" · "}found {day(i.firstSeenAt)}{i.livemode ? "" : " (test mode)"}: {i.sentence}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      )}
+      {data && <CheckItems member={member} first={data.checkItems} />}
 
-      {data && (
-        <Section title="Credit purchases" testId="member-billing-purchases">
-          {data.purchases.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No credit packs or membership credits bought.</p>
-          ) : (
-            <ul className="text-xs divide-y divide-border border border-border rounded-sm">
-              {data.purchases.map((p) => (
-                <li key={p.id} className="px-2 py-1.5 space-y-0.5" data-testid={`member-billing-purchase-${p.id}`}>
-                  <div className="flex flex-wrap items-center gap-x-3">
-                    <span className="text-muted-foreground font-mono">{formatShortDate(p.createdAt)}</span>
-                    <span className="font-semibold">{p.kind === "pack" ? "Credit pack" : "Membership credits"}</span>
-                    <span>{formatAmount(p.amountCents, p.currency)}</span>
-                    <span>{p.creditsGranted} credits, {p.creditsUnspent} unspent</span>
-                    {!p.livemode && <span className="text-muted-foreground">test mode</span>}
-                    <StripeLink entity="payment_intents" id={p.stripePaymentIntentId} liveMode={p.livemode} />
-                  </div>
-                  {(p.refundedCents > 0 || p.disputedCents > 0 || p.disputeOpen) && (
-                    <p className={p.disputeOpen ? "text-destructive font-semibold" : "text-muted-foreground"}>
-                      {p.refundedCents > 0 && `Refunded ${formatAmount(p.refundedCents, p.currency)}. `}
-                      {p.disputedCents > 0 && `Disputed ${formatAmount(p.disputedCents, p.currency)}. `}
-                      {p.disputeOpen && "A dispute is open."}
-                    </p>
-                  )}
-                  {p.suggestedRefundCents > 0 && (
-                    <p className="text-muted-foreground">A refund of the unspent credits would be {formatAmount(p.suggestedRefundCents, p.currency)}.</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      )}
+      {data && <Purchases member={member} first={data.purchases} />}
 
       <PaymentHistory key={historyKey} member={member} liveMode={liveMode} />
 

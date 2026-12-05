@@ -28,11 +28,16 @@ const billing: MemberBilling = {
       disputes: [{ stripeDisputeId: "dp_1", status: "needs_response", isTerminal: false, firstSeenAt: "2026-12-02T00:00:00Z", resolvedAt: null }],
     },
   ],
-  purchases: [{
+  purchases: { offset: 0, limit: 25, total: 2, rows: [{
     id: 3, createdAt: "2026-12-03T00:00:00Z", kind: "pack", stripePaymentIntentId: "pi_3", stripeInvoiceId: null, amountCents: 499, currency: "usd", livemode: false,
     creditsGranted: 30, creditsUnspent: 20, refundedCents: 100, disputedCents: 0, disputeOpen: true, suggestedRefundCents: 233,
-  }],
-  checkItems: [{ id: 9, objectId: "cs_9", kind: "payment_unrecorded", action: "repair", sentence: "A credit pack was paid for and we have no record of it.", status: "open", livemode: false, firstSeenAt: "2026-12-04T00:00:00Z", lastVerifiedAt: "2026-12-04T00:00:00Z", resolvedAt: null }],
+  }] },
+  checkItems: { offset: 0, limit: 25, total: 1, rows: [{ id: 9, objectId: "cs_9", kind: "payment_unrecorded", action: "repair", sentence: "A credit pack was paid for and we have no record of it.", status: "open", livemode: false, firstSeenAt: "2026-12-04T00:00:00Z", lastVerifiedAt: "2026-12-04T00:00:00Z", resolvedAt: null }] },
+};
+
+const OLDER_PURCHASE = {
+  id: 2, createdAt: "2026-11-01T00:00:00Z", kind: "membership", stripePaymentIntentId: "pi_2", stripeInvoiceId: "in_2", amountCents: 999, currency: "usd", livemode: false,
+  creditsGranted: 100, creditsUnspent: 0, refundedCents: 0, disputedCents: 999, disputeOpen: false, suggestedRefundCents: 0,
 };
 
 const event = (id: number) => ({
@@ -41,7 +46,7 @@ const event = (id: number) => ({
 });
 const HISTORY = Array.from({ length: 30 }, (_, i) => event(100 - i));
 
-let checkStates: MemberStripeCheckStatus[];
+let checkStates: Array<MemberStripeCheckStatus | "fail">;
 let posts: Array<{ url: string; body: unknown }>;
 let billingReads: number;
 
@@ -62,7 +67,11 @@ beforeEach(() => {
       const offset = Number(new URL(url, "http://x").searchParams.get("offset"));
       return json({ rows: HISTORY.slice(offset, offset + 25), total: HISTORY.length, offset, limit: 25 });
     }
-    if (url === "/api/admin/users/u-1/stripe-recheck") return json(checkStates.length > 1 ? checkStates.shift() : checkStates[0]);
+    if (url.startsWith("/api/admin/users/u-1/billing/purchases")) return json({ rows: [OLDER_PURCHASE], total: 2, offset: 1, limit: 25 });
+    if (url === "/api/admin/users/u-1/stripe-recheck") {
+      const next = checkStates.length > 1 ? checkStates.shift()! : checkStates[0]!;
+      return next === "fail" ? json({ error: "The server could not be reached." }, 502) : json(next);
+    }
     if (url === "/api/admin/users/u-1") return json({ user: member });
     return json({}, 404);
   }));
@@ -142,6 +151,50 @@ describe("BillingTab", () => {
     expect(result.textContent).toContain("Not everything could be read, so nothing was put right: Stripe could not be reached.");
     expect(result.textContent).toContain("No Stripe customer is linked to this member");
   });
+});
+
+describe("BillingTab, round 1 of review", () => {
+  it("reaches an older credit purchase with Show more, each once", async () => {
+    renderTab();
+    expect((await screen.findByTestId("member-billing-purchases-count")).textContent).toBe("Showing 1 of 2");
+    fireEvent.click(screen.getByTestId("member-billing-purchases-more"));
+    await screen.findByTestId("member-billing-purchase-2");
+    expect(screen.getByTestId("member-billing-purchases-count").textContent).toBe("Showing all 2");
+    expect(screen.getAllByTestId(/^member-billing-purchase-\d+$/).length).toBe(2);
+    expect(screen.queryByTestId("member-billing-purchases-more")).toBeNull();
+  });
+
+  it("says a source recorded in the other Stripe mode gives no access", async () => {
+    const before = billing.sources[0]!;
+    billing.sources[0] = { ...before, givesAccess: false, notGivingReason: "other_mode", disputes: [] };
+    try {
+      renderTab();
+      expect((await screen.findByTestId("member-billing-source-7-access")).textContent).toBe("No access: recorded in the other Stripe mode (test or live)");
+    } finally {
+      billing.sources[0] = before;
+    }
+  });
+
+  it("a status read that fails mid-run is tried again, and the result still arrives and billing is read again", async () => {
+    renderTab();
+    await screen.findByText("Not re-checked yet.");
+    checkStates = [
+      "fail",
+      "fail",
+      {
+        state: "done", jobId: 1, startedAt: "2026-12-05T00:00:00Z", finishedAt: "2026-12-05T00:01:00Z",
+        summary: { complete: true, incomplete: [], noCustomer: false, examined: 2, mode: "test", resolved: 0, repaired: [], notRepaired: [], held: [], remaining: [], foreign: [] },
+      },
+    ];
+    const before = billingReads;
+    fireEvent.click(screen.getByTestId("member-stripe-recheck-start"));
+    const error = await screen.findByTestId("member-stripe-recheck-error", {}, { timeout: 4000 });
+    expect(error.textContent).toContain("Trying again");
+    const result = await screen.findByTestId("member-stripe-recheck-result", {}, { timeout: 8000 });
+    expect(result.textContent).toContain("Everything matched Stripe.");
+    await waitFor(() => expect(billingReads).toBeGreaterThan(before));
+    expect(posts.filter((p) => p.url.endsWith("/stripe-recheck")).length).toBe(1);
+  }, 20_000);
 });
 
 describe("memberFlags", () => {

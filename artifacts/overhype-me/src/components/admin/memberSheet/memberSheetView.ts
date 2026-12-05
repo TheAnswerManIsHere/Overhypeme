@@ -143,8 +143,17 @@ export interface MemberBilling {
   /** An admin grant is active: the only thing Revoke can act on (a paid lifetime purchase is not one). */
   hasActiveAdminGrant: boolean;
   sources: MemberBillingSource[];
-  purchases: MemberCreditPurchase[];
-  checkItems: MemberCheckItem[];
+  /** The first page of each list, with its total; Show more reads the rest. */
+  purchases: Page<MemberCreditPurchase>;
+  checkItems: Page<MemberCheckItem>;
+}
+
+/** One page of a list the server pages, with the whole list's total. */
+export interface Page<T> {
+  rows: T[];
+  total: number;
+  offset: number;
+  limit: number;
 }
 
 export interface PaymentEvent {
@@ -276,6 +285,12 @@ export const loadBilling = (id: string, signal?: AbortSignal) => readJson<Member
 
 export const loadPaymentHistory = (id: string, offset: number, signal?: AbortSignal) =>
   readJson<PaymentHistoryPage>(id, `billing/history?offset=${offset}`, "Couldn't load the payment history.", signal);
+
+export const loadPurchasesPage = (id: string, offset: number, signal?: AbortSignal) =>
+  readJson<Page<MemberCreditPurchase>>(id, `billing/purchases?offset=${offset}`, "Couldn't load more credit purchases.", signal);
+
+export const loadCheckItemsPage = (id: string, offset: number, signal?: AbortSignal) =>
+  readJson<Page<MemberCheckItem>>(id, `billing/check-items?offset=${offset}`, "Couldn't load more of what the check found.", signal);
 
 export const loadStripeCheck = (id: string, signal?: AbortSignal) =>
   readJson<MemberStripeCheckStatus>(id, "stripe-recheck", "Couldn't read the re-check.", signal);

@@ -1,11 +1,11 @@
 /**
- * @purpose The member sheet's Billing tab on Admin → Users (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 2): a member's billing in full, their payment history paged, and the re-check of this one member against Stripe, started as a job and read back with its status.
+ * @purpose The member sheet's Billing tab on Admin → Users (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 2): a member's billing in full, their payment history, credit purchases and check items paged, and the re-check of this one member against Stripe, started as a job and read back with its status.
  * @subsystem payments
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { readMemberBilling, readMemberPaymentHistory, MEMBER_PAYMENT_HISTORY_PAGE } from "../lib/adminMemberBilling";
+import { MEMBER_BILLING_LIST_PAGE, MEMBER_PAYMENT_HISTORY_PAGE, readMemberBilling, readMemberCheckItems, readMemberPaymentHistory, readMemberPurchases } from "../lib/adminMemberBilling";
 import { pageParams } from "../lib/pageParams";
 import { enqueueMemberStripeCheck, readMemberStripeCheck } from "../lib/stripeCheck/member";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
@@ -36,6 +36,31 @@ router.get("/admin/users/:id/billing/history", requireAdmin, async (req: Request
   } catch (err) {
     logger.error({ err, userId: id }, "[admin] member payment history read failed");
     res.status(500).json({ error: "Couldn't load the payment history." });
+  }
+});
+
+// The Billing tab's two other paged lists: its first page of each arrives with the billing read.
+router.get("/admin/users/:id/billing/purchases", requireAdmin, async (req: Request, res: Response) => {
+  const id = String(req.params["id"] ?? "");
+  const { offset, limit } = pageParams(req.query, MEMBER_BILLING_LIST_PAGE);
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await readMemberPurchases(id, offset, limit));
+  } catch (err) {
+    logger.error({ err, userId: id }, "[admin] member credit purchases read failed");
+    res.status(500).json({ error: "Couldn't load the credit purchases." });
+  }
+});
+
+router.get("/admin/users/:id/billing/check-items", requireAdmin, async (req: Request, res: Response) => {
+  const id = String(req.params["id"] ?? "");
+  const { offset, limit } = pageParams(req.query, MEMBER_BILLING_LIST_PAGE);
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await readMemberCheckItems(id, offset, limit));
+  } catch (err) {
+    logger.error({ err, userId: id }, "[admin] member check items read failed");
+    res.status(500).json({ error: "Couldn't load what the check against Stripe found." });
   }
 });
 

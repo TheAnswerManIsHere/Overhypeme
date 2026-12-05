@@ -13,11 +13,11 @@ import {
 } from "@workspace/db/schema";
 import { qualifySource } from "./membershipState";
 import { hasQualifyingLifetimeSource } from "./membershipSources";
-import { listCreditPurchases, type CreditPurchaseRow } from "./credits/purchases";
+import { listCreditPurchasesAt, type CreditPurchaseRow } from "./credits/purchases";
 import { getConfigStringRaw } from "./adminConfig";
 
-/** How many of a member's credit purchases and check items the tab lists. */
-const LISTED = 100;
+/** One page of a member's credit purchases or check items; the tab reaches the rest with Show more. */
+export const MEMBER_BILLING_LIST_PAGE = 25;
 export const MEMBER_PAYMENT_HISTORY_PAGE = 25;
 
 interface MemberSourceDispute {
@@ -63,19 +63,53 @@ export interface MemberBilling {
   /** An admin grant is active: the only thing Revoke can act on. */
   hasActiveAdminGrant: boolean;
   sources: MemberBillingSource[];
-  purchases: CreditPurchaseRow[];
-  checkItems: Array<{
-    id: number;
-    objectId: string;
-    kind: string;
-    action: string;
-    sentence: string;
-    status: "open" | "resolved";
-    livemode: boolean;
-    firstSeenAt: Date;
-    lastVerifiedAt: Date;
-    resolvedAt: Date | null;
-  }>;
+  /** The first page of each list, with its total; later pages come from readMemberPurchases and readMemberCheckItems. */
+  purchases: Page<CreditPurchaseRow>;
+  checkItems: Page<MemberCheckItem>;
+}
+
+export interface Page<T> {
+  rows: T[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export interface MemberCheckItem {
+  id: number;
+  objectId: string;
+  kind: string;
+  action: string;
+  sentence: string;
+  status: "open" | "resolved";
+  livemode: boolean;
+  firstSeenAt: Date;
+  lastVerifiedAt: Date;
+  resolvedAt: Date | null;
+}
+
+/** A page of the member's credit purchases, newest first. */
+export async function readMemberPurchases(userId: string, offset: number, limit = MEMBER_BILLING_LIST_PAGE): Promise<Page<CreditPurchaseRow>> {
+  const { rows, total } = await listCreditPurchasesAt(userId, offset, limit);
+  return { rows, total, offset, limit };
+}
+
+/** A page of what the check against Stripe holds about the member: open items first, then the newest. */
+export async function readMemberCheckItems(userId: string, offset: number, limit = MEMBER_BILLING_LIST_PAGE): Promise<Page<MemberCheckItem>> {
+  const where = eq(stripeCheckItemsTable.userId, userId);
+  const [rows, [totalRow]] = await Promise.all([
+    db.select({
+      id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId, kind: stripeCheckItemsTable.kind, action: stripeCheckItemsTable.action,
+      sentence: stripeCheckItemsTable.sentence, status: stripeCheckItemsTable.status, livemode: stripeCheckItemsTable.livemode,
+      firstSeenAt: stripeCheckItemsTable.firstSeenAt, lastVerifiedAt: stripeCheckItemsTable.lastVerifiedAt, resolvedAt: stripeCheckItemsTable.resolvedAt,
+    }).from(stripeCheckItemsTable).where(where)
+      // Open first, then newest; the id breaks a tie, so every page is the same however often it is read.
+      .orderBy(sql`CASE WHEN ${stripeCheckItemsTable.status} = 'open' THEN 0 ELSE 1 END`, desc(stripeCheckItemsTable.lastVerifiedAt), desc(stripeCheckItemsTable.id))
+      .limit(limit)
+      .offset(offset),
+    db.select({ total: count() }).from(stripeCheckItemsTable).where(where),
+  ]);
+  return { rows: rows as MemberCheckItem[], total: totalRow?.total ?? 0, offset, limit };
 }
 
 /** The member's Billing tab, or undefined when there is no such member. */
@@ -83,15 +117,8 @@ export async function readMemberBilling(userId: string, asOf = new Date()): Prom
   const [[member], sources, purchases, checkItems, isLifetime, liveMode] = await Promise.all([
     db.select({ id: usersTable.id, stripeCustomerId: usersTable.stripeCustomerId }).from(usersTable).where(eq(usersTable.id, userId)).limit(1),
     db.select().from(membershipEntitlementsTable).where(eq(membershipEntitlementsTable.userId, userId)).orderBy(desc(membershipEntitlementsTable.createdAt), desc(membershipEntitlementsTable.id)),
-    listCreditPurchases({ userId, page: 1, limit: LISTED }),
-    db.select({
-      id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId, kind: stripeCheckItemsTable.kind, action: stripeCheckItemsTable.action,
-      sentence: stripeCheckItemsTable.sentence, status: stripeCheckItemsTable.status, livemode: stripeCheckItemsTable.livemode,
-      firstSeenAt: stripeCheckItemsTable.firstSeenAt, lastVerifiedAt: stripeCheckItemsTable.lastVerifiedAt, resolvedAt: stripeCheckItemsTable.resolvedAt,
-    }).from(stripeCheckItemsTable).where(eq(stripeCheckItemsTable.userId, userId))
-      // Open first, then newest.
-      .orderBy(sql`CASE WHEN ${stripeCheckItemsTable.status} = 'open' THEN 0 ELSE 1 END`, desc(stripeCheckItemsTable.lastVerifiedAt))
-      .limit(LISTED),
+    readMemberPurchases(userId, 0),
+    readMemberCheckItems(userId, 0),
     hasQualifyingLifetimeSource(userId),
     getConfigStringRaw("stripe_live_mode", "false").then((v) => v === "true"),
   ]);
@@ -112,6 +139,9 @@ export async function readMemberBilling(userId: string, asOf = new Date()): Prom
         lifecycleStatus: s.lifecycleStatus, graceExpiresAt: s.graceExpiresAt, disputeLossRevokedAt: s.disputeLossRevokedAt,
         hasOpenDispute: own.some((d) => !d.isTerminal),
       }, asOf);
+      // The membership derivation reads only sources of the active Stripe mode (or none: an admin grant):
+      // lib/membershipSources.ts, loadSourceSnapshots. A source of the other mode gives nothing, however it stands.
+      const inMode = s.livemode === null || s.livemode === liveMode;
       return {
         id: s.id, sourceType: s.sourceType, providerRef: s.providerRef, plan: s.plan, lifecycleStatus: s.lifecycleStatus,
         isMembershipProduct: s.isMembershipProduct, currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd,
@@ -120,13 +150,13 @@ export async function readMemberBilling(userId: string, asOf = new Date()): Prom
         grantedByAdminLabel: s.grantedByAdminLabel, grantReason: s.grantReason,
         revokedByAdminLabel: s.revokedByAdminLabel, revokedReason: s.revokedReason, revokedAt: s.revokedAt,
         createdAt: s.createdAt,
-        givesAccess: q.qualifies,
-        notGivingReason: q.qualifies ? null : q.reason ?? null,
+        givesAccess: inMode && q.qualifies,
+        notGivingReason: !inMode ? "other_mode" : q.qualifies ? null : q.reason ?? null,
         disputes: own.map((d) => ({ stripeDisputeId: d.stripeDisputeId, status: d.status, isTerminal: d.isTerminal, firstSeenAt: d.firstSeenAt, resolvedAt: d.resolvedAt })),
       };
     }),
-    purchases: purchases.rows,
-    checkItems: checkItems as MemberBilling["checkItems"],
+    purchases,
+    checkItems,
   };
 }
 

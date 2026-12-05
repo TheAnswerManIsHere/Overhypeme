@@ -44,12 +44,17 @@ export interface CreditPurchaseRow {
   suggestedRefundCents: number;
 }
 
+/** One account's paid purchases of credits, newest first, `limit` from `offset` (a member's Billing tab on Admin → Users). */
+export function listCreditPurchasesAt(userId: string, offset: number, limit: number): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
+  return listCreditPurchases({ userId, offset, limit, page: 1 });
+}
+
 /**
  * A page of paid purchases of credits, newest first, optionally narrowed to
- * accounts matching `search`, or to one account (`userId`: a member's Billing
- * tab on Admin → Users).
+ * accounts matching `search`, or to one account (`userId`). `offset`, when
+ * given, is used in place of the page number's.
  */
-export async function listCreditPurchases(opts: { search?: string; userId?: string; page: number; limit: number }): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
+export async function listCreditPurchases(opts: { search?: string; userId?: string; page: number; limit: number; offset?: number }): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
   const search = opts.search?.trim();
   const where = opts.userId
     ? eq(creditPurchasesTable.userId, opts.userId)
@@ -83,7 +88,7 @@ export async function listCreditPurchases(opts: { search?: string; userId?: stri
       .where(where)
       .orderBy(desc(creditPurchasesTable.createdAt), desc(creditPurchasesTable.id))
       .limit(opts.limit)
-      .offset((opts.page - 1) * opts.limit),
+      .offset(opts.offset ?? (opts.page - 1) * opts.limit),
     db.select({ total: count() })
       .from(creditPurchasesTable)
       .innerJoin(usersTable, eq(usersTable.id, creditPurchasesTable.userId))
