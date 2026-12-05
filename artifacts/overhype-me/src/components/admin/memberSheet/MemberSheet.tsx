@@ -20,6 +20,7 @@ import { StripeLink } from "@/components/StripeLink";
 import { UserCredits } from "@/components/admin/UserCredits";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { suspensionResultMessage, type SuspensionNotice } from "@/lib/suspension-notice";
+import { formatShortDate } from "@/lib/formatDate";
 import { MemberDeleteDialog } from "./MemberDeleteDialog";
 import {
   MEMBER_SHEET_TABS,
@@ -30,11 +31,28 @@ import {
   patchMember,
   when,
   type AdminMember,
+  type MemberFlag,
   type MemberSheetTab,
   type MembershipData,
 } from "./memberSheetView";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; message?: string } | { kind: "error"; message: string };
+
+/**
+ * One save: Saving…, then Saved (or the message `fn` returns), or the
+ * server's refusal in words. Answers whether it saved.
+ */
+async function runSave(set: (s: SaveState) => void, fn: () => Promise<string | void>, fallback: string): Promise<boolean> {
+  set({ kind: "saving" });
+  try {
+    const message = await fn();
+    set(message ? { kind: "saved", message } : { kind: "saved" });
+    return true;
+  } catch (err) {
+    set({ kind: "error", message: err instanceof Error ? err.message : fallback });
+    return false;
+  }
+}
 
 /** Saving / saved / the server's refusal, beside a control or a form. */
 function SaveStatus({ state, testId }: { state: SaveState; testId?: string }) {
@@ -89,15 +107,8 @@ function InstantSwitch({
   const [state, setState] = useState<SaveState>({ kind: "idle" });
   const change = async (next: boolean) => {
     setShown(next);
-    setState({ kind: "saving" });
-    try {
-      await save(next);
-      setState({ kind: "saved" });
-    } catch (err) {
-      setState({ kind: "error", message: err instanceof Error ? err.message : "Couldn't save. Nothing was changed." });
-    } finally {
-      setShown(null);
-    }
+    await runSave(setState, () => save(next), "Couldn't save. Nothing was changed.");
+    setShown(null);
   };
   return (
     <div>
@@ -130,7 +141,7 @@ interface TabProps {
 
 // ── Overview ─────────────────────────────────────────────────────────────────
 
-function OverviewTab({ member, onJump }: { member: AdminMember; onJump: (tab: MemberSheetTab) => void }) {
+function OverviewTab({ member, flags, onJump }: { member: AdminMember; flags: MemberFlag[]; onJump: (tab: MemberSheetTab) => void }) {
   const [balance, setBalance] = useState<number | null | "error">(null);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -139,7 +150,6 @@ function OverviewTab({ member, onJump }: { member: AdminMember; onJump: (tab: Me
       .catch(() => { if (!ctrl.signal.aborted) setBalance("error"); });
     return () => ctrl.abort();
   }, [member.id]);
-  const flags = memberFlags(member);
   return (
     <div className="space-y-3">
       <Section title="Needs attention" testId="member-flags">
@@ -179,7 +189,7 @@ function OverviewTab({ member, onJump }: { member: AdminMember; onJump: (tab: Me
         </div>
         <Fields>
           <Field label="Joined">{when(member.createdAt)}</Field>
-          <Field label="Tier">{member.membershipTier === "legendary" ? "Legendary" : member.membershipTier === "registered" ? "Registered" : "Unregistered"}</Field>
+          <Field label="Tier">{member.membershipTier.replace(/^./, (c) => c.toUpperCase())}</Field>
           <Field label="Credits">
             <span data-testid="member-overview-credits">{balance === null ? "…" : balance === "error" ? "Couldn't load" : balance}</span>
           </Field>
@@ -212,15 +222,12 @@ function BillingTab({ member, onMember, onDirty }: TabProps) {
   useEffect(() => { setData(null); load(); }, [load]);
 
   async function lifetimeAction(kind: "grant" | "revoke") {
-    setLifetime({ kind: "saving" });
-    try {
+    const done = await runSave(setLifetime, async () => {
       const body = await memberAction<{ user?: AdminMember }>(member.id, `${kind}-lifetime`);
       if (body.user) onMember(body.user);
-      setLifetime({ kind: "saved", message: kind === "grant" ? "Legendary for Life granted." : "Legendary for Life revoked." });
-      load();
-    } catch (err) {
-      setLifetime({ kind: "error", message: err instanceof Error ? err.message : `${kind === "grant" ? "Grant" : "Revoke"} failed` });
-    }
+      return kind === "grant" ? "Legendary for Life granted." : "Legendary for Life revoked.";
+    }, `${kind === "grant" ? "Grant" : "Revoke"} failed`);
+    if (done) load();
   }
 
   // The monthly AI limit override: a typed form, saved by its own button.
@@ -233,16 +240,11 @@ function BillingTab({ member, onMember, onDirty }: TabProps) {
   const limitDirty = (limit.trim() === "" ? "" : String(Number(limit))) !== (stored === "" ? "" : String(Number(stored)));
   useEffect(() => { onDirty("the monthly AI limit", limitDirty); return () => onDirty("the monthly AI limit", false); }, [limitDirty, onDirty]);
   async function saveLimit() {
-    setLimitState({ kind: "saving" });
-    try {
-      onMember(await patchMember(member.id, { monthlyGenerationLimitOverrideUsd: limitNumber }));
-      setLimitState({ kind: "saved" });
-    } catch (err) {
-      setLimitState({ kind: "error", message: err instanceof Error ? err.message : "Couldn't save." });
-    }
+    await runSave(setLimitState, async () => { onMember(await patchMember(member.id, { monthlyGenerationLimitOverrideUsd: limitNumber })); }, "Couldn't save.");
   }
 
-  const fmt = (d: string | number | null | undefined) => d == null ? null : new Date(typeof d === "number" ? d * 1000 : d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  // Stripe sends seconds since the epoch; our own rows send ISO dates.
+  const fmt = (d: string | number | null | undefined) => d == null ? null : formatShortDate(typeof d === "number" ? new Date(d * 1000).toISOString() : d);
 
   return (
     <div className="space-y-3">
@@ -384,13 +386,14 @@ function CreditsTab({ member, onDirty }: TabProps) {
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewerId: string | null }) {
+/**
+ * The name, email and pronouns form. The sheet keys it by the stored values,
+ * so a newer stored member (a save, or another tab's change) starts it afresh;
+ * its save status lives in the tab, so Saved outlives that fresh start.
+ */
+function AccountDetails({ member, onMember, onDirty, state, setState }: TabProps & { state: SaveState; setState: (s: SaveState) => void }) {
   const stored = { displayName: member.displayName ?? "", email: member.email ?? "", pronouns: member.pronouns ?? "" };
   const [draft, setDraft] = useState(stored);
-  const [state, setState] = useState<SaveState>({ kind: "idle" });
-  // A newer stored member (a save, or another tab's change) re-seeds the form.
-  const storedKey = `${stored.displayName}\u0000${stored.email}\u0000${stored.pronouns}`;
-  useEffect(() => { setDraft({ displayName: member.displayName ?? "", email: member.email ?? "", pronouns: member.pronouns ?? "" }); }, [storedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const nameField = useNameField(draft.displayName, (v) => { setDraft((d) => ({ ...d, displayName: v })); setState({ kind: "idle" }); });
   const dirty = draft.displayName.trim() !== stored.displayName || draft.email.trim() !== stored.email || draft.pronouns !== stored.pronouns;
   const emailValid = draft.email.trim() === "" || EMAIL_SHAPE.test(draft.email.trim());
@@ -398,78 +401,76 @@ function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewer
   useEffect(() => { onDirty("the account details", dirty); return () => onDirty("the account details", false); }, [dirty, onDirty]);
 
   async function save() {
-    setState({ kind: "saving" });
-    try {
+    await runSave(setState, async () => {
       onMember(await patchMember(member.id, {
         displayName: draft.displayName.trim() || null,
         email: draft.email.trim() || null,
         // Never a default: an account with no pronouns keeps none until it chooses.
         ...(draft.pronouns ? { pronouns: draft.pronouns } : {}),
       }));
-      setState({ kind: "saved" });
-    } catch (err) {
-      setState({ kind: "error", message: err instanceof Error ? err.message : "Save failed" });
-    }
+    }, "Save failed");
   }
+
+  return (
+    <Section title="Details" testId="member-account-details">
+      <div>
+        <label htmlFor="member-display-name" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Display name</label>
+        <Input id="member-display-name" {...nameField.inputProps} placeholder="Name inserted into personalized facts" />
+        <NameFieldHint hint={nameField.hint} />
+      </div>
+      <div>
+        <label htmlFor="member-email" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Email</label>
+        <Input id="member-email" type="email" value={draft.email} onChange={(e) => { setDraft((d) => ({ ...d, email: e.target.value })); setState({ kind: "idle" }); }} placeholder="user@example.com" aria-invalid={!emailValid} />
+        {!emailValid && <p className="text-xs text-destructive mt-1">That isn't an email address.</p>}
+      </div>
+      <div>
+        <p className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Pronouns</p>
+        <PronounEditor value={draft.pronouns} onChange={(val) => { setDraft((d) => ({ ...d, pronouns: val || "" })); setState({ kind: "idle" }); }} />
+      </div>
+      <div className="flex items-center gap-3 flex-wrap">
+        <Button onClick={() => void save()} disabled={!dirty || !valid || state.kind === "saving"} isLoading={state.kind === "saving"} data-testid="admin-user-save">
+          <Save className="w-4 h-4" /> Save changes
+        </Button>
+        {dirty && (
+          <Button variant="outline" onClick={() => { setDraft(stored); setState({ kind: "idle" }); }} disabled={state.kind === "saving"}>Undo changes</Button>
+        )}
+        <SaveStatus state={state} testId="admin-user-save-status" />
+      </div>
+    </Section>
+  );
+}
+
+function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewerId: string | null }) {
+  const [detailsState, setDetailsState] = useState<SaveState>({ kind: "idle" });
 
   // The date-of-birth correction: its own typed form.
   const [dob, setDob] = useState("");
   const [dobState, setDobState] = useState<SaveState>({ kind: "idle" });
   useEffect(() => { onDirty("the date of birth", dob !== ""); return () => onDirty("the date of birth", false); }, [dob, onDirty]);
   async function correctDob() {
-    setDobState({ kind: "saving" });
-    try {
+    await runSave(setDobState, async () => {
       await memberAction(member.id, "correct-date-of-birth", { dateOfBirth: dob });
       onMember(await loadMember(member.id));
       setDob("");
-      setDobState({ kind: "saved", message: member.onboardingCompletedAt ? "Date of birth corrected." : "Date of birth corrected. They can sign in and finish set-up now; it shows this date." });
-    } catch (err) {
-      setDobState({ kind: "error", message: err instanceof Error ? err.message : "Correction failed" });
-    }
+      return member.onboardingCompletedAt ? "Date of birth corrected." : "Date of birth corrected. They can sign in and finish set-up now; it shows this date.";
+    }, "Correction failed");
   }
 
   const [handleState, setHandleState] = useState<SaveState>({ kind: "idle" });
   async function reassignHandle() {
     if (!member.handle) return;
     if (!window.confirm(`Replace @${member.handle} with a system-assigned handle? The old one stops working and nobody can take it for 30 days.`)) return;
-    setHandleState({ kind: "saving" });
-    try {
+    await runSave(setHandleState, async () => {
       const body = await memberAction<{ to?: string }>(member.id, "handle/reassign");
       if (!body.to) throw new Error("Reassigning the handle failed");
       onMember({ ...member, handle: body.to });
-      setHandleState({ kind: "saved", message: `Handle replaced: now @${body.to}.` });
-    } catch (err) {
-      setHandleState({ kind: "error", message: (err as Error).message });
-    }
+      return `Handle replaced: now @${body.to}.`;
+    }, "Reassigning the handle failed");
   }
 
   return (
     <div className="space-y-3">
-      <Section title="Details" testId="member-account-details">
-        <div>
-          <label htmlFor="member-display-name" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Display name</label>
-          <Input id="member-display-name" {...nameField.inputProps} placeholder="Name inserted into personalized facts" />
-          <NameFieldHint hint={nameField.hint} />
-        </div>
-        <div>
-          <label htmlFor="member-email" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Email</label>
-          <Input id="member-email" type="email" value={draft.email} onChange={(e) => { setDraft((d) => ({ ...d, email: e.target.value })); setState({ kind: "idle" }); }} placeholder="user@example.com" aria-invalid={!emailValid} />
-          {!emailValid && <p className="text-xs text-destructive mt-1">That isn't an email address.</p>}
-        </div>
-        <div>
-          <p className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Pronouns</p>
-          <PronounEditor value={draft.pronouns} onChange={(val) => { setDraft((d) => ({ ...d, pronouns: val || "" })); setState({ kind: "idle" }); }} />
-        </div>
-        <div className="flex items-center gap-3 flex-wrap">
-          <Button onClick={() => void save()} disabled={!dirty || !valid || state.kind === "saving"} isLoading={state.kind === "saving"} data-testid="admin-user-save">
-            <Save className="w-4 h-4" /> Save changes
-          </Button>
-          {dirty && (
-            <Button variant="outline" onClick={() => { setDraft(stored); setState({ kind: "idle" }); }} disabled={state.kind === "saving"}>Undo changes</Button>
-          )}
-          <SaveStatus state={state} testId="admin-user-save-status" />
-        </div>
-      </Section>
+      <AccountDetails key={`${member.displayName ?? ""}\u0000${member.email ?? ""}\u0000${member.pronouns ?? ""}`} member={member} onMember={onMember} onDirty={onDirty} state={detailsState} setState={setDetailsState} />
 
       <Section title="Access">
         <InstantSwitch
@@ -499,7 +500,7 @@ function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewer
           <Field label="Set-up">{member.onboardingCompletedAt ? `Finished ${when(member.onboardingCompletedAt)}` : "Not finished"}</Field>
           <Field label="Date of birth">
             {member.ageRefusedAt
-              ? `Gave a date under 18 at set-up on ${new Date(member.ageRefusedAt).toLocaleDateString()}; it was not stored, and the account is shown the adults-only screen.`
+              ? `Gave a date under 18 at set-up on ${formatShortDate(member.ageRefusedAt)}; it was not stored, and the account is shown the adults-only screen.`
               : member.dateOfBirth ?? "None stored yet."}
           </Field>
         </Fields>
@@ -518,14 +519,11 @@ function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewer
 function SignInTab({ member, onMember }: TabProps) {
   const [state, setState] = useState<SaveState>({ kind: "idle" });
   async function verify() {
-    setState({ kind: "saving" });
-    try {
+    await runSave(setState, async () => {
       const body = await memberAction<{ user?: AdminMember }>(member.id, "verify-email");
       if (body.user) onMember(body.user);
-      setState({ kind: "saved", message: "Marked as verified." });
-    } catch (err) {
-      setState({ kind: "error", message: err instanceof Error ? err.message : "Verification failed" });
-    }
+      return "Marked as verified.";
+    }, "Verification failed");
   }
   return (
     <div className="space-y-3">
@@ -562,15 +560,12 @@ function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & { onDel
   async function setSuspension(suspend: boolean) {
     const reason = (draft?.reason ?? "").trim();
     const memberNote = (draft?.memberNote ?? "").trim();
-    setState({ kind: "saving" });
-    try {
+    await runSave(setState, async () => {
       const data = await memberAction<{ notice?: SuspensionNotice; alreadySuspended?: boolean; wasSuspended?: boolean }>(member.id, suspend ? "suspend" : "unsuspend", suspend ? { reason, memberNote } : {});
       onMember(await loadMember(member.id));
       setDraft(null);
-      setState({ kind: "saved", message: suspensionResultMessage(suspend ? "suspend" : "unsuspend", data) });
-    } catch (err) {
-      setState({ kind: "error", message: err instanceof Error ? err.message : "Request failed" });
-    }
+      return suspensionResultMessage(suspend ? "suspend" : "unsuspend", data);
+    }, "Request failed");
   }
 
   return (
@@ -581,7 +576,7 @@ function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & { onDel
             <p className="text-sm text-destructive flex items-start gap-2">
               <Ban className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <span className="font-medium">Suspended {new Date(member.suspendedAt).toLocaleDateString()}.</span>{" "}
+                <span className="font-medium">Suspended {formatShortDate(member.suspendedAt)}.</span>{" "}
                 <span className="text-muted-foreground">Reason (admins only): {member.suspendedReason ?? "none recorded"}</span>
               </span>
             </p>
@@ -637,6 +632,7 @@ function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & { onDel
 
 export function MemberSheet({
   memberId,
+  initialMember,
   initialTab = "overview",
   viewerId,
   onClose,
@@ -644,15 +640,17 @@ export function MemberSheet({
   onTabChange,
 }: {
   memberId: string;
+  /** The member as a search result already holds it: shown at once while the sheet reads it afresh. */
+  initialMember?: AdminMember;
   initialTab?: MemberSheetTab;
   /** The signed-in admin's id, to say when a control would act on themselves. */
   viewerId: string | null;
   onClose: () => void;
   /** The member as now stored (a list row shows it), or null once deleted. */
-  onChanged: (member: AdminMember | null) => void;
+  onChanged: (id: string, member: AdminMember | null) => void;
   onTabChange?: (tab: MemberSheetTab) => void;
 }) {
-  const [member, setMember] = useState<AdminMember | null>(null);
+  const [member, setMember] = useState<AdminMember | null>(initialMember?.id === memberId ? initialMember : null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<MemberSheetTab>(initialTab);
   const [unsaved, setUnsaved] = useState<string[]>([]);
@@ -666,13 +664,15 @@ export function MemberSheet({
       .then((m) => { if (mine === seq.current) setMember(m); })
       .catch((err: unknown) => { if (mine === seq.current) setError(err instanceof Error ? err.message : "Could not load the member."); });
   }, [memberId]);
-  useEffect(() => { setMember(null); load(); }, [load]);
+  // A result row is shown at once; the read replaces it with the member as
+  // stored now. The page keys the sheet by member, so a new member is a new sheet.
+  useEffect(() => { load(); }, [load]);
 
   const onMember = useCallback((m: AdminMember) => {
     // A result for another member (a slow answer after a switch) never lands here.
     if (m.id !== memberId) return;
-    setMember((prev) => ({ ...m, deletionPending: m.deletionPending ?? prev?.deletionPending }));
-    onChanged(m);
+    setMember(m);
+    onChanged(m.id, m);
   }, [memberId, onChanged]);
 
   const onDirty = useCallback((name: string, dirty: boolean) => {
@@ -782,7 +782,7 @@ export function MemberSheet({
           ) : !member || !tabProps ? (
             <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading the member…</p>
           ) : tab === "overview" ? (
-            <OverviewTab member={member} onJump={goTo} />
+            <OverviewTab member={member} flags={flags} onJump={goTo} />
           ) : tab === "billing" ? (
             <BillingTab {...tabProps} />
           ) : tab === "credits" ? (
@@ -792,7 +792,7 @@ export function MemberSheet({
           ) : tab === "signin" ? (
             <SignInTab {...tabProps} />
           ) : (
-            <ContentTab {...tabProps} onDeleted={() => { onChanged(null); onClose(); }} />
+            <ContentTab {...tabProps} onDeleted={() => { onChanged(memberId, null); onClose(); }} />
           )}
         </div>
       </FocusedDialog>

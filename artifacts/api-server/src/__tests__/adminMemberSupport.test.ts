@@ -18,7 +18,11 @@ import ageCorrectionRouter from "../routes/ageCorrection.js";
 import accountSuspensionRouter from "../routes/accountSuspension.js";
 import accountDeletionRouter from "../routes/accountDeletion.js";
 import { createSession, type SessionData } from "../lib/auth.js";
-import { ADMIN_FORBIDDEN_KEYS } from "../lib/adminMemberView.js";
+/**
+ * Keys no admin response may carry, at any depth: a credential, a credential's
+ * hash or an in-flight secret. `sess` and `sid` are a session's blob and id.
+ */
+const ADMIN_FORBIDDEN_KEYS = ["passwordHash", "password_hash", "onboardingDraft", "onboarding_draft", "sess", "sid", "tokenHash", "token_hash"] as const;
 import { acceptAccountDeletion } from "../lib/accountDeletion.js";
 import { recordMemberAction, scrubMemberActionsAtPurge } from "../lib/memberAudit.js";
 

@@ -11,8 +11,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/switch";
 import { MemberSheet } from "@/components/admin/memberSheet/MemberSheet";
+import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
+import { formatShortDate } from "@/lib/formatDate";
 import {
   isMemberSheetTab,
+  memberFlags,
   memberName,
   searchMembers,
   type AdminMember,
@@ -53,20 +56,16 @@ function writeUrl(params: { search?: string; member?: string | null; tab?: Membe
   window.history.replaceState(window.history.state, "", url);
 }
 
-/** A member's state, as small tags on a result. */
+/** A member's role, tier and problem flags (the sheet's Overview flags), as small tags on a result. */
 function StateTags({ m }: { m: AdminMember }) {
-  const tag = (text: string, tone: "danger" | "warning" | "muted") => (
-    <span key={text} className={`text-[10px] font-bold px-1 py-0.5 rounded shrink-0 ${tone === "danger" ? "text-destructive bg-destructive/15" : tone === "warning" ? "text-amber-600 bg-amber-500/15" : "text-muted-foreground bg-muted"}`}>{text}</span>
-  );
   return (
     <>
       {m.isAdmin && <Shield className="w-3 h-3 text-primary shrink-0" aria-label="Admin" />}
       {m.membershipTier === "legendary" && <Gem className="w-3 h-3 text-yellow-500 shrink-0" aria-label="Legendary" />}
       {m.membershipTier === "registered" && <Crown className="w-3 h-3 text-yellow-500 shrink-0" aria-label="Registered" />}
-      {m.suspendedAt && tag("SUSPENDED", "danger")}
-      {m.deletionPending && tag("DELETION PENDING", "danger")}
-      {!m.emailVerifiedAt && tag("UNVERIFIED", "warning")}
-      {!m.onboardingCompletedAt && tag("SET-UP UNFINISHED", "muted")}
+      {memberFlags(m).map((f) => (
+        <span key={f.id} className={`text-[10px] font-bold uppercase px-1 py-0.5 rounded shrink-0 ${f.tone === "danger" ? "text-destructive bg-destructive/15" : "text-amber-600 bg-amber-500/15"}`}>{f.label}</span>
+      ))}
     </>
   );
 }
@@ -77,7 +76,10 @@ type SearchState =
   | { kind: "done"; users: AdminMember[]; total: number; more: boolean }
   | { kind: "error"; message: string };
 
-function FindTab({ onOpen, rowUpdate }: { onOpen: (id: string) => void; rowUpdate: { member: AdminMember | null; id: string; seq: number } | null }) {
+/** A change the sheet made to one member: the member as stored, or null once deleted. */
+type RowUpdate = { id: string; member: AdminMember | null };
+
+function FindTab({ onOpen, rowUpdate }: { onOpen: (id: string, member?: AdminMember) => void; rowUpdate: RowUpdate | null }) {
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
   const [state, setState] = useState<SearchState>({ kind: "idle" });
   const [loadingMore, setLoadingMore] = useState(false);
@@ -99,10 +101,8 @@ function FindTab({ onOpen, rowUpdate }: { onOpen: (id: string) => void; rowUpdat
   }, []);
 
   // Typing searches after a short pause.
-  useEffect(() => {
-    const t = setTimeout(() => run(query), 300);
-    return () => clearTimeout(t);
-  }, [query, run]);
+  const settled = useDebouncedValue(query, 300);
+  useEffect(() => { run(settled); }, [settled, run]);
 
   // A change made in the sheet shows on its result; a deleted member leaves the list.
   useEffect(() => {
@@ -114,7 +114,7 @@ function FindTab({ onOpen, rowUpdate }: { onOpen: (id: string) => void; rowUpdat
         return users.length === s.users.length ? s : { ...s, users, total: s.total - 1 };
       }
       const updated = rowUpdate.member;
-      return { ...s, users: s.users.map((u) => (u.id === updated.id ? { ...updated, deletionPending: updated.deletionPending ?? u.deletionPending } : u)) };
+      return { ...s, users: s.users.map((u) => (u.id === updated.id ? updated : u)) };
     });
   }, [rowUpdate]);
 
@@ -178,7 +178,7 @@ function FindTab({ onOpen, rowUpdate }: { onOpen: (id: string) => void; rowUpdat
               <button
                 key={m.id}
                 type="button"
-                onClick={() => onOpen(m.id)}
+                onClick={() => onOpen(m.id, m)}
                 className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
                 data-testid="member-result"
               >
@@ -198,7 +198,7 @@ function FindTab({ onOpen, rowUpdate }: { onOpen: (id: string) => void; rowUpdat
                     {m.email ?? m.id}{m.handle ? ` · @${m.handle}` : ""}
                   </span>
                 </span>
-                <span className="text-xs text-muted-foreground hidden sm:block shrink-0">{new Date(m.createdAt).toLocaleDateString()}</span>
+                <span className="text-xs text-muted-foreground hidden sm:block shrink-0">{formatShortDate(m.createdAt)}</span>
               </button>
             ))}
             {(state.more || moreError) && (
@@ -306,30 +306,24 @@ export default function AdminUsers() {
   const { user } = useAuth();
   const [pageTab, setPageTab] = useState<PageTab>("find");
   const [deletionCount, setDeletionCount] = useState<number | null>(null);
-  const [open, setOpen] = useState<{ id: string; tab: MemberSheetTab } | null>(() => {
+  const [open, setOpen] = useState<{ id: string; tab: MemberSheetTab; member?: AdminMember } | null>(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("member");
     if (!id) return null;
     const tab = params.get("tab");
     return { id, tab: isMemberSheetTab(tab) ? tab : "overview" };
   });
-  const [rowUpdate, setRowUpdate] = useState<{ member: AdminMember | null; id: string; seq: number } | null>(null);
-  const updateSeq = useRef(0);
+  const [rowUpdate, setRowUpdate] = useState<RowUpdate | null>(null);
 
-  const openMember = useCallback((id: string) => {
-    setOpen({ id, tab: "overview" });
+  const openMember = useCallback((id: string, member?: AdminMember) => {
+    setOpen({ id, tab: "overview", member });
     writeUrl({ member: id, tab: null });
   }, []);
   const closeMember = useCallback(() => {
     setOpen(null);
     writeUrl({ member: null });
   }, []);
-  const openId = useRef<string | null>(open?.id ?? null);
-  openId.current = open?.id ?? null;
-  const onChanged = useCallback((m: AdminMember | null) => {
-    const id = m?.id ?? openId.current;
-    if (id) setRowUpdate({ member: m, id, seq: ++updateSeq.current });
-  }, []);
+  const onChanged = useCallback((id: string, member: AdminMember | null) => setRowUpdate({ id, member }), []);
   const onTabChange = useCallback((tab: MemberSheetTab) => writeUrl({ tab }), []);
 
   return (
@@ -369,6 +363,7 @@ export default function AdminUsers() {
         <MemberSheet
           key={open.id}
           memberId={open.id}
+          initialMember={open.member}
           initialTab={open.tab}
           viewerId={user?.id ?? null}
           onClose={closeMember}

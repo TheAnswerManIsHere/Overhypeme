@@ -18,8 +18,8 @@ const tess = {
   ageRefusedAt: null, monthlyGenerationLimitOverrideUsd: null, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z",
   mayTestPurchase: true, mayTestPurchaseIsDefault: true, hasPassword: true, deletionPending: false,
 };
-const bea = { ...tess, id: "u-2", email: "bea@test.local", displayName: "Bea Other", handle: "bea", isAdmin: false, mayTestPurchase: false, emailVerifiedAt: null };
-const byId: Record<string, typeof tess> = { "u-1": tess, "u-2": bea };
+const bea = { ...tess, id: "u-2", email: "bea@test.local", displayName: "Bea Other", handle: "bea", isAdmin: false, mayTestPurchase: false, emailVerifiedAt: null as string | null };
+const byId: Record<string, typeof bea> = { "u-1": tess, "u-2": bea };
 
 let patches: Array<{ url: string; body: Record<string, unknown> }>;
 let patchReply: (url: string, body: Record<string, unknown>) => Promise<Response>;
@@ -78,7 +78,7 @@ describe("Admin → Users: the page", () => {
     expect(screen.queryByText(/add user/i)).toBeNull();
     expect(screen.queryAllByTestId("member-result")).toHaveLength(0);
     await new Promise((r) => setTimeout(r, 350));
-    expect(searches).toEqual([], "a blank box asks the server for nobody");
+    expect(searches, "a blank box asks the server for nobody").toEqual([]);
     await search("bea");
     expect(screen.getAllByTestId("member-result")).toHaveLength(1);
     expect(screen.getByTestId("member-search-count").textContent).toBe("Showing 1 of 1");
@@ -165,7 +165,7 @@ describe("Admin → Users: typed forms", () => {
 describe("Admin → Users: a slow result never lands on another member (PR #1608, review round 1)", () => {
   it("Tess's late answer updates her row, and Bea's sheet stays Bea's", async () => {
     let release!: (r: Response) => void;
-    patchReply = (url, body) => (url.endsWith("u-1") ? new Promise<Response>((r) => { release = r; }) : json({ success: true, user: { ...bea, ...body } }));
+    patchReply = (url, body) => (url.endsWith("u-1") ? new Promise<Response>((r) => { release = r; }) : Promise.resolve(json({ success: true, user: { ...bea, ...body } })));
     render(<AdminUsers />);
     await search("test");
     fireEvent.click(screen.getByText("Tess Tester"));

@@ -4,7 +4,7 @@ import { z } from "zod";
 import * as Sentry from "@sentry/node";
 import { db, usersTable, sessionsTable } from "@workspace/db";
 import { factsTable, commentsTable, adminConfigTable, featureFlagsTable, userGenerationCostsTable, membershipEntitlementsTable, entitlementSourceDisputesTable, membershipHistoryTable, asyncJobsTable, stripeWebhookAuditTable, factTaxonomyRunsTable } from "@workspace/db/schema";
-import { eq, desc, count, ilike, sql, and, or, inArray, isNull, asc, gt, getTableColumns, type SQL } from "drizzle-orm";
+import { eq, desc, count, ilike, sql, and, or, inArray, isNull, asc, gt, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { requireRole } from "../middlewares/tierMiddleware";
 import { backfillEmbeddings } from "../lib/embeddings";
@@ -75,7 +75,6 @@ import { refreshSubscriptionSource } from "../lib/membershipRefresh";
 import {
   hasQualifyingLifetimeSource,
   recomputeMembership,
-  writeAdminGrant,
   applyAdminGrant,
   writeAdminRevocation,
 } from "../lib/membershipSources";
@@ -89,9 +88,8 @@ import {
 } from "../lib/adminLockoutGuard";
 import { isReachableAdminSql, isRealAdminRow, isRealAdminSql } from "../lib/adminIdentity";
 import { effectiveMayTestPurchase } from "../lib/testPurchasePermission";
-import { adminMemberView } from "../lib/adminMemberView";
+import { adminMemberColumns, adminMemberView, loadAdminMember } from "../lib/adminMemberView";
 import { memberChanges, recordMemberAction } from "../lib/memberAudit";
-import { userLeaving } from "../lib/contentVisibility";
 import {
   getAllTierFeatureMatrix,
   setTierFeature,
@@ -139,7 +137,7 @@ router.get("/admin/stats", requireAdmin, async (_req: Request, res: Response) =>
 });
 
 /** Results per page of the member search; the page shows them with Show more. */
-export const MEMBER_SEARCH_PAGE = 25;
+const MEMBER_SEARCH_PAGE = 25;
 
 /** `ilike` text matching `q` anywhere, with LIKE's own wildcards taken literally. */
 function containsPattern(q: string): string {
@@ -174,15 +172,10 @@ router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => 
     ilike(usersTable.stripeCustomerId, like),
   );
 
-  // The admin list renders `membershipTier`, so it reports the EFFECTIVE tier
-  // rather than the raw column: with the convergence sweep failing and a grace
-  // horizon passed, authorization has already demoted the user and this screen
-  // would otherwise still show Legendary. Both surfaces evaluate at one bound
-  // instant so the list cannot disagree with itself mid-page.
-  const asOf = new Date();
+  // The effective tier, not the stored one (lib/adminMemberView.ts).
   const [users, [{ total }]] = await Promise.all([
     db
-      .select({ ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(asOf), deletionPending: userLeaving() })
+      .select(adminMemberColumns())
       .from(usersTable)
       .where(where)
       .orderBy(desc(usersTable.createdAt), asc(usersTable.id))
@@ -197,14 +190,9 @@ router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => 
 // GET /admin/users/:id — one member, for the member modal opened by link
 // (`/admin/users?member=<id>`) and refreshed after an action.
 router.get("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
-  const id = String(req.params["id"] ?? "");
-  const [row] = await db
-    .select({ ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(new Date()), deletionPending: userLeaving() })
-    .from(usersTable)
-    .where(eq(usersTable.id, id))
-    .limit(1);
-  if (!row) { res.status(404).json({ error: "User not found" }); return; }
-  res.json({ user: adminMemberView(row) });
+  const user = await loadAdminMember(String(req.params["id"] ?? ""));
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+  res.json({ user });
 });
 
 router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
@@ -375,7 +363,7 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     return;
   }
 
-  res.json({ success: true, user: adminMemberView(updated) });
+  res.json({ success: true, user: await loadAdminMember(id) });
 });
 
 router.get("/admin/administrators", requireAdmin, async (_req: Request, res: Response) => {
@@ -739,8 +727,7 @@ router.post("/admin/users/:id/grant-lifetime", requireAdmin, async (req: Request
       return;
     }
 
-    const [updated] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
-    res.json({ success: true, user: adminMemberView(updated) });
+    res.json({ success: true, user: await loadAdminMember(id) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Grant failed";
     res.status(500).json({ error: msg });
@@ -782,7 +769,7 @@ router.post("/admin/users/:id/revoke-lifetime", requireAdmin, async (req: Reques
       return;
     }
 
-    res.json({ success: true });
+    res.json({ success: true, user: await loadAdminMember(id) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Revoke failed";
     res.status(500).json({ error: msg });
@@ -1221,23 +1208,23 @@ router.post("/admin/users/:id/verify-email", requireAdmin, async (req: Request, 
   // Marks an unverified address verified, with its record, in one
   // transaction; an address already verified keeps its date and records
   // nothing.
-  const updated = await db.transaction(async (tx) => {
+  const found = await db.transaction(async (tx) => {
     const [row] = await tx
-      .update(usersTable)
-      .set({ emailVerifiedAt: new Date() })
-      .where(and(eq(usersTable.id, id), eq(usersTable.isActive, true), isNull(usersTable.emailVerifiedAt)))
-      .returning();
-    if (row) {
+      .select({ email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt })
+      .from(usersTable)
+      .where(and(eq(usersTable.id, id), eq(usersTable.isActive, true)))
+      .for("update");
+    if (!row) return false;
+    if (!row.emailVerifiedAt) {
+      await tx.update(usersTable).set({ emailVerifiedAt: new Date() }).where(eq(usersTable.id, id));
       await recordMemberAction(tx, { memberId: id, actorId: req.user?.id, action: "member_email_verified", detail: { email: row.email } });
-      return row;
     }
-    const [existing] = await tx.select().from(usersTable).where(and(eq(usersTable.id, id), eq(usersTable.isActive, true))).limit(1);
-    return existing;
+    return true;
   });
 
-  if (!updated) { res.status(404).json({ error: "User not found" }); return; }
+  if (!found) { res.status(404).json({ error: "User not found" }); return; }
 
-  res.json({ success: true, user: adminMemberView(updated) });
+  res.json({ success: true, user: await loadAdminMember(id) });
 });
 
 // GET /api/admin/users/:id/spend — monthly spend history for any user (computed at request time)

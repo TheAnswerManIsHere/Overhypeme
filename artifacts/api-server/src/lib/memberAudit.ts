@@ -7,12 +7,11 @@
  * handle_history) is reused and not repeated here; every other admin change
  * to a member writes one row here. One row per operator operation.
  */
-import { db, adminActionsTable } from "@workspace/db";
+import { adminActionsTable } from "@workspace/db";
 import type { AdminAction } from "@workspace/api-zod";
 import { eq, sql } from "drizzle-orm";
-
-/** A transaction: a member action is only ever written inside the change it records. */
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+import type { DbTransaction as Tx } from "./auth";
+import { recordAdminAction } from "./adminActions";
 
 /** One changed field: its value before and after. */
 export interface FieldChange {
@@ -53,21 +52,16 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Records one admin action on a member, in the caller's transaction. It
- * throws on failure, which fails the change: the trail's after-commit,
- * log-and-swallow path (recordAdminAction without an executor) is never used
- * for a member.
+ * Records one admin action on a member, through the trail's one writer
+ * (lib/adminActions.ts), in the caller's transaction: it throws on failure,
+ * which fails the change. Requiring the transaction keeps a member's record
+ * off the after-commit, log-and-swallow path.
  */
 export async function recordMemberAction(
   tx: Tx,
   input: { memberId: string; actorId: string | null | undefined; action: AdminAction; detail?: MemberActionDetail },
 ): Promise<void> {
-  await tx.insert(adminActionsTable).values({
-    subjectMemberId: input.memberId,
-    actorId: input.actorId ?? null,
-    action: input.action,
-    detail: input.detail ?? {},
-  });
+  await recordAdminAction({ memberId: input.memberId }, input.actorId, input.action, input.detail ?? {}, tx);
 }
 
 /**
