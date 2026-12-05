@@ -293,7 +293,13 @@ the restore point is in it, while Stripe keeps the money.
    is the list of payments whose records were wound back. `unable to verify:
    how those payments are replayed into the restored database; Stripe's
    event resend against the webhook, tried on a test-mode event, would
-   settle it.`
+   settle it.` The daily check against Stripe
+   ([`membership-entitlements.md`](../ai-context/membership-entitlements.md#the-daily-check-against-stripe))
+   is the likely route: it reads Stripe from its coverage mark, which the
+   restore winds back too, and repairs a payment with no local record.
+   `unable to verify: that it repairs every wound-back payment after a
+   restore; a test-mode restore rehearsal followed by Check now would settle
+   it.`
 
 ### 4. The site is down and nothing above applies
 

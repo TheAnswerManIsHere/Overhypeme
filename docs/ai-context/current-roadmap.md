@@ -259,6 +259,9 @@ KITT work a launch phase needs and a second app would need identically;
   See
   [`decisions.md`](./decisions.md#2026-07-30--reconciliation-is-deferred-out-of-the-entitlement-model-pr-the-gap-is-accepted)
   and [`deferred-work.md`](../engineering/deferred-work.md#code-level-tech-debt).
+  (Since built, and automatic: launch Phase 10's daily check against Stripe,
+  `membership-entitlements.md`, *The daily check against Stripe*; `decisions.md`,
+  2026-12-03.)
   **The build ran 11 further code-review rounds after the plan converged**
   (101 findings in that implementation loop alone — on top of the 166 the
   plan-review loop itself had already produced — every one fixed or
@@ -831,9 +834,12 @@ KITT work a launch phase needs and a second app would need identically;
   backstop — the global one is a blast-radius ceiling, not a
   per-endpoint-abuse control, so this is a genuinely separate question from
   the one CodeQL was flagging.
-- **Should checkout refuse a member who already has an active subscription?**
-  `POST /stripe/checkout` has no existing-subscription guard, so a subscriber
-  can buy a second subscription. The Membership panel and all four mutation
+- ~~**Should checkout refuse a member who already has an active subscription?**~~
+  *Built 2026-12-03, launch Phase 10 increment 3 (PR #1536): checkout asks
+  Stripe and refuses with "You already have a membership." and Manage billing
+  (`membership-entitlements.md`; recorded gap Issue #1540).* Original question:
+  `POST /stripe/checkout` had no existing-subscription guard, so a subscriber
+  could buy a second subscription. The Membership panel and all four mutation
   routes would then act on only one of them while the other keeps billing,
   out of reach of the UI. Surfaced as a UAT hazard on PR #600 and left
   unfiled as a defect, because whether a double subscription should be

@@ -1032,7 +1032,7 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 |---|---|---|---|---|---|---|
 | 1 | Scope approved; every route/screen in it or removed | must | — | — | — | — |
 | 2 | Production built from code; backup + media restore rehearsed | must | — | re-verified | — | — |
-| 3 | Stripe lifecycle + adverse events proven (S7 split) | test-mode proof complete | friends' test-mode use | live config verified; genuine payments watched | per-region config | per column |
+| 3 | Stripe lifecycle + adverse events proven (S7 split) | test-mode proof complete; test purchases for admin-allowed accounts only (#1604) | live config verified before the first payment; genuine payments watched (real cards only, Q15) | re-verified; genuine payments watched | per-region config | per column |
 | 4 | AI calls recorded and checked against the bills; tripwire and stop exercised (Q5: 1) | must | — | re-verified live | — | — |
 | 5 | Security review, no open highs; Cloudflare settings audited (v11) | must | — | green on current head; Cloudflare re-audited | — | — |
 | 6 | UAT dispositions complete; real-data pass | dispositions | real-data pass done | — | — | — |

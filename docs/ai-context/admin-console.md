@@ -27,7 +27,7 @@ Mounted routes, from `App.tsx` and `AdminLayout.tsx`'s `NAV_GROUPS` (grouped Rev
 | `/admin/facts` | `facts.tsx` | Broad fact browse/search/edit/deactivate, the read-only AI taxonomy with Re-run, and a Utilities tab holding the gag fold — see below. |
 | `/admin/users` | `users.tsx` | User browse/search + everything not already covered in `accounts-and-auth.md` — see below. |
 | `/admin/invites` | `invites.tsx`, `invitesModel.ts` | Seed invites (launch Phase 13, increment 4): send one emailed, single-use invite per address, one address or a pasted list of up to 50, each with its own outcome in words (sent, already a member, already invited, invalid address, blocked address); every invite's state in words with its sent, opened and joined dates and the address it joined as; resend (a new link, a new 30 days) and revoke. Served by `artifacts/api-server/src/routes/seedInvites.ts`; the consume at sign-up is in [`accounts-and-auth.md`](./accounts-and-auth.md#seed-invites-consumed-at-account-creation). The dashboard's temporary Seed tile (`components/admin/SeedInvitesTile.tsx`) shows sent, joined, not yet opened and joined-and-submitted, and goes after launch with its one line in `index.tsx`. |
-| `/admin/billing` | `billing.tsx` | Stripe config/plan summary, live-mode toggle, test-event trigger, price-sync status. |
+| `/admin/billing` | `billing.tsx` | Stripe config/plan summary, live-mode toggle, test-event trigger, price-sync status; the Missed Stripe events list and the Check against Stripe panel ([`membership-entitlements.md`](./membership-entitlements.md#the-daily-check-against-stripe)). |
 | `/admin/refunds-disputes` | `refundsDisputes.tsx` | Refund/dispute event log plus a manual grace-sweep trigger. |
 | `/admin/moderation` | `moderation.tsx` | Fact review queue (covered elsewhere) **plus** an embedded comment-review panel — see *Dead and misleading surfaces*. |
 | `/admin/eval` | `evalDashboard.tsx` | Eval: two tabs, Evaluate Models and Evaluate Prompts, each a wizard (facts, engines or wordings, photo types, looks, description, one Generate Images) and a list of evaluations to judge blind, finish and read (plan `PLAN_EVAL_PAGE.md`). |
@@ -235,8 +235,10 @@ same reading as the Reports menu count. The triage row says what the AI's
 suggestions on those facts say, and that David decides
 ([`moderation-workflow.md`](./moderation-workflow.md#the-ais-triage-suggestion)).
 "New members" counts people who signed themselves up
-(`users.registered_under_onboarding`), not accounts an admin added. Phase
-10's payment-problems row is absent until its source exists. The money number is revenue minus AI spend
+(`users.registered_under_onboarding`), not accounts an admin added. The
+payments row reads the daily check against Stripe (`readStripeCheckDashboard`,
+`artifacts/api-server/src/lib/stripeCheck/panel.ts`): items waiting on David and the week's automatic
+repairs ([`membership-entitlements.md`](./membership-entitlements.md#the-daily-check-against-stripe)). The money number is revenue minus AI spend
 (`ai.topLineUsd`), never the Costs report's whole-ledger `netUsd`.
 
 **Friend-link opens** are counted per UTC day in `share_link_open_days`

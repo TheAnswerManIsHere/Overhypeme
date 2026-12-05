@@ -79,7 +79,7 @@
   - Credits bought in one Stripe mode, with every ledger row naming their lot, are invisible in the other; free and admin-granted lots count in both, so a used one stays used.
 - **Why:** a control that depends on someone remembering to press a button is a weak one; Claude had kept the operator-run screen only because the launch plan named it. The brake exists because, with no person approving each change, a fault that makes many wrong removals look individually right is visible only as a pattern.
 - **Dissent:** none outstanding. Claude had recommended the operator-run screen before David's instruction; Astra reviewed the automatic design over four assessments and supported offering Q5: 1.
-- **Reference:** Issue #1494; the plan above; `docs/ai-context/membership-entitlements.md`, *Known, accepted gaps*, item 1.
+- **Reference:** Issue #1494; the plan above; `docs/ai-context/membership-entitlements.md`, *The daily check against Stripe*.
 - **Revisit if:** a run is held by the brake for a legitimate backlog more than once, or the account grows too large for a daily full read.
 
 ---
@@ -3997,6 +3997,7 @@
   contention cost stops being theoretical.
 
 ### 2026-07-30 · Reconciliation is deferred out of the entitlement-model PR; the gap is accepted
+- **Superseded (2026-12-03):** the reconciliation is built and automatic, a daily check against Stripe that repairs and escalates (*Launch Phase 10: the check against Stripe is automatic*, above; [`membership-entitlements.md`](./membership-entitlements.md#the-daily-check-against-stripe)).
 - **Decision:** PR #287 ships the settled core of the payments/membership
   rewrite — the entitlement model, its derivation, every write path, read-path
   enforcement — **without** the Stripe↔local reconciliation job the original
