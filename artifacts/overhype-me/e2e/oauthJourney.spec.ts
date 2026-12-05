@@ -92,12 +92,12 @@ async function finishSetUp(page: Page): Promise<void> {
   const name = page.getByRole("textbox", { name: "Your name" });
   if (!(await name.inputValue())) await name.fill("Oauth Tester");
   await page.getByRole("button", { name: "they/them" }).click();
-  await page.getByLabel("Month").fill("3");
-  await page.getByLabel("Day").fill("9");
-  await page.getByLabel("Year").fill("1988");
+  await page.getByLabel("Month", { exact: true }).fill("3");
+  await page.getByLabel("Day", { exact: true }).fill("9");
+  await page.getByLabel("Year", { exact: true }).fill("1988");
   await page.waitForResponse((r) => r.url().endsWith("/api/users/me/onboarding/draft") && r.request().method() === "PUT");
   await page.reload();
-  await expect(page.getByLabel("Year"), "the draft survives a reload").toHaveValue("1988", { timeout: 30_000 });
+  await expect(page.getByLabel("Year", { exact: true }), "the draft survives a reload").toHaveValue("1988", { timeout: 30_000 });
   // Agreeing to the Terms is set-up's own explicit step (launch Phase 14, increment 4).
   await page.getByTestId("onboard-legal-agree").check();
   const finish = page.getByRole("button", { name: "Finish set-up" });
