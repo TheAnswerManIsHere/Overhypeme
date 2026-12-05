@@ -26,6 +26,7 @@ import {
   ListFactsQueryParams, GetFactParams,
   ListCommentsParams, ListCommentsQueryParams, AddCommentParams, AddCommentBody,
 } from "@workspace/api-zod";
+import { factMatches } from "../lib/textMatch";
 
 const router: IRouter = Router();
 
@@ -40,7 +41,9 @@ router.get("/facts", async (req: Request, res: Response) => {
   const conds = [];
 
   conds.push(factPublic());
-  if (search) conds.push(ilike(factsTable.text, `%${search}%`));
+  // Every word of the search, in the fact's words or its tags, literally (lib/textMatch.ts).
+  const matches = factMatches(search);
+  if (matches) conds.push(matches);
 
   // Opt-in: only templated facts (text contains {NAME}/{OBJ}/… tokens). Real
   // facts — whether user-submitted OR Replit-generated — are tokenized

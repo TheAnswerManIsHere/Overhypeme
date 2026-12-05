@@ -8,6 +8,7 @@ import { FactComments } from "./FactComments";
 import { FactActionCluster } from "./FactActionCluster";
 import { HighlightedFactText } from "./HighlightedFactText";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
+import { tagHref } from "@/lib/facts-view";
 
 type Size = "feed" | "hero" | "detail";
 
@@ -208,7 +209,7 @@ export function FactCard({
             {fact.hashtags.map(tag => (
               <Link
                 key={tag}
-                href={`/search?q=%23${tag}`}
+                href={tagHref(tag)}
                 onClick={e => e.stopPropagation()}
                 className={cn(
                   "font-semibold font-display tracking-wide transition-colors uppercase",

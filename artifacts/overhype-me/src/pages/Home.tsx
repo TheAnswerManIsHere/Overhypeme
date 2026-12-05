@@ -4,9 +4,9 @@ import { FactComments } from "@/components/facts/FactComments";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { Layout } from "@/components/layout/Layout";
 import { Flame, Loader2 } from "lucide-react";
-import { Link, useLocation } from "wouter";
+import { Link, useSearch, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
@@ -15,6 +15,8 @@ import { useHeroFact } from "@/hooks/use-hero-fact";
 import { cn } from "@/components/ui/Button";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFactPages } from "@/hooks/use-fact-pages";
+import { ListFilter } from "@/components/ui/ListFilter";
+import { factsViewHref, readFactsView, type FactsView } from "@/lib/facts-view";
 
 // default: the hero and the latest facts; trending: facts by heat, what is
 // hot now (launch Phase 6, increment 4); hashtags: facts under picked tags.
@@ -71,7 +73,7 @@ function HashtagRail({
         <Flame className={cn("w-3.5 h-3.5", isTrending ? "text-primary" : "text-muted-foreground")} />
         Trending
       </button>
-      {hashtags.map(tag => {
+      {[...selectedTags.filter(t => !hashtags.some(h => h.name === t)).map(name => ({ name })), ...hashtags].map(tag => {
         const active = selectedTags.includes(tag.name);
         return (
           <button
@@ -185,9 +187,21 @@ function ColdMobileHero() {
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const [filterMode, setFilterMode] = useState<FilterMode>("default");
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [showHashtagRail, setShowHashtagRail] = useState(false);
+  // The view lives in the address (plan PLAN_SEARCH_AND_FILTER.md §5), so a
+  // filtered view can be shared and Back and reload return to it: a mode or
+  // tag change is a history entry, filter typing replaces the entry.
+  const view = readFactsView(useSearch());
+  const go = useCallback((next: FactsView, replace = false) => setLocation(factsViewHref(next), { replace }), [setLocation]);
+  const selectedTags = view.tags;
+  const filterMode: FilterMode = selectedTags.length ? "hashtags" : view.trending ? "trending" : "default";
+  // Opening the tag rail on a phone before any tag is picked.
+  const [pickingRail, setPickingRail] = useState(false);
+  const [showHashtagRail, setShowHashtagRail] = useState(selectedTags.length > 0);
+  const setFilterMode = (mode: FilterMode) => {
+    setPickingRail(mode === "hashtags");
+    go({ ...view, trending: mode === "trending", tags: [] });
+  };
+  const setFilterWords = useCallback((q: string) => go({ ...view, q }, true), [go, view]);
   const { name } = useRenderIdentity();
   const prefersReducedMotion = useReducedMotion();
 
@@ -199,15 +213,18 @@ export default function Home() {
 
   // Every mode pages from the server, the tag filter included, so "Load more"
   // reaches every fact the filter names (launch Phase 6, increment 6).
-  const pickingTags = filterMode === "hashtags" && selectedTags.length === 0;
+  const pickingTags = pickingRail && selectedTags.length === 0;
+  const search = view.q.trim() || undefined;
   const pages = useFactPages(
     filterMode === "trending"
-      ? { sort: "trending" }
+      ? { sort: "trending", search }
       : filterMode === "hashtags"
-      ? { hashtag: selectedTags.join(","), sort: "newest" }
-      : { sort: "newest" },
+      ? { hashtag: selectedTags.join(","), sort: "newest", search }
+      : { sort: "newest", search },
     { enabled: !pickingTags },
   );
+  // The hero belongs to the unfiltered feed.
+  const showHero = filterMode === "default" && !search && !pickingTags;
   const { facts, isLoading, error } = pages;
 
   const { data: hashtagData, isLoading: hashtagsLoading } = useListHashtags(
@@ -216,13 +233,13 @@ export default function Home() {
   );
 
   const toggleTag = (tagName: string) => {
-    setFilterMode("hashtags");
-    setSelectedTags(prev =>
-      prev.includes(tagName) ? prev.filter(t => t !== tagName) : [...prev, tagName]
-    );
+    const tags = selectedTags.includes(tagName) ? selectedTags.filter(t => t !== tagName) : [...selectedTags, tagName];
+    setPickingRail(tags.length === 0);
+    go({ ...view, trending: false, tags });
   };
 
-  const showTrending = () => { setFilterMode("trending"); setSelectedTags([]); };
+  const showTrending = () => setFilterMode("trending");
+  const showLatest = () => setFilterMode("default");
 
   return (
     <Layout>
@@ -249,7 +266,7 @@ export default function Home() {
                   hashtags={hashtagData?.hashtags ?? []}
                   selectedTags={selectedTags}
                   onToggle={toggleTag}
-                  onForYou={() => { setFilterMode("default"); setSelectedTags([]); }}
+                  onForYou={showLatest}
                   isForYou={filterMode === "default"}
                   onTrending={showTrending}
                   isTrending={filterMode === "trending"}
@@ -264,12 +281,12 @@ export default function Home() {
             onClick={() => {
               const next = !showHashtagRail;
               setShowHashtagRail(next);
-              if (!next) { setFilterMode("default"); setSelectedTags([]); }
-              else setFilterMode("hashtags");
+              if (!next) setFilterMode("default");
+              else if (!selectedTags.length) setFilterMode("hashtags");
             }}
             className={cn(
               "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide transition-colors",
-              filterMode === "hashtags"
+              filterMode === "hashtags" || pickingTags
                 ? "bg-primary text-white"
                 : "bg-card border border-border text-muted-foreground"
             )}
@@ -289,7 +306,7 @@ export default function Home() {
             Trending
           </button>
           <button
-            onClick={() => { setFilterMode("default"); setSelectedTags([]); setShowHashtagRail(false); }}
+            onClick={() => { showLatest(); setShowHashtagRail(false); }}
             className={cn(
               "text-xs font-bold uppercase tracking-wide transition-colors px-3 py-1.5 rounded-full",
               filterMode === "default" ? "text-foreground" : "text-muted-foreground"
@@ -314,7 +331,7 @@ export default function Home() {
               hashtags={hashtagData?.hashtags ?? []}
               selectedTags={selectedTags}
               onToggle={toggleTag}
-              onForYou={() => { setFilterMode("default"); setSelectedTags([]); }}
+              onForYou={showLatest}
               isForYou={filterMode === "default"}
               onTrending={showTrending}
               isTrending={filterMode === "trending"}
@@ -324,7 +341,7 @@ export default function Home() {
       </div>
 
       {/* ── DESKTOP: Hero billboard (only in default mode) ────────── */}
-      {filterMode === "default" && (
+      {showHero && (
         <div className="hidden md:block pt-6 pb-2">
           <div className="max-w-[1120px] mx-auto px-6">
             {isCold ? (
@@ -352,7 +369,7 @@ export default function Home() {
       )}
 
       {/* ── MOBILE: Hero billboard ────────────────────────────── */}
-      {filterMode === "default" && (
+      {showHero && (
         <div className="md:hidden">
           {isCold ? (
             <ColdMobileHero />
@@ -370,6 +387,13 @@ export default function Home() {
 
       {/* ── Fact feed ─────────────────────────────────────────── */}
       <section className="max-w-[1120px] mx-auto px-4 md:px-6 py-4 md:py-6">
+        <ListFilter
+          value={view.q}
+          onChange={setFilterWords}
+          listName="these facts"
+          matches={search && !isLoading && !error ? pages.total : null}
+          className="mb-4 md:max-w-md"
+        />
         {filterMode === "trending" && (
           <div className="flex items-center gap-2 mb-4 text-[11px] font-bold tracking-[0.18em] text-primary uppercase font-display">
             <Flame className="w-3.5 h-3.5" /> Trending now
@@ -410,7 +434,14 @@ export default function Home() {
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
             </>
           ) : (
-            <p className="text-muted-foreground text-center py-12 text-lg">No facts found. Better start running.</p>
+            search ? (
+              <div className="text-center py-12" data-testid="filter-no-match">
+                <p className="text-muted-foreground text-lg">No facts here match “{search}”.</p>
+                <button type="button" onClick={() => setFilterWords("")} className="mt-3 text-sm font-semibold text-primary hover:underline">Clear the filter</button>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-12 text-lg">No facts found. Better start running.</p>
+            )
           )
         )}
 

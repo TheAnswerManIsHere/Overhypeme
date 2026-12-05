@@ -22,7 +22,9 @@ const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, 
 
 let factCalls: URLSearchParams[] = [];
 let failNext: ((p: URLSearchParams) => boolean) | null = null;
-function renderHome(totalFor: (p: URLSearchParams) => number) {
+function renderHome(totalFor: (p: URLSearchParams) => number, at = "/") {
+  // The view lives in the address, so each test starts from its own.
+  window.history.replaceState(null, "", at);
   factCalls = [];
   failNext = null;
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
@@ -112,3 +114,55 @@ describe("Home's feed", () => {
     expect(screen.getByTestId("list-end")).toBeTruthy();
   });
 });
+
+// The Facts page's filter and its address (plan PLAN_SEARCH_AND_FILTER.md §1, §5).
+describe("Home's filter", () => {
+  it("narrows the list as the member types, asks the server, counts the matches and writes the address", async () => {
+    renderHome((p) => (p.get("search") === "moon lifts" ? 3 : 30));
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter these facts" }), { target: { value: "moon lifts" } });
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(3));
+    expect(factCalls.at(-1)?.get("search")).toBe("moon lifts");
+    expect(factCalls.at(-1)?.get("sort")).toBe("newest");
+    expect(screen.getByTestId("list-filter-count").textContent).toBe("3 matches");
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("moon lifts");
+  });
+
+  it("combines with the mode and the tags, read from the address", async () => {
+    renderHome(() => 4, "/?tags=ninja,kicks&q=moon");
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
+    expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja,kicks");
+    expect(factCalls.at(-1)?.get("search")).toBe("moon");
+    expect((screen.getByRole("textbox", { name: "Filter these facts" }) as HTMLInputElement).value).toBe("moon");
+
+    renderHome(() => 4, "/?view=trending&q=moon");
+    await waitFor(() => expect(factCalls.at(-1)?.get("sort")).toBe("trending"));
+    expect(factCalls.at(-1)?.get("search")).toBe("moon");
+  });
+
+  it("keeps the filter words when the mode changes", async () => {
+    renderHome(() => 4, "/?q=moon");
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
+    fireEvent.click(screen.getAllByRole("button", { name: /Trending/ })[0]!);
+    await waitFor(() => expect(factCalls.at(-1)?.get("sort")).toBe("trending"));
+    expect(factCalls.at(-1)?.get("search")).toBe("moon");
+    expect(new URLSearchParams(window.location.search).get("view")).toBe("trending");
+  });
+
+  it("says so when nothing matches, and clearing restores the whole list", async () => {
+    renderHome((p) => (p.get("search") ? 0 : 30), "/?q=zzz");
+    expect(await screen.findByTestId("filter-no-match")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear the filter" }));
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    expect(factCalls.at(-1)?.get("search")).toBeNull();
+    expect(window.location.search).toBe("");
+  });
+
+  it("shows a picked tag outside the rail's top tags, so it can be removed", async () => {
+    renderHome(() => 2, "/?tags=rare");
+    const chip = (await screen.findAllByRole("button", { name: "#rare" }))[0]!;
+    fireEvent.click(chip);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("tags")).toBeNull());
+  });
+});
+
