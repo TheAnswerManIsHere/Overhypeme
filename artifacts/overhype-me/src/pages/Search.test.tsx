@@ -244,7 +244,7 @@ describe("the search box", () => {
 });
 
 describe("suggestion rows", () => {
-  const g = (n: number) => ({ items: Array.from({ length: n }, (_, i) => i) });
+  const g = (n: number) => ({ items: Array.from({ length: n }, (_, i) => i) as never[], total: n, next: null });
   it("take every type in turn up to the cap, grouped by type", () => {
     const rows = pickSuggestions({ facts: g(10), creators: g(1), tags: g(10), memes: g(0), overhypes: g(2) }, 10);
     expect(rows).toHaveLength(10);

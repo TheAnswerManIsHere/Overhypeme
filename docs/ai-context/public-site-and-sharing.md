@@ -221,7 +221,7 @@ query), and an old `/search?q=%23{tag}` address redirects there.
 
 **Search history** (`POST /users/me/search-history`, signed-in members only)
 is written only by a submit — Enter in the box, or choosing a recent search
-(`useSubmitSearch`) — never by typing, choosing a suggestion, a list filter, or
+(`useSubmitSearch`, `artifacts/overhype-me/src/hooks/use-search-history.ts`) — never by typing, choosing a suggestion, a list filter, or
 loading a results address (which is how the Library's Search History tab
 re-runs one). The box and the empty results page read it back as recent
 searches; the Library's tab keeps the full list.

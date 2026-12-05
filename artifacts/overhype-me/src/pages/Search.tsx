@@ -6,16 +6,17 @@ import type { ReactNode } from "react";
 import { Link, Redirect, useSearch } from "wouter";
 import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { ArrowLeft, Clock, Hash, Search as SearchIcon } from "lucide-react";
-import type { FactSummary } from "@workspace/api-client-react";
 import { factsTagsHref, tagsOnlySearch } from "@/lib/facts-view";
 import { Layout } from "@/components/layout/Layout";
 import { FactCard } from "@/components/facts/FactCard";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { GlobalSearchBox, useRecentSearches, useSubmitSearch } from "@/components/search/GlobalSearchBox";
+import { GlobalSearchBox } from "@/components/search/GlobalSearchBox";
+import { UserAvatar } from "@/components/UserAvatar";
+import { useRecentSearches, useSubmitSearch } from "@/hooks/use-search-history";
 import {
-  SEARCH_TYPES, TYPE_LABEL, creatorResultHref, fetchSearch, memeHref, overhypeHref, searchHref, searchKeys, tagResultHref,
-  type SearchCreator, type SearchGroup, type SearchGroups, type SearchMeme, type SearchOverhype, type SearchTag, type SearchType,
+  SEARCH_TYPES, TYPE_LABEL, creatorInitial, creatorResultHref, fetchSearch, isSearchType, memeHref, overhypeHref, searchHref, searchKeys, tagResultHref,
+  rowsOf, type SearchRows, type SearchType,
 } from "@/lib/searchApi";
 
 /** Rows per group on the grouped page; a type's own page loads this many at a time. */
@@ -25,11 +26,11 @@ const TYPE_PAGE = 24;
 export default function Search() {
   const params = new URLSearchParams(useSearch());
   const q = (params.get("q") ?? "").trim();
-  const rawType = params.get("type");
-  const type = (SEARCH_TYPES as readonly string[]).includes(rawType ?? "") ? (rawType as SearchType) : null;
   // A tag is a filter on the Facts list, not a search (plan §4).
   const tagsOnly = tagsOnlySearch(q);
   if (tagsOnly) return <Redirect to={factsTagsHref(tagsOnly)} replace />;
+  const rawType = params.get("type");
+  const type = isSearchType(rawType) ? rawType : null;
 
   return (
     <Layout>
@@ -99,7 +100,7 @@ function Grouped({ q }: { q: string }) {
               </Link>
             )}
           </div>
-          <GroupItems type={t} groups={groups} />
+          <GroupItems {...rowsOf(t, [groups])} />
         </section>
       ))}
     </div>
@@ -121,8 +122,7 @@ function OneType({ q, type }: { q: string; type: SearchType }) {
   if (list.isPending) return <>{back}<Loading /></>;
   if (list.isError && !list.data?.pages.length) return <>{back}<Failed onRetry={() => void list.refetch()} /></>;
   const pages = list.data.pages;
-  const merged: SearchGroups = { [type]: { items: pages.flatMap((p) => (p[type]?.items ?? []) as unknown[]), total: pages[0]?.[type]?.total ?? 0, next: null } };
-  const total = merged[type]!.total;
+  const total = pages[0]?.[type]?.total ?? 0;
   if (total === 0) return <>{back}<NoMatches q={q} type={type} /></>;
   return (
     <>
@@ -131,7 +131,7 @@ function OneType({ q, type }: { q: string; type: SearchType }) {
         <h2 id="search-one-type" className="mb-4 border-b-2 border-border pb-3 font-display text-2xl uppercase text-foreground">
           {TYPE_LABEL[type]} <span className="font-mono text-base text-muted-foreground">{total}</span>
         </h2>
-        <GroupItems type={type} groups={merged} />
+        <GroupItems {...rowsOf(type, pages)} />
         <LoadMore
           hasMore={list.hasNextPage}
           loading={list.isFetchingNextPage || (list.isError && list.isFetching)}
@@ -144,20 +144,17 @@ function OneType({ q, type }: { q: string; type: SearchType }) {
   );
 }
 
-function GroupItems({ type, groups }: { type: SearchType; groups: SearchGroups }) {
-  const items = (groups[type] as SearchGroup<unknown> | undefined)?.items ?? [];
-  switch (type) {
+function GroupItems(rows: SearchRows) {
+  switch (rows.type) {
     case "facts":
-      return <div className="space-y-6">{(items as FactSummary[]).map((f) => <FactCard key={f.id} fact={f} />)}</div>;
+      return <div className="space-y-6">{rows.items.map((f) => <FactCard key={f.id} fact={f} />)}</div>;
     case "creators":
       return (
         <ul className="grid gap-3 sm:grid-cols-2">
-          {(items as SearchCreator[]).map((c) => (
+          {rows.items.map((c) => (
             <li key={c.handle}>
               <Link href={creatorResultHref(c)} className="flex items-center gap-3 rounded-md border border-border bg-card p-3 hover:border-primary/40" data-testid="search-creator">
-                {c.avatarUrl
-                  ? <img src={c.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
-                  : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary font-bold" aria-hidden="true">{(c.displayName ?? c.handle)[0]?.toUpperCase()}</span>}
+                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} size="lg" />
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-foreground">{c.displayName ?? c.handle}</span>
                   <span className="block truncate font-mono text-xs text-muted-foreground">@{c.handle}</span>
@@ -170,7 +167,7 @@ function GroupItems({ type, groups }: { type: SearchType; groups: SearchGroups }
     case "tags":
       return (
         <div className="flex flex-wrap gap-2">
-          {(items as SearchTag[]).map((t) => (
+          {rows.items.map((t) => (
             <Link key={t.name} href={tagResultHref(t)} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:border-primary/40 hover:text-primary" data-testid="search-tag">
               <Hash className="h-3.5 w-3.5 text-primary" aria-hidden="true" />{t.name}
               <span className="font-mono text-xs text-muted-foreground">{t.factCount}</span>
@@ -179,9 +176,9 @@ function GroupItems({ type, groups }: { type: SearchType; groups: SearchGroups }
         </div>
       );
     case "memes":
-      return <Grid>{(items as SearchMeme[]).map((m) => <Tile key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" testId="search-meme" />)}</Grid>;
+      return <Grid>{rows.items.map((m) => <Tile key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" testId="search-meme" />)}</Grid>;
     case "overhypes":
-      return <Grid>{(items as SearchOverhype[]).map((o) => <Tile key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" testId="search-overhype" />)}</Grid>;
+      return <Grid>{rows.items.map((o) => <Tile key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" testId="search-overhype" />)}</Grid>;
   }
 }
 

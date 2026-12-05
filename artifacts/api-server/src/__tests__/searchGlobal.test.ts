@@ -179,6 +179,8 @@ describe("global search", () => {
       offset = page.body.groups.facts.next;
     }
     assert.equal(seen.length, facts.total);
+    const past = await search({ q: `${K}`, type: "facts", offset: String(facts.total + 5) });
+    assert.deepEqual([past.body.groups.facts.items.length, past.body.groups.facts.total, past.body.groups.facts.next], [0, facts.total, null], "a page past the end still says the total");
     assert.equal(new Set(seen).size, seen.length, "no fact twice");
     assert.deepEqual(seen.slice(0, 2), facts.items.map((f: { id: number }) => f.id), "the suggestion rows are the results' first rows");
   });

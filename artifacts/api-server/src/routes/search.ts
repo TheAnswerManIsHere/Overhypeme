@@ -3,9 +3,9 @@
  * @subsystem public-site
  */
 import { Router, type IRouter, type Request, type Response } from "express";
-import { MAX_QUERY_LENGTH } from "@workspace/api-zod";
 import { setNoStore } from "../lib/cacheHeaders";
-import { MAX_SEARCH_LIMIT, MAX_SEARCH_OFFSET, SEARCH_TYPES, globalSearch, type SearchType } from "../lib/globalSearch";
+import { MAX_SEARCH_LIMIT, MAX_SEARCH_OFFSET, SEARCH_TYPES, globalSearch, isSearchType } from "../lib/globalSearch";
+import { parseFilterParam } from "../lib/textMatch";
 
 const router: IRouter = Router();
 
@@ -24,20 +24,20 @@ function intParam(raw: unknown, min: number, max: number, fallback: number): num
 
 router.get("/search", async (req: Request, res: Response) => {
   setNoStore(res);
-  const q = req.query["q"];
+  // The query is required, and bounded as every list filter's is; a blank one finds nothing.
+  const parsed = req.query["q"] === undefined ? null : parseFilterParam(req.query["q"]);
+  if (!parsed?.ok) { res.status(400).json({ error: "Invalid query" }); return; }
+  const q = parsed.q?.trim() ?? "";
   const type = req.query["type"];
-  if (typeof q !== "string" || q.length > MAX_QUERY_LENGTH) { res.status(400).json({ error: "Invalid query" }); return; }
-  if (type !== undefined && !(typeof type === "string" && (SEARCH_TYPES as readonly string[]).includes(type))) {
-    res.status(400).json({ error: "Invalid type" }); return;
-  }
+  if (type !== undefined && !isSearchType(type)) { res.status(400).json({ error: "Invalid type" }); return; }
   const limit = intParam(req.query["limit"], 1, MAX_SEARCH_LIMIT, type ? DEFAULT_TYPE_LIMIT : DEFAULT_GROUP_LIMIT);
   const offset = intParam(req.query["offset"], 0, MAX_SEARCH_OFFSET, 0);
   if (limit === null || offset === null) { res.status(400).json({ error: "Invalid page" }); return; }
-  const groups = await globalSearch(q.trim(), {
-    types: type ? [type as SearchType] : SEARCH_TYPES,
+  const groups = await globalSearch(q, {
+    types: type ? [type] : SEARCH_TYPES,
     limit, offset, viewerId: req.user?.id,
   });
-  res.json({ q: q.trim(), groups });
+  res.json({ q, groups });
 });
 
 export default router;

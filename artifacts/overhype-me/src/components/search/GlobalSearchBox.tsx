@@ -7,17 +7,16 @@ import { useLocation } from "wouter";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { Clock, Hash, Search as SearchIcon } from "lucide-react";
 import { MAX_QUERY_LENGTH } from "@workspace/api-zod";
-import { useAuth } from "@workspace/replit-auth-web";
-import { useGetMyProfile, getGetMyProfileQueryKey, type FactSummary } from "@workspace/api-client-react";
-import { useAppMutations } from "@/hooks/use-mutations";
+import { useRecentSearches, useSubmitSearch } from "@/hooks/use-search-history";
+import { UserAvatar } from "@/components/UserAvatar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { cn } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import {
-  SEARCH_TYPES, SUGGEST_MIN_CHARS, TYPE_LABEL, creatorResultHref, factHref, fetchSearch, memeHref, overhypeHref,
-  searchHref, searchKeys, tagResultHref, tagsOnlyQuery, type SearchGroups, type SearchMeme, type SearchOverhype, type SearchType,
+  SEARCH_TYPES, SUGGEST_MIN_CHARS, TYPE_LABEL, creatorInitial, creatorResultHref, factHref, fetchSearch, memeHref, overhypeHref,
+  searchKeys, tagResultHref, tagsOnlyQuery, type SearchGroups, type SearchType, type SearchItem,
 } from "@/lib/searchApi";
 
 /** How long typing pauses before suggestions are asked for. */
@@ -25,36 +24,6 @@ const SETTLE_MS = 200;
 /** The most suggestion rows across all types. */
 const DESKTOP_ROWS = 10;
 const PHONE_ROWS = 6;
-/** Recent searches shown in the empty box; the server keeps twenty. */
-const RECENT_SHOWN = 8;
-
-/**
- * The submit: the one write to search history (a visitor's is not kept),
- * then the results page. Enter in the box and choosing a recent search are
- * the only callers.
- */
-export function useSubmitSearch(): (query: string) => boolean {
-  const [, setLocation] = useLocation();
-  const { isAuthenticated } = useAuth();
-  const { recordSearch } = useAppMutations();
-  return (query: string) => {
-    const trimmed = query.trim().slice(0, MAX_QUERY_LENGTH);
-    if (!trimmed) return false;
-    if (isAuthenticated) recordSearch.mutate({ data: { query: trimmed } });
-    setLocation(searchHref(trimmed));
-    return true;
-  };
-}
-
-/** A signed-in member's recent searches, newest first; none for a visitor. */
-export function useRecentSearches(): string[] {
-  const { isAuthenticated } = useAuth();
-  const { data: profile } = useGetMyProfile({
-    query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, retry: false, staleTime: 60_000 },
-  });
-  return isAuthenticated ? (profile?.searchHistory ?? []).slice(0, RECENT_SHOWN) : [];
-}
-
 interface Row { key: string; type: SearchType | "recent"; href?: string; query?: string; content: ReactNode }
 
 /**
@@ -62,16 +31,16 @@ interface Row { key: string; type: SearchType | "recent"; href?: string; query?:
  * results page's order, so every type with a match shows at least one row
  * before any shows a second; then the rows are grouped by type for display.
  */
-export function pickSuggestions<T>(groups: Partial<Record<SearchType, { items: T[] }>>, max: number): Array<{ type: SearchType; item: T }> {
+export function pickSuggestions(groups: SearchGroups, max: number): SearchItem[] {
   const taken: Record<string, number> = {};
-  const picked: Array<{ type: SearchType; item: T }> = [];
+  const picked: SearchItem[] = [];
   let progress = true;
   while (picked.length < max && progress) {
     progress = false;
     for (const t of SEARCH_TYPES) {
-      const items = groups[t]?.items ?? [];
+      const items: readonly unknown[] = groups[t]?.items ?? [];
       const i = taken[t] ?? 0;
-      if (i < items.length && picked.length < max) { picked.push({ type: t, item: items[i]! }); taken[t] = i + 1; progress = true; }
+      if (i < items.length && picked.length < max) { picked.push({ type: t, item: items[i] } as SearchItem); taken[t] = i + 1; progress = true; }
     }
   }
   return SEARCH_TYPES.flatMap((t) => picked.filter((p) => p.type === t));
@@ -150,22 +119,20 @@ export function GlobalSearchBox({
       }));
     }
     if (!wantSuggestions || !suggestions.data) return [];
-    const groups = suggestions.data as SearchGroups;
-    return pickSuggestions(groups as Partial<Record<SearchType, { items: unknown[] }>>, maxRows).map(({ type: t, item }) => {
-      switch (t) {
+    return pickSuggestions(suggestions.data, maxRows).map((s): Row => {
+      const t = s.type;
+      switch (s.type) {
         case "facts": {
-          const f = item as FactSummary;
+          const f = s.item;
           return { key: `f${f.id}`, type: t, href: factHref(f), content: <span className="line-clamp-2"><HighlightedFactText template={f.text} name={name} pronouns={pronouns} nameIsFallback={isFallback} /></span> };
         }
         case "creators": {
-          const c = item as { handle: string; displayName: string | null; avatarUrl: string | null };
+          const c = s.item;
           return {
             key: `c${c.handle}`, type: t, href: creatorResultHref(c),
             content: (
               <span className="flex items-center gap-2 min-w-0">
-                {c.avatarUrl
-                  ? <img src={c.avatarUrl} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" />
-                  : <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold" aria-hidden="true">{(c.displayName ?? c.handle)[0]?.toUpperCase()}</span>}
+                <UserAvatar avatarUrl={c.avatarUrl} fallbackInitial={creatorInitial(c)} size="xs" />
                 <span className="truncate">{c.displayName ?? c.handle}</span>
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">@{c.handle}</span>
               </span>
@@ -173,7 +140,7 @@ export function GlobalSearchBox({
           };
         }
         case "tags": {
-          const g = item as { name: string; factCount: number };
+          const g = s.item;
           return {
             key: `t${g.name}`, type: t, href: tagResultHref(g),
             content: (
@@ -186,11 +153,11 @@ export function GlobalSearchBox({
           };
         }
         case "memes": {
-          const m = item as SearchMeme;
+          const m = s.item;
           return { key: `m${m.id}`, type: t, href: memeHref(m), content: <Thumb src={m.imageUrl} label="Meme" createdAt={m.createdAt} /> };
         }
         case "overhypes": {
-          const o = item as SearchOverhype;
+          const o = s.item;
           return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} /> };
         }
       }

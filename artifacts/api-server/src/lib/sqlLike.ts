@@ -7,3 +7,8 @@
 export function likeContains(term: string): string {
   return `%${term.replace(/[\\%_]/g, "\\$&")}%`;
 }
+
+/** `term%`, escaped the same way: a literal prefix match. */
+export function likePrefix(term: string): string {
+  return `${term.replace(/[\\%_]/g, "\\$&")}%`;
+}

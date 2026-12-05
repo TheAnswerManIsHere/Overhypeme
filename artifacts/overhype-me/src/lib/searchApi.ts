@@ -9,6 +9,8 @@ import { factsTagsHref } from "@/lib/facts-view";
 export const SEARCH_TYPES = ["facts", "creators", "tags", "memes", "overhypes"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
+// The wire shapes of `GET /api/search`, mirroring artifacts/api-server/src/lib/globalSearch.ts
+// (hand-written, as the creator page's are in components/creators/creatorApi.ts).
 export interface SearchCreator { handle: string; displayName: string | null; avatarUrl: string | null }
 export interface SearchTag { name: string; factCount: number }
 export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
@@ -26,7 +28,7 @@ export interface SearchGroups {
 /** Suggestions start at this many characters. */
 export const SUGGEST_MIN_CHARS = 2;
 
-/** The labels a group carries, singular for one match. */
+/** Each type's label, as a group's heading and a suggestion's. */
 export const TYPE_LABEL: Record<SearchType, string> = {
   facts: "Facts", creators: "Creators", tags: "Tags", memes: "Memes", overhypes: "Overhypes",
 };
@@ -36,8 +38,32 @@ export function tagsOnlyQuery(q: string): boolean {
   return q.trimStart().startsWith("#");
 }
 
+export function isSearchType(x: unknown): x is SearchType {
+  return typeof x === "string" && (SEARCH_TYPES as readonly string[]).includes(x);
+}
+
+/** One match with its type, for code that handles several types together. */
+export type SearchItem =
+  | { type: "facts"; item: FactSummary }
+  | { type: "creators"; item: SearchCreator }
+  | { type: "tags"; item: SearchTag }
+  | { type: "memes"; item: SearchMeme }
+  | { type: "overhypes"; item: SearchOverhype };
+
+/** One type's rows, tagged with the type. */
+export type SearchRows = { [K in SearchType]: { type: K; items: NonNullable<SearchGroups[K]>["items"] } }[SearchType];
+
+/** A type's rows across pages, as `SearchRows`: the one place the per-type pairing is asserted. */
+export function rowsOf(type: SearchType, pages: readonly SearchGroups[]): SearchRows {
+  return { type, items: pages.flatMap((p) => (p[type]?.items ?? []) as unknown[]) } as SearchRows;
+}
+
+/** The letter a creator without a picture shows. */
+export function creatorInitial(c: SearchCreator): string {
+  return (c.displayName ?? c.handle)[0]?.toUpperCase() ?? "";
+}
+
 export const searchKeys = {
-  all: ["search"] as const,
   groups: (q: string, type: SearchType | null, limit: number) => ["search", q, type, limit] as const,
 };
 

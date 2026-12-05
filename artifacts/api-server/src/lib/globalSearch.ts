@@ -13,10 +13,15 @@ import { overhypeListable } from "./creators";
 import { overhypeImageUrl } from "./overhypes";
 import { profilePictureUrl } from "./profilePicture";
 import { buildFactSummaries } from "./factSummaries";
-import { COUNT, allTermsMatch, factFields, factWords, queryTerms } from "./textMatch";
+import { COUNT, allTermsMatch, factFields, factTagNames, factWords, queryTerms } from "./textMatch";
+import { likePrefix } from "./sqlLike";
 
 export const SEARCH_TYPES = ["facts", "creators", "tags", "memes", "overhypes"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
+
+export function isSearchType(x: unknown): x is SearchType {
+  return typeof x === "string" && (SEARCH_TYPES as readonly string[]).includes(x);
+}
 
 /** The most rows one type returns in one page, and the deepest offset a page may start at. */
 export const MAX_SEARCH_LIMIT = 24;
@@ -27,38 +32,37 @@ function wordStart(word: string): string {
   return `(^|[^[:alnum:]])${word.replace(/[.^$*+?()[\]{}|\\]/g, "\\$&")}`;
 }
 
-/** `word%`, the word's own LIKE wildcards escaped. */
-function likePrefix(word: string): string {
-  return `${word.replace(/[\\%_]/g, "\\$&")}%`;
-}
-
 interface Window { limit: number; offset: number }
 
 /** One type's page: its rows, how many match in all, and the offset of the next page (null at the end). */
 export interface SearchGroup<T> { items: T[]; total: number; next: number | null }
 
-function group<T>(rows: T[], total: number, w: Window): SearchGroup<T> {
-  return { items: rows, total, next: w.offset + rows.length < total ? w.offset + rows.length : null };
+/** Selected beside each row, so one scan gives the page and the total. */
+const TOTAL = sql<number>`count(*) over ()::int`;
+
+/**
+ * One type's page from rows that each carry the total. Only a page past the
+ * end has no row to carry it, and only then is it counted on its own.
+ */
+async function group<R extends { total: number }, T>(rows: R[], w: Window, map: (r: R) => T, count: () => PromiseLike<{ n: number }[]>): Promise<SearchGroup<T>> {
+  const total = rows[0]?.total ?? (w.offset > 0 ? (await count())[0]?.n ?? 0 : 0);
+  return { items: rows.map(map), total, next: w.offset + rows.length < total ? w.offset + rows.length : null };
 }
 
-const firstOr = (rows: { n: number }[]) => rows[0]?.n ?? 0;
+/** The first word as a literal prefix pattern, for "starts with" ordering. */
+const firstPrefix = (q: string) => likePrefix(queryWords(q)[0] ?? "");
 
 // ── Facts: a match where every word starts a word first, then Wilson ──
 
 async function searchFacts(q: string, w: Window, viewerId?: string) {
   const where = and(factPublic(), allTermsMatch(queryTerms(q), (p) => factFields(p)));
-  const tagNames = sql`coalesce((SELECT string_agg(h.name, ' ') FROM fact_hashtags fh JOIN hashtags h ON h.id = fh.hashtag_id WHERE fh.fact_id = ${factsTable.id}), '')`;
-  const words = queryWords(q);
-  const startsEveryWord = words.length
-    ? sql.join(words.map((x) => sql`((${factWords()} || ' ' || ${tagNames}) ~* ${wordStart(x)})`), sql` AND `)
-    : sql`true`;
-  const [rows, total] = await Promise.all([
-    db.select().from(factsTable).where(where)
-      .orderBy(sql`CASE WHEN ${startsEveryWord} THEN 0 ELSE 1 END`, desc(factsTable.wilsonScore), desc(factsTable.id))
-      .limit(w.limit).offset(w.offset),
-    db.select(COUNT).from(factsTable).where(where).then(firstOr),
-  ]);
-  return group(await buildFactSummaries(rows, viewerId), total, w);
+  const hay = sql`(${factWords()} || ' ' || ${factTagNames()})`;
+  const startsEveryWord = sql.join(queryWords(q).map((x) => sql`${hay} ~* ${wordStart(x)}`), sql` AND `);
+  const rows = await db.select({ fact: factsTable, total: TOTAL }).from(factsTable).where(where)
+    .orderBy(sql`CASE WHEN ${startsEveryWord} THEN 0 ELSE 1 END`, desc(factsTable.wilsonScore), desc(factsTable.id))
+    .limit(w.limit).offset(w.offset);
+  const page = await group(rows, w, (r) => r.fact, () => db.select(COUNT).from(factsTable).where(where));
+  return { ...page, items: await buildFactSummaries(page.items, viewerId) };
 }
 
 // ── Creators: a handle starting with the first word first, then by handle ──
@@ -70,15 +74,12 @@ async function searchCreators(q: string, w: Window): Promise<SearchGroup<SearchC
     sql`${usersTable.handle} ILIKE ${p}`,
     sql`${usersTable.displayName} ILIKE ${p}`,
   ]));
-  const first = queryWords(q)[0] ?? "";
-  const [rows, total] = await Promise.all([
-    db.select({ handle: usersTable.handle, displayName: usersTable.displayName, profileImageUrl: usersTable.profileImageUrl })
-      .from(usersTable).where(where)
-      .orderBy(sql`CASE WHEN ${usersTable.handle} ILIKE ${likePrefix(first)} THEN 0 ELSE 1 END`, asc(usersTable.handle), asc(usersTable.id))
-      .limit(w.limit).offset(w.offset),
-    db.select(COUNT).from(usersTable).where(where).then(firstOr),
-  ]);
-  return group(rows.map((r) => ({ handle: r.handle!, displayName: r.displayName, avatarUrl: profilePictureUrl(r.profileImageUrl) })), total, w);
+  const rows = await db.select({ handle: usersTable.handle, displayName: usersTable.displayName, profileImageUrl: usersTable.profileImageUrl, total: TOTAL })
+    .from(usersTable).where(where)
+    .orderBy(sql`CASE WHEN ${usersTable.handle} ILIKE ${firstPrefix(q)} THEN 0 ELSE 1 END`, asc(usersTable.handle), asc(usersTable.id))
+    .limit(w.limit).offset(w.offset);
+  return group(rows, w, (r) => ({ handle: r.handle!, displayName: r.displayName, avatarUrl: profilePictureUrl(r.profileImageUrl) }),
+    () => db.select(COUNT).from(usersTable).where(where));
 }
 
 // ── Tags: carried by a public fact; a name starting with the first word first, then public fact count ──
@@ -87,21 +88,18 @@ export interface SearchTag { name: string; factCount: number }
 
 async function searchTags(q: string, w: Window): Promise<SearchGroup<SearchTag>> {
   const where = and(factPublic(), allTermsMatch(queryTerms(q), (p) => [sql`${hashtagsTable.name} ILIKE ${p}`]));
-  const first = queryWords(q)[0] ?? "";
-  const factCount = sql<number>`count(distinct ${factsTable.id})::int`;
-  const base = () => db.select({ id: hashtagsTable.id, name: hashtagsTable.name, factCount })
+  // A fact carries a tag at most once (fact_hashtags is unique on the pair), so each joined row is one public fact.
+  const factCount = sql<number>`count(*)::int`;
+  const grouped = () => db.select({ id: hashtagsTable.id, name: hashtagsTable.name, factCount, total: TOTAL })
     .from(hashtagsTable)
     .innerJoin(factHashtagsTable, eq(factHashtagsTable.hashtagId, hashtagsTable.id))
     .innerJoin(factsTable, eq(factsTable.id, factHashtagsTable.factId))
     .where(where)
     .groupBy(hashtagsTable.id, hashtagsTable.name);
-  const [rows, total] = await Promise.all([
-    base()
-      .orderBy(sql`CASE WHEN ${hashtagsTable.name} ILIKE ${likePrefix(first)} THEN 0 ELSE 1 END`, desc(factCount), asc(hashtagsTable.id))
-      .limit(w.limit).offset(w.offset),
-    db.select(COUNT).from(base().as("t")).then(firstOr),
-  ]);
-  return group(rows.map((r) => ({ name: r.name, factCount: r.factCount })), total, w);
+  const rows = await grouped()
+    .orderBy(sql`CASE WHEN ${hashtagsTable.name} ILIKE ${firstPrefix(q)} THEN 0 ELSE 1 END`, desc(factCount), asc(hashtagsTable.id))
+    .limit(w.limit).offset(w.offset);
+  return group(rows, w, (r) => ({ name: r.name, factCount: r.factCount }), () => db.select(COUNT).from(grouped().as("t")));
 }
 
 // ── Memes and Overhypes: their fact's words only, newest first ──
@@ -109,43 +107,33 @@ async function searchTags(q: string, w: Window): Promise<SearchGroup<SearchTag>>
 export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
 export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
 
+/** A row's fact words, from the joined fact: never a saved caption or a subject's name (Q8 part 1). */
+const factWordsMatch = (q: string) => allTermsMatch(queryTerms(q), (p) => [sql`${factWords(factsTable.text)} ILIKE ${p}`]);
+
 async function searchMemes(q: string, w: Window): Promise<SearchGroup<SearchMeme>> {
-  // The meme's fact words, by its fact id: never its saved caption, which carries the name (Q8 part 1).
-  const filter = allTermsMatch(queryTerms(q), (p) => [sql`EXISTS (SELECT 1 FROM facts cf WHERE cf.id = ${memesTable.factId} AND ${factWords(sql`cf.text`)} ILIKE ${p})`]);
-  const where = and(publiclyListable(memesTable), filter);
-  const [rows, total] = await Promise.all([
-    db.select().from(memesTable).where(where).orderBy(desc(memesTable.id)).limit(w.limit).offset(w.offset),
-    db.select(COUNT).from(memesTable).where(where).then(firstOr),
-  ]);
-  return group(rows.map((r) => ({
-    id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: r.imageUrl, factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
-    createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
-  })), total, w);
+  const where = and(publiclyListable(memesTable), factWordsMatch(q));
+  const rows = await db.select({ m: memesTable, total: TOTAL })
+    .from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId))
+    .where(where).orderBy(desc(memesTable.id)).limit(w.limit).offset(w.offset);
+  return group(rows, w, ({ m }) => ({
+    id: m.id, permalinkSlug: m.permalinkSlug, imageUrl: m.imageUrl, factId: m.factId, aspectRatio: m.aspectRatio ?? "landscape",
+    createdAt: m.createdAt.toISOString(), reactionCounts: m.reactionCounts as ReactionCounts, reactionTotal: m.reactionTotal,
+  }), () => db.select(COUNT).from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId)).where(where));
 }
 
 async function searchOverhypes(q: string, w: Window): Promise<SearchGroup<SearchOverhype>> {
   const a = userAiImagesTable;
-  // The fact is joined, so its words are read from the row; never the subject's name (Q8 part 1).
-  const where = and(overhypeListable(), allTermsMatch(queryTerms(q), (p) => [sql`${factWords(factsTable.text)} ILIKE ${p}`]));
-  const [rows, total] = await Promise.all([
-    db.select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal })
-      .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
-      .where(where).orderBy(desc(a.id)).limit(w.limit).offset(w.offset),
-    db.select(COUNT).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(where).then(firstOr),
-  ]);
-  return group(rows.map((r) => ({
+  const where = and(overhypeListable(), factWordsMatch(q));
+  const rows = await db.select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal, total: TOTAL })
+    .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
+    .where(where).orderBy(desc(a.id)).limit(w.limit).offset(w.offset);
+  return group(rows, w, (r) => ({
     id: r.id, slug: r.slug!, imageUrl: overhypeImageUrl(r.slug!), factId: r.factId,
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
-  })), total, w);
+  }), () => db.select(COUNT).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(where));
 }
 
-export type SearchGroups = Partial<{
-  facts: SearchGroup<Awaited<ReturnType<typeof buildFactSummaries>>[number]>;
-  creators: SearchGroup<SearchCreator>;
-  tags: SearchGroup<SearchTag>;
-  memes: SearchGroup<SearchMeme>;
-  overhypes: SearchGroup<SearchOverhype>;
-}>;
+const EMPTY: SearchGroup<never> = { items: [], total: 0, next: null };
 
 /**
  * The search: every type, or the one named, each its own page within the
@@ -153,21 +141,15 @@ export type SearchGroups = Partial<{
  * than everything. The viewer id only marks the viewer's own reactions on the
  * fact summaries; it never widens what is found.
  */
-export async function globalSearch(q: string, opts: { types: readonly SearchType[]; limit: number; offset: number; viewerId?: string }): Promise<SearchGroups> {
-  const out: SearchGroups = {};
-  if (!queryWords(q).length) {
-    for (const t of opts.types) (out as Record<string, SearchGroup<never>>)[t] = { items: [], total: 0, next: null };
-    return out;
-  }
+export async function globalSearch(q: string, opts: { types: readonly SearchType[]; limit: number; offset: number; viewerId?: string }) {
   const w = { limit: opts.limit, offset: opts.offset };
-  const run: Record<SearchType, () => Promise<unknown>> = {
+  const blank = !queryWords(q).length;
+  const run = {
     facts: () => searchFacts(q, w, opts.viewerId),
     creators: () => searchCreators(q, w),
     tags: () => searchTags(q, w),
     memes: () => searchMemes(q, w),
     overhypes: () => searchOverhypes(q, w),
-  };
-  const results = await Promise.all(opts.types.map((t) => run[t]()));
-  opts.types.forEach((t, i) => { (out as Record<string, unknown>)[t] = results[i]; });
-  return out;
+  } satisfies Record<SearchType, () => Promise<SearchGroup<unknown>>>;
+  return Object.fromEntries(await Promise.all(opts.types.map(async (t) => [t, blank ? EMPTY : await run[t]()] as const)));
 }

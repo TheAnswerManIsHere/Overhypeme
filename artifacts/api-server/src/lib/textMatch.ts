@@ -37,6 +37,11 @@ export function factWords(text: AnyColumn | SQL = factsTable.text): SQL<string> 
   return sql<string>`regexp_replace(regexp_replace(${text}, '\\{([^{}|]+)\\|([^{}|]+)\\}', '\\1 \\2', 'g'), '\\{[^{}]*\\}', ' ', 'g')`;
 }
 
+/** A fact's tag names, space-separated ("" when it has none): the tags `factFields` matches, as one string. */
+export function factTagNames(factId: AnyColumn | SQL = factsTable.id): SQL<string> {
+  return sql<string>`coalesce((SELECT string_agg(h.name, ' ') FROM fact_hashtags fh JOIN hashtags h ON h.id = fh.hashtag_id WHERE fh.fact_id = ${factId}), '')`;
+}
+
 /** A pattern in the fact's words, or in one of its tag names. */
 export function factFields(pattern: string, factId: AnyColumn | SQL = factsTable.id, text: AnyColumn | SQL = factsTable.text): SQL[] {
   return [
