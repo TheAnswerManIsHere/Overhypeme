@@ -392,9 +392,11 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * The name, email and pronouns form. The sheet keys it by the stored values,
  * so a newer stored member (a save, or another tab's change) starts it afresh;
- * its save status lives in the tab, so Saved outlives that fresh start.
+ * its save status lives in the tab, so Saved outlives that fresh start. Undo
+ * starts it afresh the same way (onUndo), so a nested editor's own state (the
+ * custom pronoun fields) is discarded with the draft rather than kept.
  */
-function AccountDetails({ member, onMember, onDirty, state, setState }: TabProps & { state: SaveState; setState: (s: SaveState) => void }) {
+function AccountDetails({ member, onMember, onDirty, state, setState, onUndo }: TabProps & { state: SaveState; setState: (s: SaveState) => void; onUndo: () => void }) {
   const stored = { displayName: member.displayName ?? "", email: member.email ?? "", pronouns: member.pronouns ?? "" };
   const [draft, setDraft] = useState(stored);
   const nameField = useNameField(draft.displayName, (v) => { setDraft((d) => ({ ...d, displayName: v })); setState({ kind: "idle" }); });
@@ -435,7 +437,7 @@ function AccountDetails({ member, onMember, onDirty, state, setState }: TabProps
           <Save className="w-4 h-4" /> Save changes
         </Button>
         {dirty && (
-          <Button variant="outline" onClick={() => { setDraft(stored); setState({ kind: "idle" }); }} disabled={state.kind === "saving"}>Undo changes</Button>
+          <Button variant="outline" onClick={() => { setState({ kind: "idle" }); onUndo(); }} disabled={state.kind === "saving"}>Undo changes</Button>
         )}
         <SaveStatus state={state} testId="admin-user-save-status" />
       </div>
@@ -445,6 +447,7 @@ function AccountDetails({ member, onMember, onDirty, state, setState }: TabProps
 
 function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewerId: string | null }) {
   const [detailsState, setDetailsState] = useState<SaveState>({ kind: "idle" });
+  const [undos, setUndos] = useState(0);
 
   // The date-of-birth correction: its own typed form.
   const [dob, setDob] = useState("");
@@ -473,7 +476,7 @@ function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewer
 
   return (
     <div className="space-y-3">
-      <AccountDetails key={`${member.displayName ?? ""}\u0000${member.email ?? ""}\u0000${member.pronouns ?? ""}`} member={member} onMember={onMember} onDirty={onDirty} state={detailsState} setState={setDetailsState} />
+      <AccountDetails key={`${undos}\u0000${member.displayName ?? ""}\u0000${member.email ?? ""}\u0000${member.pronouns ?? ""}`} member={member} onMember={onMember} onDirty={onDirty} state={detailsState} setState={setDetailsState} onUndo={() => setUndos((n) => n + 1)} />
 
       <Section title="Access">
         <InstantSwitch
@@ -674,6 +677,9 @@ export function MemberSheet({
   const onMember = useCallback((m: AdminMember) => {
     // A result for another member (a slow answer after a switch) never lands here.
     if (m.id !== memberId) return;
+    // A saved change is newer than any read still in flight: supersede it, so a
+    // slow opening read can't put the old member back beside "Saved".
+    seq.current++;
     setMember(m);
     onChanged(m.id, m);
   }, [memberId, onChanged]);

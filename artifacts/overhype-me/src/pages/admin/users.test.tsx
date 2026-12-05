@@ -13,7 +13,7 @@ import AdminUsers from "./users";
 
 const tess = {
   id: "u-1", email: "tester@test.local", displayName: "Tess Tester", profileImageUrl: null, isAdmin: true, isActive: true,
-  suspendedAt: null, suspendedReason: null, handle: "tess", membershipTier: "registered", pronouns: null, stripeCustomerId: null,
+  suspendedAt: null, suspendedReason: null, handle: "tess", membershipTier: "registered", pronouns: null as string | null, stripeCustomerId: null,
   emailVerifiedAt: "2026-12-01T00:00:00Z", onboardingCompletedAt: "2026-12-01T00:00:00Z", dateOfBirth: "1990-01-01",
   ageRefusedAt: null, monthlyGenerationLimitOverrideUsd: null, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z",
   mayTestPurchase: true, mayTestPurchaseIsDefault: true, hasPassword: true, deletionPending: false,
@@ -199,6 +199,52 @@ describe("Admin → Users: Escape answers only the window in front (PR #1632, re
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "tester@test.local" } });
     escape();
     await waitFor(() => expect(screen.queryByTestId("member-sheet")).toBeNull());
+  });
+});
+
+describe("Admin → Users: Undo and a saved change are never overtaken (PR #1632, review round 3)", () => {
+  it("Undo discards typed custom pronouns too, so a later edit saves only that edit", async () => {
+    byId["u-1"] = { ...tess, pronouns: "xe|xem|xyr|xyrs|xemself|s" };
+    try {
+      await openMember("Tess Tester", "account");
+      const subj = () => screen.getByPlaceholderText("xe, fae, ey…") as HTMLInputElement;
+      const obj = () => screen.getByPlaceholderText("xem, faer, em…") as HTMLInputElement;
+      fireEvent.change(subj(), { target: { value: "fae" } });
+      expect(subj().value).toBe("fae");
+      fireEvent.click(screen.getByText("Undo changes"));
+      expect(subj().value).toBe("xe");
+      expect((screen.getByTestId("admin-user-save") as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(obj(), { target: { value: "faer" } });
+      fireEvent.click(screen.getByTestId("admin-user-save"));
+      await waitFor(() => expect(patches).toHaveLength(1));
+      expect(patches[0]!.body.pronouns).toBe("xe|faer|xyr|xyrs|xemself|s");
+    } finally {
+      byId["u-1"] = tess;
+    }
+  });
+
+  it("a slow opening read never puts the old member back beside Saved", async () => {
+    let releaseRead!: () => void;
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    let held = false;
+    vi.mocked(fetch).mockImplementation(async (url: string | URL | Request, init?: RequestInit) => {
+      if (url === "/api/admin/users/u-1" && (init?.method ?? "GET") === "GET" && !held) {
+        held = true;
+        const stale = await base(url as string, init);
+        return new Promise<Response>((r) => { releaseRead = () => r(stale); });
+      }
+      return base(url as string, init);
+    });
+    render(<AdminUsers />);
+    await search("tess");
+    fireEvent.click(screen.getByText("Tess Tester"));
+    await screen.findByTestId("member-sheet-name");
+    fireEvent.click(screen.getByTestId("member-tab-billing"));
+    fireEvent.click(await screen.findByTestId("admin-user-may-test-purchase"));
+    await waitFor(() => expect(screen.getByTestId("admin-user-may-test-purchase-status").textContent).toContain("Saved"));
+    releaseRead();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByTestId("admin-user-may-test-purchase").getAttribute("aria-checked")).toBe("false");
   });
 });
 
