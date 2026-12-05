@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 import { getReturningFactPick, type FactSummary } from "@workspace/api-client-react";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useRecordDisplay } from "@/hooks/use-record-display";
-import { browserSeen, getVisit, markStripDone, MAX_BROWSER_SEEN, stripDone, subscribeVisit } from "@/lib/seenFacts";
+import { browserSeen, displayedThisLoad, getVisit, markStripDone, MAX_BROWSER_SEEN, stripDone, subscribeVisit } from "@/lib/seenFacts";
 import { HighlightedFactText } from "./HighlightedFactText";
 
 /** How long away makes a visitor a returning one (Q8: 1). */
@@ -25,24 +25,43 @@ export function ReturningStrip({ firstScreenIds }: {
 }) {
   const visit = useSyncExternalStore(subscribeVisit, getVisit);
   const [fact, setFact] = useState<FactSummary | null>(null);
-  const asked = useRef(false);
+  // The list the page shows now, read when an answer arrives.
+  const current = useRef(firstScreenIds);
+  current.current = firstScreenIds;
+  // Which ask is the latest: a tab or filter change asks again, and an earlier
+  // answer is dropped without using the session's turn (PR #1652, round 1).
+  const asking = useRef(0);
+  const shown = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
-    if (asked.current || !visit.ready || firstScreenIds == null) return;
-    asked.current = true;
+    if (shown.current || !visit.ready || firstScreenIds == null) return;
     if (stripDone() || !isReturning(visit.prevVisitAt, Date.now())) return;
-    const exclude = [...firstScreenIds, ...browserSeen().slice(-(MAX_BROWSER_SEEN - firstScreenIds.length))];
-    // Asked once per mount: a later render never cancels the answer, only leaving the page does.
+    const mine = ++asking.current;
+    // The first screen and everything this page load displayed come first —
+    // a member's displays may not have reached the server yet (round 2) —
+    // then the browser's history, newest first, within the server's bound.
+    const local = [...new Set([...firstScreenIds, ...displayedThisLoad()])];
+    const exclude = [...local, ...browserSeen().reverse().filter((id) => !local.includes(id))].slice(0, MAX_BROWSER_SEEN);
     getReturningFactPick({ exclude })
       .then((res) => {
-        if (!mounted.current || !res.fact || stripDone()) return;
+        if (!mounted.current || mine !== asking.current || !res.fact || stripDone()) return;
+        // Judged against what the page knows now, not when it asked.
+        const now = current.current;
+        if (now == null || now.includes(res.fact.id) || displayedThisLoad().includes(res.fact.id)) return;
+        shown.current = true;
         markStripDone();
         setFact(res.fact);
       })
       .catch(() => { /* no strip */ });
   }, [visit, firstScreenIds]);
+
+  // Shown, the strip retires if its fact reaches the first screen; the
+  // session's turn is used, so nothing replaces it.
+  useEffect(() => {
+    if (fact && firstScreenIds?.includes(fact.id)) setFact(null);
+  }, [fact, firstScreenIds]);
 
   if (!fact) return null;
   return <Strip fact={fact} onDismiss={() => setFact(null)} />;

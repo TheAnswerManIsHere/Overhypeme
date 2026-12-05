@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { FactExpansionProvider, useFactExpansion } from "@/contexts/fact-expansion-context";
-import { recordToBrowser, resetSeenFactsForTest } from "@/lib/seenFacts";
+import { recordDisplay, recordToBrowser, resetSeenFactsForTest } from "@/lib/seenFacts";
 import Home from "./Home";
 
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
@@ -44,6 +44,8 @@ const DAY = 86_400_000;
 
 let pickBodies: { exclude: number[] }[] = [];
 let pickFact: { id: number; text: string } | null = null;
+/** When set, each pick waits for the test to release it, answering with the fact the release names. */
+let pickGate: ((answer: (fact: { id: number; text: string } | null) => void) => void) | null = null;
 
 function setPhone(phone: boolean) {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: phone, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -56,11 +58,13 @@ function renderAt(path: string, total = 8) {
     if (url.pathname === "/api/hashtags") return ok({ hashtags: [] });
     if (url.pathname === "/api/fact-views/returning-pick") {
       pickBodies.push(JSON.parse(String(init?.body)));
-      return ok({ fact: pickFact ? { ...pickFact, hashtags: [], reactionTotal: 0 } : null });
+      const answer = pickGate ? await new Promise<{ id: number; text: string } | null>((done) => pickGate!(done)) : pickFact;
+      return ok({ fact: answer ? { ...answer, hashtags: [], reactionTotal: 0 } : null });
     }
     if (url.pathname === "/api/facts") {
       const ranked = ["top", "trending"].includes(url.searchParams.get("sort") ?? "");
-      const ids = Array.from({ length: total }, (_, i) => total - i);
+      // Freshly Minted lists the same facts in another order, so a tab switch changes the first screen.
+      const ids = Array.from({ length: total }, (_, i) => (url.searchParams.get("sort") === "newest" ? i + 1 : total - i));
       return ok({ facts: ids.map((id) => ({ id, text: `fact ${id}`, hashtags: [], reactionTotal: id * 2, ...(ranked ? { rank: id * 3 } : {}) })), total });
     }
     return ok({});
@@ -85,6 +89,7 @@ beforeEach(() => {
   resetSeenFactsForTest();
   visitorName = "Chuck";
   pickFact = null;
+  pickGate = null;
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -192,5 +197,46 @@ describe("the returning-visitor strip", () => {
     renderAt("/hot");
     await waitFor(() => expect(pickBodies).toHaveLength(1));
     expect(screen.queryByTestId("returning-strip")).toBeNull();
+  });
+
+  it("excludes what this page load displayed, even before it reaches the account", async () => {
+    setPhone(true);
+    lastVisitDaysAgo(8);
+    pickFact = { id: 555, text: "strip fact" };
+    recordToBrowser();
+    recordDisplay(777);
+    renderAt("/hot");
+    await waitFor(() => expect(pickBodies).toHaveLength(1));
+    expect(pickBodies[0]!.exclude).toContain(777);
+  });
+
+  it("asks again when the tab changes while the pick is pending, and drops the earlier answer", async () => {
+    setPhone(true);
+    lastVisitDaysAgo(8);
+    const pending: ((fact: { id: number; text: string } | null) => void)[] = [];
+    pickGate = (done) => pending.push(done);
+    recordToBrowser();
+    renderAt("/hot");
+    await waitFor(() => expect(pending).toHaveLength(1));
+    // On Freshly Minted, fact 1 is on the first screen.
+    fireEvent.click(screen.getByRole("link", { name: "Freshly Minted" }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    expect(pickBodies[1]!.exclude).toEqual(expect.arrayContaining([1, 2, 3, 4, 5, 6]));
+    // The first answer, chosen for Hot Now, names a fact now on screen: dropped, turn kept.
+    pending[0]!({ id: 1, text: "stale fact" });
+    pending[1]!({ id: 555, text: "current fact" });
+    await waitFor(() => expect(screen.getByTestId("returning-strip").textContent).toContain("current fact"));
+  });
+
+  it("once shown, retires when its fact reaches the first screen, and nothing replaces it", async () => {
+    setPhone(true);
+    lastVisitDaysAgo(8);
+    pickFact = { id: 2, text: "fact two as strip" };
+    recordToBrowser();
+    renderAt("/hot");
+    await waitFor(() => expect(screen.getByTestId("returning-strip")).toBeTruthy());
+    fireEvent.click(screen.getByRole("link", { name: "Freshly Minted" }));
+    await waitFor(() => expect(screen.queryByTestId("returning-strip")).toBeNull());
+    expect(pickBodies).toHaveLength(1);
   });
 });

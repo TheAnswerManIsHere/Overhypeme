@@ -7,8 +7,9 @@
  *   - the previous visit is captured once per session, before that session
  *     records anything, so a re-display never hides a week's absence;
  *   - for a member whose account keeps a seen list, the last visit is read
- *     before any display is sent, displays queued meanwhile are sent, and the
- *     browser's history joins the account once;
+ *     before any display is sent, displays queued meanwhile are sent, and what
+ *     the browser recorded joins the account at each sign-in until it lands
+ *     (PR #1652, round 1); a member's displays date this browser's last visit;
  *   - a member whose account keeps none (not eligible) records in the browser.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -107,18 +108,65 @@ describe("a member whose account keeps a seen list", () => {
     expect(browserSeen()).toEqual([]);
   });
 
-  it("joins the browser's history to the account once, at sign-in", async () => {
+  it("joins what the browser recorded at sign-in, and again at a later sign-in for what it recorded since", async () => {
     localStorage.setItem("overhype_seen_facts", JSON.stringify([1, 2, 3]));
+    // A browser list from before (the random-fact key read in) is unsent too.
+    localStorage.setItem("overhype_seen_unsent", JSON.stringify([1, 2, 3]));
     await recordToAccount("u2");
     expect(posted()).toEqual([1, 2, 3]);
+    // Signed out again, in a new page load: a fact read there waits for the account.
+    resetSeenFactsForTest();
+    stubFetch();
+    recordToBrowser();
+    recordDisplay(4);
+    resetSeenFactsForTest();
+    stubFetch();
+    await recordToAccount("u2");
+    expect(posted()).toEqual([4]);
+    // Landed: nothing is sent a third time.
     resetSeenFactsForTest();
     stubFetch();
     await recordToAccount("u2");
     expect(posted()).toEqual([]);
   });
 
+  it("joins a display made signed out earlier in the same page load", async () => {
+    recordToBrowser();
+    recordDisplay(8);
+    await recordToAccount("u6");
+    expect(posted()).toEqual([8]);
+  });
+
+  it("keeps what failed to send, and sends it with the next sign-in", async () => {
+    localStorage.setItem("overhype_seen_unsent", JSON.stringify([5]));
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/fact-views/last-visit") return new Response(JSON.stringify(lastVisit), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response("{}", { status: 503, headers: { "content-type": "application/json" } });
+    }));
+    await recordToAccount("u7");
+    resetSeenFactsForTest();
+    stubFetch();
+    await recordToAccount("u7");
+    expect(posted()).toEqual([5]);
+  });
+
+  it("dates this browser's last visit with the member's displays, keeping no ids in it", async () => {
+    vi.useFakeTimers();
+    await recordToAccount("u8");
+    recordDisplay(31);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(Number(localStorage.getItem("overhype_last_display_at"))).toBeGreaterThan(Date.now() - 60_000);
+    expect(browserSeen()).toEqual([]);
+    // A signed-out session that follows (a lapsed sign-in) is not a week away.
+    sessionStorage.clear();
+    resetSeenFactsForTest();
+    recordToBrowser();
+    expect(getVisit().prevVisitAt).toBeGreaterThan(Date.now() - 60_000);
+  });
+
   it("sends at most 100 ids per recording", async () => {
-    localStorage.setItem("overhype_seen_facts", JSON.stringify(Array.from({ length: 250 }, (_, i) => i + 1)));
+    localStorage.setItem("overhype_seen_unsent", JSON.stringify(Array.from({ length: 250 }, (_, i) => i + 1)));
     await recordToAccount("u3");
     const sizes = calls.filter((c) => c.method === "POST").map((c) => (c.body as { factIds: number[] }).factIds.length);
     expect(sizes).toEqual([100, 100, 50]);

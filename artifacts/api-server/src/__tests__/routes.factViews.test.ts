@@ -184,12 +184,15 @@ describe("POST /fact-views/returning-pick", () => {
     assert.equal(res.body.fact, null);
   });
 
+  // Only a Terms-deferred member reaches this route signed in but not
+  // recording: the verified-actor gate refuses every other held state first
+  // (phase5.verifiedActorGate.test.ts sweeps both sides; PR #1652, round 2).
   it("for anyone not recording, skips only what the browser excludes", async () => {
     const userId = await member();
     const top = await fact(2e9);
     await db.insert(userFactPreferencesTable).values({ userId, factId: top, lastDisplayedAt: new Date() });
     const others = await othersHot();
-    for (const app of [appAs(null), appAs({ id: userId, eligibility: "unverified" })]) {
+    for (const app of [appAs(null), appAs({ id: userId, eligibility: "terms_unaccepted" })]) {
       const res = await request(app).post("/fact-views/returning-pick").send({ exclude: [...others, ...factIds.filter((id) => id !== top)] }).expect(200);
       assert.equal(res.body.fact?.id, top);
     }

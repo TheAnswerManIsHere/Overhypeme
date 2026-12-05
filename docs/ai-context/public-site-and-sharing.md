@@ -80,14 +80,21 @@ at its own address, all reading `GET /facts` with a different `sort`:
   IntersectionObserver on the text of every `FactCard`, compact card and the
   strip); fetched, mounted below the fold or revealed by reduced motion does
   not count. `SeenRecorder` (mounted in `App.tsx`) points recording at the
-  right history once sign-in settles: an **eligible** member's account
+  right history once sign-in settles, and again whenever the account's
+  `eligibility` changes in place (onboarding and accepting the Terms refresh
+  the user without a reload): an **eligible** member's account
   (`GET /fact-views/last-visit` says `recording: true`; displays batched to
   `POST /fact-views`, at most 100 ids, rate-limited, non-public ids dropped,
   `user_fact_preferences.last_displayed_at` set to now), else this browser
   (`overhype_seen_facts`, the newest 1000 ids, and
   `overhype_last_display_at`; the old `overhype_hero_seen` read in once).
-  Displays wait in a queue until that is known. At sign-in the browser's
-  list joins the account once per member (`overhype_seen_joined:<id>`).
+  Displays wait in a queue until that is known. What the browser records
+  also waits in `overhype_seen_unsent` until a batch carrying it lands on an
+  account: it joins the account on every entry into account recording, so
+  reading signed out between sign-ins (sessions last seven days) still
+  reaches the account, and a failed batch is sent next time. A member's
+  displays also date the browser's `overhype_last_display_at` (the time, no
+  ids), so a lapsed session does not make a daily member look a week away.
 - **The last visit** is the latest recorded display — on the account
   `max(last_displayed_at)`, never the random fact's history; in the browser
   `overhype_last_display_at`. Each session captures it **once, before that
@@ -97,12 +104,18 @@ at its own address, all reading `GET /facts` with a different `sort`:
   Q6, Q8: 1) shows above the list when the visitor has a name, the captured
   last visit is seven or more days old, it has not had its turn this session
   (sessionStorage `overhype_strip_done`, set when it shows), and
-  `POST /fact-views/returning-pick` finds a candidate: the hottest fact Hot
+  `POST /fact-views/returning-pick` (open to a Terms-deferred member through
+  the verified-actor gate's `terms_unaccepted` exceptions; it reads only)
+  finds a candidate: the hottest fact Hot
   Now would list (decayed heat, Wilson, id), over the unfiltered hot
   catalogue, not on the account's seen list and not among the ids the browser
-  sends — its own seen list and the open tab's first six facts
-  (`FIRST_SCREEN_FACTS`). No candidate, no strip; never a fallback. Two
-  lines; the text opens the fact, × dismisses.
+  sends — the open tab's first six facts (`FIRST_SCREEN_FACTS`), every fact
+  displayed this page load (sent to the account or not), then its own seen
+  list, newest first, within 1,000. No candidate, no strip; never a fallback.
+  An answer is judged against the list shown when it arrives: a tab or filter
+  change asks again and drops the earlier answer without using the session's
+  turn; once shown, the strip retires if its fact reaches the first screen,
+  and nothing replaces it. Two lines; the text opens the fact, × dismisses.
 
 **Personalization is entirely client-side and never changes which facts
 are fetched.** `usePersonName()` (`hooks/use-person-name.ts`) reads/writes

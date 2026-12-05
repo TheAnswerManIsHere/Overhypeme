@@ -1,5 +1,5 @@
 /**
- * @purpose The seen list on the browser side (Issue #1616, increment 3; Q10: 2): which facts were shown in a public fact card, recorded on the account for an eligible member and in this browser for everyone else; the browser's history joins the account's at sign-in; and the previous visit's time, captured once per session before the session records anything, for the returning-visitor strip.
+ * @purpose The seen list on the browser side (Issue #1616, increment 3; Q10: 2): which facts were shown in a public fact card, recorded on the account for an eligible member and in this browser for everyone else; what the browser recorded joins the account's whenever an eligible member is signed in, until it has landed; and the previous visit's time, captured once per session before the session records anything, for the returning-visitor strip.
  * @subsystem public-site
  *
  * Plan: docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md, "Increment 3", Known-seen.
@@ -9,13 +9,19 @@
  * sent to the wrong place. The browser's own history keeps the newest
  * MAX_BROWSER_SEEN ids; the old random-fact key (`overhype_hero_seen`, a JSON
  * array of ids) is read into it once.
+ *
+ * What the browser records also waits in an "unsent" list until a batch
+ * carrying it lands on an account, so history kept signed out joins the
+ * account at every later sign-in, not only the first (PR #1652, round 1).
+ * A member's displays date this browser's last visit too (the time only, no
+ * ids), so a lapsed session does not make a daily member look a week away.
  */
 import { getFactViewsLastVisit, recordFactViews } from "@workspace/api-client-react";
 
 const SEEN_KEY = "overhype_seen_facts";
 const LAST_DISPLAY_KEY = "overhype_last_display_at";
 const LEGACY_HERO_KEY = "overhype_hero_seen";
-const JOINED_KEY_PREFIX = "overhype_seen_joined:";
+const UNSENT_KEY = "overhype_seen_unsent";
 /** Per session (sessionStorage): the captured previous visit, per scope. */
 const VISIT_KEY_PREFIX = "overhype_visit:";
 /** Per session (sessionStorage): the strip was shown, opened or dismissed. */
@@ -49,18 +55,31 @@ export function browserSeen(): number[] {
   const seen = readIds(store, SEEN_KEY);
   if (seen) return seen;
   const legacy = (readIds(store, LEGACY_HERO_KEY) ?? []).slice(-MAX_BROWSER_SEEN);
-  try { store?.setItem(SEEN_KEY, JSON.stringify(legacy)); } catch { /* storage full or blocked: seen is best-effort */ }
+  try {
+    store?.setItem(SEEN_KEY, JSON.stringify(legacy));
+    store?.setItem(UNSENT_KEY, JSON.stringify(legacy));
+  } catch { /* storage full or blocked: seen is best-effort */ }
   return legacy;
+}
+
+/** What this browser recorded that has not yet landed on an account. */
+function unsent(): number[] {
+  return readIds(local(), UNSENT_KEY) ?? [];
+}
+function writeUnsent(ids: readonly number[]) {
+  try { local()?.setItem(UNSENT_KEY, JSON.stringify(ids.slice(-MAX_BROWSER_SEEN))); } catch { /* best-effort */ }
+}
+function dateBrowserVisit(now: number) {
+  try { local()?.setItem(LAST_DISPLAY_KEY, String(now)); } catch { /* best-effort */ }
 }
 
 function addBrowserSeen(ids: readonly number[], now: number) {
   if (ids.length === 0) return;
-  const kept = browserSeen().filter((id) => !ids.includes(id));
-  const next = [...kept, ...new Set(ids)].slice(-MAX_BROWSER_SEEN);
-  try {
-    local()?.setItem(SEEN_KEY, JSON.stringify(next));
-    local()?.setItem(LAST_DISPLAY_KEY, String(now));
-  } catch { /* best-effort */ }
+  const fresh = [...new Set(ids)];
+  const next = [...browserSeen().filter((id) => !fresh.includes(id)), ...fresh].slice(-MAX_BROWSER_SEEN);
+  try { local()?.setItem(SEEN_KEY, JSON.stringify(next)); } catch { /* best-effort */ }
+  writeUnsent([...unsent().filter((id) => !fresh.includes(id)), ...fresh]);
+  dateBrowserVisit(now);
 }
 
 function browserLastDisplay(): number | null {
@@ -126,13 +145,23 @@ async function flush() {
   const ids = queue;
   queue = [];
   if (mode.kind === "browser") { addBrowserSeen(ids, Date.now()); return; }
+  dateBrowserVisit(Date.now());
   for (let i = 0; i < ids.length; i += VIEW_BATCH) {
+    const batch = ids.slice(i, i + VIEW_BATCH);
     try {
-      await recordFactViews({ factIds: ids.slice(i, i + VIEW_BATCH) });
+      await recordFactViews({ factIds: batch });
+      // Landed: what the browser held for an account is now on one.
+      writeUnsent(unsent().filter((id) => !batch.includes(id)));
     } catch {
-      // Best-effort: a failure costs a "seen" mark, never the page.
+      // Best-effort: a failure costs a "seen" mark, never the page; the
+      // browser's unsent ids stay and go with the next sign-in.
     }
   }
+}
+
+/** Every fact displayed in this page load, recorded anywhere or not yet sent: what the strip must never offer as unseen. */
+export function displayedThisLoad(): number[] {
+  return [...recordedThisLoad];
 }
 
 /** A fact's text was shown in a public fact card. */
@@ -158,9 +187,9 @@ export function recordToBrowser() {
 
 /**
  * A signed-in member: their account's history when the account keeps one,
- * else the browser's. The account's last visit is read first, then the
- * browser's history joins the account's (once per member in this browser),
- * then the displays queued meanwhile are sent.
+ * else the browser's. The account's last visit is read first, then what the
+ * browser recorded and has not yet sent joins the account's, then the
+ * displays queued meanwhile are sent.
  */
 export async function recordToAccount(userId: string): Promise<void> {
   if (mode.kind === "account" && mode.userId === userId) return;
@@ -181,11 +210,7 @@ export async function recordToAccount(userId: string): Promise<void> {
   const last = lastVisitAt ? Date.parse(lastVisitAt) : NaN;
   const prev = captureOnce(`account:${userId}`, Number.isFinite(last) ? last : null);
   mode = { kind: "account", userId };
-  const joinedKey = JOINED_KEY_PREFIX + userId;
-  if (local()?.getItem(joinedKey) == null) {
-    queue.unshift(...browserSeen().filter((id) => !queue.includes(id)));
-    try { local()?.setItem(joinedKey, "1"); } catch { /* best-effort */ }
-  }
+  queue.unshift(...unsent().filter((id) => !queue.includes(id)));
   setVisit({ ready: true, prevVisitAt: prev });
   await flush();
 }
