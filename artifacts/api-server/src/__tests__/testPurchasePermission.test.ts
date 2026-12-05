@@ -288,13 +288,12 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
     const granted = await request(app).post(`/api/admin/users/${target.id}/grant-lifetime`).set("authorization", `Bearer ${admin.sid}`).send({ reason: "test" });
     assert.equal(granted.status, 200, JSON.stringify(granted.body));
     expectDefaultOn(granted.body, "grant-lifetime");
-    const email = `${PREFIX}created-${randomUUID().slice(0, 6)}@test.local`;
-    const created = await request(app).post("/api/admin/users").set("authorization", `Bearer ${admin.sid}`)
-      .send({ email, password: "a-long-password-1", displayName: "Created Admin", isAdmin: true });
-    assert.equal(created.status, 201, JSON.stringify(created.body));
-    userIds.push(created.body.user.id);
-    expectDefaultOn(created.body, "create");
-    assert.equal(created.body.user.passwordHash, undefined, "the password hash stays out of the response");
+    // Add User is removed (PLAN_ADMIN_USERS_SUPPORT.md increment 1); the
+    // member read answers with the same view.
+    const read = await request(app).get(`/api/admin/users/${target.id}`).set("authorization", `Bearer ${admin.sid}`);
+    assert.equal(read.status, 200, JSON.stringify(read.body));
+    expectDefaultOn(read.body, "member read");
+    assert.equal(read.body.user.passwordHash, undefined, "the password hash stays out of the response");
   });
 
   it("admins are allowed by default by all three grants, and an explicit off refuses them", async () => {

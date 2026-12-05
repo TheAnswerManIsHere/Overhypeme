@@ -1,6 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
-import { profilePictureUrl } from "../lib/profilePicture";
 import { z } from "zod";
 import * as Sentry from "@sentry/node";
 import { db, usersTable, sessionsTable } from "@workspace/db";
@@ -19,7 +18,6 @@ import { RENDER_APPROVAL_AUDIT_KEY } from "../lib/renderApprovalAudit";
 import { storedFileDeletionHealth } from "../lib/storedFileDeletions";
 import { CODE_OWNED_AI_SETTING_REFUSAL, isCodeOwnedAiConfigKey, withoutCodeOwnedAiSettings } from "../lib/codeOwnedPrompts";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
-import { revokeUserSessions } from "../lib/auth";
 import {
   checkPersonalName,
   FACT_TEXT_EDIT_CODES,
@@ -90,7 +88,10 @@ import {
   respondToGuardError,
 } from "../lib/adminLockoutGuard";
 import { isReachableAdminSql, isRealAdminRow, isRealAdminSql } from "../lib/adminIdentity";
-import { effectiveMayTestPurchase, testPurchaseView } from "../lib/testPurchasePermission";
+import { effectiveMayTestPurchase } from "../lib/testPurchasePermission";
+import { adminMemberView } from "../lib/adminMemberView";
+import { memberChanges, recordMemberAction } from "../lib/memberAudit";
+import { userLeaving } from "../lib/contentVisibility";
 import {
   getAllTierFeatureMatrix,
   setTierFeature,
@@ -98,7 +99,6 @@ import {
   UnknownTierError,
 } from "../lib/featureAccess";
 import { getSiteBaseUrl } from "../lib/siteUrl";
-import bcrypt from "bcryptjs";
 import { exportUserData, runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/promptBudget";
 import { logger } from "../lib/logger";
@@ -138,18 +138,41 @@ router.get("/admin/stats", requireAdmin, async (_req: Request, res: Response) =>
   res.json({ totalFacts, totalUsers });
 });
 
-router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => {
-  const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
-  const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "50"), 10)));
-  const offset = (page - 1) * limit;
-  const search = String(req.query["search"] ?? "").trim();
-  const showInactive = req.query["inactive"] === "true";
+/** Results per page of the member search; the page shows them with Show more. */
+export const MEMBER_SEARCH_PAGE = 25;
 
-  const activeFilter = showInactive ? undefined : eq(usersTable.isActive, true);
-  const searchFilter = search
-    ? sql`(${usersTable.email} ilike ${`%${search}%`} OR ${usersTable.displayName} ilike ${`%${search}%`} OR ${usersTable.id}::text ilike ${`%${search}%`})`
-    : undefined;
-  const where = activeFilter && searchFilter ? and(activeFilter, searchFilter) : (activeFilter ?? searchFilter);
+/** `ilike` text matching `q` anywhere, with LIKE's own wildcards taken literally. */
+function containsPattern(q: string): string {
+  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+// GET /admin/users?search=&offset=&limit= — the member search (plan
+// PLAN_ADMIN_USERS_SUPPORT.md, increment 1). Nothing is listed until something
+// is typed: a blank search answers no members. From the first character it
+// matches the email (current or pending), the display, first or last name, the
+// handle (with or without its @), the user id and the Stripe customer id.
+// Every account is searched, a purge-reserved one included, and comes back
+// tagged by its own fields. Newest first, `limit` at a time from `offset`.
+router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => {
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? MEMBER_SEARCH_PAGE), 10) || MEMBER_SEARCH_PAGE));
+  const offset = Math.max(0, parseInt(String(req.query["offset"] ?? "0"), 10) || 0);
+  const search = String(req.query["search"] ?? "").trim();
+  if (!search) {
+    res.json({ users: [], total: 0, offset, limit });
+    return;
+  }
+  const like = containsPattern(search);
+  const handleLike = containsPattern(search.replace(/^@/, ""));
+  const where = or(
+    ilike(usersTable.email, like),
+    ilike(usersTable.pendingEmail, like),
+    ilike(usersTable.displayName, like),
+    ilike(usersTable.firstName, like),
+    ilike(usersTable.lastName, like),
+    ilike(usersTable.handle, handleLike),
+    sql`${usersTable.id}::text ilike ${like}`,
+    ilike(usersTable.stripeCustomerId, like),
+  );
 
   // The admin list renders `membershipTier`, so it reports the EFFECTIVE tier
   // rather than the raw column: with the convergence sweep failing and a grace
@@ -159,17 +182,29 @@ router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => 
   const asOf = new Date();
   const [users, [{ total }]] = await Promise.all([
     db
-      .select({ ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(asOf) })
+      .select({ ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(asOf), deletionPending: userLeaving() })
       .from(usersTable)
       .where(where)
-      .orderBy(desc(usersTable.createdAt))
+      .orderBy(desc(usersTable.createdAt), asc(usersTable.id))
       .limit(limit)
       .offset(offset),
     db.select({ total: count() }).from(usersTable).where(where),
   ]);
 
-  // The same picture rule as every other surface: the uploaded photo or none.
-  res.json({ users: users.map((u) => ({ ...u, ...testPurchaseView(u), profileImageUrl: profilePictureUrl(u.profileImageUrl) })), total, page, limit });
+  res.json({ users: users.map((u) => adminMemberView(u)), total, offset, limit });
+});
+
+// GET /admin/users/:id — one member, for the member modal opened by link
+// (`/admin/users?member=<id>`) and refreshed after an action.
+router.get("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
+  const id = String(req.params["id"] ?? "");
+  const [row] = await db
+    .select({ ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(new Date()), deletionPending: userLeaving() })
+    .from(usersTable)
+    .where(eq(usersTable.id, id))
+    .limit(1);
+  if (!row) { res.status(404).json({ error: "User not found" }); return; }
+  res.json({ user: adminMemberView(row) });
 });
 
 router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
@@ -268,20 +303,21 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     // actually being removed.
     // One read of the row, for the email-crossing check below and for the
     // switch's audit line (its value before the update).
-    const [current] = updates.email !== undefined || updates.mayTestPurchase !== undefined
-      ? await tx
-        .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, mayTestPurchase: usersTable.mayTestPurchase })
-        .from(usersTable)
-        .where(eq(usersTable.id, id))
-        .limit(1)
-      : [];
-    const previousMayTestPurchase = current ? effectiveMayTestPurchase(current) : null;
+    // The row as it stands, locked, for the email-crossing check below and
+    // for the audit record's before values (PLAN_ADMIN_USERS_SUPPORT.md).
+    const [current] = await tx
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, id))
+      .for("update");
+    if (!current) return [undefined];
+    const previousMayTestPurchase = effectiveMayTestPurchase(current);
 
     let emailCrossesBootstrap = false;
     let previousEmail: string | null = null;
     if (updates.email !== undefined) {
-      previousEmail = current?.email ?? null;
-      if (current && crossesBootstrapBoundary(current.email, updates.email as string | null)) {
+      previousEmail = current.email ?? null;
+      if (crossesBootstrapBoundary(current.email, updates.email as string | null)) {
         const nextIsAdmin =
           updates.isAdmin !== undefined ? (updates.isAdmin as boolean) : current.isAdmin;
         const wasAdmin = isRealAdminRow(current);
@@ -319,6 +355,13 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     if (row && updates.email !== undefined) {
       await retireMemberListTokensOnAddressChange(tx, id, previousEmail, updates.email as string | null);
     }
+    // Who changed what, with its values before and after, in this transaction
+    // (PLAN_ADMIN_USERS_SUPPORT.md, "History recording"). A save that changed
+    // nothing records nothing.
+    const changes = memberChanges(current as Record<string, unknown>, updates);
+    if (row && Object.keys(changes).length > 0) {
+      await recordMemberAction(tx, { memberId: id, actorId: req.user?.id, action: "member_edit", detail: { changes } });
+    }
 
     return [row];
     });
@@ -332,7 +375,7 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     return;
   }
 
-  res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
+  res.json({ success: true, user: adminMemberView(updated) });
 });
 
 router.get("/admin/administrators", requireAdmin, async (_req: Request, res: Response) => {
@@ -372,7 +415,7 @@ router.delete("/admin/users/:id", requireAdmin, async (req: Request, res: Respon
       assertNotSelfDemotion(req.user?.id, id);
       // An admin's removal: a request the member already made becomes the
       // admin's, so their comments, submissions and reactions go too.
-      const outcome = await adminPurgeNow(id, { takeOver: true });
+      const outcome = await adminPurgeNow(id, { takeOver: true, actorId: req.user?.id ?? null });
       if (outcome.status === "not_found") { res.status(404).json({ error: "User not found" }); return; }
       res.json(purgeNowBody(outcome.stage));
     } catch (err) {
@@ -697,7 +740,7 @@ router.post("/admin/users/:id/grant-lifetime", requireAdmin, async (req: Request
     }
 
     const [updated] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
-    res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
+    res.json({ success: true, user: adminMemberView(updated) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Grant failed";
     res.status(500).json({ error: msg });
@@ -746,111 +789,9 @@ router.post("/admin/users/:id/revoke-lifetime", requireAdmin, async (req: Reques
   }
 });
 
-router.post("/admin/users", requireAdmin, async (req: Request, res: Response) => {
-  const body = req.body as Record<string, unknown>;
-
-  const email = body["email"] ? String(body["email"]).trim().toLowerCase() : null;
-  const password = body["password"] ? String(body["password"]) : null;
-  let displayName: string | null = null;
-  if (body["displayName"]) {
-    const checked = checkPersonalName(body["displayName"]);
-    if (!checked.ok) {
-      res.status(400).json({ error: checked.error });
-      return;
-    }
-    displayName = checked.value;
-  }
-  const membershipTier = ["unregistered", "registered", "legendary"].includes(String(body["membershipTier"] ?? "unregistered"))
-    ? (String(body["membershipTier"] ?? "unregistered") as "unregistered" | "registered" | "legendary")
-    : "unregistered";
-  const isAdmin = body["isAdmin"] === true;
-
-  if (!email) {
-    res.status(400).json({ error: "Email is required" });
-    return;
-  }
-  if (!password) {
-    res.status(400).json({ error: "Password is required" });
-    return;
-  }
-  if (password.length < 8) {
-    res.status(400).json({ error: "Password must be at least 8 characters" });
-    return;
-  }
-  if (password.length > 128) {
-    res.status(400).json({ error: "Password must be at most 128 characters" });
-    return;
-  }
-  if (!displayName) {
-    res.status(400).json({ error: "Display name is required" });
-    return;
-  }
-
-  const passwordHash = await bcrypt.hash(password, 12);
-
-  try {
-    // Settled decision 8: admin user-creation writes an ENTITLEMENT, never a
-    // tier. Creating a user at `legendary` directly would put the one field this
-    // whole model derives back under manual control, and the first recompute
-    // would silently undo it — the user would appear Legendary until any event
-    // touched them, then drop.
-    const actor = req.user!;
-    const created = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(usersTable)
-        .values({
-          email,
-          passwordHash,
-          displayName,
-          // Never `legendary`: that tier is granted below, through the model.
-          membershipTier: membershipTier === "legendary" ? "registered" : membershipTier,
-          isAdmin,
-          isActive: true,
-        })
-        .returning();
-
-      if (membershipTier === "legendary") {
-        await writeAdminGrant(
-          tx,
-          authorizeAdminGrant({
-            userId: row.id,
-            grantedByAdminId: actor.id,
-            // Never the raw admin id: a raw internal id may not reach any
-      // admin-visible surface, and `authorizeAdminGrant` rejects a blank label
-      // rather than let the write proceed with nothing human-readable to show.
-      grantedByAdminLabel: adminLabel(actor),
-            grantReason: "Created as a Legendary member by an administrator",
-          }),
-        );
-        await tx.insert(membershipHistoryTable).values({
-          userId: row.id,
-          event: "admin_grant",
-          performedByAdminId: actor.id,
-        });
-        await recomputeMembership(tx, row.id);
-        const [refreshed] = await tx.select().from(usersTable).where(eq(usersTable.id, row.id)).limit(1);
-        return refreshed ?? row;
-      }
-
-      return row;
-    });
-
-    const { passwordHash: _omit, ...safeUser } = created;
-    res.status(201).json({ success: true, user: { ...safeUser, ...testPurchaseView(safeUser) } });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes("duplicate key") || msg.includes("unique")) {
-      if (msg.includes("email")) {
-        res.status(409).json({ error: "A user with that email already exists" });
-      } else {
-        res.status(409).json({ error: "A user with those details already exists" });
-      }
-      return;
-    }
-    logger.error({ err }, "[admin] Create user error");
-    res.status(500).json({ error: "Failed to create user" });
-  }
-});
+// POST /admin/users (Add User) is removed (David, 2026-12-05: "Users must
+// sign up"; PLAN_ADMIN_USERS_SUPPORT.md increment 1). An account exists only
+// because a person signed up; bringing someone in is the Invites page's job.
 
 // Column projection for the facts list.
 const FACT_LIST_COLUMNS = {
@@ -1277,15 +1218,26 @@ router.post("/admin/users/:id/verify-email", requireAdmin, async (req: Request, 
   const id = String(req.params["id"] ?? "");
   if (!id) { res.status(400).json({ error: "Invalid user id" }); return; }
 
-  const [updated] = await db
-    .update(usersTable)
-    .set({ emailVerifiedAt: new Date() })
-    .where(and(eq(usersTable.id, id), eq(usersTable.isActive, true)))
-    .returning();
+  // Marks an unverified address verified, with its record, in one
+  // transaction; an address already verified keeps its date and records
+  // nothing.
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(usersTable)
+      .set({ emailVerifiedAt: new Date() })
+      .where(and(eq(usersTable.id, id), eq(usersTable.isActive, true), isNull(usersTable.emailVerifiedAt)))
+      .returning();
+    if (row) {
+      await recordMemberAction(tx, { memberId: id, actorId: req.user?.id, action: "member_email_verified", detail: { email: row.email } });
+      return row;
+    }
+    const [existing] = await tx.select().from(usersTable).where(and(eq(usersTable.id, id), eq(usersTable.isActive, true))).limit(1);
+    return existing;
+  });
 
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
 
-  res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
+  res.json({ success: true, user: adminMemberView(updated) });
 });
 
 // GET /api/admin/users/:id/spend — monthly spend history for any user (computed at request time)
@@ -1337,34 +1289,9 @@ router.get("/admin/users/:id/spend", requireAdmin, async (req: Request, res: Res
 // (#455; David, 2026-11-21: admin actions need a signed-in admin). Every one
 // of them takes an admin session, like the rest of this router.
 
-// POST /admin/users/set-password — reset a user's password by email
-router.post("/admin/users/set-password", requireAdmin, async (req: Request, res: Response) => {
-  const { email, password } = req.body as { email?: string; password?: string };
-  if (!email || typeof email !== "string") { res.status(400).json({ error: "email is required" }); return; }
-  const normalizedEmail = email.trim().toLowerCase();
-  // Require a well-formed, length-bounded email in addition to the password rules.
-  if (!z.string().email().max(320).safeParse(normalizedEmail).success) {
-    res.status(400).json({ error: "a valid email is required" });
-    return;
-  }
-  if (!password || typeof password !== "string") { res.status(400).json({ error: "password is required" }); return; }
-  // Keep these explicit, message-specific checks (the C7 regression asserts the
-  // "at least 8" wording) rather than folding them into a generic zod 400.
-  if (password.length < 8) { res.status(400).json({ error: "password must be at least 8 characters" }); return; }
-  if (password.length > 128) { res.status(400).json({ error: "password must be at most 128 characters" }); return; }
-  const [user] = await db.select({ id: usersTable.id, email: usersTable.email })
-    .from(usersTable).where(eq(usersTable.email, normalizedEmail)).limit(1);
-  if (!user) { res.status(404).json({ error: "User not found" }); return; }
-  const passwordHash = await bcrypt.hash(password, 12);
-  // A password set by an operator ends every session the user holds, in the
-  // same transaction (launch Phase 5, increment 2): the account's old
-  // credential may be the reason it is being reset.
-  await db.transaction(async (tx) => {
-    await tx.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, user.id));
-    await revokeUserSessions(tx, user.id);
-  });
-  res.json({ success: true, email: user.email });
-});
+// POST /admin/users/set-password is retired (David, 2026-12-05, Q4: 1,
+// PLAN_ADMIN_USERS_SUPPORT.md): no admin surface chooses a member's password.
+// A member who cannot sign in is sent a reset email.
 
 router.post("/admin/users/enable-notifications", requireAdmin, async (_req: Request, res: Response) => {
   // The canonical reachable-admin predicate, not the raw is_admin column —

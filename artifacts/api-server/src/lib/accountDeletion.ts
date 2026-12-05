@@ -2,6 +2,7 @@
  * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
+import { recordMemberAction, scrubMemberActionsAtPurge } from "./memberAudit";
 import { holdHandleAtPurge } from "./handles";
 import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
 import { queueStoredFileDeletions } from "./storedFileDeletions";
@@ -94,7 +95,11 @@ export type AcceptOutcome =
  */
 export async function acceptAccountDeletion(
   userId: string,
-  opts: { requestedBy: AccountDeletionRequester; purgeAfter?: Date; now?: Date; kick?: boolean; takeOver?: boolean },
+  opts: {
+    requestedBy: AccountDeletionRequester; purgeAfter?: Date; now?: Date; kick?: boolean; takeOver?: boolean;
+    /** An admin's operation, recorded in this transaction (PLAN_ADMIN_USERS_SUPPORT.md, "History recording"). */
+    audit?: { actorId: string | null; action: "member_deletion_purge_now"; detail?: Record<string, unknown> };
+  },
 ): Promise<AcceptOutcome> {
   const now = opts.now ?? new Date();
   const purgeAfter = opts.purgeAfter ?? new Date(now.getTime() + DELETION_COOLING_OFF_DAYS * 86_400_000);
@@ -110,6 +115,9 @@ export async function acceptAccountDeletion(
     const [user] = await tx.select({ id: usersTable.id }).from(usersTable).where(and(eq(usersTable.id, userId), premise)).for("update");
     if (!user) return { status: "not_found" };
     const [pending] = await tx.select({ purgeAfter: adr.purgeAfter }).from(adr).where(active(userId));
+    if (opts.audit) {
+      await recordMemberAction(tx, { memberId: userId, actorId: opts.audit.actorId, action: opts.audit.action, detail: { ...opts.audit.detail, hadPendingRequest: !!pending } });
+    }
     if (pending) {
       // An admin's purge-now brings a pending request's date forward, and an
       // admin's removal takes the request over; nothing else changes it.
@@ -149,12 +157,21 @@ export type CancelOutcome = "cancelled" | "not_pending" | "too_late";
  * is live again at once (whatever they had deleted by hand stays deleted), and
  * an email confirms it. Their sessions are not restored: they sign in again.
  */
-export async function cancelAccountDeletion(userId: string, opts: { notify?: boolean } = {}): Promise<CancelOutcome> {
-  const [row] = await db
-    .update(adr)
-    .set({ cancelledAt: new Date(), holdReason: null, lastError: null })
-    .where(and(active(userId), notInArray(adr.stage, ["purging", "done"])))
-    .returning({ userId: adr.userId, billingUnsettled: adr.billingUnsettled, requestedBy: adr.requestedBy });
+export async function cancelAccountDeletion(
+  userId: string,
+  opts: { notify?: boolean; /** An admin keeping the account on its owner's behalf, recorded with the cancel. */ audit?: { actorId: string | null } } = {},
+): Promise<CancelOutcome> {
+  const [row] = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(adr)
+      .set({ cancelledAt: new Date(), holdReason: null, lastError: null })
+      .where(and(active(userId), notInArray(adr.stage, ["purging", "done"])))
+      .returning({ userId: adr.userId, billingUnsettled: adr.billingUnsettled, requestedBy: adr.requestedBy });
+    if (rows[0] && opts.audit) {
+      await recordMemberAction(tx, { memberId: userId, actorId: opts.audit.actorId, action: "member_deletion_cancelled", detail: { requestedBy: rows[0].requestedBy } });
+    }
+    return rows;
+  });
   if (!row) {
     const [existing] = await db.select({ stage: adr.stage }).from(adr).where(active(userId));
     return existing ? "too_late" : "not_pending";
@@ -192,8 +209,11 @@ export type AdminPurgeOutcome = { status: "not_found" } | { status: "advanced"; 
  * the deletion panel's "Purge now" leaves who asked as it is. A failed stage
  * throws after the engine has recorded it; the hourly worker resumes it.
  */
-export async function adminPurgeNow(userId: string, opts: { takeOver: boolean }): Promise<AdminPurgeOutcome> {
-  const accepted = await acceptAccountDeletion(userId, { requestedBy: "admin", purgeAfter: new Date(), kick: false, takeOver: opts.takeOver });
+export async function adminPurgeNow(userId: string, opts: { takeOver: boolean; actorId?: string | null }): Promise<AdminPurgeOutcome> {
+  const accepted = await acceptAccountDeletion(userId, {
+    requestedBy: "admin", purgeAfter: new Date(), kick: false, takeOver: opts.takeOver,
+    audit: { actorId: opts.actorId ?? null, action: "member_deletion_purge_now", detail: { takeOver: opts.takeOver } },
+  });
   if (accepted.status === "not_found") return { status: "not_found" };
   return { status: "advanced", stage: await advanceAccountDeletion(userId) };
 }
@@ -772,6 +792,11 @@ async function purgeAccount(userId: string): Promise<void> {
     // nobody can take a departed member's address straight away and it
     // redirects nowhere. Its older history rows lose the account with the row.
     await holdHandleAtPurge(tx, userId);
+
+    // The admin trail about the member keeps who acted, the kind of action
+    // and when, and loses the member and every personal value
+    // (PLAN_ADMIN_USERS_SUPPORT.md, settled decisions).
+    await scrubMemberActionsAtPurge(tx, userId);
 
     // Last: the user row. Its cascades take sessions, tokens, entitlements,
     // preferences, share intents and this request; `ncmec_reports` and

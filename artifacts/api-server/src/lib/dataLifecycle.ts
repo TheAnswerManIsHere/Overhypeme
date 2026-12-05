@@ -1,15 +1,23 @@
 /**
- * @purpose exportUserData returns one user's row, sessions, search history and membership history; runRetentionWindowJobs deletes expired email-verification and password-reset tokens, search history over 90 days old, what pictures cost after 13 months, Stripe webhook audit rows and processed-event ids after 90 days, Someone Else permission events (and the attempt's own copy of the tick) after 3 years, and expires Seed invites and clears their addresses after their window, and is run hourly while the process is up (index.ts) and daily by the maintenance call (lib/maintenance.ts).
+ * @purpose exportUserData returns one user (the admin console's projection, no password hash), their sessions' expiries, search history and membership history; runRetentionWindowJobs deletes expired email-verification and password-reset tokens, search history over 90 days old, what pictures cost after 13 months, Stripe webhook audit rows and processed-event ids after 90 days, Someone Else permission events (and the attempt's own copy of the tick) after 3 years, and expires Seed invites and clears their addresses after their window, and is run hourly while the process is up (index.ts) and daily by the maintenance call (lib/maintenance.ts).
  * @subsystem accounts-auth
  */
 import { db, usersTable, sessionsTable, emailVerificationTokensTable, passwordResetTokensTable } from "@workspace/db";
 import { searchHistoryTable, membershipHistoryTable, userGenerationCostsTable, stripeWebhookAuditTable, stripeProcessedEventsTable, handleHistoryTable, someonePermissionEventsTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, lt, ne } from "drizzle-orm";
+import { adminMemberView } from "./adminMemberView";
 
+/**
+ * The admin data export of one member. The member goes out through the
+ * console's one projection (lib/adminMemberView.ts) and a session as its
+ * expiry only, never its id or its blob (PLAN_ADMIN_USERS_SUPPORT.md, "The
+ * response boundary").
+ */
 export async function exportUserData(userId: string) {
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  const user = row ? adminMemberView(row) : undefined;
   const [sessions, searchHistory, memberships] = await Promise.all([
-    db.select().from(sessionsTable).where(eq(sessionsTable.userId, userId)),
+    db.select({ expire: sessionsTable.expire }).from(sessionsTable).where(eq(sessionsTable.userId, userId)),
     db.select().from(searchHistoryTable).where(eq(searchHistoryTable.userId, userId)),
     db.select().from(membershipHistoryTable).where(eq(membershipHistoryTable.userId, userId)),
   ]);

@@ -2,6 +2,7 @@
  * @purpose Account suspension (launch Phase 5, plan *Suspension*, S19; intent item 8): an admin suspends an account under the admin population lock — never the last administrator who can reach the console — recording when, why and by whom, and every session of the person ends in the same transaction; unsuspending clears the record. Suspension blocks the person, never the catalogue: nothing here touches their content or billing, and `is_active` is never written.
  * @subsystem accounts-auth
  */
+import { recordMemberAction } from "./memberAudit";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
@@ -30,6 +31,7 @@ export type SuspensionResult<O extends string> = { outcome: O; recipient: Suspen
  * suspended account changes nothing (its first reason stands).
  */
 export async function suspendAccount(userId: string, opts: { by: string | null; reason: string }): Promise<SuspensionResult<SuspendOutcome>> {
+  // The suspension and its record commit together (PLAN_ADMIN_USERS_SUPPORT.md, "History recording").
   return db.transaction(async (tx): Promise<SuspensionResult<SuspendOutcome>> => {
     await acquireAdminPopulationLock(tx);
     const [user] = await tx
@@ -48,18 +50,36 @@ export async function suspendAccount(userId: string, opts: { by: string | null; 
       .set({ suspendedAt: new Date(), suspendedReason: opts.reason, suspendedBy: opts.by })
       .where(eq(usersTable.id, userId));
     await revokeUserSessions(tx, userId);
+    await recordMemberAction(tx, { memberId: userId, actorId: opts.by, action: "member_suspended", detail: { reason: opts.reason } });
     return { outcome: "suspended", recipient: { email: user.email, firstName: user.firstName } };
   });
 }
 
 export type UnsuspendOutcome = "unsuspended" | "not_suspended" | "not_found";
 
-/** Lifts a suspension. The person signs in again; nothing else was changed, so nothing else is restored. */
-export async function unsuspendAccount(userId: string): Promise<SuspensionResult<UnsuspendOutcome>> {
-  const [lifted] = await db.update(usersTable)
-    .set({ suspendedAt: null, suspendedReason: null, suspendedBy: null })
-    .where(and(eq(usersTable.id, userId), isNotNull(usersTable.suspendedAt)))
-    .returning({ id: usersTable.id, email: usersTable.email, firstName: usersTable.firstName });
+/**
+ * Lifts a suspension. The person signs in again; nothing else was changed, so
+ * nothing else is restored. The suspension's own fields are cleared, so the
+ * record of who suspended, when and why is kept in the audit trail, written
+ * with the change: the suspension's reason, and who lifted it.
+ */
+export async function unsuspendAccount(userId: string, opts: { by: string | null } = { by: null }): Promise<SuspensionResult<UnsuspendOutcome>> {
+  const lifted = await db.transaction(async (tx) => {
+    const [before] = await tx.select({ suspendedAt: usersTable.suspendedAt, suspendedReason: usersTable.suspendedReason, suspendedBy: usersTable.suspendedBy })
+      .from(usersTable).where(and(eq(usersTable.id, userId), isNotNull(usersTable.suspendedAt))).for("update");
+    if (!before) return null;
+    const [row] = await tx.update(usersTable)
+      .set({ suspendedAt: null, suspendedReason: null, suspendedBy: null })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, email: usersTable.email, firstName: usersTable.firstName });
+    await recordMemberAction(tx, {
+      memberId: userId,
+      actorId: opts.by,
+      action: "member_unsuspended",
+      detail: { suspendedAt: before.suspendedAt?.toISOString() ?? null, suspendedReason: before.suspendedReason, suspendedBy: before.suspendedBy },
+    });
+    return row ?? null;
+  });
   if (lifted) return { outcome: "unsuspended", recipient: { email: lifted.email, firstName: lifted.firstName } };
   const [exists] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId));
   return { outcome: exists ? "not_suspended" : "not_found", recipient: null };

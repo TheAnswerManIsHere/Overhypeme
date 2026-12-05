@@ -191,58 +191,23 @@ describe("C8: password reset invalidates every session", () => {
   });
 });
 
-describe("C7: admin set-password minimum length", () => {
+describe("C7 retired: an admin cannot set a member's password (Q4: 1, PLAN_ADMIN_USERS_SUPPORT.md)", () => {
   let adminId: string;
   before(async () => {
     adminId = `${PREFIX}${randomUUID()}`;
     await db.insert(usersTable).values({ id: adminId, email: `${adminId}@nope.test`, isActive: true, isAdmin: true });
   });
 
-  it("rejects a 7-char password and accepts 8", async () => {
-    const app = buildTestApp({ kind: "authenticated", userId: adminId }, adminRouter);
-    const id = `${PREFIX}${randomUUID()}`;
-    await db.insert(usersTable).values({ id, email: `${id}@nope.test`, isActive: true });
-
-    const short = await request(app)
-      .post("/api/admin/users/set-password")
-      .send({ email: `${id}@nope.test`, password: "7chars!" });
-    assert.equal(short.status, 400);
-    assert.match(String(short.body.error ?? ""), /at least 8/);
-
-    const ok = await request(app)
-      .post("/api/admin/users/set-password")
-      .send({ email: `${id}@nope.test`, password: "8char-ok" });
-    assert.equal(ok.status, 200);
-  });
-
-  it("stores a hash that verifies the new password after a 200", async () => {
+  it("the route is gone and the member's password is unchanged", async () => {
     const app = buildTestApp({ kind: "authenticated", userId: adminId }, adminRouter);
     const id = `${PREFIX}${randomUUID()}`;
     const email = `${id}@nope.test`;
-    await db.insert(usersTable).values({
-      id,
-      email,
-      passwordHash: await bcrypt.hash("old-password-x", 4),
-      isActive: true,
-    });
+    await db.insert(usersTable).values({ id, email, passwordHash: await bcrypt.hash("old-password-x", 4), isActive: true });
 
-    const res = await request(app)
-      .post("/api/admin/users/set-password")
-      .send({ email, password: "fresh-password-9" });
-    assert.equal(res.status, 200);
+    const res = await request(app).post("/api/admin/users/set-password").send({ email, password: "fresh-password-9" });
+    assert.equal(res.status, 404);
 
     const [row] = await db.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, id));
-    assert.ok(row?.passwordHash, "a password hash must be stored");
-    assert.equal(await bcrypt.compare("fresh-password-9", row.passwordHash), true, "stored hash must verify the new password");
-    assert.equal(await bcrypt.compare("old-password-x", row.passwordHash), false, "old password must no longer verify");
-  });
-
-  it("rejects a malformed email with 400 'a valid email is required'", async () => {
-    const app = buildTestApp({ kind: "authenticated", userId: adminId }, adminRouter);
-    const res = await request(app)
-      .post("/api/admin/users/set-password")
-      .send({ email: "notanemail", password: "long-enough-pw" });
-    assert.equal(res.status, 400);
-    assert.equal(res.body.error, "a valid email is required");
+    assert.equal(await bcrypt.compare("old-password-x", row!.passwordHash!), true, "the old password still verifies");
   });
 });

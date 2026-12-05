@@ -223,14 +223,14 @@ describe("GET /admin/users", () => {
     assert.equal(res.body.error, "admin_required");
   });
 
-  it("returns 200 with users array, total, page, and limit for an admin", async () => {
+  it("returns 200 with users array, total, offset, and limit for an admin; a blank search lists no one", async () => {
     const res = await request(makeApp())
       .get("/admin/users")
       .set("authorization", `Bearer ${adminSid}`);
     assert.equal(res.status, 200);
-    assert.ok(Array.isArray(res.body.users), "users should be an array");
-    assert.equal(typeof res.body.total, "number");
-    assert.equal(typeof res.body.page, "number");
+    assert.deepEqual(res.body.users, [], "the page opens to a search box, not a list (PLAN_ADMIN_USERS_SUPPORT.md)");
+    assert.equal(res.body.total, 0);
+    assert.equal(typeof res.body.offset, "number");
     assert.equal(typeof res.body.limit, "number");
   });
 
@@ -249,14 +249,14 @@ describe("GET /admin/users", () => {
     );
   });
 
-  it("respects ?limit and ?page pagination params", async () => {
+  it("respects ?limit and ?offset pagination params", async () => {
     const res = await request(makeApp())
       .get("/admin/users")
-      .query({ limit: "1", page: "1" })
+      .query({ search: USER_PREFIX, limit: "1", offset: "1" })
       .set("authorization", `Bearer ${adminSid}`);
     assert.equal(res.status, 200);
     assert.ok(res.body.users.length <= 1, "should return at most 1 user");
-    assert.equal(res.body.page, 1);
+    assert.equal(res.body.offset, 1);
     assert.equal(res.body.limit, 1);
   });
 });
@@ -801,28 +801,16 @@ describe("admin lifetime grants", () => {
   });
 });
 
-describe("POST /admin/users — membershipTier legendary", () => {
-  it("answers 201 and records an active admin_grant row with a reason and an admin_grant history event", async () => {
+describe("POST /admin/users — removed (Add User; PLAN_ADMIN_USERS_SUPPORT.md increment 1)", () => {
+  it("creates no account: members sign up", async () => {
     const email = `${USER_PREFIX}create-${randomUUID()}@test.local`;
     const res = await request(makeApp())
       .post("/admin/users")
       .set("authorization", `Bearer ${adminSid}`)
       .send({ email, password: "long-enough-pw-1", displayName: "Created Legend", membershipTier: "legendary" });
-    assert.equal(res.status, 201);
-    const userId = res.body.user.id as string;
-    createdUserIds.push(userId);
-    assert.equal(res.body.user.membershipTier, "legendary");
-
-    const grants = await db.select().from(membershipEntitlementsTable).where(and(
-      eq(membershipEntitlementsTable.userId, userId),
-      eq(membershipEntitlementsTable.sourceType, "admin_grant"),
-    ));
-    assert.equal(grants.length, 1);
-    assert.equal(grants[0]!.lifecycleStatus, "active");
-    assert.ok(grants[0]!.grantReason?.trim(), "the grant must carry a reason");
-    const history = await db.select({ event: membershipHistoryTable.event }).from(membershipHistoryTable)
-      .where(eq(membershipHistoryTable.userId, userId));
-    assert.ok(history.some((h) => h.event === "admin_grant"), "an admin_grant history event must be written");
+    assert.equal(res.status, 404);
+    const rows = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email));
+    assert.equal(rows.length, 0);
   });
 });
 

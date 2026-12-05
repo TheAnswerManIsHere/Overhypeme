@@ -1485,6 +1485,13 @@
       "when": 1793500700000,
       "tag": "0211_may_test_purchase",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1793500800000,
+      "tag": "0212_admin_actions_subject_member",
+      "breakpoints": true
     }
   ]
 }

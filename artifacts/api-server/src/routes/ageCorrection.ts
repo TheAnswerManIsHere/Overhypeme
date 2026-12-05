@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { ageInYears, MINIMUM_AGE } from "../lib/eligibility";
 import { logger } from "../lib/logger";
 import { requireAdmin } from "./admin";
+import { memberChanges, recordMemberAction } from "../lib/memberAudit";
 
 const router: IRouter = Router();
 
@@ -22,9 +23,21 @@ router.post("/admin/users/:id/correct-date-of-birth", requireAdmin, async (req: 
   if (age == null) { res.status(400).json({ error: "Enter a real date of birth, as YYYY-MM-DD." }); return; }
   if (age < MINIMUM_AGE) { res.status(400).json({ error: `That date is under ${MINIMUM_AGE}, so it can't correct the account.` }); return; }
 
-  const [before] = await db.select({ ageRefusedAt: usersTable.ageRefusedAt }).from(usersTable).where(eq(usersTable.id, id)).limit(1);
+  // The correction and its record, in one transaction (PLAN_ADMIN_USERS_SUPPORT.md, "History recording").
+  const before = await db.transaction(async (tx) => {
+    const [row] = await tx.select({ dateOfBirth: usersTable.dateOfBirth, ageRefusedAt: usersTable.ageRefusedAt })
+      .from(usersTable).where(eq(usersTable.id, id)).for("update");
+    if (!row) return null;
+    await tx.update(usersTable).set({ dateOfBirth, ageRefusedAt: null }).where(eq(usersTable.id, id));
+    await recordMemberAction(tx, {
+      memberId: id,
+      actorId: req.user?.id,
+      action: "member_date_of_birth_corrected",
+      detail: { changes: memberChanges(row, { dateOfBirth, ageRefusedAt: null }) },
+    });
+    return row;
+  });
   if (!before) { res.status(404).json({ error: "User not found" }); return; }
-  await db.update(usersTable).set({ dateOfBirth, ageRefusedAt: null }).where(eq(usersTable.id, id));
 
   // Who corrected which account, and whether it lifted a refusal; the date
   // itself is personal data and stays out of the log.
