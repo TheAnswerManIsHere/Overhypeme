@@ -1,5 +1,5 @@
 /**
- * @purpose Report something (launch Phase 9, increments 2 and 3; a copyright notice asks for the postal address and telephone the published policy lists): one page for every report, reachable from the footer by anyone. A signed-in member can report spam, harassment or hate, sexual or violent content, or something else; anyone, signed in or not, can report something involving a minor, a picture of themselves (or about them) without permission, or copyright, each with the statements the law and our published policy require. The item is named by its link; `?link=` prefills it.
+ * @purpose Report something (launch Phase 9, increments 2 and 3; a copyright notice asks for the postal address and telephone the published policy lists): one page for every report, reachable from the footer by anyone. A signed-in member can report spam, harassment or hate, sexual or violent content, or something else; anyone, signed in or not, can report something involving a minor, a picture of themselves (or about them) without permission, or copyright, each with the statements the law and our published policy require. The item is named by its link; `?link=` prefills it, and `?category=` the category (the Report control on each item sends its legal reports here, Issue #1634).
  * @subsystem community
  */
 import { useRef, useState, type FormEvent } from "react";
@@ -13,21 +13,13 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/reportLink";
+import { LEGAL_CATEGORIES, REPORT_CATEGORIES, parseReportCategory, type ReportCategory } from "@/lib/reportCategories";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
-type Category = "spam" | "harassment" | "sexual_violent" | "other" | "minor" | "about_me" | "copyright";
-const LEGAL = new Set<Category>(["minor", "about_me", "copyright"]);
-
-const CATEGORIES: Array<{ id: Category; label: string; membersOnly: boolean }> = [
-  { id: "spam", label: "Spam", membersOnly: true },
-  { id: "harassment", label: "Harassment or hate", membersOnly: true },
-  { id: "sexual_violent", label: "Sexual or violent content", membersOnly: true },
-  { id: "minor", label: "Involves a minor", membersOnly: false },
-  { id: "about_me", label: "It's a picture of me, or about me, without my permission", membersOnly: false },
-  { id: "copyright", label: "Copyright", membersOnly: false },
-  { id: "other", label: "Something else", membersOnly: true },
-];
+type Category = ReportCategory;
+const LEGAL = LEGAL_CATEGORIES;
+const CATEGORIES = REPORT_CATEGORIES;
 
 /** The copyright statements, in the published Copyright Policy's words (docs/legal/copyright.md). */
 const COPYRIGHT_GOOD_FAITH = "I have a good-faith belief that the use is not authorised by the copyright owner, its agent, or the law.";
@@ -37,7 +29,13 @@ export default function Report() {
   const { user } = useAuth();
   const search = useSearch();
   const [link, setLink] = useState(() => new URLSearchParams(search).get("link") ?? "");
-  const [category, setCategory] = useState<Category | null>(null);
+  // The Report control on an item sends a legal report here with its category chosen (Issue #1634).
+  // Only a legal category is taken from the address: those are open to anyone, so the
+  // choice is never one this visitor cannot make.
+  const [category, setCategory] = useState<Category | null>(() => {
+    const c = parseReportCategory(new URLSearchParams(search).get("category"));
+    return c && LEGAL.has(c) ? c : null;
+  });
   const [details, setDetails] = useState("");
   const [intimate, setIntimate] = useState(false);
   const [name, setName] = useState("");

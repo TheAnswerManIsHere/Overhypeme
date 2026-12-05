@@ -25,6 +25,7 @@ import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/compon
 import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ShareModal } from "@/components/ShareModal";
+import { ReportControl } from "@/components/reports/ReportControl";
 import { factShareText } from "@/components/facts/FactActionCluster";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
@@ -316,11 +317,15 @@ export default function FactDetail() {
             }}
           />
           {/* Who submitted it, linked to their creator page (launch Phase 6, increment 5). */}
-          {fact.submittedBy && (
-            <p className="mt-2 text-sm text-muted-foreground" data-testid="fact-submitted-by">
-              Submitted by <CreatorName name={fact.submittedBy} handle={fact.submittedByHandle} className="text-foreground font-semibold" testId="fact-submitter" />
-            </p>
-          )}
+          <div className="mt-2 flex items-center justify-between gap-4">
+            {fact.submittedBy ? (
+              <p className="text-sm text-muted-foreground" data-testid="fact-submitted-by">
+                Submitted by <CreatorName name={fact.submittedBy} handle={fact.submittedByHandle} className="text-foreground font-semibold" testId="fact-submitter" />
+              </p>
+            ) : <span />}
+            {/* Anyone may report a fact (Issue #1634). */}
+            <ReportControl kind="fact" targetKey={String(factId)} path={`/facts/${factId}`} />
+          </div>
         </div>
 
         {/* PRIMARY CTAs (plan PLAN_PHASE7_OVERHYPES.md §5, Q22: 1): "Overhype me",

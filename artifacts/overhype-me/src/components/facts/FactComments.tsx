@@ -11,6 +11,7 @@ import { Flame, Loader2, CheckCircle2, Crown, Trash2, Clock } from "lucide-react
 import { UserAvatar } from "@/components/UserAvatar";
 import { FactSummary, useListComments, getListCommentsQueryKey, type CommentHoldReason } from "@workspace/api-client-react";
 import { useAppMutations } from "@/hooks/use-mutations";
+import { ReportControl } from "@/components/reports/ReportControl";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { useFormDraft } from "@/hooks/use-form-draft";
@@ -329,6 +330,7 @@ export function FactComments({
               />
             )}
             {"authorId" in c && isOwn(c) && renderDelete(c.id, "sm")}
+            {!isPending && !("authorId" in c && isOwn(c)) && renderReport(c.id, "sm")}
           </div>
         </div>
       </div>
@@ -355,6 +357,11 @@ export function FactComments({
         </button>
       </PausedWhenReadOnly>
     );
+  }
+
+  /** Anyone may report someone else's comment (Issue #1634); its address names it as `/report` reads it. */
+  function renderReport(commentId: number, size: "sm" | "md") {
+    return <ReportControl kind="comment" targetKey={String(commentId)} path={`/facts/${fact.id}#comment-${commentId}`} size={size} />;
   }
 
   function renderDetailRow(c: (typeof comments)[number]) {
@@ -385,7 +392,7 @@ export function FactComments({
               initialViewerReaction={c.viewerReaction}
             />
           )}
-          {isOwn(c) && renderDelete(c.id, "md")}
+          {isOwn(c) ? renderDelete(c.id, "md") : !waiting && renderReport(c.id, "md")}
         </div>
       </div>
     );

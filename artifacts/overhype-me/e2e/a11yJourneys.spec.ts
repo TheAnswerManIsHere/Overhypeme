@@ -16,6 +16,7 @@
  * The page-wide walks are `a11yKeyboard.spec.ts`. Run: `pnpm --filter @workspace/overhype-me
  * run e2e:smoke`, with the dev stack up and the E2E accounts seeded.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectFocusIn, expectFocusKept, startOfPage, tabTo } from "./a11y/journey";
 import { passingTurnstile } from "./helpers/turnstile";
@@ -603,6 +604,39 @@ test.describe("keyboard journeys: submitting and answering", () => {
     await expect(page.getByTestId("counter-done")).toBeVisible();
     expect(sent).not.toBeNull();
     await expectFocusKept(page, "sending the counter-notice");
+  });
+
+  test("the Report control on a meme: a reason by Space, Send by Enter, then Escape gives focus back (Issue #1634)", async ({ page }) => {
+    await signedIn(page, "free");
+    let sent: Record<string, unknown> | null = null;
+    await page.route(/\/api\/reports$/, async (r) => { sent = r.request().postDataJSON(); await r.fulfill({ status: 201, json: { reference: "R-KEYS" } }); });
+    await openEntry(page, INVENTORY.find((e) => e.id === "meme")!);
+    const control = page.getByTestId("report-meme");
+    const win = page.getByTestId("report-window");
+    await startOfPage(page);
+    await tabTo(page, control);
+    await page.keyboard.press("Enter");
+    await expect(win).toBeVisible();
+    await expectFocusIn(win, "opening the report window");
+    // The window itself is held to WCAG 2.2 AA. It is a window, not a route, so it has no guard
+    // entry: the guard would re-report the page behind it, whose findings are baselined once.
+    await page.waitForTimeout(400);
+    const axe = await new AxeBuilder({ page }).include('[data-testid="report-window"]')
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    const radios = win.getByRole("radio");
+    await tabTo(page, radios.first());
+    await page.keyboard.press("Space");
+    await expect(radios.first()).toBeChecked();
+    const chosen = await radios.first().getAttribute("value");
+    await tabTo(page, win.getByTestId("report-send"));
+    await page.keyboard.press("Enter");
+    await expect(win.getByTestId("report-result")).toBeVisible();
+    expect(sent).toMatchObject({ kind: "meme", category: chosen });
+    await expectFocusIn(win, "sending the report");
+    await page.keyboard.press("Escape");
+    await expect(win).toBeHidden();
+    await expect(control).toBeFocused();
   });
 
   test("a creator's page: the tabs by the arrow keys", async ({ page }) => {
