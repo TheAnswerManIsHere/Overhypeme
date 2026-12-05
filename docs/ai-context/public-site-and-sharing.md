@@ -65,19 +65,25 @@ A sticky hashtag rail and a "Trending Topics" strip (`Home.tsx:26-72,
 
 Frontend `Search.tsx` → `GET /facts` (`facts.ts:68-106`).
 
-**Plain SQL substring match, not full-text search or pgvector.** Text
-search is `ilike(factsTable.text, %${search}%)` (`facts.ts:75`) — a
-case-insensitive `LIKE`. `pgvector` (`facts.embedding`,
-`artifacts/api-server/src/lib/embeddings.ts`) exists in this codebase but is used **exclusively for
-AI duplicate detection at moderation time** — the public search box never
-touches it.
+**One matching rule, plain SQL, not full-text search or pgvector.** Search
+and every list filter use `artifacts/api-server/src/lib/textMatch.ts`
+(plan `docs/plans/PLAN_SEARCH_AND_FILTER.md` §3): the query is split into
+words, a leading `#` on a word is dropped, and an item matches when every
+word appears literally (`%` and `_` are plain characters), case-insensitively,
+in one of the fields its reader declares. A fact's fields are its words and
+its tag names; its words drop the name and pronoun placeholders and keep both
+forms of a conjugation pair (`factWords`), so a name never matches and the
+pool matches the same for everyone. `pgvector` (`facts.embedding`,
+`artifacts/api-server/src/lib/embeddings.ts`) is used **exclusively for AI
+duplicate detection at moderation time** — search never touches it.
 
-**A `#`-prefixed query routes to an exact hashtag match instead**
-(`Search.tsx:20-23` detects the prefix, server does
-`eq(hashtagsTable.name, hashtag)`, `facts.ts:88`) — this is also what a
-hashtag pill on any `FactCard` links to (`/search?q=%23{tag}`,
-`components/facts/FactCard.tsx:220-232`), making **Search the actual live
-hashtag-browsing surface** (there is no standalone hashtag page; see below).
+**A tag is a filter on the Facts list, not a search.** A hashtag pill on any
+`FactCard` links to the Facts page filtered to that tag (`/?tags={tag}`,
+`artifacts/overhype-me/src/lib/facts-view.ts`), and an old `/search?q=%23{tag}` address
+redirects there. The Facts page keeps its whole view in its address —
+`view=trending`, `tags=a,b` and the filter words `q` — so a filtered view can
+be shared, and its filter (`components/ui/ListFilter.tsx`) narrows the list on
+the server before paging.
 
 **No relevance ranking** — `Search.tsx:28` hardcodes `sort:"newest"`,
 always `desc(factsTable.createdAt)`. A `sort:"trending"` option exists
