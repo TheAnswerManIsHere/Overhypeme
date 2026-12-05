@@ -66,6 +66,33 @@ test.describe("Public described screens", () => {
     }
   });
 
+  // PR #1640 round 1: scrolled down a long list, the tabs pin below the shell's sticky rows, never under them.
+  for (const [label, viewport] of [["desktop", DESKTOP], ["phone", { width: 390, height: 844 }]] as const) {
+    test(`the Facts tabs stay visible and clickable when a long list is scrolled (${label})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const facts = Array.from({ length: 20 }, (_, i) => factDetail({ id: 900 + i, text: `{NAME} scrolls fact ${i}.`, hashtags: ["scroll"] }));
+      await stubPublicFacts(page, { facts });
+      await seedIdentity(page);
+      await page.goto("/goat");
+      const tabs = page.getByTestId("fact-tabs");
+      await expect(page.getByRole("heading", { level: 3, name: /scrolls fact 0\./i })).toBeVisible();
+      await page.mouse.wheel(0, 1500);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+      for (const name of ["Hot Now", "G.O.A.T", "Freshly Minted", "Discover"]) {
+        const link = tabs.getByRole("link", { name });
+        await link.scrollIntoViewIfNeeded().catch(() => {});
+        const topmost = await link.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && (hit === el || el.contains(hit));
+        });
+        expect(topmost, `${name} is the topmost element at its centre`).toBe(true);
+      }
+      await tabs.getByRole("link", { name: "Freshly Minted" }).click();
+      await page.waitForURL((u) => u.pathname === "/fresh");
+    });
+  }
+
   // PR308 step 1 — ordinary browsing shows the usual layout and content.
   test("the Facts page, the old Top Facts address and a fact page show their usual layout and content", async ({ page }) => {
     const facts = [

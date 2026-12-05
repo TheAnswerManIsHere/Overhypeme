@@ -111,6 +111,17 @@ describe("the Facts page's tabs", () => {
     expect(factCalls.filter((p) => p.get("sort") !== "discover").every((p) => !p.has("seed"))).toBe(true);
   });
 
+  // PR #1640 round 1: opening a fact unmounts the page; back must keep the order.
+  it("Discover keeps its seed when the page is left and opened again in the same page load", async () => {
+    renderAt("/discover", () => 3);
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(3));
+    const first = factCalls.find((p) => p.get("sort") === "discover")!.get("seed");
+    cleanup();
+    renderAt("/discover", () => 3);
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(3));
+    expect(factCalls.filter((p) => p.get("sort") === "discover").map((p) => p.get("seed"))).toEqual([first]);
+  });
+
   it("the filter box and the tags narrow every tab and stay as the visitor moves between them", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

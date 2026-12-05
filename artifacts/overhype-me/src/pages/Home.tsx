@@ -34,9 +34,16 @@ function tabOfPath(path: string): FactTab | undefined {
   return FACT_TABS.find((t) => t.path === bare);
 }
 
-/** Discover's seed: one per visit, a whole number the server accepts (1 to 2³¹−1). */
-function newDiscoverSeed(): number {
-  return 1 + Math.floor(Math.random() * 2_147_483_646);
+/**
+ * Discover's seed: one per visit, which is one page load, so it lives here
+ * and not in the page's state — opening a fact and coming back keeps the
+ * order and the pages already loaded; a reload draws a new one. A whole
+ * number the server accepts (1 to 2³¹−1).
+ */
+let visitSeed: number | undefined;
+export function discoverSeed(): number {
+  visitSeed ??= 1 + Math.floor(Math.random() * 2_147_483_646);
+  return visitSeed;
 }
 
 /** How long typing rests before the filter box asks again. */
@@ -194,16 +201,13 @@ export default function Home() {
   const filter = useDebouncedValue(filterText.trim(), FILTER_DELAY_MS);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [showTagsMobile, setShowTagsMobile] = useState(false);
-  // One Discover order per visit: the same across Load more, retries, tab
-  // switches and filter changes.
-  const [seed] = useState(newDiscoverSeed);
 
   const pages = useFactPages(
     {
       sort: tab?.sort ?? "top",
       ...(filter ? { search: filter } : {}),
       ...(selectedTags.length ? { hashtag: selectedTags.join(",") } : {}),
-      ...(tab?.id === "discover" ? { seed } : {}),
+      ...(tab?.id === "discover" ? { seed: discoverSeed() } : {}),
     },
     { enabled: !!tab },
   );
@@ -235,7 +239,11 @@ export default function Home() {
       {isCold && <ColdTeaser />}
 
       {/* Tabs and the filter: sticky under the top bar. */}
-      <div className="sticky top-14 md:top-16 z-30 bg-background/95 backdrop-blur border-b border-border">
+      {/* Pinned just below the shell's sticky rows: on a phone, the header's
+          own measured height (it grows with the name row; Navbar.tsx
+          publishes it); from tablet up, the 65px top bar and the 45px
+          Facts/Library/Activity row (Navbar.tsx, PrimaryNav.tsx). */}
+      <div className="sticky top-[var(--mobile-header-h,56px)] md:top-[109px] z-30 bg-background/95 backdrop-blur border-b border-border">
         <div className="max-w-[1120px] mx-auto md:px-6">
           <TabRow active={tab} />
           <div className="flex items-center gap-2 px-4 md:px-0 py-2">
