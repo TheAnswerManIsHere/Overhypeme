@@ -259,6 +259,31 @@ export interface RecordFactShareResponse {
   shareCount: number;
 }
 
+export interface RecordFactViewsBody {
+  /** @maxItems 100 */
+  factIds: number[];
+}
+
+export interface RecordFactViewsResponse {
+  /** @minimum 0 */
+  recorded: number;
+}
+
+export interface FactViewsLastVisitResponse {
+  recording: boolean;
+  /** @nullable */
+  lastVisitAt: string | null;
+}
+
+export interface ReturningFactPickBody {
+  /** @maxItems 1000 */
+  exclude: number[];
+}
+
+export interface ReturningFactPickResponse {
+  fact: FactSummary | null;
+}
+
 export type FactsOpeningTabResponseTab =
   (typeof FactsOpeningTabResponseTab)[keyof typeof FactsOpeningTabResponseTab];
 

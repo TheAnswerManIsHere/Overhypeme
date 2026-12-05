@@ -259,7 +259,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     rules: [{ kind: "job", job: "retention-windows", window: "90 days" }, { kind: "account-deletion", effect: "deleted" }],
   },
   user_fact_preferences: {
-    personal: "when a member last saw a fact",
+    personal: "the facts shown to a member, and when (their seen list)",
     rules: [{ kind: "account-deletion", effect: "deleted" }, { kind: "with-parent", parent: "facts" }],
   },
   activity_feed: {

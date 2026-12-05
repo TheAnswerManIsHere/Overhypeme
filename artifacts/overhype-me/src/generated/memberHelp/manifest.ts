@@ -44,6 +44,11 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
+        "id": "what-is-the-welcome-back-fact",
+        "title": "What is the \"Welcome back\" fact?",
+        "depth": 2
+      },
+      {
         "id": "i-landed-on-a-page-that-doesnt-exist",
         "title": "I landed on a page that doesn't exist",
         "depth": 2

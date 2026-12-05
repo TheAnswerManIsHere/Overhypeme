@@ -38,6 +38,8 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /users/me/search-history": { allowed: true, why: "bookkeeping a search makes" },
   "POST /activity-feed/mark-read": { allowed: true, why: "bookkeeping opening the activity feed makes" },
   "POST /facts/:factId/share": { allowed: true, why: "the share count opening the share sheet bumps" },
+  "POST /fact-views": { allowed: true, why: "the seen list a page records as facts are shown (Issue #1616)" },
+  "POST /fact-views/returning-pick": { allowed: true, why: "reads which fact the returning-visitor strip offers; writes nothing" },
   "POST /share-intents": { allowed: true, why: "the record of which way a meme was shared" },
   // Undoing harm the pause must not make worse: the deletion job keeps running
   // (Q3: 1), and a buyer back from Stripe has already paid.

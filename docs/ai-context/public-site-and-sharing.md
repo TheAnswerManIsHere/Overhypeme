@@ -9,7 +9,7 @@
 
 ## The Facts page
 
-Issue #1616, increment 2 (plan `docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md`).
+Issue #1616, increments 2 and 3 (plan `docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md`).
 One page, `pages/Home.tsx`, shows the public catalogue four ways, each a tab
 at its own address, all reading `GET /facts` with a different `sort`:
 
@@ -55,10 +55,51 @@ at its own address, all reading `GET /facts` with a different `sort`:
   "No … facts match that filter…" under a filter.
 - **Removed** (Issue #1616): Home's For you / Latest / Trending controls and
   "Trending now" label, the random-fact card and `GET /facts/hero` with its
-  pool and draw, and the Top Facts page. The random-fact history stays for
-  increment 3's seen list: the browser's `overhype_hero_seen` key and a
+  pool and draw, and the Top Facts page. The random-fact history is part of
+  the seen list (below): the browser's `overhype_hero_seen` key and a
   member's `user_fact_preferences.last_seen_as_hero_at`; nothing writes
   either now.
+- **On a phone** (below 768px, `hooks/use-is-phone.ts`; increment 3, Q9: 1)
+  each fact is a `components/facts/CompactFactCard.tsx`: the text and one
+  slim line (rank on a ranked tab, reaction total, "More"). A tap expands it
+  in place to the full `FactCard` with a Collapse control below; the page
+  keeps one open (`openId`). Comment panels and drafts live in
+  `FactExpansionProvider`, above the page, so collapsing never loses a
+  draft. Desktop shows full cards. No other screen shows the compact card.
+- **The phone top bar is one row.** The name row under it is gone on every
+  screen (increment 3). Signed out with a name, `NameTag compact` in the top
+  bar opens the same name-and-pronouns editor; signed in, the avatar opens
+  Profile; with no name, the identity sheet asks. `--mobile-header-h` still
+  tracks the header (the search row opens under it).
+- **The seen list** (increment 3, Q10: 2; `artifacts/overhype-me/src/lib/seenFacts.ts`,
+  `artifacts/api-server/src/lib/factViews.ts`). A fact is seen once at least
+  half its text is in the viewport (`hooks/use-record-display.ts`, an
+  IntersectionObserver on the text of every `FactCard`, compact card and the
+  strip); fetched, mounted below the fold or revealed by reduced motion does
+  not count. `SeenRecorder` (mounted in `App.tsx`) points recording at the
+  right history once sign-in settles: an **eligible** member's account
+  (`GET /fact-views/last-visit` says `recording: true`; displays batched to
+  `POST /fact-views`, at most 100 ids, rate-limited, non-public ids dropped,
+  `user_fact_preferences.last_displayed_at` set to now), else this browser
+  (`overhype_seen_facts`, the newest 1000 ids, and
+  `overhype_last_display_at`; the old `overhype_hero_seen` read in once).
+  Displays wait in a queue until that is known. At sign-in the browser's
+  list joins the account once per member (`overhype_seen_joined:<id>`).
+- **The last visit** is the latest recorded display — on the account
+  `max(last_displayed_at)`, never the random fact's history; in the browser
+  `overhype_last_display_at`. Each session captures it **once, before that
+  session records anything** (sessionStorage `overhype_visit:<scope>`), so
+  re-displaying a recorded fact can never hide a week's absence.
+- **The returning-visitor strip** (`components/facts/ReturningStrip.tsx`;
+  Q6, Q8: 1) shows above the list when the visitor has a name, the captured
+  last visit is seven or more days old, it has not had its turn this session
+  (sessionStorage `overhype_strip_done`, set when it shows), and
+  `POST /fact-views/returning-pick` finds a candidate: the hottest fact Hot
+  Now would list (decayed heat, Wilson, id), over the unfiltered hot
+  catalogue, not on the account's seen list and not among the ids the browser
+  sends — its own seen list and the open tab's first six facts
+  (`FIRST_SCREEN_FACTS`). No candidate, no strip; never a fallback. Two
+  lines; the text opens the fact, × dismisses.
 
 **Personalization is entirely client-side and never changes which facts
 are fetched.** `usePersonName()` (`hooks/use-person-name.ts`) reads/writes

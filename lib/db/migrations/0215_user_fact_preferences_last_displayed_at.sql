@@ -1,0 +1,23 @@
+-- A member's seen facts (Issue #1616, plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md,
+-- increment 3; David, Q10: 2, 2026-12-05). EXPAND only: one nullable column,
+-- no default, no backfill, no new index (a member's rows are bounded by the
+-- catalogue, and the existing (user_id) and unique (user_id, fact_id) indexes
+-- serve every read).
+--
+-- user_fact_preferences.last_displayed_at: when a fact's text was last shown
+-- to the member in a public fact card. A row is "seen" when either this or
+-- last_seen_as_hero_at is set.
+--
+-- Row states:
+--   - every row today (hero-only): gets null; still seen through
+--     last_seen_as_hero_at; reads unaffected.
+--   - a re-run, or Replit's publish already added it: IF NOT EXISTS makes it
+--     a no-op.
+--   - new display rows: carry the time; a display of a fact already held as a
+--     hero row sets the column on that row (one row per member and fact).
+--
+-- Rollback (by hand; the runner has no down step): redeploy the previous
+-- release, which neither reads nor writes the column (it does not declare
+-- it). Dropping the column is a separate contract change.
+
+ALTER TABLE "user_fact_preferences" ADD COLUMN IF NOT EXISTS "last_displayed_at" timestamp with time zone;

@@ -7,7 +7,7 @@ The Facts page is where you browse facts. Type a name once and every fact you re
 
 Every fact is written so it can be about anyone. The name you give, and its pronouns, are filled in wherever the fact talks about its hero, so the whole site reads as if it were written about that person.
 
-The first time you visit, we ask for a name. It can be yours or a friend's. To change it later, use the name tag beside **As:** at the top of the page. Signed in, the name tag opens your [profile](https://overhype.me/profile), where your own name and pronouns are kept.
+The first time you visit, we ask for a name. It can be yours or a friend's. To change it later, use the name tag at the top of the page: beside **As:** on a computer, and at the top right on a phone. Signed in, your own name and pronouns are kept on your [profile](https://overhype.me/profile): the name tag opens it on a computer, and on a phone your picture at the top right does.
 
 ## What are Hot Now, G.O.A.T, Freshly Minted and Discover?
 
@@ -36,7 +36,15 @@ Your filter stays as you move between tabs. If nothing matches, the page says so
 
 Each fact card has the same actions as a fact's own page: reactions, comments, **Share**, **Overhype me** and **Make a meme**. Tap the fact itself to open its page.
 
+On a phone the list is shorter: each fact shows its words and one line with its reactions and, on **Hot Now** and **G.O.A.T**, its number. Tap it to open the full card, with all its actions, where tapping the fact's words opens its page. **Collapse** closes it again, and opening another fact closes the one before. A comment you started stays where you left it.
+
 See [A fact's page](facts.md) for what each one does. When you reach the end of the list, **Load more** brings in the next facts.
+
+## What is the "Welcome back" fact?
+
+When you come back after a week or more away, a slim **Welcome back** line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap **×** to close it. It appears at most once each time you visit.
+
+We know which facts you've been shown from what this browser has shown you, and, when you're signed in, from your account, so a fact you read on your phone isn't offered again on your computer. Facts you read before this was added can't be counted. The [Privacy Policy](https://overhype.me/privacy) says what we keep.
 
 ## I landed on a page that doesn't exist
 

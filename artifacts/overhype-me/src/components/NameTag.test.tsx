@@ -83,3 +83,19 @@ describe("NameTag, signed in: the account's pronouns, or none", () => {
     expect(el.textContent).not.toContain("she/her");
   });
 });
+
+// Issue #1616, increment 3: the phone's name row is gone, and this compact
+// form in the top bar is how a signed-out visitor changes the name.
+describe("NameTag, compact (the phone top bar)", () => {
+  it("shows the name alone, and opens the name and pronouns editor", async () => {
+    person = { name: "Raena", pronouns: "she/her", pronounsSupplied: true };
+    const { fireEvent } = await import("@testing-library/react");
+    render(<NameTag compact />);
+    const trigger = screen.getByRole("button", { name: /Facts are about Raena/ });
+    expect(trigger.textContent).toContain("Raena");
+    expect(trigger.textContent).not.toContain("(she/her)");
+    fireEvent.click(trigger);
+    expect(screen.getByPlaceholderText("Your name")).toBeTruthy();
+    expect(screen.getByText("Pronouns")).toBeTruthy();
+  });
+});

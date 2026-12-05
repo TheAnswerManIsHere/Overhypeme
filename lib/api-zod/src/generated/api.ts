@@ -295,6 +295,133 @@ export const GetFactsOpeningTabResponse = zod.object({
 });
 
 /**
+ * Records, for an eligible member (signed in, verified, onboarded, not suspended), that
+ * these facts' text was shown to them in a public fact card (Issue #1616, increment 3;
+ * Q10: 2). Signed out is a 401; a signed-in account that may not act is refused by the
+ * verified-actor gate. An id that is not a positive integer naming a public fact is
+ * dropped. At most 100 ids; rate-limited per member. Best-effort for the caller.
+ * @summary Record facts shown to a member (their seen list)
+ */
+export const recordFactViewsBodyFactIdsMax = 100;
+
+export const RecordFactViewsBody = zod.object({
+  factIds: zod.array(zod.int()).max(recordFactViewsBodyFactIdsMax),
+});
+
+export const recordFactViewsResponseRecordedMin = 0;
+
+export const RecordFactViewsResponse = zod.object({
+  recorded: zod.int().min(recordFactViewsResponseRecordedMin),
+});
+
+/**
+ * `recording` is true for an eligible member, whose displays are recorded on the account;
+ * false for anyone else, whose seen list is the browser's. `lastVisitAt` is the latest
+ * display recorded on the account (null when none, or when not recording). The client
+ * reads it once per session, before it records that session's first display.
+ * @summary Whether this account keeps a seen list, and its last recorded display
+ */
+export const GetFactViewsLastVisitResponse = zod.object({
+  recording: zod.boolean(),
+  lastVisitAt: zod.coerce.date().nullable(),
+});
+
+/**
+ * The hottest public fact with stored heat above zero, searched over the unfiltered hot
+ * catalogue, that is not in `exclude` (the browser's seen list and the first screen of the
+ * open tab) and, for an eligible member, not on the account's seen list. `fact` is null when
+ * none qualifies; it never falls back to a seen or unheated fact (Issue #1616, increment 3).
+ * A read sent as a POST because the exclusion list is long. Rate-limited.
+ * @summary The fact the returning-visitor strip offers
+ */
+export const getReturningFactPickBodyExcludeMax = 1000;
+
+export const GetReturningFactPickBody = zod.object({
+  exclude: zod.array(zod.int()).max(getReturningFactPickBodyExcludeMax),
+});
+
+export const getReturningFactPickResponseFactOneReactionCountsLikeMin = 0;
+
+export const getReturningFactPickResponseFactOneReactionCountsFireMin = 0;
+
+export const getReturningFactPickResponseFactOneReactionCountsLaughMin = 0;
+
+export const getReturningFactPickResponseFactOneReactionCountsLoveMin = 0;
+
+export const getReturningFactPickResponseFactOneReactionCountsMindblownMin = 0;
+
+export const getReturningFactPickResponseFactOneReactionTotalMin = 0;
+
+export const getReturningFactPickResponseFactOneShareCountMin = 0;
+
+export const GetReturningFactPickResponse = zod.object({
+  fact: zod.union([
+    zod.object({
+      id: zod.int(),
+      text: zod.string(),
+      reactionCounts: zod
+        .object({
+          like: zod
+            .int()
+            .min(getReturningFactPickResponseFactOneReactionCountsLikeMin),
+          fire: zod
+            .int()
+            .min(getReturningFactPickResponseFactOneReactionCountsFireMin),
+          laugh: zod
+            .int()
+            .min(getReturningFactPickResponseFactOneReactionCountsLaughMin),
+          love: zod
+            .int()
+            .min(getReturningFactPickResponseFactOneReactionCountsLoveMin),
+          mindblown: zod
+            .int()
+            .min(getReturningFactPickResponseFactOneReactionCountsMindblownMin),
+        })
+        .describe(
+          "The five counted reactions' counts. The 👎 count is never sent.",
+        ),
+      reactionTotal: zod
+        .int()
+        .min(getReturningFactPickResponseFactOneReactionTotalMin),
+      viewerReaction: zod
+        .union([
+          zod.literal("like"),
+          zod.literal("fire"),
+          zod.literal("laugh"),
+          zod.literal("love"),
+          zod.literal("mindblown"),
+          zod.literal("dislike"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe("The caller's own reaction, or null."),
+      commentCount: zod.int(),
+      shareCount: zod
+        .int()
+        .min(getReturningFactPickResponseFactOneShareCountMin),
+      hashtags: zod.array(zod.string()),
+      submittedBy: zod.string().nullish(),
+      submittedByImage: zod.string().nullish(),
+      submittedByHandle: zod
+        .string()
+        .nullish()
+        .describe(
+          "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
+        ),
+      createdAt: zod.coerce.date(),
+      rank: zod
+        .int()
+        .min(1)
+        .optional()
+        .describe(
+          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+        ),
+    }),
+    zod.null(),
+  ]),
+});
+
+/**
  * @summary Get a single fact with details
  */
 export const GetFactParams = zod.object({

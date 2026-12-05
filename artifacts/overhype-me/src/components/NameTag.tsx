@@ -1,5 +1,5 @@
 /**
- * @purpose Navbar name tag where a visitor views and edits the name and pronouns their facts render with, with an in-browser pronoun suggestion; signed in, it opens Profile.
+ * @purpose Navbar name tag where a visitor views and edits the name and pronouns their facts render with, with an in-browser pronoun suggestion; signed in, it opens Profile. The `compact` form is the phone top bar's signed-out editor (Issue #1616, increment 3): the name alone, and the panel opening from the right edge.
  * @subsystem public-site
  */
 
@@ -30,7 +30,10 @@ function canApply(draftPronouns: string): boolean {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function NameTag() {
+export function NameTag({ compact = false }: {
+  /** The phone top bar's form: the name alone, truncated, with the panel anchored to the right. */
+  compact?: boolean;
+} = {}) {
   const { name, pronouns, pronounsSupplied, setName, setPronouns } = usePersonName();
   // The label shows what facts render with, the fallback included (#1557);
   // the editor's draft starts from the chosen name, never the fallback.
@@ -184,20 +187,23 @@ export function NameTag() {
       <button
         onClick={handleOpen}
         data-action="edit-name"
-        className="group flex items-center gap-1.5 bg-secondary hover:bg-secondary/80 border border-border hover:border-primary/40 rounded-sm px-3 py-1.5 transition-all"
+        className={compact
+          ? "group flex items-center gap-1 max-w-[7.5rem] bg-secondary border border-border rounded-full px-2.5 h-8"
+          : "group flex items-center gap-1.5 bg-secondary hover:bg-secondary/80 border border-border hover:border-primary/40 rounded-sm px-3 py-1.5 transition-all"}
         title="Change name & pronouns"
+        aria-label={compact ? `Facts are about ${shown.name}. Change name and pronouns` : undefined}
       >
-        <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide hidden sm:block">As:</span>
-        <span className="text-sm font-bold text-foreground font-display">{shown.name}</span>
-        {displayPron && <span className="text-xs text-muted-foreground">({displayPron})</span>}
-        <Pencil className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
+        {!compact && <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide hidden sm:block">As:</span>}
+        <span className={compact ? "truncate text-xs font-bold text-foreground font-display" : "text-sm font-bold text-foreground font-display"}>{shown.name}</span>
+        {!compact && displayPron && <span className="text-xs text-muted-foreground">({displayPron})</span>}
+        <Pencil className="w-3 h-3 flex-shrink-0 text-muted-foreground group-hover:text-primary transition-colors" />
       </button>
 
       {/* Dropdown panel */}
       {editing && (
         <div
           ref={panelRef}
-          className="absolute top-full left-0 mt-1 z-50 bg-background border border-border rounded-sm shadow-lg p-3 w-72"
+          className={`absolute top-full ${compact ? "right-0" : "left-0"} mt-1 z-50 bg-background border border-border rounded-sm shadow-lg p-3 w-72 max-w-[calc(100vw-2rem)]`}
         >
           {/* Name field */}
           <div className="flex items-center gap-2 mb-3">
