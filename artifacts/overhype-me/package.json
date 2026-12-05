@@ -16,8 +16,8 @@
     "check:legal-content": "tsx scripts/generate-legal-content.ts --check",
     "check:help-content": "tsx scripts/generate-help-content.ts --check",
     "e2e": "playwright test",
-    "e2e:smoke": "playwright test routeLoadSmoke",
-    "e2e:surfaces": "playwright test memberHelp emailUnsubscribe adminEntryGesture adminQueueHealth adminSafetyFiling readOnlyMode readOnlyDisabledActions adminHelp adminPermissions comparisonJudging evalPage moderationHumorNote moderationReading bubbleSpeakers moderationTestRenders submitDuplicate submitHouseStyle",
+    "e2e:smoke": "playwright test routeLoadSmoke a11yGuard a11yFoundation",
+    "e2e:surfaces": "playwright test memberHelp moderationKeyboard emailUnsubscribe adminEntryGesture adminQueueHealth adminSafetyFiling readOnlyMode readOnlyDisabledActions adminHelp adminPermissions comparisonJudging evalPage moderationHumorNote moderationReading bubbleSpeakers moderationTestRenders submitDuplicate submitHouseStyle",
     "e2e:screens": "playwright test publicScreens adminScreens uploadConversion identityFlow librarySubmissions profilePhotoCrop builderWideLayout builderCaptionSliders aiPictureFlow pricingFirstScreen pricingEntryPoints pricingAlreadyMember profileLanding profileRedesign",
     "e2e:accounts": "playwright test testAccounts",
     "e2e:auth": "playwright test authJourney oauthJourney analyticsOutbound",
@@ -29,6 +29,7 @@
     "e2e:csp-auth": "playwright test authJourney oauthJourney analyticsOutbound"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@hookform/resolvers": "^3.10.0",
     "@playwright/test": "^1.59.1",
     "@radix-ui/react-accordion": "^1.2.4",

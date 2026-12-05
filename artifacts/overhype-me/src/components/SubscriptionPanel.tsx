@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useId } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { SubscriptionInfo } from "@/components/SubscriptionInfo";
@@ -10,6 +10,7 @@ import { LEGENDARY_GIST } from "@/components/pricing/legendaryPerks";
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { FocusedDialog } from "@/components/FocusedDialog";
 
 interface Subscription {
   id: string;
@@ -111,10 +112,11 @@ interface ConfirmDialogProps {
 }
 
 function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, loading, onConfirm, onCancel, pausesWhenReadOnly = false }: ConfirmDialogProps) {
+  const titleId = useId();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-card border border-primary/25 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-[0_0_40px_rgba(249,115,22,0.18),inset_0_1px_0_rgba(255,255,255,0.06)]">
-        <h3 className="font-display text-lg uppercase tracking-wide text-foreground">{title}</h3>
+      <FocusedDialog aria-labelledby={titleId} onEscape={loading ? undefined : onCancel} className="bg-card border border-primary/25 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-[0_0_40px_rgba(249,115,22,0.18),inset_0_1px_0_rgba(255,255,255,0.06)]">
+        <h3 id={titleId} className="font-display text-lg uppercase tracking-wide text-foreground">{title}</h3>
         <div className="text-sm text-muted-foreground space-y-2">{children}</div>
         <div className="flex gap-3 pt-2">
           <PausedWhenReadOnly active={pausesWhenReadOnly}>
@@ -132,7 +134,7 @@ function ConfirmDialog({ title, children, confirmLabel, isDestructive = false, l
             Go Back
           </Button>
         </div>
-      </div>
+      </FocusedDialog>
     </div>
   );
 }

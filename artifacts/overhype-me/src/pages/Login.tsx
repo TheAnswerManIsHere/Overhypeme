@@ -3,6 +3,7 @@
  * @subsystem accounts-auth
  */
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
+import { scrollBehavior } from "@/lib/motion";
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { LegalNotice } from "@/components/legal/LegalLinks";
@@ -239,7 +240,7 @@ export default function Login() {
       if (mode === "register" && email) {
         track("sign_up", { method: "password" });
         setRegisteredEmail(email);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: scrollBehavior() });
         return;
       }
 

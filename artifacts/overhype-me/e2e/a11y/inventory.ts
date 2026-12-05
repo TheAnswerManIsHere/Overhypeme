@@ -1,0 +1,309 @@
+/**
+ * @purpose The accessibility guard's inventory (Issue #1596, plan PLAN_ACCESSIBILITY.md, increment 1): one scan entry per surface the router or public/ serves — a representative address, the account and data it needs, how to tell its intended surface rendered rather than a loading shell or an access gate, and the open states (menus, dialogs, validation errors) scanned beside it. `coverage.ts` checks it against App.tsx, so a route with no entry here fails the guard.
+ * @subsystem public-site
+ */
+import { expect, type Page } from "@playwright/test";
+import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
+import { LEGAL_SLUGS } from "../../src/generated/legal/index";
+
+/** Who the scan is signed in as. `visitor` is signed out. */
+export type Account = "visitor" | "free" | "paid" | "admin";
+
+export interface OpenState {
+  /** The state's name in the baseline, e.g. `account-menu`. */
+  name: string;
+  /** Opens the state from the entry's rendered surface, and asserts it is open. */
+  open: (page: Page) => Promise<void>;
+}
+
+export interface ScanEntry {
+  /** Unique; the baseline's `entry` field. */
+  id: string;
+  /** The App.tsx declaration or public/ page this entry covers, as `coverage.ts` keys it. */
+  declaration: string;
+  /** Customer surfaces are held to WCAG 2.2 A/AA; admin surfaces to the keyboard rules only (Q2: 1). */
+  audience: "customer" | "admin";
+  url: string;
+  account: Account;
+  /**
+   * A first visit: no name given and the analytics notice not yet dismissed,
+   * so the identity sheet and the notice are part of what is scanned. Every
+   * other entry starts with both settled.
+   */
+  firstVisit?: boolean;
+  /** Stubs and storage, before the page is opened. */
+  prepare?: (page: Page) => Promise<void>;
+  /** Asserts the intended surface rendered. */
+  ready: (page: Page) => Promise<void>;
+  /** Open states scanned after the default one, each from a fresh load. */
+  states?: OpenState[];
+}
+
+// ── Shared data ─────────────────────────────────────────────────────────────
+
+const FACT = factDetail({ id: 501, text: "{NAME} counted to infinity. Twice.", hashtags: ["math"], canOverhype: true });
+const OTHER = factDetail({ id: 502, text: "{NAME} can slam a revolving door.", hashtags: ["doors"] });
+const MEME_SLUG = "a11y-meme";
+const OVERHYPE_SLUG = "a11yover1";
+
+async function publicFacts(page: Page): Promise<void> {
+  await stubPublicFacts(page, {
+    facts: [FACT, OTHER],
+    memes: { 501: [memeItem({ id: 9001, factId: 501, permalinkSlug: MEME_SLUG })] },
+    memeDetails: [memeDetail({ id: 9001, factId: 501, permalinkSlug: MEME_SLUG, factText: "David Franklin counted to infinity. Twice." })],
+    images: [`/api/memes/${MEME_SLUG}/image`],
+  });
+}
+
+/** Everything the Overhype builder and an Overhype's own page read, answered without any AI. */
+async function overhypeStubs(page: Page): Promise<void> {
+  await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, { uploads: [], nextCursor: null }));
+  await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, { images: [], nextCursor: null }));
+  await page.route(/\/api\/look-styles$/, (r) => json(r, []));
+  await page.route(/\/api\/facts\/501\/picture-options$/, (r) => json(r, {
+    gags: [{ gagId: 9, slot: 1, description: "{NAME} counts the last number out loud.", examples: { male: null, female: null, pet: null } }],
+    choice: false, credits: 3, nextIsFree: false,
+    someoneElse: { available: true, reason: null, message: null, tick: { version: "2026-12-03", person: "I know them personally, I have their permission, and they're 18 or older.", pet: "I have permission from their owner to use this photo." } },
+  }));
+  await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: [], credits: 3 }));
+  await page.route(new RegExp(`/api/overhypes/${OVERHYPE_SLUG}$`), (r) => json(r, {
+    slug: OVERHYPE_SLUG, factId: 501, factText: "David Franklin counted to infinity. Twice.", imageUrl: `/api/overhypes/${OVERHYPE_SLUG}/image`,
+    aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: false, id: 77, ...NO_REACTIONS,
+  }));
+  await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
+}
+
+async function creatorStubs(page: Page): Promise<void> {
+  await page.route(/\/api\/creators\/chuck$/, (r) => json(r, {
+    creator: {
+      handle: "chuck", displayName: "Chuck Norris", avatarUrl: null, pronouns: "he/him", memberSince: "2026-10-01T00:00:00Z",
+      counts: { memes: 1, overhypes: 0, facts: 0 }, reactionsReceived: 3, isYou: false,
+    },
+  }));
+  await page.route(/\/api\/creators\/chuck\/memes(\?.*)?$/, (r) => json(r, {
+    kind: "memes", next: null,
+    items: [{ id: 9001, permalinkSlug: MEME_SLUG, imageUrl: `/api/memes/${MEME_SLUG}/image`, factId: 501, aspectRatio: "landscape", createdAt: "2026-11-01T00:00:00Z", ...NO_REACTIONS }],
+  }));
+  await page.route((url) => url.pathname === `/api/memes/${MEME_SLUG}/image`, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+}
+
+/** The signed-in account as the server describes it, with `patch` applied — for a state the seeded accounts are not in. */
+async function patchUser(page: Page, patch: Record<string, unknown>): Promise<void> {
+  await page.route(/\/api\/auth\/user$/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { user?: Record<string, unknown> | null };
+    if (body.user) Object.assign(body.user, patch);
+    await route.fulfill({ response: res, json: body });
+  });
+}
+
+// ── Ready checks and open states ────────────────────────────────────────────
+
+const h1 = (name: RegExp) => async (page: Page) => {
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+};
+const heading = (name: RegExp) => async (page: Page) => {
+  await expect(page.getByRole("heading", { name }).first()).toBeVisible();
+};
+const testId = (id: string) => async (page: Page) => {
+  await expect(page.getByTestId(id).filter({ visible: true }).first()).toBeVisible();
+};
+const adminReady = (name: RegExp) => async (page: Page) => {
+  await expect(page.getByRole("heading", { name }).first()).toBeVisible();
+  await expect(page.getByText(/access denied/i)).toHaveCount(0);
+};
+
+/** Submitting a form with nothing filled in, and the error it shows. */
+const emptySubmit = (button: RegExp, error: RegExp): OpenState => ({
+  name: "validation-error",
+  open: async (page) => {
+    await page.getByRole("button", { name: button }).and(page.locator('[type="submit"]')).first().click();
+    await expect(page.getByText(error).first()).toBeVisible();
+  },
+});
+
+/** The member help panel, which every page offers. */
+const helpPanel: OpenState = {
+  name: "help-panel",
+  open: async (page) => {
+    await page.getByTestId("member-help-control").click();
+    await expect(page.getByTestId("member-help-panel")).toBeVisible();
+  },
+};
+
+// ── The entries ─────────────────────────────────────────────────────────────
+
+const customer: ScanEntry[] = [
+  {
+    id: "home-first-visit", declaration: "/", audience: "customer", url: "/", account: "visitor", firstVisit: true,
+    prepare: publicFacts, ready: testId("identity-sheet"),
+  },
+  { id: "home", declaration: "/", audience: "customer", url: "/", account: "visitor", prepare: publicFacts, ready: heading(/counted to infinity/i) },
+  {
+    id: "home-member", declaration: "/", audience: "customer", url: "/", account: "free", prepare: publicFacts,
+    ready: heading(/counted to infinity/i), states: [helpPanel],
+  },
+  { id: "search", declaration: "/search", audience: "customer", url: "/search?q=infinity", account: "visitor", prepare: publicFacts, ready: heading(/search database/i) },
+  { id: "fact", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501", account: "visitor", prepare: publicFacts, ready: h1(/counted to infinity/i) },
+  {
+    id: "meme-builder", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501/meme", account: "visitor", prepare: publicFacts,
+    ready: async (page) => {
+      await expect(page.getByText("Build your meme", { exact: false })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
+    },
+  },
+  {
+    id: "overhype-builder", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501/overhype", account: "paid",
+    prepare: async (page) => { await publicFacts(page); await overhypeStubs(page); },
+    ready: heading(/^overhype me$/i),
+  },
+  { id: "submit", declaration: "/submit", audience: "customer", url: "/submit", account: "free", ready: h1(/submit a fact/i) },
+  { id: "profile", declaration: "/profile", audience: "customer", url: "/profile", account: "free", ready: heading(/^account$/i) },
+  {
+    id: "onboard", declaration: "/onboard", audience: "customer", url: "/onboard", account: "free",
+    prepare: async (page) => {
+      await page.route(/\/api\/auth\/onboarding$/, (r) => json(r, {
+        completed: false, emailVerified: true, marketingDefault: false, marketingWordingVersion: "2026-10-01",
+        accountPronouns: null, displayName: null, providerFirstName: null, draft: null, dateOfBirth: null,
+      }));
+      await page.route(/\/api\/users\/me\/onboarding\/draft$/, (r) => json(r, { ok: true }));
+    },
+    ready: h1(/one quick set-up/i),
+  },
+  {
+    id: "check-email", declaration: "/check-email", audience: "customer", url: "/check-email", account: "free",
+    prepare: async (page) => {
+      await patchUser(page, { eligibility: "unverified" });
+      await page.route(/\/api\/auth\/resend-verification$/, (r) => json(r, { success: true }));
+    },
+    ready: h1(/check your email/i),
+  },
+  {
+    id: "account-deletion", declaration: "/account/deletion", audience: "customer", url: "/account/deletion", account: "free",
+    prepare: async (page) => {
+      await page.route(/\/api\/users\/me\/deletion$/, (r) => json(r, { pending: true, cancellable: true, purgeAfter: "2026-12-31T00:00:00Z", requestedAt: "2026-12-01T00:00:00Z" }));
+    },
+    ready: h1(/scheduled for deletion/i),
+  },
+  { id: "account-suspended", declaration: "/account/suspended", audience: "customer", url: "/account/suspended", account: "visitor", ready: h1(/suspended/i) },
+  { id: "account-adults-only", declaration: "/account/adults-only", audience: "customer", url: "/account/adults-only", account: "visitor", ready: h1(/for adults/i) },
+  { id: "account-terms", declaration: "/account/terms", audience: "customer", url: "/account/terms", account: "visitor", ready: h1(/our terms/i) },
+  { id: "top-facts", declaration: "/top-facts", audience: "customer", url: "/top-facts", account: "visitor", prepare: publicFacts, ready: h1(/everyone's memeing/i) },
+  { id: "library", declaration: "/library", audience: "customer", url: "/library", account: "free", ready: heading(/your library/i) },
+  {
+    id: "hall-of-fame", declaration: "/hall-of-fame", audience: "customer", url: "/hall-of-fame", account: "visitor", prepare: publicFacts,
+    ready: async (page) => { await page.waitForURL((u) => u.pathname === "/top-facts"); await h1(/everyone's memeing/i)(page); },
+  },
+  { id: "activity", declaration: "/activity", audience: "customer", url: "/activity", account: "free", ready: heading(/activity feed/i) },
+  {
+    id: "meme", declaration: "/m/:slug", audience: "customer", url: `/m/${MEME_SLUG}`, account: "visitor", prepare: publicFacts,
+    ready: async (page) => { await expect(page.locator(`img[src$="/api/memes/${MEME_SLUG}/image"]`).first()).toBeVisible(); },
+  },
+  {
+    id: "overhype", declaration: "/o/:slug", audience: "customer", url: `/o/${OVERHYPE_SLUG}`, account: "visitor",
+    prepare: async (page) => { await publicFacts(page); await overhypeStubs(page); },
+    ready: async (page) => { await expect(page.locator(`img[src*="/api/overhypes/${OVERHYPE_SLUG}/image"]`).first()).toBeVisible(); },
+  },
+  {
+    id: "creator", declaration: "pattern:/^\\/@(?<handle>[A-Za-z0-9_.]{1,20})\\/?$/", audience: "customer", url: "/@chuck", account: "visitor",
+    prepare: creatorStubs, ready: testId("creator-name"),
+  },
+  { id: "pricing", declaration: "/pricing", audience: "customer", url: "/pricing", account: "visitor", ready: h1(/keep overhyping/i) },
+  {
+    id: "login", declaration: "/login", audience: "customer", url: "/login", account: "visitor", ready: h1(/sign in/i),
+    states: [{
+      name: "validation-error",
+      open: async (page) => {
+        await page.getByPlaceholder("your@email.com").fill("nobody@example.test");
+        await page.getByPlaceholder("Enter your password").fill("not-the-password");
+        await page.getByRole("button", { name: /sign in/i }).and(page.locator('[type="submit"]')).click();
+        await expect(page.getByRole("alert").or(page.getByText(/invalid|incorrect|didn't match/i)).first()).toBeVisible();
+      },
+    }],
+  },
+  {
+    id: "signup", declaration: "/signup", audience: "customer", url: "/signup", account: "visitor", ready: h1(/create account/i),
+    states: [emptySubmit(/create account/i, /required|enter|please/i)],
+  },
+  {
+    id: "sign-in-connect", declaration: "/sign-in/connect", audience: "customer", url: "/sign-in/connect", account: "visitor",
+    prepare: async (page) => {
+      await page.route(/\/api\/auth\/pending-identity$/, (r) => json(r, { provider: "google", email: "pat@example.test", expiresAt: "2099-01-01T00:00:00Z", signedIn: null }));
+    },
+    ready: async (page) => { await expect(page.getByRole("heading", { level: 1 })).toBeVisible(); await expect(page.getByText(/expired/i)).toHaveCount(0); },
+  },
+  { id: "forgot-password", declaration: "/forgot-password", audience: "customer", url: "/forgot-password", account: "visitor", ready: h1(/forgot password/i) },
+  { id: "support", declaration: "/support", audience: "customer", url: "/support", account: "visitor", ready: h1(/contact support/i), states: [helpPanel] },
+  { id: "report", declaration: "/report", audience: "customer", url: "/report", account: "visitor", ready: h1(/report something/i) },
+  { id: "counter-notice", declaration: "/copyright/counter-notice", audience: "customer", url: "/copyright/counter-notice", account: "visitor", ready: h1(/counter-notice/i) },
+  {
+    id: "reset-password", declaration: "/reset-password", audience: "customer", url: "/reset-password?token=a11y-scan-token", account: "visitor",
+    ready: h1(/reset password/i),
+  },
+  {
+    id: "verify-email", declaration: "/verify-email", audience: "customer", url: "/verify-email?token=a11y-scan-token", account: "visitor",
+    prepare: async (page) => { await page.route(/\/api\/auth\/verify-email\?/, (r) => json(r, { success: true, message: "Email already verified." })); },
+    ready: async (page) => { await expect(page.getByText("Your email is already verified.")).toBeVisible(); },
+  },
+  {
+    id: "invite", declaration: "/invite", audience: "customer", url: "/invite#t=a11y-scan-token", account: "visitor",
+    prepare: async (page) => { await page.route(/\/api\/invite\/open$/, (r) => json(r, { state: "valid" })); },
+    ready: async (page) => { await expect(page.getByRole("heading", { level: 1 })).toBeVisible(); await expect(page.getByText(/couldn't find this invite/i)).toHaveCount(0); },
+  },
+  { id: "help-page", declaration: "/help/:page", audience: "customer", url: "/help/getting-started", account: "visitor", ready: async (page) => { await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible(); await expect(page.getByText(/404/)).toHaveCount(0); } },
+  { id: "help", declaration: "/help", audience: "customer", url: "/help", account: "visitor", ready: h1(/^help$/i) },
+  ...LEGAL_SLUGS.map((slug): ScanEntry => ({
+    id: `legal-${slug}`, declaration: `/${slug}`, audience: "customer", url: `/${slug}`, account: "visitor",
+    ready: async (page) => { await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible(); await expect(page.getByText(/404/)).toHaveCount(0); },
+  })),
+  { id: "not-found", declaration: "fallback", audience: "customer", url: "/this-page-does-not-exist", account: "visitor", ready: heading(/404/) },
+  {
+    id: "unsubscribe", declaration: "public/unsubscribe.html", audience: "customer", url: "/unsubscribe#t=" + "T".repeat(32) + "&topic=fact_of_the_day", account: "visitor",
+    prepare: async (page) => {
+      await page.route(/\/api\/email\/unsubscribe$/, (r) => r.fulfill({ status: 200, json: { choices: { fact_of_the_day: false, product_news: true }, address: "member@example.test" } }));
+    },
+    ready: async (page) => { await expect(page.locator("#done-title")).toBeVisible(); },
+  },
+  {
+    id: "stop-invites", declaration: "public/stop-invites.html", audience: "customer", url: "/stop-invites#t=" + "T".repeat(32), account: "visitor",
+    prepare: async (page) => {
+      await page.route(/\/api\/email\/unsubscribe\/invites$/, (r) => r.fulfill({ status: 200, json: { address: "member@example.test", blocked: true } }));
+    },
+    ready: async (page) => { await expect(page.locator("#done-title")).toBeVisible(); },
+  },
+  { id: "unavailable", declaration: "public/unavailable.html", audience: "customer", url: "/unavailable.html", account: "visitor", ready: h1(/isn't available/i) },
+];
+
+const ADMIN: Array<[string, string, string, RegExp]> = [
+  ["admin-facts", "/admin/facts", "/admin/facts", /facts management/i],
+  ["admin-users", "/admin/users", "/admin/users", /^users$/i],
+  ["admin-invites", "/admin/invites", "/admin/invites", /^invites$/i],
+  ["admin-billing", "/admin/billing", "/admin/billing", /^billing$/i],
+  ["admin-refunds-disputes", "/admin/refunds-disputes", "/admin/refunds-disputes", /refunds & disputes/i],
+  ["admin-moderation", "/admin/moderation", "/admin/moderation", /^moderation$/i],
+  ["admin-reports", "/admin/reports", "/admin/reports", /^reports$/i],
+  ["admin-safety", "/admin/safety", "/admin/safety", /^safety$/i],
+  ["admin-eval-judge", "/admin/eval/judge/:setId", "/admin/eval/judge/1", /blind judging/i],
+  ["admin-eval-results", "/admin/eval/results", "/admin/eval/results", /comparison results/i],
+  ["admin-eval", "/admin/eval", "/admin/eval", /^eval$/i],
+  ["admin-comments", "/admin/comments", "/admin/comments", /^moderation$/i],
+  ["admin-reviews", "/admin/reviews", "/admin/reviews", /^moderation$/i],
+  ["admin-config", "/admin/config", "/admin/config", /configuration/i],
+  ["admin-trace", "/admin/trace", "/admin/trace", /trace an image/i],
+  ["admin-ai", "/admin/ai", "/admin/ai", /ai settings/i],
+  ["admin-features", "/admin/features", "/admin/features", /^features$/i],
+  ["admin-email-queue", "/admin/email-queue", "/admin/email-queue", /email queue/i],
+  ["admin-queue-health", "/admin/queue-health", "/admin/queue-health", /queue health/i],
+  ["admin-operations", "/admin/operations", "/admin/operations", /^operations$/i],
+  ["admin-costs", "/admin/costs", "/admin/costs", /^costs$/i],
+  ["admin-help-chapter", "/admin/help/:chapter", "/admin/help/11-admin-console", /admin console/i],
+  ["admin-help", "/admin/help", "/admin/help", /the overhype\.me manual/i],
+  ["admin-dashboard", "/admin", "/admin", /^dashboard$/i],
+];
+
+const admin: ScanEntry[] = ADMIN.map(([id, declaration, url, name]) => ({
+  id, declaration, audience: "admin", url, account: "admin", ready: adminReady(name),
+}));
+
+export const INVENTORY: ScanEntry[] = [...customer, ...admin];

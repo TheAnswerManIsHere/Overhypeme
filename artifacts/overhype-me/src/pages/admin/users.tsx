@@ -14,6 +14,8 @@ import { makeAbortController } from "@/lib/makeAbortController";
 import { AccountDeletionsPanel } from "@/components/admin/AccountDeletionsPanel";
 import { UserCredits } from "@/components/admin/UserCredits";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { FocusedDialog } from "@/components/FocusedDialog";
+import { activateOnKey } from "@/lib/dialogFocus";
 import { Switch } from "@/components/ui/switch";
 
 interface User {
@@ -617,7 +619,7 @@ export default function AdminUsers() {
       {/* Delete Modal */}
       {deleteModal && selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-card border border-border rounded-lg w-full max-w-sm p-6 flex flex-col gap-5 shadow-xl">
+          <FocusedDialog aria-label="Delete user" onEscape={deleting || deleteModal === "deleting" ? undefined : deleteModal === "done" ? handleHardDeleteDone : () => { setDeleteModal(null); setDeleteError(null); setDeleteErrorStage(null); }} className="bg-card border border-border rounded-lg w-full max-w-sm p-6 flex flex-col gap-5 shadow-xl">
             {deleteModal === "confirm-hard" ? (
               <>
                 <div className="flex items-center gap-3">
@@ -763,14 +765,14 @@ export default function AdminUsers() {
                 )}
               </>
             ) : null}
-          </div>
+          </FocusedDialog>
         </div>
       )}
 
       {/* Add User Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-card border border-border rounded-lg w-full max-w-md p-6 flex flex-col gap-4 shadow-xl">
+          <FocusedDialog aria-label="Add user" onEscape={() => { setShowAddModal(false); setAddForm(EMPTY_ADD_FORM); setAddError(null); }} className="bg-card border border-border rounded-lg w-full max-w-md p-6 flex flex-col gap-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-primary" />
@@ -875,7 +877,7 @@ export default function AdminUsers() {
                 Cancel
               </Button>
             </div>
-          </div>
+          </FocusedDialog>
         </div>
       )}
 
@@ -931,6 +933,10 @@ export default function AdminUsers() {
                   <div
                     key={user.id}
                     onClick={() => selectUser(user)}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
+                    onKeyDown={activateOnKey(() => selectUser(user))}
                     className={`flex items-center gap-3 px-4 py-3 cursor-pointer group transition-colors ${
                       isInactive ? "opacity-50" : ""
                     } ${

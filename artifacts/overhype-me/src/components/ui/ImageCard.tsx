@@ -20,6 +20,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { activateOnKey } from "@/lib/dialogFocus";
 
 // Spring entrance animation injected once per menu render (idempotent)
 const GLASSMORPHIC_KEYFRAMES = `
@@ -271,7 +272,6 @@ function ActionMenu({
             cursor: "pointer",
             transition: "background 0.15s ease",
             textAlign: "left" as const,
-            outline: "none",
             textDecoration: "none",
           };
           const innerContent = (
@@ -328,7 +328,6 @@ function ActionMenu({
               cursor: "pointer",
               transition: "all 0.15s ease",
               textAlign: "left",
-              outline: "none",
             }}
             onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,71,87,0.12)"; }}
             onMouseLeave={e => {
@@ -372,7 +371,6 @@ function ActionMenu({
               fontSize: 11,
               cursor: "pointer",
               transition: "background 0.15s ease",
-              outline: "none",
             }}
             onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.04)"; }}
             onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
@@ -520,6 +518,10 @@ export function ImageCard({
           "cursor-pointer",
         )}
         onClick={handleImageClick}
+        // The picture is a control (it selects, or opens full size); the keyboard reaches it too (Issue #1596).
+        role="button"
+        tabIndex={0}
+        onKeyDown={activateOnKey(handleImageClick)}
       >
         {imageEl}
         {imageOverlay}
@@ -572,7 +574,6 @@ export function ImageCard({
             opacity: isHovered || menuOpen ? 1 : 0.6,
             border: "none",
             cursor: "pointer",
-            outline: "none",
             color: "white",
           }}
         >

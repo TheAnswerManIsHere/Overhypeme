@@ -254,6 +254,13 @@ content formats; multi-role RBAC; new vendors beyond PostHog and Turnstile.
    catalogue and a representative render sample.
 10. Launch runbook with a go/no-go that reads this list per stage: Seed,
     Soft, Full (US), Full (Global).
+12. Accessibility (amendment v14, David, 2026-12-04; Issue #1596,
+    `PLAN_ACCESSIBILITY.md`, Q1: 1, Q2: 1, Q3: 2): before Soft every page and
+    admin screen is keyboard-operable, with the axe guard in required CI and
+    no keyboard-related baseline entry left; before Full (US) customer-facing
+    surfaces meet WCAG 2.2 AA, with the baseline empty, the per-criterion map
+    complete and the accessibility statement live. Numbered as
+    `launch-definition.md` numbers it (row 11 lives there).
 
 ## Ceremony and stakes
 
@@ -1040,6 +1047,7 @@ stays visibly outstanding and never becomes an earlier stage's pass.
 | 8 | Alerts from five sources, each proven by injected fault; uptime, read-only mode, rollback | must | — | — | — | — |
 | 9 | UX polish accepted; catalogue and render sample accepted | must | post-Seed fixes | post-Soft fixes | — | — |
 | 10 | Runbook and go/no-go read against this table | Seed go/no-go | Soft go/no-go | US go/no-go | Global go/no-go | — |
+| 12 | Accessibility (v14): keyboard before Soft, WCAG 2.2 AA on customer surfaces before Full (US); each go/no-go flips the guard's `launchStage.json` | — | guard in required CI; keyboard journeys pass; no keyboard baseline entry | WCAG 2.2 AA; baseline empty; criterion map; statement live | — | — |
 
 ## 5. Dependency summary
 

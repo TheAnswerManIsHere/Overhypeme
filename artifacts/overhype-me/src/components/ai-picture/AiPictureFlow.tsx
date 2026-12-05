@@ -45,6 +45,7 @@ import {
 } from "./pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
+import { FocusedDialog } from "@/components/FocusedDialog";
 
 export interface AiPictureFlowProps {
   factId: string;
@@ -89,10 +90,9 @@ function newRequestId(): string {
 export function AiPictureFlow(props: AiPictureFlowProps) {
   const { signedIn, verified, drawable, onMakeMeme, onBack } = props;
   return (
-    <div
+    <FocusedDialog
       className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 overflow-y-auto bg-[#111] text-white"
-      role="dialog"
-      aria-modal="true"
+      initialFocus="panel"
       aria-label="Overhype Me"
       data-testid="ai-picture-flow"
     >
@@ -114,7 +114,7 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
           <FlowForm {...props} />
         )}
       </div>
-    </div>
+    </FocusedDialog>
   );
 }
 
