@@ -3,7 +3,7 @@
  * @subsystem membership
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup as cleanupCard, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MemberCreditLine, MemberCreditStatement } from "@workspace/api-zod";
 import { CreditsCard } from "./CreditsCard";
@@ -41,7 +41,7 @@ const texts = () => screen.getAllByTestId("profile-credits-line").map((li) => li
 describe("CreditsCard", () => {
   it("shows the balance and every change in words, with its amount and the balance after it; an Overhype's line opens its own page (#1491)", async () => {
     stub(() => ({
-      balance: 5, hasOlder: false, lines: [
+      balance: 5, hasOlder: false, matches: null, lines: [
         line(5, "picture", 0, 5, { state: "returned", slug: null }),
         line(4, "picture", -1, 5, { state: "delivered", slug: "abc123" }),
         line(3, "admin_debit", -1, 6),
@@ -70,20 +70,20 @@ describe("CreditsCard", () => {
   });
 
   it("explains a balance below zero", async () => {
-    stub(() => ({ balance: -2, hasOlder: false, lines: [line(2, "reversal", -5, -2), line(1, "pack_grant", 3, 3)] }));
+    stub(() => ({ balance: -2, hasOlder: false, matches: null, lines: [line(2, "reversal", -5, -2), line(1, "pack_grant", 3, 3)] }));
     renderCard();
     expect((await screen.findByTestId("profile-credits-below-zero")).textContent).toMatch(/refund or payment dispute.*a new Overhype waits/);
     expect(texts()[0]).toContain("Taken back after a refund or payment dispute");
   });
 
   it("says so when there are no changes yet", async () => {
-    stub(() => ({ balance: 0, hasOlder: false, lines: [] }));
+    stub(() => ({ balance: 0, hasOlder: false, matches: null, lines: [] }));
     renderCard();
     expect(await screen.findByText("No credit changes yet.")).toBeTruthy();
   });
 
   it("shows a retry when the first read fails, and loads on retry", async () => {
-    stub((_, call) => (call === 0 ? { status: 500 } : { balance: 1, hasOlder: false, lines: [line(1, "free_grant", 1, 1)] }));
+    stub((_, call) => (call === 0 ? { status: 500 } : { balance: 1, hasOlder: false, matches: null, lines: [line(1, "free_grant", 1, 1)] }));
     renderCard();
     fireEvent.click(await screen.findByText("Try again"));
     expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 credit");
@@ -91,9 +91,9 @@ describe("CreditsCard", () => {
 
   it("Show more asks for more of the newest lines and replaces what is shown with that one reading", async () => {
     const fn = stub((limit) => limit === 10
-      ? { balance: 12, hasOlder: true, lines: Array.from({ length: 10 }, (_, i) => line(20 - i, "admin_grant", 1, 12 - i)) }
+      ? { balance: 12, hasOlder: true, matches: null, lines: Array.from({ length: 10 }, (_, i) => line(20 - i, "admin_grant", 1, 12 - i)) }
       // A changed ledger between the two reads: the second answer stands on its own.
-      : { balance: 13, hasOlder: false, lines: Array.from({ length: 13 }, (_, i) => line(30 - i, "admin_grant", 1, 13 - i)) });
+      : { balance: 13, hasOlder: false, matches: null, lines: Array.from({ length: 13 }, (_, i) => line(30 - i, "admin_grant", 1, 13 - i)) });
     renderCard();
     await screen.findByTestId("profile-credits-balance");
     expect(texts()).toHaveLength(10);
@@ -106,7 +106,7 @@ describe("CreditsCard", () => {
   });
 
   it("a failed Show more keeps the loaded lines and offers a retry", async () => {
-    stub((limit) => (limit === 10 ? { balance: 10, hasOlder: true, lines: Array.from({ length: 10 }, (_, i) => line(10 - i, "admin_grant", 1, 10 - i)) } : { status: 500 }));
+    stub((limit) => (limit === 10 ? { balance: 10, hasOlder: true, matches: null, lines: Array.from({ length: 10 }, (_, i) => line(10 - i, "admin_grant", 1, 10 - i)) } : { status: 500 }));
     renderCard();
     await screen.findByTestId("profile-credits-balance");
     fireEvent.click(screen.getByText("Show more"));
@@ -117,8 +117,8 @@ describe("CreditsCard", () => {
   it("re-reads while on screen, so a membership's credits granted after confirmation appear on their own", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     stub((_, call) => (call === 0
-      ? { balance: 1, hasOlder: false, lines: [line(1, "free_grant", 1, 1)] }
-      : { balance: 31, hasOlder: false, lines: [line(2, "membership_grant", 30, 31), line(1, "free_grant", 1, 1)] }));
+      ? { balance: 1, hasOlder: false, matches: null, lines: [line(1, "free_grant", 1, 1)] }
+      : { balance: 31, hasOlder: false, matches: null, lines: [line(2, "membership_grant", 30, 31), line(1, "free_grant", 1, 1)] }));
     renderCard();
     expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 credit");
     await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
@@ -139,10 +139,46 @@ describe("CreditsCard", () => {
     expect(link().getAttribute("href")).toBe("/pricing#credits");
     failed.unmount();
 
-    stub(() => ({ balance: 3, hasOlder: false, lines: [] }));
+    stub(() => ({ balance: 3, hasOlder: false, matches: null, lines: [] }));
     renderCard();
     await screen.findByTestId("profile-credits-balance");
     expect(link().getAttribute("href")).toBe("/pricing#credits");
     expect(link().textContent).toContain("Get more credits");
+  });
+
+  it("keeps re-reading while a filter is on, so a late grant reaches the balance (PR #1658 round 1)", async () => {
+    window.history.replaceState(null, "", "/profile?q=membership");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stub((_, call) => (call === 0
+        ? { balance: 1, hasOlder: false, matches: 0, lines: [] }
+        : { balance: 31, hasOlder: false, matches: 1, lines: [line(2, "membership_grant", 30, 31)] }));
+      renderCard();
+      expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 credit");
+      await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
+      await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 credits"));
+      expect(texts()[0]).toContain("Membership credits");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("filters the history on the server by the address's words, keeps the account balance, and says when nothing matches (plan PLAN_SEARCH_AND_FILTER.md §3)", async () => {
+    window.history.replaceState(null, "", "/profile?q=pack");
+    try {
+      const fn = stub(() => ({ balance: 9, hasOlder: false, matches: 1, lines: [line(2, "pack_grant", 6, 7)] }));
+      renderCard();
+      expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("9 credits");
+      expect(String(fn.mock.calls[0]![0])).toContain("q=pack");
+      expect(texts()).toHaveLength(1);
+      expect(texts()[0]).toContain("balance 7");
+      expect(screen.getByTestId("list-filter-count").textContent).toBe("1 match");
+      cleanupCard();
+      stub(() => ({ balance: 9, hasOlder: false, matches: 0, lines: [] }));
+      renderCard();
+      expect(await screen.findByText('Nothing here matches "pack".')).toBeTruthy();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 });

@@ -19,7 +19,7 @@ export const EMAIL_CHOICE_SOURCES = [
   "mail_client_one_click",
   "complaint",
   "hard_bounce",
-  // An administrator switched it off from Admin → Users (0217; never on).
+  // An administrator switched it off from Admin → Users (0218; never on).
   "admin",
 ] as const;
 export type EmailChoiceSource = (typeof EMAIL_CHOICE_SOURCES)[number];

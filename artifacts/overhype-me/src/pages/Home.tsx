@@ -1,11 +1,14 @@
 /**
- * @purpose The Facts page (Issue #1616, increment 2; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. The cold visitor's teaser sits above the tabs.
+ * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. The cold visitor's teaser sits above the tabs. On a phone the list shows compact cards, one open at a time, and a visitor back after a week meets the returning-visitor strip above the list (increment 3).
  * @subsystem public-site
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
+import { CompactFactCard } from "@/components/facts/CompactFactCard";
+import { ReturningStrip } from "@/components/facts/ReturningStrip";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { Layout } from "@/components/layout/Layout";
 import { DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
@@ -45,6 +48,9 @@ export function discoverSeed(): number {
   visitSeed ??= 1 + Math.floor(Math.random() * 2_147_483_646);
   return visitSeed;
 }
+
+/** The open tab's first screen: the facts the strip never offers, as they are already in view. */
+const FIRST_SCREEN_FACTS = 6;
 
 // Placeholder fact used in the cold-visitor teaser before they've typed a name.
 const COLD_TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
@@ -195,6 +201,18 @@ export default function Home() {
   const { facts, isLoading, error } = pages;
   const filtered = !!filter || selectedTags.length > 0;
 
+  // On a phone the list shows compact cards, one open at a time (Q9: 1).
+  const isPhone = useIsMobile();
+  const [openId, setOpenId] = useState<number | null>(null);
+  const toggleOpen = (id: number) => setOpenId((cur) => (cur === id ? null : id));
+
+  // The strip waits for the open tab's first screen, which it never offers.
+  const firstIds = facts.slice(0, FIRST_SCREEN_FACTS).map((f) => f.id).join(",");
+  const firstScreenIds = useMemo(
+    () => (tab && !isLoading ? (firstIds ? firstIds.split(",").map(Number) : []) : null),
+    [tab, isLoading, firstIds],
+  );
+
   const { data: hashtagData, isLoading: hashtagsLoading } = useListHashtags(
     { limit: 30 },
     { query: { queryKey: getListHashtagsQueryKey({ limit: 30 }), staleTime: 60_000 } },
@@ -258,6 +276,9 @@ export default function Home() {
 
       {/* ── The list ─────────────────────────────────────────── */}
       <section className="max-w-[1120px] mx-auto px-4 md:px-6 py-4 md:py-6" data-testid="fact-list" data-tab={tab?.id ?? ""}>
+        {/* Back after a week or more: one fact they have not seen, once per session (Q8: 1). Not for a visitor without a name: the teaser's place. */}
+        {!isCold && <ReturningStrip firstScreenIds={firstScreenIds} />}
+
         {(isLoading || !tab) && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5 animate-pulse" aria-busy="true">
             {[1, 2, 3, 4].map((i) => (
@@ -275,9 +296,10 @@ export default function Home() {
         {tab && !isLoading && !error && (
           facts.length > 0 ? (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
-                {facts.map((fact, idx) => (
-                  <FactCard key={fact.id} fact={fact} index={idx} showRank={tab.ranked} />
+              <div className={cn("grid grid-cols-1 md:grid-cols-2", isPhone ? "gap-2.5" : "gap-4 md:gap-5")}>
+                {facts.map((fact, idx) => (isPhone
+                  ? <CompactFactCard key={fact.id} fact={fact} showRank={tab.ranked} open={openId === fact.id} onToggle={() => toggleOpen(fact.id)} />
+                  : <FactCard key={fact.id} fact={fact} index={idx} showRank={tab.ranked} />
                 ))}
               </div>
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />

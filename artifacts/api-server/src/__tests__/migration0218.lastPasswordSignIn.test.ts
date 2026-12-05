@@ -1,5 +1,5 @@
 /**
- * @purpose Migration 0217 (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 3): users gains a nullable last_password_sign_in_at that existing rows read as null ("not recorded"), and both email-choice tables' source CHECK accept `admin` while still refusing an unknown source. Run twice, it changes nothing and keeps every existing row as it was.
+ * @purpose Migration 0218 (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 3): users gains a nullable last_password_sign_in_at that existing rows read as null ("not recorded"), and both email-choice tables' source CHECK accept `admin` while still refusing an unknown source. Run twice, it changes nothing and keeps every existing row as it was.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
@@ -13,8 +13,8 @@ import { db, pool } from "@workspace/db";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
-const MIGRATION_SQL = readFileSync(path.join(ROOT, "lib/db/migrations/0217_last_password_sign_in_and_admin_choice_source.sql"), "utf8");
-const P = `t-0217-${randomUUID().slice(0, 8)}-`;
+const MIGRATION_SQL = readFileSync(path.join(ROOT, "lib/db/migrations/0218_last_password_sign_in_and_admin_choice_source.sql"), "utf8");
+const P = `t-0218-${randomUUID().slice(0, 8)}-`;
 const M = `${P}m`;
 
 /** The CHECK a refused write broke: the driver's error rides on the ORM's as its cause. */
@@ -25,7 +25,7 @@ async function runMigration(): Promise<void> {
   try { await client.query(MIGRATION_SQL); } finally { client.release(); }
 }
 
-describe("migration 0217: last password sign-in and the admin choice source", () => {
+describe("migration 0218: last password sign-in and the admin choice source", () => {
   before(async () => {
     await db.execute(sql`INSERT INTO users (id, email) VALUES (${M}, ${`${M}@test.local`})`);
     await db.execute(sql`INSERT INTO email_list_choices (user_id, topic, subscribed, source) VALUES (${M}, 'fact_of_the_day', true, 'signup')`);

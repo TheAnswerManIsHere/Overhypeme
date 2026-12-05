@@ -10,17 +10,21 @@ export const MY_CREDITS_QUERY_KEY = ["my-credits"] as const;
 /** How often a credits read re-reads while it is on screen (scope C4 of PLAN_MEMBER_CREDIT_HISTORY.md). */
 export const CREDITS_REFRESH_MS = 30_000;
 
-export async function fetchCreditStatement(limit: number): Promise<MemberCreditStatement> {
-  const res = await fetch(`/api/me/credits?limit=${limit}`, { credentials: "include" });
+export async function fetchCreditStatement(limit: number, filter = ""): Promise<MemberCreditStatement> {
+  const q = filter.trim() ? `&q=${encodeURIComponent(filter)}` : "";
+  const res = await fetch(`/api/me/credits?limit=${limit}${q}`, { credentials: "include" });
   const body = (await res.json().catch(() => ({}))) as MemberCreditStatement & { error?: string };
   if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
   return body;
 }
 
-/** One statement of `limit` lines: its balance and its lines are one reading of the ledger. */
-export const creditStatementQuery = (limit: number) => ({
-  queryKey: [...MY_CREDITS_QUERY_KEY, limit] as const,
-  queryFn: () => fetchCreditStatement(limit),
+/**
+ * One statement of `limit` lines: its balance and its lines are one reading of the ledger. With a
+ * filter, the lines whose words match it, kept after the balances are computed (plan PLAN_SEARCH_AND_FILTER.md §3).
+ */
+export const creditStatementQuery = (limit: number, filter = "") => ({
+  queryKey: [...MY_CREDITS_QUERY_KEY, limit, filter] as const,
+  queryFn: () => fetchCreditStatement(limit, filter),
 });
 
 /** "1 credit", "−1 credit", "5 credits": the one pluralisation rule for a credit count. */

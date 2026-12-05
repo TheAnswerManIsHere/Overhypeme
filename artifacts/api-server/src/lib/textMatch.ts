@@ -4,24 +4,18 @@
  */
 import { and, or, sql, type SQL, type AnyColumn } from "drizzle-orm";
 import { factsTable } from "@workspace/db";
+import { MAX_QUERY_LENGTH, queryWords } from "@workspace/api-zod";
 import { likeContains } from "./sqlLike";
 
-/** The longest query any search or filter accepts. */
-export const MAX_QUERY_LENGTH = 100;
 
 /**
  * The words of a query as LIKE patterns that match literally. Every word
- * counts: the length bound limits the input, nothing drops a word.
+ * counts: the length bound limits the input, nothing drops a word. The words
+ * are the shared rule's (`@workspace/api-zod` textMatch), so a list filtered
+ * where it is already whole splits a query exactly as the server does.
  */
 export function queryTerms(q: string | null | undefined): string[] {
-  if (!q) return [];
-  return q
-    .slice(0, MAX_QUERY_LENGTH)
-    .trim()
-    .split(/\s+/)
-    .map((w) => w.replace(/^#+/, ""))
-    .filter((w) => w.length > 0)
-    .map(likeContains);
+  return queryWords(q).map(likeContains);
 }
 
 /**
@@ -44,7 +38,7 @@ export function factWords(text: AnyColumn | SQL = factsTable.text): SQL<string> 
 }
 
 /** A pattern in the fact's words, or in one of its tag names. */
-export function factFields(pattern: string, factId: AnyColumn = factsTable.id, text: AnyColumn = factsTable.text): SQL[] {
+export function factFields(pattern: string, factId: AnyColumn | SQL = factsTable.id, text: AnyColumn | SQL = factsTable.text): SQL[] {
   return [
     sql`${factWords(text)} ILIKE ${pattern}`,
     sql`EXISTS (SELECT 1 FROM fact_hashtags fh JOIN hashtags h ON h.id = fh.hashtag_id WHERE fh.fact_id = ${factId} AND h.name ILIKE ${pattern})`,
@@ -54,4 +48,32 @@ export function factFields(pattern: string, factId: AnyColumn = factsTable.id, t
 /** The facts matching a query, by their words and tags. */
 export function factMatches(q: string | null | undefined): SQL | undefined {
   return allTermsMatch(queryTerms(q), (p) => factFields(p));
+}
+
+/**
+ * A list's `q` parameter: absent, or one string within the length bound. A
+ * list refuses anything else rather than guessing (plan §Security: query
+ * length is bounded, as Submissions does).
+ */
+export function parseFilterParam(raw: unknown): { ok: true; q: string | undefined } | { ok: false } {
+  if (raw === undefined) return { ok: true, q: undefined };
+  if (typeof raw !== "string" || raw.length > MAX_QUERY_LENGTH) return { ok: false };
+  return { ok: true, q: raw.trim() === "" ? undefined : raw };
+}
+
+/** The selection a list's match count reads. */
+export const COUNT = { n: sql<number>`count(*)::int` };
+
+/**
+ * How many items a filtered list holds, read beside its first page so the
+ * filter can show a match count; null with no filter, or on a later page.
+ */
+export async function matchCount(
+  filter: SQL | undefined,
+  cursor: unknown,
+  count: () => PromiseLike<{ n: number }[]>,
+): Promise<number | null> {
+  if (!filter || cursor) return null;
+  const [row] = await count();
+  return row?.n ?? 0;
 }

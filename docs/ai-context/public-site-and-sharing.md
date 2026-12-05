@@ -9,7 +9,7 @@
 
 ## The Facts page
 
-Issue #1616, increment 2 (plan `docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md`).
+Issue #1616, increments 2 and 3 (plan `docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md`).
 One page, `pages/Home.tsx`, shows the public catalogue four ways, each a tab
 at its own address, all reading `GET /facts` with a different `sort`:
 
@@ -58,10 +58,64 @@ at its own address, all reading `GET /facts` with a different `sort`:
   "No … facts match that filter…" under a filter.
 - **Removed** (Issue #1616): Home's For you / Latest / Trending controls and
   "Trending now" label, the random-fact card and `GET /facts/hero` with its
-  pool and draw, and the Top Facts page. The random-fact history stays for
-  increment 3's seen list: the browser's `overhype_hero_seen` key and a
+  pool and draw, and the Top Facts page. The random-fact history is part of
+  the seen list (below): the browser's `overhype_hero_seen` key and a
   member's `user_fact_preferences.last_seen_as_hero_at`; nothing writes
   either now.
+- **On a phone** (below 768px, `hooks/use-is-phone.ts`; increment 3, Q9: 1)
+  each fact is a `components/facts/CompactFactCard.tsx`: the text and one
+  slim line (rank on a ranked tab, reaction total, "More"). A tap expands it
+  in place to the full `FactCard` with a Collapse control below; the page
+  keeps one open (`openId`). Comment panels and drafts live in
+  `FactExpansionProvider`, above the page, so collapsing never loses a
+  draft. Desktop shows full cards. No other screen shows the compact card.
+- **The phone top bar is one row.** The name row under it is gone on every
+  screen (increment 3). Signed out with a name, `NameTag compact` in the top
+  bar opens the same name-and-pronouns editor; signed in, the avatar opens
+  Profile; with no name, the identity sheet asks. `--mobile-header-h` still
+  tracks the header (the search row opens under it).
+- **The seen list** (increment 3, Q10: 2; `artifacts/overhype-me/src/lib/seenFacts.ts`,
+  `artifacts/api-server/src/lib/factViews.ts`). A fact is seen once at least
+  half its text is in the viewport (`hooks/use-record-display.ts`, an
+  IntersectionObserver on the text of every `FactCard`, compact card and the
+  strip); fetched, mounted below the fold or revealed by reduced motion does
+  not count. `SeenRecorder` (mounted in `App.tsx`) points recording at the
+  right history once sign-in settles, and again whenever the account's
+  `eligibility` changes in place (onboarding and accepting the Terms refresh
+  the user without a reload): an **eligible** member's account
+  (`GET /fact-views/last-visit` says `recording: true`; displays batched to
+  `POST /fact-views`, at most 100 ids, rate-limited, non-public ids dropped,
+  `user_fact_preferences.last_displayed_at` set to now), else this browser
+  (`overhype_seen_facts`, the newest 1000 ids, and
+  `overhype_last_display_at`; the old `overhype_hero_seen` read in once).
+  Displays wait in a queue until that is known. What the browser records
+  also waits in `overhype_seen_unsent` until a batch carrying it lands on an
+  account: it joins the account on every entry into account recording, so
+  reading signed out between sign-ins (sessions last seven days) still
+  reaches the account, and a failed batch is sent next time. A member's
+  displays also date the browser's `overhype_last_display_at` (the time, no
+  ids), so a lapsed session does not make a daily member look a week away.
+- **The last visit** is the latest recorded display — on the account
+  `max(last_displayed_at)`, never the random fact's history; in the browser
+  `overhype_last_display_at`. Each session captures it **once, before that
+  session records anything** (sessionStorage `overhype_visit:<scope>`), so
+  re-displaying a recorded fact can never hide a week's absence.
+- **The returning-visitor strip** (`components/facts/ReturningStrip.tsx`;
+  Q6, Q8: 1) shows above the list when the visitor has a name, the captured
+  last visit is seven or more days old, it has not had its turn this session
+  (sessionStorage `overhype_strip_done`, set when it shows), and
+  `POST /fact-views/returning-pick` (open to a Terms-deferred member through
+  the verified-actor gate's `terms_unaccepted` exceptions; it reads only)
+  finds a candidate: the hottest fact Hot
+  Now would list (decayed heat, Wilson, id), over the unfiltered hot
+  catalogue, not on the account's seen list and not among the ids the browser
+  sends — the open tab's first six facts (`FIRST_SCREEN_FACTS`), every fact
+  displayed this page load (sent to the account or not), then its own seen
+  list, newest first, within 1,000. No candidate, no strip; never a fallback.
+  An answer is judged against the list shown when it arrives: a tab or filter
+  change asks again and drops the earlier answer without using the session's
+  turn; once shown, the strip retires if its fact reaches the first screen,
+  and nothing replaces it. Two lines; the text opens the fact, × dismisses.
 
 **Personalization is entirely client-side and never changes which facts
 are fetched.** `usePersonName()` (`hooks/use-person-name.ts`) reads/writes
@@ -98,6 +152,37 @@ forms of a conjugation pair (`factWords`), so a name never matches and the
 pool matches the same for everyone. `pgvector` (`facts.embedding`,
 `artifacts/api-server/src/lib/embeddings.ts`) is used **exclusively for AI
 duplicate detection at moderation time** — search never touches it.
+
+**Every member list whose items carry words has the same filter** (plan §2,
+increment 3): the shared control, its words in the list's own address
+(`?q=`, replaced as typed), the predicate in the list's server reader before
+paging and before any cap, and on a first page the number that match. The
+rule's word splitting lives in `@workspace/api-zod` (`textMatch.ts`:
+`queryWords`, `matchesAllWords`), which the server's `queryTerms` reuses, so
+the two lists filtered where they are already whole split a query the same
+way: the Library's Search History (its twenty entries) and the Profile credit
+history (`artifacts/api-server/src/lib/credits/statement.ts`, lines kept by the words the card shows
+only after the running balances are computed, so a kept line shows the same
+balance after it and the account balance never moves). Per list:
+- **Library** (`artifacts/api-server/src/lib/myContent.ts`, `artifacts/api-server/src/lib/myLiked.ts`, `artifacts/api-server/src/lib/mySubmissions.ts`):
+  Overhypes match their fact's words and the subject's name; Memes their saved
+  caption, name included, or for a meme with none, the fallback caption (fact
+  words, and the owner's name where the fact has a name placeholder); Liked is
+  its own paged read (`GET /users/me/liked`, in the order the facts were first
+  reacted to: a changed reaction keeps its place) over fact words and tags; Submissions match submitted words (placeholders dropped, every
+  word counted), hashtags and the owner's comments; Recently deleted filters
+  before its 200 cap on the kind label shown ("Photo", "Generated image",
+  "Meme") and each item's words, never a storage path or an id. These are the
+  owner's lists, so names match (David, Q8 part 2). An item hidden while a report is
+  reviewed shows as a placeholder, so none of its words match; it stays in the
+  unfiltered list, and in Recently deleted its kind label still matches.
+- **Creator pages** (`artifacts/api-server/src/lib/creators.ts`, `GET /creators/:handle/:kind?q=`):
+  a public surface, so memes and Overhypes match their fact's words only, never
+  the name of whoever they are about (Q8 part 1); facts their words and tags.
+  Each list keeps `publiclyListable` / `factPublic`; the filter only narrows.
+- **Activity** (`artifacts/api-server/src/lib/activityFilter.ts`): the message, the quoted excerpt, and
+  on a rejection the reason as labelled and the team's note; the unread count
+  stays the whole feed's.
 
 **A tag is a filter on the Facts list, not a search.** A hashtag pill on any
 `FactCard` links to the Facts page filtered to that tag (`/?tags={tag}`,
@@ -170,7 +255,7 @@ viewing another user's submissions or memes.**
 The open tab is in the address (`?tab=`). **Submissions** is
 `components/library/SubmissionsPanel.tsx`: tabs by type (Facts, Comments),
 then by status (Under Review, Approved & Live, Declined, and No longer live
-only when it has items), with search, sort and paging, all in the address.
+only when it has items), with the shared filter, sort and paging, all in the address.
 Each submission has exactly one status, classified on the server by
 `api-server/src/lib/mySubmissions.ts` and read through
 `GET /users/me/submissions` and `/users/me/submissions/counts`; counts, search

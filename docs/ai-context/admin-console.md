@@ -194,7 +194,7 @@ email and a pending change of it, pronouns, admin access, handle and its
 history, profile picture and its takedown, date-of-birth correction, Terms,
 Privacy and photo confirmations, the email answer at set-up, the invite that
 brought them), Sign-in (password set or not, last password sign-in —
-`users.last_password_sign_in_at`, migration 0217, "not recorded" before it —
+`users.last_password_sign_in_at`, migration 0218, "not recorded" before it —
 Google and Apple connections, live sign-ins by when, how and expiry and never
 a credential, manual verification, a verification or password-reset email
 queued through the member flows' own senders in `artifacts/api-server/src/lib/accountEmails.ts`, sign
