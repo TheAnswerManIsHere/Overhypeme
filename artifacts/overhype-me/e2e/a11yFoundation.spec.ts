@@ -11,7 +11,6 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
-import { focusedName } from "./a11y/journey";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
@@ -35,7 +34,7 @@ test.describe("Keyboard foundation", () => {
     await expect(skip).toBeInViewport();
     await expect(skip).toHaveText("Skip to main content");
     await page.keyboard.press("Enter");
-    expect(await focusedName(page)).toMatch(/^main#main-content/);
+    await expect(page.locator("main#main-content")).toBeFocused();
     // The address is unchanged: no route reads a fragment.
     expect(new URL(page.url()).hash).toBe("");
   });
