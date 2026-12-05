@@ -468,7 +468,8 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       expect(api.failed(), `PR308 step 1: no API call made while loading ${path} should fail`).toEqual([]);
       expect(api.pageErrors(), `PR308 step 1: loading ${path} should raise no page error`).toEqual([]);
       expect(api.consoleErrors(), `PR308 step 1: loading ${path} should log no console error from the app`).toEqual([]);
-      expect(new URL(page.url()).pathname, `PR308 step 1: ${path} should stay on its own address`).toBe(path);
+      // The bare Facts address opens a tab (Issue #1616): G.O.A.T on this stack, where nothing is hot.
+      expect(new URL(page.url()).pathname, `PR308 step 1: ${path} should stay on its own address`).toBe(path === "/" ? "/goat" : path);
     }
   });
 

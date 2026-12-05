@@ -53,7 +53,7 @@ function renderAt(path: string, totalFor: (p: URLSearchParams) => number, openin
   }));
   const memory = memoryLocation({ path, record: true });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><Router hook={memory.hook}><Home /></Router></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><Router hook={memory.hook} searchHook={memory.searchHook}><Home /></Router></QueryClientProvider>);
   return memory;
 }
 
@@ -76,6 +76,12 @@ describe("the Facts page's tabs", () => {
     await waitFor(() => expect(memory.history?.at(-1)).toBe(to));
     expect(memory.history).toEqual([to]);
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(5));
+  });
+
+  // A share link's name rides on the bare address: the opening tab keeps it.
+  it("the bare address keeps a share link's query when it opens a tab", async () => {
+    const memory = renderAt("/?displayName=Raena&pronouns=she%2Fher", () => 2);
+    await waitFor(() => expect(memory.history?.at(-1)).toBe("/goat?displayName=Raena&pronouns=she%2Fher"));
   });
 
   it("ranks come from the server and only Hot Now and G.O.A.T draw them", async () => {

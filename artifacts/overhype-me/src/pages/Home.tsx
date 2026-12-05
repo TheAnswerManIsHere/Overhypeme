@@ -3,7 +3,7 @@
  * @subsystem public-site
  */
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Search as SearchIcon, X } from "lucide-react";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
@@ -172,6 +172,7 @@ function emptyText(tab: FactTab, filtered: boolean): string {
 
 export default function Home() {
   const [location, setLocation] = useLocation();
+  const search = useSearch();
   const tab = tabOfPath(location);
   const { name } = useRenderIdentity();
   // Cold visitor = no name yet, and the sheet not closed in this tab (a
@@ -182,13 +183,15 @@ export default function Home() {
   // then; an address that names a tab is never moved (Q7: 1).
   const opening = useGetFactsOpeningTab({ query: { queryKey: getGetFactsOpeningTabQueryKey(), enabled: !tab, staleTime: 60_000 } });
   const openingPath = opening.data ? FACT_TAB_PATHS[opening.data.tab] : opening.isError ? FACT_TAB_PATHS.goat : null;
+  // The query and fragment go along: a share link's name and pronouns
+  // (`?displayName=&pronouns=`) arrive on the bare address.
   useEffect(() => {
-    if (!tab && openingPath) setLocation(openingPath, { replace: true });
-  }, [tab, openingPath, setLocation]);
+    if (!tab && openingPath) setLocation(`${openingPath}${search ? `?${search}` : ""}${window.location.hash}`, { replace: true });
+  }, [tab, openingPath, search, setLocation]);
 
   // One filter for every tab: it stays as the visitor moves between them.
   const [filterText, setFilterText] = useState("");
-  const search = useDebouncedValue(filterText.trim(), FILTER_DELAY_MS);
+  const filter = useDebouncedValue(filterText.trim(), FILTER_DELAY_MS);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [showTagsMobile, setShowTagsMobile] = useState(false);
   // One Discover order per visit: the same across Load more, retries, tab
@@ -198,14 +201,14 @@ export default function Home() {
   const pages = useFactPages(
     {
       sort: tab?.sort ?? "top",
-      ...(search ? { search } : {}),
+      ...(filter ? { search: filter } : {}),
       ...(selectedTags.length ? { hashtag: selectedTags.join(",") } : {}),
       ...(tab?.id === "discover" ? { seed } : {}),
     },
     { enabled: !!tab },
   );
   const { facts, isLoading, error } = pages;
-  const filtered = !!search || selectedTags.length > 0;
+  const filtered = !!filter || selectedTags.length > 0;
 
   const { data: hashtagData, isLoading: hashtagsLoading } = useListHashtags(
     { limit: 30 },
