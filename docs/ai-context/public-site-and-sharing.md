@@ -4,7 +4,7 @@
 > the profile/library split, OG cards, and sharing
 > mechanics. Primary code: `artifacts/overhype-me/src/pages/Home.tsx` (the
 > Facts page), `Search.tsx`, `Profile.tsx`, `Library.tsx`;
-> `artifacts/api-server/src/routes/facts.ts`, `lib/factTabs.ts`, `hashtags.ts`, `og.ts`,
+> `artifacts/api-server/src/routes/facts.ts`, `artifacts/api-server/src/lib/factTabs.ts`, `hashtags.ts`, `og.ts`,
 > `share.ts`, `shareCopy.ts`, `shareIntents.ts`; `cloudflare/og-router`.
 
 ## The Facts page
@@ -30,7 +30,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
   zero (`HOT_NOW_OPENING_THRESHOLD`, counted by `factHot()`, the predicate Hot
   Now lists with), else `/goat`; a failed answer opens `/goat`. A named tab
   is never moved, and a filter never moves the visitor.
-- **Rank is the fact's** (`lib/factTabs.ts`, `ranksOf`): on Hot Now and
+- **Rank is the fact's** (`artifacts/api-server/src/lib/factTabs.ts`, `ranksOf`): on Hot Now and
   G.O.A.T each returned fact carries `rank`, SQL `rank()` over the tab's key
   across the **unfiltered** public catalogue — one plus the number of facts
   strictly ahead, ties sharing — so a filter or a page never changes it. The
@@ -119,7 +119,7 @@ makes none (David, 2026-11-24) — see the glossary's
 Two live browsing surfaces: `GET /hashtags` (`hashtags.ts:9-20`, ordered
 `desc(hashtagsTable.factCount)`, optional `?search=` via `ilike`) feeds
 the Facts page's rail and Trending Topics strip (ordered by heat,
-`trendingHashtags` in `lib/heat.ts`), and `GET /facts?hashtag=X` (exact
+`trendingHashtags` in `artifacts/api-server/src/lib/heat.ts`), and `GET /facts?hashtag=X` (exact
 match; several comma-separated tags must all be carried) feeds both those
 selections and every `FactCard` hashtag pill.
 
@@ -339,7 +339,7 @@ chapters*), built by `generate:help`'s second output into
 - `artifacts/overhype-me/src/components/ShareModal.tsx`,
   `components/share/MemeShareModal.tsx`.
 - `artifacts/api-server/src/routes/facts.ts` (the list and its tabs, the
-  opening tab, share count), `lib/factTabs.ts`, `hashtags.ts`, `og.ts`, `share.ts`,
+  opening tab, share count), `artifacts/api-server/src/lib/factTabs.ts`, `hashtags.ts`, `og.ts`, `share.ts`,
   `shareCopy.ts`, `shareIntents.ts`.
 - `artifacts/api-server/src/lib/memeVisibility.ts` (`canViewMeme`, the
   one shared gate behind OG/share/library-memes).
