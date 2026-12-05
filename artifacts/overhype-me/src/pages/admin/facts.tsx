@@ -8,6 +8,10 @@
  * filter; a checkbox per row, the page and "all matching"; the two bulk fixes
  * over the selection, their cost stated first and each run tracked; and next
  * and previous through the filtered set inside the sheet.
+ *
+ * Issue #1616, increment 1: each row shows the fact's heat now and the
+ * credited reactions, shares and makes behind it, and the list can be
+ * ordered hottest first; the sheet steps through it in that order.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
@@ -36,6 +40,11 @@ interface FactRow {
   attention?: string[];
   /** The draft differs from the published set (plan 3B). */
   hasUnpublishedChanges?: boolean;
+  /** Heat now, and the credited events behind it (lib/heat.ts). */
+  heat: number;
+  heatReactions: number;
+  heatShares: number;
+  heatMakes: number;
 }
 
 interface FactsResponse {
@@ -46,6 +55,12 @@ interface FactsResponse {
 
 type FactsTab = "facts" | "utilities";
 type FactVisibilityFilter = "active" | "inactive" | "both";
+type FactSort = "newest" | "heat";
+
+/** "1 share", "3 shares". */
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
 
 const LIMIT = 25;
 
@@ -90,6 +105,15 @@ function FactListRow({ fact, onOpen, selected, onSelect }: { fact: FactRow; onOp
             )}
             <span className="font-mono">↑{fact.upvotes} ↓{fact.downvotes}</span>
             <span className="font-mono">W {(fact.wilsonScore ?? 0).toFixed(3)}</span>
+            <span
+              data-testid={`fact-row-${fact.id}-heat`}
+              title="Heat now: each verified member's first reaction (1), share (3) and meme or Overhype made (5), halving every 90 days."
+            >
+              <span className="font-mono">🔥 {fact.heat.toFixed(1)}</span>
+              {" · "}{plural(fact.heatReactions, "reaction", "reactions")}
+              {" · "}{plural(fact.heatShares, "share", "shares")}
+              {" · "}{plural(fact.heatMakes, "made", "made")}
+            </span>
             <span className="font-mono">{new Date(fact.createdAt).toLocaleDateString()}</span>
             {reasons.map((r) => (
               <span
@@ -125,11 +149,12 @@ export default function AdminFacts() {
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [activeTab, setActiveTab] = useState<FactsTab>("facts");
   const [visibilityFilter, setVisibilityFilter] = useState<FactVisibilityFilter>("active");
+  const [sort, setSort] = useState<FactSort>("newest");
   const [attention, setAttention] = useState<AttentionReason | null>(null);
   const [counts, setCounts] = useState<Partial<Record<AttentionReason, number>> | null>(null);
   const [openFactId, setOpenFactId] = useState<number | null>(focusFromUrl);
   const [openTab, setOpenTab] = useState<FactSheetTab>("overview");
-  // The filtered set the open sheet steps through, newest first (plan 3D).
+  // The filtered set the open sheet steps through, in the list's order (plan 3D).
   const [stepIds, setStepIds] = useState<number[] | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
   const [selectError, setSelectError] = useState("");
@@ -143,13 +168,16 @@ export default function AdminFacts() {
 
   // A new filter is a new set: back to its first page, and a selection made under the old one is dropped.
   useEffect(() => { setPage(1); setSelected(new Set()); setSelectError(""); }, [debouncedSearch, visibilityFilter, attention]);
+  // A new order is the same set: back to its first page, the selection kept.
+  useEffect(() => { setPage(1); }, [sort]);
 
-  /** The list's filters, without paging: the list, select-all and step-through all read these. */
+  /** The list's filters and order, without paging: the list, select-all and step-through all read these. */
   const filterParams = useMemo(() => new URLSearchParams({
     visibility: visibilityFilter,
+    sort,
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
     ...(attention ? { attention } : {}),
-  }), [visibilityFilter, debouncedSearch, attention]);
+  }), [visibilityFilter, sort, debouncedSearch, attention]);
 
   useEffect(() => {
     let cancelled = false;
@@ -238,7 +266,7 @@ export default function AdminFacts() {
       const { ids, truncated } = await filterIds();
       if (currentFilter.current !== askedUnder) return; // the filter changed while it was asked
       setSelected(new Set(ids));
-      if (truncated) setSelectError(`Only the newest ${ids.length} facts could be selected.`);
+      if (truncated) setSelectError(`Only the ${sort === "heat" ? "hottest" : "newest"} ${ids.length} facts could be selected.`);
     } catch (e) {
       if (currentFilter.current !== askedUnder) return;
       setSelectError(e instanceof Error ? e.message : "Could not select them.");
@@ -298,6 +326,19 @@ export default function AdminFacts() {
                 <option value="active">Live</option>
                 <option value="inactive">Deactivated</option>
                 <option value="both">Both</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground shrink-0">
+              <span>Order</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as FactSort)}
+                className="h-9 rounded-sm border border-border bg-background px-2 text-xs font-medium text-foreground focus:border-primary"
+                aria-label="Order facts"
+                data-testid="facts-sort"
+              >
+                <option value="newest">Newest first</option>
+                <option value="heat">Hottest first</option>
               </select>
             </label>
             <span className="text-sm text-muted-foreground whitespace-nowrap font-mono" data-testid="facts-total">{total}</span>
