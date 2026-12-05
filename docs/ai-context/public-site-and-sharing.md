@@ -45,10 +45,13 @@ at its own address, all reading `GET /facts` with a different `sort`:
   seed once per visit (a page load) and keeps it across Load more, retries,
   filter changes and tab switches. A missing or invalid seed (not an integer
   from 1 to 2³¹−1) is a 400, never an unseeded shuffle.
-- **Filters.** One filter box (debounced; `search`, the same substring match
-  as Search) and the hashtag rail and Trending Topics strip (`hashtag`, every
-  picked tag) narrow whichever tab is open, and stay across tabs. On a phone
-  the rail opens from "# Tags".
+- **Filters.** One filter (`components/ui/ListFilter.tsx`, debounced;
+  `search`, the shared matching rule below) and the hashtag rail and Trending
+  Topics strip (`hashtag`, every picked tag) narrow whichever tab is open. The
+  words and tags live in the address with the tab (`?q=` and `?tags=`,
+  `artifacts/overhype-me/src/lib/facts-view.ts`), so the tab links keep them, a filtered view can be
+  shared, and Back and reload restore it; picking a tag is a history entry,
+  typing replaces the entry. On a phone the rail opens from "# Tags".
 - **Load more** on every tab (`hooks/use-fact-pages.ts`): pages by offset and
   total, starting again from page one when the tab or filter changes.
 - **Empty states** say why: "Nothing's hot yet…" on an unfiltered Hot Now,
@@ -84,19 +87,22 @@ facts"), so a tab switch's route focus lands on it.
 
 Frontend `Search.tsx` → `GET /facts` (`facts.ts:68-106`).
 
-**Plain SQL substring match, not full-text search or pgvector.** Text
-search is `ilike(factsTable.text, %${search}%)` (`facts.ts:75`) — a
-case-insensitive `LIKE`. `pgvector` (`facts.embedding`,
-`artifacts/api-server/src/lib/embeddings.ts`) exists in this codebase but is used **exclusively for
-AI duplicate detection at moderation time** — the public search box never
-touches it.
+**One matching rule, plain SQL, not full-text search or pgvector.** Search
+and every list filter use `artifacts/api-server/src/lib/textMatch.ts`
+(plan `docs/plans/PLAN_SEARCH_AND_FILTER.md` §3): the query is split into
+words, a leading `#` on a word is dropped, and an item matches when every
+word appears literally (`%` and `_` are plain characters), case-insensitively,
+in one of the fields its reader declares. A fact's fields are its words and
+its tag names; its words drop the name and pronoun placeholders and keep both
+forms of a conjugation pair (`factWords`), so a name never matches and the
+pool matches the same for everyone. `pgvector` (`facts.embedding`,
+`artifacts/api-server/src/lib/embeddings.ts`) is used **exclusively for AI
+duplicate detection at moderation time** — search never touches it.
 
-**A `#`-prefixed query routes to an exact hashtag match instead**
-(`Search.tsx:20-23` detects the prefix, server does
-`eq(hashtagsTable.name, hashtag)`, `facts.ts:88`) — this is also what a
-hashtag pill on any `FactCard` links to (`/search?q=%23{tag}`,
-`components/facts/FactCard.tsx:220-232`), making **Search the actual live
-hashtag-browsing surface** (there is no standalone hashtag page; see below).
+**A tag is a filter on the Facts list, not a search.** A hashtag pill on any
+`FactCard` links to the Facts page filtered to that tag (`/?tags={tag}`,
+`artifacts/overhype-me/src/lib/facts-view.ts`; the bare address opens its tab and keeps the
+query), and an old `/search?q=%23{tag}` address redirects there.
 
 **No relevance ranking** — `Search.tsx:28` hardcodes `sort:"newest"`,
 always `desc(factsTable.createdAt)`. A `sort:"trending"` option exists

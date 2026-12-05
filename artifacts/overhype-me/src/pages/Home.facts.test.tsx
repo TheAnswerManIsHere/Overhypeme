@@ -127,7 +127,7 @@ describe("the Facts page's tabs", () => {
     try {
       renderAt("/hot", () => 4);
       await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
-      fireEvent.change(screen.getByTestId("fact-filter"), { target: { value: "  roundhouse " } });
+      fireEvent.change(screen.getByRole("textbox", { name: "Filter these facts" }), { target: { value: "  roundhouse " } });
       await act(async () => { vi.advanceTimersByTime(350); });
       await waitFor(() => expect(factCalls.at(-1)?.get("search")).toBe("roundhouse"));
       fireEvent.click(screen.getAllByRole("button", { name: "#kicks" })[0]!);
