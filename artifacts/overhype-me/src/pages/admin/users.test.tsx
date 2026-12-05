@@ -162,6 +162,46 @@ describe("Admin → Users: typed forms", () => {
   });
 });
 
+describe("Admin → Users: Escape answers only the window in front (PR #1632, review round 1)", () => {
+  const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+  it("Escape on the delete confirmation closes only it, and mid-deletion closes nothing", async () => {
+    let release!: (r: Response) => void;
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url: string | URL | Request, init?: RequestInit) =>
+      (init?.method === "DELETE" ? new Promise<Response>((r) => { release = r; }) : base(url as string, init)));
+    await openMember("Bea Other", "content");
+    fireEvent.click(screen.getByTestId("member-delete"));
+    expect(screen.getByRole("dialog", { name: "Delete member" })).toBeTruthy();
+    escape();
+    expect(screen.queryByRole("dialog", { name: "Delete member" })).toBeNull();
+    expect(screen.getByTestId("member-sheet")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("member-delete"));
+    fireEvent.click(screen.getByTestId("member-delete-confirm"));
+    expect(await screen.findByText("Deleting Member…")).toBeTruthy();
+    escape();
+    expect(screen.getByText("Deleting Member…")).toBeTruthy();
+    expect(screen.getByTestId("member-sheet")).toBeTruthy();
+    release(json({ error: "Deletion failed" }, 500));
+    expect(await screen.findByText("Deletion Failed")).toBeTruthy();
+    expect(screen.getByTestId("member-sheet")).toBeTruthy();
+  });
+
+  it("with nothing over the sheet, Escape closes it, and asks first over a typed change", async () => {
+    await openMember("Tess Tester", "account");
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@test.local" } });
+    escape();
+    expect(screen.getByTestId("member-leave-confirm")).toBeTruthy();
+    escape();
+    expect(screen.queryByTestId("member-leave-confirm")).toBeNull();
+    expect(screen.getByTestId("member-sheet")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "tester@test.local" } });
+    escape();
+    await waitFor(() => expect(screen.queryByTestId("member-sheet")).toBeNull());
+  });
+});
+
 describe("Admin → Users: a slow result never lands on another member (PR #1608, review round 1)", () => {
   it("Tess's late answer updates her row, and Bea's sheet stays Bea's", async () => {
     let release!: (r: Response) => void;

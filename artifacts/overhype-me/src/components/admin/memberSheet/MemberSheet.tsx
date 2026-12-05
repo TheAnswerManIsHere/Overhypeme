@@ -3,7 +3,10 @@
  * @subsystem accounts-auth
  *
  * Built to the FactSheet pattern (components/admin/factSheet/FactSheet.tsx):
- * the same overlay, header tabs, leave question and Escape handling.
+ * the same overlay, header tabs and leave question. Escape, unlike the fact
+ * sheet's window listener, goes through FocusedDialog's onEscape, because the
+ * member sheet opens a window over itself (the delete dialog) and only the
+ * window in front may answer the key.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Ban, CheckCircle2, CreditCard, Infinity as InfinityIcon, Loader2, MailCheck, Save, Shield, Trash2, X } from "lucide-react";
@@ -693,14 +696,11 @@ export function MemberSheet({
     guard(() => { setTab(next); onTabChange?.(next); });
   }, [guard, onTabChange, tab]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (pendingLeave) setPendingLeave(null); // Escape on the question keeps editing
-      else close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  // Escape goes through the shared dialog stack, so only the window in front answers it: while the
+  // delete dialog is open over the sheet, Escape is that dialog's (and does nothing mid-deletion).
+  const onEscape = useCallback(() => {
+    if (pendingLeave) setPendingLeave(null); // Escape on the question keeps editing
+    else close();
   }, [close, pendingLeave]);
 
   const flags = member ? memberFlags(member) : [];
@@ -711,6 +711,7 @@ export function MemberSheet({
       <FocusedDialog
         aria-label={member ? `Member ${memberName(member)}` : "Member"}
         data-testid="member-sheet"
+        onEscape={onEscape}
         className="bg-card sm:border-2 border-border sm:rounded-sm w-full h-full sm:h-auto sm:max-w-4xl sm:max-h-[90vh] shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
