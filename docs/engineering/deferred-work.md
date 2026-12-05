@@ -619,8 +619,17 @@ re-gather it when the work is scheduled.
   - **Revisit trigger.** When classify-time signature stamping lands — wire this
     in the same pass.
 
-- **Stripe↔local membership reconciliation — the repair path for an event that
-  never arrives (PR #287).**
+- **~~Stripe↔local membership reconciliation — the repair path for an event that
+  never arrives (PR #287).~~ — SHIPPED, launch Phase 10 increments 4a and 4b,
+  PR #1554 (`088457c`), PR #1568 (`4b1eac9`) and PR #1589 (`a5dd4ed`).**
+  **Closed (Issue #1494):** a daily automatic check reads Stripe in both
+  directions, enumerating from Stripe so a payer with no local row is found,
+  repairs through the webhook's own paths, and escalates what it cannot fix.
+  It is automatic on David's instruction of 2026-12-03, overriding the
+  placement below (`decisions.md`). The design is
+  [`membership-entitlements.md`](../ai-context/membership-entitlements.md),
+  *The daily check against Stripe*. Residual: Issue #1590. Original entry
+  kept below for the reasoning.
   - **Launch plan placement (on my recommendation, David delegated 2026-10-13): blocking, Phase 10.** The plan's reconciliation runbook must repair **both** directions — including access wrongly kept, which no admin tool can revoke today — and find a payer with no local record by reading Stripe over a time window. It runs weekly through Seed and Soft. The automated job is not blocking; its trigger is the first mismatch the runbook finds with no explaining event.
   - **What.** Every Stripe event we *receive* is authoritative, fenced and
     idempotent, and duplicates and out-of-order deliveries are handled. What is
