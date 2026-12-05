@@ -796,7 +796,8 @@ async function purgeAccount(userId: string): Promise<void> {
     // The admin trail about the member keeps who acted, the kind of action
     // and when, and loses the member and every personal value
     // (PLAN_ADMIN_USERS_SUPPORT.md, settled decisions).
-    await scrubMemberActionsAtPurge(tx, userId);
+    const scrubbed = await scrubMemberActionsAtPurge(tx, userId);
+    if (scrubbed > 0) logger.info({ userId, scrubbed }, "[account-deletion] member history rows anonymized at purge");
 
     // Last: the user row. Its cascades take sessions, tokens, entitlements,
     // preferences, share intents and this request; `ncmec_reports` and
