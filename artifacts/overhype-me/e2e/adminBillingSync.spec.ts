@@ -611,7 +611,10 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
     const counts = (await summaryRes.json()) as { activeSubscribers: number; registeredMembers: number };
 
     await page.goto("/admin/billing", { waitUntil: "domcontentloaded" });
-    const modeChip = page.locator("p").filter({ hasText: /^Stripe Mode/ }).locator("span");
+    // The chip is the heading's own child span. While the mode loads it holds a
+    // BusyLabel, whose spans a descendant match would also catch: three
+    // elements, a strict-mode failure at once instead of a wait (Issue #1587).
+    const modeChip = page.locator("p").filter({ hasText: /^Stripe Mode/ }).locator(":scope > span");
     const modeToggle = page.getByRole("button", { name: /Switch to (Live|Test) Mode/ });
     const modePanel = modeToggle.locator("xpath=ancestor::div[contains(@class, 'bg-card')][1]");
     const verification = page.getByTestId("stripe-verification");
@@ -705,8 +708,22 @@ test.describe("Admin Billing — Stripe sync progress UI", () => {
     });
 
     await test.step("a refused switch to live keeps TEST and shows the server's reason", async () => {
+      // The mode is held back until the chip has been read while it loads, so
+      // the loading state is always seen, not only when CI is slow (Issue #1587).
+      let releaseMode!: () => void;
+      const modeHeld = new Promise<void>(resolve => { releaseMode = resolve; });
+      await page.route("**/api/admin/config", async route => {
+        await modeHeld;
+        await route.fallback();
+      });
       await page.reload();
+      await expect(modeChip, "Issue #1587: while the mode loads, the chip is one element reading Loading").toHaveText(
+        /Loading/,
+        { timeout: 15_000 },
+      );
+      releaseMode();
       await expect(modeChip).toHaveText("TEST", { timeout: 15_000 });
+      await page.unrouteAll({ behavior: "wait" });
       // Every text the chip shows from here on, so a LIVE flash between the
       // click and the error counts even if it is gone by the time we look.
       await modeChip.evaluate(el => {
