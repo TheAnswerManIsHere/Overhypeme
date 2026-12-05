@@ -62,7 +62,7 @@ export function ListFilter({
           onKeyDown={(e) => { if (e.key === "Escape" && text) { e.preventDefault(); clear(); } }}
           placeholder={`Filter ${listName}`}
           aria-label={`Filter ${listName}`}
-          className="h-10 w-full rounded-full border border-border bg-card pl-9 pr-9 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-primary transition-colors"
+          className="h-10 w-full rounded-full border border-border bg-card pl-9 pr-9 text-sm placeholder:text-muted-foreground focus-visible:border-primary transition-colors"
         />
         {text !== "" && (
           <button
