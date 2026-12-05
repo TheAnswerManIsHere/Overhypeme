@@ -118,7 +118,7 @@ test.describe("Pricing entry points (#1502)", () => {
       await page.goto("/library");
       const nav = page.locator("nav").first();
       const boxes = [];
-      for (const c of [nav.getByPlaceholder("Search facts, hashtags…"), chip(page), nav.getByRole("button", { name: "Open your profile" })]) {
+      for (const c of [nav.getByPlaceholder("Search facts, creators, tags, memes…"), chip(page), nav.getByRole("button", { name: "Open your profile" })]) {
         await expect(c).toBeVisible();
         boxes.push((await c.boundingBox())!);
       }

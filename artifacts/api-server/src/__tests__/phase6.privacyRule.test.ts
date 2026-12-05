@@ -30,6 +30,7 @@ import shareIntentsRouter from "../routes/shareIntents.js";
 import shareRouter, { __resetShareInviteGuardsForTests } from "../routes/share.js";
 import storageRouter from "../routes/storage.js";
 import handlesRouter from "../routes/handles.js";
+import searchRouter from "../routes/search.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { deletionStamp } from "../lib/contentVisibility.js";
 import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
@@ -77,7 +78,7 @@ function app(viewer: Viewer | "leaver") {
   if (!a) {
     const userId = viewer === "leaver" ? leaver : ids[viewer];
     const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, reactionsRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter, handlesRouter));
+    a = buildTestApp(auth, express.Router().use(memesRouter, overhypesRouter, reactionsRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter, handlesRouter, searchRouter));
     apps.set(viewer, a);
   }
   return a;
@@ -400,23 +401,92 @@ describe("the creator page lists only what the rule calls listable", () => {
 });
 
 /**
+ * Global search (plan docs/plans/PLAN_SEARCH_AND_FILTER.md, Security;
+ * increment 4): public-only for every caller, owners and admins included. A
+ * meme or Overhype is found, and counted, exactly when the rule lists it to a
+ * signed-out visitor; a fact only when it is public; and neither by the name
+ * of whoever it is about (Q8 part 1).
+ */
+describe("global search finds only what the rule calls listable", () => {
+  it("memes, Overhypes and facts in every audience and state, for every viewer", async () => {
+    const f = await insertLiveFact(
+      { text: `${PREFIX}{NAME} searches ${RUN} far.`, enrichment: buildPlaceholderFactEnrichment() },
+      withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} searches." }),
+    );
+    factIds.push(f.id);
+    const saved = factId;
+    factId = f.id;
+    const made: Array<{ kind: "meme" | "overhype"; id: number; listed: boolean }> = [];
+    try {
+      for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }]) {
+        const owner = c.state === "leaving" ? leaver : ids.owner!;
+        const listed = expected(c.isPublic, c.state, "anon") === "viewable";
+        made.push({ kind: "meme", id: (await meme(owner, c.isPublic, c.state)).id, listed });
+        if (c.state !== "quarantined") made.push({ kind: "overhype", id: (await overhype(owner, c.isPublic, c.state)).id, listed });
+      }
+    } finally {
+      factId = saved;
+    }
+    // A fact that is not live, and one restricted by a report: never found, nor their tag-free words.
+    const off = await insertLiveFact(
+      { text: `${PREFIX}{NAME} vanishes ${RUN} offline.`, enrichment: buildPlaceholderFactEnrichment() },
+      withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} vanishes." }),
+    );
+    const held = await insertLiveFact(
+      { text: `${PREFIX}{NAME} vanishes ${RUN} restricted.`, enrichment: buildPlaceholderFactEnrichment() },
+      withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} vanishes." }),
+    );
+    factIds.push(off.id, held.id);
+    await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, off.id));
+    await placeRestriction(db, { kind: "fact", key: held.id, cause: "report" });
+
+    const want = (kind: "meme" | "overhype") => made.filter((m) => m.kind === kind && m.listed).map((m) => m.id).sort();
+    const mine = (kind: "meme" | "overhype", items: Array<{ id: number }>) =>
+      items.map((i) => i.id).filter((id) => made.some((m) => m.id === id && m.kind === kind)).sort();
+    for (const v of VIEWERS) {
+      const res = await request(app(v)).get("/api/search").query({ q: `searches ${RUN}`, limit: "24" });
+      assert.equal(res.status, 200, v);
+      assert.ok(noStore(res), `${v}: search is never cached`);
+      const { memes, overhypes, facts } = res.body.groups;
+      assert.deepEqual(mine("meme", memes.items), want("meme"), `${v}: memes`);
+      assert.deepEqual(mine("overhype", overhypes.items), want("overhype"), `${v}: Overhypes`);
+      // The totals count nothing the rows would not show (earlier cases left no other item on this fact).
+      assert.equal(memes.total, want("meme").length, `${v}: meme total`);
+      assert.equal(overhypes.total, want("overhype").length, `${v}: Overhype total`);
+      assert.deepEqual(facts.items.map((x: { id: number }) => x.id), [f.id], `${v}: the public fact`);
+
+      const gone = await request(app(v)).get("/api/search").query({ q: `vanishes ${RUN}` });
+      for (const [type, g] of Object.entries(gone.body.groups) as Array<[string, { total: number }]>) {
+        assert.equal(g.total, 0, `${v}: a fact that is not public is found by no ${type}`);
+      }
+
+      // The name of whoever it is about: a meme's caption ("Owner Name"), an Overhype's subject ("Rex").
+      for (const name of ["Owner", "Rex"]) {
+        const byName = await request(app(v)).get("/api/search").query({ q: `${name} ${RUN}` });
+        assert.equal(byName.body.groups.memes.total + byName.body.groups.overhypes.total, 0, `${v}: "${name}" finds nothing`);
+      }
+    }
+  });
+});
+
+/**
  * The class detector (plan §1): every route file that reads memes or
  * Overhypes is either a surface above or owner-only, with its reason. It
  * catches a route file nobody added here; it cannot catch a new route inside
  * a file already listed, which is why each surface above is a route, not a file.
  */
 describe("every route file that reads memes or Overhypes is accounted for", () => {
-  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts", "handles.ts"];
+  const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts", "handles.ts", "search.ts"];
   const OWNER_ONLY: Record<string, string> = {
     "memberPictures.ts": "an Overhype's making and its result, scoped to req.user.id",
   };
   it("no unlisted route file names a meme or Overhype table, or the rule", () => {
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "routes");
-    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/overhypes|lib\/creators|contentRowOfObject/;
+    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/overhypes|lib\/creators|lib\/globalSearch|contentRowOfObject/;
     const found = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && pattern.test(fs.readFileSync(path.join(dir, f), "utf8")));
     for (const f of found) {
       assert.ok(SURFACES.includes(f) || f in OWNER_ONLY, `routes/${f} reads memes or Overhypes: add its surfaces to this suite, or name it owner-only with the reason`);
     }
-    assert.ok(found.includes("memes.ts") && found.includes("overhypes.ts"), "the detector finds the files it is meant to find");
+    assert.ok(found.includes("memes.ts") && found.includes("overhypes.ts") && found.includes("search.ts"), "the detector finds the files it is meant to find");
   });
 });

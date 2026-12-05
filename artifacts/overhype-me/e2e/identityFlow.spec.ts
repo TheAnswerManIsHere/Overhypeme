@@ -155,7 +155,7 @@ test.describe("Identity flow, Phase 1", () => {
     // Search submitted with Enter, from a fresh landing.
     await page.goto("/m/e2e-landing");
     await expectNoSheet(page);
-    const search = page.getByPlaceholder("Search facts, hashtags…").filter({ visible: true }).first();
+    const search = page.getByPlaceholder("Search facts, creators, tags, memes…").filter({ visible: true }).first();
     await search.fill("onions");
     await search.press("Enter");
     await page.waitForURL((u) => u.pathname === "/search");
@@ -322,7 +322,7 @@ test.describe("Identity flow, Phase 3: in-page actions ask first, then run", () 
     await phone.goto("/m/e2e-search-opener");
     await expect(phone.getByTestId("meme-image")).toBeVisible();
     await expectNoSheet(phone);
-    const search = phone.getByPlaceholder("Search facts, hashtags…").filter({ visible: true });
+    const search = phone.getByPlaceholder("Search facts, creators, tags, memes…").filter({ visible: true });
     await expect(search).toHaveCount(0);
     await phone.getByRole("button", { name: "Search" }).filter({ visible: true }).first().tap();
     await expect(sheet(phone)).toBeVisible();

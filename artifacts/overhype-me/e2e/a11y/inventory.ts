@@ -144,7 +144,7 @@ const customer: ScanEntry[] = [
     id: "home-member", declaration: "/", audience: "customer", url: "/", account: "free", prepare: publicFacts,
     ready: heading(/counted to infinity/i), states: [helpPanel],
   },
-  { id: "search", declaration: "/search", audience: "customer", url: "/search?q=infinity", account: "visitor", prepare: publicFacts, ready: heading(/search database/i) },
+  { id: "search", declaration: "/search", audience: "customer", url: "/search?q=infinity", account: "visitor", prepare: publicFacts, ready: heading(/^search$/i) },
   { id: "fact", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501", account: "visitor", prepare: publicFacts, ready: h1(/counted to infinity/i) },
   {
     id: "meme-builder", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501/meme", account: "visitor", prepare: publicFacts,

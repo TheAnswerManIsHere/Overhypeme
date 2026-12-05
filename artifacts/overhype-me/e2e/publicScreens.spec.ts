@@ -104,7 +104,7 @@ test.describe("Public described screens", () => {
     await page.goto("/");
     const navbar = page.getByRole("navigation").first();
     await expect(navbar.getByRole("link", { name: "Overhype.me" })).toBeVisible();
-    await expect(navbar.getByPlaceholder("Search facts, hashtags…")).toBeVisible();
+    await expect(navbar.getByPlaceholder("Search facts, creators, tags, memes…")).toBeVisible();
     await expect(navbar.getByRole("button", { name: /sign in/i })).toBeVisible();
     for (const link of ["Facts", "Library", "Activity"]) {
       await expect(page.getByRole("link", { name: link, exact: true })).toBeVisible();

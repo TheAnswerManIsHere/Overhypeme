@@ -139,7 +139,37 @@ facts"), so a tab switch's route focus lands on it.
 
 ## Search
 
-Frontend `Search.tsx` → `GET /facts` (`facts.ts:68-106`).
+**Global search is one read, `GET /search`** (`artifacts/api-server/src/routes/search.ts`,
+`artifacts/api-server/src/lib/globalSearch.ts`; plan `docs/plans/PLAN_SEARCH_AND_FILTER.md` §4,
+increment 4): given `q` and optionally one `type` (`facts`, `creators`,
+`tags`, `memes`, `overhypes`), it returns per type a page of matches, the
+total, and the offset of the next page (`limit` at most 24, `offset` at most
+2000). The nav's suggestions and the results page both call it, so a
+suggestion never shows what results would not. It is **public-only for every
+caller**, owners and admins included: facts pass `factPublic()`, creators
+`publicPageShown()`, memes `publiclyListable`, Overhypes `overhypeListable()`
+(which adds the fact's `factPublic()`, as `artifacts/api-server/src/lib/creators.ts` does), and tags
+are those carried by at least one public fact — a total counts nothing its
+rows would not show. Memes and Overhypes match their fact's words only, never
+a saved caption or a subject's name (David, Q8 part 1). Order within a type,
+each ending on an id: facts where every word starts a word before a mid-word
+match, then Wilson; creators whose handle starts with the first word first,
+then by handle; tags by prefix, then public fact count; memes and Overhypes
+newest first. A query with no words (blank, or only `#`) matches nothing.
+Unauthenticated, under the global limiter, `no-store`, `q` at most 100
+characters; `phase6.privacyRule.test.ts` covers it per kind, state and
+viewer, and its class detector lists `search.ts`.
+
+**The box** (`artifacts/overhype-me/src/components/search/GlobalSearchBox.tsx`) is the nav's on
+every page (the phone's search icon opens it, after the identity ask) and the
+results page's: a signed-in member's recent searches while empty; from two
+characters, suggestions (at most ten rows on desktop and six on a phone,
+taken from each type in turn; a leading `#` asks for tags only), each going
+to its item, creator page or the tag's filtered Facts list; Enter opens
+`/search?q=`. **The results page** (`artifacts/overhype-me/src/pages/Search.tsx`) shows each type
+with matches, its total and "See all" (`?type=`, paged with Load more); no
+query shows the box, the member's recent searches and a prompt; no match
+names the query and links the Facts list.
 
 **One matching rule, plain SQL, not full-text search or pgvector.** Search
 and every list filter use `artifacts/api-server/src/lib/textMatch.ts`
@@ -189,16 +219,12 @@ balance after it and the account balance never moves). Per list:
 `artifacts/overhype-me/src/lib/facts-view.ts`; the bare address opens its tab and keeps the
 query), and an old `/search?q=%23{tag}` address redirects there.
 
-**No relevance ranking** — `Search.tsx:28` hardcodes `sort:"newest"`,
-always `desc(factsTable.createdAt)`. A `sort:"trending"` option exists
-server-side (`desc(factsTable.commentCount)`, `facts.ts:103`) but no
-frontend page ever requests it.
-
-**Search history** (authenticated users only, silent no-op for anonymous,
-`users.ts:410-423`) is recorded on debounced queries `POST
-/users/me/search-history` but **not read back into `Search.tsx`** — it
-surfaces only on `Library.tsx`'s own "Search History" tab, a separate flow
-entirely.
+**Search history** (`POST /users/me/search-history`, signed-in members only)
+is written only by a submit — Enter in the box, or choosing a recent search
+(`useSubmitSearch`) — never by typing, choosing a suggestion, a list filter, or
+loading a results address (which is how the Library's Search History tab
+re-runs one). The box and the empty results page read it back as recent
+searches; the Library's tab keeps the full list.
 
 ## Hashtags
 
