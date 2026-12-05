@@ -3,6 +3,7 @@
  * @subsystem community
  */
 import { useRef, useState, type FormEvent } from "react";
+import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { Link, useSearch } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Flag } from "lucide-react";
@@ -53,6 +54,9 @@ export default function Report() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ reference: string; legal: boolean } | null>(null);
+  // The thank-you replaces the form, so focus moves to it (Issue #1596).
+  const doneRef = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(doneRef, done);
 
   const target: ReportTarget | null = parseReportLink(link);
   const legal = category !== null && LEGAL.has(category);
@@ -95,7 +99,7 @@ export default function Report() {
   if (done) {
     return (
       <Layout>
-        <div className="max-w-xl mx-auto px-4 py-12 space-y-4" data-testid="report-done">
+        <div ref={doneRef} className="max-w-xl mx-auto px-4 py-12 space-y-4" data-testid="report-done">
           <h1 className="text-2xl font-display font-bold uppercase">Thank you</h1>
           <p>We've received your report{done.reference ? ` (reference ${done.reference})` : ""}.</p>
           {done.legal && email

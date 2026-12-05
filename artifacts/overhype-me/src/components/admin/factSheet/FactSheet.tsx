@@ -46,6 +46,7 @@ import {
   type FactSheetView,
 } from "./factSheetView";
 import { describeHistory, historyFields, type FactHistoryEntry } from "./historyWords";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 export const FACT_SHEET_TABS = [
   { id: "overview", label: "Overview" },
@@ -313,7 +314,7 @@ function ReadingTab({ fact, onSaved, onDirtyChange }: { fact: FactSheetView; onS
           maxLength={HUMOR_NOTE_MAX_CHARS}
           rows={4}
           aria-label="Humor note"
-          className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:border-primary"
+          className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm focus:border-primary"
         />
         <p className="text-xs text-muted-foreground">
           {approved
@@ -491,7 +492,7 @@ function DeletePanel({ factId, busy, acting, onConfirm, onCancel }: { factId: nu
           inputMode="numeric"
           aria-label="Type the fact's number to confirm"
           data-testid="delete-fact-typed"
-          className="mt-1 block w-40 rounded-sm border border-border bg-background px-2 py-1 font-mono text-sm focus:outline-none focus:border-destructive"
+          className="mt-1 block w-40 rounded-sm border border-border bg-background px-2 py-1 font-mono text-sm focus:border-destructive"
         />
       </label>
       <div className="flex gap-2">
@@ -742,13 +743,14 @@ export function FactSheet({
               long fact (up to 2,000 characters) never pushes the tabs or the
               footer off a phone (PR #1217 round 1). */}
           {fact && <p className="text-sm text-foreground whitespace-pre-wrap max-h-[25dvh] overflow-y-auto" data-testid="sheet-wording">{fact.text}</p>}
-          <div role="tablist" aria-label="Fact sheet" className="flex flex-wrap gap-x-1 -mb-3">
+          <div role="tablist" onKeyDown={rovingKeys} aria-label="Fact sheet" className="flex flex-wrap gap-x-1 -mb-3">
             {FACT_SHEET_TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
+                tabIndex={rovingTabIndex(tab === t.id)}
                 data-testid={`sheet-tab-${t.id}`}
                 onClick={() => { if (t.id !== tab) guard(() => setTab(t.id)); }}
                 className={`px-3 py-2 text-xs font-bold uppercase tracking-wide whitespace-nowrap border-b-2 transition-colors ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}

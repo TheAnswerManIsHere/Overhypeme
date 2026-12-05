@@ -104,7 +104,7 @@ export function EmailAddressCard({ profile }: { profile: UserProfile }) {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
               placeholder="New email address"
-              className="w-full max-w-md bg-secondary border border-border rounded-sm px-3 py-2 text-foreground outline-none focus:border-primary transition-colors"
+              className="w-full max-w-md bg-secondary border border-border rounded-sm px-3 py-2 text-foreground focus:border-primary transition-colors"
             />
           </PausedWhenReadOnly>
           <PausedWhenReadOnly>

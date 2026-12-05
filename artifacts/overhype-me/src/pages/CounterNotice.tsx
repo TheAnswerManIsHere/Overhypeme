@@ -2,7 +2,8 @@
  * @purpose A copyright counter-notice (launch Phase 9, increment 3): reached only by the link in the removal email, whose token rides in the URL fragment so no request line or log carries it. Works signed in or out, a suspended account included. Shows which removal it answers (never who complained), and asks for every element the published Copyright Policy lists, in its words.
  * @subsystem community
  */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { Link } from "wouter";
 import { Scale } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
@@ -43,6 +44,9 @@ export default function CounterNotice() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // The receipt replaces the form, so focus moves to it (Issue #1596).
+  const doneRef = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(doneRef, done);
 
   useEffect(() => {
     if (!token) return;
@@ -94,7 +98,7 @@ export default function CounterNotice() {
     </>);
   }
   if (done) {
-    return wrap(<div data-testid="counter-done" className="space-y-3">
+    return wrap(<div ref={doneRef} data-testid="counter-done" className="space-y-3">
       <h1 className="text-2xl font-display font-bold uppercase">Received</h1>
       <p>We've received your counter-notice about copyright notice {ctx.reference}. We'll check it and email you at {f.email}. If we accept it, we send it to the person who sent the notice, and restore your {NOUN[ctx.kind]} between 10 and 14 business days after today, unless they tell us they have filed a court action.</p>
     </div>);

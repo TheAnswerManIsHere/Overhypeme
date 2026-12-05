@@ -11,6 +11,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { EvaluationWizard, type EvaluationKind } from "@/components/admin/EvaluationWizard";
 import { EvaluationsList } from "@/components/admin/EvaluationsList";
 import { PromptRecipes } from "@/components/admin/PromptRecipes";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 type Tab = "models" | "prompts" | "paths";
 
@@ -47,13 +48,14 @@ export default function EvalDashboard() {
   return (
     <AdminLayout title="Eval">
       <div className="max-w-5xl mx-auto p-4 space-y-4">
-        <div role="tablist" aria-label="Eval" className="flex gap-1 border-b border-border">
+        <div role="tablist" onKeyDown={rovingKeys} aria-label="Eval" className="flex gap-1 border-b border-border">
           {TABS.map((t) => (
             <button
               key={t.id}
               role="tab"
               type="button"
               aria-selected={tab === t.id}
+              tabIndex={rovingTabIndex(tab === t.id)}
               onClick={() => choose(t.id)}
               data-testid={`eval-tab-${t.id}`}
               className={`px-4 py-2 text-sm font-bold -mb-px border-b-2 ${tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
