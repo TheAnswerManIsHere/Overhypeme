@@ -3,6 +3,7 @@ import { reportShareOpen } from "@/lib/shareMarker";
 import { AuthFailedBanner } from "@/components/auth/AuthFailedBanner";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 import { AccountIdentityMirror } from "@/components/auth/AccountIdentityMirror";
+import { SeenRecorder } from "@/components/facts/SeenRecorder";
 import { lazyWithRetry as lazy } from "@/lib/lazy-retry";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation, useSearch } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -295,6 +296,7 @@ function Router() {
       <PrefetchCriticalRoutes />
       <AuthProfileSync />
       <AccountIdentityMirror />
+      <SeenRecorder />
       <SetupRedirect />
       <ShareLinkResolver />
       <PendingActionRunner />

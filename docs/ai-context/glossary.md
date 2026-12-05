@@ -891,7 +891,42 @@ named tab or a filter never moves the visitor. One filter box and the
 hashtags narrow whichever tab is open. Hot Now and G.O.A.T cards carry the
 fact's **real rank**: one plus the number of public facts ahead of it in the
 whole catalogue, the same under any filter, ties sharing a number, and on
-G.O.A.T the number the fact's own page shows. Issue #1616, increment 2.
+G.O.A.T the number the fact's own page shows. Issue #1616, increment 2. On a
+phone the list shows [compact cards](#compact-card) and, for a visitor back
+after a week, the [returning-visitor strip](#returning-visitor-strip)
+(increment 3).
+→ [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
+
+### Compact card
+
+The Facts page's phone presentation of a fact: its text and one slim line
+(rank on Hot Now and G.O.A.T, reaction total, "More"); a tap expands it in
+place to the full [fact card](#fact-card), one open at a time. Only the Facts
+page shows it; every other screen shows the fact card unchanged. Issue #1616,
+increment 3 (Q9: 1).
+→ [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
+
+### Seen list
+
+The facts whose text a visitor has been **shown** in a public fact card:
+visible in the viewport, never merely fetched or mounted below the fold. An
+eligible member's is kept on the account, across devices
+(`user_fact_preferences`: `last_displayed_at`, plus the retired
+[Spotlight](#spotlight)'s `last_seen_as_hero_at`); everyone else's is kept in
+the browser, and joins the account at sign-in. The latest recorded display is
+the visitor's **last visit**. Read only by the
+[returning-visitor strip](#returning-visitor-strip). Issue #1616, increment 3
+(Q10: 2); named in the Privacy Policy.
+→ [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
+
+### Returning-visitor strip
+
+A slim two-line "Welcome back" strip above the Facts page's list, offering the
+hottest fact with heat that is not on the visitor's [seen list](#seen-list) and
+not on the open tab's first screen; shown once per session, only to a named
+visitor whose last visit is seven or more days old, and never when no fact
+qualifies. The successor of the [Spotlight](#spotlight). Issue #1616, increment
+3 (Q6, Q8: 1).
 → [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
 
 ### Top Facts
@@ -908,8 +943,8 @@ Fact"), drawn from the 50 hottest facts. Removed with its endpoint
 (`GET /api/facts/hero`) when the [Facts page](#facts-page)'s tabs replaced
 Home's feed (Issue #1616). Which facts it showed a visitor is kept — in the
 browser, and on a member's account as `user_fact_preferences.last_seen_as_hero_at`
-— as part of what they have seen, for the returning-visitor strip (Issue #1616,
-increment 3).
+— as part of their [seen list](#seen-list); the
+[returning-visitor strip](#returning-visitor-strip) took its place.
 
 ### Wilson score
 

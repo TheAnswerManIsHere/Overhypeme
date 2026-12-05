@@ -1,19 +1,22 @@
-import * as React from "react"
+/**
+ * @purpose Whether the viewport is phone width (below Tailwind's `md`, 768px), read synchronously on the first render so a phone never paints the desktop layout first, and kept current as the window changes.
+ * @subsystem public-site
+ */
+import { useSyncExternalStore } from "react"
 
 const MOBILE_BREAKPOINT = 768
+const PHONE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
 
-export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
+function query(): MediaQueryList | null {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY) : null
+}
 
-  React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
-    }
-    mql.addEventListener("change", onChange)
-    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
-    return () => mql.removeEventListener("change", onChange)
-  }, [])
+function subscribe(onChange: () => void): () => void {
+  const mql = query()
+  mql?.addEventListener("change", onChange)
+  return () => mql?.removeEventListener("change", onChange)
+}
 
-  return !!isMobile
+export function useIsMobile(): boolean {
+  return useSyncExternalStore(subscribe, () => query()?.matches ?? false, () => false)
 }

@@ -8,6 +8,7 @@ import { FactComments } from "./FactComments";
 import { FactActionCluster } from "./FactActionCluster";
 import { HighlightedFactText } from "./HighlightedFactText";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
+import { useRecordDisplay } from "@/hooks/use-record-display";
 import { tagHref } from "@/lib/facts-view";
 
 type Size = "feed" | "detail";
@@ -105,6 +106,11 @@ export function FactCard({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The fact counts as seen once its text is on screen (Issue #1616,
+  // increment 3); nothing about the card changes for it.
+  const textRef = useRef<HTMLHeadingElement>(null);
+  useRecordDisplay(textRef, fact.id);
+
   const commentsRegionId = `fact-${fact.id}-comments`;
 
   // Opacity is driven via inline style (and matched by framer-motion's
@@ -148,12 +154,12 @@ export function FactCard({
         {/* Fact text — a feed card links to the detail page; on the
             detail page itself we're already there, so we render plain text. */}
         {isDetail ? (
-          <h1 className="text-2xl md:text-3xl font-display font-bold text-foreground leading-tight uppercase tracking-tight mb-4">
+          <h1 ref={textRef} className="text-2xl md:text-3xl font-display font-bold text-foreground leading-tight uppercase tracking-tight mb-4">
             {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
           </h1>
         ) : (
           <Link href={`/facts/${fact.id}`} className="block w-full text-left mb-4 hover:opacity-90 transition-opacity">
-            <h3 className="text-lg sm:text-xl md:text-2xl font-display font-bold text-foreground leading-tight uppercase tracking-tight">
+            <h3 ref={textRef} className="text-lg sm:text-xl md:text-2xl font-display font-bold text-foreground leading-tight uppercase tracking-tight">
               {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
             </h3>
           </Link>

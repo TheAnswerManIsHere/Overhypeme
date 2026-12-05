@@ -39,13 +39,14 @@ export function Navbar() {
     query: { queryKey: getGetMyProfileQueryKey(), enabled: isAuthenticated, staleTime: 60_000 }
   });
   // Cold visitor on mobile = nobody is logged in AND we don't yet have a stored
-  // name.  In that state we collapse the avatar/login chip so the top bar
-  // is just the wordmark + search icon — the inline name input on Home does
-  // the onboarding work instead of a competing nav button.
+  // name.  In that state we collapse the name tag and the login chip so the
+  // top bar is just the wordmark + search icon — the identity sheet does the
+  // onboarding work instead of a competing nav button.
   const isColdMobile = !isAuthenticated && !authLoading && !name;
 
   // The phone header's height, published as --mobile-header-h so a page bar
-  // can pin just below it whatever rows it shows (the Facts page's tabs).
+  // can pin just below it whatever rows it shows (the Facts page's tabs; the
+  // search row opens under the top bar).
   const mobileHeaderRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = mobileHeaderRef.current;
@@ -149,6 +150,11 @@ export function Navbar() {
           {/* Right cluster: search icon, then avatar — mirrors desktop's
               "avatar lives in the top-right corner" rule. */}
           <div className="flex items-center gap-2">
+            {/* The name and pronouns editor, signed out (Issue #1616, increment 3:
+                the row that held it under the top bar is gone). Signed in, the
+                avatar opens Profile, where the name is edited. A visitor with no
+                name yet meets the identity sheet instead. */}
+            {!isAuthenticated && !authLoading && !isColdMobile && <NameTag compact />}
             <button
               onClick={() => (mobileSearchOpen ? setMobileSearchOpen(false) : askBefore(() => setMobileSearchOpen(true)))}
               className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
@@ -168,14 +174,6 @@ export function Navbar() {
             ) : null}
           </div>
         </div>
-
-        {/* Identity row — full-width, prominent. THE personalization affordance,
-            so it earns its visual weight underneath the top bar. */}
-        {!isColdMobile && (
-          <div className="px-4 pb-2 flex items-center justify-center">
-            <NameTag />
-          </div>
-        )}
 
         {/* Inline search expansion */}
         {mobileSearchOpen && (
