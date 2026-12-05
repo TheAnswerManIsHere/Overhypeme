@@ -149,7 +149,7 @@ Dynamic redirect rules (`http_request_dynamic_redirect` phase), in order:
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| IP geolocation (`CF-IPCountry`) | **on** | The onboarding screen pre-ticks the marketing box only for a visitor Cloudflare places in the US (`artifacts/api-server/src/routes/onboarding.ts`, `marketingDefaultFor`). |
+| IP geolocation (`CF-IPCountry`) | **on** | The onboarding screen pre-ticks every mailing-list box only for a visitor Cloudflare places in the US (`artifacts/api-server/src/routes/onboarding.ts`, `marketingDefaultFor`). |
 | WebSockets | on | Default, no dependency. |
 | IPv6 | on | — |
 | Pseudo IPv4, True-Client-IP | off | Default, no dependency. The app reads `CF-Connecting-IP` (`docs/cloudflare-rate-limits.md`). |

@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../routes");
 const FILES = [
   "reviews.ts", "admin.ts", "gags.ts", "adminReferenceResearch.ts",
-  "accountDeletion.ts", "accountSuspension.ts", "adminCredits.ts", "ageCorrection.ts", "handles.ts", "adminSomeoneElse.ts",
+  "accountDeletion.ts", "accountSuspension.ts", "adminCredits.ts", "adminMemberBilling.ts", "ageCorrection.ts", "handles.ts", "adminSomeoneElse.ts",
 ];
 const IN_SCOPE = /^\/admin\/(reviews|facts|references|users)\b/;
 const RECORDS = /record(AdminActions?|MemberAction)\(/;
@@ -57,6 +57,7 @@ const EXEMPT: Record<string, string> = {
   "POST /admin/users/:id/revoke-lifetime": "membership_history's admin_revoke event, with performedByAdminId, is the record",
   "POST /admin/users/:id/credits": "the credit ledger entry, with its admin actor, is the record (lib/credits)",
   "POST /admin/users/:id/handle/reassign": "handle_history, with the admin who reassigned it, is the record (lib/handles.ts)",
+  "POST /admin/users/:id/stripe-recheck": "queues the re-check and changes nothing itself; each repair it applies writes member_stripe_repair, naming this admin, in the repair's own transaction (lib/stripeCheck/repair.ts, attribution)",
   "POST /admin/users/enable-notifications": "turns on alert email for every administrator: a setting of the console's own staff, not a change to one member",
 };
 

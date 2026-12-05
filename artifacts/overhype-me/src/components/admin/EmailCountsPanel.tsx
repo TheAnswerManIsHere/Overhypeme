@@ -1,15 +1,19 @@
 /**
- * @purpose The admin dashboard's email panel (launch Phase 12, increment 5; plan *Counts*, *Admin/User UX Impact*): what members answered at sign-up, what they have chosen now, which addresses are blocked from delivery, choices turned off lately by where the change came from, and the last Fact of the Day batch — three things kept apart. Loading, loaded and failed-with-retry; a zero is shown as 0.
+ * @purpose The admin dashboard's email panel (launch Phase 12, increment 5; plan *Counts*, *Admin/User UX Impact*): what members answered at sign-up for each list (Issue #1535), what they have chosen now, which addresses are blocked from delivery, choices turned off lately by where the change came from, and the last Fact of the Day batch — three things kept apart. Loading, loaded and failed-with-retry; a zero is shown as 0.
  * @subsystem email
  */
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Mail, RefreshCw } from "lucide-react";
+import { EMAIL_LISTS } from "@/lib/emailLists";
 
 type TurnOffSource = "profile" | "unsubscribe_link" | "mail_client_one_click" | "complaint" | "hard_bounce";
 
+export interface SignupAnswerCounts { ticked: number; default_checked: number; declined: number; none: number }
+
 export interface EmailCounts {
   onboarded: number;
-  signupAnswers: { ticked: number; default_checked: number; declined: number; none: number };
+  /** Per list, keyed by topic (Issue #1535). */
+  signupAnswers: Record<string, SignupAnswerCounts>;
   choicesOn: { fact_of_the_day: number; product_news: number };
   turnedOff: { last7Days: Record<TurnOffSource, number>; last30Days: Record<TurnOffSource, number> };
   suppressions: { hard_bounce: number; complaint: number; invite_block: number };
@@ -97,10 +101,18 @@ export function EmailCountsPanel() {
       {counts && (
         <div className="px-5 py-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <Group title="Sign-up answer" note={`What the ${counts.onboarded} members who finished signing up answered then. Never changed later.`}>
-            <Row label="Ticked the box" value={counts.signupAnswers.ticked} />
-            <Row label="Left it ticked" value={counts.signupAnswers.default_checked} />
-            <Row label="Unticked it" value={counts.signupAnswers.declined} />
-            <Row label="Not recorded" value={counts.signupAnswers.none} />
+            {EMAIL_LISTS.filter((l) => counts.signupAnswers[l.topic]).map((l) => {
+              const a = counts.signupAnswers[l.topic]!;
+              return (
+                <div key={l.topic} className="mb-2" data-testid={`email-counts-signup-${l.topic}`}>
+                  <p className="text-xs font-medium text-foreground">{l.name}</p>
+                  <Row label="Ticked the box" value={a.ticked} />
+                  <Row label="Left it ticked" value={a.default_checked} />
+                  <Row label="Unticked it" value={a.declined} />
+                  <Row label="Not recorded" value={a.none} />
+                </div>
+              );
+            })}
           </Group>
           <Group title="Chosen now" note="Members whose email is switched on today.">
             <Row label="Fact of the Day" value={counts.choicesOn.fact_of_the_day} />

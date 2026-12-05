@@ -89,6 +89,10 @@ export const ADMIN_ACTION_VALUES = [
   "member_unsuspended",
   "member_deletion_purge_now",
   "member_deletion_cancelled",
+  // A repair a member's re-check against Stripe applied for them, written in
+  // the repair's own transaction and naming the admin who started the
+  // re-check (PLAN_ADMIN_USERS_SUPPORT.md, increment 2).
+  "member_stripe_repair",
 ] as const;
 
 export type AdminAction = (typeof ADMIN_ACTION_VALUES)[number];

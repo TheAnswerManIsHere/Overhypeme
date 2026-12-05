@@ -44,6 +44,14 @@
  * row, no repair) and an outcome row after, naming the actor: the automatic
  * check (no actor id), or the admin who pressed the button. The dashboard
  * counts the outcome rows (`panel.ts`, `readStripeCheckDashboard`).
+ *
+ * **A repair for one member** (the member re-check, member.ts; plan
+ * PLAN_ADMIN_USERS_SUPPORT.md, *History recording*) adds two things. It is
+ * refused, before anything is applied, unless Stripe's answer binds the object
+ * to that member (`expectedUserId`). And the member's History row, naming the
+ * admin, is written inside the apply transaction (`onChange`, which the
+ * re-check supplies): a change that commits carries its record, which the
+ * outcome row, written after the commit, cannot promise.
  */
 import type Stripe from "stripe";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -125,6 +133,14 @@ export interface RepairOptions {
   jobId?: number | null;
   /** The plain sentence of the finding, kept on the History row so the dashboard can say what was fixed. */
   sentence?: string;
+  /** Apply only if Stripe's answer binds the object to this member; otherwise refused, nothing written. */
+  expectedUserId?: string;
+  /**
+   * Run in the apply transaction when the repair changes something, before it
+   * commits: a throw undoes the repair. The member re-check writes the
+   * member's History row here.
+   */
+  onChange?: (tx: Tx, change: { removed: boolean }) => Promise<void>;
 }
 
 /** Each kind's object, by its Stripe id prefix: the kind selects a path, and the object must be of the type that path reads. */
@@ -153,6 +169,8 @@ type HistoryRow = typeof membershipHistoryTable.$inferInsert;
 /** What one repair prepared: entitlement writes, a credit write, history rows, and how to send notices. */
 interface Work {
   userId: string | null;
+  /** The account the object's own Stripe record names (its `userId` metadata, which our server wrote), when it names one. */
+  claimedUserId?: string | null;
   entitlements: Prepared[];
   pack?: PackPrepared;
   history: HistoryRow[];
@@ -223,7 +241,18 @@ async function repair(req: RepairRequest, opts: RepairOptions): Promise<RepairOu
   else if (req.kind === "access_kept") work = await lifetimeRefundWork(stripe, id);
   else work = await purchaseWork(stripe, id, req.missedDisputeCreations);
   if ("outcome" in work) return work;
-  return applyWork(work, opts.allowRemoval);
+  if (opts.expectedUserId !== undefined) {
+    // Both must agree: the account Stripe's answer binds it to, and any existing account its own record names.
+    const claimed = await existingUser(work.claimedUserId);
+    if (work.userId !== opts.expectedUserId || (claimed !== null && claimed !== opts.expectedUserId)) {
+      await releaseWork(work);
+      return {
+        outcome: "refused",
+        reason: work.userId === null ? "Stripe's answer binds it to no account" : "Stripe's records name a different account for it",
+      };
+    }
+  }
+  return applyWork(work, opts.allowRemoval, opts.onChange);
 }
 
 // ─── What each kind prepares ────────────────────────────────────────────────
@@ -286,7 +315,7 @@ async function subscriptionWork(stripe: StripeApi, subscriptionId: string, misse
   }
   const unrecorded = disputes.filter((d) => !recorded.has(d.id));
   return {
-    userId: prepared.verified.userId, entitlements, history: [], judgeNoticesByTier: disputes.length > 0,
+    userId: prepared.verified.userId, claimedUserId: sub.metadata?.userId ?? null, entitlements, history: [], judgeNoticesByTier: disputes.length > 0,
     ...(unrecorded.length ? { newDisputes: noticesOwed(unrecorded, missedDisputeCreations) } : {}),
   };
 }
@@ -308,7 +337,7 @@ async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean,
     const disputed = pack.kind === "credit_pack" && (pack.money.disputeOpen || pack.money.disputedCents > 0);
     const disputes = disputed ? await disputesOn(stripe, pack.paymentIntentId) : [];
     if (disputes === null) { await releasePackPrepared(pack); return noop("incomplete_enumeration"); }
-    return { userId: expectedUserId, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedDisputeCreations) } : {}) };
+    return { userId: expectedUserId, claimedUserId: session.metadata?.userId ?? null, entitlements: [], pack, history: [], ...(disputes.length ? { newDisputes: noticesOwed(disputes, missedDisputeCreations) } : {}) };
   }
   const purchase = await prepareOneTimeCheckout(stripe, sessionId, { expectedUserId });
   if (purchase.kind === "noop") return purchase.reason === "not_membership_product"
@@ -331,7 +360,7 @@ async function checkoutWork(stripe: StripeApi, sessionId: string, live: boolean,
     entitlements.push({ kind: "dispute", lease: purchase.lease, dispute, sourceType: "stripe_lifetime_payment", providerRef: pi });
   }
   return {
-    userId: expectedUserId, entitlements, history: [], judgeNoticesByTier: true,
+    userId: expectedUserId, claimedUserId: session.metadata?.userId ?? null, entitlements, history: [], judgeNoticesByTier: true,
     ...(disputes.items.length ? { newDisputes: noticesOwed(disputes.items, missedDisputeCreations) } : {}),
   };
 }
@@ -352,7 +381,7 @@ async function invoiceWork(stripe: StripeApi, invoiceId: string): Promise<Work |
   const pack = await prepareMembershipGrant(stripe, invoiceId, sub, userId);
   if (pack.kind === "noop") return noop(pack.reason);
   return {
-    userId, entitlements: [], pack,
+    userId, claimedUserId: sub.metadata?.userId ?? null, entitlements: [], pack,
     history: [{
       userId, event: "invoice_paid", plan: local?.plan ?? undefined, amount: invoice.amount_paid, currency: invoice.currency,
       stripeInvoiceId: invoiceId, stripeSubscriptionId: subscriptionId, stripePaymentIntentId: pack.kind === "credit_pack" ? pack.paymentIntentId : undefined,
@@ -437,13 +466,15 @@ async function snapshot(tx: Tx, userId: string): Promise<{ tier: string | null; 
   return { tier: user?.tier ?? null, credits: ledger?.sum ?? 0, state: JSON.stringify({ tier: user?.tier, sources, purchases, ledger, disputes }) };
 }
 
-async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutcome> {
-  const release = async () => {
-    // One lease may stand behind several prepared writes (a composed purchase): released once.
-    const first = work.entitlements[0];
-    if (first) await releasePrepared(first);
-    if (work.pack) await releasePackPrepared(work.pack);
-  };
+async function releaseWork(work: Work): Promise<void> {
+  // One lease may stand behind several prepared writes (a composed purchase): released once.
+  const first = work.entitlements[0];
+  if (first) await releasePrepared(first);
+  if (work.pack) await releasePackPrepared(work.pack);
+}
+
+async function applyWork(work: Work, allowRemoval: boolean, onChange?: RepairOptions["onChange"]): Promise<RepairOutcome> {
+  const release = () => releaseWork(work);
   try {
     const result = await runBoundedApply(async (tx) => {
       const userId = work.userId;
@@ -474,6 +505,8 @@ async function applyWork(work: Work, allowRemoval: boolean): Promise<RepairOutco
       const removed = lostAccess || lostCredits;
       if (removed && !allowRemoval) throw new Held();
       const changed = before === null || after === null ? notifications.length > 0 || granted : before.state !== after.state || history.length > 0;
+      // Whatever the caller records of the change commits with it, or neither does.
+      if (changed && onChange) await onChange(tx, { removed });
       // A composed purchase's notices are judged on the whole transaction: a member who never had the access is not told they lost it.
       const notices = work.judgeNoticesByTier
         ? (lostAccess ? notifications.slice(-1) : [])

@@ -4,7 +4,7 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { backfillListChoices, ChoiceBlockedError, isListTopic, memberListBlock, readChoices, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
+import { backfillListChoices, ChoiceBlockedError, repairSignupRecords, isListTopic, memberListBlock, readChoices, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
 import type { EmailSuppressionReason } from "@workspace/db/schema";
 import { logger } from "../lib/logger";
 import { readEmailCounts } from "../lib/emailCounts";
@@ -67,6 +67,10 @@ router.put("/users/me/email-choices", async (req: Request, res: Response) => {
 router.get("/admin/email-counts", requireAdmin, async (_req: Request, res: Response) => {
   res.set("cache-control", "no-store");
   try {
+    // The sign-up records are filed first (Issue #1535): a sign-up the
+    // previous release completed during a deploy overlap is counted under its
+    // answer, not as "not recorded".
+    await repairSignupRecords();
     res.json(await readEmailCounts());
   } catch (err) {
     logger.error({ err }, "[email-counts] read failed");

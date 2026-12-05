@@ -48,6 +48,7 @@ import { checkImage } from "./imageCheck";
 import { renderCoverageProblems, settledBaselineRenders } from "../aiBaselineCoverage";
 
 import { requiredLegalVersions } from "../../lib/legalAcceptance";
+import { LIST_WORDING_VERSION } from "../../lib/listWording";
 /**
  * Two decoded pictures (raw pixels, same size) are the same drawing when no colour value differs by more than
  * SAME_DRAWING_TOLERANCE: each saved meme carries its own invisible watermark (image tracing, #912), which moves
@@ -269,7 +270,7 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
     // Set-up records the account's agreement to the current Terms and Privacy
     // page (launch Phase 14, increment 4).
     const onboarding = {
-      pronouns: "they/them", dobYear: "1990", dobMonth: "1", dobDay: "1", marketingOptIn: false, captchaToken: "baseline",
+      pronouns: "they/them", dobYear: "1990", dobMonth: "1", dobDay: "1", listChoices: { fact_of_the_day: false, product_news: false }, listWordingVersion: LIST_WORDING_VERSION, captchaToken: "baseline",
       legalAcceptance: requiredLegalVersions(),
     };
     // Each account takes the step its state asks for: set-up (which records

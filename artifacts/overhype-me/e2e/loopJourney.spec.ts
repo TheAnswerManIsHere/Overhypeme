@@ -107,9 +107,9 @@ async function registerConfirmOnboard(page: Page, email: string, name: string, p
   await page.goto(await waitForEmailLink({ to: email, linkPath: "/verify-email", since: registeredAt }));
   await expect(page.getByRole("heading", { name: /one quick set-up/i })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "they/them" }).click();
-  await page.getByLabel("Month").fill("6");
-  await page.getByLabel("Day").fill("15");
-  await page.getByLabel("Year").fill("1990");
+  await page.getByLabel("Month", { exact: true }).fill("6");
+  await page.getByLabel("Day", { exact: true }).fill("15");
+  await page.getByLabel("Year", { exact: true }).fill("1990");
   await page.getByTestId("onboard-legal-agree").check();
   const finish = page.getByRole("button", { name: "Finish set-up" });
   await expect(finish).toBeEnabled({ timeout: 30_000 });

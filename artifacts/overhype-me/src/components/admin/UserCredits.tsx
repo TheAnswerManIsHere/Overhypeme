@@ -1,5 +1,5 @@
 /**
- * @purpose An account's credits on the admin Users page (launch Phase 7, plan PLAN_PHASE7_IMAGE_OFFERING.md §1): the balance, the ledger newest first, and an adjustment with a required note. The server decides; this only shows what it said.
+ * @purpose An account's credits on the admin Users page (launch Phase 7, plan PLAN_PHASE7_IMAGE_OFFERING.md §1; PLAN_ADMIN_USERS_SUPPORT.md increment 2): the balance, the whole ledger newest first, paged with Show more, each entry with its kind, who made it and its note, and an adjustment with a required note. The server decides; this only shows what it said.
  * @subsystem membership
  */
 import { useEffect, useState } from "react";
@@ -30,7 +30,8 @@ function newRequestId(): string {
  * container can ask before leaving it (the member sheet's unsaved-change guard).
  */
 export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirtyChange?: (dirty: boolean) => void }) {
-  const [data, setData] = useState<{ balance: number; entries: CreditEntry[] } | null>(null);
+  const [data, setData] = useState<{ balance: number; entries: CreditEntry[]; total: number } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -39,16 +40,25 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  async function load(signal?: AbortSignal) {
+  /** The first page (offset 0), or the next one appended to what is shown. */
+  async function load(signal?: AbortSignal, offset = 0) {
     setLoadError(null);
+    if (offset > 0) setLoadingMore(true);
     try {
-      const res = await fetch(`/api/admin/users/${userId}/credits`, { credentials: "include", signal });
-      const body = (await res.json()) as { balance?: number; entries?: CreditEntry[]; error?: string };
+      const res = await fetch(`/api/admin/users/${userId}/credits?offset=${offset}`, { credentials: "include", signal });
+      const body = (await res.json()) as { balance?: number; entries?: CreditEntry[]; total?: number; error?: string };
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-      setData({ balance: body.balance ?? 0, entries: body.entries ?? [] });
+      const entries = body.entries ?? [];
+      setData((prev) => ({
+        balance: body.balance ?? 0,
+        entries: offset === 0 || !prev ? entries : [...prev.entries, ...entries],
+        total: body.total ?? entries.length,
+      }));
     } catch (err) {
       if (signal?.aborted) return;
       setLoadError(err instanceof Error ? err.message : "Could not load credits");
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -109,7 +119,9 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
           {data.entries.length === 0 ? (
             <p className="text-sm text-muted-foreground">No credits yet. The free credit arrives when the email is verified.</p>
           ) : (
-            <ul className="text-xs divide-y divide-border border border-border rounded-sm max-h-48 overflow-y-auto">
+            <>
+            <p className="text-xs text-muted-foreground" data-testid="admin-user-credits-count">Showing {data.entries.length} of {data.total}</p>
+            <ul className="text-xs divide-y divide-border border border-border rounded-sm">
               {data.entries.map((e) => (
                 <li key={e.id} className="px-2 py-1.5 flex flex-wrap gap-x-3">
                   <span className="text-muted-foreground">{new Date(e.createdAt).toLocaleString()}</span>
@@ -120,6 +132,12 @@ export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirty
                 </li>
               ))}
             </ul>
+            {data.entries.length < data.total && (
+              <Button type="button" variant="outline" size="sm" onClick={() => void load(undefined, data.entries.length)} disabled={loadingMore} data-testid="admin-user-credits-more">
+                {loadingMore ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Show more
+              </Button>
+            )}
+            </>
           )}
         </>
       )}

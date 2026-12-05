@@ -2,7 +2,7 @@
  * The one onboarding screen's server side (launch Phase 5, increment 3, #795;
  * plan S4, S5, S8, S22, T2).
  *
- * @purpose Proves, through the real app stack, that only a verified account can save a draft or complete onboarding, that a draft with a date under 18 stores nothing while a submitted one is recorded as a refusal on the account (date not stored, nothing else destroyed, no resubmission), that completion requires and records agreement to the current Terms and Privacy versions (an old or invented version refused), that completion writes the date, pronouns, the consent record with its method and wording version, and the completion time in one write and clears the draft, that the marketing default follows the edge country, that a failed challenge records nothing, that completing twice changes nothing, and that age and eligibility derive from the row to the day.
+ * @purpose Proves, through the real app stack, that only a verified account can save a draft or complete onboarding, that a draft with a date under 18 stores nothing while a submitted one is recorded as a refusal on the account (date not stored, nothing else destroyed, no resubmission), that completion requires and records agreement to the current Terms and Privacy versions (an old or invented version refused), that completion writes the date, pronouns, each list's sign-up record with its method and wording version (Issue #1535), and the completion time in one write and clears the draft, that the marketing default follows the edge country, that a failed challenge records nothing, that completing twice changes nothing, and that age and eligibility derive from the row to the day.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
@@ -19,7 +19,8 @@ import { eq, like } from "drizzle-orm";
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { ageInYears, eligibilityOf, isPlausibleBirthDate } from "../lib/eligibility.js";
-import { MARKETING_WORDING_VERSION, consentMethod } from "../routes/onboarding.js";
+import { LIST_WORDING_VERSION, consentMethod } from "../routes/onboarding.js";
+import { emailListChoiceHistoryTable } from "@workspace/db/schema";
 
 const USER_PREFIX = "t-p5onb-";
 const ACCEPTED = requiredLegalVersions();
@@ -57,7 +58,7 @@ function yearsAgo(years: number, dayOffset = 0): { dobYear: string; dobMonth: st
   return { dobYear: String(d.getUTCFullYear()), dobMonth: String(d.getUTCMonth() + 1), dobDay: String(d.getUTCDate()) };
 }
 
-const COMPLETE = { displayName: "Raena Franklin", pronouns: "she/her", ...yearsAgo(30), marketingOptIn: true, captchaToken: "dev-bypass", legalAcceptance: ACCEPTED };
+const COMPLETE = { displayName: "Raena Franklin", pronouns: "she/her", ...yearsAgo(30), listChoices: { fact_of_the_day: true, product_news: true }, listWordingVersion: LIST_WORDING_VERSION, captchaToken: "dev-bypass", legalAcceptance: ACCEPTED };
 
 async function acceptances(userId: string) {
   return db.select().from(legalAcceptancesTable).where(eq(legalAcceptancesTable.userId, userId));
@@ -79,7 +80,8 @@ describe("GET /api/auth/onboarding", () => {
     const us = await request(createApp()).get("/api/auth/onboarding").set("authorization", `Bearer ${sid}`).set("cf-ipcountry", "US");
     assert.equal(us.status, 200);
     assert.equal(us.body.marketingDefault, true);
-    assert.equal(us.body.marketingWordingVersion, MARKETING_WORDING_VERSION);
+    assert.equal(us.body.listWordingVersion, LIST_WORDING_VERSION);
+    assert.deepEqual(us.body.lists, [{ topic: "fact_of_the_day", checked: true }, { topic: "product_news", checked: true }]);
     assert.equal(us.body.accountPronouns, "he/him");
     // A provider first name is not the account's display name (Phase 2).
     assert.equal(us.body.displayName, null);
@@ -87,6 +89,7 @@ describe("GET /api/auth/onboarding", () => {
     assert.equal(us.body.completed, false);
     const ca = await request(createApp()).get("/api/auth/onboarding").set("authorization", `Bearer ${sid}`).set("cf-ipcountry", "CA");
     assert.equal(ca.body.marketingDefault, false);
+    assert.deepEqual(ca.body.lists, [{ topic: "fact_of_the_day", checked: false }, { topic: "product_news", checked: false }]);
     const none = await request(createApp()).get("/api/auth/onboarding").set("authorization", `Bearer ${sid}`);
     assert.equal(none.body.marketingDefault, false, "no header (dev, tests): unchecked");
   });
@@ -98,10 +101,10 @@ describe("PUT /api/users/me/onboarding/draft", () => {
     const sid = await bearer(id);
     const app = createApp();
     const put = await request(app).put("/api/users/me/onboarding/draft").set("authorization", `Bearer ${sid}`)
-      .send({ displayName: "Rae", pronouns: "they/them", dobYear: "1990", marketingOptIn: false });
+      .send({ displayName: "Rae", pronouns: "they/them", dobYear: "1990", listChoices: { fact_of_the_day: true, product_news: false } });
     assert.equal(put.status, 200);
     const got = await request(app).get("/api/auth/onboarding").set("authorization", `Bearer ${sid}`);
-    assert.deepEqual(got.body.draft, { displayName: "Rae", pronouns: "they/them", dobYear: "1990", marketingOptIn: false });
+    assert.deepEqual(got.body.draft, { displayName: "Rae", pronouns: "they/them", dobYear: "1990", listChoices: { fact_of_the_day: true, product_news: false } });
   });
 
   it("a date under 18 is refused and nothing is written, not even the other fields, and no refusal is recorded", async () => {
@@ -153,9 +156,12 @@ describe("POST /api/users/me/onboarding", () => {
     assert.equal(r.pronouns, "she/her");
     assert.equal(r.displayName, "Raena Franklin");
     assert.equal(r.dateOfBirth, `${COMPLETE.dobYear}-${COMPLETE.dobMonth.padStart(2, "0")}-${COMPLETE.dobDay.padStart(2, "0")}`);
-    assert.ok(r.marketingConsentAt instanceof Date);
-    assert.equal(r.marketingConsentMethod, "default_checked");
-    assert.equal(r.marketingConsentWordingVersion, MARKETING_WORDING_VERSION);
+    assert.equal(r.marketingConsentMethod, null, "the single-answer columns are no longer written (Issue #1535)");
+    const signup = await db.select().from(emailListChoiceHistoryTable).where(eq(emailListChoiceHistoryTable.userId, id));
+    assert.deepEqual(signup.map((h) => [h.topic, h.source, h.signupMethod, h.wordingVersion]).sort(), [
+      ["fact_of_the_day", "signup", "default_checked", LIST_WORDING_VERSION],
+      ["product_news", "signup", "default_checked", LIST_WORDING_VERSION],
+    ]);
     assert.equal(r.onboardingDraft, null);
     const accepted = (await acceptances(id)).map((a) => `${a.document}@${a.version}`).sort();
     assert.deepEqual(accepted, [`privacy@${ACCEPTED.privacy}`, `terms@${ACCEPTED.terms}`]);
@@ -232,15 +238,16 @@ describe("POST /api/users/me/onboarding", () => {
     await db.delete(usersTable).where(eq(usersTable.id, r!.id));
   });
 
-  it("records how consent was given: ticked by hand outside the US, declined anywhere", async () => {
+  it("records how consent was given, per list: ticked by hand outside the US, declined anywhere", async () => {
+    const methods = async (id: string) => Object.fromEntries((await db.select().from(emailListChoiceHistoryTable)
+      .where(eq(emailListChoiceHistoryTable.userId, id))).map((h) => [h.topic, [h.signupMethod, h.createdAt instanceof Date]]));
     const ticked = await user();
     await request(createApp()).post("/api/users/me/onboarding").set("authorization", `Bearer ${await bearer(ticked)}`).set("cf-ipcountry", "GB").send(COMPLETE);
-    assert.equal((await row(ticked)).marketingConsentMethod, "ticked");
+    assert.deepEqual(await methods(ticked), { fact_of_the_day: ["ticked", true], product_news: ["ticked", true] });
     const declined = await user();
-    await request(createApp()).post("/api/users/me/onboarding").set("authorization", `Bearer ${await bearer(declined)}`).set("cf-ipcountry", "US").send({ ...COMPLETE, marketingOptIn: false });
-    const r = await row(declined);
-    assert.equal(r.marketingConsentMethod, "declined");
-    assert.ok(r.marketingConsentAt instanceof Date, "a decline is recorded with its time too");
+    await request(createApp()).post("/api/users/me/onboarding").set("authorization", `Bearer ${await bearer(declined)}`).set("cf-ipcountry", "US")
+      .send({ ...COMPLETE, listChoices: { fact_of_the_day: false, product_news: true } });
+    assert.deepEqual(await methods(declined), { fact_of_the_day: ["declined", true], product_news: ["default_checked", true] }, "a decline is recorded with its time too");
   });
 
   it("a submitted date under 18 is recorded as a refusal: the date is not stored and nothing is destroyed", async () => {
@@ -254,7 +261,7 @@ describe("POST /api/users/me/onboarding", () => {
     assert.ok(r.ageRefusedAt instanceof Date, "the refusal is recorded on the account");
     assert.equal(r.dateOfBirth, null);
     assert.equal(r.onboardingCompletedAt, null);
-    assert.equal(r.marketingConsentAt, null);
+    assert.equal((await db.select().from(emailListChoiceHistoryTable).where(eq(emailListChoiceHistoryTable.userId, id))).length, 0, "no sign-up record");
     assert.equal(r.pronouns, "he/him", "the account is left as it was");
     assert.equal((await acceptances(id)).length, 0);
     const me = await request(app).get("/api/auth/user").set("authorization", `Bearer ${sid}`);

@@ -24,7 +24,7 @@ export const LEGAL_REPORT_CATEGORIES = ["minor", "about_me", "copyright"] as con
 export const REPORT_STATUSES = ["open", "awaiting_handoff", "closed"] as const;
 export type ReportStatus = typeof REPORT_STATUSES[number];
 
-/** `same_photo`: the uploader's other pictures from a photo file an upheld "that's me" report refused (migration 0216, Q51: 1). */
+/** `same_photo`: the uploader's other pictures from a photo file an upheld "that's me" report refused (migration 0217, Q51: 1). */
 export const RESTRICTION_CAUSES = ["report", "member_threshold", "known_copy", "child_safety", "same_photo"] as const;
 export type RestrictionCause = typeof RESTRICTION_CAUSES[number];
 

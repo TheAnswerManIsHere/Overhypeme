@@ -5,7 +5,7 @@ import { contentReportsTable } from "./reports";
 
 /**
  * Someone Else switched off for one account because a "that's me" report
- * about one of its pictures was upheld (migration 0216; plan
+ * about one of its pictures was upheld (migration 0217; plan
  * docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, product intent 9; Q46: 1). The
  * account is restricted while it has an unlifted row; only David's audited
  * restore lifts one. A sibling of Phase 9's `content_restrictions`, which
@@ -26,7 +26,7 @@ export const someoneElseAccountRestrictionsTable = pgTable("someone_else_account
 
 /**
  * A photo file refused for Someone Else from any account after an upheld
- * "that's me" report (migration 0216; product intent 10). Keyed by the stored
+ * "that's me" report (migration 0217; product intent 10). Keyed by the stored
  * file's SHA-256 (`upload_image_metadata.arachnid_sha256_hex`, copied to
  * `image_prompt_attempts.source_image_sha256`), never a path or an image, so a
  * second upload of the same file and a stored photo's use are the same photo.

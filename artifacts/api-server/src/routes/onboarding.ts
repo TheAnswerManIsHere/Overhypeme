@@ -1,12 +1,12 @@
 /**
- * @purpose The one onboarding screen's server side (launch Phase 5, plan S5, S8, S22): reads what the form starts from (the account's display name and a provider's first name kept apart), saves a half-finished form as a draft, and completes onboarding in one write — the display name (the shared name rule), date of birth (a submitted date under 18 recorded as a refusal on the account, the date not stored), agreement to the current Terms and Privacy page (recorded in legal_acceptances), pronouns, the marketing-consent record and a fresh Turnstile challenge — for a verified account.
+ * @purpose The one onboarding screen's server side (launch Phase 5, plan S5, S8, S22): reads what the form starts from (the account's display name and a provider's first name kept apart), saves a half-finished form as a draft, and completes onboarding in one write — the display name (the shared name rule), date of birth (a submitted date under 18 recorded as a refusal on the account, the date not stored), agreement to the current Terms and Privacy page (recorded in legal_acceptances), pronouns, the sign-up answer for each mailing list (Issue #1535) and a fresh Turnstile challenge — for a verified account.
  * @subsystem accounts-auth
  */
-import { writeSignupChoices } from "../lib/emailChoices";
+import { writeSignupChoices, type SignupAnswers } from "../lib/emailChoices";
 import { queueWelcomeEmail } from "../lib/welcomeEmail";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
+import { usersTable, EMAIL_LIST_TOPICS, type EmailListTopic } from "@workspace/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { verifyCaptcha } from "../lib/captcha";
 import { MINIMUM_AGE, ageInYears } from "../lib/eligibility";
@@ -18,15 +18,13 @@ import { assignFirstHandle, claimHandle, judgeHandle } from "../lib/handles";
 
 const router: IRouter = Router();
 
-/**
- * The version of the marketing-consent sentence the screen shows. Stored with
- * every decision, so a later wording change can tell who agreed to which.
- * Change it whenever the sentence in `Onboard.tsx` changes.
- */
-export const MARKETING_WORDING_VERSION = "marketing-2026-11-01";
+import { LIST_WORDING_VERSION } from "../lib/listWording";
+
+/** The mailing-list wording version (Issue #1535); defined in a module with no imports, re-exported here. */
+export { LIST_WORDING_VERSION };
 
 /**
- * The marketing box's default: ticked for a visitor Cloudflare places in the
+ * Every list box's default (Q2: 1 of Issue #1535 applies it per box): ticked for a visitor Cloudflare places in the
  * United States (CAN-SPAM is opt-out), unticked everywhere else and whenever
  * the header is absent (CASL and ACMA forbid a pre-ticked box). David,
  * 2026-10-30, pick 1 of 3.
@@ -50,6 +48,9 @@ interface DraftBody {
   dobYear?: unknown;
   dobMonth?: unknown;
   dobDay?: unknown;
+  /** One answer per mailing list (Issue #1535). */
+  listChoices?: unknown;
+  /** The single box before Issue #1535: still read from a stored or autosaved draft, never at completion. */
   marketingOptIn?: unknown;
 }
 
@@ -61,7 +62,54 @@ interface OnboardingDraft {
   dobYear?: string;
   dobMonth?: string;
   dobDay?: string;
-  marketingOptIn?: boolean;
+  /** The answers so far, per list; a list not in it has not been touched. */
+  listChoices?: Partial<Record<EmailListTopic, boolean>>;
+}
+
+/**
+ * A draft's per-list answers, from either shape: the per-list map (only known
+ * lists with a true/false answer kept), or the single box an older screen
+ * saved, which answers every list (Issue #1535's settled call). The one reader
+ * of both a stored draft and an incoming draft body, so an old tab's autosave
+ * never erases a saved answer. Saving a draft records no consent.
+ */
+export function draftListChoices(raw: { listChoices?: unknown; marketingOptIn?: unknown }): Partial<Record<EmailListTopic, boolean>> | undefined {
+  if (raw.listChoices && typeof raw.listChoices === "object" && !Array.isArray(raw.listChoices)) {
+    const given = raw.listChoices as Record<string, unknown>;
+    const out: Partial<Record<EmailListTopic, boolean>> = {};
+    for (const topic of EMAIL_LIST_TOPICS) if (typeof given[topic] === "boolean") out[topic] = given[topic] as boolean;
+    return Object.keys(out).length > 0 ? out : undefined;
+  }
+  if (typeof raw.marketingOptIn === "boolean") {
+    const answer = raw.marketingOptIn;
+    return Object.fromEntries(EMAIL_LIST_TOPICS.map((topic) => [topic, answer])) as Record<EmailListTopic, boolean>;
+  }
+  return undefined;
+}
+
+/**
+ * The completion's per-list answers, strictly: a true/false answer for exactly
+ * the registry's lists, or a reason it is refused. A missing or malformed
+ * answer is never read as consent.
+ */
+export function completionListChoices(
+  body: { listChoices?: unknown; listWordingVersion?: unknown },
+): { ok: true; answers: Record<EmailListTopic, boolean> } | { ok: false; reload: boolean } {
+  // An older screen still open in a browser sends the single box and no
+  // wording version; its answer was given to other wording, so it is refused
+  // with a reload rather than recorded under this one.
+  if (body.listChoices === undefined || body.listWordingVersion !== LIST_WORDING_VERSION) return { ok: false, reload: true };
+  const given = body.listChoices;
+  if (!given || typeof given !== "object" || Array.isArray(given)) return { ok: false, reload: false };
+  const keys = Object.keys(given);
+  if (keys.length !== EMAIL_LIST_TOPICS.length) return { ok: false, reload: false };
+  const answers = {} as Record<EmailListTopic, boolean>;
+  for (const topic of EMAIL_LIST_TOPICS) {
+    const v = (given as Record<string, unknown>)[topic];
+    if (typeof v !== "boolean") return { ok: false, reload: false };
+    answers[topic] = v;
+  }
+  return { ok: true, answers };
 }
 
 function shortString(v: unknown, max: number): string | undefined {
@@ -86,7 +134,8 @@ function toDraft(body: DraftBody): OnboardingDraft {
   if (y && /^\d+$/.test(y)) draft.dobYear = y;
   if (m && /^\d+$/.test(m)) draft.dobMonth = m;
   if (d && /^\d+$/.test(d)) draft.dobDay = d;
-  if (typeof body.marketingOptIn === "boolean") draft.marketingOptIn = body.marketingOptIn;
+  const lists = draftListChoices(body);
+  if (lists) draft.listChoices = lists;
   return draft;
 }
 
@@ -130,11 +179,24 @@ router.get("/auth/onboarding", async (req: Request, res: Response) => {
     .from(usersTable)
     .where(eq(usersTable.id, req.user.id))
     .limit(1);
+  // A stored draft is read through the same function as an incoming one, so an
+  // older single-box draft opens with its answer on every list.
+  const stored = (row?.onboardingDraft as (OnboardingDraft & { marketingOptIn?: unknown }) | null) ?? null;
+  let draft: OnboardingDraft | null = null;
+  if (stored) {
+    const { marketingOptIn: _legacy, listChoices: _raw, ...rest } = stored;
+    const lists = draftListChoices(stored);
+    draft = lists ? { ...rest, listChoices: lists } : rest;
+  }
+  const listDefault = marketingDefaultFor(req);
   res.json({
     completed: !!req.user.onboardingCompleted,
     emailVerified: !!req.user.emailVerified,
-    marketingDefault: marketingDefaultFor(req),
-    marketingWordingVersion: MARKETING_WORDING_VERSION,
+    marketingDefault: listDefault,
+    // The mailing lists, in the registry's order, each with where its box
+    // starts: the draft's answer, else the default (Issue #1535).
+    lists: EMAIL_LIST_TOPICS.map((topic) => ({ topic, checked: draft?.listChoices?.[topic] ?? listDefault })),
+    listWordingVersion: LIST_WORDING_VERSION,
     accountPronouns: req.user.pronouns ?? null,
     // The account's own display name and a provider's first name, kept apart
     // (identity-flow Phase 2): a Google or Apple first name is never an
@@ -142,7 +204,7 @@ router.get("/auth/onboarding", async (req: Request, res: Response) => {
     // name in the form.
     displayName: req.user.displayName ?? null,
     providerFirstName: req.user.firstName ?? null,
-    draft: (row?.onboardingDraft as OnboardingDraft | null) ?? null,
+    draft,
     // A date already on an un-onboarded account was stored by support's
     // correction (launch Phase 14, increment 4); set-up keeps it, so the form
     // shows it rather than asking. A fresh account has none.
@@ -180,7 +242,7 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
     res.json({ completed: true });
     return;
   }
-  const body = (req.body ?? {}) as DraftBody & { captchaToken?: unknown; legalAcceptance?: unknown };
+  const body = (req.body ?? {}) as DraftBody & { captchaToken?: unknown; legalAcceptance?: unknown; listWordingVersion?: unknown };
   const draft = toDraft(body);
 
   // A date support stored when it corrected a mistyped one is the answer, and
@@ -238,8 +300,15 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
       return;
     }
   }
-  if (typeof draft.marketingOptIn !== "boolean") {
-    res.status(400).json({ error: "marketingOptIn is required", field: "marketingOptIn" });
+  const lists = completionListChoices(body);
+  if (!lists.ok) {
+    if (lists.reload) {
+      // Nothing is written and the draft is kept, so the reloaded screen
+      // starts from the answers already saved.
+      res.status(400).json({ error: "This page has been updated. Reload it to finish setting up — your answers are saved.", code: "ONBOARDING_RELOAD" });
+    } else {
+      res.status(400).json({ error: "Choose yes or no for each email list.", field: "listChoices" });
+    }
     return;
   }
   // Agreeing to the Terms and acknowledging the Privacy page is part of
@@ -258,7 +327,10 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
   }
 
   const now = new Date();
-  const method = consentMethod(draft.marketingOptIn, marketingDefaultFor(req));
+  const listDefault = marketingDefaultFor(req);
+  const answers = Object.fromEntries(
+    EMAIL_LIST_TOPICS.map((topic) => [topic, consentMethod(lists.answers[topic], listDefault)]),
+  ) as SignupAnswers;
   const userId = req.user.id;
   // A chosen handle is claimed first, under its lock, and nothing else is
   // written when it has gone since the check above.
@@ -273,9 +345,6 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
         dateOfBirth: dob,
         displayName: displayName.value,
         pronouns: pronouns.value,
-        marketingConsentAt: now,
-        marketingConsentMethod: method,
-        marketingConsentWordingVersion: MARKETING_WORDING_VERSION,
         onboardingCompletedAt: now,
         onboardingDraft: null,
       })
@@ -287,10 +356,11 @@ router.post("/users/me/onboarding", async (req: Request, res: Response) => {
       // display name when the member left none of their own.
       if (draft.handle === undefined) await assignFirstHandle(userId, displayName.value, tx, now);
       await recordLegalAcceptance(tx, userId, now);
-      // The sign-up answer as both starting list choices (launch Phase 12,
-      // Q2: 1), with their history, in the same transaction as the record of
-      // that answer, so the two cannot disagree at birth.
-      await writeSignupChoices(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION);
+      // Each list's sign-up answer as its consent record and its starting
+      // choice (Issue #1535), in the completion's own transaction, so neither
+      // exists without the completion. The account's single-answer consent
+      // columns are no longer written; they are frozen history.
+      await writeSignupChoices(tx, userId, answers, now, LIST_WORDING_VERSION);
       // The welcome (launch Phase 12, increment 3): queued here, only when this
       // transaction completed onboarding, so there is exactly one per account
       // and none if the completion rolls back.

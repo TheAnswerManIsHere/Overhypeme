@@ -413,7 +413,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   content_restrictions: { personal: "the admin who placed or lifted a restriction", rules: [{ kind: "kept", reason: "the record of what a report kept hidden, and why it came back" }] },
-  // A friend's photo, increment 4 (0216; PLAN_FRIEND_PHOTO_PROTECTIONS.md intent 9 and 10).
+  // A friend's photo, increment 4 (0217; PLAN_FRIEND_PHOTO_PROTECTIONS.md intent 9 and 10).
   someone_else_account_restrictions: {
     personal: "the account Someone Else is turned off for, and the admins who placed and lifted it",
     rules: [

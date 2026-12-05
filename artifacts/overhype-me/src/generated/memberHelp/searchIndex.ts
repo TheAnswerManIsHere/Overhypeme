@@ -80,7 +80,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "getting-started",
     "section": "what-am-i-agreeing-to",
     "sectionTitle": "What am I agreeing to?",
-    "text": "What am I agreeing to? Ticking the box means you agree to our Terms of Service and confirm you've read our Privacy Policy. Both are linked right beside the box so you can read them first. The email box is your choice: tick it if you'd like emails about new features and the best new facts. You can change that later on your profile. There's also a quick check that you're a person, not a bot."
+    "text": "What am I agreeing to? Ticking the box means you agree to our Terms of Service and confirm you've read our Privacy Policy. Both are linked right beside the box so you can read them first. The email boxes are your choice, one for each list: tick Fact of the Day for one fact a day made about you, and Product news for what's new on Overhype.me. You can change either later on your profile. There's also a quick check that you're a person, not a bot."
   },
   {
     "doc": "getting-started",

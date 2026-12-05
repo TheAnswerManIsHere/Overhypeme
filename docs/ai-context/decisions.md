@@ -13,6 +13,17 @@
 
 ---
 
+### 2026-12-05 · Sign-up asks each mailing list on its own (Issue #1535, Q2: 1, Q3: 1)
+- **Decision:** David approved `docs/plans/PLAN_SIGNUP_PER_LIST_CONSENT.md` (sha256 `3439563cf3a71392f383430f23f535d4e97ee68fb6a257766fea0e1508273dda`) on 2026-12-05.
+  - **The screen:** set-up shows one checkbox per mailing list, named and described as Profile → Email shows them, from one shared list copy.
+  - **The record:** each list's answer is recorded on its own (how it was given, the wording shown, the time) as the member's one `signup` history row for that list. The account's single-answer `marketing_consent_*` columns are no longer written; they are frozen history, to be dropped later.
+  - **Q2: 1.** The US pre-ticked default applies to every box.
+  - **Q3: 1.** A rollback to the previous release accepts two limits: its counts show newer sign-ups as "not recorded", and a half-finished per-list draft resumed under it can be overwritten.
+  - **Supersedes:** Phase 12's "both set from the sign-up marketing answer" (2026-12-02 entry, Q2: 1), for sign-up only. The two lists and stopping one without the other stand.
+- **Why:** David at UAT of PR #1496 — "that needs to be broken out into whatever lists we have." First-time consent should be per list before launch. Astra's scope exchange and two assessments added: a sign-up record independent of the current choice, a one-`signup`-row-per-list index, the repair before the counts, and old-tab draft handling. Nothing was settled over a dissent.
+- **Reference:** Issue #1535; migration 0216.
+- **Revisit if:** a list needs a different default from the others, or a jurisdiction needs per-list wording versions.
+
 ### 2026-12-04 · Only accounts an admin allows can make test-card purchases; Soft launch takes real cards only (Issue #1604, Q14: 1, Q15, Q16: 2, Q17: 1)
 - **Decision:** David, 2026-12-04, approving `PLAN_TEST_PURCHASE_PERMISSION.md`.
   - **Q16: 2.** While Stripe is in test mode, only an account with "May make test purchases" on can start a purchase (membership or credit pack). An admin turns it on or off in Admin → Users. Admins have it on by default and can be turned off: *"That's the whole point. We need users who aren't admins to be able to test the system out."* In live mode the switch does nothing.
@@ -112,7 +123,7 @@
 ### 2026-12-02 · Launch Phase 12: email and the list (Issue #1439; Q1–Q7)
 - **Decision:** David approved `docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md` (sha256 `c94da37ace774b32346eba654625d504d6bf9c5a9be2642bf6ccf01319e4c9fe`) on 2026-12-02. His answers:
   - **Q1: 1.** Fact of the Day goes daily at 8am US Eastern, free, to every member who has it switched on, whatever their tier.
-  - **Q2: 1.** Two list choices, Fact of the Day and Product news, both set from the sign-up marketing answer; stopping one leaves the other as it was.
+  - **Q2: 1.** Two list choices, Fact of the Day and Product news, both set from the sign-up marketing answer; stopping one leaves the other as it was. *(Sign-up part superseded 2026-12-05, Issue #1535: each list is now asked on its own.)*
   - **Q3: 1.** Resend audience sync moves to after launch. Our database is the list; Fact of the Day goes through our own queue, because Resend's broadcasts cannot render a fact in each member's name and pronouns.
   - **Q4: 1.** A welcome goes to every new member when onboarding completes, as an account message, whatever their marketing answer.
   - **Q5.** The welcome's wording, approved as drafted.

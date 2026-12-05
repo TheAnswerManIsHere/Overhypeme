@@ -18,6 +18,7 @@ import { RENDER_APPROVAL_AUDIT_KEY } from "../lib/renderApprovalAudit";
 import { storedFileDeletionHealth } from "../lib/storedFileDeletions";
 import { CODE_OWNED_AI_SETTING_REFUSAL, isCodeOwnedAiConfigKey, withoutCodeOwnedAiSettings } from "../lib/codeOwnedPrompts";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
+import { pageParams } from "../lib/pageParams";
 import {
   checkPersonalName,
   FACT_TEXT_EDIT_CODES,
@@ -153,8 +154,7 @@ function containsPattern(q: string): string {
 // Every account is searched, a purge-reserved one included, and comes back
 // tagged by its own fields. Newest first, `limit` at a time from `offset`.
 router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => {
-  const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? MEMBER_SEARCH_PAGE), 10) || MEMBER_SEARCH_PAGE));
-  const offset = Math.max(0, parseInt(String(req.query["offset"] ?? "0"), 10) || 0);
+  const { offset, limit } = pageParams(req.query, MEMBER_SEARCH_PAGE);
   const search = String(req.query["search"] ?? "").trim();
   if (!search) {
     res.json({ users: [], total: 0, offset, limit });
