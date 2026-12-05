@@ -29,7 +29,7 @@ Overhype.me is for over-the-top praise: facts so exaggerated that nobody could b
 
 ## How we enforce them
 
-Submitted facts are reviewed before they appear. We remove content that breaks these guidelines, and depending on how serious and how repeated the problem is, we may limit, suspend or end an account. Child sexual abuse material and credible threats lead to immediate removal and the account being ended. When the person in an Overhype of someone else reports it and we agree, we remove it and every Overhype and meme its maker made from the same photo, refuse that photo from then on, and turn off making Overhypes of other people for that account unless we restore it.
+Submitted facts are reviewed before they appear. We remove content that breaks these guidelines, and depending on how serious and how repeated the problem is, we may limit, suspend or end an account. Child sexual abuse material and credible threats lead to immediate removal and the account being ended. When the person in an Overhype of someone else reports it and we agree, we remove it and every Overhype and meme its maker made from the same photo, refuse that photo for Overhypes of someone else from then on, and turn off making Overhypes of other people for that account unless we restore it.
 
 ## Reporting a problem
 

@@ -1,7 +1,7 @@
 {
   "terms": {
     "version": "2026-12-05",
-    "sha256": "109ca11a50abd1fde69b1ee01731f2379d64f82da20685114f178190fdb37022",
+    "sha256": "ee73fd3a4deaaf21ecb6eabbbf69f4275a47656d3a7f8078c95ee0202ca22432",
     "accepted": [
       "2026-11-18",
       "2026-11-28",
@@ -15,7 +15,7 @@
   },
   "privacy": {
     "version": "2026-12-05.3",
-    "sha256": "8aad5cbc416a25ede0139c27b71bacebfe617ec2105c2c6bb9145f6c4f198f28",
+    "sha256": "3d70f5095d47eb1190ddb03f3411e835bcb3cb9c67561cfe92376a39f124ac9f",
     "accepted": [
       "2026-11-20.3",
       "2026-11-28",
@@ -43,7 +43,7 @@
   },
   "guidelines": {
     "version": "2026-12-05",
-    "sha256": "9732ccd522f2100280945863bd618a64d8c4f31a493fd2a30b7c205219654e18",
+    "sha256": "2d2c85506ab02b88c5bd8a30ee3ddf620b4576df8763223d5448a95527e9ce91",
     "accepted": [
       "2026-11-24",
       "2026-11-28",

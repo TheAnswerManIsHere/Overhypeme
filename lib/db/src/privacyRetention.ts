@@ -296,7 +296,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   },
   {
     information: "When we agree that an Overhype of someone else shows them without their permission",
-    howLong: "A short code calculated from the photo file (a hash, which cannot recreate the photo or recognise a face), so the same photo cannot be used again, kept while the removal stands and deleted when it is reversed. A note that making Overhypes of other people was turned off on the account that made it, and when it was restored, kept as the record of what we did until the account is deleted",
+    howLong: "A short code calculated from the photo file (a hash, which cannot recreate the photo or recognise a face), so the same photo cannot be used again to make an Overhype of someone else, kept while the removal stands and deleted when it is reversed. A note that making Overhypes of other people was turned off on the account that made it, and when it was restored, kept as the record of what we did until the account is deleted",
     covers: ["someone_else_refused_photos", "someone_else_account_restrictions"],
   },
   {
