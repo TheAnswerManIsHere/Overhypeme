@@ -12,4 +12,5 @@ export const ListFactsSort = {
   top: "top",
   newest: "newest",
   trending: "trending",
+  discover: "discover",
 } as const;

@@ -15,7 +15,7 @@ export const MEMBER_HELP_INDEX_TITLE = "Help";
 export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
   {
     "slug": "home",
-    "title": "The home feed",
+    "title": "The Facts page",
     "supportCategory": "other",
     "sections": [
       {
@@ -24,8 +24,13 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "what-are-for-you-trending-and-latest",
-        "title": "What are For you, Trending and Latest?",
+        "id": "what-are-hot-now-goat-freshly-minted-and-discover",
+        "title": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+        "depth": 2
+      },
+      {
+        "id": "what-does-the-number-on-a-fact-mean",
+        "title": "What does the number on a fact mean?",
         "depth": 2
       },
       {
@@ -34,13 +39,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "what-is-the-random-fact-at-the-top",
-        "title": "What is the Random Fact at the top?",
-        "depth": 2
-      },
-      {
-        "id": "what-can-i-do-with-a-fact-in-the-feed",
-        "title": "What can I do with a fact in the feed?",
+        "id": "what-can-i-do-with-a-fact-in-the-list",
+        "title": "What can I do with a fact in the list?",
         "depth": 2
       },
       {
@@ -98,8 +98,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "what-is-top-facts",
-        "title": "What is Top Facts?",
+        "id": "where-did-top-facts-go",
+        "title": "Where did Top Facts go?",
         "depth": 2
       },
       {

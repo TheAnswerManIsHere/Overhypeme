@@ -1,7 +1,7 @@
 <!-- support-category: content -->
 # Finding facts
 
-Search, the Top Facts leaderboard, your Library and your Activity feed all help you find facts and the things you've made.
+Search, the Facts page, your Library and your Activity feed all help you find facts and the things you've made.
 
 ## How do I search?
 
@@ -11,9 +11,9 @@ Type in the search box at the top of any page. Results appear as you type. To fi
 
 If you're signed in, your recent searches are kept in your Library under **Search History**.
 
-## What is Top Facts?
+## Where did Top Facts go?
 
-Top Facts is the all-time leaderboard: the facts with the best reactions. It ranks facts, never people. Open it from **Top Facts** in the main menu.
+The all-time leaderboard is now the **G.O.A.T** tab on the [Facts page](https://overhype.me/): the facts with the best reactions of all time. It ranks facts, never people. Old Top Facts links open it. See [The Facts page](home.md#what-are-hot-now-goat-freshly-minted-and-discover) for the other tabs.
 
 ## What's in my Library?
 

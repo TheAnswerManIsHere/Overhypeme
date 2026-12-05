@@ -70,7 +70,7 @@ export async function backfillListChoices(executor: Executor = db, userId?: stri
 }
 
 /**
- * The historical repair (Issue #1535; migration 0215 runs the same statement,
+ * The historical repair (Issue #1535; migration 0216 runs the same statement,
  * and a test runs both): file each onboarded member's single recorded sign-up
  * answer (`users.marketing_consent_*`) as their `signup` record for every list.
  * A `signup` row with no method gets the account's; a list with no `signup` row

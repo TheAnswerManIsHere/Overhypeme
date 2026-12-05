@@ -34,12 +34,11 @@ import type {
   ErrorEnvelope,
   FactDetail,
   FactListResponse,
-  GetHeroFactParams,
+  FactsOpeningTabResponse,
   GetMySubmissionCountsParams,
   HandleBrowserLoginCallbackParams,
   HashtagListResponse,
   HealthStatus,
-  HeroFactResponse,
   ListCommentsParams,
   ListFactMemesParams,
   ListFactsParams,
@@ -1218,85 +1217,80 @@ export function useListFacts<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getGetHeroFactUrl = (params?: GetHeroFactParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/facts/hero?${stringifiedParams}`
-    : `/api/facts/hero`;
+export const getGetFactsOpeningTabUrl = () => {
+  return `/api/facts/opening-tab`;
 };
 
 /**
- * @summary Weighted-random hero fact (the top 50 live facts by heat, the same for everyone; unseen ones preferred)
+ * Hot Now once at least ten public facts have stored heat above zero (counted over the
+ * unfiltered catalogue by the predicate Hot Now lists them with), G.O.A.T otherwise
+ * (Issue #1616). Answers only where the bare address goes: a named tab or a filter never
+ * moves the visitor.
+ * @summary Which tab the bare Facts address opens
  */
-export const getHeroFact = async (
-  params?: GetHeroFactParams,
+export const getFactsOpeningTab = async (
   options?: Parameters<typeof customFetch>[1],
-): Promise<HeroFactResponse> => {
-  return customFetch<HeroFactResponse>(getGetHeroFactUrl(params), {
+): Promise<FactsOpeningTabResponse> => {
+  return customFetch<FactsOpeningTabResponse>(getGetFactsOpeningTabUrl(), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetHeroFactQueryKey = (params?: GetHeroFactParams) => {
-  return [`/api/facts/hero`, ...(params ? [params] : [])] as const;
+export const getGetFactsOpeningTabQueryKey = () => {
+  return [`/api/facts/opening-tab`] as const;
 };
 
-export const getGetHeroFactQueryOptions = <
-  TData = Awaited<ReturnType<typeof getHeroFact>>,
-  TError = ErrorType<ErrorEnvelope>,
->(
-  params?: GetHeroFactParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getHeroFact>>, TError, TData>
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
+export const getGetFactsOpeningTabQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFactsOpeningTab>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof getFactsOpeningTab>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetHeroFactQueryKey(params);
+  const queryKey = queryOptions?.queryKey ?? getGetFactsOpeningTabQueryKey();
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getHeroFact>>> = ({
-    signal,
-  }) => getHeroFact(params, { signal, ...requestOptions });
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFactsOpeningTab>>
+  > = ({ signal }) => getFactsOpeningTab({ signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getHeroFact>>,
+    Awaited<ReturnType<typeof getFactsOpeningTab>>,
     TError,
     TData
   > & { queryKey: DataTag<QueryKey, TData, TError> };
 };
 
-export type GetHeroFactQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getHeroFact>>
+export type GetFactsOpeningTabQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFactsOpeningTab>>
 >;
-export type GetHeroFactQueryError = ErrorType<ErrorEnvelope>;
+export type GetFactsOpeningTabQueryError = ErrorType<unknown>;
 
-export function useGetHeroFact<
-  TData = Awaited<ReturnType<typeof getHeroFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+export function useGetFactsOpeningTab<
+  TData = Awaited<ReturnType<typeof getFactsOpeningTab>>,
+  TError = ErrorType<unknown>,
 >(
-  params: undefined | GetHeroFactParams,
   options: {
     query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getHeroFact>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactsOpeningTab>>,
+        TError,
+        TData
+      >
     > &
       Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getHeroFact>>,
+          Awaited<ReturnType<typeof getFactsOpeningTab>>,
           TError,
-          Awaited<ReturnType<typeof getHeroFact>>
+          Awaited<ReturnType<typeof getFactsOpeningTab>>
         >,
         "initialData"
       >;
@@ -1306,20 +1300,23 @@ export function useGetHeroFact<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useGetHeroFact<
-  TData = Awaited<ReturnType<typeof getHeroFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+export function useGetFactsOpeningTab<
+  TData = Awaited<ReturnType<typeof getFactsOpeningTab>>,
+  TError = ErrorType<unknown>,
 >(
-  params?: GetHeroFactParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getHeroFact>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactsOpeningTab>>,
+        TError,
+        TData
+      >
     > &
       Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getHeroFact>>,
+          Awaited<ReturnType<typeof getFactsOpeningTab>>,
           TError,
-          Awaited<ReturnType<typeof getHeroFact>>
+          Awaited<ReturnType<typeof getFactsOpeningTab>>
         >,
         "initialData"
       >;
@@ -1329,14 +1326,17 @@ export function useGetHeroFact<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useGetHeroFact<
-  TData = Awaited<ReturnType<typeof getHeroFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+export function useGetFactsOpeningTab<
+  TData = Awaited<ReturnType<typeof getFactsOpeningTab>>,
+  TError = ErrorType<unknown>,
 >(
-  params?: GetHeroFactParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getHeroFact>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactsOpeningTab>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -1345,17 +1345,20 @@ export function useGetHeroFact<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Weighted-random hero fact (the top 50 live facts by heat, the same for everyone; unseen ones preferred)
+ * @summary Which tab the bare Facts address opens
  */
 
-export function useGetHeroFact<
-  TData = Awaited<ReturnType<typeof getHeroFact>>,
-  TError = ErrorType<ErrorEnvelope>,
+export function useGetFactsOpeningTab<
+  TData = Awaited<ReturnType<typeof getFactsOpeningTab>>,
+  TError = ErrorType<unknown>,
 >(
-  params?: GetHeroFactParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getHeroFact>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactsOpeningTab>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -1363,7 +1366,7 @@ export function useGetHeroFact<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
-  const queryOptions = getGetHeroFactQueryOptions(params, options);
+  const queryOptions = getGetFactsOpeningTabQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,

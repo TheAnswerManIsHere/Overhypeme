@@ -56,6 +56,8 @@ describe("member help map", () => {
 
   it("covers the routes the router builds without a literal path", () => {
     expect(memberHelpPageFor("/@someone")).toBe("your-profile");
+    // The Facts page's tabs, and the old Top Facts addresses that open G.O.A.T (Issue #1616).
+    for (const path of ["/hot", "/goat", "/fresh", "/discover", "/top-facts", "/hall-of-fame"]) expect(memberHelpPageFor(path)).toBe("home");
     for (const slug of LEGAL_SLUGS) expect(memberHelpPageFor(`/${slug}`)).toBe("privacy-and-terms");
     // The not-found page answers with Home's help.
     expect(memberHelpPageFor("/no-such-page")).toBe("home");

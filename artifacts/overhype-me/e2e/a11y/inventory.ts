@@ -189,11 +189,13 @@ const customer: ScanEntry[] = [
   { id: "account-suspended", declaration: "/account/suspended", audience: "customer", url: "/account/suspended", account: "visitor", ready: h1(/suspended/i) },
   { id: "account-adults-only", declaration: "/account/adults-only", audience: "customer", url: "/account/adults-only", account: "visitor", ready: h1(/for adults/i) },
   { id: "account-terms", declaration: "/account/terms", audience: "customer", url: "/account/terms", account: "visitor", ready: h1(/our terms/i) },
-  { id: "top-facts", declaration: "/top-facts", audience: "customer", url: "/top-facts", account: "visitor", prepare: publicFacts, ready: h1(/everyone's memeing/i) },
+  // The Facts page's tabs (Issue #1616). The id is the Top Facts page's, which G.O.A.T replaced, so its baselined findings carry over.
+  { id: "top-facts", declaration: "pattern:/^\\/(?:hot|goat|fresh|discover)\\/?$/", audience: "customer", url: "/goat", account: "visitor", prepare: publicFacts, ready: heading(/counted to infinity/i) },
   { id: "library", declaration: "/library", audience: "customer", url: "/library", account: "free", ready: heading(/your library/i) },
   {
-    id: "hall-of-fame", declaration: "/hall-of-fame", audience: "customer", url: "/hall-of-fame", account: "visitor", prepare: publicFacts,
-    ready: async (page) => { await page.waitForURL((u) => u.pathname === "/top-facts"); await h1(/everyone's memeing/i)(page); },
+    // The old Top Facts addresses, which open G.O.A.T.
+    id: "hall-of-fame", declaration: "pattern:/^\\/(?:top-facts|hall-of-fame)\\/?$/", audience: "customer", url: "/hall-of-fame", account: "visitor", prepare: publicFacts,
+    ready: async (page) => { await page.waitForURL((u) => u.pathname === "/goat"); await heading(/counted to infinity/i)(page); },
   },
   { id: "activity", declaration: "/activity", audience: "customer", url: "/activity", account: "free", ready: heading(/activity feed/i) },
   {

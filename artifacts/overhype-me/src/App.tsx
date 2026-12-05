@@ -4,7 +4,7 @@ import { AuthFailedBanner } from "@/components/auth/AuthFailedBanner";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 import { AccountIdentityMirror } from "@/components/auth/AccountIdentityMirror";
 import { lazyWithRetry as lazy } from "@/lib/lazy-retry";
-import { Switch, Route, Router as WouterRouter, useLocation, useSearch } from "wouter";
+import { Switch, Route, Redirect, Router as WouterRouter, useLocation, useSearch } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sentry, sentryUserFor } from "@/lib/sentry";
 import { Toaster } from "@/components/ui/toaster";
@@ -81,7 +81,6 @@ const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const Invite = lazy(() => import("@/pages/Invite"));
 const HelpPage = lazy(() => import("@/pages/HelpPage"));
-const TopFacts = lazy(() => import("@/pages/TopFacts"));
 const Library = lazy(() => import("@/pages/Library"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
@@ -93,12 +92,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-function HallOfFameRedirect() {
-  const [, setLocation] = useLocation();
-  useEffect(() => { setLocation("/top-facts"); }, [setLocation]);
-  return null;
-}
 
 function AdminModerationRedirect() {
   const [, setLocation] = useLocation();
@@ -202,7 +195,6 @@ const ROUTE_IMPORT_MAP: Record<string, () => Promise<unknown>> = {
   activity: () => import("@/pages/ActivityFeed"),
   meme:     () => import("@/pages/MemePage"),
   pricing:      () => import("@/pages/Pricing"),
-  "top-facts": () => import("@/pages/TopFacts"),
 };
 
 /** Route keys used when no visit data has been recorded yet. */
@@ -309,6 +301,8 @@ function Router() {
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <Switch>
         <Route path="/" component={Home} />
+        {/* The Facts page's four tabs (Issue #1616): the same page as "/", so the filter stays as the visitor moves between them. */}
+        <Route path={/^\/(?:hot|goat|fresh|discover)\/?$/} component={Home} />
         <Route path="/search" component={Search} />
         <Route path="/facts/:id/:sub?" component={FactDetail} />
         <Route path="/submit" component={SubmitFact} />
@@ -343,9 +337,9 @@ function Router() {
         <Route path="/admin/help/:chapter" component={AdminHelp} />
         <Route path="/admin/help" component={AdminHelp} />
         <Route path="/admin" component={AdminDashboard} />
-        <Route path="/top-facts" component={TopFacts} />
         <Route path="/library" component={Library} />
-        <Route path="/hall-of-fame"><HallOfFameRedirect /></Route>
+        {/* The old Top Facts addresses open G.O.A.T. */}
+        <Route path={/^\/(?:top-facts|hall-of-fame)\/?$/}><Redirect to="/goat" replace /></Route>
         <Route path="/activity" component={ActivityFeed} />
         <Route path="/m/:slug" component={MemePage} />
         <Route path="/o/:slug" component={OverhypePage} />

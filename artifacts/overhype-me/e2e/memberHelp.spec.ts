@@ -29,7 +29,8 @@ import { seedIdentity } from "./helpers/identity";
 const SURFACES: { path: string; page: string }[] = [
   { path: "/", page: "home" },
   { path: "/search", page: "finding-facts" },
-  { path: "/top-facts", page: "finding-facts" },
+  { path: "/goat", page: "home" },
+  { path: "/discover", page: "home" },
   { path: "/library", page: "finding-facts" },
   { path: "/activity", page: "finding-facts" },
   { path: "/facts/1", page: "facts" },

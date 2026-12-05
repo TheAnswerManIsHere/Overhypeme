@@ -1,5 +1,5 @@
 /**
- * @purpose Issue #1535 (plan docs/plans/PLAN_SIGNUP_PER_LIST_CONSENT.md): sign-up answers each mailing list on its own. Proves, through the real app stack and the database, that mixed per-list answers survive draft save, reload and completion as each list's choice and `signup` record; that every box starts from the country default; that an older single-box draft or autosave answers every list and never erases a saved answer; that an old screen's completion, a missing, extra or non-boolean answer and a stale wording version are refused with nothing written and the draft kept; that a choice a complaint made first stands while the sign-up record is still complete; that the historical repair (migration 0215 and the application's copy) files each legacy answer per list, leaves unrecorded members and current choices alone, is a no-op on re-run, runs before the admin counts, and records nothing twice under concurrency; and that per-list sign-up counts ignore later changes.
+ * @purpose Issue #1535 (plan docs/plans/PLAN_SIGNUP_PER_LIST_CONSENT.md): sign-up answers each mailing list on its own. Proves, through the real app stack and the database, that mixed per-list answers survive draft save, reload and completion as each list's choice and `signup` record; that every box starts from the country default; that an older single-box draft or autosave answers every list and never erases a saved answer; that an old screen's completion, a missing, extra or non-boolean answer and a stale wording version are refused with nothing written and the draft kept; that a choice a complaint made first stands while the sign-up record is still complete; that the historical repair (migration 0216 and the application's copy) files each legacy answer per list, leaves unrecorded members and current choices alone, is a no-op on re-run, runs before the admin counts, and records nothing twice under concurrency; and that per-list sign-up counts ignore later changes.
  * @subsystem accounts-auth
  */
 process.env.RESEND_API_KEY = process.env.RESEND_API_KEY ?? "re_test_dummy";
@@ -80,7 +80,7 @@ async function account(userId: string) {
 
 const migrationRepair = (() => {
   const sqlText = readFileSync(
-    path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0215_signup_consent_per_list.sql"),
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0216_signup_consent_per_list.sql"),
     "utf8",
   );
   return sqlText.slice(sqlText.indexOf("WITH filled AS"), sqlText.indexOf("-- End of the historical repair."));

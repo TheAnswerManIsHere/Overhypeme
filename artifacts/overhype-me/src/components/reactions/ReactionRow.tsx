@@ -16,7 +16,6 @@ import { useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
-import { patchHeroPick } from "@/hooks/use-hero-fact";
 import { pictureKeys } from "@/components/ai-picture/pictureApi";
 import { cn } from "@/lib/utils";
 import { accountHrefFrom } from "@/lib/account-entry";
@@ -70,7 +69,6 @@ export function syncAfterReaction(queryClient: QueryClient, targetType: Reaction
     // Fact lists, the fact, related facts, and the profile's liked facts.
     invalidate((k) => /^\/api\/facts(\/\d+)?(\/related)?$/.test(firstKeyPart(k)));
     void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-    patchHeroPick(targetId, { reactionCounts: res.reactionCounts, reactionTotal: res.reactionTotal, viewerReaction: res.viewerReaction });
   } else if (targetType === "comment") {
     invalidate((k) => /^\/api\/facts\/\d+\/comments$/.test(firstKeyPart(k)));
   } else if (targetType === "meme") {

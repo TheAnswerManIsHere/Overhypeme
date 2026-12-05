@@ -71,7 +71,7 @@ inserts the current choice only if absent, so that turn-off stands. The
 account's older single-answer columns (`users.marketing_consent_*`) are no
 longer written; they are frozen history, read only by the historical repair.
 
-**The historical repair** (`repairSignupRecords`, also in migration 0215, with
+**The historical repair** (`repairSignupRecords`, also in migration 0216, with
 a test that runs both) files a pre-#1535 member's single answer under every
 list. It fills a method-less `signup` row, or inserts a missing one from the
 account's answer and time, never from today's choice. A member with no recorded

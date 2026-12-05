@@ -1510,8 +1510,15 @@
     {
       "idx": 215,
       "version": "7",
-      "when": 1793502000000,
-      "tag": "0215_signup_consent_per_list",
+      "when": 1793501100000,
+      "tag": "0215_vendor_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1793502100000,
+      "tag": "0216_signup_consent_per_list",
       "breakpoints": true
     }
   ]

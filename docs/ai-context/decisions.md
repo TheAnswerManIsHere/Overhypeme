@@ -21,7 +21,7 @@
   - **Q3: 1.** A rollback to the previous release accepts two limits: its counts show newer sign-ups as "not recorded", and a half-finished per-list draft resumed under it can be overwritten.
   - **Supersedes:** Phase 12's "both set from the sign-up marketing answer" (2026-12-02 entry, Q2: 1), for sign-up only. The two lists and stopping one without the other stand.
 - **Why:** David at UAT of PR #1496 — "that needs to be broken out into whatever lists we have." First-time consent should be per list before launch. Astra's scope exchange and two assessments added: a sign-up record independent of the current choice, a one-`signup`-row-per-list index, the repair before the counts, and old-tab draft handling. Nothing was settled over a dissent.
-- **Reference:** Issue #1535; migration 0215.
+- **Reference:** Issue #1535; migration 0216.
 - **Revisit if:** a list needs a different default from the others, or a jurisdiction needs per-list wording versions.
 
 ### 2026-12-04 · Only accounts an admin allows can make test-card purchases; Soft launch takes real cards only (Issue #1604, Q14: 1, Q15, Q16: 2, Q17: 1)

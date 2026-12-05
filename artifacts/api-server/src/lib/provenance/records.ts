@@ -78,6 +78,12 @@ export interface GenerationRequestInput {
   attemptId?: number | null;
   comparisonCellId?: number | null;
   factId?: number | null;
+  /**
+   * True for a request made with a member's photo (a member's picture): it is
+   * recorded as owed an engine cleanup, before it is submitted
+   * (lib/vendorCleanup.ts; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8).
+   */
+  memberPhoto?: boolean;
 }
 
 /** Persist the request a vendor is about to receive. Call BEFORE submitting. */
@@ -91,6 +97,7 @@ export async function recordGenerationRequest(input: GenerationRequestInput): Pr
     attemptId: input.attemptId ?? null,
     comparisonCellId: input.comparisonCellId ?? null,
     factId: input.factId ?? null,
+    vendorCleanup: input.memberPhoto ? "pending" : null,
     ...actorColumns(input.actor),
     ...codeVersionColumns(),
   }).returning({ id: imageGenerationRequestsTable.id }));

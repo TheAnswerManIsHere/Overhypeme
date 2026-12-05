@@ -93,5 +93,5 @@ BEGIN
   SELECT count(*) FILTER (WHERE signup_method IS NOT NULL), count(*) FILTER (WHERE signup_method IS NULL)
     INTO recorded, unrecorded
     FROM email_list_choice_history WHERE source = 'signup';
-  RAISE NOTICE '[0215] sign-up records per list with an answer: %, not recorded: %', recorded, unrecorded;
+  RAISE NOTICE '[0216] sign-up records per list with an answer: %, not recorded: %', recorded, unrecorded;
 END $$;
