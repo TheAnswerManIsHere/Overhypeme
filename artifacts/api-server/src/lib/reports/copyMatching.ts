@@ -33,6 +33,7 @@ import type { AdminAction } from "@workspace/api-zod";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { placeRestriction, type Executor } from "./restrictions";
+import { contentOwnerSql } from "./common";
 import { hashesOfPaths, itemsWithHashes, memesEmbedding, originalPaths } from "./targets";
 
 /**
@@ -174,7 +175,7 @@ export async function restrictCopy(tx: Executor, reportId: number, kind: ReportT
   if (prior) return false;
   await placeRestriction(tx, { kind, key, cause: "known_copy", reportId, placedBy: null });
   await tx.insert(adminActionsTable).values({
-    factId: null, actorId: null, action: "known_copy_restricted" satisfies AdminAction,
+    factId: null, subjectMemberId: contentOwnerSql(kind, key), actorId: null, action: "known_copy_restricted" satisfies AdminAction,
     detail: { reportId, kind, key },
   });
   return true;

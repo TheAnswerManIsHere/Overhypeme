@@ -202,10 +202,27 @@ out everywhere, and clearing the per-address sign-in throttle defined once in
 `artifacts/api-server/src/lib/signInThrottle.ts`), Email and support (each list's choice, switched off
 and never on by an admin under the `admin` source, its history, address
 blocks shown and not lifted, contact requests by the account and from its
-address signed out), Content and safety (suspension and the permanent
-delete) and History (every admin change to the member, newest first, merged
-from `admin_actions` and the domain histories that name the actor:
-membership grants, credit adjustments, handle replacements). Every list in
+address signed out), Content and safety (their pictures, uploads and memes,
+read-only, newest first; picture attempts in progress or failed with what
+happened to the credit, linking to the trace page by `?q=`; counts of
+submissions, facts, comments, reactions, shares and Someone Else
+permissions; reports about their content — `target_snapshot->>'ownerId'` —
+and by them, copyright strikes, quarantine records and child-safety cases,
+each linking to its page, the Safety page by `?case=<id>`; Someone Else,
+suspension and the permanent delete) and History (every admin change to the
+member, newest first, merged from `admin_actions` and the domain histories
+that name the actor: membership grants, credit adjustments, handle
+replacements). **The picture boundary is server-side and decided once**
+(`artifacts/api-server/src/lib/adminMemberContent.ts`, `itemStateSql`): an
+item gets an image address only while its state is live, and the address is
+the admin route `GET /admin/users/:id/content/image`, which re-reads the
+same state before serving and refuses any file child safety governs; a
+quarantined, child-safety-held, preserved, restricted, rejected, deleted or
+friend item is a line in words, never a picture, and no object's own access
+is loosened. Report and copyright audit entries name the content's owner
+(`contentOwnerSql` in `artifacts/api-server/src/lib/reports/common.ts`: the item's owner now, else the
+owner the report recorded, only while that account exists), so they reach
+History; the purge scrub keeps such an entry's report id. Every list in
 the sheet pages with Show more and a total (`GET
 /admin/users/:id/lists/:list`). `?search=`, `?member=<id>` and `&tab=`
 address it.

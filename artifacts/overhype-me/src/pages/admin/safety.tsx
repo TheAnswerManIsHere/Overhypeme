@@ -3,6 +3,7 @@
  * @subsystem legal-safety
  */
 import { useCallback, useEffect, useState } from "react";
+import { useSearch } from "wouter";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, CheckCircle2, Clock, Hand, Loader2, Lock, RefreshCw, Send, Trash2 } from "lucide-react";
@@ -541,6 +542,9 @@ function StateCounts({ cases }: { cases: SafetyCase[] }) {
 
 export default function AdminSafety() {
   const [data, setData] = useState<{ cases: SafetyCase[]; summary: SafetySummary; filing?: FilingPanel } | null>(null);
+  // `?case=<id>` shows that case alone: a member's quarantine record or case links here from the Users page (PLAN_ADMIN_USERS_SUPPORT.md, increment 4).
+  const askedCase = Number(new URLSearchParams(useSearch()).get("case"));
+  const [only, setOnly] = useState<number | null>(Number.isSafeInteger(askedCase) && askedCase > 0 ? askedCase : null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -609,7 +613,16 @@ export default function AdminSafety() {
         )}
         {data && <StateCounts cases={data.cases} />}
         {data?.filing && <SwitchPanel filing={data.filing} toSend={(data.cases ?? []).filter((c) => caseState(c).bucket === "waiting_for_switch").map((c) => c.id)} onSaved={() => void load()} />}
-        {data?.cases.map((c) => <CaseCard key={c.id} c={c} filing={data.filing ?? null} onSaved={() => void load()} />)}
+        {only != null && (
+          <div className="flex items-center gap-2 text-sm" data-testid="safety-one-case">
+            <p className="flex-1 text-muted-foreground">Showing case #{only} only.</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => setOnly(null)}>Show every case</Button>
+          </div>
+        )}
+        {data && only != null && !data.cases.some((c) => c.id === only) && (
+          <div className="rounded-lg border p-6 text-center text-sm text-muted-foreground">No case #{only} exists.</div>
+        )}
+        {data?.cases.filter((c) => only == null || c.id === only).map((c) => <CaseCard key={c.id} c={c} filing={data.filing ?? null} onSaved={() => void load()} />)}
       </div>
     </AdminLayout>
   );

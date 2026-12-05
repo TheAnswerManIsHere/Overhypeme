@@ -67,8 +67,10 @@ export async function recordMemberAction(
 /**
  * At the account purge, in its transaction (lib/accountDeletion.ts): every
  * row about the member loses the member and its personal values. What stays
- * is who acted, the kind of action, when, and the names of the fields an edit
- * changed. Idempotent: a re-run finds no row naming the member.
+ * is who acted, the kind of action, when, the names of the fields an edit
+ * changed, and the report a decision about their content belongs to (the
+ * report keeps its own record of the decision; increment 4 names the member on
+ * those entries). Idempotent: a re-run finds no row naming the member.
  */
 export async function scrubMemberActionsAtPurge(tx: Tx, memberId: string): Promise<number> {
   const rows = await tx
@@ -80,7 +82,7 @@ export async function scrubMemberActionsAtPurge(tx: Tx, memberId: string): Promi
           CASE WHEN jsonb_typeof(${adminActionsTable.detail}->'changes') = 'object' THEN ${adminActionsTable.detail}->'changes' ELSE '{}'::jsonb END
         ) AS k), '[]'::jsonb),
         'memberPurged', true
-      )`,
+      ) || CASE WHEN ${adminActionsTable.detail} ? 'reportId' THEN jsonb_build_object('reportId', ${adminActionsTable.detail}->'reportId') ELSE '{}'::jsonb END`,
     })
     .where(eq(adminActionsTable.subjectMemberId, memberId))
     .returning({ id: adminActionsTable.id });

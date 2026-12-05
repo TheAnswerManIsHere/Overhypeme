@@ -34,7 +34,7 @@ import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
-import { ReportActionError, auditFactId, record, type Tx } from "./common";
+import { ReportActionError, auditFactId, contentOwnerSql, record, type Tx } from "./common";
 import { acceptNoticeIn } from "./copyright";
 import { discoverCopies, enterCopyBoundary, isIntimate } from "./copyMatching";
 import { releaseSomeoneElseReport, qualifyingReportSql, someoneElseOf, upholdSomeoneElse } from "./someoneElse";
@@ -220,7 +220,8 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
       if (r?.status === "closed" && r.resolution === "upheld") await releaseSomeoneElseReport(tx, x.reportId);
     }
     await tx.insert(adminActionsTable).values({
-      factId: await auditFactId(tx, x.targetKind, x.targetKey), actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
+      factId: await auditFactId(tx, x.targetKind, x.targetKey), subjectMemberId: contentOwnerSql(x.targetKind, x.targetKey),
+      actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
     });
     return x;

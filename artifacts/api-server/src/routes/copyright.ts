@@ -17,7 +17,8 @@ import { requireAdmin } from "./admin";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { referenceFor } from "../lib/reports/mail";
-import { ReportActionError } from "../lib/reports/common";
+import { ReportActionError, contentOwnerSql } from "../lib/reports/common";
+import { resolveTarget } from "../lib/reports/targets";
 import { Note, act, adminId, idParam, str } from "./reportRouteHelpers";
 import { submitReport } from "../lib/reports/intake";
 import { childSafetyHoldsTargetSql } from "../lib/reports/preservation";
@@ -222,6 +223,8 @@ router.post("/admin/copyright/notices", requireAdmin, async (req, res) => {
   if (result.outcome !== "received") { res.status(409).json({ error: "That notice was not recorded." }); return; }
   await db.insert(adminActionsTable).values({
     actorId: adminId(req),
+    // The notice names the item as entered (a meme by its link); the owner is read from the item it resolves to.
+    subjectMemberId: contentOwnerSql(b.kind, (await resolveTarget(b.kind, b.key)).key),
     action: "copyright_notice_entered" satisfies AdminAction,
     detail: { reference: result.reference, kind: b.kind, key: b.key, channel: b.channel, receivedAt: b.receivedAt.toISOString() },
   });

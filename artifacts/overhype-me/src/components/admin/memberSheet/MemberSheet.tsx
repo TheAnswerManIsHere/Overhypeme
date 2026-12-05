@@ -1,5 +1,5 @@
 /**
- * @purpose The member sheet: one member in a large tabbed modal (full screen on a phone), the Users page's support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increments 1 to 3; Billing, Account, Sign-in, Email and support, and History are each their own file). Eight tabs, each the logical home of what we hold about the member: Overview (who, and every problem flag linking to its tab), Billing, Credits, Account, Sign-in, Email and support, Content and safety, and History. A switch saves the moment it moves and returns to the stored position if the server refuses; a typed form's Save is enabled only while it differs from what was last loaded or saved and is valid; leaving a tab or the sheet with a typed change unsaved asks first.
+ * @purpose The member sheet: one member in a large tabbed modal (full screen on a phone), the Users page's support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increments 1 to 4; Billing, Account, Sign-in, Email and support, Content and safety, and History are each their own file). Eight tabs, each the logical home of what we hold about the member: Overview (who, and every problem flag linking to its tab), Billing, Credits, Account, Sign-in, Email and support, Content and safety, and History. A switch saves the moment it moves and returns to the stored position if the server refuses; a typed form's Save is enabled only while it differs from what was last loaded or saved and is valid; leaving a tab or the sheet with a typed change unsaved asks first.
  * @subsystem accounts-auth
  *
  * Built to the FactSheet pattern (components/admin/factSheet/FactSheet.tsx):
@@ -9,27 +9,22 @@
  * window in front may answer the key.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Ban, Loader2, Shield, Trash2, X } from "lucide-react";
+import { AlertTriangle, Loader2, Shield, X } from "lucide-react";
 import { joinWithAnd } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/textarea";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { UserCredits } from "@/components/admin/UserCredits";
-import { suspensionResultMessage, type SuspensionNotice } from "@/lib/suspension-notice";
-import { formatShortDate } from "@/lib/formatDate";
-import { MemberDeleteDialog } from "./MemberDeleteDialog";
 import { AccountTab } from "./AccountTab";
 import { BillingTab } from "./BillingTab";
+import { ContentTab } from "./ContentTab";
 import { EmailTab } from "./EmailTab";
 import { HistoryTab } from "./HistoryTab";
 import { SignInTab } from "./SignInTab";
-import { Field, Fields, runSave, SaveStatus, Section, type SaveState, type TabProps } from "./sheetParts";
+import { Field, Fields, Section, type TabProps } from "./sheetParts";
 import { SomeoneElseAbuse } from "./SomeoneElseAbuse";
 import {
   MEMBER_SHEET_TABS,
   loadMember,
-  memberAction,
   memberFlags,
   memberName,
   when,
@@ -110,91 +105,6 @@ function CreditsTab({ member, onDirty }: TabProps) {
     <Section title="Credits">
       <UserCredits key={`${member.id}:${member.emailVerifiedAt ?? ""}`} userId={member.id} onDirtyChange={onCreditsDirty} />
     </Section>
-  );
-}
-
-// ── Content and safety ───────────────────────────────────────────────────────
-
-function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & { onDeleted: () => void }) {
-  const [draft, setDraft] = useState<{ reason: string; memberNote: string } | null>(null);
-  const [state, setState] = useState<SaveState>({ kind: "idle" });
-  const [deleting, setDeleting] = useState(false);
-  useEffect(() => {
-    onDirty("the suspension", draft != null && (draft.reason.trim() !== "" || draft.memberNote.trim() !== ""));
-    return () => onDirty("the suspension", false);
-  }, [draft, onDirty]);
-
-  async function setSuspension(suspend: boolean) {
-    const reason = (draft?.reason ?? "").trim();
-    const memberNote = (draft?.memberNote ?? "").trim();
-    await runSave(setState, async () => {
-      const data = await memberAction<{ notice?: SuspensionNotice; alreadySuspended?: boolean; wasSuspended?: boolean }>(member.id, suspend ? "suspend" : "unsuspend", suspend ? { reason, memberNote } : {});
-      onMember(await loadMember(member.id));
-      setDraft(null);
-      return suspensionResultMessage(suspend ? "suspend" : "unsuspend", data);
-    }, "Request failed");
-  }
-
-  return (
-    <div className="space-y-3">
-      <Section title="Someone Else" testId="member-someone-else">
-        <SomeoneElseAbuse memberId={member.id} />
-      </Section>
-      <Section title="Suspension" testId="member-suspension">
-        {member.suspendedAt ? (
-          <>
-            <p className="text-sm text-destructive flex items-start gap-2">
-              <Ban className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                <span className="font-medium">Suspended {formatShortDate(member.suspendedAt)}.</span>{" "}
-                <span className="text-muted-foreground">Reason (admins only): {member.suspendedReason ?? "none recorded"}</span>
-              </span>
-            </p>
-            <Button variant="outline" onClick={() => void setSuspension(false)} isLoading={state.kind === "saving"}>
-              <Ban className="w-4 h-4" /> Unsuspend
-            </Button>
-          </>
-        ) : draft ? (
-          <div className="flex flex-col gap-2">
-            <label htmlFor="suspend-reason" className="text-xs text-muted-foreground">
-              Why? Only admins see this. They are signed out everywhere and are told the account is suspended, never this reason.
-            </label>
-            <Input id="suspend-reason" value={draft.reason} maxLength={500 /* SUSPENSION_REASON_MAX in the API's lib/accountSuspension.ts */} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} placeholder="e.g. spam comments" />
-            <label htmlFor="suspend-member-note" className="text-xs text-muted-foreground">
-              Note to the member (optional) — this goes in the email they receive. Don&apos;t repeat anything you wouldn&apos;t say to them.
-            </label>
-            <Textarea id="suspend-member-note" value={draft.memberNote} maxLength={1000 /* SUSPENSION_MEMBER_NOTE_MAX in the API's lib/email.ts */} onChange={(e) => setDraft({ ...draft, memberNote: e.target.value })} rows={3} />
-            <div className="flex gap-2">
-              <Button onClick={() => void setSuspension(true)} isLoading={state.kind === "saving"} disabled={!draft.reason.trim()} className="flex-1 bg-destructive hover:bg-destructive/90 text-destructive-foreground border-destructive">
-                <Ban className="w-4 h-4" /> Suspend
-              </Button>
-              <Button variant="outline" onClick={() => setDraft(null)} className="flex-1" disabled={state.kind === "saving"}>Cancel</Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <p className="text-sm text-muted-foreground">Not suspended.</p>
-            <Button variant="outline" onClick={() => { setDraft({ reason: "", memberNote: "" }); setState({ kind: "idle" }); }}>
-              <Ban className="w-4 h-4" /> Suspend
-            </Button>
-          </>
-        )}
-        <SaveStatus state={state} />
-      </Section>
-
-      <Section title="Deletion" testId="member-deletion">
-        {member.deletionPending ? (
-          <p className="text-sm text-destructive">A deletion is in progress. Its stage, and Keep or Purge now, are on the Account deletions tab.</p>
-        ) : (
-          <p className="text-sm text-muted-foreground">No deletion requested.</p>
-        )}
-        <Button variant="outline" onClick={() => setDeleting(true)} className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive/60" data-testid="member-delete">
-          <Trash2 className="w-4 h-4" /> Delete member
-        </Button>
-      </Section>
-
-      {deleting && <MemberDeleteDialog member={member} onCancel={() => setDeleting(false)} onDeleted={() => { setDeleting(false); onDeleted(); }} />}
-    </div>
   );
 }
 
