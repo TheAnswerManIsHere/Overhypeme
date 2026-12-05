@@ -23,6 +23,7 @@ import { requestSubjectCheck } from "./photoSubjectCheck";
 import { FRIEND_PHOTO_OPEN_FOR } from "./memberPictures/friendPhoto";
 import { withCostKind } from "./costLedger/context";
 import { reserveHeicSlot, type HeicSlot } from "./heicToJpeg";
+import { admitUpload, alertAdmitted, enterCopyBoundary } from "./reports/copyMatching";
 
 /**
  * Unified user-image upload pipeline.
@@ -416,7 +417,16 @@ function refuseWhilePaused(req: Request, res: Response): { state: "rejected" } {
   return { state: "rejected" };
 }
 
+/**
+ * Write the upload's row and admit it, in one transaction inside the
+ * copy-matching boundary (#1635; plan PLAN_PHASE9_COPY_ON_ARRIVAL.md): an
+ * upload identical to the picture of an open intimate-image report joins its
+ * copies, and one identical to an upheld report's is restricted at once
+ * (Q21: 1). If this fails, no upload row exists, so the stored object is
+ * unusable as a photo and no unchecked copy is admitted.
+ */
 async function persistUploadMetadata(
+  sha256: string,
   objectPath: string,
   meta: UploadImageMetadata,
   userId: string,
@@ -424,23 +434,28 @@ async function persistUploadMetadata(
   isNsfw: boolean,
   purpose: "friend" | undefined,
 ): Promise<void> {
-  await db.execute(sql`
-    INSERT INTO upload_image_metadata (
-      object_path, width, height, is_low_res, file_size_bytes, user_id,
-      arachnid_classification, arachnid_match_type, arachnid_sha1_base32,
-      arachnid_sha256_hex, arachnid_scanned_at, is_nsfw, purpose, friend_deadline
-    )
-    VALUES (
-      ${objectPath}, ${meta.width}, ${meta.height}, ${meta.isLowRes}, ${meta.fileSizeBytes}, ${userId},
-      ${arachnid?.arachnidClassification ?? null}, ${arachnid?.arachnidMatchType ?? null},
-      ${arachnid?.arachnidSha1Base32 ?? null}, ${arachnid?.arachnidSha256Hex ?? null},
-      ${arachnid ? sql`now()` : sql`NULL`},
-      ${isNsfw},
-      ${purpose ?? null},
-      ${purpose === "friend" ? sql`now() + ${FRIEND_PHOTO_OPEN_FOR}::interval` : sql`NULL`}
-    )
-    ON CONFLICT (object_path) DO NOTHING
-  `);
+  const admitted = await db.transaction(async (tx) => {
+    await enterCopyBoundary(tx);
+    await tx.execute(sql`
+      INSERT INTO upload_image_metadata (
+        object_path, width, height, is_low_res, file_size_bytes, user_id,
+        arachnid_classification, arachnid_match_type, arachnid_sha1_base32,
+        arachnid_sha256_hex, arachnid_scanned_at, is_nsfw, purpose, friend_deadline
+      )
+      VALUES (
+        ${objectPath}, ${meta.width}, ${meta.height}, ${meta.isLowRes}, ${meta.fileSizeBytes}, ${userId},
+        ${arachnid?.arachnidClassification ?? null}, ${arachnid?.arachnidMatchType ?? null},
+        ${arachnid?.arachnidSha1Base32 ?? null}, ${arachnid?.arachnidSha256Hex ?? null},
+        ${arachnid ? sql`now()` : sql`NULL`},
+        ${isNsfw},
+        ${purpose ?? null},
+        ${purpose === "friend" ? sql`now() + ${FRIEND_PHOTO_OPEN_FOR}::interval` : sql`NULL`}
+      )
+      ON CONFLICT (object_path) DO NOTHING
+    `);
+    return admitUpload(tx, objectPath, [sha256, arachnid?.arachnidSha256Hex ?? ""]);
+  });
+  alertAdmitted(admitted, "photo");
 }
 
 export async function getUploadImageMetadata(
@@ -592,7 +607,7 @@ export async function processAndStoreUserUpload(
     // PLAN_IMAGE_TRACING.md, Settled Decision 4). The ACL is part of the
     // first write, so the new object never has a state without it
     // (write-once; lib/mediaBackup/preserve.ts).
-    const { objectPath } = await finishAndStore({
+    const { objectPath, sha256 } = await finishAndStore({
       store: objectStorageService,
       subPathFor: () => subPath,
       aclPolicy: { owner: req.user.id, visibility },
@@ -607,7 +622,7 @@ export async function processAndStoreUserUpload(
       },
     });
 
-    await persistUploadMetadata(objectPath, probed, req.user.id, layer1.arachnid, layer2.isNsfw, options.purpose);
+    await persistUploadMetadata(sha256, objectPath, probed, req.user.id, layer1.arachnid, layer2.isNsfw, options.purpose);
     // Every photo the picker can offer gets its subject check now, in the
     // background: the upload never waits for it (plan PLAN_PHASE7_OVERHYPES.md §1).
     void requestSubjectCheck(objectPath, req.user.id);

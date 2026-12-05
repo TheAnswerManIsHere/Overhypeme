@@ -15,6 +15,10 @@
 
 import { isSomeoneAiImage } from "./memberPictures/searchExclusion";
 import { PROFILE_PHOTO_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
+import { admitMeme, alertAdmitted, enterCopyBoundary, type AdmittedCopy } from "./reports/copyMatching";
+
+/** The refusal when a meme's picture was hidden while it was being made. */
+const SOURCE_HIDDEN = { error: "source_hidden", message: "This picture is hidden while we review a report about it." } as const;
 import { unconfirmedRefusalFor } from "./photoConfirmation";
 import { createHash } from "crypto";
 import { generatePermalinkSlug } from "./permalinkSlug";
@@ -401,12 +405,28 @@ export async function createMemeRecord(
   // Making a meme heats its fact, once per person per fact across memes and
   // Overhypes (Q10; lib/heat.ts), committed with the meme, in its own
   // savepoint, so a failed credit costs the credit, never the meme.
+  // The insert is a copy-matching participant (#1635; plan
+  // PLAN_PHASE9_COPY_ON_ARRIVAL.md, *Memes from a reported picture or a
+  // copy*): inside the boundary, a source hidden since the checks above is
+  // refused, and a source that is an intimate-image report's picture or one
+  // of its copies makes this meme a copy too (restricted at once under an
+  // upheld report that still matches).
+  const memeSource = imageSource.type === "upload" ? { kind: "photo" as const, key: imageSource.uploadKey }
+    : imageSource.type === "ai_picture" ? { kind: "overhype" as const, key: String(imageSource.aiImageId) }
+    : null;
+  let admitted: AdmittedCopy[] = [];
   const meme = await db.transaction(async (tx) => {
+    if (memeSource) {
+      await enterCopyBoundary(tx);
+      if (await isRestricted(memeSource.kind, memeSource.key, tx)) throw new CreateMemeError(403, SOURCE_HIDDEN);
+    }
     await creditHeatBestEffort(tx, { userId, factId, kind: "made", itemKind: "fact", itemId: factId },
       (err) => logger.warn({ err, userId, factId }, "[createMemeRecord] could not credit the fact's heat"));
     const [row] = await tx.insert(memesTable).values(insertValues).returning();
+    if (memeSource) admitted = await admitMeme(tx, row!.id, memeSource);
     return row!;
   });
+  alertAdmitted(admitted, "meme");
 
   idempotencyMap.set(idemKey, {
     memeId: meme.id,
