@@ -42,13 +42,10 @@ increment 2):
 
 1. **Triage.** The cheap first pass. The moderator sees the submitted fact
    (its wording can be edited here and only here), the duplicate check's
-   verdict, who sent it, and the **AI's suggestion** — accept, or reject for
-   a named reason, with why — and either **rejects** it (with a reason) or
-   **[provisionally approves](../ai-context/glossary.md#provisional-approval)** it. The suggestion is advice and
-   nothing more: it moves no fact, and the queue's header shows how often the
-   moderator's own call matched it. Provisional approval is the moment the paid
-   **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin; before it, the only spend is that
-   small suggestion.
+   verdict and who sent it, and either **rejects** it (with a reason) or
+   **[provisionally approves](../ai-context/glossary.md#provisional-approval)** it. The call is the moderator's own: there
+   is no AI suggestion here. Provisional approval is the moment the paid
+   **[moderation prep](../ai-context/glossary.md#moderation-prep)** may begin.
 
 2. **Reading.** The fact is read: research, then a draft humor note saying
    what the joke is. The moderator edits the note if needed and approves it,
@@ -260,9 +257,9 @@ or by anyone downstream, as if it did.
   integration before its safeguards exist.
 - **Cost-gating, in order.** Enrichment and renders both cost
   money. A cheap human triage gate first means no expensive work runs on
-  spam, duplicates, or low-quality submissions. The one paid call before
-  that gate is the triage suggestion, a small text-model call that only
-  advises, because deciding the queue faster was worth its cost. → [Staged, cost-gated moderation](../ai-context/decisions.md)
+  spam, duplicates, or low-quality submissions. An AI suggestion at that
+  gate was tried and removed (2026-12-05): a person decided faster than it
+  advised, and it was a paid call on every submission. → [Staged, cost-gated moderation](../ai-context/decisions.md)
 
 - **The [Visual Concept](../ai-context/glossary.md#visual-concept) earned its own gate.** It used to be one control buried in
   a single bundled "visual review" step, and renders fired the instant
@@ -319,11 +316,6 @@ or by anyone downstream, as if it did.
   at it — so a batch can't publish something nobody saw. Approving renders
   and publishing stay two separate acts on purpose.
 
-- **The AI suggests; the moderator decides.** The triage suggestion never
-  accepts, rejects or moves a fact, and the queue's header counts how often
-  the moderator agreed with it, so whether it is earning its cost stays
-  visible.
-
 ## Boundaries & known limitations
 
 - **Nothing draws by itself.** Saving a gag, switching its render window's
@@ -343,10 +335,6 @@ or by anyone downstream, as if it did.
 - **Styled examples are not drawn yet.** Approved Renders keeps a place per
   gag for examples in each look, but nothing draws or approves them in this
   version.
-- **The triage suggestion can be missing.** It is a paid AI call, so it stops
-  while paid AI is paused, and it can fail; the triage step then says why it
-  has none rather than showing a blank. A submission from before suggestions
-  existed has none and says so.
   ([Stock images](../ai-context/glossary.md#stock-image) were a further review
   aid until Pexels was deleted in the launch programme's cut phase.)
 - **Visual ideas can fail or be absent.** Generation is a real AI call; a failed
@@ -378,5 +366,6 @@ what happens to an approved fact's classification and how a refresh keeps it
 current.
 
 *Verified against `4fd4c66` (2026-08-09) · claim inventory in PR #381. The
-launch Phase 13 refresh (the workbench, batches, the triage suggestion,
-keys and Reactivate) verified against `4ca179d` (2026-12-04).*
+launch Phase 13 refresh (the workbench, batches, keys and Reactivate)
+verified against `4ca179d` (2026-12-04); the triage suggestion's removal
+(Issue #1607) recorded 2026-12-05.*

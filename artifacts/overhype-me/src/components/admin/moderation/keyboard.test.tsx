@@ -6,14 +6,11 @@
  *  - a gag's or render's key acts only on the one last touched: never a
  *    disabled or absent button's sibling, another gag's, or anything once
  *    the touched button is gone; a key no gag owns presses its one button;
- *  - with two candidates and nothing touched, a key presses nothing;
- *  - the triage suggestion card shows each of its states, and a wording
- *    edit marks the suggestion as out of date.
+ *  - with two candidates and nothing touched, a key presses nothing.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { findShortcutButton, isTypingTarget, useShortcutKeys, REJECT_KEYS } from "./keyboard";
-import { TriageSuggestionCard, type TriageSuggestionView } from "../TriageSuggestionCard";
 
 afterEach(cleanup);
 
@@ -132,51 +129,5 @@ describe("which button a key presses", () => {
     expect(findShortcutButton(root, "a", null)?.id).toBe("accept");
     expect(findShortcutButton(root, "a", root.querySelector("#t1"))?.id).toBe("accept");
     root.remove();
-  });
-});
-
-describe("the triage suggestion card", () => {
-  const view = (over: Partial<TriageSuggestionView>): TriageSuggestionView => ({ status: "ok", suggestion: "spam", reason: "An advert for a crypto coin.", model: "m", at: null, note: null, ...over });
-
-  it("shows the suggestion with its reason and that David decides", () => {
-    render(<TriageSuggestionCard view={view({})} />);
-    const card = screen.getByTestId("triage-suggestion");
-    expect(card.dataset.status).toBe("ok");
-    expect(card.textContent).toContain("AI suggests: Reject: spam");
-    expect(card.textContent).toContain("An advert for a crypto coin.");
-    expect(card.textContent).toContain("You decide");
-  });
-
-  it("says why there is none", () => {
-    render(<TriageSuggestionCard view={view({ status: "unavailable", suggestion: null, note: "Paid AI is paused." })} />);
-    expect(screen.getByTestId("triage-suggestion").textContent).toContain("Suggestion unavailable: Paid AI is paused.");
-    cleanup();
-    render(<TriageSuggestionCard view={view({ status: "pending", suggestion: null })} />);
-    expect(screen.getByTestId("triage-suggestion").dataset.status).toBe("pending");
-    cleanup();
-    render(<TriageSuggestionCard view={view({ status: "pending", suggestion: null, note: "Paid AI is paused; the suggestion waits for it." })} />);
-    const waiting = screen.getByTestId("triage-suggestion");
-    expect(waiting.dataset.status, "a paused suggestion is still watched").toBe("pending");
-    expect(waiting.textContent).toContain("Suggestion unavailable: Paid AI is paused");
-  });
-
-  it("says plainly when it disagrees with the duplicate check, and nothing when it agrees (#1593)", () => {
-    render(<TriageSuggestionCard view={view({ suggestion: "duplicate", reason: "It repeats an existing joke.", differsFromDuplicateCheck: "distinct" })} />);
-    const card = screen.getByTestId("triage-suggestion");
-    expect(card.dataset.disagrees).toBe("distinct");
-    expect(screen.getByTestId("triage-suggestion-disagrees").textContent).toContain("disagrees with the duplicate check, which says it is not a duplicate");
-    cleanup();
-    render(<TriageSuggestionCard view={view({ suggestion: "accept", differsFromDuplicateCheck: "duplicate" })} />);
-    expect(screen.getByTestId("triage-suggestion-disagrees").textContent).toContain("which says it is a duplicate");
-    cleanup();
-    render(<TriageSuggestionCard view={view({ differsFromDuplicateCheck: null })} />);
-    expect(screen.queryByTestId("triage-suggestion-disagrees")).toBeNull();
-  });
-
-  it("marks a shown suggestion out of date while the wording is being edited", () => {
-    render(<TriageSuggestionCard view={view({})} wordingDirty />);
-    const card = screen.getByTestId("triage-suggestion");
-    expect(card.dataset.status).toBe("stale");
-    expect(card.textContent).not.toContain("Reject: spam");
   });
 });

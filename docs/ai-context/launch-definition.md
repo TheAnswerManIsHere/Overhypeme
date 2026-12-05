@@ -160,7 +160,8 @@ invite.
 home (moderation front and centre, the counts David must act on, the
 testing-harness controls removed); Facts; Users with suspension; Moderation
 (pipeline intact, **UI/UX rebuilt** once the core functionality is locked,
-with AI-assisted triage, keyboard review and batch render approval); Billing;
+with keyboard review and batch render approval; the AI-assisted triage
+suggestion was removed on 2026-12-05, Issue #1607); Billing;
 Refunds & Disputes; Config (Zazzle keys and Debug mode removed); AI Settings,
 read-only (the Engines page went on 2026-11-14: every engine and AI setting is in
 code, per [decisions.md, 2026-11-14](./decisions.md#2026-11-14--the-stored-ai-settings-and-the-engines-table-are-deleted-a-read-only-page-shows-the-values)); Taxonomy Health;

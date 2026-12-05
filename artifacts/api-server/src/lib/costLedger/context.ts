@@ -33,6 +33,8 @@ export const COST_KINDS = [
   "submission_helper",
   "comment_screening",
   "admin_analysis",
+  // Retired with the triage suggestion (Issue #1607); kept so past records
+  // read under their recorded kind. No queue maps to it.
   "triage_suggestion",
   "unlabelled",
 ] as const;
@@ -133,7 +135,6 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   fact_bulk: "enrichment",
   enrichment: "enrichment",
   fact_reading: "reading",
-  triage_suggestion: "triage_suggestion",
   gag_fold: "gag_writing",
   gag_prefill: "gag_writing",
 };
