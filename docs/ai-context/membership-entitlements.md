@@ -783,5 +783,5 @@ membership source and never an input to tier, role, entitlement or credits.
 account is really an admin (`isRealAdminRow`). The gate reads the mode
 returned with the client (`getVerifiedStripeClient`). In live mode it does
 nothing. Confirmation, webhooks, refunds and disputes are not gated.
-`lib/testPurchasePermission.ts`; the 2026-12-04 entry in
+`artifacts/api-server/src/lib/testPurchasePermission.ts`; the 2026-12-04 entry in
 [`decisions.md`](./decisions.md).
