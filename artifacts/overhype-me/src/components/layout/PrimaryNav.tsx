@@ -1,16 +1,16 @@
 import { useLocation } from "wouter";
-import { Home, Trophy, Library as LibraryIcon, Activity } from "lucide-react";
+import { Home, Library as LibraryIcon, Activity } from "lucide-react";
+import { isFactsPagePath } from "@/lib/factTabs";
 
 const DESTINATIONS = [
   { href: "/",          label: "Facts",     Icon: Home        },
-  { href: "/top-facts", label: "Top Facts", Icon: Trophy      },
   { href: "/library",   label: "Library",   Icon: LibraryIcon },
   { href: "/activity",  label: "Activity",  Icon: Activity    },
 ] as const;
 
 function isActive(location: string, href: string): boolean {
-  if (href === "/")          return location === "/";
-  if (href === "/top-facts") return location === "/top-facts" || location === "/hall-of-fame";
+  // Facts: the bare address and each of its four tabs (Issue #1616).
+  if (href === "/")          return isFactsPagePath(location);
   if (href === "/library")   return location.startsWith("/library");
   return location.startsWith(href);
 }
@@ -21,9 +21,9 @@ function go(href: string) {
 }
 
 /**
- * Unified primary nav for the four top-level destinations: Facts, Top Facts,
- * Library, Activity (the Activity feed moved here from the Library's tab row,
- * David 2026-12-02). Renders as a fixed bottom tab bar on mobile and a horizontal row
+ * Unified primary nav for the three top-level destinations: Facts, Library,
+ * Activity (the Activity feed moved here from the Library's tab row, David
+ * 2026-12-02; Top Facts became the Facts page's G.O.A.T tab, Issue #1616). Renders as a fixed bottom tab bar on mobile and a horizontal row
  * directly under the top bar at tablet and above. The Library icon is a
  * content-style icon (stack/grid) and never an avatar — that visual signal
  * is what separates content destinations from identity (the avatar opens

@@ -4,7 +4,7 @@ import { Search, User, LogIn } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { NameTag } from "@/components/NameTag";
 import { AccountMenuAvatarTrigger } from "@/components/layout/AccountMenu";
 import { CreditsChip } from "@/components/layout/CreditsChip";
@@ -43,6 +43,19 @@ export function Navbar() {
   // is just the wordmark + search icon — the inline name input on Home does
   // the onboarding work instead of a competing nav button.
   const isColdMobile = !isAuthenticated && !authLoading && !name;
+
+  // The phone header's height, published as --mobile-header-h so a page bar
+  // can pin just below it whatever rows it shows (the Facts page's tabs).
+  const mobileHeaderRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = mobileHeaderRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const publish = () => document.documentElement.style.setProperty("--mobile-header-h", `${el.getBoundingClientRect().height}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // The member's picture is their uploaded photo, decided by the server
   // (lib/profilePicture.ts); with none, the avatar shows their initial.
@@ -117,7 +130,7 @@ export function Navbar() {
   return (
     <>
       {/* ── MOBILE top bar ───────────────────────────────────────────── */}
-      <header className="md:hidden sticky top-0 z-50 w-full bg-background/95 backdrop-blur border-b border-border">
+      <header ref={mobileHeaderRef} className="md:hidden sticky top-0 z-50 w-full bg-background/95 backdrop-blur border-b border-border">
         <div className="flex items-center h-14 px-4 gap-2">
           {/* Left: wordmark — touch handler for reliable triple-tap on mobile */}
           <button

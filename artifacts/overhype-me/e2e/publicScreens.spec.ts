@@ -39,27 +39,62 @@ test.describe("Public described screens", () => {
     await page.setViewportSize(DESKTOP);
   });
 
-  // Launch Phase 6, increment 4 part 2: Home's Trending view lists facts by heat.
-  test("home's Trending view asks for what is hot now, and For you returns to the latest", async ({ page }) => {
+  // Issue #1616, increment 2: the Facts page's four tabs, each at its own address.
+  test("the Facts page opens a tab, each tab asks for its own order at its own address, and back returns to the last", async ({ page }) => {
     const facts = [factDetail({ id: 541, text: "{NAME} lit the sun with a match.", hashtags: ["fire"] })];
     const requested = await stubPublicFacts(page, { facts });
     await seedIdentity(page);
     await page.goto("/");
-    const trending = page.getByRole("button", { name: "Trending", exact: true }).filter({ visible: true }).first();
-    await expect(trending).toBeVisible();
-    await trending.click();
-    await expect(trending).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("Trending now")).toBeVisible();
-    await expect.poll(() => requested.some((u) => new URL(u).pathname === "/api/facts" && new URL(u).searchParams.get("sort") === "trending")).toBe(true);
+    // Nothing is hot in the stub, so the bare address opens G.O.A.T.
+    await page.waitForURL((u) => u.pathname === "/goat");
+    const tabs = page.getByTestId("fact-tabs");
+    await expect(tabs.getByRole("link", { name: "G.O.A.T" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 3, name: /lit the sun with a match/i })).toBeVisible();
-
-    await page.getByRole("button", { name: "For you" }).filter({ visible: true }).first().click();
-    await expect(page.getByText("Trending now")).toHaveCount(0);
-    await expect(trending).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("#1").first()).toBeVisible();
+    const sorts = () => requested.filter((u) => new URL(u).pathname === "/api/facts").map((u) => new URL(u).searchParams.get("sort"));
+    for (const [name, path, sort] of [["Hot Now", "/hot", "trending"], ["Freshly Minted", "/fresh", "newest"], ["Discover", "/discover", "discover"]] as const) {
+      await tabs.getByRole("link", { name }).click();
+      await page.waitForURL((u) => u.pathname === path);
+      await expect(tabs.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+      await expect.poll(sorts).toContain(sort);
+    }
+    await page.goBack();
+    await page.waitForURL((u) => u.pathname === "/fresh");
+    // The removed controls are gone.
+    for (const gone of ["Trending", "For you", "Latest", "Next Random Fact"]) {
+      await expect(page.getByRole("button", { name: gone, exact: true })).toHaveCount(0);
+    }
   });
 
+  // PR #1640 round 1: scrolled down a long list, the tabs pin below the shell's sticky rows, never under them.
+  for (const [label, viewport] of [["desktop", DESKTOP], ["phone", { width: 390, height: 844 }]] as const) {
+    test(`the Facts tabs stay visible and clickable when a long list is scrolled (${label})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const facts = Array.from({ length: 20 }, (_, i) => factDetail({ id: 900 + i, text: `{NAME} scrolls fact ${i}.`, hashtags: ["scroll"] }));
+      await stubPublicFacts(page, { facts });
+      await seedIdentity(page);
+      await page.goto("/goat");
+      const tabs = page.getByTestId("fact-tabs");
+      await expect(page.getByRole("heading", { level: 3, name: /scrolls fact 0\./i })).toBeVisible();
+      await page.mouse.wheel(0, 1500);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+      for (const name of ["Hot Now", "G.O.A.T", "Freshly Minted", "Discover"]) {
+        const link = tabs.getByRole("link", { name });
+        await link.scrollIntoViewIfNeeded().catch(() => {});
+        const topmost = await link.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && (hit === el || el.contains(hit));
+        });
+        expect(topmost, `${name} is the topmost element at its centre`).toBe(true);
+      }
+      await tabs.getByRole("link", { name: "Freshly Minted" }).click();
+      await page.waitForURL((u) => u.pathname === "/fresh");
+    });
+  }
+
   // PR308 step 1 — ordinary browsing shows the usual layout and content.
-  test("home, Top Facts and a fact page show their usual layout and content", async ({ page }) => {
+  test("the Facts page, the old Top Facts address and a fact page show their usual layout and content", async ({ page }) => {
     const facts = [
       factDetail({ id: 501, text: "{NAME} counted to infinity. Twice.", hashtags: ["math"] }),
       factDetail({ id: 502, text: "{NAME} can slam a revolving door.", hashtags: ["doors"] }),
@@ -71,29 +106,29 @@ test.describe("Public described screens", () => {
     await expect(navbar.getByRole("link", { name: "Overhype.me" })).toBeVisible();
     await expect(navbar.getByPlaceholder("Search facts, hashtags…")).toBeVisible();
     await expect(navbar.getByRole("button", { name: /sign in/i })).toBeVisible();
-    for (const link of ["Facts", "Top Facts", "Library", "Activity"]) {
+    for (const link of ["Facts", "Library", "Activity"]) {
       await expect(page.getByRole("link", { name: link, exact: true })).toBeVisible();
     }
+    await expect(page.getByRole("link", { name: "Top Facts", exact: true })).toHaveCount(0);
     await expect(page.getByText("About David Franklin").filter({ visible: true })).toBeVisible();
     // A cold visitor is asked for their name by the identity sheet (#719), not by a box on Home.
     await expect(page.getByTestId("identity-sheet").filter({ visible: true })).toBeVisible();
     await expect(page.getByPlaceholder("Type your first name…")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "For you" })).toBeVisible();
+    await expect(page.getByTestId("fact-tabs")).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: /counted to infinity\. twice\./i })).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: /can slam a revolving door\./i })).toBeVisible();
     await expect(page.getByText(/error loading facts/i)).toHaveCount(0);
     await expect(page.getByText("Something broke")).toHaveCount(0);
-    expect(new URL(page.url()).pathname).toBe("/");
+    // The bare address opens a tab (G.O.A.T here: nothing in the stub is hot).
+    await page.waitForURL((u) => u.pathname === "/goat");
 
-    await page.goto("/top-facts");
-    await expect(page.getByRole("heading", { level: 1, name: /the facts everyone's memeing/i })).toBeVisible();
-    // The time-window and hashtag pills changed nothing and are gone (launch Phase 4, removal 10); the page ranks all time.
-    for (const pill of ["This week", "This month", "All time", "#cosmic", "#origin", "#legendary"]) {
-      await expect(page.getByRole("button", { name: pill, exact: true })).toHaveCount(0);
+    // The old Top Facts addresses open G.O.A.T (Issue #1616).
+    for (const old of ["/top-facts", "/hall-of-fame"]) {
+      await page.goto(old);
+      await page.waitForURL((u) => u.pathname === "/goat");
+      await expect(page.getByTestId("fact-tabs").getByRole("link", { name: "G.O.A.T" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", { name: /counted to infinity/i })).toBeVisible();
     }
-    await expect(page.getByText("#1 All time")).toBeVisible();
-    await expect(page.getByRole("heading", { name: /counted to infinity/i })).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe("/top-facts");
 
     // A fact page asks a visitor with no name first (identity-flow Phase 4); from here this test is about the page.
     await seedIdentity(page);

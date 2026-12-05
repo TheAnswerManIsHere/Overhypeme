@@ -30,8 +30,6 @@ vi.mock("@/hooks/use-identity-gate", () => ({ useAskBeforeSignedIn: () => (_href
 vi.mock("@/hooks/use-read-only", () => ({ useReadOnly: () => false }));
 const toast = vi.fn();
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
-const patchHeroPick = vi.fn();
-vi.mock("@/hooks/use-hero-fact", () => ({ patchHeroPick: (...a: unknown[]) => patchHeroPick(...a) }));
 vi.mock("@/components/ai-picture/pictureApi", () => ({ pictureKeys: { overhype: (slug: string) => ["overhypes", slug] } }));
 
 import { ReactionRow, applyReaction, EMPTY_COUNTS, syncAfterReaction } from "./ReactionRow";
@@ -48,7 +46,6 @@ const saved = (counts: Partial<typeof EMPTY_COUNTS>, viewerReaction: string | nu
 beforeEach(() => {
   requests = [];
   toast.mockClear();
-  patchHeroPick.mockClear();
   client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
 });
 
@@ -160,7 +157,6 @@ describe("ReactionRow", () => {
     unmount();
     await act(async () => { requests[0]!.resolve(saved({ fire: 1, like: 1 }, "fire")); });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["/api/users/me"] }));
-    expect(patchHeroPick).toHaveBeenCalledWith(5, expect.objectContaining({ viewerReaction: "fire", reactionTotal: 2 }));
   });
 });
 

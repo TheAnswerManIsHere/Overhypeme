@@ -40,8 +40,9 @@ docs/                this documentation
 
 ## Frontend surfaces
 
-- **Public** (`artifacts/overhype-me/src/pages/`): `Home.tsx` (cold vs warm
-  visitor), `SubmitFact.tsx`, `TopFacts.tsx` (leaderboard), `Search.tsx`
+- **Public** (`artifacts/overhype-me/src/pages/`): `Home.tsx` (the Facts
+  page: Hot Now, G.O.A.T, Freshly Minted, Discover, Issue #1616; cold vs warm
+  visitor), `SubmitFact.tsx`, `Search.tsx`
   (also the live hashtag-browsing surface; the unreachable standalone
   `Hashtags.tsx` page went in launch Phase 4, removal 7; see
   [`public-site-and-sharing.md`](./public-site-and-sharing.md#hashtags)),

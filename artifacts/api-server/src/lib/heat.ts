@@ -1,5 +1,5 @@
 /**
- * @purpose Heat, what is hot now, as a property of a fact with one definition: the sum, over the fact's retained credited events, of each event kind's current weight decayed by the current half-life from the event's time. Credits an event once per person per item per kind and brings the fact's stored value (a cache: a value and the time it was brought up to date) forward in the same transaction; recomputes stored values from events when a weight or the half-life changes or an admin removal takes events away; and supplies the decayed-heat orderings the readers use (Trending, the home page's random fact, Trending Topics).
+ * @purpose Heat, what is hot now, as a property of a fact with one definition: the sum, over the fact's retained credited events, of each event kind's current weight decayed by the current half-life from the event's time. Credits an event once per person per item per kind and brings the fact's stored value (a cache: a value and the time it was brought up to date) forward in the same transaction; recomputes stored values from events when a weight or the half-life changes or an admin removal takes events away; and supplies the decayed-heat ordering the readers use (the Facts page's Hot Now and its ranks, Trending Topics).
  * @subsystem community
  *
  * Plan: docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 4 ("Heat is a
@@ -31,11 +31,11 @@
  * The settings are read inside the statement that applies them, never through
  * the 60-second config cache, so a write and a recompute see the same values.
  */
-import { and, desc, eq, isNull, like, not, or, sql, type SQL } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { factsTable, type Fact, type HeatEventKind, type HeatItemKind } from "@workspace/db/schema";
+import { factsTable, type HeatEventKind, type HeatItemKind } from "@workspace/db/schema";
 import { ADVISORY_LOCK_KEYS } from "./advisoryLockKeys";
-import { factPublic, factPublicRaw } from "./reports/restrictions";
+import { factPublicRaw } from "./reports/restrictions";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Anything that can run a statement: the pool, or a transaction. */
@@ -219,57 +219,6 @@ export async function factOfItem(tx: SqlRunner, itemKind: HeatItemKind, itemId: 
   const table = itemKind === "meme" ? sql`memes` : sql`user_ai_images`;
   const rows = await tx.execute<{ fact_id: number | null }>(sql`SELECT fact_id FROM ${table} WHERE id = ${itemId}`);
   return rows.rows[0]?.fact_id ?? null;
-}
-
-/** The hero pool's size: the home page's random fact is drawn from this many. */
-export const HERO_POOL_SIZE = 50;
-
-export interface HeroCandidate {
-  fact: Fact;
-  /** Decayed heat at the moment the pool was read. */
-  heat: number;
-}
-
-/**
- * The hero pool: the top 50 live facts by decayed heat, Wilson breaking ties
- * (so an all-zero pool is today's Wilson order), the same 50 for everyone,
- * whatever they have seen. Facts submitted by test users (`t…` ids) are left
- * out so a running test suite never surfaces in the dev hero.
- */
-export async function heroPool(executor: Pick<typeof db, "select"> = db): Promise<HeroCandidate[]> {
-  const rows = await executor
-    .select({ fact: factsTable, heat: sql<number>`${decayedHeat()}::float8`.as("pool_heat") })
-    .from(factsTable)
-    .where(and(
-      // Live and not hidden by a report (launch Phase 9, increment 2).
-      factPublic(),
-      or(isNull(factsTable.submittedById), not(like(factsTable.submittedById, "t%"))),
-    ))
-    .orderBy(sql`pool_heat DESC`, desc(factsTable.wilsonScore), desc(factsTable.id))
-    .limit(HERO_POOL_SIZE);
-  return rows.map((r) => ({ fact: r.fact, heat: Number(r.heat) }));
-}
-
-/**
- * Draw the random fact from the pool: weighted random, heat the weight, among
- * the facts the visitor has not seen, or among all 50 when they have seen
- * every one. Where every candidate's heat is zero the weight is Wilson, as
- * before heat existed. A small floor keeps a zero-weight fact drawable.
- * `random` is injectable for tests.
- */
-export function pickHero(pool: HeroCandidate[], seen: ReadonlySet<number>, random: () => number = Math.random): Fact {
-  const unseen = pool.filter((c) => !seen.has(c.fact.id));
-  const candidates = unseen.length > 0 ? unseen : pool;
-  const byHeat = candidates.some((c) => c.heat > 0);
-  const epsilon = 0.001;
-  const weights = candidates.map((c) => Math.max(byHeat ? c.heat : c.fact.wilsonScore, 0) + epsilon);
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = random() * total;
-  for (let i = 0; i < weights.length; i++) {
-    r -= weights[i]!;
-    if (r <= 0) return candidates[i]!.fact;
-  }
-  return candidates[candidates.length - 1]!.fact;
 }
 
 /**

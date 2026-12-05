@@ -377,9 +377,10 @@ are never offered as meme backgrounds or re-rendered across the catalogue.
 Decided 2026-10-06 as a **hard gate on going live**: a fact cannot be active
 without its required examples, and there is no "no-hero fallback". The
 examples are the three subject-kind [render scenarios](#render-scenario);
-members are shown the male one ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)). Distinct from the home-page billboard
-fact (`GET /api/facts/hero`), the one other live use of "hero". (The meme
-builder's example media, `hero_examples`, went in launch Phase 4.)
+members are shown the male one ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)). (The home page's random
+fact, `GET /api/facts/hero`, the other use of "hero", was removed with the
+[Facts page](#facts-page)'s tabs, Issue #1616; the meme builder's example
+media, `hero_examples`, went in launch Phase 4.)
 → [launch-definition](./launch-definition.md)
 
 ### Visual gag
@@ -878,29 +879,49 @@ stylise toggle and the rest of `/generate` with PuLID in removal 3 (ledger
 
 ## Public site and sharing
 
-### Spotlight
+### Facts page
 
-The rotating single-fact feature on the home page. It favors better-rated facts
-but leans random rather than always surfacing the single top-rated one, so
-repeat visits don't show the same handful over and over.
-→ [public-site-and-sharing](./public-site-and-sharing.md)
+The public catalogue shown four ways, each a tab at its own address: **Hot
+Now** (`/hot`: only facts with [heat](#heat) above zero, hottest first),
+**G.O.A.T** (`/goat`: all time, by [Wilson](#wilson-score)), **Freshly Minted**
+(`/fresh`: newest first) and **Discover** (`/discover`: a random order fixed
+for the visit by a seed the browser sends, the same pool for everyone). The
+bare address opens Hot Now once ten facts are hot, G.O.A.T until then; a
+named tab or a filter never moves the visitor. One filter box and the
+hashtags narrow whichever tab is open. Hot Now and G.O.A.T cards carry the
+fact's **real rank**: one plus the number of public facts ahead of it in the
+whole catalogue, the same under any filter, ties sharing a number, and on
+G.O.A.T the number the fact's own page shows. Issue #1616, increment 2.
+→ [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
 
 ### Top Facts
 
-The leaderboard page, ranking facts by rating. There is **no ranking of people**
-anywhere on the site — only a fact leaderboard.
-→ [public-site-and-sharing](./public-site-and-sharing.md)
+**Retired.** The all-time leaderboard page, replaced by the
+[Facts page](#facts-page)'s G.O.A.T tab (Issue #1616); `/top-facts` and
+`/hall-of-fame` open G.O.A.T. There is still **no ranking of people**
+anywhere on the site — only facts are ranked.
+
+### Spotlight
+
+**Retired.** The home page's random fact ("Random Fact", with "Next Random
+Fact"), drawn from the 50 hottest facts. Removed with its endpoint
+(`GET /api/facts/hero`) when the [Facts page](#facts-page)'s tabs replaced
+Home's feed (Issue #1616). Which facts it showed a visitor is kept — in the
+browser, and on a member's account as `user_fact_preferences.last_seen_as_hero_at`
+— as part of what they have seen, for the returning-visitor strip (Issue #1616,
+increment 3).
 
 ### Wilson score
 
 The confidence bound on a fact's up/down votes (`facts.wilsonScore`) that
-**alone** drives the leaderboard's ranking order. Comment and share counts
-are shown alongside a ranked fact but don't affect where it ranks.
-→ [public-site-and-sharing](./public-site-and-sharing.md#top-facts-the-leaderboard)
+**alone** drives the all-time order: the [Facts page](#facts-page)'s G.O.A.T
+tab and a fact's rank. Comment and share counts are shown alongside a ranked
+fact but don't affect where it ranks.
+→ [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
 
 ### Fact card
 
-The repeated unit the home grid and search results are built from: one fact,
+The repeated unit the Facts page and search results are built from: one fact,
 rendered for the current name and pronouns, with its
 [hashtag pills](#hashtag-pill) and reaction controls.
 → [public-site-and-sharing](./public-site-and-sharing.md)
@@ -911,8 +932,8 @@ Tags on a fact, AI-suggested at submission and editable by the submitter —
 the only place they are generated; moderation edits them by hand and
 generates none (David, 2026-11-24).
 Browsing them happens two ways — a [hashtag pill](#hashtag-pill) on a fact card
-runs a search, and the home page's hashtag rail and [Trending
-Topics](#trending-topics) strip filter the feed in place. There is **no
+runs a search, and the [Facts page](#facts-page)'s hashtag rail and [Trending
+Topics](#trending-topics) strip filter the open tab in place. There is **no
 dedicated hashtag directory page**; the unreachable one in the code was
 deleted in launch Phase 4, removal 7 (ledger [`docs/retired/README.md`](../retired/README.md)).
 → [taxonomy-and-enrichment](./taxonomy-and-enrichment.md), [public-site-and-sharing](./public-site-and-sharing.md)
@@ -926,8 +947,8 @@ filters in place.
 
 ### Trending Topics
 
-The home-page strip (with the hashtag rail) that filters the home feed **in
-place**, without navigating away. The other half of hashtag browsing, beside
+The [Facts page](#facts-page)'s strip (with the hashtag rail) that filters
+whichever tab is open **in place**, without navigating away. The other half of hashtag browsing, beside
 the [hashtag pill](#hashtag-pill)'s search. Its tags are ordered by the summed
 [heat](#heat) of their live facts, fact count breaking ties.
 → [public-site-and-sharing](./public-site-and-sharing.md)
@@ -974,7 +995,7 @@ counted or shown to anyone but admins. Every fact, meme, Overhype and comment
 takes the row, and any content a person can have an opinion about will. A
 verified member holds one reaction per item: tapping another switches it,
 tapping their own clears it. For a fact's all-time standing (Wilson, which
-drives [Top Facts](#top-facts) and a fact's rank) any of the five counts as up
+drives the [Facts page](#facts-page)'s G.O.A.T tab and a fact's rank) any of the five counts as up
 and 👎 as down. Search does **not** factor reactions in. Replaced the fact
 **rating** (up or down) and the meme and comment **heart** in launch Phase 6
 (migration 0199: an up became 👍, a heart ❤️, a down 👎).
@@ -987,11 +1008,13 @@ What is hot **now**, as a property of a fact: the sum of its credited events
 Overhype made of it — each weighted (1, 3, 5) and halving every 90 days, the
 four set on the admin Configuration page's Heat card. An event on a meme or
 an Overhype credits its fact; a comment reaction credits nothing; each person
-earns a fact credit once per item and kind. Trending (Home's Trending view,
-`sort=trending`), the home page's random fact (drawn from the top 50 by heat,
-the same 50 for everyone) and [Trending Topics](#trending-topics) follow it;
-where nothing has heat they fall back to [Wilson](#wilson-score), which stays
-the all-time ranking. The admin Facts list shows each fact's heat now and the
+earns a fact credit once per item and kind. The [Facts page](#facts-page)'s
+Hot Now tab (`sort=trending`) lists only facts whose stored heat is above zero,
+by heat now, Wilson breaking ties — a fact credited once stays, sinking as it
+decays, and an unheated fact is not on it; ten such facts make Hot Now the tab
+the bare Facts address opens. [Trending Topics](#trending-topics) follow it
+too, falling back to fact count where nothing has heat; [Wilson](#wilson-score)
+stays the all-time ranking. The admin Facts list shows each fact's heat now and the
 credited reactions, shares and makes behind it, and can be ordered hottest
 first (Issue #1616). Launch Phase 6 (migration 0200; `artifacts/api-server/src/lib/heat.ts`).
 → [community-and-engagement](./community-and-engagement.md)

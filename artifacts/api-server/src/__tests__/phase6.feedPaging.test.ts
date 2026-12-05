@@ -2,9 +2,9 @@
  * Home and Search's "Load more" (launch Phase 6, increment 6; plan
  * docs/plans/PLAN_PHASE6_THE_LOOP.md §6): `GET /facts` pages by offset in
  * every mode those screens have, so
- *   - paging through newest, top and trending reaches every fact exactly
- *     once, even when facts tie on the sort key, and every page reports the
- *     same total;
+ *   - paging through newest, top, trending and discover (the Facts page's
+ *     four tabs, Issue #1616) reaches every fact exactly once, even when
+ *     facts tie on the sort key, and every page reports the same total;
  *   - several tags, comma-separated, list the facts carrying all of them, and
  *     the total describes that filter rather than its first tag alone;
  *   - an unknown tag among them lists nothing.
@@ -69,13 +69,15 @@ before(cleanup);
 after(async () => { await cleanup(); await pool.end(); });
 
 describe("Load more: paging by offset", () => {
-  it("reaches every fact exactly once in newest, top and trending, with ties on the sort key", async () => {
+  it("reaches every fact exactly once in newest, top, trending and discover, with ties on the sort key", async () => {
     const app = makeApp();
     for (let i = 0; i < 5; i++) await fact();
-    // Every fact ties on creation time and on Wilson, so only the id orders them.
-    await db.update(factsTable).set({ createdAt: new Date("2026-01-01T00:00:00Z"), wilsonScore: 0.5 }).where(inArray(factsTable.id, factIds));
-    for (const sort of ["newest", "top", "trending"]) {
-      const { ids, totals } = await allPages(app, { search: TOKEN, sort }, 2);
+    // Every fact ties on creation time, on Wilson and on heat (so all are on
+    // Hot Now), so only the id orders them.
+    const at = new Date("2026-01-01T00:00:00Z");
+    await db.update(factsTable).set({ createdAt: at, wilsonScore: 0.5, heat: 1, heatAt: at }).where(inArray(factsTable.id, factIds));
+    for (const sort of ["newest", "top", "trending", "discover"]) {
+      const { ids, totals } = await allPages(app, { search: TOKEN, sort, seed: "12345" }, 2);
       assert.deepEqual([...ids].sort((a, b) => a - b), [...factIds].sort((a, b) => a - b), `${sort}: every fact, each once`);
       assert.ok(totals.every((t) => t === 5), `${sort}: every page reports the whole list's total (${totals.join(",")})`);
     }

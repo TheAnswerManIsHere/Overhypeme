@@ -111,12 +111,12 @@ test.describe("Identity flow, Phase 1", () => {
 
   test("another tab's save closes an open sheet", async ({ context, page }) => {
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/top-facts");
+    await page.goto("/goat");
     await expect(sheet(page)).toBeVisible();
     const other = await context.newPage();
     await other.setViewportSize(DESKTOP);
     await stubPublicFacts(other, { facts: [] });
-    await other.goto("/top-facts");
+    await other.goto("/goat");
     await saveIdentity(other, "Raena");
     await expect(sheet(page)).toHaveCount(0);
   });
@@ -276,7 +276,7 @@ test.describe("Identity flow, Phase 1", () => {
 
   test("an open sheet takes up a name another tab stores, and saving keeps it", async ({ context, page }) => {
     await stubPublicFacts(page, { facts: [] });
-    await page.goto("/top-facts");
+    await page.goto("/goat");
     await expect(sheet(page)).toBeVisible();
     const other = await context.newPage();
     await stubPublicFacts(other, { facts: [] });
