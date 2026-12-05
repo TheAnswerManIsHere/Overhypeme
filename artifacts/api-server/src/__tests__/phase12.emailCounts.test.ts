@@ -68,10 +68,16 @@ describe("the admin email counts", () => {
     afterCounts = await readEmailCounts();
 
     assert.equal(afterCounts.onboarded - before.onboarded, 4);
-    assert.deepEqual(
-      Object.fromEntries(Object.entries(afterCounts.signupAnswers).map(([k, v]) => [k, v - before.signupAnswers[k as keyof EmailCounts["signupAnswers"]]])),
-      { ticked: 1, default_checked: 1, declined: 1, none: 1 },
-    );
+    // Per list since Issue #1535; a member from before it has their one answer filed under every list.
+    for (const topic of ["fact_of_the_day", "product_news"] as const) {
+      const was = before.signupAnswers[topic];
+      const now = afterCounts.signupAnswers[topic];
+      assert.deepEqual(
+        { ticked: now.ticked - was.ticked, default_checked: now.default_checked - was.default_checked, declined: now.declined - was.declined, none: now.none - was.none },
+        { ticked: 1, default_checked: 1, declined: 1, none: 1 },
+        topic,
+      );
+    }
     // On at sign-up: ticked (2) and pre-ticked (2) = 2 each; then one of each topic turned off.
     assert.equal(afterCounts.choicesOn.fact_of_the_day - before.choicesOn.fact_of_the_day, 1);
     assert.equal(afterCounts.choicesOn.product_news - before.choicesOn.product_news, 1);
