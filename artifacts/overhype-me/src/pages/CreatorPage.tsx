@@ -6,7 +6,7 @@
  * privacy rule's "listable to the public"): this page shows what it is given.
  */
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { AlertCircle, UserX } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
@@ -22,11 +22,13 @@ import {
 import type { FactSummary } from "@workspace/api-client-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { ListFilter } from "@/components/ui/ListFilter";
+import { MAX_QUERY_LENGTH } from "@workspace/api-zod";
 
-const TABS: Array<{ kind: CreatorListKind; label: string }> = [
-  { kind: "memes", label: "Memes" },
-  { kind: "overhypes", label: "Overhypes" },
-  { kind: "facts", label: "Facts" },
+const TABS: Array<{ kind: CreatorListKind; label: string; listName: string }> = [
+  { kind: "memes", label: "Memes", listName: "these memes" },
+  { kind: "overhypes", label: "Overhypes", listName: "these Overhypes" },
+  { kind: "facts", label: "Facts", listName: "these facts" },
 ];
 
 function memberSince(iso: string): string {
@@ -83,6 +85,18 @@ export default function CreatorPage() {
 function CreatorView({ creator: c }: { creator: Creator }) {
   const firstWithItems = TABS.find((t) => c.counts[t.kind] > 0)?.kind ?? "memes";
   const [tab, setTab] = useState<CreatorListKind>(firstWithItems);
+  // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address, replaced as it is typed,
+  // and narrows whichever list is open by the words of its facts.
+  const [location, setLocation] = useLocation();
+  const search = useSearch();
+  const filter = (new URLSearchParams(search).get("q") ?? "").slice(0, MAX_QUERY_LENGTH);
+  const setFilter = (next: string) => {
+    const p = new URLSearchParams(search);
+    if (next.trim()) p.set("q", next); else p.delete("q");
+    const qs = p.toString();
+    setLocation(`${location}${qs ? `?${qs}` : ""}`, { replace: true });
+  };
+  const [matches, setMatches] = useState<number | null>(null);
   const total = c.counts.memes + c.counts.overhypes + c.counts.facts;
   const pronouns = displayPronouns(c.pronouns);
   return (
@@ -142,7 +156,14 @@ function CreatorView({ creator: c }: { creator: Creator }) {
                 </button>
               ))}
             </div>
-            <CreatorList handle={c.handle} kind={tab} />
+            <ListFilter
+              value={filter}
+              onChange={setFilter}
+              listName={TABS.find((t) => t.kind === tab)!.listName}
+              matches={filter ? matches : null}
+              className="mt-6 max-w-xl"
+            />
+            <CreatorList handle={c.handle} kind={tab} filter={filter} onClear={() => setFilter("")} onMatches={setMatches} />
           </>
         )}
       </div>
@@ -150,16 +171,23 @@ function CreatorView({ creator: c }: { creator: Creator }) {
   );
 }
 
-function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }) {
-  // Switching tabs keeps this list mounted, so a tab visited before starts
-  // again from its first page (PR #1577 round 1).
-  useFirstPageOnFilterChange(creatorKeys.items(handle, kind));
+function CreatorList({ handle, kind, filter, onClear, onMatches }: {
+  handle: string; kind: CreatorListKind; filter: string; onClear: () => void; onMatches: (n: number | null) => void;
+}) {
+  // Switching tabs or the filter keeps this list mounted, so a list visited
+  // before starts again from its first page (PR #1577 round 1).
+  const key = creatorKeys.items(handle, kind, filter);
+  useFirstPageOnFilterChange(key);
   const list = useInfiniteQuery({
-    queryKey: creatorKeys.items(handle, kind),
-    queryFn: ({ pageParam }) => fetchCreatorItems(handle, kind, pageParam),
+    queryKey: key,
+    queryFn: ({ pageParam }) => fetchCreatorItems(handle, kind, pageParam, filter),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next,
+    // While a changed filter loads, the rows shown stay — on the same list only.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === kind ? prev : undefined),
   });
+  const matches = list.data?.pages[0]?.matches ?? null;
+  useEffect(() => { onMatches(matches); }, [matches, onMatches]);
   if (list.isPending) return <div className="py-10 text-center text-muted-foreground" data-testid="creator-list-loading"><BusyLabel>Loading…</BusyLabel></div>;
   if (list.isError && !list.data?.pages.length) {
     return (
@@ -170,6 +198,14 @@ function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }
     );
   }
   const items = list.data.pages.flatMap((p) => p.items as unknown[]);
+  if (items.length === 0 && filter) {
+    return (
+      <div className="py-10 text-center" data-testid="list-filter-empty">
+        <p className="text-muted-foreground">Nothing here matches "{filter}".</p>
+        <button type="button" className="mt-2 underline" onClick={onClear}>Clear filter</button>
+      </div>
+    );
+  }
   if (items.length === 0) return <p className="py-10 text-center text-muted-foreground" data-testid="creator-list-empty">Nothing public here yet.</p>;
   return (
     <div className="mt-6" data-testid={`creator-list-${kind}`}>

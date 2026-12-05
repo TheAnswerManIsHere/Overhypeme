@@ -26,6 +26,8 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { MemberPicturesSection } from "@/components/library/MemberPicturesSection";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { ListFilter } from "@/components/ui/ListFilter";
+import { MAX_QUERY_LENGTH, matchesAllWords } from "@workspace/api-zod";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -44,6 +46,25 @@ function tabFrom(search: string): LibraryTab {
   const raw = new URLSearchParams(search).get("tab") ?? "";
   const tab = TAB_ALIASES[raw] ?? raw;
   return (LIBRARY_TABS as readonly string[]).includes(tab) ? (tab as LibraryTab) : DEFAULT_TAB;
+}
+
+/** The tabs whose items carry words, each with the shared filter (plan PLAN_SEARCH_AND_FILTER.md §2); Submissions has its own. */
+const FILTERED_TABS: Partial<Record<LibraryTab, string>> = {
+  overhypes: "your Overhypes",
+  memes: "your memes",
+  liked: "your liked facts",
+  history: "your searches",
+  deleted: "recently deleted",
+};
+
+/** The filter in force, from the address (`?q=`), so Back and reload keep it. */
+function filterFrom(search: string): string {
+  return (new URLSearchParams(search).get("q") ?? "").slice(0, MAX_QUERY_LENGTH);
+}
+
+/** A list URL with the filter added, when one is in force. */
+function withFilter(url: string, q: string): string {
+  return q ? `${url}${url.includes("?") ? "&" : "?"}q=${encodeURIComponent(q)}` : url;
 }
 
 interface UploadItem {
@@ -96,7 +117,8 @@ async function failure(res: Response, fallback: string): Promise<Error> {
  */
 function usePagedList<T>(key: string, url: string, pick: (page: Record<string, unknown>) => T[], enabled: boolean) {
   const query = useInfiniteQuery({
-    queryKey: [key],
+    // The URL carries the filter, so a changed filter is a new list from its first page.
+    queryKey: [key, url],
     queryFn: async ({ pageParam }) => {
       const sep = url.includes("?") ? "&" : "?";
       const res = await fetch(pageParam ? `${url}${sep}cursor=${encodeURIComponent(pageParam)}` : url, { credentials: "include" });
@@ -105,6 +127,8 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
     },
     initialPageParam: "" as string,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // While a changed filter loads, the rows shown stay (one key per list).
+    placeholderData: (prev) => prev,
     enabled,
     staleTime: 30_000,
   });
@@ -113,11 +137,16 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
     items,
     isLoading: query.isLoading,
     isError: query.isError,
+    /** With a filter, how many items match, as the first page says; null without one. */
+    matches: (query.data?.pages[0]?.matches as number | null | undefined) ?? null,
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMore: () => { void query.fetchNextPage(); },
   };
 }
+
+/** A liked fact, as the fact list draws it. */
+type LikedFact = React.ComponentProps<typeof FactCard>["fact"];
 
 interface MyMemeItem {
   id: number;
@@ -152,6 +181,15 @@ export default function Library() {
   // A tab change is a history entry, and starts the new tab's view afresh.
   const setActiveTab = (tab: LibraryTab) => {
     if (tab !== activeTab) setLocation(tab === DEFAULT_TAB ? "/library" : `/library?tab=${tab}`);
+  };
+  // The filter narrows the open tab in place; typing replaces the address entry
+  // rather than adding one, and a tab change starts without it.
+  const filter = FILTERED_TABS[activeTab] ? filterFrom(search) : "";
+  const setFilter = (q: string) => {
+    const p = new URLSearchParams(search);
+    if (q.trim()) p.set("q", q); else p.delete("q");
+    const qs = p.toString();
+    setLocation(qs ? `/library?${qs}` : "/library", { replace: true });
   };
   const submissionCounts = useSubmissionCounts("", isAuthenticated);
   const submissionCount = submissionTotal(submissionCounts.data);
@@ -191,7 +229,7 @@ export default function Library() {
   );
   // The member's own Overhypes (launch Phase 7), and the ones still drawing.
   const memberPictures = usePagedList<AiImageItem>(
-    "my-member-pictures", `${BASE_URL}api/users/me/ai-images?imageType=member_picture`,
+    "my-member-pictures", withFilter(`${BASE_URL}api/users/me/ai-images?imageType=member_picture`, filter),
     (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "overhypes",
   );
   const { data: drawingData } = useQuery<{ pictures: MemberPictureState[] }>({
@@ -221,8 +259,13 @@ export default function Library() {
     (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "photos",
   );
   const myMemes = usePagedList<MyMemeItem>(
-    "profile-my-memes", `${BASE_URL}api/users/me/memes`,
+    "profile-my-memes", withFilter(`${BASE_URL}api/users/me/memes`, filter),
     (page) => page.memes as MyMemeItem[], isAuthenticated && activeTab === "memes",
+  );
+  // Liked facts: their own paged, ordered read (plan PLAN_SEARCH_AND_FILTER.md §2).
+  const liked = usePagedList<LikedFact>(
+    "my-liked", withFilter(`${BASE_URL}api/users/me/liked`, filter),
+    (page) => page.facts as LikedFact[], isAuthenticated && activeTab === "liked",
   );
 
   // Read on every visit: its count labels the tab, and its window is what the
@@ -239,6 +282,19 @@ export default function Library() {
   });
   // The server's window; until it has answered, the default it ships with.
   const windowDays = deletedData?.restoreWindowDays ?? 30;
+  // Filtered, the list is read again with the filter, before the list's cap;
+  // the tab's count stays the whole list's.
+  const deletedFilter = activeTab === "deleted" ? filter : "";
+  const { data: filteredDeleted, isLoading: isFilteredDeletedLoading } = useQuery<RecentlyDeleted>({
+    queryKey: ["my-recently-deleted", deletedFilter],
+    queryFn: async () => {
+      const res = await fetch(withFilter(`${BASE_URL}api/users/me/recently-deleted`, deletedFilter), { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load Recently deleted");
+      return res.json() as Promise<RecentlyDeleted>;
+    },
+    enabled: isAuthenticated && deletedFilter !== "",
+    staleTime: 30_000,
+  });
 
   /** Runs a delete or restore, then refreshes the lists it changed. */
   async function change(url: string, method: "DELETE" | "POST", lists: string[], body?: unknown) {
@@ -272,6 +328,16 @@ export default function Library() {
         return change(`${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/restore`, "POST", ["profile-my-memes"]);
     }
   }
+
+  // History is whole (the twenty most recent searches), so it is filtered here, by the same rule.
+  const history = (profile?.searchHistory ?? []).filter((q) => matchesAllWords(filter, [q]));
+  const filterMatches = !filter ? null : ({
+    overhypes: memberPictures.matches,
+    memes: myMemes.matches,
+    liked: liked.matches,
+    history: history.length,
+    deleted: filteredDeleted ? filteredDeleted.items.length : null,
+  } as Partial<Record<LibraryTab, number | null>>)[activeTab] ?? null;
 
   if (authLoading || (isAuthenticated && isLoading)) {
     return (
@@ -368,11 +434,33 @@ export default function Library() {
         </div>
 
         <div className="min-h-[400px]">
+          {FILTERED_TABS[activeTab] && (
+            <ListFilter
+              value={filter}
+              onChange={setFilter}
+              listName={FILTERED_TABS[activeTab]!}
+              matches={filterMatches}
+              className="mb-6 max-w-xl"
+            />
+          )}
+
           {activeTab === "liked" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {profile.likedFacts.map(fact => <FactCard key={fact.id} fact={fact} />)}
-              {profile.likedFacts.length === 0 && <p className="col-span-full text-center text-muted-foreground py-12">No liked facts. You have high standards.</p>}
-            </div>
+            liked.isError ? (
+              <LoadFailed what="your liked facts" />
+            ) : liked.isLoading ? (
+              <p className="text-muted-foreground py-12 text-center"><BusyLabel>Loading…</BusyLabel></p>
+            ) : liked.items && liked.items.length > 0 ? (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {liked.items.map(fact => <FactCard key={fact.id} fact={fact} />)}
+                </div>
+                <LoadMore list={liked} />
+              </>
+            ) : filter ? (
+              <NoMatches q={filter} onClear={() => setFilter("")} />
+            ) : (
+              <p className="text-center text-muted-foreground py-12">No liked facts. You have high standards.</p>
+            )
           )}
 
           {activeTab === "submitted" && <SubmissionsPanel />}
@@ -381,18 +469,20 @@ export default function Library() {
             <div className="bg-card border-2 border-border rounded-sm p-6 max-w-2xl">
               <h3 className="font-display text-xl uppercase mb-6 text-foreground border-b border-border pb-4">Recent Queries</h3>
               <div className="space-y-2">
-                {profile.searchHistory.map((query, i) => (
+                {history.map((query, i) => (
                   <Link key={i} href={`/search?q=${encodeURIComponent(query)}`} className="block px-4 py-3 bg-secondary hover:bg-primary/20 hover:text-primary transition-colors font-medium rounded-sm border border-transparent hover:border-primary/30">
                     "{query}"
                   </Link>
                 ))}
-                {profile.searchHistory.length === 0 && <p className="text-muted-foreground italic">Memory wiped. No history found.</p>}
+                {history.length === 0 && (filter
+                  ? <NoMatches q={filter} onClear={() => setFilter("")} />
+                  : <p className="text-muted-foreground italic">Memory wiped. No history found.</p>)}
               </div>
             </div>
           )}
 
           {activeTab === "overhypes" && (
-            <MemberPicturesSection drawing={drawing} recentlyFailed={recentlyFailed} list={memberPictures} empty={
+            <MemberPicturesSection drawing={filter ? [] : drawing} recentlyFailed={filter ? [] : recentlyFailed} list={memberPictures} empty={filter ? <NoMatches q={filter} onClear={() => setFilter("")} /> :
               <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm" data-testid="my-overhypes-empty">
                 <Sparkles className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
                 <p className="text-muted-foreground text-lg font-medium mb-2">No Overhypes yet.</p>
@@ -609,6 +699,10 @@ export default function Library() {
                 </div>
                 <LoadMore list={myMemes} />
                 </>
+              ) : myMemes.isError ? (
+                <LoadFailed what="your memes" />
+              ) : filter ? (
+                <NoMatches q={filter} onClear={() => setFilter("")} />
               ) : (
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <ImageIcon className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
@@ -621,7 +715,12 @@ export default function Library() {
           )}
 
           {activeTab === "deleted" && (
-            <RecentlyDeletedPanel data={deletedData} isLoading={isDeletedLoading} windowDays={windowDays} onRestore={restore} onPurge={purgeNow} />
+            <RecentlyDeletedPanel
+              data={deletedFilter ? filteredDeleted : deletedData}
+              isLoading={deletedFilter ? isFilteredDeletedLoading : isDeletedLoading}
+              windowDays={windowDays} onRestore={restore} onPurge={purgeNow}
+              noMatches={deletedFilter ? <NoMatches q={deletedFilter} onClear={() => setFilter("")} /> : null}
+            />
           )}
         </div>
       </div>
@@ -647,6 +746,26 @@ function TabButton({ active, onClick, icon, label }: { active: boolean; onClick:
     >
       {icon} {label}
     </button>
+  );
+}
+
+/** A filtered list with nothing in it: what was filtered, and the way back to the whole list. */
+function NoMatches({ q, onClear }: { q: string; onClear: () => void }) {
+  return (
+    <div className="text-center py-12 bg-card border-2 border-dashed border-border rounded-sm" data-testid="list-filter-empty">
+      <p className="text-muted-foreground text-lg font-medium mb-4">Nothing here matches "{q}".</p>
+      <Button variant="outline" size="sm" onClick={onClear}>CLEAR FILTER</Button>
+    </div>
+  );
+}
+
+/** A list that could not load. */
+function LoadFailed({ what }: { what: string }) {
+  return (
+    <div className="text-center py-12 bg-card border-2 border-destructive/30 rounded-sm">
+      <AlertTriangle className="w-10 h-10 text-destructive/60 mx-auto mb-3" />
+      <p className="text-muted-foreground font-medium">Could not load {what}. Please try again later.</p>
+    </div>
   );
 }
 
@@ -683,10 +802,12 @@ function daysLeft(purgeAfter: string): number {
  * deleted that can still come back, with how long each has left. Restoring
  * puts it back where it was, as it was.
  */
-function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge }: {
+function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge, noMatches }: {
   data: RecentlyDeleted | undefined;
   isLoading: boolean;
   windowDays: number;
+  /** Shown in place of the empty state while a filter matches nothing. */
+  noMatches: React.ReactNode;
   onRestore: (item: DeletedItem) => Promise<void>;
   onPurge: (item: DeletedItem) => Promise<void>;
 }) {
@@ -791,7 +912,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge 
             <p className="text-xs text-muted-foreground mt-4">Showing your most recent deletions; older ones are still restorable and appear here as these are restored or removed.</p>
           )}
         </>
-      ) : (
+      ) : noMatches ?? (
         <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
           <Trash2 className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
           <p className="text-muted-foreground text-lg font-medium">Nothing recently deleted.</p>

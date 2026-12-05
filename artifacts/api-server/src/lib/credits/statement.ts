@@ -17,7 +17,10 @@
  *   - an Overhype's line carries its page's slug only when its owner could open that page (#1491, Q8: 1):
  *     the member's own Overhype for that exact attempt (`UQ_uai_attempt`: one at most), by the shared
  *     `overhypeOpenableByOwner`. A link never changes a line's state, amount or order; `delivered`
- *     stays the attempt's own record, deleted copies included.
+ *     stays the attempt's own record, deleted copies included;
+ *   - with a filter (plan PLAN_SEARCH_AND_FILTER.md §3), lines are kept by the words the card shows for them
+ *     (`memberCreditLineWords`, by the shared rule) only after all of the above, so a kept line shows the same
+ *     balance after it as unfiltered and the account balance is unchanged; the `limit` then counts kept lines.
  */
 import { sql } from "drizzle-orm";
 import { factPublicRaw } from "../reports/restrictions";
@@ -31,6 +34,9 @@ import {
   type MemberCreditLineKind,
   type MemberCreditStatement,
   type MemberPictureCreditState,
+  matchesAllWords,
+  memberCreditLineWords,
+  queryWords,
 } from "@workspace/api-zod";
 import type { Executor } from "../visualConceptOwner";
 import { overhypeOpenableByOwner } from "../memeVisibility";
@@ -54,7 +60,11 @@ interface RawLine {
   slug: string | null;
 }
 
-export async function memberCreditStatement(userId: string, limit: number, executor: Executor = db, live?: boolean): Promise<MemberCreditStatement> {
+export async function memberCreditStatement(
+  userId: string, limit: number, executor: Executor = db, live?: boolean, q?: string,
+): Promise<MemberCreditStatement> {
+  // A filter reads every line, since a match can be anywhere in the history.
+  const filtered = queryWords(q).length > 0;
   const mode = await resolveCreditMode(live, executor);
   const list = (kinds: readonly string[]) => sql.join(kinds.map((k) => sql`${k}`), sql`, `);
   const picture = list(CREDIT_PICTURE_KINDS);
@@ -88,7 +98,7 @@ export async function memberCreditStatement(userId: string, limit: number, execu
       FROM grouped g
     ),
     newest AS (
-      SELECT * FROM ordered ORDER BY id DESC LIMIT ${limit + 1}
+      SELECT * FROM ordered ORDER BY id DESC LIMIT ${filtered ? null : limit + 1}
     )
     SELECT
       (SELECT COALESCE(sum(c.credits), 0)::int FROM credit_ledger c WHERE c.user_id = ${userId} AND ${visible}) AS balance,
@@ -110,8 +120,10 @@ export async function memberCreditStatement(userId: string, limit: number, execu
       ), '[]'::json) AS lines
   `);
   const row = result.rows[0] as { balance: number; lines: RawLine[] };
+  const lines = row.lines.map(toLine);
+  const kept = filtered ? lines.filter((line) => matchesAllWords(q, [memberCreditLineWords(line)])) : lines;
   // One line past the page says whether older lines remain.
-  return { balance: row.balance, lines: row.lines.slice(0, limit).map(toLine), hasOlder: row.lines.length > limit };
+  return { balance: row.balance, lines: kept.slice(0, limit), hasOlder: kept.length > limit, matches: filtered ? kept.length : null };
 }
 
 function pictureState(r: RawLine): MemberPictureCreditState {

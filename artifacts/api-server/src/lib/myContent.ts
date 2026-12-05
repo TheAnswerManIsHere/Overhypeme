@@ -6,7 +6,9 @@ import { rowRestricted } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
 import { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
-import { and, desc, eq, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
+import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+import { allTermsMatch, factWords, queryTerms } from "./textMatch";
 
 import { RESTORED, aiImageIsOwnersOwn, deletionStamp, liveContent, restorable } from "./contentVisibility";
 
@@ -35,6 +37,45 @@ function idPage<T extends { id: number }>(rows: T[], limit: number): Page<T> {
  * the member's library (plan PLAN_OVERHYPE_WHO.md).
  */
 const uploadNotQuarantined = and(isNull(uploadImageMetadataTable.arachnidMatchType), isNull(uploadImageMetadataTable.purpose))!;
+
+// ── What an owner's filter matches ─────────────────────────────────
+//
+// The one matching rule (`./textMatch`, plan PLAN_SEARCH_AND_FILTER.md §3),
+// over the fields each of the owner's own lists declares. These are the
+// owner's own lists, so a meme's caption and an Overhype's subject name are
+// matched (David, Q8 part 2); public surfaces never match either.
+
+/**
+ * A meme in its owner's lists: its saved caption, name included. A meme with
+ * no saved caption matches the caption its page falls back to: its fact's
+ * words, and the owner's name where the fact has a name placeholder.
+ */
+function ownMemeFields(p: string): SQL[] {
+  const m = memesTable;
+  return [
+    sql`${m.renderedFactText} ILIKE ${p}`,
+    sql`(${m.renderedFactText} IS NULL AND EXISTS (
+      SELECT 1 FROM facts mf WHERE mf.id = ${m.factId} AND (
+        ${factWords(sql`mf.text`)} ILIKE ${p}
+        OR (mf.text ~* '\\{NAME(_POSSESSIVE)?\\}' AND EXISTS (SELECT 1 FROM users mu WHERE mu.id = ${m.createdById} AND mu.display_name ILIKE ${p}))
+      )))`,
+  ];
+}
+
+/**
+ * An Overhype in its owner's lists: its fact's words, and the name of whoever
+ * it shows — the attempt's subject snapshot, or for an older picture its
+ * frozen prompt identity (as `lib/overhypes.ts` reads who it shows).
+ */
+function ownOverhypeFields(p: string): SQL[] {
+  const a = userAiImagesTable;
+  return [
+    sql`EXISTS (SELECT 1 FROM facts ohf WHERE ohf.id = ${a.factId} AND ${factWords(sql`ohf.text`)} ILIKE ${p})`,
+    sql`EXISTS (SELECT 1 FROM image_prompt_attempts oha WHERE oha.id = ${a.attemptId} AND (
+      CASE WHEN trim(coalesce(oha.member_subject->>'name', '')) <> '' THEN oha.member_subject->>'name'
+           ELSE oha.render_controls->'promptIdentity'->>'name' END) ILIKE ${p})`,
+  ];
+}
 
 // ── Photos ─────────────────────────────────────────────────────────
 
@@ -213,10 +254,23 @@ export interface AiImageRow {
  */
 export async function listAiImagesPage(
   userId: string,
-  opts: { imageType: string; factId: number | null; cursor?: string; limit: number },
-): Promise<Page<AiImageRow>> {
+  opts: { imageType: string; factId: number | null; cursor?: string; limit: number; q?: string },
+): Promise<Page<AiImageRow> & { matches: number | null }> {
   const t = userAiImagesTable;
   const afterId = parseIdCursor(opts.cursor);
+  // Only an Overhype carries words; a filter on another image type matches nothing.
+  const terms = queryTerms(opts.q);
+  const filter = terms.length
+    ? (opts.imageType === MEMBER_PICTURE_IMAGE_TYPE ? allTermsMatch(terms, ownOverhypeFields) : sql`false`)
+    : undefined;
+  const scope = and(
+    eq(t.userId, userId),
+    eq(t.imageType, opts.imageType),
+    liveContent(t),
+    aiImageIsOwnersOwn(t),
+    opts.factId !== null ? eq(t.factId, opts.factId) : undefined,
+    filter,
+  );
   const rows = await db
     .select({
       id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
@@ -224,18 +278,12 @@ export async function listAiImagesPage(
       restricted: rowRestricted("overhype"),
     })
     .from(t)
-    .where(and(
-      eq(t.userId, userId),
-      eq(t.imageType, opts.imageType),
-      liveContent(t),
-      aiImageIsOwnersOwn(t),
-      opts.factId !== null ? eq(t.factId, opts.factId) : undefined,
-      afterId !== null ? lt(t.id, afterId) : undefined,
-    ))
+    .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
     .orderBy(desc(t.id))
     .limit(opts.limit + 1);
   const page = idPage(rows, opts.limit);
-  return { ...page, items: page.items.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) };
+  const matches = await matchCount(filter && !opts.cursor ? db.select({ n: sql<number>`count(*)::int` }).from(t).where(scope) : null);
+  return { ...page, items: page.items.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })), matches };
 }
 
 /** Deletes one of the member's own generated images (never a shared fact background). */
@@ -264,9 +312,11 @@ export async function restoreAiImage(userId: string, id: number): Promise<Conten
 // ── Memes ──────────────────────────────────────────────────────────
 
 /** A page of the member's live memes, newest first. Quarantined memes are never listed. */
-export async function listMemesPage(userId: string, opts: { cursor?: string; limit: number }) {
+export async function listMemesPage(userId: string, opts: { cursor?: string; limit: number; q?: string }) {
   const t = memesTable;
   const afterId = parseIdCursor(opts.cursor);
+  const filter = allTermsMatch(queryTerms(opts.q), ownMemeFields);
+  const scope = and(eq(t.createdById, userId), liveContent(t), ne(t.status, "quarantined"), filter);
   const rows = await db
     .select({
       id: t.id,
@@ -283,15 +333,21 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
       restricted: rowRestricted("meme"),
     })
     .from(t)
-    .where(and(
-      eq(t.createdById, userId),
-      liveContent(t),
-      ne(t.status, "quarantined"),
-      afterId !== null ? lt(t.id, afterId) : undefined,
-    ))
+    .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
     .orderBy(desc(t.id))
     .limit(opts.limit + 1);
-  return idPage(rows, opts.limit);
+  const matches = await matchCount(filter && !opts.cursor ? db.select({ n: sql<number>`count(*)::int` }).from(t).where(scope) : null);
+  return { ...idPage(rows, opts.limit), matches };
+}
+
+/**
+ * How many items a filtered list holds, read with its first page so the
+ * filter can show a match count; null when no filter is in force.
+ */
+async function matchCount(query: PromiseLike<{ n: number }[]> | null): Promise<number | null> {
+  if (!query) return null;
+  const [row] = await query;
+  return row?.n ?? 0;
 }
 
 // ── Recently deleted ───────────────────────────────────────────────
@@ -349,6 +405,9 @@ export async function purgeNow(
   return row ? "ok" : "not_found";
 }
 
+/** The label each kind is shown under in Recently deleted (the Library's `KIND_LABEL`), matched by its filter. */
+const DELETED_KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "Generated image", meme: "Meme" };
+
 /** The most items Recently deleted shows; older ones are still restorable by their key. */
 const RECENTLY_DELETED_LIMIT = 200;
 
@@ -358,9 +417,18 @@ const RECENTLY_DELETED_LIMIT = 200;
  * the content retired in launch Phase 4) is not theirs to restore and is not
  * listed; nor is quarantined content, nor a photo's derivatives (they restore
  * with the photo).
+ *
+ * With `q`, only the items matching it, filtered before the cap (plan
+ * PLAN_SEARCH_AND_FILTER.md §2): an item matches on the kind label the list
+ * shows it under, and on its words as its own list matches them (a meme's
+ * caption, an Overhype's fact and subject); never on a storage path or an id.
  */
-export async function listRecentlyDeleted(userId: string): Promise<{ items: DeletedItem[]; truncated: boolean }> {
+export async function listRecentlyDeleted(userId: string, q?: string): Promise<{ items: DeletedItem[]; truncated: boolean }> {
   const now = new Date();
+  const terms = queryTerms(q);
+  const match = (label: string, own?: (p: string) => SQL[]) =>
+    allTermsMatch(terms, (p) => [sql`${label} ILIKE ${p}`, ...(own ? own(p) : [])]);
+  const overhypeFields = (p: string): SQL[] => ownOverhypeFields(p).map((f) => sql`(${userAiImagesTable.imageType} = ${MEMBER_PICTURE_IMAGE_TYPE} AND ${f})`);
   const u = uploadImageMetadataTable;
   const a = userAiImagesTable;
   const m = memesTable;
@@ -368,19 +436,19 @@ export async function listRecentlyDeleted(userId: string): Promise<{ items: Dele
     db
       .select({ objectPath: u.objectPath, deletedAt: u.deletedAt, purgeAfter: u.purgeAfter })
       .from(u)
-      .where(and(eq(u.userId, userId), restorable(u, now), isNull(u.transform), uploadNotQuarantined))
+      .where(and(eq(u.userId, userId), restorable(u, now), isNull(u.transform), uploadNotQuarantined, match(DELETED_KIND_LABEL.photo)))
       .orderBy(desc(u.deletedAt))
       .limit(RECENTLY_DELETED_LIMIT + 1),
     db
       .select({ id: a.id, storagePath: a.storagePath, deletedAt: a.deletedAt, purgeAfter: a.purgeAfter })
       .from(a)
-      .where(and(eq(a.userId, userId), restorable(a, now), aiImageIsOwnersOwn(a)))
+      .where(and(eq(a.userId, userId), restorable(a, now), aiImageIsOwnersOwn(a), match(DELETED_KIND_LABEL.generated, overhypeFields)))
       .orderBy(desc(a.deletedAt))
       .limit(RECENTLY_DELETED_LIMIT + 1),
     db
       .select({ slug: m.permalinkSlug, deletedAt: m.deletedAt, purgeAfter: m.purgeAfter })
       .from(m)
-      .where(and(eq(m.createdById, userId), restorable(m, now), ne(m.status, "quarantined")))
+      .where(and(eq(m.createdById, userId), restorable(m, now), ne(m.status, "quarantined"), match(DELETED_KIND_LABEL.meme, ownMemeFields)))
       .orderBy(desc(m.deletedAt))
       .limit(RECENTLY_DELETED_LIMIT + 1),
   ]);

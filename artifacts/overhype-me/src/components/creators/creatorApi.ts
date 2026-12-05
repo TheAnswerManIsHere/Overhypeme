@@ -32,14 +32,19 @@ export type CreatorListKind = "memes" | "overhypes" | "facts";
 export interface CreatorMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
 export interface CreatorOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number }
 
-export type CreatorPage =
+/** With a filter, a first page also says how many items match (`matches`); null without one or on a later page. */
+export type CreatorPage = { matches?: number | null } & (
   | { kind: "memes"; items: CreatorMeme[]; next: string | null }
   | { kind: "overhypes"; items: CreatorOverhype[]; next: string | null }
-  | { kind: "facts"; items: FactSummary[]; next: string | null };
+  | { kind: "facts"; items: FactSummary[]; next: string | null }
+);
 
-export async function fetchCreatorItems(handle: string, kind: CreatorListKind, before: string | null): Promise<CreatorPage> {
-  const q = before ? `?before=${encodeURIComponent(before)}` : "";
-  const res = await fetch(`/api/creators/${encodeURIComponent(handle)}/${kind}${q}`, { credentials: "include" });
+export async function fetchCreatorItems(handle: string, kind: CreatorListKind, before: string | null, filter = ""): Promise<CreatorPage> {
+  const p = new URLSearchParams();
+  if (before) p.set("before", before);
+  if (filter.trim()) p.set("q", filter);
+  const qs = p.toString();
+  const res = await fetch(`/api/creators/${encodeURIComponent(handle)}/${kind}${qs ? `?${qs}` : ""}`, { credentials: "include" });
   if (!res.ok) throw new Error("We couldn't load these.");
   const body = (await res.json()) as Partial<CreatorPage> & { redirectTo?: string };
   // The server serves a list under an old handle; any other shape is not list data.
@@ -87,6 +92,6 @@ export async function changeMyHandle(handle: string): Promise<MyHandle> {
 
 export const creatorKeys = {
   creator: (handle: string) => ["creator", handle] as const,
-  items: (handle: string, kind: CreatorListKind) => ["creator", handle, kind] as const,
+  items: (handle: string, kind: CreatorListKind, filter = "") => ["creator", handle, kind, filter] as const,
   myHandle: ["my-handle"] as const,
 };

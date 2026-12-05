@@ -2,9 +2,10 @@
  * @purpose The /activity page: a signed-in user's paginated feed of status updates on their own submissions and comments, from posting to moderation outcome, read from /api/activity-feed, with mark-all-read.
  * @subsystem community
  */
-import { useState, useEffect } from "react";
-import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
-import { useLocation, Link } from "wouter";
+import { useState, useEffect, useRef } from "react";
+import { MAX_QUERY_LENGTH, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
+import { useLocation, useSearch, Link } from "wouter";
+import { ListFilter } from "@/components/ui/ListFilter";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -137,18 +138,34 @@ function EntryCard({ entry }: { entry: ActivityEntry }) {
 
 export default function ActivityFeed() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+  const search = useSearch();
+  // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address, replaced as it is typed;
+  // the server matches what each card shows, before paging.
+  const filter = (new URLSearchParams(search).get("q") ?? "").slice(0, MAX_QUERY_LENGTH);
   const [data, setData] = useState<FeedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  /** The latest request; an older answer that arrives late is dropped. */
+  const latest = useRef(0);
+
+  const setFilter = (next: string) => {
+    const p = new URLSearchParams(search);
+    if (next.trim()) p.set("q", next); else p.delete("q");
+    const qs = p.toString();
+    setPage(1);
+    setLocation(`${location}${qs ? `?${qs}` : ""}`, { replace: true });
+  };
 
   const load = async (p = page) => {
+    const id = ++latest.current;
     setLoading(true);
     try {
-      const r = await fetch(`/api/activity-feed?page=${p}&limit=20`, { credentials: "include" });
-      if (r.ok) setData(await r.json() as FeedResponse);
+      const q = filter.trim() ? `&q=${encodeURIComponent(filter)}` : "";
+      const r = await fetch(`/api/activity-feed?page=${p}&limit=20${q}`, { credentials: "include" });
+      if (r.ok && id === latest.current) setData(await r.json() as FeedResponse);
     } finally {
-      setLoading(false);
+      if (id === latest.current) setLoading(false);
     }
   };
 
@@ -159,7 +176,8 @@ export default function ActivityFeed() {
 
   useEffect(() => {
     if (isAuthenticated) void load(page);
-  }, [isAuthenticated, page]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, page, filter]);
 
   if (authLoading) {
     return (
@@ -214,7 +232,22 @@ export default function ActivityFeed() {
           </div>
         )}
 
-        {data && data.entries.length === 0 && (
+        <ListFilter
+          value={filter}
+          onChange={setFilter}
+          listName="your activity"
+          matches={filter && data ? data.total : null}
+          className="mb-6"
+        />
+
+        {data && data.entries.length === 0 && filter && (
+          <div className="text-center py-16 text-muted-foreground" data-testid="list-filter-empty">
+            <p className="text-lg">Nothing here matches "{filter}".</p>
+            <Button size="sm" variant="outline" className="mt-4" onClick={() => setFilter("")}>Clear filter</Button>
+          </div>
+        )}
+
+        {data && data.entries.length === 0 && !filter && (
           <div className="text-center py-20 text-muted-foreground">
             <Activity className="w-14 h-14 mx-auto mb-4 opacity-20" />
             <p className="text-lg">No activity yet.</p>

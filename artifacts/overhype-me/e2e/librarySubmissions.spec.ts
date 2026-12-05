@@ -113,7 +113,7 @@ test.describe("Library — Submissions", () => {
     await expect(statusTabs.getByRole("tab", { name: /declined/i })).toHaveAttribute("aria-selected", "true");
 
     // Search narrows the list and shows each status's matches against its total.
-    await page.getByRole("searchbox", { name: /search your facts/i }).fill("moon");
+    await page.getByRole("textbox", { name: /filter your facts/i }).fill("moon");
     await expect(page).toHaveURL(/q=moon/);
     await expect(statusTabs.getByRole("tab", { name: /under review/i })).toContainText("1 of 30");
     await expect(statusTabs.getByRole("tab", { name: /declined/i })).toContainText("1 of 2");
@@ -123,9 +123,9 @@ test.describe("Library — Submissions", () => {
     // The search survives a status change; a search with no matches says what it looks at.
     await statusTabs.getByRole("tab", { name: /under review/i }).click();
     await expect(page.getByText("{NAME} pending fact 5 about the moon")).toBeVisible();
-    await page.getByRole("searchbox", { name: /search your facts/i }).fill("zebra");
+    await page.getByRole("textbox", { name: /filter your facts/i }).fill("zebra");
     await expect(page.getByText(/names and pronouns/i)).toBeVisible();
-    await page.getByRole("button", { name: "CLEAR SEARCH", exact: true }).click();
+    await page.getByRole("button", { name: "CLEAR FILTER", exact: true }).click();
     await expect(page.getByText("{NAME} pending fact 1", { exact: true })).toBeVisible();
   });
 });
