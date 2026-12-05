@@ -196,6 +196,7 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   report_child_safety: { title: "A report handed to child safety" },
   report_not_child_safety: { title: "A report about a minor found not a child-safety matter" },
   restriction_lifted: { title: "A restriction lifted" },
+  known_copy_restricted: { title: "A copy of an upheld intimate image hidden on arrival" },
   someone_else_account_restricted: { title: "Someone Else turned off for abuse: a \"that's me\" report upheld" },
   someone_else_account_restored: { title: "Someone Else restored" },
   child_safety_disposal: { title: "Destroyed after its child-safety evidence was destroyed" },

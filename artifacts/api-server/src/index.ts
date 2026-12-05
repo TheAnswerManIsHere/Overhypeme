@@ -795,6 +795,15 @@ void import("./lib/renderApprovalAudit").then((m) => m.markRenderApprovalAuditBo
 // release queued and give every onboarded member their choice rows, BEFORE the
 // daily producer and the email worker start. Never throws.
 await prepareListMailAtStart();
+// Intimate-image match hashes (#1635): record every pending report, those
+// from before the migration included, before uploads are served. Uploads and
+// memes also catch up inside their own boundary, so a failure here only logs.
+try {
+  const { catchUpMatchHashes } = await import("./lib/reports/copyMatching");
+  await catchUpMatchHashes();
+} catch (err) {
+  logger.error({ err }, "[reports] the start-up match-hash catch-up failed; uploads will record pending reports as they arrive");
+}
 scheduleDailyFactJob();
 scheduleTransientRenderPurger();
 scheduleMemberPictureSettlement();

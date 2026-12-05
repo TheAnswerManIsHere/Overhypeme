@@ -409,6 +409,7 @@ describe("every route file that reads memes or Overhypes is accounted for", () =
   const SURFACES = ["memes.ts", "overhypes.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts", "handles.ts"];
   const OWNER_ONLY: Record<string, string> = {
     "memberPictures.ts": "an Overhype's making and its result, scoped to req.user.id",
+    "adminReports.ts": "admin only (requireAdmin): the Reports page names an intimate-image report's copies, their pages and owners (#1635); no member reads it",
   };
   it("no unlisted route file names a meme or Overhype table, or the rule", () => {
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "routes");

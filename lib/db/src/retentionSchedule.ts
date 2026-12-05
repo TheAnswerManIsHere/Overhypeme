@@ -412,6 +412,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "kept", reason: "a report outlives the content and the accounts it names (Q13): it is the record of a takedown decision; the reporter's and owner's accounts are cleared from it by their foreign keys when deleted, and a legal reporter's account from its form" },
     ],
   },
+  report_match_hashes: { personal: "none: the content hashes of a reported intimate image's stored files", rules: [{ kind: "kept", reason: "a report matches identical copies by these after the original is gone (#1635); they go with the report" }] },
   content_restrictions: { personal: "the admin who placed or lifted a restriction", rules: [{ kind: "kept", reason: "the record of what a report kept hidden, and why it came back" }] },
   // A friend's photo, increment 4 (0218; PLAN_FRIEND_PHOTO_PROTECTIONS.md intent 9 and 10).
   someone_else_account_restrictions: {

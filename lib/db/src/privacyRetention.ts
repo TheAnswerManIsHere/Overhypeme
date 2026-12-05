@@ -292,7 +292,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Reports you make, and reports about what you post",
     howLong: "A report is kept as the record of what we decided, after the item and accounts it names are gone. If you report something as a picture of you, a minor or copyright, the name and email you give are deleted 3 years after we close it. A copy of reported material kept to handle the report is deleted 30 days after a matter about a picture of someone closes, and 12 months after a copyright matter closes, unless another open report still needs it",
-    covers: ["content_reports", "content_restrictions", "preservation_claims", "handling_copies"],
+    covers: ["content_reports", "content_restrictions", "preservation_claims", "handling_copies", "report_match_hashes"],
   },
   {
     information: "When we agree that an Overhype of someone else shows them without their permission",

@@ -8,7 +8,7 @@ import { Readable } from "node:stream";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, preservationClaimsTable, type ContentReport, type PreservationClaim } from "@workspace/db/schema";
+import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, memesTable, preservationClaimsTable, uploadImageMetadataTable, userAiImagesTable, usersTable, type ContentReport, type KnownCopy, type PreservationClaim } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
@@ -41,7 +41,86 @@ const storage = new ObjectStorageService();
  * preview of an item child safety holds, whatever the report's category
  * (Codex, PR #1517 round 2): its one view is the audited "view to assess".
  */
-function queueRow(r: ContentReport, extra: { restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number; ownerStrikes: StrikeStanding | null }, childSafetyHolds: boolean) {
+/** One known copy as the Reports page shows it (#1635, Product Intent 5). */
+interface CopyRow {
+  kind: KnownCopy["kind"];
+  key: string;
+  why: KnownCopy["why"];
+  /** Entries from before #1635 read as found at receipt. */
+  found: NonNullable<KnownCopy["found"]>;
+  foundAt: string | null;
+  /** This report's restriction on the copy, if it ever placed one. */
+  restriction: { id: number; active: boolean } | null;
+  /** Child safety governs it: shown as such, with no lift and no link. */
+  childSafety: boolean;
+  /**
+   * What identifies the copy beside its Lift (Codex, PR #1661 round 1; plan,
+   * Admin UX: "its kind and link"): its public page for a meme or Overhype
+   * (whose own access rules decide what it shows while hidden), and its
+   * owner. A photo has no page; its owner and found time tell it apart.
+   */
+  ref: { slug: string | null; owner: { id: string; label: string } | null };
+}
+
+/**
+ * Each report's copies with their state: this report's own `known_copy`
+ * restriction on each (in force or lifted), and whether child safety governs
+ * the copy, in two batched reads.
+ */
+async function copyStates(rows: ContentReport[]): Promise<Map<number, CopyRow[]>> {
+  const out = new Map<number, CopyRow[]>();
+  const pairs = rows.flatMap((r) => r.knownCopies.map((c) => ({ reportId: r.id, c })));
+  if (!pairs.length) return out;
+  const unique = new Map(pairs.map((p) => [`${p.c.kind}:${p.c.key}`, p.c]));
+  const items = sql.join([...unique.values()].map((c) => sql`(${c.kind}, ${c.key})`), sql`, `);
+  const keysOf = (kind: KnownCopy["kind"]) => [...unique.values()].filter((c) => c.kind === kind).map((c) => c.key);
+  const ids = (kind: KnownCopy["kind"]) => keysOf(kind).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  const [memes, overhypes, photos] = await Promise.all([
+    ids("meme").length ? db.select({ id: memesTable.id, slug: memesTable.permalinkSlug, owner: memesTable.createdById }).from(memesTable).where(inArray(memesTable.id, ids("meme"))) : [],
+    ids("overhype").length ? db.select({ id: userAiImagesTable.id, slug: userAiImagesTable.permalinkSlug, owner: userAiImagesTable.userId }).from(userAiImagesTable).where(inArray(userAiImagesTable.id, ids("overhype"))) : [],
+    keysOf("photo").length ? db.select({ key: uploadImageMetadataTable.objectPath, owner: uploadImageMetadataTable.userId }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, keysOf("photo"))) : [],
+  ]);
+  const item = new Map<string, { slug: string | null; owner: string | null }>([
+    ...memes.map((m) => [`meme:${m.id}`, { slug: m.slug, owner: m.owner }] as const),
+    ...overhypes.map((o) => [`overhype:${o.id}`, { slug: o.slug, owner: o.owner }] as const),
+    ...photos.map((p) => [`photo:${p.key}`, { slug: null, owner: p.owner }] as const),
+  ]);
+  const ownerIds = [...new Set([...item.values()].map((i) => i.owner).filter((o): o is string => !!o))];
+  const owners = new Map((ownerIds.length
+    ? await db.select({ id: usersTable.id, displayName: usersTable.displayName, handle: usersTable.handle }).from(usersTable).where(inArray(usersTable.id, ownerIds))
+    : []).map((u) => [u.id, u.handle ? `@${u.handle}` : (u.displayName ?? "a member")]));
+  const [placed, held] = await Promise.all([
+    db.select({ id: contentRestrictionsTable.id, reportId: contentRestrictionsTable.reportId, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey, liftedAt: contentRestrictionsTable.liftedAt })
+      .from(contentRestrictionsTable)
+      .where(and(eq(contentRestrictionsTable.cause, "known_copy"), inArray(contentRestrictionsTable.reportId, rows.map((r) => r.id)),
+        sql`(${contentRestrictionsTable.targetKind}, ${contentRestrictionsTable.targetKey}) IN (${items})`))
+      .orderBy(desc(contentRestrictionsTable.id)),
+    db.execute<{ k: string }>(sql`
+      SELECT t.kind || ':' || t.key AS k FROM (VALUES ${items}) AS t(kind, key)
+      WHERE ${childSafetyHoldsTargetSql(sql`t.kind`, sql`t.key`)}`).then((r) => r.rows),
+  ]);
+  const heldSet = new Set(held.map((h) => h.k));
+  const latest = new Map<string, { id: number; active: boolean }>();
+  for (const x of placed) {
+    const k = `${x.reportId}:${x.kind}:${x.key}`;
+    if (!latest.has(k) || x.liftedAt === null) latest.set(k, { id: x.id, active: x.liftedAt === null });
+  }
+  for (const { reportId, c } of pairs) {
+    out.set(reportId, [...(out.get(reportId) ?? []), {
+      kind: c.kind, key: c.key, why: c.why, found: c.found ?? "receipt", foundAt: c.foundAt ?? null,
+      restriction: latest.get(`${reportId}:${c.kind}:${c.key}`) ?? null,
+      childSafety: heldSet.has(`${c.kind}:${c.key}`),
+      ref: (() => {
+        const found = item.get(`${c.kind}:${c.key}`);
+        const owner = found?.owner ? { id: found.owner, label: owners.get(found.owner) ?? "a deleted account" } : null;
+        return { slug: heldSet.has(`${c.kind}:${c.key}`) ? null : (found?.slug ?? null), owner };
+      })(),
+    }]);
+  }
+  return out;
+}
+
+function queueRow(r: ContentReport, extra: { copies: CopyRow[]; restrictions: Array<{ id: number; cause: string; reportId: number | null }>; preservation: "none" | "pending" | "kept" | "held" | "unavailable"; addressDismissed: number; itemReports: number; ownerReports: number; ownerStrikes: StrikeStanding | null }, childSafetyHolds: boolean) {
   const minor = r.category === "minor";
   const snap = r.targetSnapshot;
   return {
@@ -92,8 +171,13 @@ function preservationState(claim: PreservationClaim | undefined): "none" | "pend
 router.get("/admin/reports", requireAdmin, async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   const closed = req.query["status"] === "closed";
+  // One report by id, whatever its status (#1635): the "copy hidden on
+  // arrival" alert links to a report that may be long closed and outside the
+  // latest 200. The queue's own order and pages are unchanged.
+  const one = typeof req.query["report"] === "string" ? Number(req.query["report"]) : null;
+  if (one !== null && !(Number.isSafeInteger(one) && one > 0)) { res.status(400).json({ error: "Invalid report" }); return; }
   const rows = await db.select().from(contentReportsTable)
-    .where(closed ? eq(contentReportsTable.status, "closed") : ne(contentReportsTable.status, "closed"))
+    .where(one !== null ? eq(contentReportsTable.id, one) : closed ? eq(contentReportsTable.status, "closed") : ne(contentReportsTable.status, "closed"))
     // Urgent first (the nearest deadline first), then oldest first.
     .orderBy(...(closed
       ? [desc(contentReportsTable.closedAt)]
@@ -125,6 +209,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
     // The owner's copyright strikes: three in any twelve months shows "third strike" (launch Phase 9, increment 3).
     strikeStanding(owners),
   ]);
+  const copyState = await copyStates(rows);
   const heldItems = new Set(held.map((h) => h.k));
   const byAddress = new Map(addressCounts.map((a) => [a.h, a.n]));
   const byItem = new Map(itemCounts.map((a) => [a.k, a.n]));
@@ -146,6 +231,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
         itemReports: byItem.get(item) ?? 0,
         ownerReports: ownerId ? (byOwner.get(ownerId) ?? 0) : 0,
         ownerStrikes: ownerId ? (standing.get(ownerId) ?? null) : null,
+        copies: copyState.get(r.id) ?? [],
       }, heldItems.has(item));
     }),
   });
