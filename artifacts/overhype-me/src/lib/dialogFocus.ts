@@ -31,6 +31,25 @@ export function focusReadingPosition(el: HTMLElement): void {
   el.focus({ preventScroll: true });
 }
 
+/**
+ * Gives focus back when a window closes: to `previous`, the element that had it
+ * when the window opened, while that is still on the page. A window that opened
+ * on its own (a first visit's name sheet) or whose opener has gone has nothing
+ * to return to, so focus goes to the page's content as a reading position, as
+ * the skip link puts it, rather than falling to the page body (Issue #1596,
+ * increment 2).
+ */
+export function returnFocus(previous: HTMLElement | null): void {
+  if (previous && previous !== document.body && document.contains(previous)) {
+    previous.focus({ preventScroll: true });
+    return;
+  }
+  const active = document.activeElement;
+  if (active && active !== document.body) return;
+  const main = document.getElementById("main-content");
+  if (main) focusReadingPosition(main);
+}
+
 /** Keeps Tab and Shift+Tab inside `root`; returns true when it moved focus. */
 export function containTab(e: KeyboardEvent, root: HTMLElement): boolean {
   if (e.key !== "Tab" || e.defaultPrevented) return false;
@@ -86,6 +105,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
       const root = ref.current;
       if (!root || open[open.length - 1] !== token) return;
       if (e.key === "Escape" && onEscape.current) {
+        // Escape inside a popover or menu opened over this window is that layer's to close.
+        const owner = document.activeElement?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]');
+        if (e.defaultPrevented || (owner && owner !== root && root.contains(owner) === false)) return;
         e.preventDefault();
         onEscape.current();
         return;
@@ -96,7 +118,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       open.splice(open.indexOf(token), 1);
-      if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
+      returnFocus(previous);
     };
     // Once per opening: the window mounts when it opens and unmounts when it closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,4 +138,20 @@ export function activateOnKey(activate: () => void): (e: ReactKeyboardEvent<HTML
     e.preventDefault();
     activate();
   };
+}
+
+/**
+ * Keeps focus when the control that had it goes away (Issue #1596, increment 2): a form replaced
+ * by what it produced (a sent message, a report's reference), or a Save button that is disabled
+ * once there is nothing left to save. Focus fell to the page body; this puts it on the element
+ * `ref` names, as a reading position, so Tab continues from the result. It acts each time `shown`
+ * turns truthy, for a result rendered by the same component as its form. Focus somewhere else is
+ * left alone.
+ */
+export function useFocusWhenLost(ref: RefObject<HTMLElement | null>, shown: unknown = true): void {
+  useEffect(() => {
+    const el = ref.current;
+    const active = document.activeElement;
+    if (shown && el && (!active || active === document.body)) focusReadingPosition(el);
+  }, [ref, shown]);
 }

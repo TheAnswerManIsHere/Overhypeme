@@ -423,7 +423,7 @@ export default function FactDetail() {
                   const next = e.target.value as MemeSort;
                   askBefore(() => setMemeSort(next));
                 }}
-                className="bg-secondary border border-border/80 rounded-full px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors focus:outline-none focus:border-primary"
+                className="bg-secondary border border-border/80 rounded-full px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors focus:border-primary"
                 aria-label="Sort memes"
               >
                 <option value="top">Top</option>

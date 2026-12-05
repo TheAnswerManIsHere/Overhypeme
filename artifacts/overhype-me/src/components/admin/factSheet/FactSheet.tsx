@@ -46,6 +46,7 @@ import {
   type FactSheetView,
 } from "./factSheetView";
 import { describeHistory, historyFields, type FactHistoryEntry } from "./historyWords";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 export const FACT_SHEET_TABS = [
   { id: "overview", label: "Overview" },
@@ -742,13 +743,14 @@ export function FactSheet({
               long fact (up to 2,000 characters) never pushes the tabs or the
               footer off a phone (PR #1217 round 1). */}
           {fact && <p className="text-sm text-foreground whitespace-pre-wrap max-h-[25dvh] overflow-y-auto" data-testid="sheet-wording">{fact.text}</p>}
-          <div role="tablist" aria-label="Fact sheet" className="flex flex-wrap gap-x-1 -mb-3">
+          <div role="tablist" onKeyDown={rovingKeys} aria-label="Fact sheet" className="flex flex-wrap gap-x-1 -mb-3">
             {FACT_SHEET_TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
+                tabIndex={rovingTabIndex(tab === t.id)}
                 data-testid={`sheet-tab-${t.id}`}
                 onClick={() => { if (t.id !== tab) guard(() => setTab(t.id)); }}
                 className={`px-3 py-2 text-xs font-bold uppercase tracking-wide whitespace-nowrap border-b-2 transition-colors ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}

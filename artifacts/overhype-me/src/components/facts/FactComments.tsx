@@ -426,7 +426,7 @@ export function FactComments({
             disabled={formState === "submitting"}
             placeholder="Add a comment…"
             rows={2}
-            className="flex-1 px-3.5 py-2 bg-secondary border border-border rounded-xl text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:border-primary/60 transition-colors disabled:opacity-50"
+            className="flex-1 px-3.5 py-2 bg-secondary border border-border rounded-xl text-sm text-foreground placeholder:text-muted-foreground resize-none focus:border-primary/60 transition-colors disabled:opacity-50"
           />
         </div>
         {showCaptcha && (
@@ -586,7 +586,7 @@ export function FactComments({
                 const next = e.target.value as "top" | "new";
                 askBefore(() => setCommentSort(next));
               }}
-              className="bg-secondary border border-border/80 rounded-full px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors focus:outline-none focus:border-primary"
+              className="bg-secondary border border-border/80 rounded-full px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors focus:border-primary"
               aria-label="Sort comments"
             >
               <option value="top">Top</option>

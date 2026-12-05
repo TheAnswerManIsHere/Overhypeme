@@ -18,6 +18,7 @@ import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedV
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 export type SubmissionType = "facts" | "comments";
 export type SubmissionStatus = "review" | "live" | "declined" | "gone";
@@ -142,7 +143,7 @@ export function SubmissionsPanel() {
   return (
     <div className="space-y-6">
       {/* Type tabs */}
-      <div role="tablist" aria-label="Submission type" className="flex gap-2 flex-wrap">
+      <div role="tablist" onKeyDown={rovingKeys} aria-label="Submission type" className="flex gap-2 flex-wrap">
         {(["facts", "comments"] as const).map((t) => {
           const active = t === type;
           const n = typeTotal(t);
@@ -151,6 +152,7 @@ export function SubmissionsPanel() {
               key={t}
               role="tab"
               aria-selected={active}
+              tabIndex={rovingTabIndex(active)}
               onClick={() => { if (!active) view.update({ type: t, status: null, q: null }, true); }}
               className={`flex items-center gap-2 px-4 py-2 rounded-sm border-2 font-display uppercase tracking-wider text-base transition-colors ${
                 active ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
@@ -165,7 +167,7 @@ export function SubmissionsPanel() {
       </div>
 
       {/* Status tabs */}
-      <div role="tablist" aria-label="Status" className="flex overflow-x-auto no-scrollbar gap-1 border-b border-border">
+      <div role="tablist" onKeyDown={rovingKeys} aria-label="Status" className="flex overflow-x-auto no-scrollbar gap-1 border-b border-border">
         {visibleStatuses.map((s) => {
           const active = s === status;
           const total = totals?.[s];
@@ -176,6 +178,7 @@ export function SubmissionsPanel() {
               ref={active && totals ? scrollIntoRowOnce : undefined}
               role="tab"
               aria-selected={active}
+              tabIndex={rovingTabIndex(active)}
               onClick={() => { if (!active) view.update({ status: s }, true); }}
               className={`flex items-center gap-2 px-4 py-3 text-sm font-bold uppercase tracking-wider whitespace-nowrap border-b-2 -mb-px transition-colors ${
                 active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"

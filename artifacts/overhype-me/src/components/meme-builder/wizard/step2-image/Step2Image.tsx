@@ -28,6 +28,7 @@ import { useCaptionFont } from "@/lib/captionFontLoader";
 import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 interface Props {
   factId: string;
@@ -339,13 +340,14 @@ export function Step2Image({
         <>
           {/* The picker's two tabs (plan PLAN_PHASE7_OVERHYPES.md §8): your
               photos, or the Overhypes you made of this fact. */}
-          <div role="tablist" aria-label="Background" className="flex gap-1 rounded-xl border border-border/60 bg-secondary p-1">
+          <div role="tablist" onKeyDown={rovingKeys} aria-label="Background" className="flex gap-1 rounded-xl border border-border/60 bg-secondary p-1">
             {(["photos", "overhypes"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 role="tab"
                 aria-selected={pickerTab === t}
+                tabIndex={rovingTabIndex(pickerTab === t)}
                 onClick={() => setPickerTab(t)}
                 className={`h-9 flex-1 rounded-[10px] font-display text-xs font-bold uppercase tracking-widest ${pickerTab === t ? "border border-border/40 bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                 data-testid={`picker-tab-${t}`}

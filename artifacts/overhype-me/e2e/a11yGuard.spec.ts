@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { INVENTORY, type ScanEntry } from "./a11y/inventory";
 import { checkCoverage, publicPageKeys, routeDeclarations } from "./a11y/coverage";
@@ -37,8 +37,7 @@ import {
   BASELINE_PATH, added, compare, deadlineFor, keyOf, overdue, readBaseline, readStage, type BaselineEntry, type Finding,
 } from "./a11y/baseline";
 import { LEGAL_SLUGS } from "../src/generated/legal/index";
-import { seedIdentity } from "./helpers/identity";
-import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { openEntry, settle } from "./a11y/open";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(here, "../src/App.tsx");
@@ -144,42 +143,6 @@ function baselineOnMain(): BaselineEntry[] | "absent" {
 }
 
 // ── The scans ───────────────────────────────────────────────────────────────
-
-const sessions = new Map<"free" | "paid", Awaited<ReturnType<BrowserContext["cookies"]>>>();
-
-async function openEntry(page: Page, entry: ScanEntry): Promise<void> {
-  if (entry.firstVisit) {
-    await page.context().clearCookies();
-    await page.addInitScript(() => { try { localStorage.clear(); } catch { /* storage blocked */ } });
-  } else {
-    await seedIdentity(page);
-  }
-  if (entry.account === "admin") {
-    expect((await page.context().request.post("/api/auth/dev-admin-login")).ok(), "dev admin sign-in").toBe(true);
-  } else if (entry.account === "free" || entry.account === "paid") {
-    // One form sign-in per account per run; later scans reuse its session cookies.
-    const saved = sessions.get(entry.account);
-    if (saved) await page.context().addCookies(saved);
-    else {
-      const account = entry.account === "free" ? FREE_ACCOUNT : PAID_ACCOUNT;
-      await signInThroughForm(page, account.email, TEST_ACCOUNT_PASSWORD);
-      sessions.set(entry.account, await page.context().cookies());
-    }
-  }
-  await entry.prepare?.(page);
-  await page.goto(entry.url);
-  await entry.ready(page);
-  await settle(page);
-}
-
-/** Waits for every finite animation to finish, so contrast is read on the settled screen. */
-async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.getAnimations().every((a) => {
-    const iterations = a.effect?.getTiming().iterations;
-    return iterations === Infinity || a.playState !== "running";
-  }), undefined, { timeout: 10_000 }).catch(() => { /* an animation that never ends is scanned as it stands */ });
-  await page.waitForTimeout(400);
-}
 
 /**
  * Each finding's element, named so a restyle does not change it: its test id,

@@ -27,6 +27,7 @@ import SentryFallback from "@/components/SentryFallback";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
 import { useRouteFocus } from "@/lib/routeFocus";
+import { installFocusKeeper } from "@/lib/focusKeeper";
 import { SkipLink } from "@/components/SkipLink";
 import { MotionConfig } from "framer-motion";
 import { useRoutedLocation, useRoutedSearch } from "@/lib/routeHold";
@@ -284,10 +285,12 @@ function ScrollToTop() {
   return null;
 }
 
-/** Moves keyboard focus to the new page's heading, or the arrived-at section, on navigation (lib/routeFocus.ts). */
+/** Moves keyboard focus to the new page's heading, or the arrived-at section, on navigation (lib/routeFocus.ts), and keeps it when its control is disabled. */
 function RouteFocus() {
   const [location] = useLocation();
   useRouteFocus(location);
+  // A control disabled while it has focus keeps the reader's place (lib/focusKeeper.ts).
+  useEffect(() => installFocusKeeper(), []);
   return null;
 }
 

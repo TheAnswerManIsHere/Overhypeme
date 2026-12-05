@@ -27,7 +27,7 @@ function PasswordInput({ label, value, onChange, placeholder, disabled }: { labe
           placeholder={placeholder}
           aria-label={label}
           disabled={disabled}
-          className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground outline-none focus:border-primary transition-colors text-sm disabled:opacity-60"
+          className="w-full bg-secondary border border-border rounded-sm px-3 py-2 pr-10 text-foreground focus:border-primary transition-colors text-sm disabled:opacity-60"
         />
         <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
           {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

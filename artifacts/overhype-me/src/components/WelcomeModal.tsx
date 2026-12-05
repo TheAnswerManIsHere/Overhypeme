@@ -18,7 +18,7 @@ import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { teaserFor } from "@/components/welcomeTeaser";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { trackPersonaliseOnce } from "@/lib/analytics";
-import { containTab } from "@/lib/dialogFocus";
+import { containTab, returnFocus } from "@/lib/dialogFocus";
 
 /** Pronouns are saved only once the visitor can see them: a suggestion shown, or their own pick. Never the fallback. */
 function canSave(draftPronouns: string): boolean {
@@ -113,12 +113,12 @@ export function WelcomeModal() {
     }
   }, [open, name, pronouns, pronounsSupplied]);
 
-  // When the sheet closes, focus goes back to where it was when it opened (Issue #1596).
+  // When the sheet closes, focus goes back to where it was when it opened, or to the page's content when it opened by itself (Issue #1596).
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => {
-      if (previous && previous !== document.body && document.contains(previous)) previous.focus({ preventScroll: true });
+      returnFocus(previous);
     };
   }, [open]);
 
@@ -249,7 +249,7 @@ export function WelcomeModal() {
           placeholder="Full name"
           data-testid="identity-name-input"
           autoComplete="name"
-          className="w-full h-[52px] md:h-[56px] px-4 bg-secondary border border-border rounded-[14px] text-[17px] md:text-[18px] font-medium text-foreground outline-none focus:border-primary transition-colors placeholder:text-muted-foreground/50"
+          className="w-full h-[52px] md:h-[56px] px-4 bg-secondary border border-border rounded-[14px] text-[17px] md:text-[18px] font-medium text-foreground focus:border-primary transition-colors placeholder:text-muted-foreground/50"
         />
         <NameFieldHint hint={nameField.hint} />
       </div>

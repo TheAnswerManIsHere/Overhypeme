@@ -2,7 +2,8 @@
  * @purpose The member help side panel (launch Phase 13, increment 5): the help for the page on screen, opened by the page's help control or a tip's "Read more". It never blocks the page under it: where the screen leaves room beside it, it is non-modal, with no overlay, and stays open while the member works on the page; on a narrow screen, which it fills, it is modal. Its frame ships with the app shell and only the help itself loads on first open, with its own loading and "help couldn't load" states, so a failed download never reloads the page or loses what the member typed.
  * @subsystem public-site
  */
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { returnFocus } from "@/lib/dialogFocus";
 import { Loader2 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/Button";
@@ -69,6 +70,15 @@ export function MemberHelpPanel({
   const { state, retry } = useMemberHelpView(open);
   // Beside the page, working on the page must not close help: only Escape and the close button do.
   const keepOpen = sideBySide ? (e: Event) => e.preventDefault() : undefined;
+  // Opened from the help button, or by a link, with no Radix trigger: closing gives focus back to
+  // what had it, or to the page's content, never to the page body (Issue #1596).
+  // Read while rendering the opening, before the panel's own focus scope (a child, whose effects
+  // run first) moves focus inside.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  wasOpen.current = open;
+  const giveFocusBack = (e: Event) => { e.preventDefault(); returnFocus(opener.current); };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={!sideBySide}>
@@ -76,6 +86,7 @@ export function MemberHelpPanel({
         side="right"
         overlay={!sideBySide}
         onInteractOutside={keepOpen}
+        onCloseAutoFocus={giveFocusBack}
         className="w-full sm:max-w-md overflow-y-auto shadow-2xl"
         data-testid="member-help-panel"
         data-modal={sideBySide ? "false" : "true"}

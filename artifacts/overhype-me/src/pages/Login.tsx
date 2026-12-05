@@ -20,6 +20,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { lastSignInMethod, type LastSignInMethod } from "@/lib/lastSignIn";
 import { ProviderIcon } from "@/components/auth/ProviderIcon";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 /** Marks the method this device last signed in with (Issue #846; device-only, David 2026-11-01). */
 function LastUsedBadge({ method, last, onPrimary = false }: { method: LastSignInMethod; last: LastSignInMethod | null; onPrimary?: boolean }) {
@@ -100,6 +101,7 @@ function SideSwitch({ mode, onSelect }: { mode: "login" | "register"; onSelect: 
         type="button"
         role="tab"
         aria-selected={selected}
+        tabIndex={rovingTabIndex(selected)}
         data-testid={testId}
         onClick={() => { if (!selected) onSelect(side); }}
         className={`flex-1 rounded-lg px-3 py-2 font-display text-sm font-bold uppercase tracking-wider transition-colors ${
@@ -111,7 +113,7 @@ function SideSwitch({ mode, onSelect }: { mode: "login" | "register"; onSelect: 
     );
   };
   return (
-    <div role="tablist" aria-label="Sign in or create an account" className="mb-6 flex gap-1 rounded-xl border border-border bg-secondary/40 p-1">
+    <div role="tablist" onKeyDown={rovingKeys} aria-label="Sign in or create an account" className="mb-6 flex gap-1 rounded-xl border border-border bg-secondary/40 p-1">
       {tab("login", "Sign in", "auth-side-signin")}
       {tab("register", "Create account", "auth-side-signup")}
     </div>
@@ -438,7 +440,6 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

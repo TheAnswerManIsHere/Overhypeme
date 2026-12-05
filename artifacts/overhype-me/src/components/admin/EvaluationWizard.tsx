@@ -18,6 +18,7 @@ import { readError } from "@/components/admin/readError";
 import { RECIPES_CHANGED_EVENT } from "@/components/admin/promoteRecipeVersion";
 import { gagApi } from "@/components/admin/gags/gagApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { focusReadingPosition } from "@/lib/dialogFocus";
 
 export type EvaluationKind = "engine" | "prompt" | "path";
 
@@ -175,6 +176,16 @@ export function EvaluationWizard({ kind, active = true, onGenerated }: { kind: E
     return next;
   };
 
+  // A new step moves focus to the step list, so Tab continues into that step's choices (Issue #1596).
+  const stepsRef = useRef<HTMLOListElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) { firstStep.current = false; return; }
+    const list = stepsRef.current;
+    const focused = document.activeElement;
+    if (list && (!focused || focused === document.body || list.parentElement?.contains(focused))) focusReadingPosition(list);
+  }, [step]);
+
   if (!active) return null;
   if (uncertain) {
     return (
@@ -195,7 +206,7 @@ export function EvaluationWizard({ kind, active = true, onGenerated }: { kind: E
   }
   return (
     <div className="rounded-sm border border-border bg-background p-3 space-y-3" data-testid={`wizard-${kind}`}>
-      <ol className="flex flex-wrap gap-1 text-xs" aria-label="Steps">
+      <ol ref={stepsRef} className="flex flex-wrap gap-1 text-xs" aria-label="Steps">
         {steps.map((label, i) => (
           <li key={label} className={`px-2 py-0.5 rounded-sm border ${i === step ? "border-primary text-foreground font-bold" : i < step ? "border-border text-foreground" : "border-border text-muted-foreground"}`} aria-current={i === step ? "step" : undefined}>
             {i < step ? <Check className="inline w-3 h-3 mr-0.5" /> : `${i + 1}. `}{label}

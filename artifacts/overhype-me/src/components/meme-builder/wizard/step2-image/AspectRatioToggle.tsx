@@ -1,4 +1,5 @@
 import type { AspectRatio } from "../../types";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 interface Props {
   value: AspectRatio;
@@ -23,7 +24,7 @@ export function AspectRatioToggle({ value, onChange }: Props) {
     <div className="flex items-center gap-3">
       <span className="text-xs uppercase tracking-wider text-muted-foreground">Ratio</span>
       <div
-        role="radiogroup"
+        role="radiogroup" onKeyDown={rovingKeys}
         aria-label="Aspect ratio"
         className="flex gap-1 rounded-full bg-white/5 p-1"
       >
@@ -35,6 +36,7 @@ export function AspectRatioToggle({ value, onChange }: Props) {
               type="button"
               role="radio"
               aria-checked={isActive}
+              tabIndex={rovingTabIndex(isActive)}
               aria-label={opt.label}
               data-testid={`aspect-${opt.id}`}
               onClick={() => onChange(opt.id)}

@@ -15,7 +15,7 @@ interface PronounEditorProps {
 }
 
 const INPUT_CLASS =
-  "w-full bg-secondary border border-border rounded-sm px-3 py-1.5 text-sm text-foreground outline-none focus:border-primary transition-colors placeholder:text-muted-foreground/60";
+  "w-full bg-secondary border border-border rounded-sm px-3 py-1.5 text-sm text-foreground focus:border-primary transition-colors placeholder:text-muted-foreground/60";
 
 const PRESET_LABELS: Record<string, string> = {
   "he/him": "he/him",

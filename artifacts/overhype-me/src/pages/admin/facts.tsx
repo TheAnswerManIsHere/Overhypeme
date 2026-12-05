@@ -292,7 +292,7 @@ export default function AdminFacts() {
               <select
                 value={visibilityFilter}
                 onChange={(e) => setVisibilityFilter(e.target.value as FactVisibilityFilter)}
-                className="h-9 rounded-sm border border-border bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:border-primary"
+                className="h-9 rounded-sm border border-border bg-background px-2 text-xs font-medium text-foreground focus:border-primary"
                 aria-label="Show facts"
               >
                 <option value="active">Live</option>

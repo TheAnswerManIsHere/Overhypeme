@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { routeFocusTarget, mainHeading, dialogOpen } from "./routeFocus";
-import { activateOnKey, containTab, useDialogFocus } from "./dialogFocus";
+import { activateOnKey, containTab, useDialogFocus, useFocusWhenLost } from "./dialogFocus";
 
 // jsdom lays nothing out; an element counts as visible here unless it says otherwise.
 beforeEach(() => {
@@ -130,5 +130,38 @@ describe("a clickable row that holds other controls", () => {
     fireEvent.keyDown(getByText("Retry"), { key: "Enter" });
     fireEvent.keyDown(getByTestId("row"), { key: "a" });
     expect(activate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a form replaced by its result", () => {
+  function Result() {
+    const ref = useRef<HTMLDivElement>(null);
+    useFocusWhenLost(ref);
+    return <div ref={ref} data-testid="result">Sent.</div>;
+  }
+  function Form() {
+    const [sent, setSent] = useState(false);
+    return (
+      <>
+        <button data-testid="elsewhere">Elsewhere</button>
+        {sent ? <Result /> : <button data-testid="send" onClick={() => setSent(true)}>Send</button>}
+      </>
+    );
+  }
+
+  it("puts focus on the result when the control that had it is gone", () => {
+    const { getByTestId } = render(<Form />);
+    getByTestId("send").focus();
+    fireEvent.click(getByTestId("send"));
+    expect(document.activeElement).toBe(getByTestId("result"));
+    // A reading position: focusable from script, not a Tab stop.
+    expect(getByTestId("result").getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("leaves focus alone when it is somewhere else", () => {
+    const { getByTestId } = render(<Form />);
+    getByTestId("elsewhere").focus();
+    fireEvent.click(getByTestId("send"));
+    expect(document.activeElement).toBe(getByTestId("elsewhere"));
   });
 });
