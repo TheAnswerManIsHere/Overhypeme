@@ -51,6 +51,8 @@ import type { Executor } from "./visualConceptOwner";
 
 /** How long a copy not linked to a picture is kept: one picture's deadline and a margin for the request that made it. */
 export const MEMBER_COPY_HOLD_MS = PICTURE_DEADLINE_MS + 15 * 60_000;
+/** The sweep never deletes a copy younger than this: an upload recorded but still sending its bytes (PR #1639, round 1). */
+const MIN_AGE = "10 minutes";
 /** How long a claimed row is left to the run that claimed it, and the least time between two tries of a failing row. */
 const CLAIM_LEASE = "10 minutes";
 const SWEEP_BATCH = 100;
@@ -162,6 +164,13 @@ export async function linkVendorCopyToAttempt(fileUrl: string, attemptId: number
 
 const t = vendorFileCleanupsTable;
 const releaseSet = { holdUntil: sql`now()` as never, attemptId: null };
+/**
+ * A cleaned copy's record keeps no account: nothing reads the account of a
+ * cleaned copy, and a record written just after its account was purged (an
+ * upload in flight as the purge ran), or backfilled for an account already
+ * gone, would otherwise name that account for good (PR #1639, round 1).
+ */
+const cleanedSet = { cleanedAt: sql`now()` as never, lastError: null, userId: null };
 
 /**
  * Every outstanding copy of an account's photos is due now (account purge),
@@ -201,7 +210,7 @@ export async function cleanVendorCopyNow(fileUrl: string, meta: Omit<VendorCopyM
     await db.update(t).set({ lastError: errText(err) }).where(open);
     throw err;
   }
-  await db.update(t).set({ cleanedAt: sql`now()` as never, lastError: null }).where(open);
+  await db.update(t).set(cleanedSet).where(open);
 }
 
 // ─── The sweep ──────────────────────────────────────────────────────────────
@@ -252,6 +261,9 @@ async function cleanFiles(vendor: VendorCleanupCalls, limit: number, result: Ven
       WHERE f.cleaned_at IS NULL
         AND (f.last_attempt_at IS NULL OR f.last_attempt_at < now() - ${CLAIM_LEASE}::interval)
         AND (f.hold_until <= now() OR f.attempt_id IS NOT NULL)
+        -- Never in its first minutes: its upload may still be sending bytes,
+        -- and a delete that ran first would find nothing and let them land.
+        AND f.created_at < now() - ${MIN_AGE}::interval
         AND NOT (f.attempt_id IS NOT NULL AND ${drawing("f.attempt_id")})
       ORDER BY f.last_attempt_at ASC NULLS FIRST, f.id
       LIMIT ${limit}
@@ -262,7 +274,7 @@ async function cleanFiles(vendor: VendorCleanupCalls, limit: number, result: Ven
     const open = and(eq(t.id, Number(row.id)), isNull(t.cleanedAt));
     try {
       await vendor.deleteFile(row.file_url);
-      await db.update(t).set({ cleanedAt: sql`now()` as never, lastError: null }).where(open);
+      await db.update(t).set(cleanedSet).where(open);
       result.filesCleaned++;
     } catch (err) {
       await db.update(t).set({ lastError: errText(err) }).where(open);
@@ -337,14 +349,14 @@ const ADOPT_FOR_MS = 2 * 60 * 60_000;
 async function adoptUnrecordedCopies(): Promise<void> {
   await db.execute(sql`
     INSERT INTO vendor_file_cleanups (file_url, kind, user_id, upload_object_path, hold_until, source)
-    SELECT u.friend_reference_url, 'friend_photo', u.user_id, u.object_path,
+    SELECT u.friend_reference_url, 'friend_photo', (SELECT x.id FROM users x WHERE x.id = u.user_id), u.object_path,
            coalesce(u.friend_deadline, now()) + ${`${MEMBER_COPY_HOLD_MS} milliseconds`}::interval, 'backfill'
       FROM upload_image_metadata u
      WHERE u.purpose = 'friend' AND u.friend_reference_url IS NOT NULL AND u.friend_cleaned_at IS NULL
     ON CONFLICT (file_url) DO NOTHING`);
   await db.execute(sql`
     INSERT INTO vendor_file_cleanups (file_url, kind, user_id, attempt_id, hold_until, source)
-    SELECT a.member_reference_url, 'member_photo', a.user_id, a.id, a.created_at + ${`${MEMBER_COPY_HOLD_MS} milliseconds`}::interval, 'backfill'
+    SELECT a.member_reference_url, 'member_photo', (SELECT x.id FROM users x WHERE x.id = a.user_id), a.id, a.created_at + ${`${MEMBER_COPY_HOLD_MS} milliseconds`}::interval, 'backfill'
       FROM image_prompt_attempts a
      WHERE a.member_reference_url IS NOT NULL AND a.member_reference_cleaned_at IS NULL
     ON CONFLICT (file_url) DO NOTHING`);

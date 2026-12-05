@@ -95,6 +95,15 @@ beforeEach(() => {
 });
 afterEach(() => { __setVendorCleanupCallsForTest(null); __setVendorUploadStepsForTest(null); });
 
+/**
+ * The sweep never deletes a copy in its first 10 minutes (an upload may still
+ * be sending). Tests about what is due age this file's rows past that first.
+ */
+async function sweep() {
+  await db.execute(sql`UPDATE vendor_file_cleanups SET created_at = now() - interval '11 minutes' WHERE file_url LIKE ${`%/t-${RUN}/%`} AND created_at > now() - interval '11 minutes'`);
+  return runVendorCleanup();
+}
+
 /** Only this file's rows: other suites share the database, so a run is judged by what happened to ours. */
 const ours = (list: string[]) => list.filter((u) => u.includes(`t-${RUN}`));
 
@@ -126,7 +135,7 @@ describe("no copy exists at the engine without a record (intent 8)", () => {
     });
     await assert.rejects(uploadRecordedCopy(new Uint8Array([1]), "image/jpeg", 60, { kind: "member_photo", userId: null, uploadObjectPath: null, holdMs: 0 }, null), /connection reset/);
     assert.ok(await fileRow(u), "recorded before the bytes");
-    await runVendorCleanup();
+    await sweep();
     assert.ok(fake.deletedFiles.includes(u));
     assert.ok((await fileRow(u))?.cleanedAt);
   });
@@ -142,7 +151,7 @@ describe("a copy goes once its use ends, and not before", () => {
     const due = url("due");
     await recordVendorCopy(held, { kind: "member_photo", userId: null, uploadObjectPath: null, holdMs: 60 * 60_000 });
     await recordVendorCopy(due, { kind: "member_photo", userId: null, uploadObjectPath: null, holdMs: 0 });
-    await runVendorCleanup();
+    await sweep();
     assert.ok(!fake.deletedFiles.includes(held));
     assert.ok(fake.deletedFiles.includes(due));
   });
@@ -163,7 +172,7 @@ describe("a copy goes once its use ends, and not before", () => {
       await linkVendorCopyToAttempt(u, attemptId!);
       made.push([name, u, goes]);
     }
-    await runVendorCleanup();
+    await sweep();
     for (const [name, u, goes] of made) assert.equal(fake.deletedFiles.includes(u), goes, name);
   });
 
@@ -172,7 +181,7 @@ describe("a copy goes once its use ends, and not before", () => {
     const u = url("early");
     await recordVendorCopy(u, { kind: "member_photo", userId: null, uploadObjectPath: null, holdMs: 60 * 60_000 });
     await linkVendorCopyToAttempt(u, id);
-    await runVendorCleanup();
+    await sweep();
     assert.ok(fake.deletedFiles.includes(u));
   });
 
@@ -180,16 +189,16 @@ describe("a copy goes once its use ends, and not before", () => {
     const u = url("failing");
     await recordVendorCopy(u, { kind: "member_photo", userId: null, uploadObjectPath: null, holdMs: 0 });
     fake.failFile.add(u);
-    await runVendorCleanup();
+    await sweep();
     let row = await fileRow(u);
     assert.equal(row?.cleanedAt, null);
     assert.match(row?.lastError ?? "", /500/);
     assert.equal(row?.attempts, 1);
-    await runVendorCleanup();
+    await sweep();
     assert.equal((await fileRow(u))?.attempts, 1, "not tried again inside the lease");
     fake.failFile.delete(u);
     await db.update(vendorFileCleanupsTable).set({ lastAttemptAt: new Date(Date.now() - 11 * 60_000) }).where(eq(vendorFileCleanupsTable.fileUrl, u));
-    await runVendorCleanup();
+    await sweep();
     row = await fileRow(u);
     assert.ok(row?.cleanedAt);
     assert.equal(row?.lastError, null);
@@ -210,8 +219,29 @@ describe("a copy goes once its use ends, and not before", () => {
     await recordVendorCopy(other, { kind: "member_photo", userId: "someone-else", uploadObjectPath: null, holdMs: 60 * 60_000 });
     assert.equal(await releaseVendorCopiesForAccount(db, user), 2);
     assert.equal(await releaseVendorCopiesForUploads(db, [photo]), 1);
-    await runVendorCleanup();
+    await sweep();
     assert.deepEqual(ours(fake.deletedFiles).filter((u) => [a, b, c, other].includes(u)).sort(), [a, b, c].sort());
+  });
+
+  it("a copy in its first minutes is never deleted by the sweep, even when due: its upload may still be sending", async () => {
+    const u = url("young");
+    await recordVendorCopy(u, { kind: "member_photo", userId: null, uploadObjectPath: null, holdMs: 0 });
+    await runVendorCleanup();
+    assert.ok(!fake.deletedFiles.includes(u));
+    assert.equal((await fileRow(u))?.attempts, 0, "not even claimed");
+    await sweep();
+    assert.ok(fake.deletedFiles.includes(u));
+  });
+
+  it("a cleaned copy's record names no account, however it was written (PR #1639, round 1)", async () => {
+    const swept = url("anon-swept");
+    const now = url("anon-now");
+    await recordVendorCopy(swept, { kind: "member_photo", userId: `gone-${randomUUID()}`, uploadObjectPath: null, holdMs: 0 });
+    await sweep();
+    assert.ok((await fileRow(swept))?.cleanedAt);
+    assert.equal((await fileRow(swept))?.userId, null);
+    await cleanVendorCopyNow(now, { kind: "friend_photo", userId: `gone-${randomUUID()}`, uploadObjectPath: null });
+    assert.equal((await fileRow(now))?.userId, null);
   });
 
   it("cleaning a copy now records one from before this release first, and a failure leaves it outstanding", async () => {
@@ -236,7 +266,7 @@ describe("a member's picture's request is deleted at fal once nothing of ours ne
     const rFailedPicture = await request({ vendorRequestId: ids.failedPicture, vendorStatus: "COMPLETED", attemptId: await attempt("failed") });
     // A known failure is never collected again, so it goes even while its picture is still being drawn by another request.
     const rKnown = await request({ vendorRequestId: ids.knownFailure, vendorStatus: "FAILED", attemptId: await attempt("drawing") });
-    await runVendorCleanup();
+    await sweep();
     assert.ok(!fake.deletedRequests.includes(ids.drawing));
     assert.equal((await requestRow(rDrawing)).vendorCleanup, "pending");
     for (const id of [rDelivered, rFailedPicture, rKnown]) {
@@ -252,7 +282,7 @@ describe("a member's picture's request is deleted at fal once nothing of ours ne
     const lost = await request({ vendorStatus: "LOST", attemptId: await attempt("failed") });
     const lostButDrawing = await request({ vendorStatus: null, attemptId: await attempt("drawing") });
     const before = fake.deletedRequests.length;
-    await runVendorCleanup();
+    await sweep();
     assert.equal(fake.deletedRequests.length, before);
     assert.equal((await requestRow(notSent)).vendorCleanup, "not_sent");
     assert.equal((await requestRow(paused)).vendorCleanup, "not_sent");
@@ -264,12 +294,12 @@ describe("a member's picture's request is deleted at fal once nothing of ours ne
     const vid = `v-${RUN}-inflight-${randomUUID()}`;
     const id = await request({ vendorRequestId: vid, vendorStatus: "IN_PROGRESS", attemptId: await attempt("expired") });
     fake.statuses.set(vid, "IN_PROGRESS");
-    await runVendorCleanup();
+    await sweep();
     assert.equal((await requestRow(id)).vendorCleanup, "pending");
     assert.ok(!fake.deletedRequests.includes(vid));
     fake.statuses.set(vid, "COMPLETED");
     await db.update(imageGenerationRequestsTable).set({ vendorCleanupTriedAt: new Date(Date.now() - 11 * 60_000) }).where(eq(imageGenerationRequestsTable.id, id));
-    await runVendorCleanup();
+    await sweep();
     assert.equal((await requestRow(id)).vendorCleanup, "cleaned");
   });
 
@@ -280,7 +310,7 @@ describe("a member's picture's request is deleted at fal once nothing of ours ne
     fake.requestAnswer.set(refused, new Error("fal refused the request delete: 403"));
     const g = await request({ vendorRequestId: gone, vendorStatus: "COMPLETED", attemptId: await attempt("delivered") });
     const r = await request({ vendorRequestId: refused, vendorStatus: "COMPLETED", attemptId: await attempt("delivered") });
-    await runVendorCleanup();
+    await sweep();
     assert.equal((await requestRow(g)).vendorCleanup, "cleaned");
     const row = await requestRow(r);
     assert.equal(row.vendorCleanup, "pending");
@@ -332,6 +362,8 @@ describe("migration 0215's backfill", () => {
     const memberRequest = await request({ vendorCleanup: null, attemptId: withControls, request: { prompt: "p", image_urls: [requestUrl] } });
     const purgedRequest = await request({ vendorCleanup: null, attemptId: 9_100_000_000 + Math.floor(Math.random() * 1e6), request: { prompt: "p" } });
     const adminRequest = await request({ vendorCleanup: null, producer: "review_render", actorKind: "admin", request: { prompt: "p", image_urls: [adminUrl] } });
+    const purgedUrl = url("bf-purged-account");
+    await request({ vendorCleanup: null, attemptId: 9_200_000_000 + Math.floor(Math.random() * 1e6), actorUserId: `purged-${randomUUID()}`, request: { prompt: "p", image_urls: [purgedUrl] } });
 
     await db.execute(sql.raw(backfill));
     await db.execute(sql.raw(backfill));
@@ -343,6 +375,8 @@ describe("migration 0215's backfill", () => {
     assert.equal((await fileRow(controlsUrl))?.attemptId, withControls);
     assert.equal((await fileRow(requestUrl))?.source, "backfill");
     assert.equal(await fileRow(adminUrl), undefined, "an admin render's default photo is not a member's");
+    assert.ok(await fileRow(purgedUrl), "a purged account's copy is still recorded");
+    assert.equal((await fileRow(purgedUrl))?.userId, null, "but names no account that no longer exists");
     assert.equal((await requestRow(memberRequest)).vendorCleanup, "pending");
     assert.equal((await requestRow(purgedRequest)).vendorCleanup, "pending", "a member's request whose attempt is gone");
     assert.equal((await requestRow(adminRequest)).vendorCleanup, null);

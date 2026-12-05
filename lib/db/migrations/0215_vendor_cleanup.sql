@@ -45,11 +45,23 @@
 --     an earlier purge before this release, with no request naming it):
 --     cannot be located; they expire at fal within their original lifetime
 --     (3 days for a friend's copy).
+-- A row names an account only while that account exists: an account already
+-- purged (whose id a request or attempt keeps) is written as NULL, so the
+-- table never names a deleted account (PR #1639, round 1).
 -- Counts of every step are raised as NOTICEs for the merge report.
 --
 -- Rollback (by hand; the runner has no down step): redeploy the previous
 -- release, which neither reads nor writes the new table or columns. Rows
 -- written meanwhile are an inert record.
+--
+-- During a publish, the previous release may still record Me and pet copies
+-- (render controls) and member requests without the marker after this
+-- backfill has run; the new release adopts only the two reference columns
+-- then. Accepted before Seed (rollout tolerance binds from Seed; Seed starts
+-- on a fresh production database). If this migration first reaches a
+-- database with real members' pictures after Seed, or such a database rolls
+-- back past it, run its DO block once more after the old instances stop: it
+-- is idempotent (PR #1639, round 1).
 
 CREATE TABLE IF NOT EXISTS "vendor_file_cleanups" (
   "id" bigserial PRIMARY KEY,
@@ -91,7 +103,7 @@ DO $$
 DECLARE n integer;
 BEGIN
   INSERT INTO "vendor_file_cleanups" ("file_url", "kind", "user_id", "upload_object_path", "hold_until", "source")
-  SELECT u.friend_reference_url, 'friend_photo', u.user_id, u.object_path,
+  SELECT u.friend_reference_url, 'friend_photo', (SELECT x.id FROM "users" x WHERE x.id = u.user_id), u.object_path,
          coalesce(u.friend_deadline, now()) + interval '2 hours 15 minutes', 'backfill'
     FROM "upload_image_metadata" u
    WHERE u.purpose = 'friend' AND u.friend_reference_url IS NOT NULL AND u.friend_cleaned_at IS NULL
@@ -100,7 +112,7 @@ BEGIN
   RAISE NOTICE '0215: % friend''s photo engine copy(ies) recorded', n;
 
   INSERT INTO "vendor_file_cleanups" ("file_url", "kind", "user_id", "attempt_id", "hold_until", "source")
-  SELECT a.member_reference_url, 'member_photo', a.user_id, a.id, a.created_at + interval '2 hours 15 minutes', 'backfill'
+  SELECT a.member_reference_url, 'member_photo', (SELECT x.id FROM "users" x WHERE x.id = a.user_id), a.id, a.created_at + interval '2 hours 15 minutes', 'backfill'
     FROM "image_prompt_attempts" a
    WHERE a.member_reference_url IS NOT NULL AND a.member_reference_cleaned_at IS NULL
   ON CONFLICT ("file_url") DO NOTHING;
@@ -109,7 +121,7 @@ BEGIN
 
   INSERT INTO "vendor_file_cleanups" ("file_url", "kind", "user_id", "attempt_id", "hold_until", "source")
   SELECT DISTINCT ON (a.render_controls->>'referenceImageUrl')
-         a.render_controls->>'referenceImageUrl', 'member_photo', a.user_id, a.id, a.created_at + interval '2 hours 15 minutes', 'backfill'
+         a.render_controls->>'referenceImageUrl', 'member_photo', (SELECT x.id FROM "users" x WHERE x.id = a.user_id), a.id, a.created_at + interval '2 hours 15 minutes', 'backfill'
     FROM "image_prompt_attempts" a
    WHERE a.member_request_id IS NOT NULL
      AND jsonb_typeof(a.render_controls->'referenceImageUrl') = 'string'
@@ -127,7 +139,7 @@ BEGIN
       OR (a.id IS NULL AND r.producer = 'product_render' AND r.actor_kind = 'member');
 
   INSERT INTO "vendor_file_cleanups" ("file_url", "kind", "user_id", "attempt_id", "hold_until", "source")
-  SELECT DISTINCT ON (u.url) u.url, 'member_photo', m.actor_user_id, m.attempt_id, m.created_at + interval '2 hours 15 minutes', 'backfill'
+  SELECT DISTINCT ON (u.url) u.url, 'member_photo', (SELECT x.id FROM "users" x WHERE x.id = m.actor_user_id), m.attempt_id, m.created_at + interval '2 hours 15 minutes', 'backfill'
     FROM "_0215_member_requests" m
     CROSS JOIN LATERAL jsonb_array_elements_text(
       CASE WHEN jsonb_typeof(m.request->'image_urls') = 'array' THEN m.request->'image_urls' ELSE '[]'::jsonb END
