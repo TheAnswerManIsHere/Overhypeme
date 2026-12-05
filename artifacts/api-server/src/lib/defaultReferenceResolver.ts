@@ -130,13 +130,29 @@ async function statRealAsset(meta: ReferenceAssetMeta): Promise<number> {
  * photo passes its own, shorter lifecycle (`memberPictures/friendPhoto.ts`).
  */
 export async function uploadReferenceBytes(buf: Buffer, maxEdgePx: number, lifecycle: { expiresIn: "1y" | number } = REFERENCE_UPLOAD_LIFECYCLE): Promise<string> {
+  return uploadToFal(await resizeReferenceBytes(buf, maxEdgePx), "image/jpeg", lifecycle);
+}
+
+/** A reference picture at the size the engines are priced for: upright, at most `maxEdgePx` on its longer edge, as JPEG. */
+export async function resizeReferenceBytes(buf: Buffer, maxEdgePx: number): Promise<Buffer> {
   const { default: sharp } = await import("sharp");
-  const resized = await sharp(buf)
+  return sharp(buf)
     .rotate()
     .resize(maxEdgePx, maxEdgePx, { fit: "inside", withoutEnlargement: true })
     .jpeg({ quality: 92 })
     .toBuffer();
-  return uploadToFal(resized, "image/jpeg", lifecycle);
+}
+
+/**
+ * The upload a member's photo takes when it does not go straight to fal: a
+ * test's stand-in, or the recorded double's client. Null when the live
+ * two-step upload applies (lib/vendorCleanup.ts records the copy between its
+ * steps).
+ */
+export async function nonLiveReferenceUpload(lifecycle: { expiresIn: "1y" | number }): Promise<((bytes: Uint8Array, contentType: string) => Promise<string>) | null> {
+  const { aiBackend } = await import("./aiClients.js");
+  if (!falUploadOverride && aiBackend() === "vendors") return null;
+  return (bytes, contentType) => uploadToFal(Buffer.from(bytes), contentType, lifecycle);
 }
 
 async function uploadToFal(buf: Buffer, contentType: string, lifecycle: { expiresIn: "1y" | number } = REFERENCE_UPLOAD_LIFECYCLE): Promise<string> {

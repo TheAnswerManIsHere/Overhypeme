@@ -17,8 +17,9 @@
  *   engine copy.
  * - **One engine copy.** The reference is uploaded once, with a three-day
  *   vendor lifetime (longer than the longest hold: 24 hours open plus the
- *   two-hour picture deadline), recorded on the row and reused. Cleanup also
- *   deletes it from the vendor explicitly.
+ *   two-hour picture deadline), recorded on the row and reused, and recorded
+ *   for engine cleanup before its bytes are sent (lib/vendorCleanup.ts).
+ *   Cleanup also deletes it from the vendor explicitly.
  * - **Cleanup** deletes the live file and the vendor copy, records each step
  *   and retries a failed one on the next run; a second run is a no-op. Backups
  *   follow the 2026-10-29 decision, as for every deletion.
@@ -30,13 +31,14 @@ import { ObjectStorageService } from "../objectStorage";
 import { liveContent } from "../contentVisibility";
 import { rowNotRestricted } from "../reports/restrictions";
 import { uploadMemberReference } from "./reference";
-import { deleteFalFile } from "../falClient";
 import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
-import { PICTURE_DEADLINE_MS } from "./deadline";
+import { cleanVendorCopyNow, MEMBER_COPY_HOLD_MS, __setVendorCleanupCallsForTest } from "../vendorCleanup";
+import { stillDrawing } from "./deadline";
 import { logger } from "../logger";
 
 /** How long a friend's photo stays open when no Overhype is delivered from it (a Postgres interval). */
-export const FRIEND_PHOTO_OPEN_FOR = "24 hours";
+const FRIEND_PHOTO_OPEN_MS = 24 * 60 * 60_000;
+export const FRIEND_PHOTO_OPEN_FOR = `${FRIEND_PHOTO_OPEN_MS} milliseconds`;
 /** The engine copy's vendor lifetime, in seconds (`falRetention.ts`). */
 export const FRIEND_REFERENCE_LIFETIME_SECONDS = FRIEND_REFERENCE_UPLOAD_LIFECYCLE.expiresIn;
 /** An admission this recent may not have written its attempt yet, so cleanup waits for it. */
@@ -94,13 +96,18 @@ export async function friendReferenceUrl(uploadKey: string, userId: string): Pro
   if (!row) throw new FriendPhotoUnavailableError("not_friend_photo");
   if (!row.open) throw new FriendPhotoUnavailableError("closed");
   if (row.url) return row.url;
-  const made = await uploadMemberReference(uploadKey, FRIEND_REFERENCE_UPLOAD_LIFECYCLE);
+  // Recorded for cleanup before its bytes are sent (lib/vendorCleanup.ts),
+  // kept at least until the photo's last possible use: open for 24 hours,
+  // then one picture's deadline. Cleanup below deletes it as soon as the
+  // photo is cleaned.
+  const made = await uploadMemberReference(uploadKey, { userId, kind: "friend_photo", holdMs: FRIEND_PHOTO_OPEN_MS + MEMBER_COPY_HOLD_MS });
   const kept = await db.update(t).set({ friendReferenceUrl: made })
     .where(and(isFriendPhoto(uploadKey, userId), isNull(t.friendReferenceUrl), isOpen))
     .returning({ url: t.friendReferenceUrl });
   if (kept.length > 0) return made;
   // Another caller recorded a copy first, or the photo closed meanwhile: ours goes.
-  await deleteVendorFile(made).catch((err) => logger.warn({ err }, "[friendPhoto] a duplicate engine copy could not be deleted; it expires on its own"));
+  await cleanVendorCopyNow(made, { kind: "friend_photo", userId, uploadObjectPath: uploadKey })
+    .catch((err) => logger.warn({ err }, "[friendPhoto] a duplicate engine copy could not be deleted yet; the engine cleanup retries it"));
   const [now] = await db.select({ url: t.friendReferenceUrl, open: sql<boolean>`${isOpen}` }).from(t).where(isFriendPhoto(uploadKey, userId)).limit(1);
   if (now?.open && now.url) return now.url;
   throw new FriendPhotoUnavailableError("closed");
@@ -114,14 +121,9 @@ export async function closeFriendPhoto(objectPath: string, tx: { execute: typeof
   `);
 }
 
-type VendorDelete = (fileUrl: string) => Promise<void>;
-let vendorDeleteOverride: VendorDelete | null = null;
-/** Tests replace the vendor's delete call. */
-export function __setFriendVendorDeleteForTest(fn: VendorDelete | null): void { vendorDeleteOverride = fn; }
-
-/** Delete one engine copy from the vendor (tests replace the call). */
-export async function deleteVendorFile(fileUrl: string): Promise<void> {
-  return vendorDeleteOverride ? vendorDeleteOverride(fileUrl) : deleteFalFile(fileUrl);
+/** Tests replace the vendor's file delete (the engine cleanup's call, lib/vendorCleanup.ts). */
+export function __setFriendVendorDeleteForTest(fn: ((fileUrl: string) => Promise<void>) | null): void {
+  __setVendorCleanupCallsForTest(fn ? { deleteFile: fn } : null);
 }
 
 export interface FriendPhotoCleanupResult {
@@ -155,14 +157,12 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
   const held = sql`(u.friend_last_admitted_at IS NOT NULL AND u.friend_last_admitted_at > now() - ${`${ADMISSION_SETTLE_MS} milliseconds`}::interval
         OR EXISTS (
           SELECT 1 FROM image_prompt_attempts a
-          WHERE a.member_friend_upload = u.object_path
-            AND a.generated_image_object_path IS NULL AND a.error IS NULL
-            AND a.created_at > now() - ${`${PICTURE_DEADLINE_MS} milliseconds`}::interval
+          WHERE a.member_friend_upload = u.object_path AND ${stillDrawing("a")}
         ))`;
   const closedNotCleaned = sql`u.purpose = 'friend' AND u.friend_closed_at IS NOT NULL AND u.friend_cleaned_at IS NULL`;
   const [due, waiting] = await Promise.all([
     db.execute(sql`
-      SELECT u.object_path, u.friend_reference_url
+      SELECT u.object_path, u.friend_reference_url, u.user_id
       FROM upload_image_metadata u
       WHERE ${closedNotCleaned} AND NOT ${held}
       ORDER BY (u.friend_cleanup_error IS NOT NULL),
@@ -176,13 +176,15 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
     closed: closedRows.length, cleaned: 0, failed: 0, referencesCleaned: 0, referencesFailed: 0,
     waiting: (waiting.rows[0] as { n: number } | undefined)?.n ?? 0,
   };
-  for (const r of due.rows as Array<{ object_path: string; friend_reference_url: string | null }>) {
+  for (const r of due.rows as Array<{ object_path: string; friend_reference_url: string | null; user_id: string | null }>) {
     try {
       // Through the preservation boundary (launch Phase 9, increment 2): a
       // photo a report's unsatisfied claim names is kept and retried later.
       const { kept } = await destroyFiles(storage, [r.object_path]);
       if (kept.length > 0) throw new Error("held: a report's preservation claim names this photo");
-      if (r.friend_reference_url) await deleteVendorFile(r.friend_reference_url);
+      // The engine copy goes through its cleanup record, which keeps the
+      // obligation if fal fails now (lib/vendorCleanup.ts).
+      if (r.friend_reference_url) await cleanVendorCopyNow(r.friend_reference_url, { kind: "friend_photo", userId: r.user_id, uploadObjectPath: r.object_path });
       await db.update(t).set({ friendCleanedAt: sql`now()`, friendCleanupError: null })
         .where(and(eq(t.objectPath, r.object_path), isNull(t.friendCleanedAt)));
       result.cleaned++;
@@ -200,20 +202,19 @@ export async function runFriendPhotoCleanup(limit = 50): Promise<FriendPhotoClea
   // An attempt still drawing, inside the picture deadline, holds its copy;
   // failing deletes come after the rest and rotate.
   const refs = await db.execute(sql`
-    SELECT a.id, a.member_reference_url
+    SELECT a.id, a.member_reference_url, a.user_id
     FROM image_prompt_attempts a
     WHERE a.member_reference_url IS NOT NULL AND a.member_reference_cleaned_at IS NULL
-      AND NOT (a.generated_image_object_path IS NULL AND a.error IS NULL
-               AND a.created_at > now() - ${`${PICTURE_DEADLINE_MS} milliseconds`}::interval)
+      AND NOT ${stillDrawing("a")}
     ORDER BY (a.member_reference_cleanup_error IS NOT NULL),
              CASE WHEN a.member_reference_cleanup_error IS NULL THEN a.id END,
              random()
     LIMIT ${limit}
   `);
-  for (const r of refs.rows as Array<{ id: number | string; member_reference_url: string }>) {
+  for (const r of refs.rows as Array<{ id: number | string; member_reference_url: string; user_id: string | null }>) {
     const id = Number(r.id);
     try {
-      await deleteVendorFile(r.member_reference_url);
+      await cleanVendorCopyNow(r.member_reference_url, { kind: "member_photo", userId: r.user_id, uploadObjectPath: null });
       await db.update(imagePromptAttemptsTable).set({ memberReferenceCleanedAt: sql`now()`, memberReferenceCleanupError: null })
         .where(and(eq(imagePromptAttemptsTable.id, id), isNull(imagePromptAttemptsTable.memberReferenceCleanedAt)));
       result.referencesCleaned++;

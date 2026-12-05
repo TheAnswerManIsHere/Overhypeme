@@ -53,7 +53,7 @@ export interface Vendor {
 export const VENDORS: readonly Vendor[] = [
   {
     id: "fal", name: "fal", billsFor: "Image engines and safety classifiers", category: "running_variable", source: "ai_record", shared: false,
-    credentials: ["FAL_KEY", "FAL_AI_API_KEY", "FAL_BILLING_API_KEY"], packages: ["@fal-ai/client"],
+    credentials: ["FAL_KEY", "FAL_AI_API_KEY", "FAL_BILLING_API_KEY", "FAL_CLEANUP_KEY"], packages: ["@fal-ai/client"],
   },
   {
     id: "openai", name: "OpenAI", billsFor: "Text, vision, embeddings and web search", category: "running_variable", source: "ai_record", shared: false,

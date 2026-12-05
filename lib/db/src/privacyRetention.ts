@@ -65,9 +65,9 @@ export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
     period: "1 hour (X-Fal-Object-Lifecycle-Preference); the request is not kept (X-Fal-Store-IO: 0)",
     mechanism: "provider setting",
   },
-  "fal-friend-reference": {
-    holds: "a copy of a friend's photo, for drawing their Overhype",
-    period: "deleted when the photo is cleaned up (friendPhoto.ts), and set to expire after 3 days in any case (FRIEND_REFERENCE_LIFETIME_SECONDS)",
+  "fal-member-reference": {
+    holds: "a copy of a member's photo (a friend's, or the member's own), for drawing one Overhype",
+    period: "recorded before it is sent and deleted once its Overhype is ready or has failed (a friend's photo: when the photo is cleaned up), within minutes of the account's deletion or the photo's takedown; set to expire after 3 days in any case (vendorCleanup.ts, MEMBER_REFERENCE_UPLOAD_LIFECYCLE)",
     mechanism: "app job",
   },
   "fal-generated": {
@@ -160,12 +160,17 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "A photo of someone else you upload for an Overhype",
     howLong: "Used for that one Overhype only and never kept in your photos. Deleted once the Overhype is ready, or 24 hours after you upload it if you never finish; an Overhype already being drawn may finish first. The copy given to fal.ai for drawing is deleted at the same time and expires after 3 days in any case. Our backups keep it about 7 more days, under the same backup rule",
-    covers: ["upload_image_metadata", "fal-friend-reference", "media-backup"],
+    covers: ["upload_image_metadata", "fal-member-reference", "media-backup"],
   },
   {
     information: "A photo of someone else you choose from your photos for an Overhype",
     howLong: "Stays in your photos until you delete it, like any of your photos. The copy given to fal.ai for drawing is deleted once the Overhype is ready or has failed, and expires after 3 days in any case",
-    covers: ["upload_image_metadata", "image_prompt_attempts", "fal-friend-reference"],
+    covers: ["upload_image_metadata", "image_prompt_attempts", "fal-member-reference"],
+  },
+  {
+    information: "Your own photo, when you make an Overhype of yourself or your pet",
+    howLong: "Stays in your photos until you delete it. The copy given to fal.ai for drawing is deleted once the Overhype is ready or has failed, and expires after 3 days in any case. We keep a note that each copy was deleted, which stops naming your account when your account is deleted",
+    covers: ["upload_image_metadata", "image_prompt_attempts", "fal-member-reference", "vendor_file_cleanups"],
   },
   {
     information: "Your photos, memes and pictures when your account is deleted",

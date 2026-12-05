@@ -10,8 +10,10 @@
  * - request payloads (inputs and outputs in request history), kept "for 90
  *   days by default". Render recovery reads that history to find a lost
  *   receipt (`renderFalTransport.ts`, `history`), so render requests keep it;
- *   it holds the default reference's address and a sample name, never a
- *   member's photo or account. The member's photo for the safety classifier
+ *   for an admin render it holds the default reference's address and a
+ *   sample name. A member's picture's request names a copy of the member's
+ *   photo, and its payload is deleted once nothing of ours needs it
+ *   (`vendorCleanup.ts`). The member's photo for the safety classifier
  *   is handled in `moderation/nsfwClassifier.ts` (an hour, and no history).
  */
 
@@ -33,6 +35,15 @@ export const REFERENCE_UPLOAD_LIFECYCLE = { expiresIn: "1y" } as const;
  * two-hour picture deadline), and cleanup deletes it earlier.
  */
 export const FRIEND_REFERENCE_UPLOAD_LIFECYCLE = { expiresIn: 3 * DAY_SECONDS } as const;
+
+/**
+ * Every copy of a member's photo (a friend's, Me, a pet, a stored photo drawn
+ * as Someone Else) is on the same short lifetime, and is recorded and deleted
+ * once its use ends (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8;
+ * `vendorCleanup.ts`). Before that plan, Me and pet copies took the one-year
+ * reference default and were never deleted (Issue #1365, item 2).
+ */
+export const MEMBER_REFERENCE_UPLOAD_LIFECYCLE = FRIEND_REFERENCE_UPLOAD_LIFECYCLE;
 
 /** A cached reference address is uploaded afresh once it is this old. */
 export const REFERENCE_URL_RENEW_AFTER_MS = 30 * DAY_SECONDS * 1000;

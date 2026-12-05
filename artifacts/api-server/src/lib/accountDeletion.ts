@@ -2,6 +2,7 @@
  * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
+import { releaseVendorCopiesForAccount } from "./vendorCleanup";
 import { recordMemberAction, scrubMemberActionsAtPurge } from "./memberAudit";
 import { holdHandleAtPurge } from "./handles";
 import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
@@ -773,6 +774,13 @@ async function purgeAccount(userId: string): Promise<void> {
           member_caption = NULL, member_subject = NULL, member_consent = NULL, member_friend_upload = NULL, render_controls = render_controls - 'promptIdentity' - 'referenceImageUrl'
       WHERE user_id = ${userId}
     `);
+
+    // Every copy of their photos still at the image engine is due for deletion
+    // now (Issue #1365, item 1; lib/vendorCleanup.ts): the cleanup record
+    // outlives the rows deleted here, and the engine cleanup deletes the
+    // copies within minutes, retrying any that fail. Their pictures' requests
+    // are cleaned there too, as each picture is no longer being drawn.
+    await releaseVendorCopiesForAccount(tx, userId);
 
     // Their support requests go with the account (David, Q19: 1, 2026-11-19):
     // those sent signed in, and those sent signed out from the account's
