@@ -38,6 +38,12 @@ export const usersTable = pgTable("users", {
   isAdmin: boolean("is_admin").notNull().default(false),
   adminNotifications: boolean("admin_notifications").notNull().default(true),
   disputeNotifications: boolean("dispute_notifications").notNull().default(true),
+  // Who may make test-card purchases (0211, Issue #1604): an admin's explicit
+  // choice, or null for "no one has chosen", which means "allowed if really an
+  // admin". Read only through effectiveMayTestPurchase (api-server
+  // lib/testPurchasePermission.ts). A plain account permission: never an input
+  // to tier, role, entitlement or credits.
+  mayTestPurchase: boolean("may_test_purchase"),
   // The lockout guard's purge reservation, and nothing else (plan S19).
   // Suspension never writes it.
   isActive: boolean("is_active").notNull().default(true),

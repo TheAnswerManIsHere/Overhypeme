@@ -50,8 +50,10 @@ const ENDED: Stripe.Subscription.Status[] = ["canceled", "incomplete_expired"];
 async function buyer(tier: "registered" | "legendary" = "registered"): Promise<{ id: string; sid: string }> {
   const id = `${PREFIX}${userIds.length}`;
   userIds.push(id);
-  await db.insert(usersTable).values({ id, email: `${id}@test.local`, membershipTier: tier, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(), dateOfBirth: "1990-01-01" });
-  await acceptCurrentLegal(id); // a buyer who may pay: verified, onboarded, terms accepted
+  await db.insert(usersTable).values({ id, email: `${id}@test.local`, membershipTier: tier, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(), dateOfBirth: "1990-01-01", mayTestPurchase: true });
+  // A buyer who may pay: verified, onboarded, terms accepted, and an allowed
+  // tester, since these run in test mode (Issue #1604).
+  await acceptCurrentLegal(id);
   const sid = await createSession({ user: { id } as unknown as SessionData["user"], access_token: "t" }, id);
   return { id, sid };
 }

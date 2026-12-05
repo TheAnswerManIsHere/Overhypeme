@@ -1,0 +1,23 @@
+-- Who may make test-card purchases (Issue #1604; plan
+-- docs/plans/PLAN_TEST_PURCHASE_PERMISSION.md, approved by David 2026-12-04,
+-- Q16: 2 — a per-account switch an admin sets in Admin → Users, on by default
+-- for admins). EXPAND only: one nullable column, no default, no backfill. The
+-- previous release neither reads nor writes it.
+--
+-- users.may_test_purchase: an admin's explicit choice, or null for "no one
+-- has chosen". While Stripe is in test mode, the two purchase starts admit an
+-- account whose effective value is true; the effective value of null is
+-- whether the account is really an admin (lib/adminIdentity.ts isRealAdminRow:
+-- the is_admin column, ADMIN_USER_IDS, the bootstrap email). A migration
+-- cannot see the environment, which is why the admin default is computed at
+-- read time rather than backfilled here. In live mode nothing reads it.
+--
+-- Row states:
+--   - every row today: gets null (admins allowed by default, others not).
+--   - a re-run, or Replit's publish already added it: IF NOT EXISTS, no-op.
+--   - new rows: null.
+--
+-- Rollback (by hand; the runner has no down step): redeploy the previous
+-- release, which ignores the column. Dropping it loses admins' choices.
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS may_test_purchase boolean;

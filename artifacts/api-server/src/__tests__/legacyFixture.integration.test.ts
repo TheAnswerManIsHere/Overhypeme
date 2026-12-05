@@ -283,6 +283,13 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     assert.equal(load.status, 0, `${load.stdout}\n${load.stderr}`);
     const seed = tsx("scripts/seed-e2e-test-accounts.ts", [], { DATABASE_URL: target, BCRYPT_SALT_ROUNDS: "4" });
     assert.equal(seed.status, 0, `the account seed after the fixture: ${seed.stderr}`);
+    // The journeys buy in test mode, so every seeded buyer is an allowed tester (Issue #1604).
+    const seededAccounts = JSON.parse(fs.readFileSync(path.join(API_ROOT, "scripts", "e2e-test-accounts.json"), "utf8"));
+    const seededEmails = [seededAccounts.free.email, seededAccounts.paid.email];
+    const testers = await query<{ email: string; may_test_purchase: boolean | null }>(
+      target, "SELECT email, may_test_purchase FROM users WHERE email = ANY($1::text[]) ORDER BY email", [seededEmails],
+    );
+    assert.deepEqual(testers.map((t) => t.may_test_purchase), [true, true], `seeded buyers carry the switch: ${JSON.stringify(testers)}`);
 
     // A fixture owner of a reference image gets a password, so the owner-only route can be read as its owner.
     const [ref] = await query<{ user_id: string; storage_path: string; email: string }>(
