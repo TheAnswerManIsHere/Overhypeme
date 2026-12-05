@@ -12,17 +12,15 @@
 - Top Facts leaves the nav (Facts, Library, Activity); old Top Facts links open G.O.A.T.
 - On a phone: compact cards that expand on a tap (then the text opens the fact, and each button does its own job), and the first fact visible without scrolling.
 - The phone's name row goes; signed out, you change the name from the top bar.
-- Back after a week or more: a slim strip, once per session, offering a hot fact you haven't seen.
+- Back after a week or more: a slim strip, once per session, offering a hot fact outside your recorded viewing history. A member's history works across devices; otherwise it is this browser's. Browsing before this ships was never recorded.
 
 **What it leaves out.** Discover tailored to you, the global search, a "why it's hot" line, and the share counter you didn't see in the UAT (a separate small fix).
 
-**Questions for David.**
-- **Q10: What does "a fact you haven't seen" rest on?** 1. The facts this browser has actually shown you, from now on; on a new phone, or for facts you read before this ships, the strip may offer a familiar one. 2. Your account's history across devices, which means storing what each member has viewed. Recommendation: 1, and the reviewer agrees.
-- **Q11: Should G.O.A.T leave the rank badge off facts nobody has reacted to, as an exception to "every fact shows its real rank"?** All unrated facts tie, so they share one last-place number. 1. Yes, no badge on them. 2. No, show the shared number, as each fact's own page does. Recommendation: mine is 1 (dozens of identical badges read as a bug); the reviewer's is 2 (it is the rule you agreed, with no special case).
+**Questions for David.** Q10: 2 and Q11: 2, answered at approval.
 
 **How you'll check it.** On the dev app: react to and share a fact, then watch its heat change on the admin facts page and its place on Hot Now; switch tabs, filter by a word and a hashtag and see ranks hold; on your phone, tap a card open, open a fact from it, and confirm the first fact shows without scrolling.
 
-**Costs and risks that are yours.** None paid or irreversible. The random-fact history your account holds stops being used; removing that stored data is left for a later, separate step.
+**Costs and risks that are yours.** None paid or irreversible. Each member's viewed facts are stored with their account (Q10: 2) and named in the privacy policy.
 
 ## Problem
 
@@ -54,13 +52,14 @@ One Facts page shows the catalogue four ways. A new visitor meets facts proven t
 - **The Facts-page filter box is taken from Issue #1609**; the global search stays there.
 - **Thin heat data at Seed is temporary** and is designed around only by Q7's opening rule (David).
 - **"Has heat" means stored heat above zero.** A fact credited once stays on Hot Now, sinking as it decays. No floor is introduced: a floor is a fifth heat setting nobody asked for, and a stale fact at the bottom of a ranked list harms nothing.
-- **Rank ties follow the fact page's rule**: a fact's rank is one plus the number of public facts strictly ahead of it, so equal facts share a number. This keeps one number per fact everywhere (Q4) without changing the fact page (Must Not Change). Unrated facts therefore share one last-place number; Q11 asks David whether to make a display exception for them.
+- **Rank ties follow the fact page's rule**: a fact's rank is one plus the number of public facts strictly ahead of it, so equal facts share a number. This keeps one number per fact everywhere (Q4) without changing the fact page (Must Not Change). Unrated facts therefore share one last-place number, and their badge shows it (Q11: 2, no exception).
 - **Preflight, increment test.** Three increments, each shippable and testable alone: (1) admin heat makes heat observable; (2) the page; (3) the phone layout, which depends on (2). Increment 1 first so (2) and (3) can be verified against it.
 - **Preflight, affected-surface inventory.** Classes and their oracles, run at `80ac226`+38 (`git grep -n`): the list orders (`sort: "top"|"trending"|"newest"` and `sort=`) are requested by `pages/Home.tsx`, `pages/TopFacts.tsx`, `pages/Search.tsx` and tests; the Top Facts address (`top-facts`, `hall-of-fame`) appears in `App.tsx`, `PrimaryNav.tsx`, `lib/analytics.ts` and e2e specs; the random fact (`facts/hero`, `useHeroFact`, `heroPool`, `pickHero`) is used by `pages/Home.tsx`, `routes/facts.ts`, `lib/heat.ts` and their tests; `FactCard` is rendered by the eight files Must Not Change names plus Home and Top Facts. The builder re-runs each oracle at build time; the hit list, not this paragraph, bounds the change.
-- **Deprecated means removed** (decisions.md, 2026-11-17): the Top Facts page, Home's mode controls, the random-fact endpoint, its pool and draw, and the browser's random-fact history leave the product when the page replaces them.
-- **Next:** Discover ordered by a member's reactions; the global search (Issue #1609); a "why it's hot" line; re-scripting the paused UAT of PR #1523; the share counter David did not see; dropping the unused `user_fact_preferences` rows.
+- **Deprecated means removed** (decisions.md, 2026-11-17): the Top Facts page, Home's mode controls, the random-fact endpoint, its pool and draw leave the product when the page replaces them. The random-fact history, in the browser and on the account, is kept and read as "seen" (Q10).
+- **Amendment, 2026-12-05 (Q10: 2).** The approved plan anticipated a Data Model section if David chose account history; it is added below as technical detail of his answer (`claude-core.md` Planning rule 7), assessed by Astra, and reported to him. It adds a privacy-policy line, which pre-seed ships as an editorial version nobody re-accepts (CLAUDE.md).
+- **Next:** Discover ordered by a member's reactions (it may read the account's seen list, which David expects to "prove valuable in the future"); the global search (Issue #1609); a "why it's hot" line; re-scripting the paused UAT of PR #1523; the share counter David did not see.
 - **Never:** a pop-up on arrival; a second tap anywhere that leaves the page.
-- **Tier:** product. No migration, payments or auth.
+- **Tier:** product; increment 3 adds an expand-only migration and takes the migration review. No payments or auth.
 
 ## Proposed Design
 
@@ -87,7 +86,7 @@ One Facts page shows the catalogue four ways. A new visitor meets facts proven t
 
 **Empty states.** Hot Now with no hot facts, and any tab whose filter matches nothing, say so in words and keep the tabs and filter usable.
 
-**What goes.** The Top Facts page and nav entry; Home's Trending / Latest / For you controls and "Trending now" label; the random-fact card and its shuffle; `GET /facts/hero`, the pool and draw in `lib/heat.ts`, and the browser's random-fact history. `user_fact_preferences` is no longer read or written; the table stays (dropping stored data is a separate, later step).
+**What goes.** The Top Facts page and nav entry; Home's Trending / Latest / For you controls and "Trending now" label; the random-fact card and its shuffle; `GET /facts/hero`, and the pool and draw in `lib/heat.ts`. The random-fact history (the browser's key, the account's `last_seen_as_hero_at`) stays as part of "seen" (increment 3).
 
 **What stays.** The hashtag rail and Trending Topics, now filtering whichever tab is open. Load more on every tab. The cold visitor's teaser and name prompt above the tabs. `sort=trending`'s meaning changes (unheated facts excluded), which the API spec states; nothing else requests it.
 
@@ -99,9 +98,28 @@ One Facts page shows the catalogue four ways. A new visitor meets facts proven t
 
 **The returning-visitor strip.** Shown above the list when all hold: this browser recorded an earlier visit at least seven days ago; the strip has not been shown, opened or dismissed in this session; and a candidate exists. The candidate is the hottest public fact with heat above zero that is **not known-seen** (Q10) and **not among the facts on the first screen of the open tab**, searched over the **unfiltered hot catalogue**, independently of the open tab, its filter and its fetched pages. No candidate, no strip: it never falls back to a seen, on-screen or unheated fact. Two lines of text; one tap opens the fact, one dismisses. It is not shown to a visitor without a name (the teaser's place).
 
-**Known-seen (Q10: 1, recommended).** The browser remembers the ids of facts whose text has actually been displayed in a public fact card — on any screen that renders one, the compact Facts cards, fact pages and the strip itself included — and when it last visited. "Displayed" means the card was visible in the viewport, not fetched or mounted below the fold; reduced-motion mode, which reveals mounted cards at once, must not count as display. Recording changes nothing about how those other screens look or behave. The browser's existing random-fact history is imported once when its storage key retires. Nothing about viewing is sent to or stored on the server. Earlier browsing that was never recorded cannot be reconstructed, and a new browser has no history: no strip on its first visit, and a possibly familiar fact later. (Q10: 2 would add a per-member viewed-facts store written from the browser; the plan gains a Data Model section and a migration review if David chooses it.)
+**Known-seen (Q10: 2).** A fact is seen once its text has actually been displayed in a public fact card — on any screen that renders one, the compact Facts cards, fact pages and the strip itself included. "Displayed" means visible in the viewport, not fetched or mounted below the fold; reduced-motion mode, which reveals mounted cards at once, does not count as display. Recording changes nothing about how those screens look or behave.
+- **An eligible member** (signed in, verified, not restricted) has an account history, kept across devices: the facts recorded as displayed, plus every fact the account was already shown as a random fact. Their last visit is the latest display recorded before this session's first.
+- **Everyone else** has a browser history: the same records kept in the browser, with the existing random-fact key read into it once. Nothing about their viewing reaches the server.
+- **On sign-in**, the browser's history joins the account's, so facts read signed out count as seen.
+- Earlier browsing that was never recorded cannot be reconstructed; a member's first visit after this ships has no last visit and gets no strip.
+- **The previous visit is read before this visit is recorded.** A session captures the account's (or browser's) last-visit time before it sends its first display or joins a browser history at sign-in, and decides the strip from that captured value, so re-displaying an already-recorded fact can never hide a week's absence.
+
+The strip's candidate is chosen on the server from the unfiltered hot catalogue, excluding the account's seen facts and the ids the browser sends (its history and its first screen).
 
 **First fact visible.** For a visitor who has a name, on a 390×844 phone viewport, the first card of the open tab is fully visible without scrolling, with and without the strip.
+
+## Data Model and Migration Impact
+
+**Store (increment 3).** `user_fact_preferences` — today one row per member and fact, holding `last_seen_as_hero_at` — gains a nullable `last_displayed_at timestamptz`. It becomes the account's seen list: a row is seen when either timestamp is set. No new table: the per-member, per-fact row and its unique key already exist, and the hero rows it holds are already part of "seen".
+
+**Migration.** Expand only: one nullable column, no default, no backfill, no index beyond the existing `(user_id)` and unique `(user_id, fact_id)` (a member's rows are bounded by the catalogue). Idempotent (`ADD COLUMN IF NOT EXISTS`). Rollback: the column is unread by older code, so reverting the code leaves it inert; dropping it is a separate change. Row states: an existing hero-only row (seen, no display time); a new display-only row; a row with both; no row (unseen). None is partial; a failed write leaves the row as it was.
+
+**Write path.** The browser batches displayed fact ids and sends them to an authenticated endpoint; the server records them for an eligible member only — a signed-out or ineligible caller is refused, matching "a verified email gates every authenticated action". Each id is a positive integer naming a public fact, or it is dropped; a batch is bounded (at most 100 ids) and the endpoint is rate-limited per member. Recording is best-effort: a failure costs a "seen" mark, never the page.
+
+**Deletion and privacy.** The rows go with the account: `user_id` cascades on delete, and both deletion paths delete the user row at purge (`lib/accountDeletion.ts`). Viewing history is not a contribution, so it is never kept anonymised. The privacy policy names it under what is collected: the facts shown to you while signed in, and those shown in this browser before you signed in, kept with your account so we don't offer you the same one twice and the retention table lists it as kept until the account is deleted (`lib/db/src/privacyRetention.ts`). The table's classification in the test fixture allow-list changes from "telemetry" only if its rules require it.
+
+**Readers.** The strip's candidate (above). Nothing else reads the list in this plan.
 
 ## Admin/User UX Impact
 
@@ -130,6 +148,7 @@ Invariants, each with negative cases:
 - **Old addresses** open G.O.A.T.
 - **Compact cards (phone viewport).** Tap expands; a second card's expansion collapses the first; a comment draft survives collapse; in an expanded card the text opens the fact page, each explicit control does its own action, and a tap elsewhere on the card navigates nowhere; other screens' cards are unchanged at phone width.
 - **Name editing.** A signed-out visitor can change the name from the top bar on a phone, on Home and on a fact page.
+- **Seen list.** A display records the fact for an eligible member and in the browser for everyone else; an ineligible or signed-out caller cannot write to an account; a non-public or invalid id is dropped; a batch over the bound is refused; a fact seen on one device is not offered on another; browser history joins the account at sign-in; account deletion removes the rows; a member back after eight days who first opens a fact page showing an already-recorded fact, then opens Facts, still gets the strip.
 - **Strip eligibility.** Shown only with a visit seven or more days old, once per session, never for a seen, first-screen or unheated candidate, never without a name; absent when no candidate qualifies; the hottest eligible fact is found when it lies beyond the first fetched batch and when a filter is on; a fact displayed on Search or a fact page counts as seen, and one merely mounted below the fold does not.
 - **First fact visible** at 390×844 for a named visitor, with and without the strip.
 
@@ -139,7 +158,7 @@ Runners: `bash artifacts/api-server/scripts/run-test.sh src/__tests__/<file>`; f
 
 1. Increment 1: admin heat fields, counts and sort; its PR carries its UAT.
 2. Increment 2: the list endpoint's orders, ranks and opening rule; the Facts page; removals; docs (glossary's Top Facts, Spotlight, Heat and Trending Topics entries; `public-site-and-sharing.md`; the API spec; the member help pages `docs/manual/help/home.md` and `finding-facts.md`, regenerated, with the help mapping checked against the tab addresses).
-3. Increment 3: compact presentation, name row, strip, first-fact-visible; the member help for whatever it changes.
+3. Increment 3: the seen list (migration, write path, privacy policy and retention), compact presentation, name row, strip, first-fact-visible; the member help for whatever it changes.
 
 The approved plan is committed on the first increment's branch.
 
@@ -151,8 +170,7 @@ The approved plan is committed on the first increment's branch.
 
 ## Questions for David
 
-- **Q10: What does "a fact you haven't seen" rest on?** 1. The facts this browser has actually shown you, from now on; on a new phone, or for facts you read before this ships, the strip may offer a familiar one. 2. Your account's history across devices, which means storing what each member has viewed. Recommendation: 1, and the reviewer agrees. Astra (assess-1): avoiding a new account viewing-history store is proportionate for this bounded nudge provided the limitation is explicit; option 2 would need its storage and write path designed after David chooses it.
-- **Q11: Should G.O.A.T leave the rank badge off facts nobody has reacted to, as an exception to "every fact shows its real rank"?** All unrated facts tie, so they share one last-place number. 1. Yes, no badge on them. 2. No, show the shared number, as each fact's own page does. Recommendation: mine is 1 (dozens of identical badges read as a bug); the reviewer's is 2 (it is the rule you agreed, with no special case). This is a change to Q2/Q4 that only David can make; until he answers, the agreed rule (2) stands. Under either, the fact page and the data are unchanged.
+None open. Q10: 2 (account history across devices) and Q11: 2 (unrated facts show the shared rank) were answered at approval.
 
 ## Definition of Done
 
