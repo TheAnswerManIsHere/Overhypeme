@@ -191,11 +191,22 @@ export default function Home() {
   // filtered view can be shared and Back and reload return to it: a mode or
   // tag change is a history entry, filter typing replaces the entry.
   const view = readFactsView(useSearch());
-  const go = (next: FactsView, replace = false) => setLocation(factsViewHref(next), { replace });
+  // An unchanged address replaces its entry rather than pushing a duplicate.
+  const go = (next: FactsView, replace = false) => {
+    const href = factsViewHref(next);
+    setLocation(href, { replace: replace || href === factsViewHref(view) });
+  };
   const selectedTags = view.tags;
   const filterMode: FilterMode = selectedTags.length ? "hashtags" : view.trending ? "trending" : "default";
   // Opening the tag rail on a phone before any tag is picked.
   const [pickingRail, setPickingRail] = useState(false);
+  // Back and Forward restore a view from its address alone: picking is never
+  // part of one, so browser navigation ends it (PR #1643 round 1).
+  useEffect(() => {
+    const endPicking = () => setPickingRail(false);
+    window.addEventListener("popstate", endPicking);
+    return () => window.removeEventListener("popstate", endPicking);
+  }, []);
   const [showHashtagRail, setShowHashtagRail] = useState(selectedTags.length > 0);
   const setFilterMode = (mode: FilterMode) => {
     setPickingRail(mode === "hashtags");

@@ -166,3 +166,61 @@ describe("Home's filter", () => {
   });
 });
 
+
+// PR #1643 round 1: Back and Forward restore a view from its address alone.
+describe("Home's view after Back and Forward", () => {
+  /** Real browser history, and wait for the popstate it fires. */
+  const back = () => new Promise<void>((r) => { window.addEventListener("popstate", () => r(), { once: true }); window.history.back(); });
+  const forward = () => new Promise<void>((r) => { window.addEventListener("popstate", () => r(), { once: true }); window.history.forward(); });
+
+  it("picking a tag, removing it, then Back twice shows the feed, as reload would", async () => {
+    renderHome(() => 30);
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    fireEvent.click((await screen.findAllByRole("button", { name: "#ninja" }))[0]!);
+    await waitFor(() => expect(window.location.search).toBe("?tags=ninja"));
+    fireEvent.click(screen.getAllByRole("button", { name: "#ninja" })[0]!);
+    // Removing the last tag asks for one: the forward behaviour is unchanged.
+    expect(await screen.findByText("Pick a hashtag above to filter facts.")).toBeTruthy();
+
+    await back();
+    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
+    await back();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    expect(screen.queryByText("Pick a hashtag above to filter facts.")).toBeNull();
+  });
+
+  it("opening the tag picker adds no history entry, and Back leaves no picker behind", async () => {
+    renderHome(() => 30);
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    const before = window.history.length;
+    fireEvent.click(screen.getByRole("button", { name: "# Tags" }));
+    expect(await screen.findByText("Pick a hashtag above to filter facts.")).toBeTruthy();
+    expect(window.history.length).toBe(before);
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "#kicks" }))[0]!);
+    await waitFor(() => expect(window.location.search).toBe("?tags=kicks"));
+    await back();
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(20));
+    expect(screen.queryByText("Pick a hashtag above to filter facts.")).toBeNull();
+  });
+
+  it("Back and Forward restore a Trending view with filter words", async () => {
+    renderHome((p) => (p.get("search") === "moon" ? 4 : 30), "/?q=moon");
+    await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(4));
+    fireEvent.click(screen.getAllByRole("button", { name: /Trending/ })[0]!);
+    await waitFor(() => expect(factCalls.at(-1)?.get("sort")).toBe("trending"));
+    fireEvent.click((await screen.findAllByRole("button", { name: "#ninja" }))[0]!);
+    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
+
+    await back();
+    await waitFor(() => expect(factCalls.at(-1)?.get("sort")).toBe("trending"));
+    expect(factCalls.at(-1)?.get("hashtag")).toBeNull();
+    expect(factCalls.at(-1)?.get("search")).toBe("moon");
+    expect((screen.getByRole("textbox", { name: "Filter these facts" }) as HTMLInputElement).value).toBe("moon");
+
+    await forward();
+    await waitFor(() => expect(factCalls.at(-1)?.get("hashtag")).toBe("ninja"));
+    expect(factCalls.at(-1)?.get("search")).toBe("moon");
+  });
+});
