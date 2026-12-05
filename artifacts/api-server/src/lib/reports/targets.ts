@@ -184,18 +184,13 @@ export async function itemsWithHashes(hashes: string[], executor: Executor = db)
   ];
 }
 
-/** Memes built on any of `sources`: a meme records the photo or AI picture it was made from. */
-export async function memesBuiltOn(sources: Array<{ kind: ReportTargetKind; key: string }>, executor: Executor = db): Promise<KnownCopy[]> {
-  const uploadKeys = sources.filter((s) => s.kind === "photo").map((s) => s.key);
-  const aiIds = sources.filter((s) => s.kind === "overhype").map((s) => s.key);
-  const terms = [
-    ...(uploadKeys.length ? [sql`${memesTable.imageSource}->>'uploadKey' IN (${sql.join(uploadKeys.map((k) => sql`${k}`), sql`, `)})`] : []),
-    ...(aiIds.length ? [sql`${memesTable.imageSource}->>'aiImageId' IN (${sql.join(aiIds.map((k) => sql`${k}`), sql`, `)})`] : []),
+/** Memes built on any of `sources` (photos and Overhypes), as known copies: the shared "built on it" rule, `memesBuiltOn`, applied per kind. */
+export async function memesEmbedding(sources: Array<{ kind: ReportTargetKind; key: string }>, executor: Executor = db): Promise<KnownCopy[]> {
+  const ids = [
+    ...(await memesBuiltOn("uploadKey", sources.filter((s) => s.kind === "photo").map((s) => s.key), executor)),
+    ...(await memesBuiltOn("aiImageId", sources.filter((s) => s.kind === "overhype").map((s) => s.key), executor)),
   ];
-  if (!terms.length) return [];
-  const rows = await executor.select({ id: memesTable.id }).from(memesTable)
-    .where(and(sql`(${sql.join(terms, sql` OR `)})`, ne(memesTable.status, "rejected")));
-  return rows.map((m) => ({ kind: "meme", key: String(m.id), why: "embeds" }));
+  return [...new Set(ids)].map((id) => ({ kind: "meme", key: String(id), why: "embeds" }));
 }
 
 /**
@@ -210,13 +205,28 @@ export async function findKnownCopies(target: ResolvedTarget, executor: Executor
   const out = new Map<string, KnownCopy>();
   const found = [
     ...(await itemsWithHashes(await hashesOfPaths(target.material.objectPaths, executor), executor)),
-    ...(await memesBuiltOn([{ kind: target.kind, key: target.key }], executor)),
+    ...(await memesEmbedding([{ kind: target.kind, key: target.key }], executor)),
   ];
   for (const c of found) {
     if (c.kind === target.kind && c.key === target.key) continue;
     if (!out.has(`${c.kind}:${c.key}`)) out.set(`${c.kind}:${c.key}`, c);
   }
   return [...out.values()];
+}
+
+/**
+ * The memes (not rejected) whose recorded source (`memes.image_source`) is one
+ * of these photos (`uploadKey`) or Overhypes (`aiImageId`), by id: the one
+ * "built on it" rule known copies and the Someone Else lineage share.
+ */
+export async function memesBuiltOn(field: "uploadKey" | "aiImageId", keys: string[], executor: Executor = db, createdById?: string): Promise<number[]> {
+  if (keys.length === 0) return [];
+  const rows = await executor.select({ id: memesTable.id }).from(memesTable).where(and(
+    inArray(sql<string>`${memesTable.imageSource}->>${field}`, keys),
+    ne(memesTable.status, "rejected"),
+    ...(createdById ? [eq(memesTable.createdById, createdById)] : []),
+  ));
+  return rows.map((r) => r.id);
 }
 
 /** The stored files of an item by its canonical key (a report's `target_key`), whatever its state; empty when it has none. */

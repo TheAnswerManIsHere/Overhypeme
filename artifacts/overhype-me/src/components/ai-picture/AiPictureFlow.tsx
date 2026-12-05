@@ -506,7 +506,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </button>
               ))}
             </div>
-            {someoneElse?.reason === "location" && someoneElse.message && (
+            {(someoneElse?.reason === "location" || someoneElse?.reason === "account") && someoneElse.message && (
               <p className="text-sm text-muted-foreground" data-testid="ai-picture-someone-unavailable">{someoneElse.message}</p>
             )}
             {someone ? (

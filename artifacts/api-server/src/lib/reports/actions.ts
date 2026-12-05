@@ -37,6 +37,7 @@ import { positiveInt } from "./targets";
 import { ReportActionError, auditFactId, record, type Tx } from "./common";
 import { acceptNoticeIn } from "./copyright";
 import { discoverCopies, enterCopyBoundary, isIntimate } from "./copyMatching";
+import { releaseSomeoneElseReport, qualifyingReportSql, someoneElseOf, upholdSomeoneElse } from "./someoneElse";
 
 export { ReportActionError };
 
@@ -82,22 +83,23 @@ async function restrictIn(tx: Tx, input: RestrictionInput): Promise<void> {
  * from one address restricted nothing for relies on the first one's (plan,
  * *Security*), so deciding one never shows what another still holds hidden
  * (Codex, PR #1517 round 3). A restriction the heir already has its own copy
- * of is left to lift.
+ * of is left to lift. Every hold the report placed moves, its known copies'
+ * included: a Someone Else report hides its lineage at intake (increment 4 of
+ * PLAN_FRIEND_PHOTO_PROTECTIONS.md), and those copies are the same item's.
  */
 async function handOverToOpenUrgent(tx: Tx, report: ContentReport): Promise<void> {
   await lockReportTarget(tx, report.targetKind, report.targetKey);
   const [heir] = await tx.select({ id: contentReportsTable.id }).from(contentReportsTable).where(and(
     eq(contentReportsTable.targetKind, report.targetKind), eq(contentReportsTable.targetKey, report.targetKey),
     ne(contentReportsTable.id, report.id), ne(contentReportsTable.status, "closed"),
-    sql`(${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}))`,
+    sql`(${contentReportsTable.category} = 'minor' OR (${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate}) OR ${qualifyingReportSql("content_reports")})`,
     // A report about nothing that existed holds nothing up (Codex, PR #1517 round 9).
     sql`(${contentReportsTable.targetSnapshot}->>'existed') IS DISTINCT FROM 'false'`,
   )).orderBy(contentReportsTable.id).limit(1);
   if (!heir) return;
   await tx.execute(sql`
     UPDATE content_restrictions x SET report_id = ${heir.id}
-    WHERE x.target_kind = ${report.targetKind} AND x.target_key = ${report.targetKey}
-      AND x.report_id = ${report.id} AND x.lifted_at IS NULL
+    WHERE x.report_id = ${report.id} AND x.lifted_at IS NULL
       AND NOT EXISTS (
         SELECT 1 FROM content_restrictions y
         WHERE y.target_kind = x.target_kind AND y.target_key = x.target_key AND y.cause = x.cause
@@ -159,14 +161,22 @@ export async function upholdReport(reportId: number, adminId: string, note: stri
       // arrived since receipt, and memes built on the picture or any copy.
       copies = await discoverCopies(tx, report);
       await tx.update(contentReportsTable).set({ knownCopies: copies }).where(eq(contentReportsTable.id, report.id));
+    }
+    const someone = someoneElseOf(report);
+    if (report.category === "about_me" && (report.intimate || someone)) {
       for (const c of copies) await restrictIn(tx, { kind: c.kind, key: c.key, cause: "known_copy", reportId, placedBy: adminId });
     }
+    // A "that's me" report on a Someone Else picture: the uploader's Someone
+    // Else off, the uploader's other pictures from the same file hidden, the
+    // file refused, engine copies released (plan
+    // PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4; Q46, Q51: 1).
+    const consequences = someone && existed ? await upholdSomeoneElse(tx, report, adminId, someone) : null;
     // A copyright notice accepted: the removal above, a strike against the
     // poster and the counter-notice link (launch Phase 9, increment 3). A
     // notice about nothing that existed removes nothing and strikes no one.
     const accepted = report.category === "copyright" && existed ? await acceptNoticeIn(tx, report) : null;
     await close(tx, report, adminId, "upheld", note);
-    await record(tx, adminId, "report_upheld", report, { note, copies: copies.length, ...(accepted ? { strike: accepted.struck } : {}) });
+    await record(tx, adminId, "report_upheld", report, { note, copies: copies.length, ...(accepted ? { strike: accepted.struck } : {}), ...(consequences ? { someoneElse: consequences } : {}) });
     return accepted;
   });
   // A copyright acceptance queued the poster's mail inside the decision.
@@ -180,6 +190,8 @@ export async function dismissReport(reportId: number, adminId: string, note: str
     notMinor(report);
     await liftForReport(tx, report, adminId, note ?? "report dismissed");
     await releaseClaims(tx, report.id, adminId);
+    // A dismissed "that's me" report keeps no photo file's hash (PR #1656, round 1).
+    if (someoneElseOf(report)) await releaseSomeoneElseReport(tx, report.id);
     await close(tx, report, adminId, "dismissed", note);
     await record(tx, adminId, "report_dismissed", report, { note });
   });
@@ -198,6 +210,15 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
     const commentId = x.targetKind === "comment" ? positiveInt(x.targetKey) : null;
     if (commentId !== null) await setCommentRestriction(commentId, { lift: { id: restrictionId }, by }, tx);
     else await liftRestrictions(tx, { id: restrictionId }, by);
+    // Lifting an upheld report's own hold on the reported item reverses the
+    // removal, so its photo file is no longer refused (increment 4, intent 10).
+    // Only for an upheld report: lifting an open report's intake hold keeps the
+    // hash its eventual decision needs (PR #1656, round 2).
+    if (x.cause === "report" && x.reportId !== null) {
+      const [r] = await tx.select({ status: contentReportsTable.status, resolution: contentReportsTable.resolution })
+        .from(contentReportsTable).where(eq(contentReportsTable.id, x.reportId)).limit(1);
+      if (r?.status === "closed" && r.resolution === "upheld") await releaseSomeoneElseReport(tx, x.reportId);
+    }
     await tx.insert(adminActionsTable).values({
       factId: await auditFactId(tx, x.targetKind, x.targetKey), actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },

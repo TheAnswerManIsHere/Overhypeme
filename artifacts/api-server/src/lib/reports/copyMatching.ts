@@ -33,7 +33,7 @@ import type { AdminAction } from "@workspace/api-zod";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { placeRestriction, type Executor } from "./restrictions";
-import { hashesOfPaths, itemsWithHashes, memesBuiltOn, originalPaths } from "./targets";
+import { hashesOfPaths, itemsWithHashes, memesEmbedding, originalPaths } from "./targets";
 
 /**
  * The one lock every copy-matching participant takes first. Admission (an
@@ -273,6 +273,6 @@ export async function discoverCopies(tx: Executor, report: ContentReport): Promi
   for (const c of await itemsWithHashes(hashRows.map((r) => r.h), tx)) add(c);
   // Memes built on the reported item or on any photo or Overhype copy.
   const sources = [{ kind: report.targetKind, key: report.targetKey }, ...[...out.values()].filter((c) => c.kind === "photo" || c.kind === "overhype")];
-  for (const c of await memesBuiltOn(sources, tx)) add(c);
+  for (const c of await memesEmbedding(sources, tx)) add(c);
   return [...out.values()];
 }

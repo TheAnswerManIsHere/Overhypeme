@@ -29,6 +29,8 @@ interface Report {
   status: "open" | "awaiting_handoff" | "closed";
   createdAt: string;
   deadlineAt: string | null;
+  /** A "that's me" report on a Someone Else picture (increment 4 of PLAN_FRIEND_PHOTO_PROTECTIONS.md). */
+  someoneElse?: boolean;
   assessed: boolean;
   resolution: string | null;
   resolutionNote: string | null;
@@ -48,7 +50,7 @@ interface Report {
 interface CopyRow {
   kind: Kind;
   key: string;
-  why: "exact" | "embeds";
+  why: "exact" | "embeds" | "source";
   found: "receipt" | "before_decision" | "after_decision";
   foundAt: string | null;
   restriction: { id: number; active: boolean } | null;
@@ -92,7 +94,8 @@ const CATEGORY: Record<Category, string> = {
 const CAUSE: Record<string, string> = {
   report: "hidden by a report",
   member_threshold: "hidden after 3 members reported it",
-  known_copy: "a copy of a confirmed intimate image",
+  known_copy: "hidden with the reported picture",
+  same_photo: "made by the same member from the same photo as an upheld \"that's me\" report",
   child_safety: "child safety governs it",
 };
 
@@ -115,6 +118,12 @@ const DECISION = {
     upholdText: "It stays hidden (or is hidden now), with any confirmed copies. Nothing is deleted. Its owner is told; a reporter who left an address is told the outcome.",
     dismiss: "Dismiss",
     dismissText: "This report's restriction lifts. Anything else keeping it hidden stays.",
+  },
+  someoneElse: {
+    uphold: "Uphold: remove, and turn off Someone Else",
+    upholdText: "It stays hidden, with the Overhype and every meme made from it. Also: Someone Else is turned off for the member who made it until you restore it on their profile; every Overhype and meme they made from the same photo is hidden; that photo can't be used for Someone Else by anyone; and our copies of it at the image engine are deleted. Nothing is deleted from our site. Its owner is told; a reporter who left an address is told the outcome.",
+    dismiss: "Dismiss",
+    dismissText: "The Overhype and its memes come back unless something else keeps them hidden. Nothing else changes.",
   },
   copyright: {
     uphold: "Accept notice: remove and strike",
@@ -198,7 +207,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
   const picture = !!r.preview && (r.targetKind === "meme" || r.targetKind === "overhype" || r.targetKind === "photo");
   const closed = r.status === "closed";
   const preservation = PRESERVATION[r.preservation];
-  const decision = r.category === "copyright" ? DECISION.copyright : DECISION.report;
+  const decision = r.category === "copyright" ? DECISION.copyright : r.someoneElse ? DECISION.someoneElse : DECISION.report;
 
   return (
     <div className={`rounded-sm border p-3 space-y-3 ${urgent && !closed ? "border-destructive" : "border-border"}`} data-testid="report-card">
@@ -247,7 +256,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
                   {c.ref.owner ? <> by <Link href={`/admin/users?search=${encodeURIComponent(c.ref.owner.id)}`} className="text-primary underline">{c.ref.owner.label}</Link></> : null}
                   {c.foundAt ? ` · ${new Date(c.foundAt).toLocaleString()}` : ""}
                 </span>
-                <span>{c.why === "exact" ? "(same picture)" : "(built on it)"} · {FOUND[c.found]} · <span className="font-bold">{copyState(c)}</span></span>
+                <span>{c.why === "exact" ? "(same picture)" : c.why === "source" ? "(the Overhype it was made from)" : "(built on it)"} · {FOUND[c.found]} · <span className="font-bold">{copyState(c)}</span></span>
                 {/* A copy's own lift: it releases that copy only and tells nobody (#1635, Q22: 1). */}
                 {c.restriction?.active && !c.childSafety && (
                   <ConfirmedAction label="Lift this copy" testId={`lift-copy-${c.restriction.id}`}

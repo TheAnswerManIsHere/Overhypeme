@@ -15,6 +15,7 @@ import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/report
 import { referenceFor } from "../lib/reports/mail";
 import { openReportCounts } from "../lib/reports/counts";
 import { originalPaths } from "../lib/reports/targets";
+import { someoneElseOf } from "../lib/reports/someoneElse";
 import { strikeStanding, type StrikeStanding } from "../lib/reports/copyright";
 import {
   ReportActionError,
@@ -141,6 +142,8 @@ function queueRow(r: ContentReport, extra: { copies: CopyRow[]; restrictions: Ar
     createdAt: r.createdAt.toISOString(),
     deadlineAt: r.deadlineAt?.toISOString() ?? null,
     knownCopies: r.knownCopies,
+    // A "that's me" report on a Someone Else picture: upholding it does more (increment 4 of PLAN_FRIEND_PHOTO_PROTECTIONS.md).
+    someoneElse: someoneElseOf(r) !== null,
     assessed: r.assessedAt !== null,
     resolution: r.resolution,
     resolutionNote: r.resolutionNote,

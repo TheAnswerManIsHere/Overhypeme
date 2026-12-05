@@ -276,7 +276,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   },
   {
     information: "Pictures made by AI, at fal.ai",
-    howLong: "fal.ai is asked to delete each picture after 30 days and keeps its request for up to 90 days. Pictures made before we put this in place follow fal.ai's account settings. We keep our own copy as described above",
+    howLong: "For an Overhype, made from a photo of you, your pet or someone else, we delete the request and the pictures it made at fal.ai once the Overhype is ready or has failed. Other pictures: fal.ai is asked to delete each picture after 30 days and keeps its request for up to 90 days. Pictures made before we put this in place follow fal.ai's account settings. We keep our own copy as described above",
     covers: ["fal-generated"],
   },
   {
@@ -293,6 +293,11 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     information: "Reports you make, and reports about what you post",
     howLong: "A report is kept as the record of what we decided, after the item and accounts it names are gone. If you report something as a picture of you, a minor or copyright, the name and email you give are deleted 3 years after we close it. A copy of reported material kept to handle the report is deleted 30 days after a matter about a picture of someone closes, and 12 months after a copyright matter closes, unless another open report still needs it",
     covers: ["content_reports", "content_restrictions", "preservation_claims", "handling_copies", "report_match_hashes"],
+  },
+  {
+    information: "When we agree that an Overhype of someone else shows them without their permission",
+    howLong: "A short code calculated from the photo file (a hash, which cannot recreate the photo or recognise a face), so the same photo cannot be used again to make an Overhype of someone else, kept while the removal stands and deleted when it is reversed. A note that making Overhypes of other people was turned off on the account that made it, and when it was restored, kept as the record of what we did until the account is deleted",
+    covers: ["someone_else_refused_photos", "someone_else_account_restrictions"],
   },
   {
     information: "Copyright notices, counter-notices and strikes",

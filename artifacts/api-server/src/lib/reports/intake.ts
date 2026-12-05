@@ -27,6 +27,7 @@ import { holdBoundaryExclusive, placeClaim } from "./preservation";
 import { lockReportTarget, placeRestriction } from "./restrictions";
 import { findKnownCopies, resolveTarget } from "./targets";
 import { enterCopyBoundary, recordHashes } from "./copyMatching";
+import { mergeCopies, qualifyingReportSql, snapshotOf, someoneLineageOf } from "./someoneElse";
 import { makeHandlingCopy } from "./handlingCopies";
 import { notifyOwner } from "./mail";
 import { registerNotice } from "./copyright";
@@ -109,12 +110,16 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       if (dup) return { duplicate: true as const };
     }
 
-    const urgent = target.exists && hidesAtOnce(input.category, input.intimate);
+    // A "that's me" report on a Someone Else Overhype, or a meme made from
+    // one, hides it and its lineage at once (plan
+    // PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4; Q45: 1).
+    const someone = target.exists && input.category === "about_me" ? await someoneLineageOf(input.kind, target.key, tx) : null;
+    const urgent = target.exists && (hidesAtOnce(input.category, input.intimate) || someone !== null);
     const now = new Date();
     const [report] = await tx.insert(contentReportsTable).values({
       targetKind: input.kind,
       targetKey: target.key,
-      targetSnapshot: { ...target.snapshot, existed: target.exists },
+      targetSnapshot: { ...target.snapshot, existed: target.exists, ...(someone ? { someoneElse: snapshotOf(someone) } : {}) },
       category: input.category,
       intimate,
       intake: input.intake,
@@ -128,7 +133,7 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       details: input.details,
       form: { ...input.form, ...(legal && input.reporterUserId ? { signedInAs: input.reporterUserId } : {}) },
       deadlineAt: target.exists && intimate ? new Date(now.getTime() + INTIMATE_DEADLINE_MS) : null,
-      knownCopies: target.exists && intimate ? await findKnownCopies(target, tx) : [],
+      knownCopies: mergeCopies(target.exists && intimate ? await findKnownCopies(target, tx) : [], someone?.copies ?? []),
     }).onConflictDoNothing().returning({ id: contentReportsTable.id });
     if (!report) return { duplicate: true as const };
     if (input.category === "copyright") {
@@ -169,10 +174,20 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
         SELECT count(*)::int AS n FROM content_restrictions x JOIN content_reports r ON r.id = x.report_id
         WHERE x.target_kind = ${input.kind} AND x.target_key = ${target.key} AND x.lifted_at IS NULL
           AND r.reporter_address_hash = ${input.addressHash} AND r.id <> ${report.id}
-          AND (r.category = 'minor' OR (r.category = 'about_me' AND r.intimate))
+          -- only a hold owned by a report about this same item, which a hand-over can pass on (PR #1656, round 2)
+          AND r.target_kind = x.target_kind AND r.target_key = x.target_key
+          AND (r.category = 'minor' OR (r.category = 'about_me' AND r.intimate) OR ${qualifyingReportSql("r")})
       `) : null;
       restrict = !(repeat && (repeat.rows[0]?.n ?? 0) > 0);
       if (restrict && input.kind !== "comment") await placeRestriction(tx, { kind: input.kind, key: target.key, cause: "report", reportId: report.id });
+      // The Someone Else lineage is hidden with it, as the report's known
+      // copies, so a dismissal lifts them with the report's own hold. The
+      // per-address limit above covers the reported item's hold only: an
+      // earlier urgent report (a minor report, say) never hid the lineage
+      // (PR #1656, round 1). One hold per item, cause and report still holds.
+      if (someone) {
+        for (const c of someone.copies) await placeRestriction(tx, { kind: c.kind, key: c.key, cause: "known_copy", reportId: report.id });
+      }
     }
     return { reportId: report.id, claimId, restrictComment: restrict && input.kind === "comment", urgent, targetKey: target.key, exists: target.exists };
   });

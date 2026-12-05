@@ -56,6 +56,11 @@ export const ADMIN_ACTION_VALUES = [
   "restriction_lifted",
   // An identical copy of an upheld intimate image restricted when it arrived (#1635); the system acts, no admin
   "known_copy_restricted",
+  // A friend's photo, increment 4: an upheld "that's me" report on a Someone
+  // Else picture switched Someone Else off for its uploader, and David's
+  // restore that switches it back on.
+  "someone_else_account_restricted",
+  "someone_else_account_restored",
   // What child safety governed, destroyed by reports upkeep once every case's
   // evidence is destroyed and no open matter claims it (Issue #1636). The
   // one report-side action that destroys content; written by the system.
