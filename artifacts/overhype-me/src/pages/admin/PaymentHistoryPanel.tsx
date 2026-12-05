@@ -6,9 +6,16 @@
  * History never shows them, and the check panel shows only the newest run.
  * The words are the History's own (factSheet/historyWords.ts). The server
  * folds a finished replay's or repair's attempt into its outcome; an attempt
- * shown alone is one whose outcome was never recorded.
+ * shown alone is one whose outcome was never recorded. Who acted is the
+ * server's `by`, read from what each record stores: a null actor id is not
+ * "automatic", since deleting an admin's account nulls it (PR #1606).
+ *
+ * A refresh starts a new generation; a page or refresh answered for an older
+ * generation is dropped whole — entries, cursor, error and loading state — so
+ * a refresh landing while Show older is loading cannot splice two snapshots
+ * and skip a record (PR #1606).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { History, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
@@ -16,6 +23,8 @@ import { HISTORY_WORDS } from "@/components/admin/factSheet/historyWords";
 export interface PaymentHistoryEntry {
   id: number;
   action: "stripe_event_replayed" | "stripe_check_run" | "stripe_check_repair";
+  /** Who acted, read by the server from what the record stores. */
+  by: "automatic" | "admin" | "unknown";
   actorId: string | null;
   actorName: string | null;
   detail: Record<string, unknown>;
@@ -39,9 +48,10 @@ function modeOf(d: Record<string, unknown>): "live" | "test" | null {
   return null;
 }
 
-function who(e: PaymentHistoryEntry): string {
-  if (e.actorId === null) return "the automatic check";
-  return e.actorName ?? "an admin whose account is gone";
+export function who(e: PaymentHistoryEntry): string {
+  if (e.by === "automatic") return "the automatic check";
+  if (e.by === "admin") return e.actorName ?? "an admin whose account has since been deleted";
+  return "not recorded: the automatic check, or an admin whose account has since been deleted";
 }
 
 /** One record in words: the History's title and line, and an unfinished attempt said as such. */
@@ -57,6 +67,8 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
   const [nextBefore, setNextBefore] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The current refresh; a response for an earlier one is dropped. */
+  const generation = useRef(0);
 
   const fetchPage = useCallback(async (before: number | null): Promise<Page> => {
     const res = await fetch(`/api/admin/stripe/history${before !== null ? `?before=${before}` : ""}`, { credentials: "include", cache: "no-store" });
@@ -65,16 +77,19 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
   }, []);
 
   const load = useCallback(async () => {
+    const mine = ++generation.current;
     setLoading(true);
     try {
       const page = await fetchPage(null);
+      if (mine !== generation.current) return;
       setEntries(page.entries);
       setNextBefore(page.nextBefore);
       setError(null);
     } catch (err) {
+      if (mine !== generation.current) return;
       setError(`The payment history could not be loaded (${err instanceof Error ? err.message : String(err)}).`);
     } finally {
-      setLoading(false);
+      if (mine === generation.current) setLoading(false);
     }
   }, [fetchPage]);
 
@@ -82,16 +97,19 @@ export function PaymentHistoryPanel({ reloadKey = 0 }: { reloadKey?: number }) {
 
   async function more() {
     if (nextBefore === null) return;
+    const mine = generation.current;
     setLoading(true);
     try {
       const page = await fetchPage(nextBefore);
+      if (mine !== generation.current) return;
       setEntries((prev) => [...(prev ?? []), ...page.entries]);
       setNextBefore(page.nextBefore);
       setError(null);
     } catch (err) {
+      if (mine !== generation.current) return;
       setError(`Older records could not be loaded (${err instanceof Error ? err.message : String(err)}).`);
     } finally {
-      setLoading(false);
+      if (mine === generation.current) setLoading(false);
     }
   }
 

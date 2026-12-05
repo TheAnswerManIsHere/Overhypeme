@@ -16,6 +16,10 @@
  * outcome (the process stopped between the two writes) stays, and says only
  * that it started. Both modes are listed; each record names its own.
  *
+ * Who acted is read from what each record stores, never from `actor_id`
+ * alone: that column is nulled when an admin's account is deleted, so a null
+ * there does not mean the automatic check (round 1 of PR #1606). See `byOf`.
+ *
  * Read cost: newest first by primary key with a limit, so the scan stops at
  * the page; `admin_actions` has no index on `action`, and the outcome lookups
  * read forward from each attempt's id. Fine at pre-launch volume; an index is
@@ -29,12 +33,34 @@ export const PAYMENT_HISTORY_ACTIONS = ["stripe_event_replayed", "stripe_check_r
 export const PAYMENT_HISTORY_PAGE = 50;
 const PAGE_MAX = 200;
 
+/** Who acted: the automatic check, an admin, or — for an older replay whose admin's account is gone — not recorded. */
+export type PaymentActor = "automatic" | "admin" | "unknown";
+
+/**
+ * Who acted, as SQL over an `admin_actions` row aliased `t`, from positive
+ * evidence only:
+ *  - `detail.by`, which every replay and repair has stored since PR #1606;
+ *  - a check run's `detail.actor` ("schedule", or the admin's id), stored since it was written;
+ *  - an older repair's `detail.jobId`: the automatic check repairs only inside its job,
+ *    and Repair from Stripe has no job, so a job id means automatic and none means an admin;
+ *  - an older replay names an admin only by `actor_id`, so one with none is not recorded:
+ *    the automatic check, or an admin whose account has since been deleted.
+ */
+export const byOf = (t: string) => sql.raw(`(CASE
+  WHEN ${t}.detail->>'by' IN ('automatic', 'admin') THEN ${t}.detail->>'by'
+  WHEN ${t}.action = 'stripe_check_run' THEN CASE WHEN ${t}.detail->>'actor' = 'schedule' THEN 'automatic' ELSE 'admin' END
+  WHEN ${t}.action = 'stripe_check_repair' THEN CASE WHEN ${t}.detail->>'jobId' IS NOT NULL THEN 'automatic' ELSE 'admin' END
+  WHEN ${t}.actor_id IS NOT NULL THEN 'admin'
+  ELSE 'unknown' END)`);
+
 export interface PaymentHistoryEntry {
   id: number;
   action: (typeof PAYMENT_HISTORY_ACTIONS)[number];
-  /** The admin who acted, or null for the automatic check. */
+  /** Who acted (see `byOf`). */
+  by: PaymentActor;
+  /** The admin's id; null when automatic, or when the admin's account is gone. */
   actorId: string | null;
-  /** The admin's name; null when the action was automatic or the user is gone. */
+  /** The admin's name; null when automatic, or when the admin's account is gone. */
   actorName: string | null;
   detail: Record<string, unknown>;
   createdAt: string;
@@ -59,7 +85,7 @@ export async function readPaymentHistory(opts: { before?: number | null; limit?:
   const before = opts.before != null && Number.isSafeInteger(opts.before) && opts.before > 0 ? opts.before : null;
   const actions = sql.join(PAYMENT_HISTORY_ACTIONS.map((a) => sql`${a}`), sql`, `);
   const result = await db.execute(sql`
-    SELECT a.id, a.action, a.actor_id AS "actorId",
+    SELECT a.id, a.action, ${byOf("a")} AS "by", a.actor_id AS "actorId",
            coalesce(u.display_name, u.first_name, u.email) AS "actorName",
            a.detail, a.created_at AS "createdAt"
     FROM admin_actions a
@@ -80,12 +106,13 @@ export async function readPaymentHistory(opts: { before?: number | null; limit?:
     ORDER BY a.id DESC
     LIMIT ${limit + 1}
   `);
-  const rows = result.rows as Array<{ id: number; action: PaymentHistoryEntry["action"]; actorId: string | null; actorName: string | null; detail: Record<string, unknown> | null; createdAt: Date | string }>;
+  const rows = result.rows as Array<{ id: number; action: PaymentHistoryEntry["action"]; by: PaymentActor; actorId: string | null; actorName: string | null; detail: Record<string, unknown> | null; createdAt: Date | string }>;
   const page = rows.slice(0, limit);
   return {
     entries: page.map((r) => ({
       id: Number(r.id),
       action: r.action,
+      by: r.by,
       actorId: r.actorId,
       actorName: r.actorName,
       detail: r.detail ?? {},
