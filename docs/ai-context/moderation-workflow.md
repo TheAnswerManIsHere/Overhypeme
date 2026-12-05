@@ -244,6 +244,10 @@ sheet.
 - **A reject key confirms on a second press of the same key**; the first
   shows what will happen, and Esc or any other key cancels it. Past triage
   that second press is the confirmation the Reject button asks for.
+- **Esc with no reject waiting closes the review window**, as a click outside
+  it does (Issue #1596); focus starts on the window itself, so no key acts
+  until David clicks or focuses inside it, and returns to the queue when it
+  closes.
 - The key is shown beside its button, only inside the queue and its review
   window (`data-keyboard-review`), since the same gag buttons appear on the
   Facts editor where no key works.

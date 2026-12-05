@@ -1,4 +1,5 @@
 import type { CommentHoldReason } from "@workspace/api-client-react";
+import { scrollBehavior } from "@/lib/motion";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Link } from "wouter";
@@ -42,6 +43,7 @@ import { DuplicateMatchPanel, DuplicateVerdictLine, NOT_CHECKED, duplicateMatchS
 import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
 import { DEFAULT_SUBJECT_EXAMPLE_NAMES } from "@/components/admin/subjectExampleNames";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { FocusedDialog } from "@/components/FocusedDialog";
 
 /** Names the Gags panel's tokenizer recognises as the subject. */
 const SUBJECT_NAMES: string[] = [...DEFAULT_SUBJECT_EXAMPLE_NAMES];
@@ -441,7 +443,7 @@ function ReviewModal({
   // content has rendered. (Only the modal body scrolls: the admin shell is a
   // fixed viewport, so the page behind never moves.)
   useEffect(() => {
-    requestAnimationFrame(() => modalBodyRef.current?.scrollTo({ top: 0, behavior: "smooth" }));
+    requestAnimationFrame(() => modalBodyRef.current?.scrollTo({ top: 0, behavior: scrollBehavior() }));
   }, [step]);
 
   const loadDetail = useCallback(async () => {
@@ -623,8 +625,13 @@ function ReviewModal({
   const lastTouchedRef = useRef<Element | null>(null);
   const [armedReject, setArmedReject] = useState<string | null>(null);
   useShortcutKeys((key) => {
+    // Esc cancels a waiting reject; with none waiting it closes the window, as a click outside does.
+    if (key === "Escape") {
+      if (armedReject && !isResolved && !loading) setArmedReject(null);
+      else onClose();
+      return true;
+    }
     if (isResolved || loading) return false;
-    if (key === "Escape" && armedReject) { setArmedReject(null); return true; }
     const rejectAs = REJECT_KEYS[key];
     if (rejectAs) {
       setError("");
@@ -865,8 +872,11 @@ function ReviewModal({
   // (not the whole modal) when an outside-tap lands on this backdrop.
   return (
     <div data-modal-overlay className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
-      <div
+      {/* Focus starts on the window itself: the keys act on what was last clicked or focused, and nothing is yet. */}
+      <FocusedDialog
         ref={modalRef}
+        initialFocus="panel"
+        aria-label={`Review #${review.id}`}
         data-keyboard-review=""
         className="bg-card border-2 border-border rounded-sm w-full max-w-3xl shadow-2xl flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
@@ -880,7 +890,7 @@ function ReviewModal({
             <StageBadge stage={stage} />
             <ReasonBadge reason={review.reason} />
           </div>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xl leading-none shrink-0">×</button>
+          <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground text-xl leading-none shrink-0">×</button>
         </div>
 
         <div ref={modalBodyRef} className="p-6 space-y-6 overflow-y-auto">
@@ -1127,7 +1137,7 @@ function ReviewModal({
             )}
           </div>
         </div>
-      </div>
+      </FocusedDialog>
     </div>
   );
 }
@@ -1581,7 +1591,7 @@ function CommentReviewsPanel() {
     <div className="space-y-6">
       {rejectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-card border border-border rounded-sm p-6 w-full max-w-md space-y-4 shadow-xl">
+          <FocusedDialog aria-label="Reject comment" onEscape={() => setRejectModal(null)} className="bg-card border border-border rounded-sm p-6 w-full max-w-md space-y-4 shadow-xl">
             <h2 className="text-base font-semibold text-foreground">Reject Comment</h2>
             <p className="text-sm text-muted-foreground">
               Optionally provide a reason for rejection. This will be included in the submitter's activity feed.
@@ -1603,7 +1613,7 @@ function CommentReviewsPanel() {
                 Confirm Reject
               </button>
             </div>
-          </div>
+          </FocusedDialog>
         </div>
       )}
 

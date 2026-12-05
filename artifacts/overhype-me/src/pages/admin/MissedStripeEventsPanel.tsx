@@ -73,7 +73,8 @@ function resultText(r: ReplayResponse): { text: string; ok: boolean } {
   return { text: `Processing failed; the event can be replayed again. ${r.reason ?? ""}`.trim(), ok: false };
 }
 
-export function MissedStripeEventsPanel() {
+/** `onReplayed`: a replay has written its record; the Payment history re-reads (Issue #1275). */
+export function MissedStripeEventsPanel({ onReplayed }: { onReplayed?: () => void } = {}) {
   const [list, setList] = useState<ListResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -113,6 +114,7 @@ export function MissedStripeEventsPanel() {
         line = notKnownText("the connection was lost");
       }
       setResult({ id, ...line });
+      onReplayed?.();
       // Re-read either way; load() reports its own failure.
       await load();
     } finally {

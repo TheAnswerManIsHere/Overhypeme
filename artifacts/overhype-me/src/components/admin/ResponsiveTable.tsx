@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { activateOnKey } from "@/lib/dialogFocus";
 
 export interface ResponsiveColumn<T> {
   key: string;
@@ -90,6 +91,8 @@ function MobileCard<T>({
       key={rowKey}
       className={`p-4 ${onRowClick ? "cursor-pointer active:bg-muted/30" : ""}`}
       onClick={onRowClick ? () => onRowClick(row) : undefined}
+      tabIndex={onRowClick ? 0 : undefined}
+      onKeyDown={onRowClick ? activateOnKey(() => onRowClick(row)) : undefined}
     >
       {mobilePrimary && <div className="mb-2">{mobilePrimary(row)}</div>}
       {renderMetaRows(row, primaryColumns)}
@@ -179,6 +182,8 @@ export function ResponsiveTable<T>({
                     onRowClick ? "cursor-pointer" : ""
                   }`}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={onRowClick ? activateOnKey(() => onRowClick(row)) : undefined}
                 >
                   {columns.map((c) => (
                     <td key={c.key} className={`px-3 py-2.5 ${c.className ?? ""}`}>

@@ -13,6 +13,17 @@
 
 ---
 
+### 2026-12-04 · Only accounts an admin allows can make test-card purchases; Soft launch takes real cards only (Issue #1604, Q14: 1, Q15, Q16: 2, Q17: 1)
+- **Decision:** David, 2026-12-04, approving `PLAN_TEST_PURCHASE_PERMISSION.md`.
+  - **Q16: 2.** While Stripe is in test mode, only an account with "May make test purchases" on can start a purchase (membership or credit pack). An admin turns it on or off in Admin → Users. Admins have it on by default and can be turned off: *"That's the whole point. We need users who aren't admins to be able to test the system out."* In live mode the switch does nothing.
+  - **Q17: 1.** A signed-in buyer without it keeps the buy buttons, and tapping one shows "Buying is open to testers only right now." Nothing is charged.
+  - **Q14: 1.** The test-mode exposure stayed accepted until this closed it (the 2026-11-30 entry's dated line).
+  - **Q15.** Soft launch takes real cards only: *"lock down the site from now through seed. Once we get to Soft Launch, we'll only allow real cards."* Its consequence is recorded with it: the live-payment configuration checks are due before Soft launch's first payment, not at Full launch (`launch-definition.md` row 3; `PLAN_GET_TO_LAUNCH.md` Phases 18–20).
+- **It is an account permission, never a membership entitlement.** "Entitlement" here means membership sources; the switch is no input to tier, role, entitlement or credits. Existing memberships, credits and grants, a checkout already open at Stripe, webhooks, refunds and disputes are untouched.
+- **Why:** the dev site's address is public and registration is open, so anyone could buy credits with Stripe's public test card and spend them on real AI pictures; testers David picks, admin or not, still need to buy.
+- **Reference:** Issue #1604; `artifacts/api-server/src/lib/testPurchasePermission.ts`; migration `0211_may_test_purchase.sql`.
+- **Revisit if:** Stripe goes live (the switch then does nothing and can be removed), or testers need buying without an admin's step.
+
 ### 2026-12-04 · Changing the tripwire's level moves a re-armed day's figure with it (Issue #1572, Q1: 1)
 - **Decision:** David, 2026-12-04, answered Q1 with 1. On a day a resume re-armed the tripwire, its trip figure stays the unpaid total at the resume plus one level, and the level is whatever is set now. A raise or a cut takes effect at once; a cut below what is already spent trips within the minute. Another day's re-arm is never touched.
 - **Supersedes:** "today's re-armed figure, if any, stands until the day ends" (`setUnpaidLevel`, Launch Phase 11, increment 4). `PLAN_PHASE11_SPEND_CONTROLS.md` did not say what a level change does after a re-arm.
@@ -147,6 +158,7 @@
 - **Decision:** David, Q2: 1 (2026-11-30). While Stripe runs in test mode, anyone who reaches the dev preview can buy credit packs with Stripe's public test card and spend them on AI pictures drawn on the real engine account (about six cents each, with no overall cap). No brake is built before Launch Phase 11's service-wide spend ceiling.
 - **Why:** pre-launch the exposure is small and bounded by who knows the preview's address; a dedicated brake now would duplicate the ceiling Phase 11 builds for every paid path. Raised by the Fable assessor on PR #1413 (the credit pack).
 - **Revisit if:** the preview's address is shared beyond the team, the engine bill shows unexplained test-mode spend, or Phase 11 slips past the seed.
+- **2026-12-04 (Q14: 1, Issue #1604):** the preview's address is public, so this entry's first revisit condition has fired. David kept the exposure accepted only until #1604 closes it, before real customers: *"q14 1 but once we're ready to seed let's close it so that the only way purchases can be made is through real cards in a live environment."* From #1604 on, test-mode purchases are limited to accounts an admin allows; see the 2026-12-04 entry below the top.
 
 ### 2026-11-30 · The meme builder previews an Overhype in the browser; the marks are burned in only when Make my meme saves it (Issue #1399)
 - **Decision:** David, at the UAT of PR #1377 (T2): *"Do not burn in the Made with AI or overhype.me watermarks until AFTER the user clicks the Make my meme button!"* The builder previews a meme on an Overhype like a photo, locally and instantly, from the unmarked picture, which `GET /api/memes/ai-picture/:aiImageId/original?factId=` serves to its owner only, under the save's own ownership check and never cached. Asked in this session how the two marks show on the live preview, he chose **both as overlays** on the canvas, drawn by the shared `drawMeme` where the save will put them, so the caption sits where the saved one will; nothing is in the picture itself until the save's server bake draws both marks into the file.

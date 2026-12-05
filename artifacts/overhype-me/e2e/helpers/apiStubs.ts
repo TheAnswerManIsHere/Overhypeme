@@ -125,12 +125,12 @@ export function memeDetail(overrides: Partial<MemeDetailBody> & Pick<MemeDetailB
 }
 
 /** A 1×1 PNG, served for any stubbed image URL so no <img> fails to load. */
-const PIXEL = Buffer.from(
+export const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
   "base64",
 );
 
-function json(route: Route, body: unknown, status = 200): Promise<void> {
+export function json(route: Route, body: unknown, status = 200): Promise<void> {
   return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
 

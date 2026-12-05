@@ -188,7 +188,8 @@ async function recordRow(actorId: string | null, detail: Record<string, unknown>
  */
 export async function repairFromStripe(req: RepairRequest, opts: RepairOptions): Promise<RepairOutcome> {
   const actorId = opts.actor.kind === "admin" ? opts.actor.adminId : null;
-  const base = { objectId: req.objectId, kind: req.kind, mode: opts.live ? "live" : "test", jobId: opts.jobId ?? null };
+  // `by` is stored because `actor_id` is nulled when an admin's account is deleted (Issue #1275).
+  const base = { objectId: req.objectId, kind: req.kind, mode: opts.live ? "live" : "test", jobId: opts.jobId ?? null, by: opts.actor.kind === "admin" ? "admin" : "automatic" };
   if (!isRepairable(req.kind, req.objectId)) return { outcome: "refused", reason: "no repair from Stripe applies to this kind of finding" };
   try {
     await recordRow(actorId, { phase: "attempt", ...base });

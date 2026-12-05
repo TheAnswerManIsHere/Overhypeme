@@ -345,7 +345,7 @@ function FactPicker({ chosen, onChange }: { chosen: FactHit[]; onChange: (facts:
           ))}
         </ul>
       )}
-      <label className="flex items-center gap-2 rounded-sm border border-border px-2 py-1">
+      <label className="flex items-center gap-2 rounded-sm border border-border px-2 py-1 focus-within:ring-2 focus-within:ring-ring">
         <Search className="w-4 h-4 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type keywords to find facts" data-testid="wizard-fact-search" className="flex-1 bg-transparent text-sm text-foreground outline-none" />
         {loading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}

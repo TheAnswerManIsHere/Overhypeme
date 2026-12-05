@@ -3,6 +3,7 @@
  * @subsystem accounts-auth
  */
 import { useState, useEffect, useRef } from "react";
+import { scrollBehavior } from "@/lib/motion";
 import { HandleCard } from "@/components/creators/HandleCard";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
@@ -288,7 +289,7 @@ export default function Profile() {
   function focusDisplayName() {
     const input = displayNameRef.current;
     if (!input) return;
-    input.scrollIntoView({ block: "center", behavior: "smooth" });
+    input.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     input.focus({ preventScroll: true });
   }
 

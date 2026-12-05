@@ -6,12 +6,13 @@
  * dashboard*; Admin/User UX Impact). Read from the worklist, the coverage row
  * and `admin_actions`, with no copy kept for either surface.
  */
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { adminActionsTable, asyncJobsTable, usersTable, IN_FLIGHT_JOB_STATUSES, type StripeCheckAction, type StripeCheckKind, type StripeCheckRunSummary, type StripeCheckProgress } from "@workspace/db/schema";
 import { STRIPE_CHECK_CADENCE_MS, STRIPE_CHECK_QUEUE } from "./run";
 import { isRepairable } from "./repair";
 import { readStripeCheckState, type StripeCheckState } from "./state";
+import { byOf } from "./history";
 
 /** Past this since the last complete run, the panel says the check is overdue (the task's cadence plus its grace). */
 export const STRIPE_CHECK_OVERDUE_MS = STRIPE_CHECK_CADENCE_MS + 6 * 60 * 60_000;
@@ -190,8 +191,9 @@ export interface StripeCheckDashboard {
 
 export async function readStripeCheckDashboard(now = new Date()): Promise<StripeCheckDashboard> {
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
-  // The check's own repairs (no actor): the dashboard's line says "fixed automatically".
-  const repaired = and(eq(adminActionsTable.action, "stripe_check_repair"), isNull(adminActionsTable.actorId), gte(adminActionsTable.createdAt, weekAgo), sql`${adminActionsTable.detail}->>'phase' = 'outcome'`, sql`${adminActionsTable.detail}->>'outcome' = 'repaired'`);
+  // The check's own repairs: the dashboard's line says "fixed automatically". Read from what the
+  // record stores (`byOf`), not a null actor, which a deleted admin's repair also has (PR #1606).
+  const repaired = and(eq(adminActionsTable.action, "stripe_check_repair"), sql`${byOf("admin_actions")} = 'automatic'`, gte(adminActionsTable.createdAt, weekAgo), sql`${adminActionsTable.detail}->>'phase' = 'outcome'`, sql`${adminActionsTable.detail}->>'outcome' = 'repaired'`);
   const [state, repairs, newest] = await Promise.all([
     readStripeCheckState(),
     db.select({ kind: sql<string>`${adminActionsTable.detail}->>'kind'`, n: sql<number>`count(*)::int` })

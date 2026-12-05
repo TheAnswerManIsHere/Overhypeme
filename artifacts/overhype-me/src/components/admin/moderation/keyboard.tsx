@@ -10,6 +10,7 @@
  * opens.
  */
 import { useEffect, useRef } from "react";
+import { FocusedDialog } from "@/components/FocusedDialog";
 import type { RejectionReason } from "@workspace/api-zod";
 import { Kbd as UiKbd } from "@/components/ui/kbd";
 
@@ -108,7 +109,8 @@ export function Kbd({ k }: { k: string }) {
 export function ShortcutSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4" onClick={onClose} data-testid="shortcut-sheet">
-      <div className="bg-card border-2 border-border rounded-sm p-5 max-w-md w-full space-y-3" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Keyboard shortcuts">
+      {/* Escape and ? close it from the queue's own key handler. */}
+      <FocusedDialog className="bg-card border-2 border-border rounded-sm p-5 max-w-md w-full space-y-3" onClick={(e) => e.stopPropagation()} aria-label="Keyboard shortcuts">
         <p className="text-sm font-bold text-foreground">Keyboard shortcuts</p>
         <table className="w-full text-sm">
           <tbody>
@@ -122,7 +124,7 @@ export function ShortcutSheet({ onClose }: { onClose: () => void }) {
         </table>
         <p className="text-xs text-muted-foreground">Keys do nothing while you are typing in a field.</p>
         <button type="button" onClick={onClose} className="text-xs underline">Close</button>
-      </div>
+      </FocusedDialog>
     </div>
   );
 }

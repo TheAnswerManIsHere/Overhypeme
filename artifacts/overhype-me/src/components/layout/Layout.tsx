@@ -94,7 +94,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <EmailVerificationBanner />
       <AccessRevocationBanner />
       {/* Extra bottom padding on mobile to clear the fixed tab bar */}
-      <main className="flex-1 w-full pb-20 md:pb-0">
+      <main id="main-content" className="flex-1 w-full pb-20 md:pb-0">
         {children}
       </main>
       {/* Leaderboard ad above footer — hidden on mobile (tab bar) */}

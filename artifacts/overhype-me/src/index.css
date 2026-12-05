@@ -55,6 +55,14 @@
   --border: 240 5% 20%;
   --ring: 24 100% 50%;
 
+  /* The one keyboard focus indicator (Issue #1596, launch accessibility pass):
+     a 2px ring in the ring colour, 2px off the element, so it reads against the
+     dark background and beside an orange button alike. The shared primitives
+     draw it with focus-visible:ring-*; every other element gets it from the
+     base rule below. */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
   --card: 280 5% 11%;
   --card-foreground: 0 0% 98%;
 
@@ -95,6 +103,19 @@
     background-image: 
       radial-gradient(circle at 50% 0%, hsl(var(--primary) / 0.05) 0%, transparent 50%),
       url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.02'/%3E%3C/svg%3E");
+  }
+
+  /* Wherever keyboard focus lands, it shows (WCAG 2.4.7). An element with its
+     own indicator removes this with outline-none and draws a ring instead. */
+  :focus-visible {
+    outline: var(--focus-ring-width) solid hsl(var(--ring));
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /* A heading or region focus is moved to programmatically (route change, the
+     skip link) is a reading position, not a control: it shows no ring. */
+  [data-focus-target]:focus {
+    outline: none;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -141,5 +162,26 @@
 @media (max-width: 767px) {
   body:has([data-testid="analytics-notice"]) #sentry-feedback {
     display: none;
+  }
+}
+
+/* Reduced motion (WCAG 2.3.3; Issue #1596): anyone who has asked their device
+   for less motion gets every CSS animation and transition finished at once,
+   and no smooth scrolling. Framer Motion animations follow the same setting
+   through MotionConfig in App.tsx, and scripted scrolls through
+   lib/motion.ts. A loading spinner keeps turning: it says work is happening
+   (async-ui-status.md) and moves nothing across the screen. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  html {
+    scroll-behavior: auto !important;
   }
 }

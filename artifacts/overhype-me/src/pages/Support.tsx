@@ -3,6 +3,7 @@
  * @subsystem operations
  */
 import { useEffect, useRef, useState } from "react";
+import { scrollBehavior } from "@/lib/motion";
 import { Link, useSearch } from "wouter";
 import { SUPPORT_CATEGORIES, isSupportCategory } from "@/lib/supportCategories";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -81,7 +82,7 @@ export default function Support() {
       setOutcome({ kind: "unavailable", address: SUPPORT_ADDRESS });
     } finally {
       setLoading(false);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     }
   };
 

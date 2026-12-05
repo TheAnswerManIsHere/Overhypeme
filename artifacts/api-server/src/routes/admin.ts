@@ -90,6 +90,7 @@ import {
   respondToGuardError,
 } from "../lib/adminLockoutGuard";
 import { isReachableAdminSql, isRealAdminRow, isRealAdminSql } from "../lib/adminIdentity";
+import { effectiveMayTestPurchase, testPurchaseView } from "../lib/testPurchasePermission";
 import {
   getAllTierFeatureMatrix,
   setTierFeature,
@@ -168,7 +169,7 @@ router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => 
   ]);
 
   // The same picture rule as every other surface: the uploaded photo or none.
-  res.json({ users: users.map((u) => ({ ...u, profileImageUrl: profilePictureUrl(u.profileImageUrl) })), total, page, limit });
+  res.json({ users: users.map((u) => ({ ...u, ...testPurchaseView(u), profileImageUrl: profilePictureUrl(u.profileImageUrl) })), total, page, limit });
 });
 
 router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
@@ -181,6 +182,9 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
   if (typeof body["isAdmin"] === "boolean") updates.isAdmin = body["isAdmin"];
   if (typeof body["adminNotifications"] === "boolean") updates.adminNotifications = body["adminNotifications"];
   if (typeof body["disputeNotifications"] === "boolean") updates.disputeNotifications = body["disputeNotifications"];
+  // "May make test purchases" (Issue #1604): an explicit choice only. Admin-only
+  // by this route's requireAdmin; no member-facing route accepts it.
+  if (typeof body["mayTestPurchase"] === "boolean") updates.mayTestPurchase = body["mayTestPurchase"];
   // nsfwModeEnabled is withdrawn (launch Phase 5, S13): ignored if sent.
   if (body["displayName"] !== undefined) {
     // The shared name rule applies to admin edits too (identity-flow Phase 2).
@@ -262,14 +266,20 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     // the boundary-crossing check alone would reject changing a genuinely
     // multi-mechanism admin's email as `last_admin` even though nothing is
     // actually being removed.
+    // One read of the row, for the email-crossing check below and for the
+    // switch's audit line (its value before the update).
+    const [current] = updates.email !== undefined || updates.mayTestPurchase !== undefined
+      ? await tx
+        .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, mayTestPurchase: usersTable.mayTestPurchase })
+        .from(usersTable)
+        .where(eq(usersTable.id, id))
+        .limit(1)
+      : [];
+    const previousMayTestPurchase = current ? effectiveMayTestPurchase(current) : null;
+
     let emailCrossesBootstrap = false;
     let previousEmail: string | null = null;
     if (updates.email !== undefined) {
-      const [current] = await tx
-        .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin })
-        .from(usersTable)
-        .where(eq(usersTable.id, id))
-        .limit(1);
       previousEmail = current?.email ?? null;
       if (current && crossesBootstrapBoundary(current.email, updates.email as string | null)) {
         const nextIsAdmin =
@@ -299,6 +309,12 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
       .set(updates)
       .where(eq(usersTable.id, id))
       .returning();
+    if (row && updates.mayTestPurchase !== undefined) {
+      logger.info(
+        { adminId: req.user?.id, userId: id, before: previousMayTestPurchase, after: effectiveMayTestPurchase(row) },
+        "admin changed 'may make test purchases'",
+      );
+    }
     // The old address's unsubscribe links end with it (launch Phase 12).
     if (row && updates.email !== undefined) {
       await retireMemberListTokensOnAddressChange(tx, id, previousEmail, updates.email as string | null);
@@ -316,7 +332,7 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
     return;
   }
 
-  res.json({ success: true, user: updated });
+  res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
 });
 
 router.get("/admin/administrators", requireAdmin, async (_req: Request, res: Response) => {
@@ -681,7 +697,7 @@ router.post("/admin/users/:id/grant-lifetime", requireAdmin, async (req: Request
     }
 
     const [updated] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
-    res.json({ success: true, user: updated });
+    res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Grant failed";
     res.status(500).json({ error: msg });
@@ -820,7 +836,7 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
     });
 
     const { passwordHash: _omit, ...safeUser } = created;
-    res.status(201).json({ success: true, user: safeUser });
+    res.status(201).json({ success: true, user: { ...safeUser, ...testPurchaseView(safeUser) } });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("duplicate key") || msg.includes("unique")) {
@@ -1269,7 +1285,7 @@ router.post("/admin/users/:id/verify-email", requireAdmin, async (req: Request, 
 
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
 
-  res.json({ success: true, user: updated });
+  res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
 });
 
 // GET /api/admin/users/:id/spend — monthly spend history for any user (computed at request time)
@@ -2051,6 +2067,27 @@ router.post("/admin/stripe/check/run", requireAdmin, async (req: Request, res: R
   } catch (err) {
     logger.error({ err }, "[admin] Stripe check start failed");
     res.status(500).json({ error: "The check against Stripe could not be started" });
+  }
+});
+
+/**
+ * Payment history (Issue #1275): every check, replay and repair from Stripe,
+ * newest first, a page at a time; `before` is the previous page's
+ * `nextBefore`. These actions belong to no fact, so this is the only screen
+ * that reads them.
+ */
+router.get("/admin/stripe/history", requireAdmin, async (req: Request, res: Response) => {
+  const raw = (k: string): number | null => {
+    const v = req.query[k];
+    if (typeof v !== "string" || !/^\d{1,15}$/.test(v)) return null;
+    return Number(v);
+  };
+  try {
+    const { readPaymentHistory } = await import("../lib/stripeCheck/history");
+    res.json(await readPaymentHistory({ before: raw("before"), limit: raw("limit") ?? undefined }));
+  } catch (err) {
+    logger.error({ err }, "[admin] payment history read failed");
+    res.status(500).json({ error: "The payment history could not be read" });
   }
 });
 

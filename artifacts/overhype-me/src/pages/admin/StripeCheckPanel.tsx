@@ -118,7 +118,7 @@ function stateLine(v: CheckView): { text: string; tone: "ok" | "warn" | "bad" } 
   return { text: `${v.items.length} ${v.items.length === 1 ? "mismatch is" : "mismatches are"} waiting. Last checked ${by} on ${when(r.finishedAt)}.${fixedWords}`, tone: "warn" };
 }
 
-export function StripeCheckPanel() {
+export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {}) {
   const [view, setView] = useState<CheckView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -126,6 +126,13 @@ export function StripeCheckPanel() {
   const [startNote, setStartNote] = useState<{ text: string; ok: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [repairs, setRepairs] = useState<Record<number, RepairState>>({});
+  // A run that was in progress and has ended has written its record: the Payment history re-reads (Issue #1275).
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (!view) return;
+    if (wasRunning.current && !view.running) onChanged?.();
+    wasRunning.current = !!view.running;
+  }, [view, onChanged]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -180,6 +187,7 @@ export function StripeCheckPanel() {
       done = { state: "done", text: "The repair could not be run: the connection was lost.", ok: false };
     }
     setRepairs((r) => ({ ...r, [item.id]: done }));
+    onChanged?.();
     if (done.state === "done" && done.ok) await load();
   }
 
@@ -280,6 +288,7 @@ export function StripeCheckPanel() {
                   </li>
                 ))}
               </ul>
+              <p className="mt-2 text-xs text-muted-foreground">Earlier checks' repairs are under Payment history.</p>
             </details>
           )}
 

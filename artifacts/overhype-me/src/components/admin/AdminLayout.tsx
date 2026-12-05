@@ -35,6 +35,7 @@ import {
   ScanSearch,
 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { FocusedDialog } from "@/components/FocusedDialog";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -335,6 +336,8 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
+          {/* The drawer holds focus while open and closes on Escape (Issue #1596); the wrapper adds no box. */}
+          <FocusedDialog aria-label="Admin navigation" onEscape={() => setMobileNavOpen(false)} className="contents">
           <aside className="relative z-10 w-64 max-w-[80vw] bg-card border-r border-border flex flex-col shadow-xl">
             <div className="border-b border-border flex items-center justify-between p-4">
               <div className="flex items-center gap-2 min-w-0">
@@ -353,10 +356,11 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             </div>
             {renderNav(true)}
           </aside>
+          </FocusedDialog>
         </div>
       )}
 
-      <main className="flex-1 min-w-0 flex flex-col">
+      <main id="main-content" className="flex-1 min-w-0 flex flex-col">
         <header className="border-b border-border px-3 sm:px-6 py-3 bg-card flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button

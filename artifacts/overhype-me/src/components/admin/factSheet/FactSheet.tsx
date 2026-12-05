@@ -28,6 +28,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Save, Send, Trash2, Undo2, X } from "lucide-react";
 import { GAG_EXAMPLE_KINDS, HUMOR_NOTE_MAX_CHARS, KIND_LABEL, joinWithAnd, type FactGagsView } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
+import { FocusedDialog } from "@/components/FocusedDialog";
 import { ReadingResearch } from "@/components/admin/ReadingStep";
 import { FactTaxonomyPanel } from "@/components/admin/FactTaxonomyPanel";
 import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
@@ -677,9 +678,8 @@ export function FactSheet({
       className="fixed inset-0 z-50 bg-black/60 flex items-stretch sm:items-start justify-center sm:p-4 sm:pt-[5vh]"
       onClick={close}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
+      {/* Escape is the sheet's own: it asks before losing unsaved work. */}
+      <FocusedDialog
         aria-label={`Fact #${factId}`}
         data-testid="fact-sheet"
         className="bg-card sm:border-2 border-border sm:rounded-sm w-full h-full sm:h-auto sm:max-w-4xl sm:max-h-[90vh] shadow-2xl flex flex-col"
@@ -875,7 +875,7 @@ export function FactSheet({
             )}
           </footer>
         )}
-      </div>
+      </FocusedDialog>
     </div>
   );
 }
