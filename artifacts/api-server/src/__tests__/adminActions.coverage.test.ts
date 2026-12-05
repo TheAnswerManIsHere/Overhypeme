@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../routes");
 const FILES = [
   "reviews.ts", "admin.ts", "gags.ts", "adminReferenceResearch.ts",
-  "accountDeletion.ts", "accountSuspension.ts", "adminCredits.ts", "adminMemberBilling.ts", "ageCorrection.ts", "handles.ts", "adminSomeoneElse.ts",
+  "accountDeletion.ts", "accountSuspension.ts", "adminCredits.ts", "adminMemberBilling.ts", "adminMemberSupport.ts", "ageCorrection.ts", "handles.ts", "adminSomeoneElse.ts",
 ];
 const IN_SCOPE = /^\/admin\/(reviews|facts|references|users)\b/;
 const RECORDS = /record(AdminActions?|MemberAction)\(/;

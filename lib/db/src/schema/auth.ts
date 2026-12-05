@@ -69,6 +69,12 @@ export const usersTable = pgTable("users", {
   // onboarding screen fills it. No account is assigned pronouns unseen.
   pronouns: varchar("pronouns", { length: 80 }),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  /**
+   * When the member last signed in with their password (0219, plan
+   * PLAN_ADMIN_USERS_SUPPORT.md, increment 3), written with the session the
+   * password sign-in creates. Null before that release: "not recorded".
+   */
+  lastPasswordSignInAt: timestamp("last_password_sign_in_at", { withTimezone: true }),
   // Onboarding (launch Phase 5, 0114): set once, when the one onboarding
   // screen is completed after verification. Null means the account is asked
   // at its next sign-in, and the verified-actor gate refuses its writes.

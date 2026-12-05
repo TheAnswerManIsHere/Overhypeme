@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Mail, RefreshCw } from "lucide-react";
 import { EMAIL_LISTS } from "@/lib/emailLists";
 
-type TurnOffSource = "profile" | "unsubscribe_link" | "mail_client_one_click" | "complaint" | "hard_bounce";
+type TurnOffSource = "profile" | "unsubscribe_link" | "mail_client_one_click" | "complaint" | "hard_bounce" | "admin";
 
 export interface SignupAnswerCounts { ticked: number; default_checked: number; declined: number; none: number }
 
@@ -27,6 +27,7 @@ const SOURCE_LABEL: Record<TurnOffSource, string> = {
   mail_client_one_click: "Their mail app's unsubscribe button",
   complaint: "A spam report",
   hard_bounce: "A bounce",
+  admin: "An admin, from Admin → Users",
 };
 
 function Row({ label, value }: { label: string; value: number | string }) {

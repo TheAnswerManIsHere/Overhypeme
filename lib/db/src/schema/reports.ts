@@ -90,7 +90,7 @@ export type ReportHashState = "recorded" | "unmatchable";
 
 /**
  * The sha256 of each stored file of an intimate-image report's target,
- * recorded at intake (#1635; migration 0219): what an arriving upload or meme
+ * recorded at intake (#1635; migration 0220): what an arriving upload or meme
  * is matched on, after the original is gone as before.
  */
 export const reportMatchHashesTable = pgTable("report_match_hashes", {

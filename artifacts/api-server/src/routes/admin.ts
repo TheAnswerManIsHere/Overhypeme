@@ -223,6 +223,18 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
       updates.displayName = null;
     }
   }
+  // First and last name (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 3): the
+  // same name rule; blank clears it.
+  for (const key of ["firstName", "lastName"] as const) {
+    if (body[key] === undefined) continue;
+    if (body[key] === null || body[key] === "") { updates[key] = null; continue; }
+    const checked = checkPersonalName(body[key]);
+    if (!checked.ok) {
+      res.status(400).json({ error: `${key === "firstName" ? "First name" : "Last name"}: ${checked.error}` });
+      return;
+    }
+    updates[key] = checked.value;
+  }
   if (body["email"] !== undefined) updates.email = body["email"] ? String(body["email"]).trim().toLowerCase() : null;
   // `membershipTier` is deliberately NOT accepted here. It is derived from
   // entitlement sources, and accepting it would let an admin write a value the

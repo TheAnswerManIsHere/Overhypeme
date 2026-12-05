@@ -17,6 +17,7 @@ import adminRouter from "../routes/admin.js";
 import ageCorrectionRouter from "../routes/ageCorrection.js";
 import accountSuspensionRouter from "../routes/accountSuspension.js";
 import accountDeletionRouter from "../routes/accountDeletion.js";
+import adminMemberSupportRouter from "../routes/adminMemberSupport.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 /**
  * Keys no admin response may carry, at any depth: a credential, a credential's
@@ -38,6 +39,7 @@ function makeApp(): Express {
   app.use(ageCorrectionRouter);
   app.use(accountSuspensionRouter);
   app.use(accountDeletionRouter);
+  app.use(adminMemberSupportRouter);
   return app;
 }
 
@@ -186,7 +188,8 @@ describe("the single-member read", () => {
 
 describe("the response boundary", () => {
   it("no admin member response carries a credential, its hash, the set-up draft or a session", async () => {
-    const id = await member({ displayName: `bound${RUN}`, handle: `bound${RUN}` });
+    // A pending change of address, so the verification send has somewhere to go.
+    const id = await member({ displayName: `bound${RUN}`, handle: `bound${RUN}`, pendingEmail: `bound-new-${RUN}@test.local` });
     await sidFor(id); // a live session, so the export has one to leave out
     const responses: Array<[string, request.Response]> = [
       ["search", await asAdmin(request(app).get(`/admin/users?search=bound${RUN}`))],
@@ -200,6 +203,17 @@ describe("the response boundary", () => {
       ["verify email", await asAdmin(request(app).post(`/admin/users/${id}/verify-email`).send({}))],
       ["grant lifetime", await asAdmin(request(app).post(`/admin/users/${id}/grant-lifetime`).send({ reason: "test" }))],
       ["correct date of birth", await asAdmin(request(app).post(`/admin/users/${id}/correct-date-of-birth`).send({ dateOfBirth: "1985-02-03" }))],
+      // Increment 3: the Account, Sign-in, and Email and support reads, every
+      // named list, and the sign-in and email tools, sessions and all.
+      ["account", await asAdmin(request(app).get(`/admin/users/${id}/account`))],
+      ["sign-in", await asAdmin(request(app).get(`/admin/users/${id}/sign-in`))],
+      ["email", await asAdmin(request(app).get(`/admin/users/${id}/email`))],
+      ...await Promise.all(["handles", "legal", "identities", "sessions", "choice-history", "contact-requests", "history"].map(async (list) =>
+        [`list ${list}`, await asAdmin(request(app).get(`/admin/users/${id}/lists/${list}`))] as [string, request.Response])),
+      ["send verification", await asAdmin(request(app).post(`/admin/users/${id}/send-verification`).send({ }))],
+      ["send reset", await asAdmin(request(app).post(`/admin/users/${id}/send-password-reset`).send({}))],
+      ["clear throttle", await asAdmin(request(app).post(`/admin/users/${id}/clear-sign-in-throttle`).send({}))],
+      ["sign out everywhere", await asAdmin(request(app).post(`/admin/users/${id}/sign-out-everywhere`).send({}))],
     ];
     for (const [name, res] of responses) {
       assert.ok(res.status < 400, `${name}: ${res.status} ${res.text.slice(0, 300)}`);

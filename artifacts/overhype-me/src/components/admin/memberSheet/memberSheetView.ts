@@ -1,5 +1,5 @@
 /**
- * @purpose What the member sheet reads and writes (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increments 1 and 2): the console's view of a member, as the API's adminMemberView sends it, the Billing tab's read and its paged payment history, the re-check against Stripe and its status, the tabs and their order, and the problem flags the Overview raises, each naming the tab that owns it.
+ * @purpose What the member sheet reads and writes (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increments 1 to 3): the console's view of a member, as the API's adminMemberView sends it, the Billing tab's read and its paged payment history, the re-check against Stripe and its status, the Account, Sign-in, and Email and support reads, every paged list by name, History, the tabs and their order, and the problem flags the Overview raises, each naming the tab that owns it.
  * @subsystem accounts-auth
  */
 
@@ -42,6 +42,14 @@ export interface AdminMember {
   disputeOpen?: boolean;
   /** The check against Stripe holds an open item about this member. */
   stripeCheckOpen?: boolean;
+  /** The password sign-in counter for their address is at its limit: the next attempt is refused. */
+  signInThrottled?: boolean;
+  /** Their address is blocked by a bounce, a spam report or an invite block. */
+  addressBlocked?: boolean;
+  /** When they last signed in with their password; null before that was recorded. */
+  lastPasswordSignInAt?: string | null;
+  /** Google's picture is never copied in again (they removed a picture, or an admin took one down). */
+  noAutoPicture?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -61,7 +69,9 @@ export const MEMBER_SHEET_TABS = [
   { id: "credits", label: "Credits" },
   { id: "account", label: "Account" },
   { id: "signin", label: "Sign-in" },
+  { id: "email", label: "Email and support" },
   { id: "content", label: "Content and safety" },
+  { id: "history", label: "History" },
 ] as const;
 export type MemberSheetTab = (typeof MEMBER_SHEET_TABS)[number]["id"];
 
@@ -207,7 +217,7 @@ export interface MemberFlag {
   tone: "danger" | "warning";
 }
 
-/** The flags today's data supports; later increments add sign-in and email ones. */
+/** Every problem the Overview raises, in order of how soon it needs a person. */
 export function memberFlags(m: AdminMember): MemberFlag[] {
   const flags: MemberFlag[] = [];
   if (m.suspendedAt) flags.push({ id: "suspended", label: "Suspended", tab: "content", tone: "danger" });
@@ -216,6 +226,8 @@ export function memberFlags(m: AdminMember): MemberFlag[] {
   if (m.inGrace) flags.push({ id: "grace", label: "Payment in grace", tab: "billing", tone: "warning" });
   if (m.stripeCheckOpen) flags.push({ id: "stripe-check", label: "Differs from Stripe", tab: "billing", tone: "warning" });
   if (m.ageRefusedAt) flags.push({ id: "age", label: "Gave an under-18 date", tab: "account", tone: "warning" });
+  if (m.signInThrottled) flags.push({ id: "throttled", label: "Sign-in throttled", tab: "signin", tone: "warning" });
+  if (m.addressBlocked) flags.push({ id: "address-blocked", label: "Address blocked", tab: "email", tone: "warning" });
   if (!m.emailVerifiedAt) flags.push({ id: "unverified", label: "Email unverified", tab: "signin", tone: "warning" });
   if (!m.onboardingCompletedAt) flags.push({ id: "setup", label: "Set-up unfinished", tab: "account", tone: "warning" });
   return flags;
@@ -299,3 +311,64 @@ export const loadStripeCheck = (id: string, signal?: AbortSignal) =>
 export async function startStripeCheck(id: string): Promise<MemberStripeCheckStatus> {
   return (await memberAction<{ status: MemberStripeCheckStatus }>(id, "stripe-recheck")).status;
 }
+
+// ── Account, Sign-in, Email and support, History (increment 3) ──────────────
+
+export interface HandleRelease { id: number; handle: string; kind: "changed" | "admin" | "purged" | string; actorName: string | null; releasedAt: string; heldUntil: string }
+export interface LegalAcceptance { id: number; document: "terms" | "privacy" | "photo" | "friend_photo" | string; version: string; acceptedAt: string; forUpload: boolean }
+export interface MemberInvite { sentAt: string; sentByName: string | null; openedAt: string | null; joinedAt: string | null }
+
+/** What they answered about one email list at set-up: its `signup` record (Issue #1535). */
+export interface SignupAnswer { topic: string; subscribed: boolean; method: "ticked" | "default_checked" | "declined" | string | null; wordingVersion: string | null; at: string }
+
+/** The Account tab's read (GET /admin/users/:id/account). */
+export interface MemberAccount { handles: Page<HandleRelease>; legal: Page<LegalAcceptance>; invite: MemberInvite | null; signupAnswers: SignupAnswer[] }
+
+export interface SignInIdentity { id: number; provider: "google" | "apple" | string; email: string | null; connectedAt: string; disconnectedAt: string | null; lastSignInAt: string | null }
+/** A live sign-in: when, how and until when. Never a credential. */
+export interface MemberSession { signedInAt: string | null; method: "password" | "google" | "apple" | string | null; expiresAt: string }
+export interface SignInThrottle { attempts: number; limit: number; throttled: boolean; resetsAt: string }
+
+/** The Sign-in tab's read (GET /admin/users/:id/sign-in). */
+export interface MemberSignIn {
+  identities: Page<SignInIdentity>;
+  /** Providers connected by the account's older link alone, with no dated connection. */
+  legacyProviders: Array<"google" | "apple">;
+  sessions: Page<MemberSession>;
+  /** When the newest live, unused link of each kind was sent; never the link. */
+  outstanding: { verification: { sentAt: string; toPending: boolean } | null; reset: { sentAt: string } | null };
+  /** The password sign-in counter for their address, or null when none is counting. */
+  throttle: SignInThrottle | null;
+}
+
+export interface EmailChoice { topic: string; subscribed: boolean; source: string | null; changedAt: string | null }
+export interface EmailChoiceChange { id: number; topic: string; subscribed: boolean; source: string; signupMethod: string | null; createdAt: string }
+export interface AddressBlock { reason: "hard_bounce" | "complaint" | "invite_block" | string; createdAt: string }
+export interface ContactRequest { id: number; category: string; message: string; email: string; accountState: string | null; inboxDelivery: string; createdAt: string; sameAddress: boolean }
+
+/** The Email and support tab's read (GET /admin/users/:id/email). */
+export interface MemberEmail { choices: EmailChoice[]; history: Page<EmailChoiceChange>; blocks: AddressBlock[]; contactRequests: Page<ContactRequest> }
+
+/** One admin change to the member, read from the audit trail or a domain history. */
+export interface MemberHistoryEntry {
+  source: "audit" | "membership" | "credits" | "handle";
+  id: string;
+  action: string;
+  detail: Record<string, unknown>;
+  actorName: string | null;
+  createdAt: string;
+}
+
+/** The lists the server pages by name (GET /admin/users/:id/lists/:list). */
+export type MemberListName = "handles" | "legal" | "identities" | "sessions" | "choice-history" | "contact-requests" | "history";
+
+export const loadAccount = (id: string, signal?: AbortSignal) => readJson<MemberAccount>(id, "account", "Couldn't load the account.", signal);
+export const loadSignIn = (id: string, signal?: AbortSignal) => readJson<MemberSignIn>(id, "sign-in", "Couldn't load sign-in.", signal);
+export const loadEmail = (id: string, signal?: AbortSignal) => readJson<MemberEmail>(id, "email", "Couldn't load email and support.", signal);
+
+export function loadListPage<T>(id: string, list: MemberListName, offset: number, signal?: AbortSignal): Promise<Page<T>> {
+  return readJson<Page<T>>(id, `lists/${list}?offset=${offset}`, "Couldn't load more.", signal);
+}
+
+/** What a sign-in or email tool answers: what to say, and the member as now stored. */
+export interface MemberToolResult { message: string; user: AdminMember }

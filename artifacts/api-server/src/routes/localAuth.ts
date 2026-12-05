@@ -13,9 +13,9 @@ import { isDevAdminLoginEnabled } from "../lib/devAdminLogin";
 import { previewKeyAdmits, refuseDevPreview } from "../middlewares/devPreviewGate";
 import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
 import { isAdminById, setLastSignInCookie } from "./auth";
-import { sendEmail, buildPasswordResetEmail, buildEmailVerificationEmail, buildEmailChangeVerificationEmail } from "../lib/email";
-import { getSiteBaseUrl } from "../lib/siteUrl";
 import { checkSharedRateLimit, refundSharedRateLimit } from "../lib/sharedRateLimiter";
+import { queuePasswordResetEmail, sendVerificationEmail } from "../lib/accountEmails";
+import { LOGIN_EMAIL_MAX, LOGIN_EMAIL_WINDOW_MS, signInAddressScope } from "../lib/signInThrottle";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { logger } from "../lib/logger";
 import { clearInviteCookie, consumeSeedInvite, inviteTokenFrom } from "../lib/seedInvites";
@@ -64,34 +64,10 @@ const RESEND_VERIFICATION_WINDOW_MS = 60 * 60 * 1000;
 // counts every attempt, as before.
 const LOGIN_IP_MAX = 10;
 const LOGIN_IP_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_EMAIL_MAX = 30;
-const LOGIN_EMAIL_WINDOW_MS = 15 * 60 * 1000;
 const REGISTER_IP_MAX = 10;
 const REGISTER_IP_WINDOW_MS = 60 * 60 * 1000;
 // Generic throttle copy — never reveals whether an account exists.
 const GENERIC_THROTTLE_MESSAGE = "Too many attempts. Please try again in a few minutes.";
-
-async function sendVerificationEmail(userId: string, email: string, pendingEmail?: string): Promise<void> {
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-  const verifyUrl = `${getSiteBaseUrl()}/verify-email?token=${rawToken}`;
-
-  let emailContent;
-  if (pendingEmail) {
-    emailContent = buildEmailChangeVerificationEmail(pendingEmail, verifyUrl);
-  } else {
-    emailContent = buildEmailVerificationEmail(verifyUrl);
-  }
-  // One transaction: a link is saved only with its email queued, so a failed
-  // enqueue leaves no token for the check-email screen's "is a link out?"
-  // test to mistake for a sent one (#868, PR #871 round 1).
-  await db.transaction(async (tx) => {
-    await tx.insert(emailVerificationTokensTable).values({ userId, tokenHash, expiresAt, pendingEmail: pendingEmail ?? null });
-    await sendEmail({ to: email, kind: "email_verification", ...emailContent }, tx, { insertUnderTestKey: false });
-  });
-}
 
 function setSessionCookie(res: Response, sid: string) {
   const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -285,7 +261,7 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
   // Per-account throttle (distributed stuffing / a targeted account). Keyed by
   // email, so it is independent of the per-IP limit above.
   const loginEmailLimit = await checkSharedRateLimit(
-    { endpoint: "auth.local-login", recipientEmail: normalizedEmail },
+    signInAddressScope(normalizedEmail),
     { limit: LOGIN_EMAIL_MAX, windowMs: LOGIN_EMAIL_WINDOW_MS },
   );
   if (!loginEmailLimit.allowed) {
@@ -347,9 +323,20 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
 
   // Refused before a session exists, decided under the row lock suspension
   // takes (plan, transition table); said only to someone who knew the password.
+  // The sign-in's time is kept on the account with its session, in one
+  // transaction, so the console's "last password sign-in" never names one that
+  // did not happen (PLAN_ADMIN_USERS_SUPPORT.md, increment 3). updated_at is
+  // left as it was: signing in is not an edit of the account. The write comes
+  // first: it takes the row's write lock before createSignInSession takes its
+  // share lock, so overlapping sign-ins queue rather than deadlock upgrading
+  // two share locks (PR #1660 round 1). A suspension refused below rolls the
+  // timestamp back with the session.
   let sid: string;
   try {
-    sid = await createSignInSession(sessionData, user.id);
+    sid = await db.transaction(async (tx) => {
+      await tx.update(usersTable).set({ lastPasswordSignInAt: new Date(), updatedAt: sql`${usersTable.updatedAt}` }).where(eq(usersTable.id, user.id));
+      return createSignInSession(sessionData, user.id, tx);
+    });
   } catch (err) {
     if (err instanceof SuspendedAccountError) {
       res.status(403).json({ error: SUSPENDED_MESSAGE, code: "ACCOUNT_SUSPENDED" });
@@ -409,24 +396,7 @@ router.post("/auth/forgot-password", async (req: Request, res: Response) => {
     return;
   }
 
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-
-  await db.insert(passwordResetTokensTable).values({
-    userId: user.id,
-    tokenHash,
-    expiresAt,
-  });
-
-  const resetUrl = `${getSiteBaseUrl()}/reset-password?token=${rawToken}`;
-
-  const emailContent = buildPasswordResetEmail(resetUrl);
-  await sendEmail({
-    to: user.email!,
-    kind: "password_reset",
-    ...emailContent,
-  });
+  await db.transaction((tx) => queuePasswordResetEmail(tx, user.id, user.email!));
 
   res.status(200).json({ message: GENERIC_RESET_MESSAGE });
 });

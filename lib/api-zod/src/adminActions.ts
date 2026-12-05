@@ -99,6 +99,14 @@ export const ADMIN_ACTION_VALUES = [
   // the repair's own transaction and naming the admin who started the
   // re-check (PLAN_ADMIN_USERS_SUPPORT.md, increment 2).
   "member_stripe_repair",
+  // The Sign-in and Email and support tabs (PLAN_ADMIN_USERS_SUPPORT.md,
+  // increment 3), each in the change's own transaction. An email is recorded
+  // as queued, never as delivered; an email choice is switched off only.
+  "member_password_reset_sent",
+  "member_verification_sent",
+  "member_signed_out_everywhere",
+  "member_sign_in_throttle_cleared",
+  "member_email_choice_off",
 ] as const;
 
 export type AdminAction = (typeof ADMIN_ACTION_VALUES)[number];

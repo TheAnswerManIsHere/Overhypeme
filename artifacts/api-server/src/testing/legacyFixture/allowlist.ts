@@ -197,6 +197,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     membershipValidUntil: "keep",
     pronouns: "keep",
     emailVerifiedAt: "synthetic:verified-at-created",
+    // 0219: when they last signed in with a password; not invented.
+    lastPasswordSignInAt: "null",
     // Launch Phase 5 (0114). The fixture's people are established accounts, so
     // each reads as onboarded at creation with an adult date of birth (a
     // synthetic one: a real date is personal data). No consent is invented.
@@ -619,7 +621,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   // of reported material, some of it child-safety evidence.
   exclude(s.contentReportsTable, "child-safety", "reports, legal reporters' contact details and minor reports, written from 0202 on"),
   exclude(s.contentRestrictionsTable, "child-safety", "what reports keep hidden, written from 0202 on; meaningless without the reports"),
-  exclude(s.reportMatchHashesTable, "child-safety", "an intimate-image report's match hashes, written from 0219 on (#1635); meaningless without the reports"),
+  exclude(s.reportMatchHashesTable, "child-safety", "an intimate-image report's match hashes, written from 0220 on (#1635); meaningless without the reports"),
   exclude(s.preservationClaimsTable, "child-safety", "preservation claims on reported material, written from 0202 on"),
   exclude(s.handlingCopiesTable, "child-safety", "copies of reported material for handling, written from 0202 on"),
   exclude(s.someoneElseAccountRestrictionsTable, "child-safety", "an upheld \"that's me\" report's account consequence, written from 0218 on; meaningless without the reports"),

@@ -45,6 +45,9 @@ export async function takeDownContent(
       // row names neither a fact nor a review; the detail says what it was.
       await tx.insert(adminActionsTable).values({
         factId: result.factId,
+        // The member it was taken from, so it appears in their History
+        // (PLAN_ADMIN_USERS_SUPPORT.md, increment 3).
+        subjectMemberId: result.ownerId,
         actorId: adminId,
         action: "content_takedown" satisfies AdminAction,
         detail: { kind: item.kind, key: item.key, ownerId: result.ownerId, reason, wasProfile: result.wasProfile },
