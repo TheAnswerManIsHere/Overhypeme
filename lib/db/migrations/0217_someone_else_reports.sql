@@ -13,11 +13,11 @@
 -- (Q46: 1). One unlifted row per account at most; lifted by David's audited
 -- restore, never automatically. It dies with the account (nothing to restrict).
 --
--- someone_else_refused_photos: a photo file (its stored SHA-256, never a
--- path or an image) refused for Someone Else from any account after an
--- upheld report (intent 10). Kept while the removal stands: lifted when the
--- upheld report's own restriction is lifted. The report is a plain reference
--- that a report's deletion nulls.
+-- someone_else_refused_photos: one row per (photo file, upheld report) that
+-- refuses the file for Someone Else from any account (intent 10). The file is
+-- its stored SHA-256, never a path or an image. A file is refused while any
+-- row for it exists; reversing one upheld report deletes only that report's
+-- row, so another upheld report still refuses the file (PR #1656, round 1).
 --
 -- Two indexes for the reads this adds: the memes built on an Overhype (read
 -- at every "that's me" report and at uphold), and the holds one report
@@ -45,11 +45,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS "uq_someone_else_account_restrictions_active"
   ON "someone_else_account_restrictions" ("user_id") WHERE lifted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS "someone_else_refused_photos" (
-  "sha256" varchar(64) PRIMARY KEY,
-  "report_id" bigint REFERENCES "content_reports"("id") ON DELETE SET NULL,
+  "sha256" varchar(64) NOT NULL,
+  "report_id" bigint NOT NULL REFERENCES "content_reports"("id") ON DELETE CASCADE,
   "refused_by" varchar REFERENCES "users"("id") ON DELETE SET NULL,
   "refused_at" timestamp with time zone NOT NULL DEFAULT now(),
-  "lifted_at" timestamp with time zone
+  PRIMARY KEY ("sha256", "report_id")
 );
 
 CREATE INDEX IF NOT EXISTS "IDX_memes_image_source_ai_image"

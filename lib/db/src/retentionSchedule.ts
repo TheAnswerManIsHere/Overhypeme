@@ -423,7 +423,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   },
   someone_else_refused_photos: {
     personal: "a photo file's SHA-256 and the admin who refused it; never the photo",
-    rules: [{ kind: "kept", reason: "kept while the upheld removal stands; lifted with the upheld report's own restriction" }],
+    rules: [{ kind: "kept", reason: "one row per upheld report, kept while that removal stands; deleted when it is reversed, with the hash in that report's snapshot (PR #1656, round 1)" }],
   },
   preservation_claims: { personal: "the owner's account id, and a fact's or comment's text, held while a report needs it", rules: [{ kind: "kept", reason: "a claim is the record that reported material was preserved, and released" }] },
   // ── Copyright (launch Phase 9, increment 3; Q13: 1) ────────────────────────

@@ -1,5 +1,5 @@
 /**
- * @purpose Migration 0217 (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4): content_restrictions accepts the `same_photo` cause and still refuses an unknown one, keeping every existing restriction; the two new tables hold at most one unlifted account restriction per account and one refusal per file; the account restriction dies with the account while a refusal outlives its report. A re-run changes nothing.
+ * @purpose Migration 0217 (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4): content_restrictions accepts the `same_photo` cause and still refuses an unknown one, keeping every existing restriction; the two new tables hold at most one unlifted account restriction per account and one refusal per file and report; the account restriction dies with the account and a refusal with its report. A re-run changes nothing.
  * @subsystem legal-safety
  */
 import { describe, it, before, after } from "node:test";
@@ -59,12 +59,12 @@ describe("migration 0217: Someone Else report consequences", () => {
     assert.equal(rows.length, 0);
   });
 
-  it("keeps one refusal per file, and it outlives its report", async () => {
+  it("keeps one refusal per file and report, and a report's refusal goes with the report", async () => {
     await db.execute(sql`INSERT INTO someone_else_refused_photos (sha256, report_id) VALUES (${SHA}, ${reportId})`);
-    await assert.rejects(db.execute(sql`INSERT INTO someone_else_refused_photos (sha256) VALUES (${SHA})`));
+    await assert.rejects(db.execute(sql`INSERT INTO someone_else_refused_photos (sha256, report_id) VALUES (${SHA}, ${reportId})`));
     await db.execute(sql`DELETE FROM content_restrictions WHERE report_id = ${reportId}`);
     await db.execute(sql`DELETE FROM content_reports WHERE id = ${reportId}`);
-    const [row] = (await db.execute(sql`SELECT report_id FROM someone_else_refused_photos WHERE sha256 = ${SHA}`)).rows as Array<{ report_id: number | null }>;
-    assert.equal(row?.report_id, null);
+    const rows = (await db.execute(sql`SELECT 1 FROM someone_else_refused_photos WHERE sha256 = ${SHA}`)).rows;
+    assert.equal(rows.length, 0);
   });
 });

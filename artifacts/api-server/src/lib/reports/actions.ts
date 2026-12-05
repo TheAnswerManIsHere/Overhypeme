@@ -36,7 +36,7 @@ import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
 import { ReportActionError, auditFactId, record, type Tx } from "./common";
 import { acceptNoticeIn } from "./copyright";
-import { liftRefusalForReport, qualifyingReportSql, someoneElseOf, upholdSomeoneElse } from "./someoneElse";
+import { releaseSomeoneElseReport, qualifyingReportSql, someoneElseOf, upholdSomeoneElse } from "./someoneElse";
 
 export { ReportActionError };
 
@@ -174,6 +174,8 @@ export async function dismissReport(reportId: number, adminId: string, note: str
     notMinor(report);
     await liftForReport(tx, report, adminId, note ?? "report dismissed");
     await releaseClaims(tx, report.id, adminId);
+    // A dismissed "that's me" report keeps no photo file's hash (PR #1656, round 1).
+    if (someoneElseOf(report)) await releaseSomeoneElseReport(tx, report.id);
     await close(tx, report, adminId, "dismissed", note);
     await record(tx, adminId, "report_dismissed", report, { note });
   });
@@ -193,7 +195,7 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
     else await liftRestrictions(tx, { id: restrictionId }, by);
     // Lifting an upheld report's own hold on the reported item reverses the
     // removal, so its photo file is no longer refused (increment 4, intent 10).
-    if (x.cause === "report" && x.reportId !== null) await liftRefusalForReport(tx, x.reportId);
+    if (x.cause === "report" && x.reportId !== null) await releaseSomeoneElseReport(tx, x.reportId);
     await tx.insert(adminActionsTable).values({
       factId: await auditFactId(tx, x.targetKind, x.targetKey), actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },

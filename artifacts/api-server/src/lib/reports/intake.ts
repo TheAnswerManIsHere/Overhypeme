@@ -168,8 +168,11 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       restrict = !(repeat && (repeat.rows[0]?.n ?? 0) > 0);
       if (restrict && input.kind !== "comment") await placeRestriction(tx, { kind: input.kind, key: target.key, cause: "report", reportId: report.id });
       // The Someone Else lineage is hidden with it, as the report's known
-      // copies, so a dismissal lifts them with the report's own hold.
-      if (restrict && someone) {
+      // copies, so a dismissal lifts them with the report's own hold. The
+      // per-address limit above covers the reported item's hold only: an
+      // earlier urgent report (a minor report, say) never hid the lineage
+      // (PR #1656, round 1). One hold per item, cause and report still holds.
+      if (someone) {
         for (const c of someone.copies) await placeRestriction(tx, { kind: c.kind, key: c.key, cause: "known_copy", reportId: report.id });
       }
     }

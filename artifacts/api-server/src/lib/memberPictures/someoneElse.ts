@@ -174,14 +174,13 @@ export const PHOTO_REFUSED = { error: "photo_refused", message: "We can't use th
 
 /**
  * Whether this stored photo's file is refused for Someone Else (increment 4,
- * intent 10): its stored SHA-256 is on `someone_else_refused_photos`,
- * unlifted. A photo with no stored hash is not refused here.
+ * intent 10): its stored SHA-256 is on `someone_else_refused_photos`. A photo with no stored hash is not refused here.
  */
 export async function isRefusedPhoto(objectPath: string): Promise<boolean> {
   const r = await db.execute<{ refused: boolean }>(sql`
     SELECT EXISTS (
       SELECT 1 FROM upload_image_metadata u JOIN someone_else_refused_photos x ON x.sha256 = u.arachnid_sha256_hex
-      WHERE u.object_path = ${objectPath} AND x.lifted_at IS NULL
+      WHERE u.object_path = ${objectPath}
     ) AS refused`);
   return r.rows[0]?.refused === true;
 }

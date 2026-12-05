@@ -155,6 +155,38 @@ describe("a \"that's me\" report on a Someone Else Overhype", () => {
   });
 });
 
+describe("round 1 corrections", () => {
+  it("an earlier urgent report from the same address hid the item only; a \"that's me\" report still hides the lineage", async () => {
+    const owner = await user();
+    const o = await overhype(owner, hash());
+    const m = await memeOn(owner, { aiImageId: o });
+    const addressHash = `addr-${randomUUID()}`;
+    await submitReport(thatsMe("overhype", await slugOf(o), { category: "minor", addressHash }), asReq);
+    assert.equal(await isRestricted("overhype", o), true);
+    assert.equal(await isRestricted("meme", m.id), false, "a minor report hides the item only");
+    await submitReport(thatsMe("overhype", await slugOf(o), { addressHash }), asReq);
+    assert.equal(await isRestricted("meme", m.id), true, "the lineage is hidden despite the address limit");
+    const holds = await db.select().from(contentRestrictionsTable).where(and(
+      eq(contentRestrictionsTable.targetKind, "overhype"), eq(contentRestrictionsTable.targetKey, String(o)), isNull(contentRestrictionsTable.liftedAt)));
+    assert.equal(holds.length, 1, "the item itself still takes one urgent hold per address");
+  });
+
+  it("a report on a meme whose source Overhype is gone hides its siblings, and upholding it turns the uploader's Someone Else off", async () => {
+    await someoneElseOn();
+    const owner = await user();
+    const o = await overhype(owner, hash());
+    const reported = await memeOn(owner, { aiImageId: o });
+    const sibling = await memeOn(owner, { aiImageId: o });
+    await db.delete(userAiImagesTable).where(eq(userAiImagesTable.id, o));
+    await submitReport(thatsMe("meme", reported.slug), asReq);
+    assert.equal(await isRestricted("meme", reported.id), true);
+    assert.equal(await isRestricted("meme", sibling.id), true, "a sibling found by the recorded source id");
+    await upholdReport((await reportFor("meme", String(reported.id))).id, admin, null);
+    assert.equal(await someoneElseRefusal(null, owner), "account");
+    await someoneElseDefault();
+  });
+});
+
 describe("upholding it", () => {
   before(someoneElseOn);
   after(someoneElseDefault);
@@ -209,23 +241,46 @@ describe("upholding it", () => {
     assert.ok(copy!.holdUntil! <= new Date(), "the uploader's engine copy of the photo is released for cleanup at once");
   });
 
-  it("refuses the photo file for Someone Else from any account, and lifting the upheld report's own hold lifts the refusal", async () => {
+  it("refuses the photo file for Someone Else from any account while any upheld removal of it stands, then keeps no hash (round 1)", async () => {
     const owner = await user();
     const later = await user();
     const sha = hash();
     const path = `/objects/uploads/${PREFIX}${randomUUID()}.jpg`;
     await db.insert(uploadImageMetadataTable).values({ objectPath: path, userId: later, width: 10, height: 10, fileSizeBytes: 10, arachnidSha256Hex: sha } as never);
-    const o = await overhype(owner, sha);
+    const first = await overhype(owner, sha);
+    const second = await overhype(await user(), sha);
     assert.equal(await isRefusedPhoto(path), false);
-    await submitReport(thatsMe("overhype", await slugOf(o)), asReq);
-    const r = await reportFor("overhype", String(o));
-    await upholdReport(r.id, admin, null);
+    const ids: number[] = [];
+    for (const o of [first, second]) {
+      await submitReport(thatsMe("overhype", await slugOf(o)), asReq);
+      const r = await reportFor("overhype", String(o));
+      await upholdReport(r.id, admin, null);
+      ids.push(r.id);
+    }
     assert.equal(await isRefusedPhoto(path), true, "another account's upload of the same file");
 
-    const [hold] = await db.select().from(contentRestrictionsTable).where(and(
-      eq(contentRestrictionsTable.reportId, r.id), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt)));
-    await liftOneRestriction(hold!.id, admin, "reversed");
-    assert.equal(await isRefusedPhoto(path), false, "kept only while the removal stands");
+    const holdOf = async (reportId: number) => (await db.select().from(contentRestrictionsTable).where(and(
+      eq(contentRestrictionsTable.reportId, reportId), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt))))[0]!;
+    const snapSha = async (reportId: number) => ((await reportFor("overhype", String(reportId === ids[0] ? first : second))).targetSnapshot["someoneElse"] as { sha256: string | null }).sha256;
+
+    await liftOneRestriction((await holdOf(ids[0]!)).id, admin, "reversed");
+    assert.equal(await isRefusedPhoto(path), true, "the second upheld removal still refuses the file");
+    assert.equal(await snapSha(ids[0]!), null, "the reversed report keeps no hash");
+    assert.equal(await snapSha(ids[1]!), sha);
+
+    await liftOneRestriction((await holdOf(ids[1]!)).id, admin, "reversed");
+    assert.equal(await isRefusedPhoto(path), false, "refused only while a removal stands");
+    const rows = await db.select().from(someoneElseRefusedPhotosTable).where(eq(someoneElseRefusedPhotosTable.sha256, sha));
+    assert.equal(rows.length, 0, "no refusal row keeps the hash");
+  });
+
+  it("a dismissed report keeps no photo file's hash (round 1)", async () => {
+    const o = await overhype(await user(), hash());
+    await submitReport(thatsMe("overhype", await slugOf(o)), asReq);
+    const r = await reportFor("overhype", String(o));
+    await dismissReport(r.id, admin, null);
+    const after = await reportFor("overhype", String(o));
+    assert.equal((after.targetSnapshot["someoneElse"] as { sha256: string | null }).sha256, null);
   });
 
   it("a Someone Else picture from a refused file that finishes afterwards arrives hidden; a Me picture does not", async () => {

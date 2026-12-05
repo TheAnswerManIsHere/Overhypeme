@@ -82,20 +82,32 @@ export async function someoneLineageOf(kind: ReportTargetKind, key: string, exec
   if (id === null) return null;
   let overhypeId: number;
   let madeFromSomeone = false;
+  let madeBy: string | null = null;
   if (kind === "overhype") {
     overhypeId = id;
   } else if (kind === "meme") {
-    const [m] = await executor.select({ imageSource: memesTable.imageSource, searchExcluded: memesTable.searchExcluded })
+    const [m] = await executor.select({ imageSource: memesTable.imageSource, searchExcluded: memesTable.searchExcluded, createdById: memesTable.createdById })
       .from(memesTable).where(eq(memesTable.id, id)).limit(1);
     const source = m ? aiImageIdOfMemeSource(m.imageSource) : null;
     if (source === null) return null;
     overhypeId = source;
     madeFromSomeone = m!.searchExcluded === true;
+    madeBy = m!.createdById ?? null;
   } else {
     return null;
   }
   const found = await someoneOverhype(overhypeId, executor);
-  if (!found) return madeFromSomeone ? { overhypeId: null, ownerId: null, sha256: null, copies: [] } : null;
+  if (!found) {
+    if (!madeFromSomeone) return null;
+    // The source Overhype is gone but the meme recorded it (PR #1656, round
+    // 1): its siblings are still found by the recorded id, and its creator is
+    // the Overhype's owner, since only an Overhype's owner can make a meme on
+    // it. The photo file's hash went with the source, so it is not refused.
+    const copies: KnownCopy[] = (await memesBuiltOn("aiImageId", [String(overhypeId)], executor))
+      .filter((memeId) => memeId !== id)
+      .map((memeId) => ({ kind: "meme" as const, key: String(memeId), why: "embeds" as const }));
+    return { overhypeId: null, ownerId: madeBy, sha256: null, copies };
+  }
   const copies: KnownCopy[] = [];
   if (kind !== "overhype") copies.push({ kind: "overhype", key: String(overhypeId), why: "source" });
   for (const memeId of await memesBuiltOn("aiImageId", [String(overhypeId)], executor)) {
@@ -163,11 +175,7 @@ export async function upholdSomeoneElse(tx: Tx, report: ContentReport, adminId: 
   if (!snap.sha256) return out;
   const refused = await tx.insert(someoneElseRefusedPhotosTable)
     .values({ sha256: snap.sha256, reportId: report.id, refusedBy: adminId })
-    .onConflictDoUpdate({
-      target: someoneElseRefusedPhotosTable.sha256,
-      set: { reportId: report.id, refusedBy: adminId, refusedAt: new Date(), liftedAt: null },
-      setWhere: sql`${someoneElseRefusedPhotosTable.liftedAt} IS NOT NULL`,
-    })
+    .onConflictDoNothing()
     .returning({ sha256: someoneElseRefusedPhotosTable.sha256 });
   out.photoRefused = refused.length > 0;
   if (!snap.ownerId) return out;
@@ -198,14 +206,18 @@ export async function upholdSomeoneElse(tx: Tx, report: ContentReport, adminId: 
 }
 
 /**
- * The upheld report's removal no longer stands — David lifted its own
- * restriction on the reported item — so its photo file is no longer refused
- * (the retention rule: kept while the removal stands). The account
- * restriction is separate and lifts only by David's restore.
+ * This report no longer supports a removal — David lifted an upheld report's
+ * own hold on the reported item, or dismissed it — so it no longer refuses its
+ * photo file, and the file's hash is cleared from its snapshot (the retention
+ * rule: kept while the removal stands). Another upheld report's refusal of the
+ * same file stands (PR #1656, round 1). The account restriction is separate
+ * and lifts only by David's restore.
  */
-export async function liftRefusalForReport(tx: Executor, reportId: number): Promise<void> {
-  await tx.update(someoneElseRefusedPhotosTable).set({ liftedAt: new Date() })
-    .where(and(eq(someoneElseRefusedPhotosTable.reportId, reportId), isNull(someoneElseRefusedPhotosTable.liftedAt)));
+export async function releaseSomeoneElseReport(tx: Tx, reportId: number): Promise<void> {
+  await tx.delete(someoneElseRefusedPhotosTable).where(eq(someoneElseRefusedPhotosTable.reportId, reportId));
+  await tx.execute(sql`
+    UPDATE content_reports SET target_snapshot = jsonb_set(target_snapshot, '{someoneElse,sha256}', 'null'::jsonb)
+    WHERE id = ${reportId} AND target_snapshot->'someoneElse' ? 'sha256' AND target_snapshot->'someoneElse'->>'sha256' IS NOT NULL`);
 }
 
 /** The account's current Someone Else restriction, for the admin profile; null when it has none. */
