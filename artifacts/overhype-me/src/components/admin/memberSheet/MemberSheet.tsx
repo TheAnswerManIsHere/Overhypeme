@@ -510,9 +510,14 @@ function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewer
               : member.dateOfBirth ?? "None stored yet."}
           </Field>
         </Fields>
-        <div className="flex gap-2">
-          <Input type="date" aria-label="Corrected date of birth" value={dob} onChange={(e) => { setDob(e.target.value); setDobState({ kind: "idle" }); }} className="flex-1" />
-          <Button variant="outline" onClick={() => void correctDob()} isLoading={dobState.kind === "saving"} disabled={!dob || dobState.kind === "saving"}>Correct date of birth</Button>
+        <div className="space-y-1">
+          <label htmlFor="admin-dob-input" className="block text-sm font-medium">New date of birth</label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="w-full sm:w-56">
+              <Input id="admin-dob-input" type="date" aria-label="Corrected date of birth" value={dob} onChange={(e) => { setDob(e.target.value); setDobState({ kind: "idle" }); }} />
+            </div>
+            <Button variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => void correctDob()} isLoading={dobState.kind === "saving"} disabled={!dob || dobState.kind === "saving"}>Correct date of birth</Button>
+          </div>
         </div>
         <SaveStatus state={dobState} />
       </Section>
@@ -544,9 +549,6 @@ function SignInTab({ member, onMember }: TabProps) {
           </Button>
         )}
         <SaveStatus state={state} />
-        <p className="text-xs text-muted-foreground">
-          An admin can no longer set a member&apos;s password. A member who can&apos;t sign in resets it from the sign-in page.
-        </p>
       </Section>
     </div>
   );
