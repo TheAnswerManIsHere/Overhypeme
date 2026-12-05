@@ -639,6 +639,45 @@ test.describe("keyboard journeys: submitting and answering", () => {
     await expect(control).toBeFocused();
   });
 
+  test("a feed card's comments stay open when Escape closes a window opened inside it, and close on Escape pressed in the card (PR #1648)", async ({ page }) => {
+    const home = INVENTORY.find((e) => e.id === "home")!;
+    await home.prepare!(page);
+    // After the shared stubs, so this one answers: the later route wins.
+    await page.route(/\/api\/facts\/501\/comments/, (r) => r.fulfill({ json: {
+      comments: [{ id: 77, text: "This one is legendary.", authorName: "Sam", authorHandle: null, authorImage: null, authorId: "someone-else", createdAt: "2026-12-01T10:00:00Z", reactionCounts: {}, viewerReaction: null }],
+      total: 1,
+    } }));
+    await page.goto(home.url);
+    await home.ready(page);
+    const toggle = page.locator('button[title="Comments"][aria-expanded]').first();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const report = page.getByTestId("report-comment").first();
+    await expect(report).toBeVisible();
+
+    // The comment's Report window: Escape closes it, the comments stay, focus is back on Report.
+    await report.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("report-window")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("report-window")).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(report).toBeFocused();
+
+    // The card's Share window: the same.
+    await page.locator('button[title="Share"]').first().click();
+    const share = page.getByRole("dialog");
+    await expect(share).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(share).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    // Escape pressed in the card itself still folds the comments away.
+    await report.focus();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("a creator's page: the tabs by the arrow keys", async ({ page }) => {
     await openEntry(page, INVENTORY.find((e) => e.id === "creator")!);
     const tabs = page.getByRole("tablist", { name: "What they made" });

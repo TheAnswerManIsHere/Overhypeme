@@ -264,7 +264,7 @@ export default function FactDetail() {
         <ShareModal
           open
           onClose={() => setShareOpen(false)}
-         
+          path={`/facts/${factId}`}
           factId={factId}
           shareText={factShareText(fact.text)}
         />
