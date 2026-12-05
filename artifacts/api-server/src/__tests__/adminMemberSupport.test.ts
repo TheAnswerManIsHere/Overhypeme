@@ -134,7 +134,7 @@ describe("search", () => {
   });
 
   it("finds a suspended member and one whose deletion is pending, and says so", async () => {
-    const suspended = await member({ displayName: `state${RUN}a`, suspendedAt: new Date(), suspensionReason: "test" } as never);
+    const suspended = await member({ displayName: `state${RUN}a`, suspendedAt: new Date(), suspendedReason: "test" });
     const leaving = await member({ displayName: `state${RUN}b` });
     await acceptAccountDeletion(leaving, { requestedBy: "self", kick: false });
     const res = await asAdmin(request(app).get(`/admin/users?search=state${RUN}`));

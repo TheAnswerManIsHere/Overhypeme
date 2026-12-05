@@ -115,10 +115,12 @@ test.describe("Keyboard foundation", () => {
     await page.setViewportSize(DESKTOP);
     expect((await context.request.post("/api/auth/dev-admin-login")).ok()).toBe(true);
     await page.goto("/admin/users");
-    const opener = page.getByRole("button", { name: "Add User" }).filter({ visible: true }).first();
+    // The member sheet (PLAN_ADMIN_USERS_SUPPORT.md): opened from a search result.
+    await page.getByTestId("member-search").fill("e2e-");
+    const opener = page.getByTestId("member-result").first();
     await opener.focus();
     await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Add user" });
+    const dialog = page.getByTestId("member-sheet");
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     for (let i = 0; i < 15; i++) {

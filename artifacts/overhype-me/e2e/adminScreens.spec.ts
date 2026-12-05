@@ -128,8 +128,12 @@ test.describe("Admin described screens", () => {
       title: "Users",
       nav: "Users",
       content: async (page) => {
-        await expect(page.getByRole("button", { name: /add user/i })).toBeVisible();
-        await expect(page.getByText(/^\d+ users?$/)).toBeVisible();
+        // The support desk (PLAN_ADMIN_USERS_SUPPORT.md): a search box and three tabs, no Add User.
+        await expect(page.getByRole("textbox", { name: "Find a member" })).toBeVisible();
+        for (const tab of ["Find a member", "Account deletions", "Administrators"]) {
+          await expect(page.getByRole("tab", { name: new RegExp(`^${tab}`) })).toBeVisible();
+        }
+        await expect(page.getByRole("button", { name: /add user/i })).toHaveCount(0);
       },
     },
     {

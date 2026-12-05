@@ -243,7 +243,7 @@ runs in a transaction for this) and the Google and Apple path
 expires_at > now()`. A sign-up that fails leaves the invite usable; an
 invite is consumed once, ever, by whoever holds the link (Q11: 1); the
 Invites screen shows the joined account's address beside the invited one.
-The admin's "Add user" takes no invite. `phase13.invites.test.ts` fails when
+Admins create no accounts (Add User is retired). `phase13.invites.test.ts` fails when
 a new account-creating route does not call it. **Until launch Phase 18 a
 sign-up without an invite still succeeds**; Phase 18 refuses on the same
 consume result.
@@ -351,9 +351,9 @@ of the user** in the same transaction as the write and keeps the caller's
 own (launch Phase 5, increment 2) — "the caller's own" being
 `req.authSessionId`, the session the middleware actually authenticated, not
 `getSessionId(req)`, which names a stale Bearer token even when the cookie
-beside it is what signed the request in. The operator route
-`POST /admin/users/set-password` ends all of the user's sessions the same
-way.
+beside it is what signed the request in. There is no operator route that
+sets a member's password: `POST /admin/users/set-password` was retired
+(PLAN_ADMIN_USERS_SUPPORT.md, Q4: 1); a member who cannot sign in resets it.
 
 ## Account lifecycle: suspension and deletion
 

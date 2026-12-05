@@ -488,90 +488,113 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
     }
   });
 
-  // PR287 steps 6, 8, 23 and R8, and PR425 R7 for Users. The grant is read on
-  // the seeded paid account; the revoke runs on a user this test creates (and
-  // deletes), never on the seeded one the other suites depend on.
-  test("Users shows each tier, an admin grant as a grant, creates a Legendary user, and keeps a revoked grant", async ({ page, context }) => {
+  // PR287 steps 6, 8, 23 and PR425 R7 for Users, on the support desk
+  // (PLAN_ADMIN_USERS_SUPPORT.md, increment 1). The grant is read on the seeded
+  // paid account; the grant and revoke run on an account this test signs up
+  // (and deletes), never on the seeded one the other suites depend on. Admins
+  // no longer create accounts: members sign up.
+  test("Users finds each tier, shows an admin grant as a grant, and keeps a revoked grant", async ({ page, context, browser }) => {
     expect((await context.request.post("/api/auth/dev-admin-login")).ok()).toBe(true);
     await expectAdminScreen(page, "/admin/users");
     const adminName = String((await (await context.request.get("/api/auth/user")).json()).user.displayName ?? "");
     expect(adminName, "the dev admin needs a display name for its grant label").not.toBe("");
 
-    const row = (email: string) => page.locator("div.cursor-pointer").filter({ hasText: email });
-    await page.getByPlaceholder("Search name, email, or ID…").fill("e2e-");
+    await expect(page.getByRole("button", { name: /add user/i }), "Add User is gone: members sign up").toHaveCount(0);
+    await expect(page.getByTestId("member-search-prompt"), "the page lists nobody until a search is typed").toBeVisible();
+
+    const search = page.getByTestId("member-search");
+    const row = (email: string) => page.getByTestId("member-result").filter({ hasText: email });
+    await search.fill("e2e-");
     const paidRow = row(PAID_ACCOUNT.email);
     const freeRow = row(FREE_ACCOUNT.email);
-    await expect(paidRow.locator('[aria-label="Legendary"]'), "PR287 step 23: the paid account's row should show the Legendary icon").toBeVisible();
+    await expect(paidRow.locator('[aria-label="Legendary"]'), "PR287 step 23: the paid account's result should show the Legendary icon").toBeVisible();
     await expect(paidRow.locator('[aria-label="Registered"]'), "PR287 step 23: ...and not the Registered one").toHaveCount(0);
-    await expect(freeRow.locator('[aria-label="Registered"]'), "PR287 step 23: the free account's row should show the Registered icon").toBeVisible();
+    await expect(freeRow.locator('[aria-label="Registered"]'), "PR287 step 23: the free account's result should show the Registered icon").toBeVisible();
     await expect(freeRow.locator('[aria-label="Legendary"]'), "PR287 step 23: ...and not the Legendary one").toHaveCount(0);
 
-    const panel = page.locator("div.rounded-sm.overflow-hidden").filter({ hasText: "Membership Status" });
-    const lifetime = panel.locator("div").filter({ has: page.getByText("Legendary for Life", { exact: true }) }).last();
+    const sheet = page.getByTestId("member-sheet");
+    const membership = sheet.getByTestId("member-billing-membership");
+    const closeSheet = () => sheet.getByRole("button", { name: "Close the member" }).click();
 
     // PR287 step 6 — the seeded grant reads as a grant: who and why, no amount, no payment id.
     await paidRow.click();
-    await expect(lifetime.getByText(/^Granted /), "PR287 step 6: the paid account's lifetime row should read Granted").toBeVisible();
-    await expect(panel.locator('a[title="Open payment in Stripe"]'), "PR287 step 6: an admin grant shows no payment-intent link").toHaveCount(0);
-    await expect(panel, "PR287 step 6: an admin grant shows no amount").not.toContainText(/[$£€]\s?\d|\d\.\d{2}\s?(USD|GBP|EUR)/i);
-    await expect(lifetime.getByText(`(admin: ${adminName})`), "PR287 step 6: the grant names who granted it").toBeVisible();
+    await sheet.getByTestId("member-tab-billing").click();
+    await expect(membership.getByText(/^Granted /), "PR287 step 6: the paid account's lifetime reads Granted").toBeVisible();
+    await expect(membership.locator('a[title="Open payment in Stripe"]'), "PR287 step 6: an admin grant shows no payment-intent link").toHaveCount(0);
+    await expect(membership, "PR287 step 6: an admin grant shows no amount").not.toContainText(/[$£€]\s?\d|\d\.\d{2}\s?(USD|GBP|EUR)/i);
+    await expect(membership, "PR287 step 6: the grant names who granted it").toContainText(`(admin: ${adminName})`);
     await expect(
-      lifetime.getByText("“E2E paid test account (seeded by scripts/seed-e2e-test-accounts.ts)”"),
+      membership.getByText("“E2E paid test account (seeded by scripts/seed-e2e-test-accounts.ts)”"),
       "PR287 step 6: the grant shows why, quoted",
     ).toBeVisible();
+    await closeSheet();
 
-    // PR287 R8 — the create-user form submits and the new user appears in the list.
+    // A member who signed up, in a browser of their own.
     const email = `e2e-7b-${Date.now()}@example.test`;
     let createdId: string | null = null;
     try {
-      await page.getByRole("button", { name: "Add User" }).click();
-      const modal = page.locator("div.max-w-md").filter({ has: page.getByRole("heading", { name: "Add User" }) });
-      await modal.getByPlaceholder("Name inserted into personalized facts (e.g. David Franklin)").fill("E2E 7b Created");
-      await modal.getByPlaceholder("user@example.com").fill(email);
-      await modal.getByPlaceholder("Min. 8 characters").fill("e2e-7b-password");
-      await modal.getByRole("button", { name: "Legendary" }).click();
-      const created = page.waitForResponse((r) => r.url().endsWith("/api/admin/users") && r.request().method() === "POST");
-      await modal.getByRole("button", { name: "Create User" }).click();
-      const createdRes = await created;
-      if (createdRes.ok()) createdId = String((await createdRes.json()).user.id);
-      await expect(modal, "PR287 R8: the form should close once the user is created").toHaveCount(0);
-      await expect(row(email), "PR287 R8: the new user should appear in the list").toBeVisible();
+      const signup = await browser.newContext();
+      try {
+        const own = await signup.newPage();
+        await own.goto("/login", { waitUntil: "domcontentloaded" });
+        const registered = await own.evaluate(async (address) => {
+          const csrf = document.cookie.split("; ").find((c) => c.startsWith("csrf_token="))?.slice("csrf_token=".length);
+          const res = await fetch("/api/auth/register", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json", ...(csrf ? { "X-CSRF-Token": csrf } : {}) },
+            body: JSON.stringify({ email: address, password: "e2e-7b-password", displayName: "E2E 7b Signed Up", firstName: "E2E", lastName: "Signed Up" }),
+          });
+          return { status: res.status, body: (await res.json()) as { user?: { id: string }; error?: string } };
+        }, email);
+        expect(registered.status, `signing up ${email}: ${registered.body.error ?? ""}`).toBe(201);
+        createdId = registered.body.user!.id;
+      } finally {
+        await signup.close();
+      }
 
-      // PR287 step 8 — revoke that user's grant; the row stays, marked revoked, naming who revoked it.
+      await search.fill(email);
       await row(email).click();
-      await expect(lifetime.getByText(/^Granted /)).toBeVisible();
-      await panel.getByRole("button", { name: "Revoke" }).click();
-      await expect(lifetime.getByText(/^Revoked grant /), "PR287 step 8: the revoked grant should still be listed, marked Revoked grant").toBeVisible();
+      await sheet.getByTestId("member-tab-billing").click();
+
+      // PR287 step 8 — grant, then revoke; the record stays, marked revoked, naming who revoked it.
+      await sheet.getByTestId("member-lifetime-grant").click();
+      await expect(membership.getByText(/^Granted /)).toBeVisible();
+      await sheet.getByTestId("member-lifetime-revoke").click();
+      await expect(membership.getByText(/^Revoked grant /), "PR287 step 8: the revoked grant should still be listed, marked Revoked grant").toBeVisible();
       await expect(
-        lifetime.getByText(new RegExp(`^Revoked \\S+ by ${adminName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)),
+        membership.getByText(new RegExp(`^Revoked .+ by ${adminName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)),
         "PR287 step 8: the revoked grant should name who revoked it",
       ).toBeVisible();
 
-      // Launch Phase 5, Increment 6b — the withdrawn NSFW opt-in has no toggle in the editor.
-      await expect(page.getByText("NSFW Mode"), "6b: the editor offers no NSFW opt-in").toHaveCount(0);
+      // Launch Phase 5, Increment 6b — the withdrawn NSFW opt-in has no toggle anywhere in the sheet.
+      await expect(page.getByText("NSFW Mode"), "6b: the sheet offers no NSFW opt-in").toHaveCount(0);
 
       // Issue #1110 (PR #1216 round 1) — a suspension draft never outlives its account:
-      // a note typed, then the panel closed and the account reselected, opens empty.
-      await page.getByRole("button", { name: "Suspend User" }).click();
+      // a note typed, the sheet left without saving and the member reopened, opens empty.
+      await sheet.getByTestId("member-tab-content").click();
+      await sheet.getByRole("button", { name: "Suspend", exact: true }).click();
       await page.locator("#suspend-member-note").fill("a note for someone else");
-      await page.getByTitle("Close").click();
+      await closeSheet();
+      await expect(sheet.getByTestId("member-leave-confirm"), "leaving with a typed note asks first").toBeVisible();
+      await sheet.getByTestId("member-leave-confirm-button").click();
       await row(email).click();
-      await page.getByRole("button", { name: "Suspend User" }).click();
-      await expect(page.locator("#suspend-member-note"), "1110: a closed draft's note is discarded").toHaveValue("");
-      await expect(page.locator("#suspend-reason"), "1110: a closed draft's reason is discarded").toHaveValue("");
-      await page.locator("#suspend-member-note").locator("..").getByRole("button", { name: "Cancel", exact: true }).click();
+      await sheet.getByTestId("member-tab-content").click();
+      await sheet.getByRole("button", { name: "Suspend", exact: true }).click();
+      await expect(page.locator("#suspend-member-note"), "1110: a left draft's note is discarded").toHaveValue("");
+      await expect(page.locator("#suspend-reason"), "1110: a left draft's reason is discarded").toHaveValue("");
 
-      // Launch Phase 5, Increment 6a — suspend with a reason, shown to the admin with a badge; unsuspend clears it.
-      await page.getByRole("button", { name: "Suspend User" }).click();
-      const suspend = page.getByRole("button", { name: "Suspend", exact: true });
+      // Launch Phase 5, Increment 6a — suspend with a reason, shown to the admin with a tag; unsuspend clears it.
+      const suspend = sheet.getByTestId("member-suspension").getByRole("button", { name: "Suspend", exact: true });
       await expect(suspend, "6a: suspending needs a reason").toBeDisabled();
       await page.locator("#suspend-reason").fill("e2e suspension check");
       await suspend.click();
-      await expect(row(email).getByText("SUSPENDED"), "6a: the row is marked suspended").toBeVisible();
       await expect(page.getByText("Reason (admins only): e2e suspension check"), "6a: the admin sees the reason").toBeVisible();
-      await page.getByRole("button", { name: "Unsuspend User" }).click();
+      await expect(row(email).getByText("SUSPENDED"), "6a: the result is marked suspended").toBeAttached();
+      await sheet.getByRole("button", { name: "Unsuspend" }).click();
+      await expect(sheet.getByText("Not suspended."), "6a: unsuspending clears it").toBeVisible();
       await expect(row(email).getByText("SUSPENDED"), "6a: unsuspending clears the mark").toHaveCount(0);
-      await page.getByRole("button", { name: "Delete User" }).click();
+      await sheet.getByTestId("member-delete").click();
       const confirm = page.locator("div.max-w-sm").filter({ hasText: "Confirm Hard Delete" });
       await expect(confirm.getByText(/this overrides that request/), "6a: the delete confirmation says it overrides a member's own request").toBeVisible();
       await confirm.getByRole("button", { name: "Cancel" }).click();

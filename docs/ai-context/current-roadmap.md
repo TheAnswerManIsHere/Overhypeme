@@ -248,10 +248,8 @@ KITT work a launch phase needs and a second app would need identically;
   `admin_grant` entitlement — actor, reason, timestamp, revocation — never a
   fake payment and never a tier field; direct tier editing on an existing
   user's Admin → Users screen is gone, not merely hidden (the Add User
-  modal's starting-tier picker is a separate surface; choosing Legendary
-  there routes through the same `admin_grant` write rather than a direct
-  field set, while Registered/Unregistered are written directly since a
-  brand-new account has no entitlement history to derive from). **Scope was
+  modal that had a starting-tier picker was itself removed later:
+  members sign up, PLAN_ADMIN_USERS_SUPPORT.md). **Scope was
   narrowed mid-build** (David,
   2026-07-30): reconciliation — the job that would repair a webhook Stripe
   never successfully delivers — did not converge after four review rounds and
