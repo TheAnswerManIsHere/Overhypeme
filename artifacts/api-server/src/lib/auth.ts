@@ -272,15 +272,22 @@ type SessionExecutor = Pick<typeof db, "delete">;
  * `sess.user.id`. Pass a transaction as `executor` so the revocation commits
  * or rolls back with the password write it belongs to.
  */
+/**
+ * A session that belongs to the member: by the indexed `user_id` column and,
+ * for defence in depth, a legacy row whose user id lives only in the jsonb
+ * `sess.user.id`. The one rule for "their sessions", shared by sign-out
+ * everywhere and the console's list of their sign-ins.
+ */
+export function sessionBelongsToUser(userId: string) {
+  return or(eq(sessionsTable.userId, userId), sql`${sessionsTable.sess} -> 'user' ->> 'id' = ${userId}`);
+}
+
 export async function revokeUserSessions(
   executor: SessionExecutor,
   userId: string,
   keepSid?: string,
 ): Promise<number> {
-  const belongsToUser = or(
-    eq(sessionsTable.userId, userId),
-    sql`${sessionsTable.sess} -> 'user' ->> 'id' = ${userId}`,
-  );
+  const belongsToUser = sessionBelongsToUser(userId);
   const rows = await executor
     .delete(sessionsTable)
     .where(keepSid ? and(belongsToUser, ne(sessionsTable.sid, keepSid)) : belongsToUser)

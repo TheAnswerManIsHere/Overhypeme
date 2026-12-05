@@ -599,6 +599,26 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       await sheet.getByRole("button", { name: "Unsuspend" }).click();
       await expect(sheet.getByText("Not suspended."), "6a: unsuspending clears it").toBeVisible();
       await expect(row(email).getByText("SUSPENDED"), "6a: unsuspending clears the mark").toHaveCount(0);
+
+      // Support desk, increment 3 — the four tabs read the real server: what they agreed to at sign-up,
+      // their sign-ins (none live after the suspension), their email lists, and History naming each admin change.
+      await sheet.getByTestId("member-tab-account").click();
+      await expect(sheet.getByTestId("member-legal-list"), "increment 3: the Account tab lists what they agreed to").toBeVisible();
+      await expect(sheet.getByTestId("member-first-name"), "increment 3: first name is edited in the form").toHaveValue("E2E");
+      await sheet.getByTestId("member-tab-signin").click();
+      // The suspension above signed them out everywhere (plan, Must Not Change), so no sign-in is live.
+      await expect(sheet.getByTestId("member-sessions"), "increment 3: the suspension above ended the registration's sign-in").toContainText("Not signed in anywhere.");
+      await expect(sheet.getByTestId("member-last-password-sign-in"), "increment 3: no password sign-in yet").toHaveText("Not recorded");
+      await sheet.getByTestId("member-tab-email").click();
+      await expect(sheet.getByTestId("member-email-choices"), "increment 3: each list is shown").toContainText("Fact of the Day");
+      await sheet.getByTestId("member-tab-history").click();
+      const historyList = sheet.getByTestId("member-history-list");
+      for (const said of ["Legendary for Life granted", "Legendary for Life revoked", "Suspended", "Unsuspended"]) {
+        await expect(historyList.getByText(said, { exact: true }).first(), `increment 3: History says "${said}"`).toBeVisible();
+      }
+      await expect(historyList, "increment 3: History names who acted").toContainText(`by ${adminName}`);
+      await sheet.getByTestId("member-tab-content").click();
+
       await sheet.getByTestId("member-delete").click();
       const confirm = page.locator("div.max-w-sm").filter({ hasText: "Confirm Hard Delete" });
       await expect(confirm.getByText(/this overrides that request/), "6a: the delete confirmation says it overrides a member's own request").toBeVisible();

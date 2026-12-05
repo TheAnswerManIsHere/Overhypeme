@@ -197,6 +197,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     membershipValidUntil: "keep",
     pronouns: "keep",
     emailVerifiedAt: "synthetic:verified-at-created",
+    // 0219: when they last signed in with a password; not invented.
+    lastPasswordSignInAt: "null",
     // Launch Phase 5 (0114). The fixture's people are established accounts, so
     // each reads as onboarded at creation with an adult date of birth (a
     // synthetic one: a real date is personal data). No consent is invented.

@@ -19,6 +19,8 @@ export const EMAIL_CHOICE_SOURCES = [
   "mail_client_one_click",
   "complaint",
   "hard_bounce",
+  // An administrator switched it off from Admin → Users (0219; never on).
+  "admin",
 ] as const;
 export type EmailChoiceSource = (typeof EMAIL_CHOICE_SOURCES)[number];
 
@@ -39,7 +41,7 @@ export const emailListChoicesTable = pgTable("email_list_choices", {
 }, (t) => [
   primaryKey({ columns: [t.userId, t.topic] }),
   check("email_list_choices_topic_check", sql`(${t.topic})::text = ANY (ARRAY['fact_of_the_day'::text, 'product_news'::text])`),
-  check("email_list_choices_source_check", sql`(${t.source})::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text])`),
+  check("email_list_choices_source_check", sql`(${t.source})::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text, 'admin'::text])`),
   index("idx_email_list_choices_topic_on").on(t.topic).where(sql`${t.subscribed}`),
 ]);
 
@@ -61,7 +63,7 @@ export const emailListChoiceHistoryTable = pgTable("email_list_choice_history", 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check("email_list_choice_history_topic_check", sql`(${t.topic})::text = ANY (ARRAY['fact_of_the_day'::text, 'product_news'::text])`),
-  check("email_list_choice_history_source_check", sql`(${t.source})::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text])`),
+  check("email_list_choice_history_source_check", sql`(${t.source})::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text, 'admin'::text])`),
   check("email_list_choice_history_signup_method_check", sql`(${t.signupMethod} IS NULL) OR ((${t.signupMethod})::text = ANY (ARRAY['ticked'::text, 'default_checked'::text, 'declined'::text]))`),
   check("email_list_choice_history_signup_method_source_check", sql`(${t.signupMethod} IS NULL) OR ((${t.source})::text = 'signup'::text)`),
   uniqueIndex("UQ_email_list_choice_history_signup").on(t.userId, t.topic).where(sql`${t.source} = 'signup'`),

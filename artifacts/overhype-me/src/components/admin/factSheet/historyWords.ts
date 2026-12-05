@@ -10,6 +10,7 @@
  * a field missing from an older record is left out of the line, never guessed.
  */
 import type { AdminAction } from "@workspace/api-zod";
+import { emailListCopy } from "@/lib/emailLists";
 
 export interface FactHistoryEntry {
   id: number;
@@ -214,6 +215,11 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   member_deletion_purge_now: { title: "Deleted now by an admin" },
   member_deletion_cancelled: { title: "Deletion cancelled by an admin" },
   member_stripe_repair: { title: "Put right from Stripe by a re-check", detail: (d) => (typeof d["sentence"] === "string" ? d["sentence"] : null) },
+  member_password_reset_sent: { title: "Password-reset email queued", detail: (d) => (str(d["to"]) ? `to ${str(d["to"])}` : null) },
+  member_verification_sent: { title: "Verification email queued", detail: (d) => (str(d["to"]) ? `to ${str(d["to"])}${d["pendingChange"] === true ? " (confirms their change of address)" : ""}` : null) },
+  member_signed_out_everywhere: { title: "Signed out everywhere", detail: (d) => { const n = num(d["sessionsEnded"]); return n == null ? null : `${n} ${n === 1 ? "sign-in" : "sign-ins"} ended`; } },
+  member_sign_in_throttle_cleared: { title: "Sign-in throttle cleared", detail: (d) => { const n = num(d["attempts"]); return n == null ? null : `${n} counted ${n === 1 ? "attempt" : "attempts"} removed`; } },
+  member_email_choice_off: { title: "Email choice switched off", detail: (d) => emailListCopy(str(d["topic"]) ?? "")?.name ?? str(d["topic"]) },
 };
 
 /** What the record acted on, in words: "Gag 2 · pet picture" (Issue #1284). */

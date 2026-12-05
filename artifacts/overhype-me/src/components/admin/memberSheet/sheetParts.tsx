@@ -1,11 +1,12 @@
 /**
- * @purpose The member sheet's shared building blocks (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, "Saving"): a save's state and its words beside a control, a titled section and labelled fields, the switch that saves the moment it moves, and what each tab is given; shared so each tab can live in its own file.
+ * @purpose The member sheet's shared building blocks (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, "Saving"): a save's state and its words beside a control, a titled section and labelled fields, the switch that saves the moment it moves, a tab's own read with its loading, failed-with-retry and loaded states, a paged list with Show more and its total, and what each tab is given; shared so each tab can live in its own file.
  * @subsystem accounts-auth
  */
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/switch";
-import type { AdminMember } from "./memberSheetView";
+import { loadListPage, type AdminMember, type MemberListName, type Page } from "./memberSheetView";
 
 export type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; message?: string } | { kind: "error"; message: string };
 
@@ -65,7 +66,7 @@ export function Fields({ children }: { children: ReactNode }) {
  * stored position again.
  */
 export function InstantSwitch({
-  id, label, note, checked, save, testId,
+  id, label, note, checked, save, testId, disabled = false,
 }: {
   id: string;
   label: ReactNode;
@@ -73,6 +74,8 @@ export function InstantSwitch({
   checked: boolean;
   save: (next: boolean) => Promise<void>;
   testId: string;
+  /** Shown but not movable (a switch only the member may turn on). */
+  disabled?: boolean;
 }) {
   const [shown, setShown] = useState<boolean | null>(null);
   const [state, setState] = useState<SaveState>({ kind: "idle" });
@@ -92,7 +95,7 @@ export function InstantSwitch({
           checked={shown ?? checked}
           onCheckedChange={(v) => { void change(v); }}
           aria-labelledby={`${id}-label`}
-          disabled={state.kind === "saving"}
+          disabled={disabled || state.kind === "saving"}
           data-testid={testId}
         />
       </div>
@@ -108,4 +111,107 @@ export interface TabProps {
   onMember: (m: AdminMember) => void;
   /** A typed form in the tab has (or no longer has) an unsaved change; `name` says which, for the leave question. */
   onDirty: (name: string, dirty: boolean) => void;
+}
+
+/**
+ * A tab's own read, made when the tab opens (plan, "Each tab loads its own
+ * data when first opened"): null while loading, the data, or the failure in
+ * words with `reload` to retry. `reload` also re-reads after a change; a
+ * slower earlier read never overwrites a newer one.
+ */
+export function useTabRead<T>(read: (signal: AbortSignal) => Promise<T>, fallback: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const seq = useRef(0);
+  const ctrl = useRef<AbortController | null>(null);
+  const reload = useCallback(() => {
+    const mine = ++seq.current;
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    setError("");
+    read(c.signal)
+      .then((d) => { if (mine === seq.current) setData(d); })
+      .catch((err: unknown) => { if (mine === seq.current && !c.signal.aborted) setError(err instanceof Error ? err.message : fallback); });
+  }, [read, fallback]);
+  useEffect(() => { setData(null); reload(); return () => ctrl.current?.abort(); }, [reload]);
+  return { data, error, reload };
+}
+
+/** A tab read's loading and failed states; `children` once it has loaded. `loading` is the work in words, without an ellipsis. */
+export function TabRead<T>({ state, loading, children }: { state: { data: T | null; error: string; reload: () => void }; loading: string; children: (data: T) => ReactNode }) {
+  if (state.error) {
+    return (
+      <p className="text-sm text-destructive flex items-center gap-2" role="alert">
+        <AlertTriangle className="w-4 h-4 shrink-0" /> {state.error} <Button size="sm" variant="outline" onClick={state.reload}>Retry</Button>
+      </p>
+    );
+  }
+  // `loading` names the work without its ellipsis; the spinner and the ellipsis are added here, together.
+  if (state.data === null) return <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {loading}…</p>;
+  return <>{children(state.data)}</>;
+}
+
+/**
+ * One of a tab's paged lists: its first page arrives with the tab's read,
+ * and Show more appends the next, so every record is reachable and appears
+ * once. A failed page says so and can be tried again.
+ */
+export function usePagedList<T>(first: Page<T> | undefined, fetchPage: (offset: number) => Promise<Page<T>>) {
+  const [rows, setRows] = useState<T[]>(first?.rows ?? []);
+  const [total, setTotal] = useState(first?.total ?? 0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { setRows(first?.rows ?? []); setTotal(first?.total ?? 0); setError(""); }, [first]);
+  const more = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const page = await fetchPage(rows.length);
+      setRows((prev) => [...prev, ...page.rows]);
+      setTotal(page.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load more.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return { rows, total, loading, error, more };
+}
+
+/** "Showing N of M", Show more while any are left, and a failed page in words. */
+export function ListFooter({ shown, total, loading, error, onMore, testId }: { shown: number; total: number; loading: boolean; error: string; onMore: () => void; testId: string }) {
+  if (total <= shown && !error) return total > 0 ? <p className="text-xs text-muted-foreground" data-testid={`${testId}-count`}>Showing all {total}</p> : null;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground" data-testid={`${testId}-count`}>Showing {shown} of {total}</p>
+      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+      <Button size="sm" variant="outline" onClick={onMore} isLoading={loading} data-testid={`${testId}-more`}>{error ? "Try again" : "Show more"}</Button>
+    </div>
+  );
+}
+
+/**
+ * A list the server pages by name: its first page from the tab's read, then
+ * Show more, with "Showing N of M"; `empty` in words when there is none.
+ */
+export function PagedList<T>({ memberId, list, first, empty, testId, render }: {
+  memberId: string;
+  list: MemberListName;
+  first: Page<T>;
+  empty: string;
+  testId: string;
+  render: (row: T, index: number) => ReactNode;
+}) {
+  const paged = usePagedList(first, (offset) => loadListPage<T>(memberId, list, offset));
+  return (
+    <div className="space-y-2" data-testid={testId}>
+      {paged.rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="text-xs divide-y divide-border border border-border rounded-sm">{paged.rows.map((row, i) => render(row, i))}</ul>
+      )}
+      <ListFooter shown={paged.rows.length} total={paged.total} loading={paged.loading} error={paged.error} onMore={() => void paged.more()} testId={testId} />
+    </div>
+  );
 }
