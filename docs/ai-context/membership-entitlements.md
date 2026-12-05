@@ -33,12 +33,11 @@ clothes.
 Now one module (`membershipSources.ts`'s `recomputeMembership`) owns the write
 for every *post-creation* entitlement change, and one expression
 (`effectiveTierExpr`) owns the read. This scopes to a user's tier changing
-after they exist — account **creation** is a separate case: an ordinary
-signup takes the column's DB default, and `POST /admin/users` (the Add User
-modal) passes the admin's chosen Registered/Unregistered starting tier
-straight into the insert (never Legendary — that's granted afterward through
-`writeAdminGrant`, see the source-type table below). Both are one-time
-auth-state initialization, not a write competing with `recomputeMembership`.
+after they exist — account **creation** is a separate case: a signup takes
+the column's DB default, a one-time auth-state initialization, not a write
+competing with `recomputeMembership`. Admins create no accounts: the Add User
+modal and `POST /admin/users` were removed (PLAN_ADMIN_USERS_SUPPORT.md,
+increment 1; David: "Users must sign up").
 Past that point, nothing else may set `membership_tier` directly: any
 post-creation code writing the column outside `recomputeMembership` is a
 regression. (Admin reinstatement of a deactivated account used to be the one
@@ -67,7 +66,7 @@ access is answered separately, below. Three source types:
 |---|---|---|---|
 | `stripe_subscription` | a subscription webhook, a Stripe-mutating route, or a refresh | `provider_ref` = the subscription id | The retrieved live `Stripe.Subscription`, plus its enumerated subscription items to inspect the purchased products against the allowlist |
 | `stripe_lifetime_payment` | `checkout.session.completed` (one-time), or synchronously by `POST /stripe/checkout/confirm` if the confirm route reaches it before the webhook does | `provider_ref` = the PaymentIntent id | The retrieved live `Stripe.PaymentIntent` / its charges, plus the Checkout Session's enumerated line items to inspect the purchased products against the allowlist |
-| `admin_grant` | `POST /admin/users/:id/grant-lifetime`, or `POST /admin/users` (Add User modal) when the admin selects Legendary | none (`provider_ref` is null) | Nothing — it *is* the authority |
+| `admin_grant` | `POST /admin/users/:id/grant-lifetime` (the member sheet's Billing tab) | none (`provider_ref` is null) | Nothing — it *is* the authority |
 
 `user_id`, `source_type`, `provider_ref` and `created_at` are **frozen** after
 creation (a `BEFORE UPDATE` trigger enforces it) — nothing may repoint a source
@@ -704,11 +703,9 @@ the user row.
 **There is no membership-tier dropdown on editing an existing user in Admin →
 Users.** Setting a tier by hand is exactly what this model removes for that
 surface: the next recompute would silently overwrite it. `PATCH
-/admin/users/:id` doesn't accept `membershipTier` for that reason. The Add
-User modal is a separate surface and still renders a tier selector — choosing
-Legendary there routes through `POST /admin/users`, which writes an
-`admin_grant` rather than setting the field directly (see the source-type
-table above).
+/admin/users/:id` doesn't accept `membershipTier` for that reason. Comping
+Legendary is the Billing tab's Grant, which writes an `admin_grant` (see the
+source-type table above).
 
 **Reinstating a deactivated user is retired** (launch Phase 5, PR #837),
 and with it the only admin action that forced a re-verification of every

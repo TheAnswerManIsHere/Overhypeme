@@ -1,10 +1,13 @@
 /**
- * Every admin mutation of a fact or a review writes the admin-action record
- * (plan docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md 1I: "every mutation this plan
- * introduces writes to it as it is built"). This reads the route files and
- * finds every admin POST/PUT/PATCH/DELETE on a fact, a review or a gag; each handler either calls recordAdminAction(s) or is
- * named below with the reason it records nothing. A new route fails here until
- * it does one or the other.
+ * Every admin mutation of a fact, a review or a member writes the admin-action
+ * record (plan docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md 1I: "every mutation
+ * this plan introduces writes to it as it is built"; PLAN_ADMIN_USERS_SUPPORT.md:
+ * "every admin change to a member is recorded durably, in the change's own
+ * transaction"). This reads the route files and finds every admin
+ * POST/PUT/PATCH/DELETE on a fact, a review, a gag or a member; each handler
+ * either calls recordAdminAction(s) or recordMemberAction, or is named below
+ * with the reason it records nothing here. A new route fails here until it
+ * does one or the other.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -13,8 +16,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../routes");
-const FILES = ["reviews.ts", "admin.ts", "gags.ts", "adminReferenceResearch.ts"];
-const IN_SCOPE = /^\/admin\/(reviews|facts|references)\b/;
+const FILES = [
+  "reviews.ts", "admin.ts", "gags.ts", "adminReferenceResearch.ts",
+  "accountDeletion.ts", "accountSuspension.ts", "adminCredits.ts", "ageCorrection.ts", "handles.ts",
+];
+const IN_SCOPE = /^\/admin\/(reviews|facts|references|users)\b/;
+const RECORDS = /record(AdminActions?|MemberAction)\(/;
 
 /** Route → why it writes no record. */
 const EXEMPT: Record<string, string> = {
@@ -36,6 +43,20 @@ const EXEMPT: Record<string, string> = {
   "DELETE /admin/facts/:id": "deleteFact records in its transaction, before the row goes (lib/factLifecycle.ts)",
   "POST /admin/facts/:factId/gags/:gagId/approve": "approveGagRender records in its transaction (lib/gags/gagStore.ts; PLAN_RENDER_HISTORY.md D8)",
   "POST /admin/facts/:factId/gags/:gagId/renders/:attemptId/delete": "deleteGagRender records in its transaction (lib/gags/gagStore.ts; PLAN_RENDER_HISTORY.md D6)",
+  // Members (PLAN_ADMIN_USERS_SUPPORT.md, "History recording"): a domain
+  // history that names the operation, the actor, the time and the change is
+  // the record (lib/memberAudit.ts), or the domain function records in its
+  // transaction.
+  "DELETE /admin/users/:id": "adminPurgeNow records the purge, with its actor, in its transaction (lib/accountDeletion.ts)",
+  "POST /admin/users/:id/deletion/purge-now": "adminPurgeNow records the purge, with its actor, in its transaction (lib/accountDeletion.ts)",
+  "POST /admin/users/:id/deletion/cancel": "cancelAccountDeletion records with its audit actor, in its transaction (lib/accountDeletion.ts)",
+  "POST /admin/users/:id/suspend": "suspendAccount records in its transaction (lib/accountSuspension.ts)",
+  "POST /admin/users/:id/unsuspend": "unsuspendAccount records in its transaction (lib/accountSuspension.ts)",
+  "POST /admin/users/:id/grant-lifetime": "membership_history's admin_grant event, with performedByAdminId, is the record (lib/membershipSources.ts)",
+  "POST /admin/users/:id/revoke-lifetime": "membership_history's admin_revoke event, with performedByAdminId, is the record",
+  "POST /admin/users/:id/credits": "the credit ledger entry, with its admin actor, is the record (lib/credits)",
+  "POST /admin/users/:id/handle/reassign": "handle_history, with the admin who reassigned it, is the record (lib/handles.ts)",
+  "POST /admin/users/enable-notifications": "turns on alert email for every administrator: a setting of the console's own staff, not a change to one member",
 };
 
 interface Handler { key: string; body: string }
@@ -61,14 +82,14 @@ describe("admin-action record coverage", () => {
     assert.ok(all.length >= 25, `found only ${all.length} routes; the parser has fallen behind the route files`);
   });
 
-  it("every admin mutation of a fact or a review records, or says why not", () => {
-    const missing = all.filter((h) => !/recordAdminActions?\(/.test(h.body) && !(h.key in EXEMPT)).map((h) => h.key);
+  it("every admin mutation of a fact, a review or a member records, or says why not", () => {
+    const missing = all.filter((h) => !RECORDS.test(h.body) && !(h.key in EXEMPT)).map((h) => h.key);
     assert.deepEqual(missing, []);
   });
 
   it("names no exempt route that no longer exists or now records", () => {
     const keys = new Set(all.map((h) => h.key));
-    const stale = Object.keys(EXEMPT).filter((k) => !keys.has(k) || /recordAdminActions?\(/.test(all.find((h) => h.key === k)!.body));
+    const stale = Object.keys(EXEMPT).filter((k) => !keys.has(k) || RECORDS.test(all.find((h) => h.key === k)!.body));
     assert.deepEqual(stale, []);
   });
 });

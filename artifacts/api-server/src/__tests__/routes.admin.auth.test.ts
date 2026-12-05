@@ -50,6 +50,7 @@ interface RouteEntry {
 const ADMIN_AUTH_ROUTES: readonly RouteEntry[] = [
   { method: "get",    path: "/admin/stats" },
   { method: "get",    path: "/admin/users" },
+  { method: "get",    path: "/admin/users/:id" },
   { method: "patch",  path: "/admin/users/:id" },
   { method: "get",    path: "/admin/administrators" },
   { method: "delete", path: "/admin/users/:id" },
@@ -59,7 +60,6 @@ const ADMIN_AUTH_ROUTES: readonly RouteEntry[] = [
   { method: "get",    path: "/admin/membership/grace-sweep" },
   { method: "post",   path: "/admin/users/:id/grant-lifetime" },
   { method: "post",   path: "/admin/users/:id/revoke-lifetime" },
-  { method: "post",   path: "/admin/users" },
   { method: "get",    path: "/admin/facts" },
   // The Facts page's select-all and step-through, and its bulk runs (Issue #1018, increment 3.3).
   { method: "get",    path: "/admin/facts/ids" },
@@ -86,7 +86,6 @@ const ADMIN_AUTH_ROUTES: readonly RouteEntry[] = [
   { method: "delete", path: "/admin/comments/:id" },
   { method: "post",   path: "/admin/users/:id/verify-email" },
   { method: "get",    path: "/admin/users/:id/spend" },
-  { method: "post",   path: "/admin/users/set-password" },
   { method: "post",   path: "/admin/users/enable-notifications" },
   { method: "post",   path: "/admin/facts/backfill-embeddings" },
   { method: "get",    path: "/admin/config" },
@@ -206,7 +205,6 @@ describe("the x-api-key header admits no one (#455)", () => {
   });
 
   for (const path of [
-    "/api/admin/users/set-password",
     "/api/admin/users/enable-notifications",
     "/api/admin/facts/backfill-embeddings",
     "/api/admin/stripe/full-sync",

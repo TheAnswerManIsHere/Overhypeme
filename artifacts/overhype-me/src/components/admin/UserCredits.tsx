@@ -25,7 +25,11 @@ function newRequestId(): string {
   return globalThis.crypto.randomUUID();
 }
 
-export function UserCredits({ userId }: { userId: string }) {
+/**
+ * `onDirtyChange` hears whether an adjustment is typed and not yet saved, so a
+ * container can ask before leaving it (the member sheet's unsaved-change guard).
+ */
+export function UserCredits({ userId, onDirtyChange }: { userId: string; onDirtyChange?: (dirty: boolean) => void }) {
   const [data, setData] = useState<{ balance: number; entries: CreditEntry[] } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
@@ -56,6 +60,9 @@ export function UserCredits({ userId }: { userId: string }) {
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
+
+  const dirty = amount !== "" || note.trim() !== "";
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
   const credits = Number(amount);
   const canSubmit = Number.isInteger(credits) && credits !== 0 && note.trim() !== "" && !saving;

@@ -11,7 +11,7 @@ import bcrypt from "bcryptjs";
 
 import { db } from "@workspace/db";
 import {
-  accountDeletionRequestsTable, commentsTable, entitlementSourceDisputesTable, pendingReviewsTable, factsTable, membershipEntitlementsTable,
+  accountDeletionRequestsTable, adminActionsTable, commentsTable, entitlementSourceDisputesTable, pendingReviewsTable, factsTable, membershipEntitlementsTable,
   memesTable, ncmecReportsTable, reactionsTable, sessionsTable, supportRequestsTable, uploadImageMetadataTable, userAiImagesTable, usersTable,
   userGenerationCostsTable, imagePromptAttemptsTable,
 } from "@workspace/db/schema";
@@ -575,6 +575,11 @@ describe("the account deletion state machine (T3)", () => {
     assert.equal(res.status, 200, res.text);
     assert.equal(res.body.deleted, true);
     assert.equal((await db.select().from(usersTable).where(eq(usersTable.id, target))).length, 0);
+    // The purge-now record survives the purge without the member (PLAN_ADMIN_USERS_SUPPORT.md, "History recording").
+    const [record] = await db.select().from(adminActionsTable)
+      .where(and(eq(adminActionsTable.actorId, admin), eq(adminActionsTable.action, "member_deletion_purge_now")));
+    assert.equal(record?.subjectMemberId, null, "the record no longer names the member");
+    assert.deepEqual(record?.detail, { fields: [], memberPurged: true }, "and keeps nothing about them");
 
     // An administrator whose deletion is pending no longer counts as one who
     // can reach the console, so removing the remaining ones is weighed without it.

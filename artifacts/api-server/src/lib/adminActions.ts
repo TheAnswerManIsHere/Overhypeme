@@ -19,7 +19,9 @@ import type { Executor } from "./visualConceptOwner";
 
 export type AdminActionTarget =
   | { factId: number; reviewId?: number | null }
-  | { factId?: number | null; reviewId: number };
+  | { factId?: number | null; reviewId: number }
+  /** A member as the subject (lib/memberAudit.ts): always written in the change's own transaction. */
+  | { memberId: string };
 
 export interface AdminActionRecord {
   target: AdminActionTarget;
@@ -36,8 +38,9 @@ export interface AdminActionRecord {
 export async function recordAdminActions(records: AdminActionRecord[], executor?: Executor): Promise<void> {
   if (records.length === 0) return;
   const rows = records.map((r) => ({
-    factId: r.target.factId ?? null,
-    reviewId: r.target.reviewId ?? null,
+    factId: "factId" in r.target ? r.target.factId ?? null : null,
+    reviewId: "reviewId" in r.target ? r.target.reviewId ?? null : null,
+    subjectMemberId: "memberId" in r.target ? r.target.memberId : null,
     actorId: r.actorId ?? null,
     action: r.action,
     detail: r.detail ?? {},

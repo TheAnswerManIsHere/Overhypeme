@@ -202,6 +202,14 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   copyright_counter_posted: { title: "A copyright counter-notice sent by post" },
   copyright_court_action: { title: "Court action reported: restoration cancelled" },
   copyright_restored: { title: "Restored after a counter-notice: strike voided" },
+  // Member actions (PLAN_ADMIN_USERS_SUPPORT.md): never on a fact, worded here because the map covers every action.
+  member_edit: { title: "Member details edited", detail: (d) => Object.keys((d["changes"] as Record<string, unknown> | undefined) ?? {}).join(", ") || null },
+  member_email_verified: { title: "Email marked verified" },
+  member_date_of_birth_corrected: { title: "Date of birth corrected" },
+  member_suspended: { title: "Suspended", detail: (d) => quote(d["reason"]) },
+  member_unsuspended: { title: "Unsuspended" },
+  member_deletion_purge_now: { title: "Deleted now by an admin" },
+  member_deletion_cancelled: { title: "Deletion cancelled by an admin" },
 };
 
 /** What the record acted on, in words: "Gag 2 · pet picture" (Issue #1284). */

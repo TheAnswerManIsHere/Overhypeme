@@ -310,7 +310,7 @@ describe("joining", () => {
     assert.equal(await openSeedInvite(resent.token, { record: true }), "unknown", "the old link stops working");
   });
 
-  it("every journey that creates an account, except the admin's Add user, consumes the invite", () => {
+  it("every journey that creates an account consumes the invite (admins create none: Add User is retired)", () => {
     const routes = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../routes");
     const sites: string[] = [];
     for (const file of readdirSync(routes).filter((f) => f.endsWith(".ts"))) {
@@ -324,7 +324,6 @@ describe("joining", () => {
       });
     }
     assert.deepEqual(sites.sort(), [
-      "admin.ts POST /admin/users (does not consume)",
       "auth.ts POST /auth/pending-identity/create",
       "localAuth.ts POST /auth/register",
     ]);

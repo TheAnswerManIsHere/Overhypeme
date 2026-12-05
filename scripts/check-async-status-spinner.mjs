@@ -58,6 +58,11 @@ const SPINNER =
  */
 const ALLOWLIST = [
   {
+    file: "artifacts/overhype-me/src/components/admin/memberSheet/memberSheetView.ts",
+    text: "return m.displayName ?? m.email ?? `${m.id.slice(0, 12)}…`;",
+    why: "a shortened member id's ellipsis, naming a member with no name or email; no work is in flight.",
+  },
+  {
     file: "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
     text: "case \"queued\": return \"Queued…\";",
     why: "statusWords() returns the tile's words; the tile draws a Loader2 beside them whenever the render is in flight (IN_FLIGHT).",

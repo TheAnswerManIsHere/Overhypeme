@@ -47,7 +47,8 @@ function NoticeLine({ notice, className = "" }: { notice: Notice; className?: st
   return <p className={`text-xs ${notice.tone === "ok" ? "text-green-400" : "text-destructive"} ${className}`} role="status">{notice.text}</p>;
 }
 
-export function AccountDeletionsPanel() {
+/** `onCount` hears how many deletions are in progress after each load (the Users page's tab shows it). */
+export function AccountDeletionsPanel({ onCount }: { onCount?: (count: number) => void } = {}) {
   const [rows, setRows] = useState<AdminDeletionRequest[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -61,13 +62,15 @@ export function AccountDeletionsPanel() {
     try {
       const res = await fetch("/api/admin/account-deletions", { credentials: "include", cache: "no-store" });
       if (!res.ok) { setLoadError("Couldn't load account deletions."); return; }
-      setRows(((await res.json()) as { requests: AdminDeletionRequest[] }).requests);
+      const requests = ((await res.json()) as { requests: AdminDeletionRequest[] }).requests;
+      setRows(requests);
+      onCount?.(requests.length);
     } catch {
       setLoadError("Network error loading account deletions.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onCount]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -108,7 +111,7 @@ export function AccountDeletionsPanel() {
   const stuckCount = rows?.filter((r) => r.lastError).length ?? 0;
 
   return (
-    <div className="mt-8 bg-card border border-border rounded-lg overflow-hidden">
+    <div className="bg-card border border-border rounded-lg overflow-hidden">
       <div className="px-5 py-4 border-b border-border flex items-center gap-3 flex-wrap">
         <UserX className="w-4 h-4 text-destructive shrink-0" />
         <h2 className="font-display font-bold uppercase tracking-wide text-sm text-foreground">Account deletions</h2>

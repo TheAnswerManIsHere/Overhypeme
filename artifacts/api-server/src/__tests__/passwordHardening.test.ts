@@ -196,19 +196,18 @@ describe("POST /api/auth/set-password — keeps exactly the session that authent
   });
 });
 
-describe("POST /admin/users/set-password — ends every session of the user", () => {
-  it("an operator-set password signs the user out everywhere", async () => {
+describe("POST /admin/users/set-password — retired (Q4: 1, PLAN_ADMIN_USERS_SUPPORT.md)", () => {
+  it("is not served, and the member's sessions are untouched", async () => {
     const userId = await createUser();
-    await sessionFor(userId);
-    await sessionFor(userId);
+    const sid = await sessionFor(userId);
     const adminId = `${USER_PREFIX}${randomUUID()}`;
     await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isActive: true, isAdmin: true });
     const app = buildTestApp({ kind: "authenticated", userId: adminId }, adminRouter);
     const res = await request(app)
       .post("/api/admin/users/set-password")
       .send({ email: `${userId}@test.local`, password: "operator-set-1" });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(await sessionsOf(userId), []);
+    assert.equal(res.status, 404, JSON.stringify(res.body));
+    assert.deepEqual(await sessionsOf(userId), [sid]);
   });
 });
 

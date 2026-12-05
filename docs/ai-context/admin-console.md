@@ -179,13 +179,29 @@ keys are only reachable via the generic `/admin/config` list.
 
 [`accounts-and-auth.md`](./accounts-and-auth.md#account-lifecycle-suspension-and-deletion)
 covers suspension, the admin removal and the deletion panel (the soft delete
-and reinstatement are retired), and role grants. `/admin/users` additionally
-provides: search + pagination + an inactive-users filter (it lists
-`is_active = false` rows, which nothing writes any more); a per-user membership panel (tier, source —
-Stripe vs. admin grant — and grant metadata); a manual **lifetime
-membership grant/revoke** action, independent of any Stripe event; manual
-email-verification; and an "Add User" form for direct account creation
-with an initial password and tier.
+and reinstatement are retired), and role grants. `/admin/users` is the
+support desk (PLAN_ADMIN_USERS_SUPPORT.md): three tabs — **Find a member**
+(a search box that lists nobody until something is typed, matching name,
+email, pending email, @handle, member id or Stripe customer id, 25 at a time
+with Show more), **Account deletions** (the deletion panel, its tab counting
+the requests in progress) and **Administrators** (their notification
+switches). A result opens the **member sheet**, a tabbed modal built to the
+fact sheet's pattern: Overview (who, and each problem flag linking to the
+tab that owns it), Billing (membership with the lifetime grant and revoke,
+subscription, Stripe customer, the test-purchase switch, AI spend and the
+monthly limit override), Credits, Account (names, email, pronouns, admin
+access, handle, date-of-birth correction), Sign-in (password set or not,
+manual email verification) and Content and safety (suspension and the
+permanent delete). `?search=`, `?member=<id>` and `&tab=` address it.
+Switches save the moment they move and return to the stored position on a
+refusal; a typed form's Save is enabled only while it differs from what is
+stored; leaving with an unsaved typed change asks first. Every admin
+response about a member goes through one projection (`adminMemberView`),
+which never carries a password hash, the set-up draft or a session, and
+each admin change to a member writes one `admin_actions` row naming the
+member (`subject_member_id`, migration 0214), scrubbed of the member at
+purge. Admins create no accounts and set no passwords: Add User and
+`POST /admin/users/set-password` are retired.
 
 ## Content management (beyond fact/comment moderation)
 

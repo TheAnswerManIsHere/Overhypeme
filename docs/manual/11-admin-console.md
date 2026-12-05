@@ -110,14 +110,26 @@ nothing while you type in a field.
 
 ### Managing people
 
-The users screen covers everything from finding an account to changing
-its role, [suspending](../ai-context/glossary.md#suspend) it or [removing](../ai-context/glossary.md#remove) it, and it carries the
-deletion panel — every account deletion in progress, with "Purge now" and
-keep-on-the-owner's-behalf (see
-[`9-accounts-and-auth.md`](./9-accounts-and-auth.md#when-an-account-is-suspended)) — plus a few things
-that live only here: manually granting or revoking a lifetime membership
-independent of any payment, manually marking an email verified, and
-creating an account directly rather than through normal sign-up.
+The users screen is the support desk. It opens to a search box and lists
+nobody until something is typed — a name, an email address, an @handle, a
+member id or a Stripe customer id — so a support question starts from the
+person asking it. A result opens that member in one large window, tabbed by
+the kind of question: Overview (who they are, and every problem worth a
+look, each a link to the tab that deals with it), Billing, Credits, Account,
+Sign-in, and Content and safety. Everything from changing a member's role
+to [suspending](../ai-context/glossary.md#suspend) or [removing](../ai-context/glossary.md#remove) them lives in that window, as do the
+things only an admin can do: granting or revoking a lifetime membership
+independent of any payment, and marking an email verified. A switch saves
+the moment it moves; a typed change has a Save button that only lights up
+when there is something to save, and leaving with one unsaved asks first.
+
+Beside the search sit two more tabs: the deletion panel — every account
+deletion in progress, with "Purge now" and keep-on-the-owner's-behalf (see
+[`9-accounts-and-auth.md`](./9-accounts-and-auth.md#when-an-account-is-suspended)) — and the administrators, with
+their notification switches. Admins no longer create accounts or set a
+member's password: members sign up, and reset a forgotten password
+themselves. Each change an admin makes to a member is recorded with who made
+it, and that record forgets the member when the account is purged.
 
 ### Seed invites
 

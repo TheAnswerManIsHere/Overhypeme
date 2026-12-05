@@ -1,6 +1,7 @@
 /**
  * The admin-action record's vocabulary (plan PLAN_FACT_LIFECYCLE_REBUILD.md 1I
- * and 3C): one value per kind of admin action on a fact or a review. Written by
+ * and 3C; PLAN_ADMIN_USERS_SUPPORT.md, "History recording"): one value per
+ * kind of admin action on a fact, a review or a member. Written by
  * recordAdminAction (api-server lib/adminActions.ts) into admin_actions.action;
  * read by Phase 3's History tab. A new mutation adds its value here and records
  * it in the same change.
@@ -71,6 +72,18 @@ export const ADMIN_ACTION_VALUES = [
   "stripe_check_repair",
   // A look's site-wide sample set from an engine-evaluation picture (launch Phase 7, increment 6)
   "look_sample_set",
+  // An admin change to a member, from Admin → Users (PLAN_ADMIN_USERS_SUPPORT.md,
+  // increment 1). Each is written in the change's own transaction and names
+  // the member (admin_actions.subject_member_id). A change a domain history
+  // already records with its actor (membership grants, credit adjustments,
+  // handle reassignment) is not repeated here.
+  "member_edit",
+  "member_email_verified",
+  "member_date_of_birth_corrected",
+  "member_suspended",
+  "member_unsuspended",
+  "member_deletion_purge_now",
+  "member_deletion_cancelled",
 ] as const;
 
 export type AdminAction = (typeof ADMIN_ACTION_VALUES)[number];

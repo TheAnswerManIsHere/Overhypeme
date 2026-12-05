@@ -91,7 +91,7 @@ router.post("/admin/users/:id/suspend", requireAdmin, async (req: Request, res: 
 
 // POST /admin/users/:id/unsuspend
 router.post("/admin/users/:id/unsuspend", requireAdmin, async (req: Request, res: Response) => {
-  const result = await unsuspendAccount(String(req.params["id"] ?? ""));
+  const result = await unsuspendAccount(String(req.params["id"] ?? ""), { by: req.user?.id ?? null });
   if (result.outcome === "not_found") { res.status(404).json({ error: "User not found" }); return; }
   const notice = await queueNotice(
     result.recipient,

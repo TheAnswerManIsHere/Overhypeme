@@ -136,7 +136,7 @@ router.post("/admin/users/:id/deletion/purge-now", requireAdmin, async (req: Req
   const id = String(req.params["id"] ?? "");
   try {
     assertNotSelfDemotion(req.user?.id, id);
-    const outcome = await adminPurgeNow(id, { takeOver: false });
+    const outcome = await adminPurgeNow(id, { takeOver: false, actorId: req.user?.id ?? null });
     if (outcome.status === "not_found") { res.status(404).json({ error: "User not found" }); return; }
     res.json(purgeNowBody(outcome.stage));
   } catch (err) {
@@ -150,7 +150,7 @@ router.post("/admin/users/:id/deletion/purge-now", requireAdmin, async (req: Req
 // POST /admin/users/:id/deletion/cancel — keep the account on its owner's
 // behalf (they are emailed, as when they keep it themselves).
 router.post("/admin/users/:id/deletion/cancel", requireAdmin, async (req: Request, res: Response) => {
-  const outcome = await cancelAccountDeletion(String(req.params["id"] ?? ""));
+  const outcome = await cancelAccountDeletion(String(req.params["id"] ?? ""), { audit: { actorId: req.user?.id ?? null } });
   if (outcome === "cancelled") { res.json({ cancelled: true }); return; }
   if (outcome === "too_late") {
     res.status(409).json({ error: "This account is already being deleted and can no longer be kept.", code: "DELETION_IN_PROGRESS" });
