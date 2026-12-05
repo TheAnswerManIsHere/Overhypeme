@@ -68,15 +68,6 @@ const SIZES: Record<Size, {
 
 };
 
-/**
- * The social copy a fact's share dialog carries (the card's Share button, and
- * the fact page's dialog opened from Fact of the Day). Undefined falls back
- * to the dialog's generic message when the fact text is missing.
- */
-export function factShareText(text: string | null | undefined): string | undefined {
-  return text ? `Did you know this? "${text}" — see your version on Overhype.me →` : undefined;
-}
-
 export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAriaExpanded, commentAriaControls, showMakeMeme = true }: Props) {
   const [, setLocation] = useLocation();
   const s = SIZES[size];
@@ -93,8 +84,6 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
     // the social links and the clipboard run on the visitor's next tap.
     askBefore(() => setShareOpen(true));
   };
-
-  const shareText = factShareText(fact.text);
 
 
   const handleComment = (e: React.MouseEvent) => {
@@ -194,7 +183,7 @@ export function FactActionCluster({ fact, onCommentClick, size = "sm", commentAr
         onClose={() => setShareOpen(false)}
         path={`/facts/${fact.id}`}
         factId={fact.id}
-        shareText={shareText}
+        factTemplate={fact.text}
       />
     </div>
   );
