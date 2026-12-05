@@ -197,6 +197,42 @@ describe("BillingTab, round 1 of review", () => {
   }, 20_000);
 });
 
+describe("BillingTab, round 2 of review", () => {
+  it("a re-check already running when the tab opens refreshes billing and the member when it finishes, with no start sent", async () => {
+    let memberReads = 0;
+    const base = (fetch as unknown as { getMockImplementation: () => (u: string, i?: RequestInit) => Promise<Response> }).getMockImplementation();
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/admin/users/u-1") memberReads++;
+      return base(url, init);
+    }));
+    checkStates = [
+      { state: "reading", jobId: 4, startedAt: "2026-12-05T00:00:00Z" },
+      {
+        state: "done", jobId: 4, startedAt: "2026-12-05T00:00:00Z", finishedAt: "2026-12-05T00:01:00Z",
+        summary: { complete: true, incomplete: [], noCustomer: false, examined: 1, mode: "test", resolved: 0, repaired: [], notRepaired: [], held: [], remaining: [], foreign: [] },
+      },
+    ];
+    render(<BillingTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    await screen.findByText(/Reading Stripe/);
+    const before = billingReads;
+    await screen.findByTestId("member-stripe-recheck-result", {}, { timeout: 5000 });
+    await waitFor(() => expect(billingReads).toBeGreaterThan(before));
+    await waitFor(() => expect(memberReads).toBeGreaterThan(0));
+    expect(posts.filter((p) => p.url.endsWith("/stripe-recheck"))).toEqual([]);
+  }, 15_000);
+
+  it("a re-check already finished when the tab opens refreshes nothing", async () => {
+    checkStates = [{
+      state: "done", jobId: 5, startedAt: "2026-12-05T00:00:00Z", finishedAt: "2026-12-05T00:01:00Z",
+      summary: { complete: true, incomplete: [], noCustomer: false, examined: 1, mode: "test", resolved: 0, repaired: [], notRepaired: [], held: [], remaining: [], foreign: [] },
+    }];
+    renderTab();
+    await screen.findByTestId("member-stripe-recheck-result");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(billingReads).toBe(1);
+  });
+});
+
 describe("memberFlags", () => {
   it("raises an open dispute, a payment in grace and a difference from Stripe on the Billing tab", () => {
     const flags = memberFlags({ ...member, disputeOpen: true, inGrace: true, stripeCheckOpen: true });

@@ -199,11 +199,14 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
   const [status, setStatus] = useState<MemberStripeCheckStatus | null>(null);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
-  const finishedJob = useRef<number | null>(null);
+  /** A job this panel has seen queued or reading, whoever started it: its end refreshes billing and the member once. */
+  const runningJob = useRef<number | null>(null);
 
   const read = useCallback(async (signal?: AbortSignal) => {
     try {
-      setStatus(await loadStripeCheck(member.id, signal));
+      const next = await loadStripeCheck(member.id, signal);
+      if (next.state === "queued" || next.state === "reading") runningJob.current = next.jobId;
+      setStatus(next);
       setError("");
     } catch (err) {
       if (!signal?.aborted) setError(err instanceof Error ? err.message : "Couldn't read the re-check.");
@@ -220,10 +223,11 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
     const t = setInterval(() => { void read(ctrl.signal); }, RECHECK_POLL_MS);
     return () => { clearInterval(t); ctrl.abort(); };
   }, [running, read]);
-  // A re-check that finishes while the tab is open may have changed the member: read them and their billing again, once.
+  // A re-check seen running that then finishes may have changed the member: read them and their billing again, once.
+  // One already finished when the tab first reads it was read fresh with the tab, so it refreshes nothing.
   useEffect(() => {
-    if (status && (status.state === "done" || status.state === "failed") && finishedJob.current !== null && finishedJob.current === status.jobId) {
-      finishedJob.current = null;
+    if (status && (status.state === "done" || status.state === "failed") && runningJob.current === status.jobId) {
+      runningJob.current = null;
       onFinished();
     }
   }, [status, onFinished]);
@@ -233,7 +237,7 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
     setError("");
     try {
       const next = await startStripeCheck(member.id);
-      if (next.state !== "none") finishedJob.current = next.jobId;
+      if (next.state !== "none") runningJob.current = next.jobId;
       setStatus(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The re-check could not be started.");
