@@ -68,14 +68,3 @@ export async function expectFocusKept(page: Page, where: string): Promise<void> 
 export async function expectFocusIn(container: Locator, where: string): Promise<void> {
   await expect.poll(() => container.evaluate((el) => el.contains(document.activeElement)), { message: `focus inside after ${where}`, timeout: 5_000 }).toBe(true);
 }
-
-/** Replaces Turnstile with one that verifies at once, so a journey completes without the vendor's network (its own step is checked separately). */
-export async function passingTurnstile(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    (window as unknown as { turnstile: unknown }).turnstile = {
-      render: (_el: HTMLElement, opts: { callback: (t: string) => void }) => { setTimeout(() => opts.callback("e2e-token"), 0); return "e2e-widget"; },
-      reset: () => {},
-      remove: () => {},
-    };
-  });
-}

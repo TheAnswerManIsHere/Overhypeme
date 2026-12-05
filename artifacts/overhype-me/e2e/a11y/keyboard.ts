@@ -86,12 +86,13 @@ function inspect(scopeSelector: string | null): Stop | null {
     const top = (el.getRootNode() as Document | ShadowRoot).elementFromPoint(x, y);
     return !!top && (top === el || el.contains(top) || top.contains(el) || (el as HTMLInputElement).labels?.[0]?.contains(top) === true);
   });
-  if (!el.hasAttribute("data-keyboard-walk-id")) el.setAttribute("data-keyboard-walk-id", String((window as unknown as { __keyboardWalkIds: number }).__keyboardWalkIds = ((window as unknown as { __keyboardWalkIds?: number }).__keyboardWalkIds ?? 0) + 1));
-  return { name, ring, seen, id: Number(el.getAttribute("data-keyboard-walk-id")) };
+  const counter = window as unknown as { __keyboardWalkIds?: number };
+  if (!el.dataset.keyboardWalkId) el.dataset.keyboardWalkId = String(counter.__keyboardWalkIds = (counter.__keyboardWalkIds ?? 0) + 1);
+  return { name, ring, seen, id: Number(el.dataset.keyboardWalkId) };
 }
 
 /** Tab through `scope` (a CSS selector for an open window, or the whole page) and back. */
-export async function walk(page: Page, scope: string | null = null): Promise<Walk> {
+async function walk(page: Page, scope: string | null = null): Promise<Walk> {
   const forward: Stop[] = [];
   let ended: Walk["ended"] = "cap";
   // Start before the first stop: focus the document itself (or the window), with no stop selected.
@@ -115,14 +116,11 @@ export async function walk(page: Page, scope: string | null = null): Promise<Wal
   const backward: Stop[] = [];
   if (forward.length > 0) {
     await page.keyboard.press("Shift+Tab");
-    const fromEnd = await page.evaluate(inspect, scope);
-    if (ended === "left-document" || fromEnd) {
-      let current = fromEnd;
-      for (let i = 0; i < CAP && current && backward.length < forward.length; i++) {
-        if (backward[backward.length - 1]?.id !== current.id) backward.push(current);
-        await page.keyboard.press("Shift+Tab");
-        current = await page.evaluate(inspect, scope);
-      }
+    let current = await page.evaluate(inspect, scope);
+    for (let i = 0; i < CAP && current && backward.length < forward.length; i++) {
+      if (backward[backward.length - 1]?.id !== current.id) backward.push(current);
+      await page.keyboard.press("Shift+Tab");
+      current = await page.evaluate(inspect, scope);
     }
   }
   return { forward, backward, ended };
@@ -138,8 +136,8 @@ function audit(scopeSelector: string | null): { unreachable: string[]; positiveT
   const name = (el: Element) => {
     const testId = el.getAttribute("data-testid");
     if (testId) return `${el.tagName.toLowerCase()}[data-testid="${testId}"]`;
-    const text = (el.getAttribute("aria-label") ?? el.getAttribute("title") ?? el.textContent ?? "").replace(/\s+/g, " ").replace(/\d+/g, "#").trim().slice(0, 50);
-    return `${el.tagName.toLowerCase()} "${text}"`;
+    const text = (el.getAttribute("aria-label") ?? el.getAttribute("title") ?? el.getAttribute("placeholder") ?? el.getAttribute("name") ?? el.textContent ?? "").replace(/\s+/g, " ").replace(/\d+/g, "#").trim().slice(0, 50);
+    return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""} "${text}"`;
   };
   const visible = (el: Element) => {
     if (el.getClientRects().length === 0) return false;
@@ -160,7 +158,7 @@ function audit(scopeSelector: string | null): { unreachable: string[]; positiveT
     if (s.cursor !== "pointer") return false;
     if (el.parentElement && getComputedStyle(el.parentElement).cursor === "pointer") return false;
     if (el.closest("[aria-disabled='true'],:disabled")) return false;
-    if (isStop(el) || el.querySelector(TABBABLE) && Array.from(el.querySelectorAll(TABBABLE)).some(isStop)) return false;
+    if (isStop(el) || Array.from(el.querySelectorAll(TABBABLE)).some(isStop)) return false;
     let up = el.parentElement;
     while (up && up !== document.body) { if (isStop(up)) return false; up = up.parentElement; }
     if (el.tagName === "LABEL") {
@@ -191,7 +189,7 @@ function audit(scopeSelector: string | null): { unreachable: string[]; positiveT
     const flips = /reverse/.test(s.flexDirection) || /reverse/.test(s.flexWrap);
     const kids = Array.from(el.children).filter((c) => isStop(c) || c.querySelector(TABBABLE));
     if (kids.length < 2) return false;
-    if (flips && (s.display.includes("flex"))) return true;
+    if (flips && s.display.includes("flex")) return true;
     return (s.display.includes("flex") || s.display.includes("grid")) && kids.some((c) => getComputedStyle(c).order !== "0");
   }).map(name);
 

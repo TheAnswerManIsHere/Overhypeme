@@ -17,11 +17,13 @@
  * run e2e:smoke`, with the dev stack up and the E2E accounts seeded.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectFocusIn, expectFocusKept, passingTurnstile, startOfPage, tabTo } from "./a11y/journey";
+import { expectFocusIn, expectFocusKept, startOfPage, tabTo } from "./a11y/journey";
+import { passingTurnstile } from "./helpers/turnstile";
 import { INVENTORY } from "./a11y/inventory";
 import { openEntry, signedIn } from "./a11y/open";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { stubEvaluations } from "./helpers/evalStubs";
+import { stubPricingReads } from "./helpers/pricingStubs";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken } from "./helpers/testAccounts";
 
@@ -181,30 +183,6 @@ test.describe("keyboard journeys: other companies' steps, to our boundary (Q5: 1
   }
 });
 
-const CATALOGUE = {
-  plans: [
-    {
-      id: "prod_legendary", name: "Legendary", description: null,
-      metadata: { overhype_membership: "true", overhype_credits_monthly: "40", overhype_credits_annual: "400" },
-      prices: [
-        { id: "price_m", unit_amount: 399, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
-        { id: "price_y", unit_amount: 2499, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
-      ],
-    },
-    {
-      id: "prod_pack", name: "Credit pack", description: null,
-      metadata: { overhype_credit_pack: "true", overhype_credits: "30" },
-      prices: [{ id: "price_pack", unit_amount: 499, currency: "usd", recurring: null }],
-    },
-  ],
-};
-
-async function pricingReads(page: Page): Promise<void> {
-  await page.route("**/api/stripe/plans", (r) => r.fulfill({ json: CATALOGUE }));
-  await page.route("**/api/member-pictures", (r) => r.fulfill({ json: { pictures: [], credits: 0 } }));
-  await page.route("**/api/me/credits*", (r) => r.fulfill({ json: { balance: 0, lines: [], hasOlder: false } }));
-}
-
 test.describe("keyboard journeys: first visit and the meme builder", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -274,7 +252,7 @@ test.describe("keyboard journeys: signed in", () => {
 
   test("pricing: the billing switch by the arrow keys, then Join starts Stripe Checkout from Enter (Q5: 1)", async ({ page, context }) => {
     await signedIn(page, "free");
-    await pricingReads(page);
+    await stubPricingReads(page, 0);
     let checkout: Record<string, unknown> | null = null;
     await page.route("**/api/stripe/checkout", async (r) => { checkout = r.request().postDataJSON(); await r.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/e2e-keyboard" } }); });
     await context.route("https://checkout.stripe.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>Stripe Checkout (stub)</title>" }));
@@ -293,7 +271,7 @@ test.describe("keyboard journeys: signed in", () => {
 
   test("pricing: a second membership offers Manage billing, which opens the Stripe billing portal from Enter (Q5: 1)", async ({ page, context }) => {
     await signedIn(page, "free");
-    await pricingReads(page);
+    await stubPricingReads(page, 0);
     const PORTAL = "https://billing.stripe.com/p/session/e2e-keyboard";
     await page.route("**/api/stripe/checkout", (r) => r.fulfill({ status: 409, json: { error: "You already have a membership.", code: "membership_already_active" } }));
     await page.route("**/api/stripe/portal", (r) => r.fulfill({ json: { url: PORTAL } }));
@@ -318,7 +296,6 @@ test.describe("keyboard journeys: signed in", () => {
     await expect(name).toBeVisible({ timeout: 20_000 });
     const original = await name.inputValue();
     // The account is shared by every suite: its name is put back even if a step fails.
-    test.info().attach("original display name", { body: original });
     try {
       await saveNamesByKeyboard(page, name, [`${original} K`, original]);
     } finally {
@@ -510,7 +487,7 @@ test.describe("keyboard journeys: admin screens (Q2: 1, keyboard operability)", 
 
   test("Facts: the Show filter by the arrow keys", async ({ page }) => {
     await page.goto("/admin/facts");
-    const show = page.getByRole("combobox", { name: /show facts/i }).or(page.locator('select[aria-label="Show facts"]')).first();
+    const show = page.getByRole("combobox", { name: "Show facts" });
     await expect(show).toBeVisible();
     await startOfPage(page);
     await tabTo(page, show);

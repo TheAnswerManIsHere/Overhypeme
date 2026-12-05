@@ -136,7 +136,7 @@ describe("a clickable row that holds other controls", () => {
 describe("a form replaced by its result", () => {
   function Result() {
     const ref = useRef<HTMLDivElement>(null);
-    useFocusWhenLost(ref);
+    useFocusWhenLost(ref, true);
     return <div ref={ref} data-testid="result">Sent.</div>;
   }
   function Form() {

@@ -314,7 +314,7 @@ function ReadingTab({ fact, onSaved, onDirtyChange }: { fact: FactSheetView; onS
           maxLength={HUMOR_NOTE_MAX_CHARS}
           rows={4}
           aria-label="Humor note"
-          className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:border-primary"
+          className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm focus:border-primary"
         />
         <p className="text-xs text-muted-foreground">
           {approved
@@ -492,7 +492,7 @@ function DeletePanel({ factId, busy, acting, onConfirm, onCancel }: { factId: nu
           inputMode="numeric"
           aria-label="Type the fact's number to confirm"
           data-testid="delete-fact-typed"
-          className="mt-1 block w-40 rounded-sm border border-border bg-background px-2 py-1 font-mono text-sm focus:outline-none focus:border-destructive"
+          className="mt-1 block w-40 rounded-sm border border-border bg-background px-2 py-1 font-mono text-sm focus:border-destructive"
         />
       </label>
       <div className="flex gap-2">

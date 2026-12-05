@@ -10,7 +10,7 @@ type Disableable = HTMLElement & { disabled?: boolean };
 
 /** Starts keeping focus in `doc`; returns the function that stops it. */
 export function installFocusKeeper(doc: Document = document): () => void {
-  let watch: { control: Disableable; holder: HTMLElement | null; observer: MutationObserver } | null = null;
+  let watch: { holder: HTMLElement | null; observer: MutationObserver } | null = null;
   const stop = () => { watch?.observer.disconnect(); watch = null; };
 
   const onFocusOut = (e: FocusEvent) => {
@@ -33,7 +33,7 @@ export function installFocusKeeper(doc: Document = document): () => void {
         stop();
       });
       observer.observe(control, { attributes: true, attributeFilter: ["disabled"] });
-      watch = { control, holder, observer };
+      watch = { holder, observer };
     }, 0);
   };
   // Focus put anywhere but the holder ends the watch: the reader has moved on.

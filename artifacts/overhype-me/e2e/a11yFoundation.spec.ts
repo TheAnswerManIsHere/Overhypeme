@@ -11,6 +11,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { focusedName } from "./a11y/journey";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
@@ -21,13 +22,6 @@ async function publicPages(page: Page): Promise<void> {
   await seedIdentity(page);
   await stubPublicFacts(page, { facts: [factDetail({ id: 701, text: "{NAME} out-stared the sun." })] });
 }
-
-/** What has keyboard focus, as a short description. */
-const focused = (page: Page) => page.evaluate(() => {
-  const el = document.activeElement as HTMLElement | null;
-  if (!el || el === document.body) return "body";
-  return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""} ${(el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40)}`;
-});
 
 test.describe("Keyboard foundation", () => {
   test("the first Tab reaches a visible skip link, and it moves focus to the page's content", async ({ page }) => {
@@ -41,7 +35,7 @@ test.describe("Keyboard foundation", () => {
     await expect(skip).toBeInViewport();
     await expect(skip).toHaveText("Skip to main content");
     await page.keyboard.press("Enter");
-    expect(await focused(page)).toMatch(/^main#main-content/);
+    expect(await focusedName(page)).toMatch(/^main#main-content/);
     // The address is unchanged: no route reads a fragment.
     expect(new URL(page.url()).hash).toBe("");
   });

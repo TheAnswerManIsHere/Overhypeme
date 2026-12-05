@@ -72,12 +72,9 @@ export function MemberHelpPanel({
   const keepOpen = sideBySide ? (e: Event) => e.preventDefault() : undefined;
   // Opened from the help button, or by a link, with no Radix trigger: closing gives focus back to
   // what had it, or to the page's content, never to the page body (Issue #1596).
-  // Read while rendering the opening, before the panel's own focus scope (a child, whose effects
-  // run first) moves focus inside.
   const opener = useRef<HTMLElement | null>(null);
-  const wasOpen = useRef(false);
-  if (open && !wasOpen.current) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  wasOpen.current = open;
+  // Radix calls this as it opens, before it moves focus inside.
+  const noteOpener = () => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; };
   const giveFocusBack = (e: Event) => { e.preventDefault(); returnFocus(opener.current); };
 
   return (
@@ -86,6 +83,7 @@ export function MemberHelpPanel({
         side="right"
         overlay={!sideBySide}
         onInteractOutside={keepOpen}
+        onOpenAutoFocus={noteOpener}
         onCloseAutoFocus={giveFocusBack}
         className="w-full sm:max-w-md overflow-y-auto shadow-2xl"
         data-testid="member-help-panel"

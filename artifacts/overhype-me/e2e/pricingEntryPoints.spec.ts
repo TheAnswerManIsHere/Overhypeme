@@ -2,36 +2,11 @@
  * @purpose Standing ways into the pricing page (#1502, plan PLAN_PRICING_ENTRY_POINTS.md), in a browser: the header's credits chip for signed-in visitors only, fitting a 320-wide phone header with long and negative balances and the desktop bar near its breakpoint; the credit pack landing in view and uncovered after an arrival at /pricing#credits from another page with a slow pricing load, from the pricing page scrolled away, by a repeat click, and by a full load; every other route still opening at the top; the footer's Pricing link signed in and out; Profile's Credits card button for every tier and its mobile Go Legendary for non-members only.
  * @subsystem membership
  */
+import { stubPricingReads } from "./helpers/pricingStubs";
 import { expect, test, type Page } from "@playwright/test";
 import { seedIdentity } from "./helpers/identity";
 import { expectInViewUncovered } from "./helpers/viewport";
 import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
-
-const CATALOGUE = {
-  plans: [
-    {
-      id: "prod_legendary", name: "Legendary", description: null,
-      metadata: { overhype_membership: "true", overhype_credits_monthly: "40", overhype_credits_annual: "400" },
-      prices: [
-        { id: "price_m", unit_amount: 399, currency: "usd", recurring: { interval: "month", interval_count: 1 } },
-        { id: "price_y", unit_amount: 2499, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
-      ],
-    },
-    {
-      id: "prod_pack", name: "Credit pack", description: null,
-      metadata: { overhype_credit_pack: "true", overhype_credits: "30" },
-      prices: [{ id: "price_pack", unit_amount: 499, currency: "usd", recurring: null }],
-    },
-  ],
-};
-
-/** The pricing page's reads and the credits read, as typed stubs; the session is real. */
-async function stubReads(page: Page, balance = 7): Promise<void> {
-  await page.route("**/api/stripe/plans", (r) => r.fulfill({ json: CATALOGUE }));
-  await page.route("**/api/member-pictures", (r) => r.fulfill({ json: { pictures: [], credits: balance } }));
-  await page.route("**/api/me/credits*", (r) => r.fulfill({ json: { balance, lines: [], hasOlder: false } }));
-}
-
 
 /** The credit pack's name, price and Buy action are all in view and uncovered. */
 async function expectLandedOnPack(page: Page): Promise<void> {
@@ -60,7 +35,7 @@ test.describe("Pricing entry points (#1502)", () => {
   test("signed out: no credits chip, and the footer links Pricing", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await seedIdentity(page);
-    await stubReads(page);
+    await stubPricingReads(page);
     await page.goto("/library");
     await expect(page.getByTestId("footer-pricing")).toHaveAttribute("href", "/pricing");
     await expect(page.locator('[data-testid="nav-credits-chip"]')).toHaveCount(0);
@@ -72,7 +47,7 @@ test.describe("Pricing entry points (#1502)", () => {
   for (const vp of LANDING_VIEWPORTS) {
     test(`${vp.name} (${vp.width}x${vp.height}): the chip lands on the credit pack, from another page with a slow pricing load, from pricing scrolled away, again on a repeat click, and on a full load`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await stubReads(page);
+      await stubPricingReads(page);
       await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
 
       // From another page, with the pricing view's first load held back.
@@ -104,7 +79,7 @@ test.describe("Pricing entry points (#1502)", () => {
   for (const balance of [7, -3, 123456]) {
     test(`320-wide phone header fits with a balance of ${balance}`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
-      await stubReads(page, balance);
+      await stubPricingReads(page, balance);
       await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await page.goto("/library");
       const header = page.locator("header").first();
@@ -138,7 +113,7 @@ test.describe("Pricing entry points (#1502)", () => {
   for (const width of [768, 1024]) {
     test(`desktop bar at ${width} wide: search, name tag, chip and avatar do not overlap`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await stubReads(page, 123456);
+      await stubPricingReads(page, 123456);
       await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       await page.goto("/library");
       const nav = page.locator("nav").first();
@@ -156,7 +131,7 @@ test.describe("Pricing entry points (#1502)", () => {
 
   test("phone, free account: Profile shows Go Legendary at the top and Get more credits on the Credits card", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await stubReads(page);
+    await stubPricingReads(page);
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/profile");
     await expect(page.getByTestId("profile-go-legendary")).toBeVisible();
@@ -167,7 +142,7 @@ test.describe("Pricing entry points (#1502)", () => {
 
   test("phone, Legendary account: no Go Legendary, and Get more credits is still there", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await stubReads(page);
+    await stubPricingReads(page);
     await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/profile");
     await expect(page.getByTestId("profile-credits-get-more")).toBeVisible();

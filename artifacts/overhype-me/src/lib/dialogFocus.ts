@@ -141,14 +141,13 @@ export function activateOnKey(activate: () => void): (e: ReactKeyboardEvent<HTML
 }
 
 /**
- * Keeps focus when the control that had it goes away (Issue #1596, increment 2): a form replaced
- * by what it produced (a sent message, a report's reference), or a Save button that is disabled
- * once there is nothing left to save. Focus fell to the page body; this puts it on the element
- * `ref` names, as a reading position, so Tab continues from the result. It acts each time `shown`
- * turns truthy, for a result rendered by the same component as its form. Focus somewhere else is
- * left alone.
+ * Keeps focus when a form is replaced by what it produced (Issue #1596, increment 2): a sent
+ * message, a report's reference, the next step. The control that had focus is gone, so focus fell
+ * to the page body; this puts it on the element `ref` names, as a reading position, so Tab
+ * continues from the result. It acts each time `shown` turns truthy. Focus somewhere else is left
+ * alone. A control that is disabled rather than removed is lib/focusKeeper.ts's.
  */
-export function useFocusWhenLost(ref: RefObject<HTMLElement | null>, shown: unknown = true): void {
+export function useFocusWhenLost(ref: RefObject<HTMLElement | null>, shown: unknown): void {
   useEffect(() => {
     const el = ref.current;
     const active = document.activeElement;

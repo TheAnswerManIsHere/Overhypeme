@@ -206,7 +206,7 @@ export function SubmissionsPanel() {
             onChange={(e) => setDraft(e.target.value)}
             placeholder={type === "facts" ? "Search your facts or #hashtags" : "Search your comments"}
             aria-label={type === "facts" ? "Search your facts" : "Search your comments"}
-            className="w-full bg-card border-2 border-border rounded-sm pl-9 pr-9 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
+            className="w-full bg-card border-2 border-border rounded-sm pl-9 pr-9 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary"
           />
           {draft && (
             <button
@@ -224,7 +224,7 @@ export function SubmissionsPanel() {
           <select
             value={sort}
             onChange={(e) => view.update({ sort: e.target.value === "oldest" ? "oldest" : null }, false)}
-            className="bg-card border-2 border-border rounded-sm px-2 py-2 text-sm text-foreground focus:outline-none focus:border-primary"
+            className="bg-card border-2 border-border rounded-sm px-2 py-2 text-sm text-foreground focus:border-primary"
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
