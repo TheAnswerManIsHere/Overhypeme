@@ -7,7 +7,7 @@ import { commentsTable, factsTable, pendingReviewsTable } from "@workspace/db/sc
 import { commentVisible } from "./comments/visibility";
 import { rowRestricted } from "./reports/restrictions";
 import type { Page } from "./myContent";
-import { likeContains } from "./sqlLike";
+import { allTermsMatch, factFields, factWords, queryTerms } from "./textMatch";
 import { and, asc, desc, eq, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 export type SubmissionType = "facts" | "comments";
@@ -68,41 +68,29 @@ const COMMENT_STATUS: Record<SubmissionStatus, SQL> = {
 };
 
 // ── Search ─────────────────────────────────────────────────────────
+//
+// The one matching rule (`./textMatch`, plan PLAN_SEARCH_AND_FILTER.md §3):
+// every word of the search appears, in any order, literally, in one of the
+// submission's fields. A submitted fact's words are its words as any reader
+// sees them (placeholders contribute nothing; both forms of a verb pair
+// count), whether it is still a review or already a fact. With no terms,
+// `allTermsMatch` is undefined: no filter.
 
-/** At most this many words are matched; the rest of a long search is ignored. */
-const MAX_TERMS = 8;
-
-/**
- * The words of a search as LIKE patterns that match literally. A leading "#"
- * is dropped, so "#chin" and "chin" find the same.
- */
-function searchTerms(q: string | undefined): string[] {
-  if (!q) return [];
-  return q
-    .trim()
-    .split(/\s+/)
-    .map((w) => w.replace(/^#+/, ""))
-    .filter((w) => w.length > 0)
-    .slice(0, MAX_TERMS)
-    .map(likeContains);
-}
-
-// Every term must appear. With no terms, `and()` is undefined: no filter.
-
-/** In the fact's saved wording or one of its hashtags. */
+/** In the submitted wording or one of its hashtags. */
 function reviewSearch(terms: string[]): SQL | undefined {
-  return and(...terms.map((p) => sql`(${r.submittedText} ILIKE ${p} OR EXISTS (
-    SELECT 1 FROM jsonb_array_elements_text(coalesce(${r.hashtags}, '[]'::jsonb)) AS h(name) WHERE h.name ILIKE ${p}))`));
+  return allTermsMatch(terms, (p) => [
+    sql`${factWords(r.submittedText)} ILIKE ${p}`,
+    sql`EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(${r.hashtags}, '[]'::jsonb)) AS h(name) WHERE h.name ILIKE ${p})`,
+  ]);
 }
 
+/** In the fact's words or one of its tags. */
 function factSearch(terms: string[]): SQL | undefined {
-  return and(...terms.map((p) => sql`(${f.text} ILIKE ${p} OR EXISTS (
-    SELECT 1 FROM fact_hashtags fh JOIN hashtags h ON h.id = fh.hashtag_id
-     WHERE fh.fact_id = ${f.id} AND h.name ILIKE ${p}))`));
+  return allTermsMatch(terms, (p) => factFields(p, f.id, f.text));
 }
 
 function commentSearch(terms: string[]): SQL | undefined {
-  return and(...terms.map((p) => sql`${c.text} ILIKE ${p}`));
+  return allTermsMatch(terms, (p) => [sql`${c.text} ILIKE ${p}`]);
 }
 
 // ── Counts ─────────────────────────────────────────────────────────
@@ -149,7 +137,7 @@ async function countComments(userId: string, terms: string[]): Promise<Pair> {
 
 /** Totals per type and status, and with a search term, the matches too. */
 export async function countMySubmissions(userId: string, q?: string): Promise<{ totals: TypeCounts; matches: TypeCounts | null }> {
-  const terms = searchTerms(q);
+  const terms = queryTerms(q);
   const [facts, comments] = await Promise.all([countFacts(userId, terms), countComments(userId, terms)]);
   return {
     totals: { facts: facts.totals, comments: comments.totals },
@@ -223,7 +211,7 @@ function toPage<R extends { key: string; id: number }, T>(rows: R[], limit: numb
 
 /** One page of the person's submissions of one type in one status. */
 export async function listMySubmissions(userId: string, opts: ListOptions): Promise<Page<SubmissionRow>> {
-  const terms = searchTerms(opts.q);
+  const terms = queryTerms(opts.q);
   const cursor = decodeCursor(opts.cursor);
   const dir = opts.oldest ? asc : desc;
   /** The list's own order, (date, id), and where the cursor left off in it. */

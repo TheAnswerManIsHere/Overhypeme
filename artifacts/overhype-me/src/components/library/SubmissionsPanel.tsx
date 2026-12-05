@@ -2,7 +2,7 @@
  * @purpose The Library's Submissions tab (plan PLAN_LIBRARY_SUBMISSIONS.md): everything the owner submitted for moderation, by type (Facts, Comments) and by status (Under Review, Approved & Live, Declined, No longer live), each with its true count, a plain line on what the status means, search, sort and paging; the view lives in the page address.
  * @subsystem public-site
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
@@ -11,10 +11,11 @@ import {
 } from "@workspace/api-client-react";
 import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import {
-  AlertTriangle, ArrowDownUp, CheckCircle, Clock, EyeOff, FileText, MessageSquare, Search, X, XCircle,
+  AlertTriangle, ArrowDownUp, CheckCircle, Clock, EyeOff, FileText, MessageSquare, XCircle,
 } from "lucide-react";
 import { FactCard } from "@/components/facts/FactCard";
-import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
+import { ListFilter } from "@/components/ui/ListFilter";
+import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -117,17 +118,11 @@ export function SubmissionsPanel() {
   const view = useSubmissionsView();
   const { type, sort, q } = view;
 
-  // The search box is typed into freely and written to the address shortly after.
-  // It runs only when the typed term settles, so an address change made
-  // elsewhere (Back, a type switch) is never written over by a stale term.
-  const [draft, setDraft] = useState(q);
-  useEffect(() => { setDraft(q); }, [q]);
-  const settled = useDebouncedValue(draft.trim(), 300);
-  useEffect(() => {
-    if (settled !== q) view.update({ q: settled || null }, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled]);
-  const clearSearch = () => { setDraft(""); view.update({ q: null }, false); };
+  // The shared filter (plan PLAN_SEARCH_AND_FILTER.md §1) writes the address
+  // once typing settles, replacing the entry; an address change made elsewhere
+  // (Back, a type switch) replaces what is typed.
+  const setSearch = (next: string) => view.update({ q: next.trim() || null }, false);
+  const clearSearch = () => setSearch("");
 
   const counts = useSubmissionCounts(q);
   const totals = counts.data?.totals[type];
@@ -195,29 +190,15 @@ export function SubmissionsPanel() {
         })}
       </div>
 
-      {/* Search and sort */}
+      {/* Filter and sort */}
       <div className="flex gap-2 items-center">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-          <input
-            type="search"
-            value={draft}
-            maxLength={100}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={type === "facts" ? "Search your facts or #hashtags" : "Search your comments"}
-            aria-label={type === "facts" ? "Search your facts" : "Search your comments"}
-            className="w-full bg-card border-2 border-border rounded-sm pl-9 pr-9 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary"
-          />
-          {draft && (
-            <button
-              aria-label="Clear search"
-              onClick={clearSearch}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        <ListFilter
+          value={q}
+          onChange={setSearch}
+          listName={type === "facts" ? "your facts or #hashtags" : "your comments"}
+          matches={matches && status ? matches[status] : null}
+          className="flex-1 min-w-0"
+        />
         <label className="flex items-center gap-1.5 text-sm text-muted-foreground shrink-0">
           <ArrowDownUp className="w-4 h-4" aria-hidden="true" />
           <span className="sr-only">Sort</span>
@@ -258,8 +239,11 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
   type: SubmissionType; status: SubmissionStatus; q: string; sort: Sort; typeIsEmpty: boolean; onClearSearch: () => void;
 }) {
   const base = { type, status, ...(q ? { q } : {}), ...(sort === "oldest" ? { sort } : {}) } as const;
+  // A changed view starts again from its first page, a list visited before included (PR #1577's rule).
+  const queryKey = getListMySubmissionsQueryKey(base);
+  useFirstPageOnFilterChange(queryKey);
   const list = useInfiniteQuery({
-    queryKey: getListMySubmissionsQueryKey(base),
+    queryKey,
     queryFn: ({ pageParam }) => listMySubmissions({ ...base, ...(pageParam ? { cursor: pageParam } : {}) }),
     initialPageParam: "" as string,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -267,7 +251,8 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
 
-  if (list.isError) return <LoadError onRetry={() => void list.refetch()} />;
+  // A failed later page keeps what was loaded; Load more tries again.
+  if (list.isError && !list.data) return <LoadError onRetry={() => void list.refetch()} />;
   if (list.isLoading) return <ListSkeleton />;
 
   if (items.length === 0) {
@@ -280,7 +265,8 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
         {items.map((item) => <SubmissionCard key={`${item.kind}:${item.id}`} item={item} status={status} />)}
       </div>
       {list.hasNextPage && (
-        <div className="flex justify-center mt-6">
+        <div className="flex flex-col items-center gap-2 mt-6">
+          {list.isFetchNextPageError && !list.isFetchingNextPage && <p className="text-sm text-destructive">Couldn't load more. Try again.</p>}
           <Button variant="outline" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
             {list.isFetchingNextPage ? <BusyLabel>LOADING…</BusyLabel> : "LOAD MORE"}
           </Button>
@@ -300,9 +286,9 @@ function EmptyState({ type, status, q, typeIsEmpty, onClearSearch }: {
   if (q) {
     title = `Nothing here matches "${q}".`;
     detail = type === "facts"
-      ? "Search looks at each fact's wording as you wrote it and its hashtags. Names and pronouns are filled in when a fact is shown, so they aren't searched."
-      : "Search looks at the words of your comments.";
-    action = <Button variant="outline" onClick={onClearSearch}>CLEAR SEARCH</Button>;
+      ? "The filter looks at each fact's words and its hashtags. Names and pronouns are filled in when a fact is shown, so they aren't matched."
+      : "The filter looks at the words of your comments.";
+    action = <Button variant="outline" onClick={onClearSearch}>CLEAR FILTER</Button>;
   } else if (typeIsEmpty && type === "facts") {
     title = "You haven't submitted any facts yet.";
     detail = "Write one about anyone — it reads with each visitor's own name.";

@@ -6,7 +6,7 @@
  * route's pattern matching a handle and nothing else.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route, Router, Switch } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -131,5 +131,21 @@ describe("a creator's name", () => {
     render(<Router><CreatorName name="Chuck" handle="chuck" testId="a" /><CreatorName name="Ghost" handle={null} testId="b" /></Router>);
     expect(screen.getByTestId("a").getAttribute("href")).toBe("/@chuck");
     expect(screen.getByTestId("b").tagName).toBe("SPAN");
+  });
+
+  it("filters the open list on the server by the address's words, says how many match, and clears to the whole list (plan PLAN_SEARCH_AND_FILTER.md §2)", async () => {
+    const meme = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/memes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
+    const location = renderAt("/@chuck?q=moon", (url) => {
+      if (url === "/api/creators/chuck") return ok({ creator: creator() });
+      if (url === "/api/creators/chuck/memes?q=moon") return ok({ kind: "memes", items: [], next: null, matches: 0 });
+      if (url === "/api/creators/chuck/memes") return ok({ kind: "memes", items: [meme(9), meme(4)], next: null });
+      return ok({}, 500);
+    });
+    expect(await screen.findByText('Nothing here matches "moon".')).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Filter these memes" })).toBeTruthy();
+    expect(screen.getByTestId("list-filter-count").textContent).toBe("0 matches");
+    fireEvent.click(within(screen.getByTestId("list-filter-empty")).getByRole("button", { name: "Clear filter" }));
+    expect(await screen.findAllByTestId("creator-meme")).toHaveLength(2);
+    await waitFor(() => expect(location.history.at(-1)).toBe("/@chuck"));
   });
 });

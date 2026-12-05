@@ -44,6 +44,8 @@ import {
 } from "../lib/myContent";
 import { effectiveTierExpr } from "../lib/membershipState";
 import { countMySubmissions, listMySubmissions } from "../lib/mySubmissions";
+import { listLikedPage } from "../lib/myLiked";
+import { parseFilterParam } from "../lib/textMatch";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 
 const router: IRouter = Router();
@@ -509,8 +511,10 @@ router.get("/users/me/memes", async (req: Request, res: Response) => {
     return;
   }
 
+  const filter = parseFilterParam(req.query.q);
+  if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
-  const page = await listMemesPage(req.user.id, { cursor, limit: MY_MEMES_PAGE });
+  const page = await listMemesPage(req.user.id, { cursor, limit: MY_MEMES_PAGE, q: filter.q });
 
   const viewerReactions = await getViewerReactions(req.user.id, "meme", page.items.map((m) => m.id));
 
@@ -524,7 +528,22 @@ router.get("/users/me/memes", async (req: Request, res: Response) => {
       ...reactionFields(m.reactionCounts, viewerReactions.get(m.id)),
     })),
     nextCursor: page.nextCursor,
+    matches: page.matches,
   });
+});
+
+// GET /users/me/liked — one page of the facts the current user reacted to with
+// a counted reaction, newest reaction first; `q` narrows by the shared filter
+// rule, `cursor` is the previous page's `nextCursor`, and a filtered first
+// page carries `matches` (plan PLAN_SEARCH_AND_FILTER.md §2).
+const MY_LIKED_PAGE = 24;
+router.get("/users/me/liked", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const filter = parseFilterParam(req.query.q);
+  if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
+  const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
+  const page = await listLikedPage(req.user.id, { q: filter.q, cursor, limit: MY_LIKED_PAGE });
+  res.json({ facts: await buildFactSummaries(page.items, req.user.id), nextCursor: page.nextCursor, matches: page.matches });
 });
 
 // GET /users/me/ai-images — one page of the current user's own live generated
@@ -540,11 +559,13 @@ router.get("/users/me/ai-images", async (req: Request, res: Response) => {
     res.status(400).json({ error: "Invalid factId" }); return;
   }
 
+  const filter = parseFilterParam(req.query.q);
+  if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
   const imageType = String(req.query["imageType"] ?? "reference");
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
-  const page = await listAiImagesPage(req.user.id, { imageType, factId, cursor, limit: MY_AI_IMAGES_PAGE });
+  const page = await listAiImagesPage(req.user.id, { imageType, factId, cursor, limit: MY_AI_IMAGES_PAGE, q: filter.q });
 
-  res.json({ images: page.items, nextCursor: page.nextCursor });
+  res.json({ images: page.items, nextCursor: page.nextCursor, matches: page.matches });
 });
 
 /** The answer for a delete or restore that found nothing to act on, or the profile photo. */
@@ -697,10 +718,13 @@ router.post("/users/me/ai-images/:id/restore", async (req: Request, res: Respons
 });
 
 // GET /users/me/recently-deleted — everything the current user deleted that is
-// still restorable, newest deletion first, with when each will be removed.
+// still restorable, newest deletion first, with when each will be removed;
+// `q` narrows it by the shared filter rule before its cap.
 router.get("/users/me/recently-deleted", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const [list, restoreWindow] = await Promise.all([listRecentlyDeleted(req.user.id), restoreWindowDays()]);
+  const filter = parseFilterParam(req.query.q);
+  if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
+  const [list, restoreWindow] = await Promise.all([listRecentlyDeleted(req.user.id, filter.q), restoreWindowDays()]);
   res.setHeader("Cache-Control", "no-store");
   res.json({ ...list, restoreWindowDays: restoreWindow });
 });
