@@ -8,6 +8,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins, Loader2, Plus } from "lucide-react";
 import { MEMBER_CREDIT_PAGE, memberCreditLineWords } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
+import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 import { CREDITS_REFRESH_MS, creditStatementQuery, creditsWord } from "@/components/account/creditsQuery";
 import { CREDITS_HREF } from "@/lib/creditsLanding";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
@@ -20,7 +22,15 @@ export function CreditsCard() {
   const [limit, setLimit] = useState(MEMBER_CREDIT_PAGE);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  const q = useQuery({ ...creditStatementQuery(limit), refetchInterval: CREDITS_REFRESH_MS, refetchOnMount: "always" });
+  // The filter lives in the page address (`?q=`); a changed filter starts from its first page.
+  const [filter, setFilter] = useUrlFilter(() => { setLimit(MEMBER_CREDIT_PAGE); setMoreFailed(false); });
+  // Filtered or not, the card re-reads while on screen, so the balance and its lines stay one fresh reading (scope C3, C4).
+  const q = useQuery({
+    ...creditStatementQuery(limit, filter),
+    refetchInterval: CREDITS_REFRESH_MS,
+    refetchOnMount: "always",
+    placeholderData: (prev) => prev,
+  });
   const data = q.data;
 
   // The deeper reading is fetched first and shown only once it arrives, whole:
@@ -29,7 +39,7 @@ export function CreditsCard() {
     setLoadingMore(true);
     setMoreFailed(false);
     try {
-      await queryClient.fetchQuery(creditStatementQuery(limit + MEMBER_CREDIT_PAGE));
+      await queryClient.fetchQuery(creditStatementQuery(limit + MEMBER_CREDIT_PAGE, filter));
       setLimit(limit + MEMBER_CREDIT_PAGE);
     } catch {
       setMoreFailed(true);
@@ -73,8 +83,19 @@ export function CreditsCard() {
               A refund or payment dispute can take back credits you have already used. New credits pay that off first, so a new Overhype waits until your balance is above zero.
             </p>
           )}
+          <ListFilter
+            value={filter}
+            onChange={setFilter}
+            listName="your credit history"
+            matches={filter ? data.matches : null}
+            className="mt-4"
+          />
           {data.lines.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">No credit changes yet.</p>
+            filter ? (
+              <ListFilterEmpty q={filter} onClear={() => setFilter("")} className="mt-4" />
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">No credit changes yet.</p>
+            )
           ) : (
             <ol className="mt-4 divide-y divide-border border-y border-border" data-testid="profile-credits-lines">
               {data.lines.map((line) => {

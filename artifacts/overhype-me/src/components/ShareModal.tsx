@@ -1,5 +1,5 @@
 /**
- * @purpose The fact share dialog: first who it is for (their name and pronouns, the pronouns guessed in the browser by `inferPronounsFromName`), then the one set of share options (`share/ShareOptions`) with a link personalised for them. Launch Phase 6, increment 2 replaced its own buttons and its AI pronoun call (plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2).
+ * @purpose The fact share dialog: first who it is for (their name and pronouns, the pronouns guessed in the browser by `inferPronounsFromName`), then the one set of share options (`share/ShareOptions`) with a link personalised for them. Both steps show the fact rendered for the recipient, and the outgoing text carries that same sentence (Issue #1526, plan docs/plans/PLAN_SHARE_DIALOG_FACT.md). Launch Phase 6, increment 2 replaced its own buttons and its AI pronoun call (plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2).
  * @subsystem studio
  */
 import { withShareMarker } from "@/lib/shareMarker";
@@ -11,9 +11,15 @@ import { PronounEditor } from "@/components/ui/PronounEditor";
 import { isCustomPronouns, parseCustom, displayPronouns, DEFAULT_PRONOUNS } from "@/lib/pronouns";
 import { inferPronounsFromName } from "@/lib/infer-pronouns";
 import { ArrowRight } from "lucide-react";
+import { renderFactSegments } from "@/lib/render-fact";
+import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
+import { factShareText } from "@/components/share/factShareText";
 
 /** What the dialog shows when the name gives no guess. */
 const UNSURE_PRONOUNS = "they/them";
+
+/** Who the fact preview is about before a name is typed (the Someone Else convention). */
+const STAND_IN_NAME = "your friend";
 import { ShareOptions } from "@/components/share/ShareOptions";
 
 function canApply(draftPronouns: string): boolean {
@@ -48,14 +54,16 @@ interface ShareModalProps {
   /** When the share is of a fact, its id: the share is recorded against it
       and its public share counter ticks (`logShareIntent`). */
   factId?: number;
-  /** Suggested copy override for the share text — falls back to a
-      generic "you're legendary" sentence if omitted. */
-  shareText?: string;
+  /** The fact's stored template (`fact.text`, with its `{NAME}` and pronoun
+      tokens). The dialog renders it for the recipient on both steps and in
+      the outgoing text; never a sentence already rendered for the sender.
+      Without it the dialog shows no fact and sends a generic sentence. */
+  factTemplate?: string;
 }
 
 type Step = "identity" | "share";
 
-export function ShareModal({ open, onClose, path = "/", factId, shareText }: ShareModalProps) {
+export function ShareModal({ open, onClose, path = "/", factId, factTemplate }: ShareModalProps) {
   const [step, setStep] = useState<Step>("identity");
   const [recipientName, setRecipientName] = useState("");
   const [recipientPronouns, setRecipientPronouns] = useState(DEFAULT_PRONOUNS);
@@ -68,7 +76,26 @@ export function ShareModal({ open, onClose, path = "/", factId, shareText }: Sha
   const applyEnabled = canApply(recipientPronouns) && recipientName.trim().length > 0 && !nameField.tooLong;
   const shareUrl = buildShareUrl(recipientName.trim(), recipientPronouns, path);
   const displayPron = displayPronouns(recipientPronouns);
-  const computedShareText = shareText ?? DEFAULT_SHARE_TEXT(recipientName);
+  // The fact as the recipient will read it: one value for the preview on both
+  // steps and the outgoing text, so they cannot differ. Before a name is typed
+  // it is about a stand-in, with whatever pronouns the editor shows.
+  const trimmedName = recipientName.trim();
+  const previewName = trimmedName || STAND_IN_NAME;
+  const nameIsFallback = !trimmedName;
+  // Joined from the same segments `HighlightedFactText` paints, so the words
+  // sent are exactly the words shown.
+  const renderedFact = factTemplate
+    ? renderFactSegments(factTemplate, previewName, recipientPronouns, { nameIsFallback }).map((seg) => seg.text).join("")
+    : undefined;
+  const computedShareText = factShareText(renderedFact) ?? DEFAULT_SHARE_TEXT(recipientName);
+  const factPreview = factTemplate ? (
+    <blockquote
+      data-testid="share-modal-fact"
+      className="border-l-4 border-primary bg-secondary/50 rounded-r-[14px] px-3 py-2 font-display font-bold uppercase tracking-tight leading-snug text-foreground break-words"
+    >
+      {'"'}<HighlightedFactText template={factTemplate} name={previewName} pronouns={recipientPronouns} nameIsFallback={nameIsFallback} />{'"'}
+    </blockquote>
+  ) : null;
 
   // Reset state on open
   useEffect(() => {
@@ -127,6 +154,8 @@ export function ShareModal({ open, onClose, path = "/", factId, shareText }: Sha
             </DialogHeader>
 
             <div className="space-y-4 py-2">
+              {factPreview}
+
               {/* Name field */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
@@ -186,6 +215,8 @@ export function ShareModal({ open, onClose, path = "/", factId, shareText }: Sha
                 Personalised for <strong className="text-foreground">{recipientName}</strong>{displayPron ? ` (${displayPron})` : ""}. Their name loads automatically when they open the link.
               </p>
             </DialogHeader>
+
+            {factPreview}
 
             <ShareOptions
               item={factId ? { kind: "fact", id: String(factId) } : null}

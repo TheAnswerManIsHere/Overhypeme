@@ -67,6 +67,10 @@ const PLAN_EXCEPTIONS = {
     "POST /users/me/deletion",
     "POST /stripe/portal",
     "POST /stripe/subscription/cancel",
+    // Issue #1616, increment 3 (PR #1652, round 2): which fact the
+    // returning-visitor strip offers, a public read sent as a POST for its
+    // long exclusion list. It reads; recording on the account stays refused.
+    "POST /fact-views/returning-pick",
   ],
 };
 

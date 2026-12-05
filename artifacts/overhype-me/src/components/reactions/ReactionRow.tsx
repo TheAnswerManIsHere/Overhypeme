@@ -17,6 +17,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { pictureKeys } from "@/components/ai-picture/pictureApi";
+import { LIKED_LIST_KEY } from "@/components/library/likedKey";
 import { cn } from "@/lib/utils";
 import { accountHrefFrom } from "@/lib/account-entry";
 
@@ -66,9 +67,10 @@ export function syncAfterReaction(queryClient: QueryClient, targetType: Reaction
   const invalidate = (predicate: (key: readonly unknown[]) => boolean) =>
     void queryClient.invalidateQueries({ predicate: (q) => predicate(q.queryKey) });
   if (targetType === "fact") {
-    // Fact lists, the fact, related facts, and the profile's liked facts.
+    // Fact lists, the fact, related facts, the profile, and the Library's Liked list under every filter.
     invalidate((k) => /^\/api\/facts(\/\d+)?(\/related)?$/.test(firstKeyPart(k)));
     void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: [LIKED_LIST_KEY] });
   } else if (targetType === "comment") {
     invalidate((k) => /^\/api\/facts\/\d+\/comments$/.test(firstKeyPart(k)));
   } else if (targetType === "meme") {

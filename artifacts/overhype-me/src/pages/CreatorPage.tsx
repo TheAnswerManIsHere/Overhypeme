@@ -22,12 +22,17 @@ import {
 import type { FactSummary } from "@workspace/api-client-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 
 const TABS: Array<{ kind: CreatorListKind; label: string }> = [
   { kind: "memes", label: "Memes" },
   { kind: "overhypes", label: "Overhypes" },
   { kind: "facts", label: "Facts" },
 ];
+
+/** What each list's filter names it as. */
+const LIST_NAMES: Record<CreatorListKind, string> = { memes: "these memes", overhypes: "these Overhypes", facts: "these facts" };
 
 function memberSince(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -83,6 +88,9 @@ export default function CreatorPage() {
 function CreatorView({ creator: c }: { creator: Creator }) {
   const firstWithItems = TABS.find((t) => c.counts[t.kind] > 0)?.kind ?? "memes";
   const [tab, setTab] = useState<CreatorListKind>(firstWithItems);
+  // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address and narrows whichever
+  // list is open by the words of its facts.
+  const [filter, setFilter] = useUrlFilter();
   const total = c.counts.memes + c.counts.overhypes + c.counts.facts;
   const pronouns = displayPronouns(c.pronouns);
   return (
@@ -142,7 +150,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
                 </button>
               ))}
             </div>
-            <CreatorList handle={c.handle} kind={tab} />
+            <CreatorList handle={c.handle} kind={tab} filter={filter} setFilter={setFilter} />
           </>
         )}
       </div>
@@ -150,28 +158,44 @@ function CreatorView({ creator: c }: { creator: Creator }) {
   );
 }
 
-function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }) {
-  // Switching tabs keeps this list mounted, so a tab visited before starts
-  // again from its first page (PR #1577 round 1).
-  useFirstPageOnFilterChange(creatorKeys.items(handle, kind));
+function CreatorList({ handle, kind, filter, setFilter }: {
+  handle: string; kind: CreatorListKind; filter: string; setFilter: (next: string) => void;
+}) {
+  // Switching tabs or the filter keeps this list mounted, so a list visited
+  // before starts again from its first page (PR #1577 round 1).
+  const key = creatorKeys.items(handle, kind, filter);
+  useFirstPageOnFilterChange(key);
   const list = useInfiniteQuery({
-    queryKey: creatorKeys.items(handle, kind),
-    queryFn: ({ pageParam }) => fetchCreatorItems(handle, kind, pageParam),
+    queryKey: key,
+    queryFn: ({ pageParam }) => fetchCreatorItems(handle, kind, pageParam, filter),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next,
+    // While a changed filter loads, the rows shown stay — on the same list only.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === kind ? prev : undefined),
   });
-  if (list.isPending) return <div className="py-10 text-center text-muted-foreground" data-testid="creator-list-loading"><BusyLabel>Loading…</BusyLabel></div>;
+  const filterControl = (
+    <ListFilter
+      value={filter}
+      onChange={setFilter}
+      listName={LIST_NAMES[kind]}
+      matches={filter ? list.data?.pages[0]?.matches ?? null : null}
+      className="mt-6 max-w-xl"
+    />
+  );
+  if (list.isPending) return <>{filterControl}<div className="py-10 text-center text-muted-foreground" data-testid="creator-list-loading"><BusyLabel>Loading…</BusyLabel></div></>;
   if (list.isError && !list.data?.pages.length) {
     return (
-      <div className="py-10 text-center" data-testid="creator-list-error">
+      <>{filterControl}<div className="py-10 text-center" data-testid="creator-list-error">
         <p className="text-muted-foreground">These didn't load.</p>
         <button type="button" className="mt-2 underline" onClick={() => void list.refetch()}>Try again</button>
-      </div>
+      </div></>
     );
   }
   const items = list.data.pages.flatMap((p) => p.items as unknown[]);
-  if (items.length === 0) return <p className="py-10 text-center text-muted-foreground" data-testid="creator-list-empty">Nothing public here yet.</p>;
+  if (items.length === 0 && filter) return <>{filterControl}<ListFilterEmpty q={filter} onClear={() => setFilter("")} className="mt-6" /></>;
+  if (items.length === 0) return <>{filterControl}<p className="py-10 text-center text-muted-foreground" data-testid="creator-list-empty">Nothing public here yet.</p></>;
   return (
+    <>{filterControl}
     <div className="mt-6" data-testid={`creator-list-${kind}`}>
       {kind === "facts" ? (
         <div className="space-y-4">
@@ -199,5 +223,6 @@ function CreatorList({ handle, kind }: { handle: string; kind: CreatorListKind }
         onMore={() => void (list.isError && !list.isFetchNextPageError ? list.refetch() : list.fetchNextPage())}
       />
     </div>
+    </>
   );
 }

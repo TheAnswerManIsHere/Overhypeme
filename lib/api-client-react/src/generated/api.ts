@@ -34,6 +34,7 @@ import type {
   ErrorEnvelope,
   FactDetail,
   FactListResponse,
+  FactViewsLastVisitResponse,
   FactsOpeningTabResponse,
   GetMySubmissionCountsParams,
   HandleBrowserLoginCallbackParams,
@@ -53,8 +54,12 @@ import type {
   ReactionState,
   ReactionTargetType,
   RecordFactShareResponse,
+  RecordFactViewsBody,
+  RecordFactViewsResponse,
   RecordSearchRequest,
   RelatedFactsResponse,
+  ReturningFactPickBody,
+  ReturningFactPickResponse,
   SetReactionRequest,
   UpdateNotificationsRequest,
   UpdateNotificationsResponse,
@@ -1375,6 +1380,418 @@ export function useGetFactsOpeningTab<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getRecordFactViewsUrl = () => {
+  return `/api/fact-views`;
+};
+
+/**
+ * Records, for an eligible member (signed in, verified, onboarded, not suspended), that
+ * these facts' text was shown to them in a public fact card (Issue #1616, increment 3;
+ * Q10: 2). Signed out is a 401; a signed-in account that may not act is refused by the
+ * verified-actor gate. An id that is not a positive integer naming a public fact is
+ * dropped. At most 100 ids; rate-limited per member. Best-effort for the caller.
+ * @summary Record facts shown to a member (their seen list)
+ */
+export const recordFactViews = async (
+  recordFactViewsBody: RecordFactViewsBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<RecordFactViewsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<RecordFactViewsResponse>(getRecordFactViewsUrl(), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(recordFactViewsBody),
+  });
+};
+
+export const getRecordFactViewsMutationKey = () => ["recordFactViews"] as const;
+
+export const getRecordFactViewsMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordFactViews>>,
+    TError,
+    RecordFactViewsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recordFactViews>>,
+  TError,
+  RecordFactViewsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRecordFactViewsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recordFactViews>>,
+    RecordFactViewsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return recordFactViews(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecordFactViewsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recordFactViews>>
+>;
+export type RecordFactViewsMutationBody = BodyType<RecordFactViewsBody>;
+export type RecordFactViewsMutationError = ErrorType<ErrorEnvelope>;
+export type RecordFactViewsMutationVariables = {
+  data: BodyType<RecordFactViewsBody>;
+};
+
+/**
+ * @summary Record facts shown to a member (their seen list)
+ */
+export const useRecordFactViews = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof recordFactViews>>,
+      TError,
+      RecordFactViewsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof recordFactViews>>,
+  TError,
+  RecordFactViewsMutationVariables,
+  TContext
+> => {
+  return useMutation(getRecordFactViewsMutationOptions(options), queryClient);
+};
+
+export const getGetFactViewsLastVisitUrl = () => {
+  return `/api/fact-views/last-visit`;
+};
+
+/**
+ * `recording` is true for an eligible member, whose displays are recorded on the account;
+ * false for anyone else, whose seen list is the browser's. `lastVisitAt` is the latest
+ * display recorded on the account (null when none, or when not recording). The client
+ * reads it once per session, before it records that session's first display.
+ * @summary Whether this account keeps a seen list, and its last recorded display
+ */
+export const getFactViewsLastVisit = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<FactViewsLastVisitResponse> => {
+  return customFetch<FactViewsLastVisitResponse>(
+    getGetFactViewsLastVisitUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetFactViewsLastVisitQueryKey = () => {
+  return [`/api/fact-views/last-visit`] as const;
+};
+
+export const getGetFactViewsLastVisitQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFactViewsLastVisitQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFactViewsLastVisit>>
+  > = ({ signal }) => getFactViewsLastVisit({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetFactViewsLastVisitQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFactViewsLastVisit>>
+>;
+export type GetFactViewsLastVisitQueryError = ErrorType<unknown>;
+
+export function useGetFactViewsLastVisit<
+  TData = Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+          TError,
+          Awaited<ReturnType<typeof getFactViewsLastVisit>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFactViewsLastVisit<
+  TData = Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+          TError,
+          Awaited<ReturnType<typeof getFactViewsLastVisit>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFactViewsLastVisit<
+  TData = Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Whether this account keeps a seen list, and its last recorded display
+ */
+
+export function useGetFactViewsLastVisit<
+  TData = Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactViewsLastVisit>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetFactViewsLastVisitQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetReturningFactPickUrl = () => {
+  return `/api/fact-views/returning-pick`;
+};
+
+/**
+ * The hottest public fact with stored heat above zero, searched over the unfiltered hot
+ * catalogue, that is not in `exclude` (the browser's seen list and the first screen of the
+ * open tab) and, for an eligible member, not on the account's seen list. `fact` is null when
+ * none qualifies; it never falls back to a seen or unheated fact (Issue #1616, increment 3).
+ * A read sent as a POST because the exclusion list is long. Rate-limited.
+ * @summary The fact the returning-visitor strip offers
+ */
+export const getReturningFactPick = async (
+  returningFactPickBody: ReturningFactPickBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ReturningFactPickResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<ReturningFactPickResponse>(getGetReturningFactPickUrl(), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(returningFactPickBody),
+  });
+};
+
+export const getGetReturningFactPickMutationKey = () =>
+  ["getReturningFactPick"] as const;
+
+export const getGetReturningFactPickMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getReturningFactPick>>,
+    TError,
+    GetReturningFactPickMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getReturningFactPick>>,
+  TError,
+  GetReturningFactPickMutationVariables,
+  TContext
+> => {
+  const mutationKey = getGetReturningFactPickMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getReturningFactPick>>,
+    GetReturningFactPickMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getReturningFactPick(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetReturningFactPickMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getReturningFactPick>>
+>;
+export type GetReturningFactPickMutationBody = BodyType<ReturningFactPickBody>;
+export type GetReturningFactPickMutationError = ErrorType<ErrorEnvelope>;
+export type GetReturningFactPickMutationVariables = {
+  data: BodyType<ReturningFactPickBody>;
+};
+
+/**
+ * @summary The fact the returning-visitor strip offers
+ */
+export const useGetReturningFactPick = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof getReturningFactPick>>,
+      TError,
+      GetReturningFactPickMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof getReturningFactPick>>,
+  TError,
+  GetReturningFactPickMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getGetReturningFactPickMutationOptions(options),
+    queryClient,
+  );
+};
 
 export const getGetFactUrl = (factId: number) => {
   return `/api/facts/${factId}`;
