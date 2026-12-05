@@ -489,9 +489,14 @@ test.describe("keyboard journeys: admin screens (Q2: 1, keyboard operability)", 
       await r.fulfill({ json: { ok: true } });
     });
     await page.goto("/admin/costs");
-    const form = page.locator('[data-testid^="add-entry-"]').first();
-    await expect(form).toBeVisible({ timeout: 20_000 });
+    // A vendor's row opens by Enter on its name, showing its forms.
+    const vendor = page.getByTestId("costs-vendors").getByRole("button").first();
+    await expect(vendor).toBeVisible({ timeout: 20_000 });
     await startOfPage(page);
+    await tabTo(page, vendor);
+    await page.keyboard.press("Enter");
+    const form = page.locator('[data-testid^="add-entry-"]').first();
+    await expect(form).toBeVisible();
     await tabTo(page, form.getByPlaceholder("Core plan"));
     await page.keyboard.type("Keyboard plan");
     await page.keyboard.press("Tab");
@@ -624,9 +629,13 @@ test.describe("keyboard journeys: account steps and the Library", () => {
   test("the Library's submission tabs by the arrow keys", async ({ page }) => {
     await signedIn(page, "free");
     await page.goto("/library");
-    const tabs = page.getByRole("tablist", { name: "Submission type" });
-    await expect(tabs).toBeVisible({ timeout: 15_000 });
+    const submissions = page.getByRole("button", { name: /^submissions/i });
+    await expect(submissions).toBeVisible({ timeout: 15_000 });
     await startOfPage(page);
+    await tabTo(page, submissions);
+    await page.keyboard.press("Enter");
+    const tabs = page.getByRole("tablist", { name: "Submission type" });
+    await expect(tabs).toBeVisible();
     await tabTo(page, tabs.locator('[aria-selected="true"]'));
     await page.keyboard.press("ArrowRight");
     await expect(tabs.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
