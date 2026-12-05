@@ -1,5 +1,5 @@
 /**
- * @purpose A member's list-email choices (launch Phase 12, increment 1; plan docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md): the current on/off per (member, topic), the append-only history of every change, and the stored random tokens an email's unsubscribe link carries. The sign-up consent columns on `users` stay the record of one answer; these rows are the live state every list send reads.
+ * @purpose A member's list-email choices (launch Phase 12, increment 1; plan docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md): the current on/off per (member, topic), the append-only history of every change, and the stored random tokens an email's unsubscribe link carries. Since Issue #1535 a member's sign-up answer is recorded per list, as their one `signup` history row per topic; the older single-answer consent columns on `users` are frozen history. The choice rows are the live state every list send reads.
  * @subsystem accounts-auth
  */
 import { sql } from "drizzle-orm";
@@ -21,6 +21,10 @@ export const EMAIL_CHOICE_SOURCES = [
   "hard_bounce",
 ] as const;
 export type EmailChoiceSource = (typeof EMAIL_CHOICE_SOURCES)[number];
+
+/** How a sign-up answer was given (Issue #1535). Kept in sync with the SQL CHECK. */
+export const SIGNUP_METHODS = ["ticked", "default_checked", "declined"] as const;
+export type SignupMethod = (typeof SIGNUP_METHODS)[number];
 
 /**
  * The current choice per (member, topic). A member with no row for a topic is
@@ -48,10 +52,19 @@ export const emailListChoiceHistoryTable = pgTable("email_list_choice_history", 
   source: varchar("source", { length: 32 }).notNull(),
   /** The sign-up wording version, where the source is `signup`. */
   wordingVersion: varchar("wording_version", { length: 40 }),
+  /**
+   * How a sign-up answer was given, on `signup` rows only (Issue #1535). A
+   * member's sign-up answer for a list is their one `signup` row for it; null
+   * there means the answer was not recorded.
+   */
+  signupMethod: varchar("signup_method", { length: 16 }).$type<SignupMethod>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check("email_list_choice_history_topic_check", sql`(${t.topic})::text = ANY (ARRAY['fact_of_the_day'::text, 'product_news'::text])`),
   check("email_list_choice_history_source_check", sql`(${t.source})::text = ANY (ARRAY['signup'::text, 'profile'::text, 'unsubscribe_link'::text, 'mail_client_one_click'::text, 'complaint'::text, 'hard_bounce'::text])`),
+  check("email_list_choice_history_signup_method_check", sql`(${t.signupMethod} IS NULL) OR ((${t.signupMethod})::text = ANY (ARRAY['ticked'::text, 'default_checked'::text, 'declined'::text]))`),
+  check("email_list_choice_history_signup_method_source_check", sql`(${t.signupMethod} IS NULL) OR ((${t.source})::text = 'signup'::text)`),
+  uniqueIndex("UQ_email_list_choice_history_signup").on(t.userId, t.topic).where(sql`${t.source} = 'signup'`),
   index("idx_email_list_choice_history_user").on(t.userId, t.createdAt),
   index("idx_email_list_choice_history_changed").on(t.createdAt),
 ]);

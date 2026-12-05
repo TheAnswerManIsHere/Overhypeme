@@ -195,14 +195,14 @@ describe("the backfill from the sign-up answer", () => {
 
   it("onboarding writes both choices and their history from the answer, in its transaction", async () => {
     const m = await member({ onboarded: false });
-    await db.transaction((tx) => writeSignupChoices(tx, m.id, false, new Date("2026-12-01T00:00:00Z"), "v2"));
+    await db.transaction((tx) => writeSignupChoices(tx, m.id, { fact_of_the_day: "declined", product_news: "declined" }, new Date("2026-12-01T00:00:00Z"), "v2"));
     assert.deepEqual(await readChoices(db, m.id), { fact_of_the_day: false, product_news: false });
     const h = await history(m.id);
     assert.deepEqual(h.map((r) => [r.topic, r.subscribed, r.source, r.wordingVersion]).sort(), [
       ["fact_of_the_day", false, "signup", "v2"],
       ["product_news", false, "signup", "v2"],
     ]);
-    await db.transaction((tx) => writeSignupChoices(tx, m.id, true, new Date(), "v3"));
+    await db.transaction((tx) => writeSignupChoices(tx, m.id, { fact_of_the_day: "ticked", product_news: "ticked" }, new Date(), "v3"));
     assert.deepEqual(await readChoices(db, m.id), { fact_of_the_day: false, product_news: false }, "a second write changes nothing");
     assert.equal((await history(m.id)).length, 2);
   });
@@ -210,7 +210,7 @@ describe("the backfill from the sign-up answer", () => {
   it("the onboarding route writes the choices beside the consent record", () => {
     const src = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../routes/onboarding.ts"), "utf8");
     const completion = src.slice(src.indexOf("await db.transaction(async (tx) => {"));
-    assert.match(completion, /writeSignupChoices\(tx, userId, method !== "declined", now, MARKETING_WORDING_VERSION\)/);
+    assert.match(completion, /writeSignupChoices\(tx, userId, answers, now, LIST_WORDING_VERSION\)/);
   });
 });
 

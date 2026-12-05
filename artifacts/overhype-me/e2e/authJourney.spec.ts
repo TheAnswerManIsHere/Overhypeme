@@ -99,13 +99,13 @@ test("a production-mode account: register, verify, act, sign out, recover the pa
   await expect(page.getByRole("heading", { name: /one quick set-up/i })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("textbox", { name: "Your name" }), "the sign-up name is pre-filled").toHaveValue("Journey Tester");
   await page.getByRole("button", { name: "they/them" }).click();
-  await page.getByLabel("Month").fill("6");
-  await page.getByLabel("Day").fill("15");
-  await page.getByLabel("Year").fill("1990");
+  await page.getByLabel("Month", { exact: true }).fill("6");
+  await page.getByLabel("Day", { exact: true }).fill("15");
+  await page.getByLabel("Year", { exact: true }).fill("1990");
   await page.waitForResponse((r) => r.url().endsWith("/api/users/me/onboarding/draft") && r.request().method() === "PUT");
   await page.reload();
-  await expect(page.getByLabel("Year"), "the draft survives a reload").toHaveValue("1990", { timeout: 30_000 });
-  await expect(page.getByLabel("Month")).toHaveValue("6");
+  await expect(page.getByLabel("Year", { exact: true }), "the draft survives a reload").toHaveValue("1990", { timeout: 30_000 });
+  await expect(page.getByLabel("Month", { exact: true })).toHaveValue("6");
   // Cloudflare's always-pass test keys: the widget solves itself.
   // Agreeing to the Terms is set-up's own explicit step (launch Phase 14, increment 4).
   await page.getByTestId("onboard-legal-agree").check();
@@ -209,9 +209,9 @@ test("an email sign-up from a page returns there after confirming in a fresh bro
     await other.goto(verifyLink);
     await expect(other.getByRole("heading", { name: /one quick set-up/i })).toBeVisible({ timeout: 30_000 });
     await other.getByRole("button", { name: "they/them" }).click();
-    await other.getByLabel("Month").fill("6");
-    await other.getByLabel("Day").fill("15");
-    await other.getByLabel("Year").fill("1990");
+    await other.getByLabel("Month", { exact: true }).fill("6");
+    await other.getByLabel("Day", { exact: true }).fill("15");
+    await other.getByLabel("Year", { exact: true }).fill("1990");
     await other.getByTestId("onboard-legal-agree").check();
     const finish = other.getByRole("button", { name: "Finish set-up" });
     await expect(finish).toBeEnabled({ timeout: 30_000 });

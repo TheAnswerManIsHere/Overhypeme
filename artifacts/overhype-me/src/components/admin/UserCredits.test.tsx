@@ -20,7 +20,7 @@ const ENTRIES = [
 function stub(postResponses: Array<{ status: number; body: unknown }>) {
   const posts: Array<{ credits: number; note: string; requestId: string }> = [];
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url !== "/api/admin/users/u1/credits") throw new Error(`unexpected ${url}`);
+    if (!url.startsWith("/api/admin/users/u1/credits")) throw new Error(`unexpected ${url}`);
     if (init?.method === "POST") {
       posts.push(JSON.parse(String(init.body)));
       const next = postResponses.shift()!;
@@ -33,6 +33,22 @@ function stub(postResponses: Array<{ status: number; body: unknown }>) {
 }
 
 describe("UserCredits", () => {
+  it("pages the whole ledger with Show more, each entry once, and says how many of how many it shows (PLAN_ADMIN_USERS_SUPPORT.md increment 2)", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      urls.push(url);
+      const offset = Number(new URL(url, "http://x").searchParams.get("offset") ?? "0");
+      const page = offset === 0 ? ENTRIES.slice(0, 4) : ENTRIES.slice(4);
+      return { ok: true, status: 200, json: async () => ({ balance: 4, entries: page, total: ENTRIES.length }) } as Response;
+    }));
+    render(<UserCredits userId="u1" />);
+    expect((await screen.findByTestId("admin-user-credits-count")).textContent).toBe("Showing 4 of 6");
+    fireEvent.click(screen.getByTestId("admin-user-credits-more"));
+    await waitFor(() => expect(screen.getByTestId("admin-user-credits-count").textContent).toBe("Showing 6 of 6"));
+    expect(screen.queryByTestId("admin-user-credits-more")).toBeNull();
+    expect(urls).toEqual(["/api/admin/users/u1/credits?offset=0", "/api/admin/users/u1/credits?offset=4"]);
+  });
+
   it("shows the balance and each ledger entry with who made it and why", async () => {
     stub([]);
     render(<UserCredits userId="u1" />);

@@ -49,7 +49,7 @@ export async function creditBalance(userId: string, executor: Executor = db, liv
  * rows totalled. A change is the rows sharing a kind and a reference, which
  * `(kind, ref, lot)` makes exactly the rows one write produced.
  */
-export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, executor: Executor = db, live?: boolean): Promise<CreditEntry[]> {
+export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, executor: Executor = db, live?: boolean, offset = 0): Promise<CreditEntry[]> {
   const mode = await resolveCreditMode(live, executor);
   return executor
     .select({
@@ -64,7 +64,22 @@ export async function creditEntries(userId: string, limit = CREDIT_LEDGER_PAGE, 
     .where(and(eq(creditLedgerTable.userId, userId), visibleInMode(mode)))
     .groupBy(creditLedgerTable.kind, creditLedgerTable.ref)
     .orderBy(desc(sql`min(${creditLedgerTable.id})`))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
+}
+
+/**
+ * How many changes `creditEntries` would list for the account in the mode
+ * `live` (the stored mode when none is given): the total a paged ledger shows
+ * beside its pages (Admin → Users, a member's Credits tab).
+ */
+export async function creditEntryCount(userId: string, executor: Executor = db, live?: boolean): Promise<number> {
+  const mode = await resolveCreditMode(live, executor);
+  const [row] = await executor
+    .select({ n: sql<number>`count(DISTINCT (${creditLedgerTable.kind}, ${creditLedgerTable.ref}))::int` })
+    .from(creditLedgerTable)
+    .where(and(eq(creditLedgerTable.userId, userId), visibleInMode(mode)));
+  return row?.n ?? 0;
 }
 
 export { lotsWithRemaining };

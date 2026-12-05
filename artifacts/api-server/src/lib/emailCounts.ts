@@ -1,5 +1,5 @@
 /**
- * @purpose The admin email counts (launch Phase 12, increment 5; plan docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md, *Counts*): one read that keeps three things apart — what members answered at sign-up, what they have chosen now, and which addresses are blocked from delivery — plus the last Fact of the Day batch. Counts only; no address or member is named.
+ * @purpose The admin email counts (launch Phase 12, increment 5; plan docs/plans/PLAN_PHASE12_EMAIL_AND_LIST.md, *Counts*): one read that keeps three things apart — what members answered at sign-up (per list since Issue #1535), what they have chosen now, and which addresses are blocked from delivery — plus the last Fact of the Day batch. Counts only; no address or member is named.
  * @subsystem email
  */
 import { sql } from "drizzle-orm";
@@ -15,8 +15,13 @@ type TurnOffSource = (typeof TURN_OFF_SOURCES)[number];
 export interface EmailCounts {
   /** Members who finished signing up. */
   onboarded: number;
-  /** Their sign-up answer, as recorded then and never rewritten: ticked, pre-ticked and left, declined, or none (onboarded before the answer was recorded). */
-  signupAnswers: { ticked: number; default_checked: number; declined: number; none: number };
+  /**
+   * Their sign-up answer per list, as recorded then and never rewritten (each
+   * member's one `signup` record for the list, Issue #1535): ticked, pre-ticked
+   * and left, declined, or none (onboarded before the answer was recorded).
+   * Later Profile, unsubscribe, complaint and bounce changes never move it.
+   */
+  signupAnswers: Record<EmailListTopic, SignupAnswerCounts>;
   /** Members whose choice is on now, per list. */
   choicesOn: Record<EmailListTopic, number>;
   /** Choices turned off in the last 7 and 30 days, by where the change came from. */
@@ -34,6 +39,8 @@ export interface EmailCounts {
   lastFactOfTheDay: { sendDay: string; queued: number; skippedAtQueueing: number; heldBackAtDelivery: number | null } | null;
 }
 
+export interface SignupAnswerCounts { ticked: number; default_checked: number; declined: number; none: number }
+
 const zeros = <K extends string>(keys: readonly K[]): Record<K, number> => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 
 function rowsOf<T>(result: { rows: unknown[] }): T[] {
@@ -41,13 +48,30 @@ function rowsOf<T>(result: { rows: unknown[] }): T[] {
 }
 
 export async function readEmailCounts(executor: Executor = db): Promise<EmailCounts> {
-  const [members] = rowsOf<{ onboarded: number; ticked: number; default_checked: number; declined: number; none: number }>(await executor.execute(sql`
-    SELECT count(*)::int AS onboarded,
-           count(*) FILTER (WHERE marketing_consent_method = 'ticked')::int AS ticked,
-           count(*) FILTER (WHERE marketing_consent_method = 'default_checked')::int AS default_checked,
-           count(*) FILTER (WHERE marketing_consent_method = 'declined')::int AS declined,
-           count(*) FILTER (WHERE marketing_consent_method IS NULL)::int AS none
-      FROM users WHERE onboarding_completed_at IS NOT NULL`));
+  const [members] = rowsOf<{ onboarded: number }>(await executor.execute(sql`
+    SELECT count(*)::int AS onboarded FROM users WHERE onboarding_completed_at IS NOT NULL`));
+
+  // One row per (onboarded member, list): the one-signup-row-per-list index
+  // means the join cannot count a member twice.
+  const signupAnswers = Object.fromEntries(
+    EMAIL_LIST_TOPICS.map((t) => [t, { ticked: 0, default_checked: 0, declined: 0, none: 0 }]),
+  ) as Record<EmailListTopic, SignupAnswerCounts>;
+  for (const r of rowsOf<{ topic: string; ticked: number; default_checked: number; declined: number; none: number }>(await executor.execute(sql`
+    SELECT t.topic,
+           count(*) FILTER (WHERE h.signup_method = 'ticked')::int AS ticked,
+           count(*) FILTER (WHERE h.signup_method = 'default_checked')::int AS default_checked,
+           count(*) FILTER (WHERE h.signup_method = 'declined')::int AS declined,
+           count(*) FILTER (WHERE h.signup_method IS NULL)::int AS none
+      FROM users u
+     CROSS JOIN unnest(${sql.raw(`ARRAY[${EMAIL_LIST_TOPICS.map((t) => `'${t}'`).join(", ")}]::text[]`)}) AS t(topic)
+      LEFT JOIN email_list_choice_history h
+        ON h.user_id = u.id AND h.topic = t.topic AND h.source = 'signup'
+     WHERE u.onboarding_completed_at IS NOT NULL
+     GROUP BY t.topic`))) {
+    if (r.topic in signupAnswers) {
+      signupAnswers[r.topic as EmailListTopic] = { ticked: r.ticked, default_checked: r.default_checked, declined: r.declined, none: r.none };
+    }
+  }
 
   const choicesOn = zeros(EMAIL_LIST_TOPICS);
   for (const r of rowsOf<{ topic: string; n: number }>(await executor.execute(sql`
@@ -93,12 +117,7 @@ export async function readEmailCounts(executor: Executor = db): Promise<EmailCou
 
   return {
     onboarded: members?.onboarded ?? 0,
-    signupAnswers: {
-      ticked: members?.ticked ?? 0,
-      default_checked: members?.default_checked ?? 0,
-      declined: members?.declined ?? 0,
-      none: members?.none ?? 0,
-    },
+    signupAnswers,
     choicesOn,
     turnedOff: { last7Days, last30Days },
     suppressions,

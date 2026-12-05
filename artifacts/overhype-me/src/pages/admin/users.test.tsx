@@ -51,7 +51,7 @@ beforeEach(() => {
       patches.push({ url, body });
       return patchReply(url, body);
     }
-    if (url.endsWith("/credits")) return json({ balance: 3, entries: [] });
+    if (/\/credits(\?|$)/.test(url)) return json({ balance: 3, entries: [], total: 0 });
     return json({}, 404);
   }));
 });

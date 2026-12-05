@@ -161,6 +161,8 @@ export const LogoutBrowserSessionResponse = zod.void();
 /**
  * @summary List facts
  */
+export const listFactsQuerySearchMax = 100;
+
 export const listFactsQuerySortDefault = `top`;
 export const listFactsQuerySeedMax = 2147483647;
 
@@ -171,7 +173,13 @@ export const listFactsQueryOffsetDefault = 0;
 export const listFactsQueryOffsetMin = 0;
 
 export const ListFactsQueryParams = zod.object({
-  search: zod.coerce.string().optional(),
+  search: zod.coerce
+    .string()
+    .max(listFactsQuerySearchMax)
+    .optional()
+    .describe(
+      "Words, all of which must appear in a fact's words or tags, in any order; a leading # on a word is ignored.",
+    ),
   hashtag: zod.coerce
     .string()
     .optional()

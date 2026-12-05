@@ -13,7 +13,10 @@ import {
   applyAdminAdjustment,
   creditBalance,
   creditEntries,
+  creditEntryCount,
 } from "../lib/credits/ledger";
+import { readCreditMode } from "../lib/credits/mode";
+import { pageParams } from "../lib/pageParams";
 import { logger } from "../lib/logger";
 import { adminLabel, requireAdmin } from "./admin";
 
@@ -27,15 +30,22 @@ const adjustmentBody = z.object({
   requestId: z.string().uuid(),
 });
 
+/** One page of a member's ledger (Admin → Users, the Credits tab pages it with Show more). */
+const CREDIT_LEDGER_ADMIN_PAGE = 50;
+
 router.get("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
   const id = String(req.params["id"]);
-  const [[user], balance, entries] = await Promise.all([
+  const { offset, limit } = pageParams(req.query, CREDIT_LEDGER_ADMIN_PAGE);
+  // The Stripe mode is read once, so the balance, the page and the total describe the same mode.
+  const live = await readCreditMode(db);
+  const [[user], balance, entries, total] = await Promise.all([
     db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, id)).limit(1),
-    creditBalance(id),
-    creditEntries(id),
+    creditBalance(id, db, live),
+    creditEntries(id, limit, db, live, offset),
+    creditEntryCount(id, db, live),
   ]);
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
-  res.json({ balance, entries });
+  res.json({ balance, entries, total, offset, limit });
 });
 
 router.post("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {

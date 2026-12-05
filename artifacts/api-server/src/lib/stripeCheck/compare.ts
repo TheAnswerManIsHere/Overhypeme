@@ -32,6 +32,15 @@
  * nobody has no establishable owner, which is a finding that needs a person.
  * The id is used for that classification alone; binding a payment to a member
  * stays the verifiers' job.
+ *
+ * **A member scope** (`CheckInput.member`, plan PLAN_ADMIN_USERS_SUPPORT.md,
+ * *Re-check this member against Stripe*) narrows both directions to one
+ * member: our records are theirs only, and Stripe is read through their own
+ * customer (its subscriptions, their invoices and disputes, and its completed
+ * checkouts), so a payment with no local record is still found. An object read
+ * that way whose owner is a different member is neither examined nor a
+ * finding: it is listed in `foreign`, for the caller to report, and nothing
+ * about it is repaired or resolved by this read.
  */
 import type Stripe from "stripe";
 import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
@@ -102,6 +111,14 @@ export interface CheckOutcome {
   /** Every object this run read successfully, whatever it found. */
   examined: Set<string>;
   passedOverDeleted: number;
+  /** Under a member scope: objects read through the member's customer that belong to a different member. */
+  foreign: string[];
+}
+
+/** One member to check, and the Stripe customer their objects are read through (null: none is linked). */
+export interface MemberScope {
+  userId: string;
+  customerId: string | null;
 }
 
 export interface CheckInput {
@@ -114,6 +131,8 @@ export interface CheckInput {
   progress?: (examined: number) => void;
   /** The job's stop signal: the comparison stops between objects once it fires. */
   signal?: AbortSignal;
+  /** Check this one member only (see the header). */
+  member?: MemberScope;
 }
 
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
@@ -165,6 +184,20 @@ class Run {
   /** Objects our records name that this Stripe account does not have (never read further). */
   absent = new Set<string>();
   signal: AbortSignal | undefined;
+  /** The member a scoped run checks; undefined for the account-wide run. */
+  member: MemberScope | undefined;
+  /** A scoped run whose member has no Stripe customer: there is nothing of theirs to list. */
+  get noCustomer(): boolean { return this.member !== undefined && !this.member.customerId; }
+  foreign: string[] = [];
+  /**
+   * Under a member scope, an owner that is a different member: the object is
+   * listed as foreign and the caller skips it. Never true account-wide.
+   */
+  notThisMember(owner: Owner, objectId: string): boolean {
+    if (this.member === undefined || owner.kind !== "member" || owner.userId === this.member.userId) return false;
+    if (!this.foreign.includes(objectId)) this.foreign.push(objectId);
+    return true;
+  }
   /** Throws once the run has been stopped (its job lost): checked between objects. */
   checkStop(): void {
     this.signal?.throwIfAborted();
@@ -439,6 +472,7 @@ async function checkCheckoutSession(run: Run, stripe: StripeApi, session: Stripe
   if (session.mode !== "payment" || session.status !== "complete" || session.payment_status !== "paid") { run.examined.add(sid); return; }
   const owner = await run.owner(session.metadata?.userId, idOf(session.customer as string | { id: string } | null));
   if (owner.kind === "deleted") { run.passedOverDeleted += 1; run.examined.add(sid); return; }
+  if (run.notThisMember(owner, sid)) return;
   const pi = idOf(session.payment_intent as string | { id: string } | null);
   const pack = isPackSession(session);
   if (pi && (pack ? recorded.purchaseByIntent.has(pi) : recorded.lifetimeIntents.has(pi))) { run.examined.add(sid); return; }
@@ -500,7 +534,11 @@ async function checkSubscriptionsAndInvoices(
   stripe: StripeApi,
   local: { subscriptions: Map<string, SourceRow>; purchaseByInvoice: Set<string>; disputes: Map<string, string> },
 ): Promise<void> {
-  const listed = await listAllPages<Stripe.Subscription>((p) => stripe.subscriptions.list({ status: "all", ...p }));
+  // A member with no customer has no subscription of theirs to list; their recorded ones are still read below.
+  const customer = run.member?.customerId;
+  const listed = run.noCustomer
+    ? { complete: true as const, items: [] as Stripe.Subscription[] }
+    : await listAllPages<Stripe.Subscription>((p) => stripe.subscriptions.list({ status: "all", ...(customer ? { customer } : {}), ...p }));
   if (!listed.complete) {
     run.incomplete.push(`the list of subscriptions could not be read to the end (${listed.reason})`);
     return;
@@ -510,11 +548,13 @@ async function checkSubscriptionsAndInvoices(
   for (const sub of listed.items) {
     const localRow = local.subscriptions.get(sub.id);
     if (!localRow && !isAppSubscription(sub)) continue;
-    run.examined.add(sub.id);
     let userId: string;
-    if (localRow) userId = localRow.userId;
+    if (localRow) { userId = localRow.userId; run.examined.add(sub.id); }
     else {
       const owner = await run.owner(sub.metadata?.userId, idOf(sub.customer as string | { id: string }));
+      // Another member's object, read through this member's customer, is not this read's to examine.
+      if (run.notThisMember(owner, sub.id)) continue;
+      run.examined.add(sub.id);
       if (owner.kind === "deleted") { run.passedOverDeleted += 1; continue; }
       if (owner.kind === "none") {
         run.add("no_owner", sub.id, null, `A subscription tagged as ours (status ${sub.status}) has no account that owns it. Find its customer in Stripe's dashboard.`);
@@ -576,7 +616,7 @@ async function checkSubscriptionsAndInvoices(
 // ─── The whole comparison ───────────────────────────────────────────────────
 
 /** The local records the comparison reads, all of the active mode. */
-async function readLocal(live: boolean) {
+async function readLocal(live: boolean, userId?: string) {
   const sources = await db.select({
     userId: membershipEntitlementsTable.userId,
     sourceType: membershipEntitlementsTable.sourceType,
@@ -594,6 +634,7 @@ async function readLocal(live: boolean) {
     inArray(membershipEntitlementsTable.sourceType, ["stripe_subscription", "stripe_lifetime_payment"]),
     isNotNull(membershipEntitlementsTable.providerRef),
     modeFilter(live),
+    ...(userId ? [eq(membershipEntitlementsTable.userId, userId)] : []),
   ));
   const purchases = await db.select({
     userId: creditPurchasesTable.userId,
@@ -607,11 +648,11 @@ async function readLocal(live: boolean) {
     disputeOpen: creditPurchasesTable.disputeOpen,
     refundedCents: creditPurchasesTable.refundedCents,
     disputedCents: creditPurchasesTable.disputedCents,
-  }).from(creditPurchasesTable).where(eq(creditPurchasesTable.livemode, live));
+  }).from(creditPurchasesTable).where(and(eq(creditPurchasesTable.livemode, live), ...(userId ? [eq(creditPurchasesTable.userId, userId)] : [])));
   const disputes = await db.select({ id: entitlementSourceDisputesTable.stripeDisputeId, status: entitlementSourceDisputesTable.status, sourceId: entitlementSourceDisputesTable.sourceId, isTerminal: entitlementSourceDisputesTable.isTerminal })
     .from(entitlementSourceDisputesTable)
     .innerJoin(membershipEntitlementsTable, eq(membershipEntitlementsTable.id, entitlementSourceDisputesTable.sourceId))
-    .where(modeFilter(live));
+    .where(and(modeFilter(live), ...(userId ? [eq(membershipEntitlementsTable.userId, userId)] : [])));
   return {
     sources: sources as SourceRow[],
     purchases,
@@ -621,11 +662,12 @@ async function readLocal(live: boolean) {
   };
 }
 
-/** Completed checkouts created inside the window; incomplete when the list is. */
-async function listWindowSessions(stripe: StripeApi, from: Date, to: Date) {
+/** Completed checkouts created inside the window (of one customer, when given); incomplete when the list is. */
+async function listWindowSessions(stripe: StripeApi, from: Date, to: Date, customer?: string) {
   return listAllPages<Stripe.Checkout.Session>((p) => stripe.checkout.sessions.list({
     created: { gte: Math.floor(from.getTime() / 1000), lte: Math.floor(to.getTime() / 1000) },
     status: "complete",
+    ...(customer ? { customer } : {}),
     ...p,
   }));
 }
@@ -648,8 +690,9 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
   const run = new Run();
   run.examined.onGrow = input.progress ?? null;
   run.signal = input.signal;
-  const { stripe, live } = input;
-  const local = await readLocal(live);
+  run.member = input.member;
+  const { stripe, live, member } = input;
+  const local = await readLocal(live, member?.userId);
   const recorded = recordedPaymentsOf(local);
 
   // Direction 1: ours → Stripe.
@@ -668,9 +711,12 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
     purchaseByInvoice: new Set(local.purchases.map((p) => p.invoiceId).filter((x): x is string => !!x)),
     disputes: local.disputes,
   });
-  const sessions = await listWindowSessions(stripe, input.windowFrom, input.windowTo);
-  if (!sessions.complete) run.incomplete.push(`the list of completed checkouts could not be read to the end (${sessions.reason})`);
-  else for (const s of sessions.items) { run.checkStop(); await checkCheckoutSession(run, stripe, s, recorded); }
+  // A member with no customer has no checkout of theirs to list.
+  if (!run.noCustomer) {
+    const sessions = await listWindowSessions(stripe, input.windowFrom, input.windowTo, member?.customerId ?? undefined);
+    if (!sessions.complete) run.incomplete.push(`the list of completed checkouts could not be read to the end (${sessions.reason})`);
+    else for (const s of sessions.items) { run.checkStop(); await checkCheckoutSession(run, stripe, s, recorded); }
+  }
 
   // Open items that left every list: read again by their id.
   for (const sid of recheck) {
@@ -684,7 +730,8 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
       continue;
     }
     await checkCheckoutSession(run, stripe, session, recorded);
-    run.examined.add(sid);
+    // Another member's checkout is not this read's to examine, so its item is not resolved by it.
+    if (!run.foreign.includes(sid)) run.examined.add(sid);
   }
 
   return {
@@ -693,6 +740,7 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
     findings: run.findings,
     examined: run.examined,
     passedOverDeleted: run.passedOverDeleted,
+    foreign: run.foreign,
   };
 }
 

@@ -30,6 +30,7 @@ import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import usersRouter from "../routes/users.js";
 import onboardingRouter from "../routes/onboarding.js";
+import { LIST_WORDING_VERSION } from "../routes/onboarding.js";
 import factsRouter from "../routes/facts.js";
 import aiRouter from "../routes/ai.js";
 import shareRouter, { __resetShareInviteGuardsForTests } from "../routes/share.js";
@@ -231,7 +232,7 @@ describe("Turnstile at every challenged route (a secret configured)", () => {
     const sid = await bearerFor(userId);
     const app = makeApp();
     const body = {
-      displayName: "Alex", pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15", marketingOptIn: false,
+      displayName: "Alex", pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15", listChoices: { fact_of_the_day: false, product_news: false }, listWordingVersion: LIST_WORDING_VERSION,
       legalAcceptance: requiredLegalVersions(),
     };
     answer = "spent";

@@ -44,12 +44,23 @@ export interface CreditPurchaseRow {
   suggestedRefundCents: number;
 }
 
-/** A page of paid purchases of credits, newest first, optionally narrowed to accounts matching `search`. */
-export async function listCreditPurchases(opts: { search?: string; page: number; limit: number }): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
+/** One account's paid purchases of credits, newest first, `limit` from `offset` (a member's Billing tab on Admin → Users). */
+export function listCreditPurchasesAt(userId: string, offset: number, limit: number): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
+  return listCreditPurchases({ userId, offset, limit, page: 1 });
+}
+
+/**
+ * A page of paid purchases of credits, newest first, optionally narrowed to
+ * accounts matching `search`, or to one account (`userId`). `offset`, when
+ * given, is used in place of the page number's.
+ */
+export async function listCreditPurchases(opts: { search?: string; userId?: string; page: number; limit: number; offset?: number }): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
   const search = opts.search?.trim();
-  const where = search
-    ? sql`(${usersTable.email} ilike ${`%${search}%`} OR ${usersTable.displayName} ilike ${`%${search}%`} OR ${usersTable.id}::text ilike ${`%${search}%`})`
-    : undefined;
+  const where = opts.userId
+    ? eq(creditPurchasesTable.userId, opts.userId)
+    : search
+      ? sql`(${usersTable.email} ilike ${`%${search}%`} OR ${usersTable.displayName} ilike ${`%${search}%`} OR ${usersTable.id}::text ilike ${`%${search}%`})`
+      : undefined;
   // A lot's unspent credits: its grant plus every row naming it, never below zero (reversals.ts, unspentOfLot).
   const unspent = sql<number>`GREATEST(0, (SELECT l.credits FROM credit_ledger l WHERE l.id = ${creditPurchasesTable.lotId})
     + COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = ${creditPurchasesTable.lotId}), 0))::int`;
@@ -77,7 +88,7 @@ export async function listCreditPurchases(opts: { search?: string; page: number;
       .where(where)
       .orderBy(desc(creditPurchasesTable.createdAt), desc(creditPurchasesTable.id))
       .limit(opts.limit)
-      .offset((opts.page - 1) * opts.limit),
+      .offset(opts.offset ?? (opts.page - 1) * opts.limit),
     db.select({ total: count() })
       .from(creditPurchasesTable)
       .innerJoin(usersTable, eq(usersTable.id, creditPurchasesTable.userId))
