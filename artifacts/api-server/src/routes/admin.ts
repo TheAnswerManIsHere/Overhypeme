@@ -102,7 +102,7 @@ import bcrypt from "bcryptjs";
 import { exportUserData, runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/promptBudget";
 import { logger } from "../lib/logger";
-import { decayedHeat, HEAT_ADMIN_COLUMNS, holdHeatLock, isHeatConfigKey, recomputeHeat } from "../lib/heat";
+import { HEAT_ADMIN_COLUMNS, holdHeatLock, isHeatConfigKey, recomputeHeat } from "../lib/heat";
 import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
@@ -889,7 +889,7 @@ router.get("/admin/facts", requireAdmin, async (req: Request, res: Response) => 
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "50"), 10)));
   const offset = (page - 1) * limit;
-  const filter = factListWhere(req.query);
+  const filter = factListQuery(req.query);
   if ("error" in filter) { res.status(400).json({ error: filter.error }); return; }
   const { where, order } = filter;
 
@@ -907,26 +907,26 @@ router.get("/admin/facts", requireAdmin, async (req: Request, res: Response) => 
   res.json({ facts, total, page, limit, attentionCounts });
 });
 
-/** The orders the admin Facts list offers: newest first (the default) or hottest first. */
-const FACT_LIST_SORTS = ["newest", "heat"] as const;
+/** The orders the admin Facts list offers, newest first the default. Every order ends on the id, so two equal keys never swap between a page and the ids. */
+const FACT_LIST_ORDERS: Record<string, SQL[]> = {
+  newest: [desc(factsTable.createdAt), desc(factsTable.id)],
+  heat: [desc(HEAT_ADMIN_COLUMNS.heat), desc(factsTable.createdAt), desc(factsTable.id)],
+};
 
 /**
  * The list's filters and order (GET /admin/facts and /admin/facts/ids read the
  * same ones, so the sheet's next and previous step through the list as it is
  * shown), or an error for a bad reason or sort. A reason names exactly its
  * facts, live or deactivated: visibility defaults to both under it, so the
- * list's total equals the reason's count. Every order ends on the id, so two
- * equal keys never swap between a page and the ids.
+ * list's total equals the reason's count.
  */
-function factListWhere(query: Request["query"]): { where: SQL | undefined; order: SQL[] } | { error: string } {
+function factListQuery(query: Request["query"]): { where: SQL | undefined; order: SQL[] } | { error: string } {
   const search = String(query["search"] ?? "").trim();
   const attention = attentionReasonOf(query["attention"]);
   if (query["attention"] !== undefined && !attention) return { error: `attention must be one of: ${ATTENTION_REASONS.join(", ")}` };
   const sort = String(query["sort"] ?? "newest");
-  if (!(FACT_LIST_SORTS as readonly string[]).includes(sort)) return { error: `sort must be one of: ${FACT_LIST_SORTS.join(", ")}` };
-  const order = sort === "heat"
-    ? [desc(decayedHeat()), desc(factsTable.createdAt), desc(factsTable.id)]
-    : [desc(factsTable.createdAt), desc(factsTable.id)];
+  const order = Object.hasOwn(FACT_LIST_ORDERS, sort) ? FACT_LIST_ORDERS[sort]! : null;
+  if (!order) return { error: `sort must be one of: ${Object.keys(FACT_LIST_ORDERS).join(", ")}` };
   const visibility = String(query["visibility"] ?? (attention || query["inactive"] === "true" ? "both" : "active"));
   const like = `%${search}%`;
   const visibilityFilter = visibility === "both" ? undefined : eq(factsTable.isActive, visibility !== "inactive");
@@ -945,7 +945,7 @@ const FACT_IDS_CAP = 5000;
 // order (newest or hottest first): "select all matching" and the fact sheet's next and
 // previous step through these (plan 3D). Declared before /admin/facts/:id.
 router.get("/admin/facts/ids", requireAdmin, async (req: Request, res: Response) => {
-  const filter = factListWhere(req.query);
+  const filter = factListQuery(req.query);
   if ("error" in filter) { res.status(400).json({ error: filter.error }); return; }
   const rows = await db.select({ id: factsTable.id }).from(factsTable).where(filter.where)
     .orderBy(...filter.order).limit(FACT_IDS_CAP + 1);

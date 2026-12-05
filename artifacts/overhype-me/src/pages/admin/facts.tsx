@@ -58,7 +58,7 @@ type FactVisibilityFilter = "active" | "inactive" | "both";
 type FactSort = "newest" | "heat";
 
 /** "1 share", "3 shares". */
-function plural(n: number, one: string, many: string): string {
+function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
@@ -107,12 +107,12 @@ function FactListRow({ fact, onOpen, selected, onSelect }: { fact: FactRow; onOp
             <span className="font-mono">W {(fact.wilsonScore ?? 0).toFixed(3)}</span>
             <span
               data-testid={`fact-row-${fact.id}-heat`}
-              title="Heat now: each verified member's first reaction (1), share (3) and meme or Overhype made (5), halving every 90 days."
+              title="Heat now, and the credited events behind it: each verified member's first reaction, share, and meme or Overhype made. The weights and half-life are under Configuration › Heat."
             >
               <span className="font-mono">🔥 {fact.heat.toFixed(1)}</span>
-              {" · "}{plural(fact.heatReactions, "reaction", "reactions")}
-              {" · "}{plural(fact.heatShares, "share", "shares")}
-              {" · "}{plural(fact.heatMakes, "made", "made")}
+              {" · "}{plural(fact.heatReactions, "reaction")}
+              {" · "}{plural(fact.heatShares, "share")}
+              {" · "}{fact.heatMakes} made
             </span>
             <span className="font-mono">{new Date(fact.createdAt).toLocaleDateString()}</span>
             {reasons.map((r) => (

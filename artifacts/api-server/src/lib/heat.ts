@@ -88,19 +88,22 @@ export function decayedHeat(alias?: string): SQL {
 }
 
 /**
- * How many credited events of one kind a fact has. The fact is named in full:
- * Drizzle leaves a single-table select's columns unqualified, and a bare "id"
- * inside the subquery would bind to heat_events' own id.
+ * How many credited events of one kind a fact has, in an outer query over
+ * `facts`. Nested in a second fragment on purpose, as `factHasUnpublishedChanges`
+ * (lib/factLifecycle.ts) explains: a bare top-level column of a single-table
+ * select renders its references unqualified, and the outer "id" would bind to
+ * heat_events' own id.
  */
 function creditedCount(kind: HeatEventKind): SQL<number> {
-  return sql<number>`(SELECT count(*) FROM heat_events e WHERE e.fact_id = "facts"."id" AND e.kind = ${kind})::int`.mapWith(Number);
+  return sql<number>`(${sql`(SELECT count(*) FROM heat_events e WHERE e.fact_id = ${factsTable.id} AND e.kind = ${kind})::int`})`.mapWith(Number);
 }
 
 /**
  * The admin facts list's view of heat (Issue #1616, increment 1): the fact's
  * heat now, and how many credited events of each kind earned it, counted from
  * `heat_events` — never from reaction totals or `share_count`, which count
- * every tap by anyone rather than one credit per person per item.
+ * every tap by anyone rather than one credit per person per item. `heat` is
+ * also the list's hottest-first sort key.
  */
 export const HEAT_ADMIN_COLUMNS = {
   heat: sql<number>`(${decayedHeat()})::float8`.mapWith(Number),
