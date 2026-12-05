@@ -173,10 +173,15 @@ test("\"Last used\" marks the method of the last successful sign-in, and a cance
   await page.goto("/login");
   await expect(page.getByTestId("last-used-google")).toBeVisible();
   await expect(page.getByTestId("last-used-apple")).toHaveCount(0);
-  // Start an Apple sign-in and close the window without approving.
+  // Start an Apple sign-in and close the window without approving. It is closed
+  // once Apple's page shows, as a person would: a window closed while it is
+  // still being sent on to the provider can leave the close hanging until the
+  // test times out (Issue #1647, CI trace: the close never returned).
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: /continue with apple/i }).click();
-  await (await popupPromise).close();
+  const popup = await popupPromise;
+  await expect(popup.getByRole("heading", { name: /fake apple/i })).toBeVisible();
+  await popup.close();
   await page.reload();
   await expect(page.getByTestId("last-used-google")).toBeVisible();
 });
