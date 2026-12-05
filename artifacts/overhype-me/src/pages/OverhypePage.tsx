@@ -15,6 +15,7 @@ import { AlertCircle, Lock } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
+import { ReportControl } from "@/components/reports/ReportControl";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { useToast } from "@/hooks/use-toast";
@@ -186,7 +187,12 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
             }}
           />
         }
-        footer={<Link href={`/facts/${o.factId}`} className="underline">See the fact</Link>}
+        footer={
+          <div className="flex items-center gap-4">
+            <Link href={`/facts/${o.factId}`} className="underline">See the fact</Link>
+            {actions.report && <ReportControl kind="overhype" targetKey={o.slug} className="ml-auto" />}
+          </div>
+        }
       />
       <MemeShareModal
         open={shareOpen}

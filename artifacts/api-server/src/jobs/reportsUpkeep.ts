@@ -1,5 +1,5 @@
 /**
- * @purpose The reports upkeep run (launch Phase 9, increments 2 and 3), every fifteen minutes: re-alerts an unresolved urgent report at 24 and 40 hours, retries handling copies still pending and re-alerts a report whose preservation or child-safety hand-off is pending, destroys handling copies past their Q13 expiry, and clears legal reporters' and counter-notice senders' contact details 3 years after their matter closed.
+ * @purpose The reports upkeep run (launch Phase 9, increments 2 and 3), every fifteen minutes: re-alerts an unresolved urgent report at 24 and 40 hours, retries handling copies still pending and re-alerts a report whose preservation or child-safety hand-off is pending, destroys handling copies past their Q13 expiry, destroys what child safety governs once its cases' evidence is destroyed (Issue #1636), and clears legal reporters' and counter-notice senders' contact details 3 years after their matter closed.
  * @subsystem community
  *
  * Idempotent and safe on several instances: each re-alert is a conditional
@@ -11,6 +11,7 @@ import { db } from "@workspace/db";
 import { REPORTER_IDENTITY_FORM_KEYS, contentReportsTable, copyrightCounterNoticesTable } from "@workspace/db/schema";
 import { reportOperationalAlert } from "../lib/operationalAlerts";
 import { expireHandlingCopies, makeHandlingCopy, pendingCopyClaims } from "../lib/reports/handlingCopies";
+import { disposeChildSafetyMaterial } from "../lib/reports/childSafetyDisposal";
 import { logger } from "../lib/logger";
 
 const HOUR = 3_600_000;
@@ -24,11 +25,15 @@ export interface UpkeepResult {
   copiesMade: number;
   copiesPending: number;
   copiesExpired: number;
+  /** Items whose governed copies, original and row were destroyed (Issue #1636). */
+  childSafetyDestroyed: number;
+  /** Items that qualified for that but could not be completed; alerted, retried next run. */
+  childSafetyFailed: number;
   contactsCleared: number;
 }
 
 export async function runReportsUpkeep(now = new Date()): Promise<UpkeepResult> {
-  const result: UpkeepResult = { realerted: 0, copiesMade: 0, copiesPending: 0, copiesExpired: 0, contactsCleared: 0 };
+  const result: UpkeepResult = { realerted: 0, copiesMade: 0, copiesPending: 0, copiesExpired: 0, childSafetyDestroyed: 0, childSafetyFailed: 0, contactsCleared: 0 };
 
   // Re-alerts: the n-th fires once the report is REALERT_AT_HOURS[n] old.
   for (let n = 0; n < REALERT_AT_HOURS.length; n++) {
@@ -60,6 +65,10 @@ export async function runReportsUpkeep(now = new Date()): Promise<UpkeepResult> 
 
   result.copiesExpired = await expireHandlingCopies(now);
 
+  const disposal = await disposeChildSafetyMaterial();
+  result.childSafetyDestroyed = disposal.destroyed;
+  result.childSafetyFailed = disposal.failed;
+
   const cleared = await db.update(contentReportsTable)
     // The name and email, and the form's copies of who they are (the signature included).
     .set({ reporterName: null, reporterEmail: null, form: sql`${contentReportsTable.form} - ${sql.raw(`ARRAY[${REPORTER_IDENTITY_FORM_KEYS.map((k) => `'${k}'`).join(",")}]`)}::text[]`, reporterContactClearedAt: now })
@@ -84,7 +93,7 @@ export async function runReportsUpkeep(now = new Date()): Promise<UpkeepResult> 
     .returning({ id: copyrightCounterNoticesTable.id });
   result.contactsCleared += clearedCounters.length;
 
-  if (result.realerted || result.copiesMade || result.copiesPending || result.copiesExpired || result.contactsCleared) {
+  if (result.realerted || result.copiesMade || result.copiesPending || result.copiesExpired || result.childSafetyDestroyed || result.childSafetyFailed || result.contactsCleared) {
     logger.info(result, "[reports] upkeep run");
   }
   return result;
