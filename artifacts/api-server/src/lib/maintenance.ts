@@ -276,7 +276,13 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
     // handling copies past their expiry, legal reporters' contact details 3
     // years after closure) even when the timer has not run.
     run: async () => (await import("../jobs/reportsUpkeep")).runReportsUpkeep(),
-    failure: shapeOnly(["realerted", "copiesMade", "copiesPending", "copiesExpired", "contactsCleared"]),
+    // A child-safety disposal that could not complete fails the run (Issue
+    // #1636): it is retried every fifteen minutes, and a healthy reading
+    // would hide material kept past its case's evidence.
+    failure: (result) => shapeOnly(["realerted", "copiesMade", "copiesPending", "copiesExpired", "childSafetyDestroyed", "childSafetyFailed", "contactsCleared"])(result)
+      ?? (((result as { childSafetyFailed: number }).childSafetyFailed > 0)
+        ? `${(result as { childSafetyFailed: number }).childSafetyFailed} child-safety disposal(s) could not complete; retried every run`
+        : null),
   },
 };
 

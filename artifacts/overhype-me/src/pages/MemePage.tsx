@@ -27,6 +27,7 @@ import { downloadPicture } from "@/lib/download";
 import { formatShortDate } from "@/lib/formatDate";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
+import { ReportControl } from "@/components/reports/ReportControl";
 import { useAskBefore } from "@/hooks/use-identity-gate";
 
 /** The meme's stored recipe: its own photo (`upload`, `identity`) or one of its maker's Overhypes (`ai_picture`). */
@@ -292,7 +293,12 @@ export default function MemePage() {
             }}
           />
         }
-        footer={fact && <Link href={`/facts/${factId}`} className="underline">See the fact</Link>}
+        footer={
+          <div className="flex items-center gap-4">
+            {fact && <Link href={`/facts/${factId}`} className="underline">See the fact</Link>}
+            {actions.report && <ReportControl kind="meme" targetKey={slug} className="ml-auto" />}
+          </div>
+        }
       />
 
       <MemeShareModal
