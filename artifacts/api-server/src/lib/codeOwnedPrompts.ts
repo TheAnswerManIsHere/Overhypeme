@@ -12,7 +12,6 @@ import type { AdminConfig } from "@workspace/db/schema";
 import { FACT_ENRICHMENT_PROMPT_DEFS } from "./factEnrichmentConfig";
 import { IMAGE_PROMPT_PROMPT_DEFS } from "./imagePromptConfig";
 import { READING_PROMPT_DEF } from "./readingConfig";
-import { TRIAGE_SUGGESTION_PROMPT_DEF } from "./triageSuggestion";
 import { REFERENCE_RESEARCH_PROMPT_DEF } from "./referenceResearchConfig";
 import { VISUAL_CONCEPTS_PROMPT_DEFS } from "./visualConceptsConfig";
 
@@ -21,7 +20,6 @@ export const CODE_OWNED_PROMPT_DEFS = [
   ...IMAGE_PROMPT_PROMPT_DEFS,
   REFERENCE_RESEARCH_PROMPT_DEF,
   READING_PROMPT_DEF,
-  TRIAGE_SUGGESTION_PROMPT_DEF,
   ...VISUAL_CONCEPTS_PROMPT_DEFS,
 ];
 
@@ -49,6 +47,10 @@ export const RETIRED_AI_ENGINE_CONFIG_KEYS: ReadonlySet<string> = new Set([
   // The render planner's system prompt, retired with the planner (plan
   // PLAN_GAG_DIRECT_RENDER.md, D); a row a database still holds is never read.
   "fact_image_prompt_system",
+  // The triage suggestion's system prompt, retired with the suggestion (plan
+  // PLAN_REMOVE_TRIAGE_SUGGESTION.md, Issue #1607); a row a database still
+  // holds is never read.
+  "triage_suggestion_system",
 ]);
 
 export const CODE_OWNED_AI_SETTING_REFUSAL = "This AI setting is set in code; change it through a reviewed pull request.";

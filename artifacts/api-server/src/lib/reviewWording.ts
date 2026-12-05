@@ -23,7 +23,6 @@ import { canEditWording, SUBMISSION_TEXT_MAX_CHARS, SUBMISSION_TEXT_MIN_CHARS, t
 import { normalizeFactTemplateForPendingReview } from "./normalizeFactTemplateForStorage";
 import { runDetector, storedDuplicateColumns, type DuplicateDetector } from "./duplicateVerdict";
 import { lockReview } from "./reviewLocks";
-import { requestTriageSuggestion } from "./triageSuggestion";
 
 
 export class WordingError extends Error {
@@ -92,9 +91,6 @@ export async function editTriageWording(
       // The new wording's duplicate verdict, replaced with the wording.
       ...storedDuplicateColumns(match),
     }).where(eq(pendingReviewsTable.id, reviewId)).returning();
-    // A suggestion belongs to the wording David sees: the shown one is
-    // replaced, in this transaction, by a request for the new wording.
-    await requestTriageSuggestion(tx, updated!);
     return updated!;
   });
 }

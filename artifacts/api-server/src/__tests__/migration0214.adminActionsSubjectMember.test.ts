@@ -1,5 +1,5 @@
 /**
- * @purpose Migration 0212 (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, "History recording"): admin_actions gains a nullable subject_member_id referencing users with ON DELETE SET NULL, and an index on (subject_member_id, created_at). A re-run changes nothing and keeps every existing row as it was.
+ * @purpose Migration 0214 (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, "History recording"): admin_actions gains a nullable subject_member_id referencing users with ON DELETE SET NULL, and an index on (subject_member_id, created_at). A re-run changes nothing and keeps every existing row as it was.
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
@@ -13,15 +13,15 @@ import { db, pool } from "@workspace/db";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
-const MIGRATION_SQL = readFileSync(path.join(ROOT, "lib/db/migrations/0212_admin_actions_subject_member.sql"), "utf8");
-const P = `t-0212-${randomUUID().slice(0, 8)}-`;
+const MIGRATION_SQL = readFileSync(path.join(ROOT, "lib/db/migrations/0214_admin_actions_subject_member.sql"), "utf8");
+const P = `t-0214-${randomUUID().slice(0, 8)}-`;
 
 async function runMigration(): Promise<void> {
   const client = await pool.connect();
   try { await client.query(MIGRATION_SQL); } finally { client.release(); }
 }
 
-describe("migration 0212: admin_actions.subject_member_id", () => {
+describe("migration 0214: admin_actions.subject_member_id", () => {
   let rowId: number;
 
   before(async () => {

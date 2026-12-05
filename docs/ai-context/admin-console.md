@@ -199,7 +199,7 @@ stored; leaving with an unsaved typed change asks first. Every admin
 response about a member goes through one projection (`adminMemberView`),
 which never carries a password hash, the set-up draft or a session, and
 each admin change to a member writes one `admin_actions` row naming the
-member (`subject_member_id`, migration 0212), scrubbed of the member at
+member (`subject_member_id`, migration 0214), scrubbed of the member at
 purge. Admins create no accounts and set no passwords: Add User and
 `POST /admin/users/set-password` are retired.
 
@@ -247,9 +247,9 @@ over the oldest 200 reviews at their stages; past that the count is shown as
 The two report rows — urgent (a report involving a minor, or an intimate
 picture of the reporter) second, the rest after the stuck facts — read
 `openReportCounts` (`artifacts/api-server/src/lib/reports/counts.ts`), the
-same reading as the Reports menu count. The triage row says what the AI's
-suggestions on those facts say, and that David decides
-([`moderation-workflow.md`](./moderation-workflow.md#the-ais-triage-suggestion)).
+same reading as the Reports menu count. The triage row carries no AI
+suggestion: that was removed on 2026-12-05
+([`moderation-workflow.md`](./moderation-workflow.md#no-ai-suggestion-at-triage)).
 "New members" counts people who signed themselves up
 (`users.registered_under_onboarding`), not accounts an admin added. The
 payments row reads the daily check against Stripe (`readStripeCheckDashboard`,

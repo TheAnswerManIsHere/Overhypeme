@@ -24,7 +24,7 @@ export const adminActionsTable = pgTable("admin_actions", {
   factId: integer("fact_id").references(() => factsTable.id, { onDelete: "set null" }),
   reviewId: integer("review_id").references(() => pendingReviewsTable.id, { onDelete: "set null" }),
   actorId: varchar("actor_id").references(() => usersTable.id, { onDelete: "set null" }),
-  /** The member the action was taken on (migration 0212); null for a fact or review action. */
+  /** The member the action was taken on (migration 0214); null for a fact or review action. */
   subjectMemberId: varchar("subject_member_id").references(() => usersTable.id, { onDelete: "set null" }),
   action: varchar("action", { length: 48 }).notNull(),
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),

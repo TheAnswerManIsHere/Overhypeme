@@ -1490,7 +1490,21 @@
       "idx": 212,
       "version": "7",
       "when": 1793500800000,
-      "tag": "0212_admin_actions_subject_member",
+      "tag": "0212_drop_triage_suggestion_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1793500900000,
+      "tag": "0213_drop_triage_suggestion_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1793501000000,
+      "tag": "0214_admin_actions_subject_member",
       "breakpoints": true
     }
   ]
