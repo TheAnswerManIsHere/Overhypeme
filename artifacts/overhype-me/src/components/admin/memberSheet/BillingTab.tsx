@@ -255,7 +255,7 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
       </div>
       {error && (
         <p className="text-xs text-destructive flex items-center gap-2" role="alert" data-testid="member-stripe-recheck-error">
-          {running ? `${error} Trying again…` : error}
+          {running ? <span className="inline-flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {error} Trying again…</span> : error}
           {!running && <Button size="sm" variant="outline" onClick={() => void read()}>Retry</Button>}
         </p>
       )}
