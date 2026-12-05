@@ -336,7 +336,9 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
-          <FocusedDialog aria-label="Admin navigation" onEscape={() => setMobileNavOpen(false)} className="relative z-10 w-64 max-w-[80vw] bg-card border-r border-border flex flex-col shadow-xl">
+          {/* The drawer holds focus while open and closes on Escape (Issue #1596); the wrapper adds no box. */}
+          <FocusedDialog aria-label="Admin navigation" onEscape={() => setMobileNavOpen(false)} className="contents">
+          <aside className="relative z-10 w-64 max-w-[80vw] bg-card border-r border-border flex flex-col shadow-xl">
             <div className="border-b border-border flex items-center justify-between p-4">
               <div className="flex items-center gap-2 min-w-0">
                 <Shield className="w-5 h-5 text-primary shrink-0" />
@@ -353,6 +355,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
               </button>
             </div>
             {renderNav(true)}
+          </aside>
           </FocusedDialog>
         </div>
       )}

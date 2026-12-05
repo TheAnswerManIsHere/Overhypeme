@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { INVENTORY, type ScanEntry } from "./a11y/inventory";
 import { checkCoverage, publicPageKeys, routeDeclarations } from "./a11y/coverage";
@@ -106,6 +106,23 @@ test.describe("accessibility guard: baseline", () => {
     expect(problems).toEqual([]);
   });
 
+  test("a new finding fails, a baselined one that no longer occurs fails, and an entry past its stage fails", () => {
+    const entry = (over: Partial<BaselineEntry>): BaselineEntry => ({ entry: "login", state: "default", rule: "color-contrast", element: 'span "SIGN IN"', deadline: "full-us", ...over });
+    const baseline = [entry({}), entry({ element: 'div "gone"' })];
+    const { unexpected, stale } = compare("login", "default", [
+      { rule: "color-contrast", element: 'span "SIGN IN"', keyboard: false },
+      { rule: "button-name", element: "button", keyboard: false },
+    ], baseline);
+    expect(unexpected).toEqual(["login | default | button-name | button"]);
+    expect(stale).toEqual(['login | default | color-contrast | div "gone"']);
+    expect(overdue(entry({ deadline: "soft" }), "seed")).toBe(false);
+    expect(overdue(entry({ deadline: "soft" }), "soft")).toBe(true);
+    expect(overdue(entry({}), "soft")).toBe(false);
+    expect(overdue(entry({}), "full-us")).toBe(true);
+    expect(added([entry({})], baseline).map(keyOf)).toEqual(['login | default | color-contrast | div "gone"']);
+    expect(deadlineFor(true)).toBe("soft");
+  });
+
   test("the baseline only shrinks: no entry is added after the guard landed", () => {
     const base = baselineOnMain();
     test.skip(base === "absent", "main has no baseline yet: this is the change that introduces it");
@@ -128,6 +145,8 @@ function baselineOnMain(): BaselineEntry[] | "absent" {
 
 // ── The scans ───────────────────────────────────────────────────────────────
 
+const sessions = new Map<"free" | "paid", Awaited<ReturnType<BrowserContext["cookies"]>>>();
+
 async function openEntry(page: Page, entry: ScanEntry): Promise<void> {
   if (entry.firstVisit) {
     await page.context().clearCookies();
@@ -138,8 +157,14 @@ async function openEntry(page: Page, entry: ScanEntry): Promise<void> {
   if (entry.account === "admin") {
     expect((await page.context().request.post("/api/auth/dev-admin-login")).ok(), "dev admin sign-in").toBe(true);
   } else if (entry.account === "free" || entry.account === "paid") {
-    const account = entry.account === "free" ? FREE_ACCOUNT : PAID_ACCOUNT;
-    await signInThroughForm(page, account.email, TEST_ACCOUNT_PASSWORD);
+    // One form sign-in per account per run; later scans reuse its session cookies.
+    const saved = sessions.get(entry.account);
+    if (saved) await page.context().addCookies(saved);
+    else {
+      const account = entry.account === "free" ? FREE_ACCOUNT : PAID_ACCOUNT;
+      await signInThroughForm(page, account.email, TEST_ACCOUNT_PASSWORD);
+      sessions.set(entry.account, await page.context().cookies());
+    }
   }
   await entry.prepare?.(page);
   await page.goto(entry.url);
