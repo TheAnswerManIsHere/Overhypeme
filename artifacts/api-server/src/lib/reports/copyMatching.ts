@@ -23,11 +23,8 @@ import {
   adminActionsTable,
   contentReportsTable,
   contentRestrictionsTable,
-  memesTable,
   preservationClaimsTable,
   reportMatchHashesTable,
-  uploadImageMetadataTable,
-  userAiImagesTable,
   type ContentReport,
   type KnownCopy,
   type ReportTargetKind,
@@ -35,13 +32,21 @@ import {
 import type { AdminAction } from "@workspace/api-zod";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
-import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { placeRestriction, type Executor } from "./restrictions";
-import { originalPaths } from "./targets";
+import { hashesOfPaths, itemsWithHashes, memesBuiltOn, originalPaths } from "./targets";
 
-/** The one lock every copy-matching participant takes first. */
-export async function enterCopyBoundary(tx: Pick<Executor, "execute">): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('report-copy-matching'))`);
+/**
+ * The one lock every copy-matching participant takes first. Admission (an
+ * upload or a meme) takes it shared, so admissions never wait on each other;
+ * intake, decisions and the start-up catch-up take it exclusive, so each is
+ * ordered against every admission. Two admissions together are safe: each
+ * report-row update re-reads the row, and restrictions are unique per
+ * (item, cause, report).
+ */
+export async function enterCopyBoundary(tx: Pick<Executor, "execute">, mode: "admission" | "exclusive" = "exclusive"): Promise<void> {
+  await (mode === "admission"
+    ? tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext('report-copy-matching'))`)
+    : tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('report-copy-matching'))`));
 }
 
 const INTIMATE = sql`(${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate})`;
@@ -71,24 +76,11 @@ async function targetPaths(tx: Executor, report: ContentReport): Promise<string[
  * recoverable. A database error throws and leaves the report pending.
  */
 export async function recordHashes(tx: Executor, report: ContentReport): Promise<"recorded" | "unmatchable"> {
-  const hashes = new Set<string>();
-  if (report.targetSnapshot.existed !== false) {
-    const paths = await targetPaths(tx, report);
-    if (paths.length) {
-      const list = sql.join(paths.map((p) => sql`${p}`), sql`, `);
-      const rows = await tx.execute<{ h: string }>(sql`
-        SELECT DISTINCT sha256 AS h FROM image_provenance WHERE object_path IN (${list}) AND sha256 IS NOT NULL
-        UNION
-        SELECT DISTINCT arachnid_sha256_hex AS h FROM upload_image_metadata WHERE object_path IN (${list}) AND arachnid_sha256_hex IS NOT NULL`);
-      for (const r of rows.rows) hashes.add(r.h.toLowerCase());
-    }
+  const hashes = report.targetSnapshot.existed === false ? [] : await hashesOfPaths(await targetPaths(tx, report), tx);
+  if (hashes.length) {
+    await tx.insert(reportMatchHashesTable).values(hashes.map((sha256) => ({ reportId: report.id, sha256 }))).onConflictDoNothing();
   }
-  if (hashes.size) {
-    await tx.insert(reportMatchHashesTable)
-      .values([...hashes].map((sha256) => ({ reportId: report.id, sha256 })))
-      .onConflictDoNothing();
-  }
-  const state = hashes.size ? "recorded" : "unmatchable";
+  const state = hashes.length ? "recorded" : "unmatchable";
   await tx.update(contentReportsTable).set({ hashState: state }).where(eq(contentReportsTable.id, report.id));
   return state;
 }
@@ -140,13 +132,6 @@ const MATCHING = sql`(
   )
 )`;
 
-/** Whether `report`, read in `tx`, still matches new copies. */
-export async function stillMatches(tx: Executor, reportId: number): Promise<boolean> {
-  const rows = await tx.select({ id: contentReportsTable.id }).from(contentReportsTable)
-    .where(and(eq(contentReportsTable.id, reportId), MATCHING)).limit(1);
-  return rows.length > 0;
-}
-
 // ─── Admission ─────────────────────────────────────────────────────────────
 
 export interface AdmittedCopy {
@@ -190,7 +175,8 @@ export async function restrictCopy(tx: Executor, reportId: number, kind: ReportT
 async function admit(tx: Executor, reportIds: number[], copy: Omit<KnownCopy, "found" | "foundAt">): Promise<AdmittedCopy[]> {
   if (!reportIds.length) return [];
   const reports = await tx.select({ id: contentReportsTable.id, status: contentReportsTable.status })
-    .from(contentReportsTable).where(and(inArray(contentReportsTable.id, reportIds), MATCHING));
+    .from(contentReportsTable).where(and(inArray(contentReportsTable.id, reportIds), MATCHING))
+    .orderBy(contentReportsTable.id);
   const foundAt = new Date().toISOString();
   const out: AdmittedCopy[] = [];
   for (const r of reports) {
@@ -272,44 +258,9 @@ export async function discoverCopies(tx: Executor, report: ContentReport): Promi
 
   const hashRows = await tx.select({ h: reportMatchHashesTable.sha256 }).from(reportMatchHashesTable)
     .where(eq(reportMatchHashesTable.reportId, report.id));
-  const hashes = hashRows.map((r) => r.h);
-  if (hashes.length) {
-    const list = sql.join(hashes.map((h) => sql`${h}`), sql`, `);
-    const exact = await tx.execute<{ object_path: string | null; meme_slug: string | null }>(sql`
-      SELECT DISTINCT object_path, meme_slug FROM image_provenance WHERE sha256 IN (${list})`);
-    const slugs = [...new Set(exact.rows.map((r) => r.meme_slug).filter((x): x is string => !!x))];
-    const files = [...new Set(exact.rows.filter((r) => !r.meme_slug && r.object_path).map((r) => r.object_path!))];
-    const scanned = await tx.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable)
-      .where(inArray(uploadImageMetadataTable.arachnidSha256Hex, hashes));
-    const [memes, uploads, overhypes] = await Promise.all([
-      slugs.length ? tx.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.permalinkSlug, slugs)) : [],
-      files.length ? tx.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, files)) : [],
-      files.length
-        ? tx.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(and(
-            sql`(${inArray(userAiImagesTable.storagePath, files)} OR ${inArray(userAiImagesTable.markedPath, files)})`,
-            eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
-          ))
-        : [],
-    ]);
-    for (const m of memes) add({ kind: "meme", key: String(m.id), why: "exact" });
-    for (const u of [...uploads, ...scanned]) add({ kind: "photo", key: u.p, why: "exact" });
-    for (const o of overhypes) add({ kind: "overhype", key: String(o.id), why: "exact" });
-  }
-
+  for (const c of await itemsWithHashes(hashRows.map((r) => r.h), tx)) add(c);
   // Memes built on the reported item or on any photo or Overhype copy.
-  const sources: Array<{ kind: "photo" | "overhype"; key: string }> = [];
-  if (report.targetKind === "photo" || report.targetKind === "overhype") sources.push({ kind: report.targetKind, key: report.targetKey });
-  for (const c of out.values()) if (c.kind === "photo" || c.kind === "overhype") sources.push({ kind: c.kind, key: c.key });
-  const uploadKeys = sources.filter((s) => s.kind === "photo").map((s) => s.key);
-  const aiIds = sources.filter((s) => s.kind === "overhype").map((s) => s.key);
-  if (uploadKeys.length || aiIds.length) {
-    const terms = [
-      ...(uploadKeys.length ? [sql`${memesTable.imageSource}->>'uploadKey' IN (${sql.join(uploadKeys.map((k) => sql`${k}`), sql`, `)})`] : []),
-      ...(aiIds.length ? [sql`${memesTable.imageSource}->>'aiImageId' IN (${sql.join(aiIds.map((k) => sql`${k}`), sql`, `)})`] : []),
-    ];
-    const embedding = await tx.select({ id: memesTable.id }).from(memesTable)
-      .where(and(sql`(${sql.join(terms, sql` OR `)})`, sql`${memesTable.status} <> 'rejected'`));
-    for (const m of embedding) add({ kind: "meme", key: String(m.id), why: "embeds" });
-  }
+  const sources = [{ kind: report.targetKind, key: report.targetKey }, ...[...out.values()].filter((c) => c.kind === "photo" || c.kind === "overhype")];
+  for (const c of await memesBuiltOn(sources, tx)) add(c);
   return [...out.values()];
 }

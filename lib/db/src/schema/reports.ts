@@ -82,6 +82,7 @@ export const contentReportsTable = pgTable("content_reports", {
   index("idx_content_reports_address").on(t.reporterAddressHash).where(sql`reporter_address_hash IS NOT NULL`),
   check("content_reports_hash_state_chk", sql`${t.hashState} IS NULL OR ${t.hashState} IN ('recorded','unmatchable')`),
   index("idx_content_reports_hash_pending").on(t.id).where(sql`hash_state IS NULL AND category = 'about_me' AND intimate`),
+  index("idx_content_reports_intimate_copies").using("gin", sql`${t.knownCopies} jsonb_path_ops`).where(sql`category = 'about_me' AND intimate`),
 ]);
 
 export type ReportHashState = "recorded" | "unmatchable";

@@ -435,7 +435,7 @@ async function persistUploadMetadata(
   purpose: "friend" | undefined,
 ): Promise<void> {
   const admitted = await db.transaction(async (tx) => {
-    await enterCopyBoundary(tx);
+    await enterCopyBoundary(tx, "admission");
     await tx.execute(sql`
       INSERT INTO upload_image_metadata (
         object_path, width, height, is_low_res, file_size_bytes, user_id,

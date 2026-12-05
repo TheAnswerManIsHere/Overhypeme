@@ -14,10 +14,10 @@ import type { Request } from "express";
 
 import { db } from "@workspace/db";
 import {
-  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imageProvenanceTable, memesTable,
+  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imageProvenanceTable,
   reportMatchHashesTable, uploadImageMetadataTable, usersTable, type ContentReport,
 } from "@workspace/db/schema";
-import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
+import { and, eq, isNull, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
@@ -333,6 +333,3 @@ describe("the Reports page", () => {
   });
 });
 
-// Keep the imports the suite's helpers rely on in use for the type checker.
-void inArray;
-void memesTable;

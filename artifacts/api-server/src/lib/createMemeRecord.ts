@@ -14,11 +14,8 @@
  */
 
 import { isSomeoneAiImage } from "./memberPictures/searchExclusion";
-import { PROFILE_PHOTO_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
+import { PROFILE_PHOTO_HIDDEN, SOURCE_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
 import { admitMeme, alertAdmitted, enterCopyBoundary, type AdmittedCopy } from "./reports/copyMatching";
-
-/** The refusal when a meme's picture was hidden while it was being made. */
-const SOURCE_HIDDEN = { error: "source_hidden", message: "This picture is hidden while we review a report about it." } as const;
 import { unconfirmedRefusalFor } from "./photoConfirmation";
 import { createHash } from "crypto";
 import { generatePermalinkSlug } from "./permalinkSlug";
@@ -417,7 +414,7 @@ export async function createMemeRecord(
   let admitted: AdmittedCopy[] = [];
   const meme = await db.transaction(async (tx) => {
     if (memeSource) {
-      await enterCopyBoundary(tx);
+      await enterCopyBoundary(tx, "admission");
       if (await isRestricted(memeSource.kind, memeSource.key, tx)) throw new CreateMemeError(403, SOURCE_HIDDEN);
     }
     await creditHeatBestEffort(tx, { userId, factId, kind: "made", itemKind: "fact", itemId: factId },

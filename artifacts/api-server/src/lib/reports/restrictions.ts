@@ -171,6 +171,9 @@ export function factPublicRaw(alias: string): SQL {
 /** The refusal when a member's profile photo is hidden while a report is reviewed. */
 export const PROFILE_PHOTO_HIDDEN = { error: "profile_photo_hidden", message: "Your profile photo is hidden while we review a report about it." } as const;
 
+/** The refusal when a meme's picture was hidden while the meme was being made (#1635). */
+export const SOURCE_HIDDEN = { error: "source_hidden", message: "This picture is hidden while we review a report about it." } as const;
+
 /**
  * Serialise, within `tx`, the decisions and intakes that change which report
  * an item's urgent restriction belongs to (Codex, PR #1517 round 3).

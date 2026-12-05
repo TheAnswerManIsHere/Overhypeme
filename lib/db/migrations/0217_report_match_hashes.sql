@@ -1,7 +1,7 @@
 -- An intimate image's copies are caught when they arrive (Issue #1635; plan
 -- docs/plans/PLAN_PHASE9_COPY_ON_ARRIVAL.md, approved by David 2026-12-05).
--- EXPAND only: one new table, one nullable column with a CHECK, one partial
--- index. The previous release neither reads nor writes any of it.
+-- EXPAND only: one new table, one nullable column with a CHECK, two partial
+-- indexes. The previous release neither reads nor writes any of it.
 --
 -- report_match_hashes: the sha256 of each stored file of an intimate-image
 -- report's target, recorded at intake, so an upload or a meme can find the
@@ -54,3 +54,9 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS "idx_content_reports_hash_pending" ON "content_reports" ("id")
   WHERE hash_state IS NULL AND category = 'about_me' AND intimate;
+
+-- A meme's admission asks whether its source is a listed copy of an
+-- intimate-image report (known_copies @> ...), on every meme save from a photo
+-- or an Overhype: indexed, so that read never scans the reports.
+CREATE INDEX IF NOT EXISTS "idx_content_reports_intimate_copies" ON "content_reports" USING gin ("known_copies" jsonb_path_ops)
+  WHERE category = 'about_me' AND intimate;

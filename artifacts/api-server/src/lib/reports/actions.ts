@@ -48,11 +48,14 @@ export { ReportActionError };
  */
 async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) => Promise<T>): Promise<{ report: ContentReport; out: T }> {
   return db.transaction(async (tx) => {
-    // Every decision is a copy-matching participant, and the boundary comes
-    // before the report row's lock (#1635; plan PLAN_PHASE9_COPY_ON_ARRIVAL.md:
-    // one lock order everywhere, so an upload or meme overlapping a decision
-    // is either seen by it or sees it).
-    await enterCopyBoundary(tx);
+    // A decision on an intimate-image report is a copy-matching participant,
+    // and the boundary comes before the report row's lock (#1635; plan
+    // PLAN_PHASE9_COPY_ON_ARRIVAL.md: one lock order everywhere, so an upload
+    // or meme overlapping it is either seen by it or sees it). Category and
+    // the intimate tick never change, so an unlocked read decides it.
+    const [kind] = await tx.select({ category: contentReportsTable.category, intimate: contentReportsTable.intimate })
+      .from(contentReportsTable).where(eq(contentReportsTable.id, reportId));
+    if (kind && isIntimate(kind)) await enterCopyBoundary(tx);
     const [report] = await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).for("update");
     if (!report) throw new ReportActionError(404, "No such report.");
     if (report.status === "closed") throw new ReportActionError(409, "This report is already closed.");

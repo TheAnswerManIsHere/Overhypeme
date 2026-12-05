@@ -91,8 +91,8 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
     // An intimate-image report is a copy-matching participant (#1635): its
     // boundary comes first, so an upload committing alongside it is either
     // found below or finds this report (plan PLAN_PHASE9_COPY_ON_ARRIVAL.md).
-    const intimateIntake = input.category === "about_me" && input.intimate;
-    if (intimateIntake) await enterCopyBoundary(tx);
+    const intimate = input.category === "about_me" && input.intimate;
+    if (intimate) await enterCopyBoundary(tx);
     if (legal) await holdBoundaryExclusive(tx);
     const target = await resolveTarget(input.kind, input.key, tx);
     // A member reports only what they can see; anything else is answered as
@@ -109,7 +109,6 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       if (dup) return { duplicate: true as const };
     }
 
-    const intimate = input.category === "about_me" && input.intimate;
     const urgent = target.exists && hidesAtOnce(input.category, input.intimate);
     const now = new Date();
     const [report] = await tx.insert(contentReportsTable).values({
