@@ -337,6 +337,20 @@ Both halves are load-bearing, and neither is sufficient alone:
 Check only one and the other becomes the hole. Check the branch name alone
 and both are.
 
+**The close-out sync is the agent's, standing, and never asked** (David,
+2026-12-05, verbatim: "Why do you keep asking me about how to handle merges?
+We've been doing this for months! Just do what you need to do!"). After every
+merge the agent runs, through the connector's `ask_question`, the
+fast-forward-only pull with Replit's git flag:
+
+```
+DANGEROUSLY_ALLOW_GIT=1 git fetch origin main; DANGEROUSLY_ALLOW_GIT=1 git merge --ff-only origin/main
+```
+
+then verifies the SHA and the clean worktree as above, without asking David
+first. A fast-forward that refuses (the Repl holds commits of its own) is
+still handled as the next section says, never overwritten.
+
 **A publish leaves an empty commit on the Repl's `main`, and can leave the
 dev app stopped.** Measured after David's publish of 2026-11-20 (20:42Z):
 the Repl read `## main...origin/main [ahead 1, behind 2]`, the extra commit

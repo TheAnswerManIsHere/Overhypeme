@@ -672,6 +672,15 @@ describe("Someone Else only while the server offers it (plan PLAN_FRIEND_PHOTO_P
     expect(screen.getByTestId("ai-picture-someone-unavailable").textContent).toBe("Overhyping someone else is available in the United States only for now");
   });
 
+  it("turned off on the account after an upheld report (increment 4): not offered, and the reason with how to reach us is shown", async () => {
+    const msg = "Overhyping someone else is turned off on your account. If you think this is a mistake, write to support@overhype.me.";
+    stub((url) => (url === "/api/facts/3/picture-options" ? options({ someoneElse: { available: false, reason: "account", message: msg } }) : undefined));
+    renderFlow();
+    await ready();
+    expect(screen.queryByTestId("ai-picture-who-someone")).toBeNull();
+    expect(screen.getByTestId("ai-picture-someone-unavailable").textContent).toBe(msg);
+  });
+
   it("a link asking for Someone Else (Fact of the Day) lands on Me while it is unavailable, and on Someone Else while it is offered", async () => {
     stub((url) => (url === "/api/facts/3/picture-options" ? unavailable("off") : undefined));
     renderFlow({ initialWho: "someone" });

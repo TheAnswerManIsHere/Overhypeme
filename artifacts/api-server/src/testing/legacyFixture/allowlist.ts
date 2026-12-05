@@ -621,6 +621,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.contentRestrictionsTable, "child-safety", "what reports keep hidden, written from 0202 on; meaningless without the reports"),
   exclude(s.preservationClaimsTable, "child-safety", "preservation claims on reported material, written from 0202 on"),
   exclude(s.handlingCopiesTable, "child-safety", "copies of reported material for handling, written from 0202 on"),
+  exclude(s.someoneElseAccountRestrictionsTable, "child-safety", "an upheld \"that's me\" report's account consequence, written from 0218 on; meaningless without the reports"),
+  exclude(s.someoneElseRefusedPhotosTable, "child-safety", "photo files refused by an upheld \"that's me\" report, written from 0218 on; meaningless without the reports"),
   exclude(s.copyrightNoticesTable, "child-safety", "when a copyright report reached us, written from 0207 on; meaningless without the reports"),
   exclude(s.copyrightCounterNoticesTable, "child-safety", "counter-notices and their senders' contact details, written from 0207 on"),
   exclude(s.copyrightStrikesTable, "child-safety", "copyright strikes against accounts, written from 0207 on"),

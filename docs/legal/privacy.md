@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-05.3
+version: 2026-12-05.4
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -41,7 +41,7 @@ To run the Service and your account; to make the pictures you ask for; to modera
 
 **We do not sell your personal information**, and we do not share it for advertising targeted on other sites.
 
-**Photos.** We check that a photo shows a face, but we do not build face templates from it, recognise you, or identify anyone. We do not use your photos to train artificial-intelligence models. fal.ai's terms say it will not use what we send it to train models, apart from models it marks as excluded; we are checking the models we use against that list and will update this policy with the result.
+**Photos.** We check that a photo shows a face, but we do not build face templates from it, recognise you, or identify anyone. We do not use your photos to train artificial-intelligence models. fal.ai's terms say it will not use what we send it to train models, apart from models it marks as excluded; none of the models that make Overhypes today is marked excluded (we checked on December 5, 2026, and check again when we change models). fal.ai's terms do let it use anonymised or aggregated information about how its service is used. The image models that make Overhypes come from OpenAI and Google, and receive the photo an Overhype is drawn from through fal.ai.
 
 ## Who receives it
 
@@ -51,7 +51,7 @@ We share personal information only with the providers that run parts of the Serv
 |---|---|---|
 | Replit (with Google Cloud) | Hosts the site, database and stored files | Everything the Service stores |
 | Cloudflare | Network, security, bot checks, and forwarding email sent to our addresses | Your IP address and requests, and the email you send us |
-| fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you, your pet or someone else you choose | Your photo, for the safety check at upload; the prompt for each picture it makes |
+| fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes Overhypes, the AI pictures of you, your pet or someone else you choose | Your photo, for the safety check at upload and to draw an Overhype from it; the prompt for each picture it makes |
 | OpenAI | Writing aids and content checks | Fact and comment text, a first name when suggesting pronouns, and in some checks a photo |
 | Project Arachnid (Canadian Centre for Child Protection) | Detects known child sexual abuse material | Uploaded images |
 | Stripe | Payments | Your email, account reference and purchases |
@@ -81,6 +81,16 @@ Where a provider's period depends on its plan or our settings, we give the longe
 - **Marketing emails**: you choose each list at sign-up, and can change your choices at any time in the Email section of your Profile page. There are two: "Fact of the Day" and "Product news". "Fact of the Day" goes only to members who chose it, and every one carries a link that stops it without signing in. Account, billing and safety emails are not marketing and are sent whatever you choose.
 - **Ask us** to tell you what we hold about you or to correct it: write to privacy@overhype.me. We will verify that the request comes from you and answer within the time the law of your state requires.
 - **California residents**: you have the rights above. We do not sell or share personal information as California law defines those terms. You will not be treated differently for asking about your information.
+
+## If you're in a picture
+
+If you find an Overhype of you that someone else made, or a meme made from one, and you did not agree to it, report it as a picture of you on our [Report page](/report), signed in or not, or write to legal@overhype.me with a link to it. You do not need an account.
+
+- **It is hidden at once**, with every meme made from it, while we review it. We ask search engines not to list it in any case.
+- **If we agree**, it stays removed, with every Overhype and meme that member made from the same photo file. That photo file can no longer be used by any member to make an Overhype of someone else, and that member can no longer make Overhypes of other people unless we restore it. We delete the copies of the photo, and the requests made with it, that we control at fal.ai.
+- **We find other copies only by the same file, never by your face.** We do not recognise faces or keep anything that could, so a different photo of you is not found on its own: report each picture you find.
+- **What we keep about your report** is in the table above, under reports. To recognise the same photo file again we keep a short code calculated from the file (a hash); it cannot be turned back into the photo and says nothing about your face. It is kept while the removal stands.
+- If it is an intimate or sexual image, tick that box on the report: we decide on a valid request, and remove the picture and the copies of it we know of here, within 48 hours of receiving it.
 
 **Do Not Track.** Browsers' "Do Not Track" signals are not a standard we can act on, so we do not respond to them.
 

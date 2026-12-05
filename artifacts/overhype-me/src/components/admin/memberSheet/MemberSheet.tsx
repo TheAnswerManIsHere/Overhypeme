@@ -23,6 +23,7 @@ import { formatShortDate } from "@/lib/formatDate";
 import { MemberDeleteDialog } from "./MemberDeleteDialog";
 import { BillingTab } from "./BillingTab";
 import { Field, Fields, InstantSwitch, runSave, SaveStatus, Section, type SaveState, type TabProps } from "./sheetParts";
+import { SomeoneElseAbuse } from "./SomeoneElseAbuse";
 import {
   MEMBER_SHEET_TABS,
   loadMember,
@@ -49,6 +50,7 @@ function OverviewTab({ member, flags, onJump }: { member: AdminMember; flags: Me
   }, [member.id]);
   return (
     <div className="space-y-3">
+      <SomeoneElseAbuse memberId={member.id} compact onOpen={() => onJump("content")} />
       <Section title="Needs attention" testId="member-flags">
         {flags.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing needs attention.</p>
@@ -305,6 +307,9 @@ function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & { onDel
 
   return (
     <div className="space-y-3">
+      <Section title="Someone Else" testId="member-someone-else">
+        <SomeoneElseAbuse memberId={member.id} />
+      </Section>
       <Section title="Suspension" testId="member-suspension">
         {member.suspendedAt ? (
           <>
