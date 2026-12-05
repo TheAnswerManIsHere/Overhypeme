@@ -99,6 +99,8 @@ export const memesTable = pgTable("memes", {
   index("IDX_memes_purge_after").on(table.purgeAfter).where(isNotNull(table.purgeAfter)),
   // The boot backfill's selection (lib/memeBake.ts): empty once every recipe meme is baked.
   index("IDX_memes_unbaked").on(table.id).where(sql`${table.bakedAt} IS NULL AND ${table.imageSource} IS NOT NULL AND ${table.deletedAt} IS NULL`),
+  // The memes built on an Overhype (migration 0217; PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4).
+  index("IDX_memes_image_source_ai_image").on(sql`(image_source->>'aiImageId')`).where(sql`image_source->>'aiImageId' IS NOT NULL`),
   check("memes_audience_check", sql`${table.audience} IN ('general','adult')`),
   check(
     "memes_image_transform_chk",

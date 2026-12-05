@@ -24,7 +24,8 @@ export const LEGAL_REPORT_CATEGORIES = ["minor", "about_me", "copyright"] as con
 export const REPORT_STATUSES = ["open", "awaiting_handoff", "closed"] as const;
 export type ReportStatus = typeof REPORT_STATUSES[number];
 
-export const RESTRICTION_CAUSES = ["report", "member_threshold", "known_copy", "child_safety"] as const;
+/** `same_photo`: the uploader's other pictures from a photo file an upheld "that's me" report refused (migration 0217, Q51: 1). */
+export const RESTRICTION_CAUSES = ["report", "member_threshold", "known_copy", "child_safety", "same_photo"] as const;
 export type RestrictionCause = typeof RESTRICTION_CAUSES[number];
 
 export const contentReportsTable = pgTable("content_reports", {
@@ -79,8 +80,12 @@ export const contentReportsTable = pgTable("content_reports", {
 export interface KnownCopy {
   kind: ReportTargetKind;
   key: string;
-  /** `exact` — the same picture; `embeds` — a meme or Overhype built on it. */
-  why: "exact" | "embeds";
+  /**
+   * `exact` — the same picture; `embeds` — a meme or Overhype built on it;
+   * `source` — the Someone Else Overhype a reported meme was built on
+   * (increment 4 of PLAN_FRIEND_PHOTO_PROTECTIONS.md).
+   */
+  why: "exact" | "embeds" | "source";
 }
 
 /**
@@ -104,8 +109,9 @@ export const contentRestrictionsTable = pgTable("content_restrictions", {
   liftReason: text("lift_reason"),
 }, (t) => [
   check("content_restrictions_target_kind_chk", sql`${t.targetKind} IN ('meme','overhype','photo','fact','comment')`),
-  check("content_restrictions_cause_chk", sql`${t.cause} IN ('report','member_threshold','known_copy','child_safety')`),
+  check("content_restrictions_cause_chk", sql`${t.cause} IN ('report','member_threshold','known_copy','child_safety','same_photo')`),
   index("idx_content_restrictions_active").on(t.targetKind, t.targetKey).where(sql`lifted_at IS NULL`),
+  index("idx_content_restrictions_report_active").on(t.reportId).where(sql`lifted_at IS NULL`),
   uniqueIndex("uq_content_restrictions_active").on(t.targetKind, t.targetKey, t.cause, sql`(COALESCE(report_id, 0))`).where(sql`lifted_at IS NULL`),
 ]);
 

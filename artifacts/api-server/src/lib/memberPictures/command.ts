@@ -33,7 +33,7 @@ import { cleanVendorCopyNow, linkVendorCopyToAttempt } from "../vendorCleanup";
 import { logger } from "../logger";
 import { withCostKind } from "../costLedger/context";
 import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
-import { SOMEONE_ELSE_REFUSALS, someoneElseRefusal } from "./someoneElse";
+import { PHOTO_REFUSED, SOMEONE_ELSE_REFUSALS, isRefusedPhoto, someoneElseRefusal } from "./someoneElse";
 import { SOMEONE_TICK } from "../photoConfirmationWording";
 import { sanitizeAndValidatePersonalName } from "../validators/personalName";
 
@@ -49,6 +49,7 @@ function pausedRefusal(cause?: unknown): MemberPictureError {
 }
 
 type MemberPictureErrorCode =
+  | "photo_refused"
   | "request_reused"
   | "upload_not_owned"
   | "fact_unavailable"
@@ -223,7 +224,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   // and 2): refused before any photo is read, copied or checked and before
   // any credit. A replay of a request already admitted answered above.
   if (cmd.subject.kind === "someone") {
-    const refusal = await someoneElseRefusal(cmd.country ?? null);
+    const refusal = await someoneElseRefusal(cmd.country ?? null, cmd.userId);
     if (refusal) throw new MemberPictureError(SOMEONE_ELSE_REFUSALS[refusal].error, SOMEONE_ELSE_REFUSALS[refusal].message, 403);
     // The friend's name passes the same personal-name screen a profile name
     // does, denylist included, before any photo is read or credit spent
@@ -255,6 +256,11 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     if (state === "closed") throw friendPhotoRefusal("closed");
     if (state === "open") friend = true;
     else if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) throw friendPhotoRefusal("not_friend_photo");
+    // A photo file refused after an upheld "that's me" report is refused for
+    // Someone Else from any account, a new upload or a stored photo alike
+    // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 10), before it is copied,
+    // checked or paid for.
+    if (await isRefusedPhoto(cmd.uploadKey)) throw new MemberPictureError(PHOTO_REFUSED.error, PHOTO_REFUSED.message, 422);
   } else if (!(await userOwnsUpload(cmd.uploadKey, cmd.userId))) {
     throw new MemberPictureError("upload_not_owned", "Choose one of your own photos.", 403);
   }
