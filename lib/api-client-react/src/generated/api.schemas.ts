@@ -726,6 +726,10 @@ export type HandleBrowserLoginCallbackParams = {
 };
 
 export type ListFactsParams = {
+  /**
+   * Words, all of which must appear in a fact's words or tags, in any order; a leading # on a word is ignored.
+   * @maxLength 100
+   */
   search?: string;
   /** One hashtag, or up to ten separated by commas: the facts carrying every one of them. */
   hashtag?: string;

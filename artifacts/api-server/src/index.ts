@@ -37,6 +37,7 @@ import { registerGagPrefillJobHandler } from "./lib/gags/prefill.js";
 import { registerOperationsDrillHandler } from "./lib/operationsDrill.js";
 import { registerPhotoSubjectCheckHandler } from "./lib/memberPictures/photoCheckJob.js";
 import { registerStripeCheckHandler } from "./lib/stripeCheck/run.js";
+import { registerMemberStripeCheckHandler } from "./lib/stripeCheck/member.js";
 import { registerNcmecSubmitHandler, scheduleNcmecReconciler } from "./lib/moderation/ncmecSubmission";
 import { runAsyncJobsWorker } from "./lib/asyncJobs.js";
 import { ALL_ENGINES } from "./lib/engines";
@@ -229,6 +230,7 @@ function scheduleMemberPictureSettlement() {
   // Every five minutes: friend's photos (plan PLAN_OVERHYPE_WHO.md, C3). Close
   // those past their 24 hours, then clean every closed one no attempt still
   // needs, from live storage and the image engine. A failed step is retried.
+  // Then the engine cleanup of every member's photo copy and request.
   scheduleRecurringTask({
     cadenceMs: 5 * 60_000,
     steps: [
@@ -239,6 +241,18 @@ function scheduleMemberPictureSettlement() {
           if (r.closed || r.cleaned || r.failed) logger.info(r, "[friendPhoto] cleanup run");
         },
         failureMessage: "friend photo cleanup failed",
+      },
+      {
+        // Every copy of a member's photo at the image engine, and every
+        // request made with one, deleted there once nothing of ours still
+        // needs it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8;
+        // lib/vendorCleanup.ts). Failures are kept and retried.
+        id: "vendor_cleanup",
+        run: async () => {
+          const { runVendorCleanup } = await import("./lib/vendorCleanup");
+          await runVendorCleanup();
+        },
+        failureMessage: "engine cleanup failed",
       },
     ],
   });
@@ -814,6 +828,7 @@ registerGagPrefillJobHandler();
 registerOperationsDrillHandler();
 registerPhotoSubjectCheckHandler();
 registerStripeCheckHandler();
+registerMemberStripeCheckHandler();
 // Automated NCMEC filing (launch Phase 14, increment 7b.1): the worker, and
 // the reconciler on the shared task scheduler, outside every lane. Neither
 // files anything while `ncmec_submission_enabled` is off, and real filing

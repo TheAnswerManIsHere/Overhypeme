@@ -141,17 +141,22 @@ describe("Issue #1010: the shared AI dispatch point checks ownership; the refusa
 describe("the render transport reads fal's history in full or not at all (plan §C)", () => {
   const live = aiBackend() === "vendors";
 
-  it("an entry without its input makes the whole read fail (so the caller treats it as ambiguous)", { skip: !live && "the live transport is selected only under AI_BACKEND=vendors" }, async () => {
+  it("an entry without its input comes back marked so (recovery decides whether it is our own cleanup; lib/vendorCleanup.ts)", { skip: !live && "the live transport is selected only under AI_BACKEND=vendors" }, async () => {
     const priorFetch = globalThis.fetch;
     const priorKey = process.env["FAL_AI_API_KEY"];
     process.env["FAL_AI_API_KEY"] = "test-fal-key";
     const pages = [
       { items: [{ request_id: "r1", json_input: { prompt: "a" } }], next_cursor: "c2" },
-      { items: [{ request_id: "r2" }], next_cursor: null },
+      { items: [{ request_id: "r2" }, { request_id: "r3", json_input: null }], next_cursor: null },
     ];
     globalThis.fetch = (async () => new Response(JSON.stringify(pages.shift()), { status: 200 })) as typeof fetch;
     try {
-      await assert.rejects(renderFal().history("fal-ai/test", new Date()), /without its input/);
+      const entries = await renderFal().history("fal-ai/test", new Date());
+      assert.deepEqual(entries, [
+        { requestId: "r1", input: { prompt: "a" } },
+        { requestId: "r2", input: undefined },
+        { requestId: "r3", input: undefined },
+      ]);
     } finally {
       globalThis.fetch = priorFetch;
       if (priorKey === undefined) delete process.env["FAL_AI_API_KEY"];

@@ -444,6 +444,17 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   },
   worker_lane_heartbeats: systemKept("worker liveness, pruned by the worker itself"),
   maintenance_runs: systemKept("90 days: each daily run deletes older records as it records itself (api-server lib/maintenanceRuns.ts)"),
+  // Engine cleanup of a member's photo (migration 0215; plan
+  // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8): the record outlives the
+  // content it describes so the copy is always deleted; the account id goes at
+  // the account's purge (api-server lib/vendorCleanup.ts, releaseVendorCopiesForAccount).
+  vendor_file_cleanups: {
+    personal: "the account a photo copy belongs to, and the copy's address at the image engine (the copy itself is deleted there)",
+    rules: [
+      { kind: "account-deletion", effect: "anonymised" },
+      { kind: "kept", reason: "the record that a copy at the image engine was deleted, or still has to be; it names no one once the account is gone" },
+    ],
+  },
   stored_file_deletions: systemKept("picture files still to delete, and the record of each one removed (migration 0174); a storage path, no person"),
   fact_gag_fold_archive: systemKept("the reversal record of the gag fold (migration 0147)"),
   reference_research_cache: systemKept("cached research about a fact"),

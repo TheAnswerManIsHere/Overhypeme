@@ -9,6 +9,7 @@
 process.env.RESEND_API_KEY = process.env.RESEND_API_KEY ?? "re_test_dummy";
 
 import { describe, it, before, after, afterEach } from "node:test";
+import { LIST_WORDING_VERSION } from "../routes/onboarding.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
@@ -30,7 +31,8 @@ const COMPLETE = (opts: { marketingOptIn?: boolean; displayName?: string } = {})
     displayName: opts.displayName ?? "Raena Franklin",
     pronouns: "she/her",
     dobYear: String(d.getUTCFullYear() - 30), dobMonth: "1", dobDay: "1",
-    marketingOptIn: opts.marketingOptIn ?? true,
+    listChoices: { fact_of_the_day: opts.marketingOptIn ?? true, product_news: opts.marketingOptIn ?? true },
+    listWordingVersion: LIST_WORDING_VERSION,
     captchaToken: "dev-bypass",
     legalAcceptance: requiredLegalVersions(),
   };

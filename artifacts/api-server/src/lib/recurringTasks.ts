@@ -157,6 +157,14 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
+    id: "vendor_cleanup",
+    label: "Engine cleanup (every copy of a member's photo at the image engine, and every request made with one, deleted once nothing needs it)",
+    site: "index.ts",
+    cadenceMs: () => 5 * MINUTE,
+    firstRunMs: MINUTE,
+    graceMs: 30 * MINUTE,
+  },
+  {
     id: "reports_upkeep",
     label: "Reports upkeep (urgent re-alerts at 24 and 40 hours, pending handling copies, copy expiry, reporter contact retention)",
     site: "index.ts",

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Redirect } from "wouter";
+import { factsTagsHref, tagsOnlySearch } from "@/lib/facts-view";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -16,6 +18,14 @@ const RECENT_SHOWN = 8;
 export default function Search() {
   const queryParams = new URLSearchParams(window.location.search);
   const initialQuery = queryParams.get("q") || "";
+  // A tag is a filter on the Facts list, not a search (plan
+  // PLAN_SEARCH_AND_FILTER.md §4): an old `/search?q=#tag` address goes there.
+  const tagsOnly = tagsOnlySearch(initialQuery);
+  if (tagsOnly) return <Redirect to={factsTagsHref(tagsOnly)} replace />;
+  return <SearchPage initialQuery={initialQuery} />;
+}
+
+function SearchPage({ initialQuery }: { initialQuery: string }) {
   
   const [inputValue, setInputValue] = useState(initialQuery);
   const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);

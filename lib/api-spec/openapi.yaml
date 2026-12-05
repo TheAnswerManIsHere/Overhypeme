@@ -154,8 +154,10 @@ paths:
         - name: search
           in: query
           required: false
+          description: "Words, all of which must appear in a fact's words or tags, in any order; a leading # on a word is ignored."
           schema:
             type: string
+            maxLength: 100
         - name: hashtag
           in: query
           required: false

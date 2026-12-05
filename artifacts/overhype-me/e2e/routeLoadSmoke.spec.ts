@@ -520,14 +520,14 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
     // PR287 step 6 — the seeded grant reads as a grant: who and why, no amount, no payment id.
     await paidRow.click();
     await sheet.getByTestId("member-tab-billing").click();
-    await expect(membership.getByText(/^Granted /), "PR287 step 6: the paid account's lifetime reads Granted").toBeVisible();
+    await expect(membership.getByText(/^Granted by /), "PR287 step 6: the paid account's lifetime reads as a grant").toBeVisible();
     await expect(membership.locator('a[title="Open payment in Stripe"]'), "PR287 step 6: an admin grant shows no payment-intent link").toHaveCount(0);
     await expect(membership, "PR287 step 6: an admin grant shows no amount").not.toContainText(/[$£€]\s?\d|\d\.\d{2}\s?(USD|GBP|EUR)/i);
-    await expect(membership, "PR287 step 6: the grant names who granted it").toContainText(`(admin: ${adminName})`);
+    await expect(membership, "PR287 step 6: the grant names who granted it").toContainText(`Granted by ${adminName}`);
     await expect(
-      membership.getByText("“E2E paid test account (seeded by scripts/seed-e2e-test-accounts.ts)”"),
+      membership,
       "PR287 step 6: the grant shows why, quoted",
-    ).toBeVisible();
+    ).toContainText("“E2E paid test account (seeded by scripts/seed-e2e-test-accounts.ts)”");
     await closeSheet();
 
     // A member who signed up, in a browser of their own.
@@ -558,14 +558,18 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       await row(email).click();
       await sheet.getByTestId("member-tab-billing").click();
 
-      // PR287 step 8 — grant, then revoke; the record stays, marked revoked, naming who revoked it.
+      // PR287 step 8 — grant, then revoke, each asking why (increment 2); the record stays, marked revoked, naming who revoked it and why.
       await sheet.getByTestId("member-lifetime-grant").click();
-      await expect(membership.getByText(/^Granted /)).toBeVisible();
+      await expect(sheet.getByTestId("member-lifetime-confirm"), "increment 2: a grant needs a reason").toBeDisabled();
+      await sheet.getByTestId("member-lifetime-reason").fill("e2e grant reason");
+      await sheet.getByTestId("member-lifetime-confirm").click();
+      await expect(membership).toContainText(`Granted by ${adminName}: “e2e grant reason”`);
       await sheet.getByTestId("member-lifetime-revoke").click();
-      await expect(membership.getByText(/^Revoked grant /), "PR287 step 8: the revoked grant should still be listed, marked Revoked grant").toBeVisible();
+      await sheet.getByTestId("member-lifetime-reason").fill("e2e revoke reason");
+      await sheet.getByTestId("member-lifetime-confirm").click();
       await expect(
-        membership.getByText(new RegExp(`^Revoked .+ by ${adminName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)),
-        "PR287 step 8: the revoked grant should name who revoked it",
+        membership.getByText(new RegExp(`^Revoked .+ by ${adminName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: “e2e revoke reason”`)),
+        "PR287 step 8: the revoked grant stays listed, naming who revoked it and why",
       ).toBeVisible();
 
       // Launch Phase 5, Increment 6b — the withdrawn NSFW opt-in has no toggle anywhere in the sheet.

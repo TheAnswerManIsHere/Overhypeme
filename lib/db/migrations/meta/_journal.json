@@ -1511,7 +1511,21 @@
       "idx": 215,
       "version": "7",
       "when": 1793501100000,
-      "tag": "0215_user_fact_preferences_last_displayed_at",
+      "tag": "0215_vendor_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1793502100000,
+      "tag": "0216_signup_consent_per_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1793502200000,
+      "tag": "0217_user_fact_preferences_last_displayed_at",
       "breakpoints": true
     }
   ]

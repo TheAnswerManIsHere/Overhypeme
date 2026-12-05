@@ -8,21 +8,17 @@ import { Mail, Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/switch";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
+import { EMAIL_LISTS, type EmailListTopic } from "@/lib/emailLists";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 const ENDPOINT = `${BASE_URL}api/users/me/email-choices`;
 const EMAIL_CHOICES_QUERY_KEY = ["users", "me", "email-choices"] as const;
 
-type Topic = "fact_of_the_day" | "product_news";
+type Topic = EmailListTopic;
 type Choices = Record<Topic, boolean>;
 /** Why list email can't be turned on for this address, in the server's words, or null. */
 type Blocked = { reason: "complaint" | "hard_bounce"; message: string } | null;
 type EmailChoices = { choices: Choices; blocked: Blocked };
-
-const TOPICS: { topic: Topic; name: string; line: string }[] = [
-  { topic: "fact_of_the_day", name: "Fact of the Day", line: "One fact a day, made about you. Daily." },
-  { topic: "product_news", name: "Product news", line: "What's new on Overhype.me. Occasional — none yet." },
-];
 
 async function fetchChoices(): Promise<EmailChoices> {
   const res = await fetch(ENDPOINT, { credentials: "include", cache: "no-store" });
@@ -91,7 +87,7 @@ export function EmailChoicesSection() {
 
       {query.data && (
         <div className="space-y-4">
-          {TOPICS.map(({ topic, name, line }) => {
+          {EMAIL_LISTS.map(({ topic, name, line }) => {
             const on = query.data.choices[topic];
             // Blocked: an off switch stays off (turning it on would not deliver); an on one can still be turned off.
             const locked = !!query.data.blocked && !on;

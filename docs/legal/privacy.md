@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-05
+version: 2026-12-05.3
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -22,7 +22,7 @@ Overhype.me is offered only in the places listed in our [Terms](/terms) and only
 **When you create an account**
 
 - Your email address and password (stored only as a one-way hash), or, if you sign in with Google or Apple, the email address and name they share with us.
-- Your date of birth, the name and pronouns you choose, and your marketing-email choice, with the date you made it and the wording you were shown.
+- Your date of birth, the name and pronouns you choose, and your marketing-email choices, one for each list, with the date you made them and the wording you were shown.
 - Your acceptance of these policies, when we start recording it.
 
 **When you use the Service**
@@ -78,7 +78,7 @@ Where a provider's period depends on its plan or our settings, we give the longe
 
 - **Delete your account** from your profile at any time.
 - **Delete any photo, meme or picture** from "My content".
-- **Marketing emails**: you choose at sign-up, and can change your choice at any time in the Email section of your Profile page. There are two: "Fact of the Day" and "Product news". "Fact of the Day" goes only to members who chose it, and every one carries a link that stops it without signing in. Account, billing and safety emails are not marketing and are sent whatever you choose.
+- **Marketing emails**: you choose each list at sign-up, and can change your choices at any time in the Email section of your Profile page. There are two: "Fact of the Day" and "Product news". "Fact of the Day" goes only to members who chose it, and every one carries a link that stops it without signing in. Account, billing and safety emails are not marketing and are sent whatever you choose.
 - **Ask us** to tell you what we hold about you or to correct it: write to privacy@overhype.me. We will verify that the request comes from you and answer within the time the law of your state requires.
 - **California residents**: you have the rights above. We do not sell or share personal information as California law defines those terms. You will not be treated differently for asking about your information.
 

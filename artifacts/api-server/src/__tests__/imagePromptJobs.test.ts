@@ -1134,6 +1134,57 @@ describe("image_generation — a resumed render collects what was already paid f
     assert.equal(row.vendorStatus, "COMPLETED");
   });
 
+  it("the receipt was lost and another request of ours has been cleaned at fal: its inputless entry is skipped and the match is collected (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8)", async () => {
+    const { attemptId, factId } = await planned();
+    const other = await planned();
+    const input = { prompt: `lost beside a cleaned one ${randomUUID()}` };
+    const cleanedId = `v-cleaned-${randomUUID()}`;
+    await db.insert(imageGenerationRequestsTable).values({
+      producer: "product_render", engineId: "nano-banana-2-1-edit", endpointId: NB, request: { prompt: "a member's picture" },
+      vendorRequestId: cleanedId, vendorStatus: "COMPLETED", attemptId: other.attemptId, factId: other.factId, actorKind: "member",
+      vendorCleanup: "cleaned", vendorCleanupAttempts: 1, vendorCleanedAt: new Date(),
+    });
+    const fake = fakeFal({ history: async () => [{ requestId: cleanedId, input: undefined }, { requestId: "v-mine", input }] });
+    fake.requests.set("v-mine", { statuses: ["COMPLETED"], answer: pictureData() });
+    const prior = await earlierRequest(attemptId, factId, { request: input });
+    const out = await run(attemptId, fake);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(fake.submits, [], "collected, never paid again");
+    assert.equal((await requestRow(prior.id)).vendorRequestId, "v-mine");
+  });
+
+  it("an inputless entry whose receipt another row of ours holds is skipped, its cleanup confirmed or not", async () => {
+    const { attemptId, factId } = await planned();
+    const other = await planned();
+    const input = { prompt: `lost beside a cleaning one ${randomUUID()}` };
+    const cleaningId = `v-cleaning-${randomUUID()}`;
+    await db.insert(imageGenerationRequestsTable).values({
+      producer: "product_render", engineId: "nano-banana-2-1-edit", endpointId: NB, request: { prompt: "a member's picture" },
+      vendorRequestId: cleaningId, vendorStatus: "COMPLETED", attemptId: other.attemptId, factId: other.factId, actorKind: "member",
+      vendorCleanup: "pending", vendorCleanupAttempts: 1, vendorCleanupTriedAt: new Date(),
+    });
+    const fake = fakeFal({ history: async () => [{ requestId: cleaningId, input: undefined }, { requestId: "v-mine-2", input }] });
+    fake.requests.set("v-mine-2", { statuses: ["COMPLETED"], answer: pictureData() });
+    const prior = await earlierRequest(attemptId, factId, { request: input });
+    const out = await run(attemptId, fake);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(fake.submits, []);
+    assert.equal((await requestRow(prior.id)).vendorRequestId, "v-mine-2");
+  });
+
+  it("an entry without its input that is not one of our cleaned requests: ambiguous, so it is drawn again, never guessed", async () => {
+    const { attemptId, factId } = await planned();
+    const input = { prompt: `lost beside a gap ${randomUUID()}` };
+    const fake = fakeFal({ history: async () => [{ requestId: `v-unknown-${randomUUID()}`, input: undefined }, { requestId: "v-would-match", input }] });
+    const prior = await earlierRequest(attemptId, factId, { request: input });
+    const out = await run(attemptId, fake);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.equal(fake.submits.length, 1, "drawn again once");
+    const row = await requestRow(prior.id);
+    assert.equal(row.vendorStatus, "LOST");
+    assert.equal(row.vendorRequestId, null);
+  });
+
   for (const [name, history] of [
     ["two identical matches", async () => [{ requestId: "v-a", input: { prompt: "PLACEHOLDER" } }, { requestId: "v-b", input: { prompt: "PLACEHOLDER" } }]],
     ["a history lookup that fails", async () => { throw new Error("fal history returned 500"); }],

@@ -120,3 +120,13 @@ describe("the search screen", () => {
     expect(screen.queryByTestId("load-more-failed")).toBeNull();
   });
 });
+
+// A tag is a filter on the Facts list (plan PLAN_SEARCH_AND_FILTER.md §4).
+describe("an old search for a tag", () => {
+  it("goes to the Facts list filtered to that tag, and searches nothing", async () => {
+    window.history.replaceState(null, "", "/search?q=%23ninja%20%23kicks");
+    renderSearch(() => 0, []);
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/?tags=ninja%2Ckicks"));
+    expect(calls.filter((c) => c.startsWith("/api/facts"))).toEqual([]);
+  });
+});

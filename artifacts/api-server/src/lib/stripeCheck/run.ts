@@ -81,9 +81,9 @@ const COVERAGE_OVERLAP_MS = 24 * 60 * 60_000;
  * An untagged checkout is never ours by the check's test, so nothing earlier
  * could be found.
  */
-const CHECK_ORIGIN = new Date("2026-10-28T00:00:00Z");
+export const CHECK_ORIGIN = new Date("2026-10-28T00:00:00Z");
 /** A change younger than this may still be on its way by webhook. */
-const IN_FLIGHT_MS = 15 * 60_000;
+export const IN_FLIGHT_MS = 15 * 60_000;
 /** How often the check runs on its own. */
 export const STRIPE_CHECK_CADENCE_MS = 24 * 60 * 60_000;
 /** After an incomplete run, how soon the next is tried (Stripe was unreadable; the health check is red meanwhile). */
@@ -98,13 +98,13 @@ export type StripeCheckActor = RepairActor;
 
 // ─── Test seams ─────────────────────────────────────────────────────────────
 
-type MissedEvent = { id: string; type: string; objectIds: string[] };
+export type MissedEvent = { id: string; type: string; objectIds: string[] };
 
 /** Disputes whose creation event is missed: its replay sends the new-dispute alert (repair.ts, `noticesOwed`). */
-const missedDisputeCreationsOf = (missed: MissedEvent[] | null): Set<string> =>
+export const missedDisputeCreationsOf = (missed: MissedEvent[] | null): Set<string> =>
   new Set((missed ?? []).filter((m) => m.type === "charge.dispute.created").flatMap((m) => m.objectIds));
 
-interface RunDeps {
+export interface RunDeps {
   client: () => Promise<{ client: StripeApi; liveMode: boolean }>;
   now: () => Date;
   /** Missed Stripe events (the health check's own comparison), or null when they could not be listed. */
@@ -133,6 +133,8 @@ const realDeps: RunDeps = {
   repair: repairFromStripe,
 };
 let deps: RunDeps = realDeps;
+/** The seams a run uses, for the member re-check (member.ts), which shares them. */
+export const stripeCheckDeps = (): RunDeps => deps;
 export function __setStripeCheckDepsForTest(next: Partial<RunDeps> | null): void {
   deps = next ? { ...realDeps, ...next } : realDeps;
 }
@@ -140,7 +142,7 @@ export function __setStripeCheckDepsForTest(next: Partial<RunDeps> | null): void
 // ─── The run ────────────────────────────────────────────────────────────────
 
 /** Ids named by events Stripe created in the last `IN_FLIGHT_MS`: changes still being delivered. */
-async function inFlightObjectIds(stripe: StripeApi, now: Date): Promise<Set<string> | null> {
+export async function inFlightObjectIds(stripe: StripeApi, now: Date): Promise<Set<string> | null> {
   const ids = new Set<string>();
   try {
     let startingAfter: string | undefined;
@@ -161,21 +163,21 @@ async function inFlightObjectIds(stripe: StripeApi, now: Date): Promise<Set<stri
   }
 }
 
-type Executor = Pick<typeof db, "insert" | "update" | "select">;
+export type Executor = Pick<typeof db, "insert" | "update" | "select">;
 
 async function writeCoverage(accountId: string, live: boolean, set: Partial<typeof stripeCheckCoverageTable.$inferInsert>, tx: Executor = db): Promise<void> {
   await tx.insert(stripeCheckCoverageTable).values({ accountId, livemode: live, ...set })
     .onConflictDoUpdate({ target: [stripeCheckCoverageTable.accountId, stripeCheckCoverageTable.livemode], set });
 }
 
-const identity = (objectId: string, kind: string) => `${objectId}\u0000${kind}`;
+export const identity = (objectId: string, kind: string) => `${objectId}\u0000${kind}`;
 
 /**
  * Record a run's findings on the worklist: a new item is inserted, an open
  * one re-verified, a resolved one reopened as a new episode. Which of them
  * are new is decided by `announceNew`, from `announced_at`.
  */
-async function recordFindings(tx: Executor, accountId: string, live: boolean, findings: Finding[], explained: Set<string>, now: Date): Promise<void> {
+export async function recordFindings(tx: Executor, accountId: string, live: boolean, findings: Finding[], explained: Set<string>, now: Date): Promise<void> {
   for (const f of findings) {
     const isExplained = f.relatedIds.some((id) => explained.has(id));
     await tx.insert(stripeCheckItemsTable).values({
@@ -206,12 +208,12 @@ async function recordFindings(tx: Executor, accountId: string, live: boolean, fi
  * withholding it must never resolve it. An item whose own object is in flight
  * is left alone too.
  */
-async function resolveVerified(tx: Executor, accountId: string, live: boolean, examined: Set<string>, found: Finding[], deferred: Set<string>, now: Date): Promise<number> {
+export async function resolveVerified(tx: Executor, accountId: string, live: boolean, examined: Set<string>, found: Finding[], deferred: Set<string>, now: Date, keepKinds: ReadonlySet<string> = new Set()): Promise<number> {
   const open = await tx.select({ id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId, kind: stripeCheckItemsTable.kind })
     .from(stripeCheckItemsTable)
     .where(itemsOf(accountId, live, true));
   const still = new Set(found.map((f) => identity(f.objectId, f.kind)));
-  const gone = open.filter((i) => examined.has(i.objectId) && !deferred.has(i.objectId) && !still.has(identity(i.objectId, i.kind)));
+  const gone = open.filter((i) => !keepKinds.has(i.kind) && examined.has(i.objectId) && !deferred.has(i.objectId) && !still.has(identity(i.objectId, i.kind)));
   if (gone.length === 0) return 0;
   await tx.update(stripeCheckItemsTable)
     .set({ status: "resolved", resolvedAt: now, lastVerifiedAt: now })
@@ -247,7 +249,7 @@ interface RepairStep {
 }
 
 /** The limit on members one run may remove access or credits from; a setting an admin changes on the Settings page. */
-async function brakeLimit(): Promise<number> {
+export async function brakeLimit(): Promise<number> {
   const n = await getConfigInt(STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_BRAKE_DEFAULT);
   return Number.isInteger(n) && n >= 0 ? n : STRIPE_CHECK_BRAKE_DEFAULT;
 }
@@ -345,7 +347,7 @@ async function repairAndReplay(stripe: StripeApi, live: boolean, findings: Findi
   };
 }
 
-const UNDECLARED = "no Stripe account is declared for the active mode";
+export const UNDECLARED = "no Stripe account is declared for the active mode";
 
 /**
  * One run, start to end. Never throws for anything Stripe does: a Stripe that
@@ -412,7 +414,7 @@ export async function runStripeCheck(actor: StripeCheckActor, jobId: number | nu
     rethrowIfOwnershipLost(err);
     if (jobAbortSignal()?.aborted) throw new JobOwnershipLostError(jobId ?? 0, "the run was stopped while reading Stripe");
     logger.warn({ err }, "[stripeCheck] Stripe could not be reached");
-    outcome = { complete: false, incomplete: ["Stripe could not be reached"], findings: [], examined: new Set(), passedOverDeleted: 0 };
+    outcome = { complete: false, incomplete: ["Stripe could not be reached"], findings: [], examined: new Set(), passedOverDeleted: 0, foreign: [] };
   }
 
   let findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));

@@ -329,7 +329,7 @@ test.describe("keyboard journeys: signed in", () => {
     await passingTurnstile(page);
     await page.route("**/api/auth/onboarding", (route) => route.fulfill({
       json: {
-        completed: false, emailVerified: true, marketingDefault: false, marketingWordingVersion: "e2e",
+        completed: false, emailVerified: true, marketingDefault: false, lists: [{ topic: "fact_of_the_day", checked: false }, { topic: "product_news", checked: false }], listWordingVersion: "e2e",
         accountPronouns: "he/him", displayName: "Keyboard Tester", providerFirstName: null, draft: null, dateOfBirth: "1990-06-15",
       },
     }));

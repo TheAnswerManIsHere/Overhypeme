@@ -444,6 +444,7 @@ export const imageGenerationHandler: JobHandler = {
           actor: provenance.actor,
           attemptId: p.attemptId,
           factId: attempt.factId,
+          memberPhoto: isMemberPicture(attempt),
         });
       },
     });

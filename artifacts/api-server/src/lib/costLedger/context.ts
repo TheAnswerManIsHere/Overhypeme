@@ -126,6 +126,7 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   ncmec_submit: null,
   operations_drill: null,
   stripe_check: null,
+  stripe_check_member: null,
   image_prompt_generation: "prompt_planning",
   image_generation: "review_render",
   photo_subject_check: "photo_check",

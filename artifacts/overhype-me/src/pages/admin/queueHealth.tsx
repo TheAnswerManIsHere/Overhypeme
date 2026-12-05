@@ -63,6 +63,11 @@ interface HealthPayload {
   /** Picture files on the durable cleanup list, still to delete (Issue #1304). */
   storedFileDeletions?: { outstanding: number; failing: number; oldestQueuedAt: string | null };
   friendPhotos?: { open: number; awaitingCleanup: number; failing: number };
+  /** Engine cleanup of members' photos (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8). */
+  engineCleanup?: {
+    filesInUse: number; filesWaiting: number; filesFailing: number; filesCleaned: number;
+    requestsPending: number; requestsFailing: number; requestsCleaned: number; requestsUntraceable: number;
+  };
 }
 
 interface JobRow {
@@ -312,6 +317,25 @@ export default function AdminQueueHealth() {
             <p className={`text-xs ${data.friendPhotos.failing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
               {data.friendPhotos.open} still open for their Overhype; {data.friendPhotos.awaitingCleanup} closed and waiting to be deleted
               {data.friendPhotos.failing > 0 ? `; ${data.friendPhotos.failing} failed to delete at least once and ${data.friendPhotos.failing === 1 ? "is" : "are"} retried every minute` : ""}.
+            </p>
+          </section>
+        )}
+
+        {/* Engine cleanup (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8): every copy
+            of a member's photo at the image engine, and every request made with
+            one, deleted there once its use ends. Said in words, failures included. */}
+        {data.engineCleanup && (
+          <section className="flex flex-col gap-1" data-testid="engine-cleanup">
+            <h2 className="text-sm font-semibold">Photos at the image engine</h2>
+            <p className={`text-xs ${data.engineCleanup.filesFailing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
+              Copies of members' photos: {data.engineCleanup.filesInUse} in use, {data.engineCleanup.filesWaiting} waiting to be deleted,{" "}
+              {data.engineCleanup.filesCleaned} deleted
+              {data.engineCleanup.filesFailing > 0 ? `; ${data.engineCleanup.filesFailing} failed to delete and ${data.engineCleanup.filesFailing === 1 ? "is" : "are"} retried every 10 minutes` : ""}.
+            </p>
+            <p className={`text-xs ${data.engineCleanup.requestsFailing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
+              Pictures' requests: {data.engineCleanup.requestsPending} still to delete, {data.engineCleanup.requestsCleaned} deleted
+              {data.engineCleanup.requestsFailing > 0 ? `; ${data.engineCleanup.requestsFailing} failed to delete and ${data.engineCleanup.requestsFailing === 1 ? "is" : "are"} retried every 10 minutes` : ""}
+              {data.engineCleanup.requestsUntraceable > 0 ? `; ${data.engineCleanup.requestsUntraceable} could not be traced and expire at the engine on its own schedule` : ""}.
             </p>
           </section>
         )}

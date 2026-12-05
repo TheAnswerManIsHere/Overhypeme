@@ -2,9 +2,10 @@
  * @purpose The one projection of a member the admin console may receive (plan PLAN_ADMIN_USERS_SUPPORT.md, "The response boundary"): every admin route that returns a member, mutation responses and the data export included, serializes through adminMemberView, which drops the password hash and the set-up draft and adds what the console derives from them (whether a password is set), the effective test-purchase switch and the shared profile-picture rule. adminMemberColumns and loadAdminMember are the one read of a member those routes share. A test walks every /admin/ response for the forbidden keys.
  * @subsystem accounts-auth
  */
-import { eq, getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { usersTable, type User } from "@workspace/db/schema";
+import { membershipEntitlementsTable, stripeCheckItemsTable, usersTable, type User } from "@workspace/db/schema";
+import { openDisputeSql } from "./openDispute";
 import { profilePictureUrl } from "./profilePicture";
 import { testPurchaseView, type TestPurchaseSubject } from "./testPurchasePermission";
 import { effectiveTierExpr } from "./membershipState";
@@ -12,14 +13,35 @@ import { userLeaving } from "./contentVisibility";
 import type { Executor } from "./visualConceptOwner";
 
 /**
+ * The billing problems the Overview raises (plan, the coverage map's
+ * Overview row), each read from the record that owns it: a membership in its
+ * grace period after a failed payment, a dispute still open on a membership
+ * payment or a credit purchase, and an item the check against Stripe holds
+ * open about the member.
+ */
+function billingFlagColumns(asOf: Date) {
+  const at = asOf.toISOString();
+  // The outer row is named in full: inside a subquery Drizzle renders a column
+  // of the selected table unqualified, which would bind to the inner table's id.
+  return {
+    inGrace: sql<boolean>`EXISTS (SELECT 1 FROM ${membershipEntitlementsTable} me
+      WHERE me.user_id = "users"."id" AND me.grace_started_at IS NOT NULL AND me.grace_expires_at > ${at}::timestamptz)`.as("in_grace"),
+    // The same rule the account purge waits on (lib/openDispute.ts).
+    disputeOpen: sql<boolean>`${openDisputeSql(sql`"users"."id"`)}`.as("dispute_open"),
+    stripeCheckOpen: sql<boolean>`EXISTS (SELECT 1 FROM ${stripeCheckItemsTable} sci
+      WHERE sci.user_id = "users"."id" AND sci.status = 'open')`.as("stripe_check_open"),
+  };
+}
+
+/**
  * The columns every admin read of a member selects: the stored row, with the
  * EFFECTIVE tier in place of the stored one (authorization may already have
- * demoted a lapsed member the convergence sweep has not reached), and whether
- * a deletion is pending. One instant per read, so a page cannot disagree with
- * itself.
+ * demoted a lapsed member the convergence sweep has not reached), whether a
+ * deletion is pending, and the billing flags. One instant per read, so a page
+ * cannot disagree with itself.
  */
 export function adminMemberColumns(asOf: Date = new Date()) {
-  return { ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(asOf), deletionPending: userLeaving() };
+  return { ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(asOf), deletionPending: userLeaving(), ...billingFlagColumns(asOf) };
 }
 
 /**

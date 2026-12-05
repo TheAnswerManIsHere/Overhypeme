@@ -18,6 +18,7 @@ import { RENDER_APPROVAL_AUDIT_KEY } from "../lib/renderApprovalAudit";
 import { storedFileDeletionHealth } from "../lib/storedFileDeletions";
 import { CODE_OWNED_AI_SETTING_REFUSAL, isCodeOwnedAiConfigKey, withoutCodeOwnedAiSettings } from "../lib/codeOwnedPrompts";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
+import { pageParams } from "../lib/pageParams";
 import {
   checkPersonalName,
   FACT_TEXT_EDIT_CODES,
@@ -102,6 +103,7 @@ import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/pr
 import { logger } from "../lib/logger";
 import { HEAT_ADMIN_COLUMNS, holdHeatLock, isHeatConfigKey, recomputeHeat } from "../lib/heat";
 import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
+import { vendorCleanupCounts } from "../lib/vendorCleanup";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
 import { listCreditPurchases } from "../lib/credits/purchases";
@@ -152,8 +154,7 @@ function containsPattern(q: string): string {
 // Every account is searched, a purge-reserved one included, and comes back
 // tagged by its own fields. Newest first, `limit` at a time from `offset`.
 router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => {
-  const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? MEMBER_SEARCH_PAGE), 10) || MEMBER_SEARCH_PAGE));
-  const offset = Math.max(0, parseInt(String(req.query["offset"] ?? "0"), 10) || 0);
+  const { offset, limit } = pageParams(req.query, MEMBER_SEARCH_PAGE);
   const search = String(req.query["search"] ?? "").trim();
   if (!search) {
     res.json({ users: [], total: 0, offset, limit });
@@ -2272,7 +2273,7 @@ router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Respon
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
 
-    const [queues, lanes, storedFileDeletions, friendPhotos] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts()]);
+    const [queues, lanes, storedFileDeletions, friendPhotos, engineCleanup] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts(), vendorCleanupCounts(db)]);
     const now = Date.now();
     res.json({
       ts: new Date(now).toISOString(),
@@ -2283,6 +2284,10 @@ router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Respon
       // Picture files still to delete (lib/storedFileDeletions.ts): the
       // durable cleanup list's outstanding count, so nothing waits unseen.
       storedFileDeletions,
+      // Engine cleanup of members' photos (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+      // intent 8; lib/vendorCleanup.ts): copies and requests in use, waiting,
+      // failing and cleaned, so a cleanup that stalls is seen.
+      engineCleanup,
       lanes: lanes.map((l) => ({
         ...l,
         lastScheduledAt: l.lastScheduledAt?.toISOString() ?? null,

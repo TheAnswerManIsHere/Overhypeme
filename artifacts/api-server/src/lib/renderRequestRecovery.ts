@@ -270,7 +270,19 @@ export async function recoverLostReceipt(row: ImageGenerationRequest): Promise<s
   } catch (err) {
     return ambiguous(`fal's request history could not be read: ${err instanceof Error ? err.message : String(err)}`);
   }
-  const matches = [...new Set(entries.filter((e) => stableStringify(e.input) === ownInput).map((e) => e.requestId))];
+  // An entry without its input may be one of ours that the engine cleanup
+  // deleted on purpose (lib/vendorCleanup.ts). The cleanup only ever deletes a
+  // request whose receipt one of our rows holds, and a held receipt is never
+  // this row's lost one, so such an entry is skipped. Any other entry without
+  // its input is an unexplained gap: ambiguous, as before (plan
+  // PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8, Recovery).
+  const inputless = entries.filter((e) => e.input === undefined).map((e) => e.requestId);
+  const held = new Set(inputless.length === 0 ? [] : (await db.select({ id: imageGenerationRequestsTable.vendorRequestId })
+    .from(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.vendorRequestId, inputless))).map((x) => x.id));
+  const readable = entries.filter((e) => !held.has(e.requestId));
+  const gap = readable.find((e) => e.input === undefined);
+  if (gap) return ambiguous(`fal's request history returned ${gap.requestId} without its input`);
+  const matches = [...new Set(readable.filter((e) => stableStringify(e.input) === ownInput).map((e) => e.requestId))];
   if (matches.length === 0) return ambiguous("no request with this input in fal's history");
   if (matches.length > 1) return ambiguous(`${matches.length} requests with this input in fal's history`);
   const candidate = matches[0]!;

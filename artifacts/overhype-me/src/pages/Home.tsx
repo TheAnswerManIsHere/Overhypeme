@@ -4,7 +4,6 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { Search as SearchIcon, X } from "lucide-react";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { CompactFactCard } from "@/components/facts/CompactFactCard";
@@ -18,8 +17,9 @@ import { FALLBACK_NAME } from "@/lib/identity";
 import { cn } from "@/components/ui/Button";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFactPages } from "@/hooks/use-fact-pages";
-import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
+import { ListFilter } from "@/components/ui/ListFilter";
 import { FACT_TAB_PATHS } from "@/lib/factTabs";
+import { readFactsFilter, withFactsFilter, type FactsFilter } from "@/lib/facts-view";
 
 /** The four tabs, in the order they are shown: each one's address, its list order on the server, and whether its cards carry a rank. */
 const FACT_TABS = [
@@ -52,9 +52,6 @@ export function discoverSeed(): number {
 /** The open tab's first screen: the facts the strip never offers, as they are already in view. */
 const FIRST_SCREEN_FACTS = 6;
 
-/** How long typing rests before the filter box asks again. */
-const FILTER_DELAY_MS = 300;
-
 // Placeholder fact used in the cold-visitor teaser before they've typed a name.
 const COLD_TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
 
@@ -62,7 +59,8 @@ const COLD_TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
 // the personalisation — the name renders in orange just like their own will.
 const DEMO_NAME = FALLBACK_NAME;
 
-function TabRow({ active }: { active: FactTab | undefined }) {
+// A tab link keeps the address's query, so the filter stays as the visitor moves between tabs.
+function TabRow({ active, query }: { active: FactTab | undefined; query: string }) {
   return (
     <nav aria-label="Fact lists" className="flex gap-1 overflow-x-auto no-scrollbar px-4 md:px-0 pt-3" data-testid="fact-tabs">
       {FACT_TABS.map((t) => {
@@ -70,7 +68,7 @@ function TabRow({ active }: { active: FactTab | undefined }) {
         return (
           <Link
             key={t.id}
-            href={t.path}
+            href={`${t.path}${query}`}
             aria-current={on ? "page" : undefined}
             className={cn(
               "flex-shrink-0 px-3 md:px-4 py-2 font-display text-sm md:text-base uppercase tracking-wider border-b-2 transition-colors",
@@ -82,28 +80,6 @@ function TabRow({ active }: { active: FactTab | undefined }) {
         );
       })}
     </nav>
-  );
-}
-
-function FilterBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="relative flex-1 min-w-0">
-      <SearchIcon aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Filter these facts"
-        aria-label="Filter these facts"
-        data-testid="fact-filter"
-        className="w-full h-9 pl-9 pr-9 rounded-full bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-      />
-      {value && (
-        <button type="button" onClick={() => onChange("")} aria-label="Clear the filter" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted-foreground hover:text-foreground">
-          <X className="w-3.5 h-3.5" />
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -202,11 +178,16 @@ export default function Home() {
     if (!tab && openingPath) setLocation(`${openingPath}${search ? `?${search}` : ""}${window.location.hash}`, { replace: true });
   }, [tab, openingPath, search, setLocation]);
 
-  // One filter for every tab: it stays as the visitor moves between them.
-  const [filterText, setFilterText] = useState("");
-  const filter = useDebouncedValue(filterText.trim(), FILTER_DELAY_MS);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [showTagsMobile, setShowTagsMobile] = useState(false);
+  // One filter for every tab, held in the address with the tab (plan
+  // PLAN_SEARCH_AND_FILTER.md §5): it stays as the visitor moves between
+  // tabs, a filtered view can be shared, and Back and reload restore it.
+  // Picking a tag is a history entry; filter typing replaces the entry.
+  const view = readFactsFilter(search);
+  const filter = view.q.trim();
+  const selectedTags = view.tags;
+  const query = search ? `?${search}` : "";
+  const setFilter = (next: FactsFilter, replace: boolean) => setLocation(`${location}${withFactsFilter(search, next)}`, { replace });
+  const [showTagsMobile, setShowTagsMobile] = useState(selectedTags.length > 0);
 
   const pages = useFactPages(
     {
@@ -239,8 +220,11 @@ export default function Home() {
   const hashtags = hashtagData?.hashtags ?? [];
 
   const toggleTag = (tagName: string) => {
-    setSelectedTags((prev) => (prev.includes(tagName) ? prev.filter((t) => t !== tagName) : [...prev, tagName]));
+    const tags = selectedTags.includes(tagName) ? selectedTags.filter((t) => t !== tagName) : [...selectedTags, tagName];
+    setFilter({ ...view, tags }, false);
   };
+  // A picked tag outside the top 30 (from a link) still shows, so it can be removed.
+  const railTags = [...selectedTags.filter((t) => !hashtags.some((h) => h.name === t)).map((name) => ({ name })), ...hashtags];
 
   const railSkeleton = (
     <div className="flex gap-2 px-4 md:px-0 py-3">
@@ -263,9 +247,15 @@ export default function Home() {
           Facts/Library/Activity row (Navbar.tsx, PrimaryNav.tsx). */}
       <div className="sticky top-[var(--mobile-header-h,56px)] md:top-[109px] z-30 bg-background/95 backdrop-blur border-b border-border">
         <div className="max-w-[1120px] mx-auto md:px-6">
-          <TabRow active={tab} />
+          <TabRow active={tab} query={query} />
           <div className="flex items-center gap-2 px-4 md:px-0 py-2">
-            <FilterBox value={filterText} onChange={setFilterText} />
+            <ListFilter
+              value={view.q}
+              onChange={(q) => setFilter({ ...view, q }, true)}
+              listName="these facts"
+              matches={tab && !isLoading && !error ? pages.total : null}
+              className="flex-1 min-w-0"
+            />
             <button
               type="button"
               onClick={() => setShowTagsMobile((v) => !v)}
@@ -279,7 +269,7 @@ export default function Home() {
             </button>
           </div>
           <div className={cn(showTagsMobile ? "block" : "hidden", "md:block")}>
-            {hashtagsLoading ? railSkeleton : <HashtagRail hashtags={hashtags} selectedTags={selectedTags} onToggle={toggleTag} />}
+            {hashtagsLoading ? railSkeleton : <HashtagRail hashtags={railTags} selectedTags={selectedTags} onToggle={toggleTag} />}
           </div>
         </div>
       </div>
