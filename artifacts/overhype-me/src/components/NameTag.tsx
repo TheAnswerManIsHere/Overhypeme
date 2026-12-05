@@ -1,5 +1,5 @@
 /**
- * @purpose Navbar name tag where a visitor views and edits the name and pronouns their facts render with, with an in-browser pronoun suggestion; signed in, it opens Profile. The `compact` form is the phone top bar's signed-out editor (Issue #1616, increment 3): the name alone, and the panel opening from the right edge.
+ * @purpose Navbar name tag where a visitor views and edits the name and pronouns their facts render with, with an in-browser pronoun suggestion; signed in, it opens Profile. The `compact` form is the phone top bar's signed-out editor (Issue #1616, increment 3): the name alone, and the panel placed against the screen under the top bar.
  * @subsystem public-site
  */
 
@@ -31,7 +31,7 @@ function canApply(draftPronouns: string): boolean {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function NameTag({ compact = false }: {
-  /** The phone top bar's form: the name alone, truncated, with the panel anchored to the right. */
+  /** The phone top bar's form: the name alone, truncated, with the panel placed against the screen. */
   compact?: boolean;
 } = {}) {
   const { name, pronouns, pronounsSupplied, setName, setPronouns } = usePersonName();
@@ -203,7 +203,12 @@ export function NameTag({ compact = false }: {
       {editing && (
         <div
           ref={panelRef}
-          className={`absolute top-full ${compact ? "right-0" : "left-0"} mt-1 z-50 bg-background border border-border rounded-sm shadow-lg p-3 w-72 max-w-[calc(100vw-2rem)]`}
+          // Compact, the panel is placed against the screen, under the phone
+          // top bar with the page's 16px gutters, never against the chip,
+          // whose place in the bar varies (PR #1652, round 3).
+          className={compact
+            ? "fixed left-4 right-4 top-14 mt-1 z-50 bg-background border border-border rounded-sm shadow-lg p-3"
+            : "absolute top-full left-0 mt-1 z-50 bg-background border border-border rounded-sm shadow-lg p-3 w-72"}
         >
           {/* Name field */}
           <div className="flex items-center gap-2 mb-3">

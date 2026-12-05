@@ -49,21 +49,31 @@ function readIds(store: Storage | null, key: string): number[] | null {
   } catch { return []; }
 }
 
-/** The browser's seen ids, oldest first; the random-fact history is read in on first use. */
-export function browserSeen(): number[] {
+/**
+ * The old random-fact key read into both lists, the first time either is
+ * read: every reader of either list goes through here, so the join at
+ * sign-in carries it whatever ran first (PR #1652, round 3).
+ */
+function ensureImported() {
   const store = local();
-  const seen = readIds(store, SEEN_KEY);
-  if (seen) return seen;
+  if (readIds(store, SEEN_KEY) != null) return;
   const legacy = (readIds(store, LEGACY_HERO_KEY) ?? []).slice(-MAX_BROWSER_SEEN);
+  const held = readIds(store, UNSENT_KEY) ?? [];
   try {
     store?.setItem(SEEN_KEY, JSON.stringify(legacy));
-    store?.setItem(UNSENT_KEY, JSON.stringify(legacy));
+    store?.setItem(UNSENT_KEY, JSON.stringify([...held, ...legacy.filter((id) => !held.includes(id))].slice(-MAX_BROWSER_SEEN)));
   } catch { /* storage full or blocked: seen is best-effort */ }
-  return legacy;
+}
+
+/** The browser's seen ids, oldest first. */
+export function browserSeen(): number[] {
+  ensureImported();
+  return readIds(local(), SEEN_KEY) ?? [];
 }
 
 /** What this browser recorded that has not yet landed on an account. */
 function unsent(): number[] {
+  ensureImported();
   return readIds(local(), UNSENT_KEY) ?? [];
 }
 function writeUnsent(ids: readonly number[]) {

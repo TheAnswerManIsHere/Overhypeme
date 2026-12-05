@@ -87,6 +87,26 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
   }
 });
 
+// PR #1652, round 3: the compact editor is a signed-out phone visitor's only
+// way to change the name, so it must open wholly on screen on narrow phones.
+for (const width of [320, 360, 390]) {
+  test(`signed out at ${width}px wide, the name editor opens wholly on screen and changes the name`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await page.goto("/goat");
+    await page.locator("header").first().locator('[data-action="edit-name"]').click();
+    const field = page.getByPlaceholder("Your name");
+    const panel = field.locator("xpath=ancestor::div[contains(@class,'shadow-lg')][1]");
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await field.fill("Marisol");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByText(/Marisol phone fact 1,/).first()).toBeVisible();
+  });
+}
+
 test.describe("The seen list in this browser (Issue #1616, increment 3)", () => {
   test("a fact shown on its page counts as seen; a card mounted below the fold does not until it is scrolled to", async ({ page }) => {
     await page.setViewportSize(DESKTOP);

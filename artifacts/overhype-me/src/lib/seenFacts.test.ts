@@ -109,8 +109,6 @@ describe("a member whose account keeps a seen list", () => {
   });
 
   it("joins what the browser recorded at sign-in, and again at a later sign-in for what it recorded since", async () => {
-    localStorage.setItem("overhype_seen_facts", JSON.stringify([1, 2, 3]));
-    // A browser list from before (the random-fact key read in) is unsent too.
     localStorage.setItem("overhype_seen_unsent", JSON.stringify([1, 2, 3]));
     await recordToAccount("u2");
     expect(posted()).toEqual([1, 2, 3]);
@@ -127,6 +125,16 @@ describe("a member whose account keeps a seen list", () => {
     resetSeenFactsForTest();
     stubFetch();
     await recordToAccount("u2");
+    expect(posted()).toEqual([]);
+  });
+
+  it("joins the old random-fact history at a first sign-in, with nothing read before it, and not again", async () => {
+    localStorage.setItem("overhype_hero_seen", JSON.stringify([3, 4]));
+    await recordToAccount("u9");
+    expect(posted()).toEqual([3, 4]);
+    resetSeenFactsForTest();
+    stubFetch();
+    await recordToAccount("u9");
     expect(posted()).toEqual([]);
   });
 
