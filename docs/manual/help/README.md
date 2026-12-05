@@ -4,7 +4,7 @@ These pages explain what you can do on each part of Overhype.me, in plain words.
 
 ## Pages
 
-- [The home feed](home.md)
+- [The Facts page](home.md)
 - [Getting started](getting-started.md)
 - [Finding facts](finding-facts.md)
 - [A fact's page](facts.md)

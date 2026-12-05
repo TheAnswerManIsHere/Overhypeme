@@ -230,12 +230,12 @@ test("analytics send route patterns and funnel events, never a name, a search or
   await expect.poll(() => phEvents.some((e) => e.event === "$pageview" && e.properties?.["$pathname"] === "/check-email"), { timeout: 15_000 }).toBe(true);
   const beforeLapse = phEvents.length;
   await page.context().clearCookies();
-  await page.goto("/top-facts");
+  await page.goto("/goat");
   await expect.poll(() => phEvents.slice(beforeLapse).filter((e) => e.event === "$pageview").length, { timeout: 15_000 }).toBe(1);
   await page.waitForTimeout(4000);
   const afterLapse = phEvents.slice(beforeLapse);
   expect(afterLapse.filter((e) => distinctId(e) === userId), "nothing after the lapse is sent under the member's id").toEqual([]);
-  expect(afterLapse.filter((e) => e.event === "$pageview").map((e) => e.properties?.["$pathname"])).toEqual(["/top-facts"]);
+  expect(afterLapse.filter((e) => e.event === "$pageview").map((e) => e.properties?.["$pathname"])).toEqual(["/goat"]);
 
   // Sign back in, then sign out by the button: both vendors forget the member.
   await submitLoginForm(page, email, password);

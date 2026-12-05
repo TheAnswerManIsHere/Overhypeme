@@ -148,8 +148,7 @@ the server enforces it:
   forgot-password, reset-password and the OAuth callback do for
   suspension. Photo uploads
   (`POST /storage/upload-avatar`, `/storage/upload-meme`) also need
-  `is18Plus` (`ADULT_REQUIRED`). `GET /facts/hero` answers an ineligible
-  account as usual and skips its `user_fact_preferences` write. The test
+  `is18Plus` (`ADULT_REQUIRED`). The test
   that drives every declared unsafe route through the real app is
   `phase5.verifiedActorGate.test.ts`.
   The browser journeys for every sign-in method run in production mode:

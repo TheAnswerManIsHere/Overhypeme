@@ -1,12 +1,12 @@
 /**
- * @purpose "Load more" for a fact list (launch Phase 6, increment 6; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §6): pages `GET /api/facts` by the offset and total it returns, in whatever mode the screen asks for — newest, top, trending, a text search, a tag or several tags — and starts again from the first page whenever that mode changes.
+ * @purpose "Load more" for a fact list (launch Phase 6, increment 6; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §6): pages `GET /api/facts` by the offset and total it returns, in whatever mode the screen asks for — a Facts page tab (Hot Now, G.O.A.T, Freshly Minted, Discover with its seed), a text search, a tag or several tags — and starts again from the first page whenever that mode changes.
  * @subsystem public-site
  */
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryKey } from "@tanstack/react-query";
 import { getListFactsQueryKey, listFacts, type FactSummary, type ListFactsParams } from "@workspace/api-client-react";
 
-/** Facts per page on Home and Search. */
+/** Facts per page on the Facts page and Search. */
 export const FACT_PAGE_SIZE = 20;
 
 export type FactPages = {

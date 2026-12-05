@@ -69,7 +69,7 @@ export function cleanProperties(props: FunnelProperties | undefined): Record<str
 // ---------------------------------------------------------------------------
 
 const STATIC_ROUTES = new Set<string>([
-  "/", "/search", "/submit", "/profile", "/onboard", "/check-email",
+  "/", "/hot", "/goat", "/fresh", "/discover", "/search", "/submit", "/profile", "/onboard", "/check-email",
   "/account/deletion", "/account/suspended", "/account/adults-only", "/account/terms", "/top-facts", "/library",
   "/hall-of-fame", "/activity", "/pricing", "/login", "/signup", "/sign-in/connect", "/forgot-password", "/support", "/report", "/copyright/counter-notice",
   "/reset-password", "/verify-email", "/invite", "/help", "/admin",
@@ -550,7 +550,11 @@ export function normalizePathToRouteKey(path: string): string | null {
   const [first] = clean.split("/");
 
   switch (first) {
-    case "":        return "home";
+    case "":
+    case "hot":
+    case "goat":
+    case "fresh":
+    case "discover": return "home";
     case "search":  return "search";
     case "facts":   return "facts";
     case "submit":  return "submit";

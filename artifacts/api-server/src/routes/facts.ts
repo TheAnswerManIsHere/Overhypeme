@@ -10,14 +10,14 @@ import { db } from "@workspace/db";
 import {
   factsTable, hashtagsTable, factHashtagsTable,
   commentsTable, externalLinksTable, usersTable,
-  pendingReviewsTable, userFactPreferencesTable,
+  pendingReviewsTable,
 } from "@workspace/db/schema";
 import { getViewerReactions, reactionFields } from "../lib/reactions";
-import { decayedHeat, heroPool, pickHero } from "../lib/heat";
+import { decayedHeat } from "../lib/heat";
+import { discoverOrder, factHot, openingTab, ranksOf } from "../lib/factTabs";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
-import { logger } from "../lib/logger";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { verifyCaptcha } from "../lib/captcha";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
@@ -36,10 +36,14 @@ const MAX_TAGS = 10;
 router.get("/facts", async (req: Request, res: Response) => {
   const parsed = ListFactsQueryParams.safeParse(req.query);
   if (!parsed.success) { res.status(400).json({ error: "Invalid query params" }); return; }
-  const { search, hashtag, sort, limit, offset } = parsed.data;
+  const { search, hashtag, sort, seed, limit, offset } = parsed.data;
+  // Discover without its seed would be an unseeded shuffle, which pages
+  // through nothing reliably: refused, never guessed (plan, Security).
+  if (sort === "discover" && seed == null) { res.status(400).json({ error: "Invalid query params" }); return; }
   const conds = [];
 
-  conds.push(factPublic());
+  // Hot Now lists only facts with heat; every other tab, the whole public catalogue.
+  conds.push(sort === "trending" ? factHot() : factPublic());
   if (search) conds.push(ilike(factsTable.text, `%${search}%`));
 
   // Opt-in: only templated facts (text contains {NAME}/{OBJ}/… tokens). Real
@@ -70,70 +74,28 @@ router.get("/facts", async (req: Request, res: Response) => {
 
   const where = and(...conds);
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where);
-  // Trending is decayed heat (lib/heat.ts), Wilson breaking ties, so an
-  // all-zero list is today's Wilson order; top stays all-time Wilson.
-  // Every order ends on the id, so "Load more" pages by offset without a fact
-  // appearing twice or never between two equal keys.
+  // The Facts page's tabs (Issue #1616): Hot Now (`trending`) by decayed heat,
+  // Wilson then id breaking ties; G.O.A.T (`top`) by Wilson; Freshly Minted
+  // (`newest`); Discover by its seed (lib/factTabs.ts). Every order ends on
+  // the id, so "Load more" pages by offset without a fact appearing twice or
+  // never between two equal keys.
   const order = sort === "newest" ? [desc(factsTable.createdAt), desc(factsTable.id)]
     : sort === "trending" ? [desc(decayedHeat()), desc(factsTable.wilsonScore), desc(factsTable.id)]
+    : sort === "discover" ? discoverOrder(seed!)
     : [desc(factsTable.wilsonScore), desc(factsTable.id)];
   const rows = await db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset);
-  res.json({ facts: await buildFactSummaries(rows, req.user?.id), total: count });
+  const summaries = await buildFactSummaries(rows, req.user?.id);
+  // Hot Now and G.O.A.T carry each fact's rank in the unfiltered catalogue,
+  // never its place in this response.
+  if (sort !== "top" && sort !== "trending") { res.json({ facts: summaries, total: count }); return; }
+  const ranks = await ranksOf(sort, rows.map((r) => r.id));
+  res.json({ facts: summaries.map((s) => ({ ...s, rank: ranks.get(s.id) })), total: count });
 });
 
-// GET /facts/hero — the home page's random fact: a weighted-random pick from
-// the hero pool (lib/heat.ts, `heroPool`), the top 50 live facts by decayed
-// heat, the same 50 for everyone. Repeat-avoidance prefers facts the visitor
-// has not seen within that pool and falls back to any of it: callers may pass
-// `exclude=1,2,3` (anonymous visitors track their own short list
-// client-side), and a signed-in member's facts already shown as hero
-// (`last_seen_as_hero_at`) are added. After picking we record the
-// seen-as-hero timestamp for the member so the de-dup persists across visits.
-router.get("/facts/hero", async (req: AuthenticatedRequest, res: Response) => {
-  const excludeRaw = String(req.query["exclude"] ?? "");
-  const excludeIds = excludeRaw
-    .split(",")
-    .map((s) => parseInt(s.trim(), 10))
-    .filter((n) => Number.isFinite(n) && n > 0)
-    .slice(0, 100);
-
-  // For logged-in users, also avoid anything we've already shown as hero.
-  if (req.isAuthenticated()) {
-    const seenRows = await db
-      .select({ factId: userFactPreferencesTable.factId })
-      .from(userFactPreferencesTable)
-      .where(
-        and(
-          eq(userFactPreferencesTable.userId, req.user.id),
-          sql`${userFactPreferencesTable.lastSeenAsHeroAt} IS NOT NULL`,
-        ),
-      );
-    for (const r of seenRows) excludeIds.push(r.factId);
-  }
-
-  const pool = await heroPool();
-  if (pool.length === 0) {
-    res.status(404).json({ error: "No facts available" });
-    return;
-  }
-  const pick = pickHero(pool, new Set(excludeIds));
-
-  // Record seen-as-hero for auth users.  Best-effort: don't block the response
-  // on the write. An account that cannot act yet gets the same read and no
-  // write (launch Phase 5, plan S21: a public read keeps its read).
-  if (req.isAuthenticated() && req.user.eligibility === "eligible") {
-    void db
-      .insert(userFactPreferencesTable)
-      .values({ userId: req.user.id, factId: pick.id, lastSeenAsHeroAt: new Date() })
-      .onConflictDoUpdate({
-        target: [userFactPreferencesTable.userId, userFactPreferencesTable.factId],
-        set: { lastSeenAsHeroAt: new Date(), updatedAt: new Date() },
-      })
-      .catch((err: unknown) => logger.error({ err }, "Failed to record hero pick"));
-  }
-
-  const [summary] = await buildFactSummaries([pick], req.user?.id);
-  res.json({ fact: summary, poolSize: pool.length });
+// GET /facts/opening-tab — where the bare Facts address goes: Hot Now once
+// ten public facts have heat, G.O.A.T until then (Issue #1616, Q7: 1).
+router.get("/facts/opening-tab", async (_req: Request, res: Response) => {
+  res.json(await openingTab());
 });
 
 // GET /facts/:factId

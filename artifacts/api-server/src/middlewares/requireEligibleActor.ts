@@ -137,8 +137,8 @@ export const UNDER_AGE_READS: readonly RouteKey[] = [
  * GET routes whose handlers write, found by reading each GET handler's body
  * (plan S1(b)); a signed-in account that cannot act is refused these like an
  * unsafe method. A GET that writes only incidentally to serve a public read
- * is not here: it skips its write for such an account instead (plan S21,
- * `GET /facts/hero`). Sign-in, callback and logout GETs are transitions with
+ * is not here: it skips its write for such an account instead (plan S21).
+ * Sign-in, callback and logout GETs are transitions with
  * their own checks, not writes by the session's account.
  */
 export const MUTATING_GETS: readonly RouteKey[] = [
