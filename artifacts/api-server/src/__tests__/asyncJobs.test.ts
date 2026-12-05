@@ -16,6 +16,7 @@ import {
   recoverStuckProcessing,
   registerJobHandler,
   terminalFailure,
+  notAttempted,
   RECOVER_STUCK_CUTOFF_MIN,
   type JobHandler,
 } from "../lib/asyncJobs.js";
@@ -299,6 +300,47 @@ describe("asyncJobs worker", () => {
     const after = await getJob(inserted.id);
     assert.equal(after.status, "pending", "retryable failure stays pending for another attempt");
     assert.equal(after.attempts, 1);
+  });
+
+  it("a not-attempted outcome uses no attempt, rings no failure, enters no recovery and waits the time it names (Issue #1469)", async () => {
+    const queue = `${QUEUE_PREFIX}${randomUUID()}`;
+    const configKey = `async_job_${queue}_max_attempts`;
+    configKeys.push(configKey);
+    await setConfigInt(configKey, 2);
+    let abandoned = false;
+
+    registerJobHandler(queue, {
+      async run() {
+        return notAttempted("provider rate limit: refused before it was accepted", 30_000);
+      },
+      onAbandon() { abandoned = true; },
+    }, { recoveryProtocol: 1, retriesRecover: true });
+
+    await enqueueJob({ queue, payload: {} });
+    const [inserted] = await db.select().from(asyncJobsTable).where(eq(asyncJobsTable.queue, queue)).limit(1);
+    assert.ok(inserted);
+    jobIds.push(inserted.id);
+
+    for (let i = 0; i < 3; i++) {
+      await db.update(asyncJobsTable).set({ nextAttemptAt: new Date(Date.now() - 1000) }).where(eq(asyncJobsTable.id, inserted.id));
+      const before = Date.now();
+      await asyncJobsTick(db, new Date(), { queues: [queue] });
+      const after = await getJob(inserted.id);
+      assert.equal(after.status, "pending", `run ${i + 1}: back to pending, never failed and never recovering`);
+      assert.equal(after.attempts, 0, `run ${i + 1}: no attempt used, so a ceiling of 2 is never reached`);
+      assert.equal(after.recoveryProtocol, null);
+      assert.equal(after.leaseExpiresAt, null, "the lease is released");
+      assert.match(after.lastError ?? "", /rate limit/);
+      const waitMs = after.nextAttemptAt.getTime() - before;
+      assert.ok(waitMs >= 30_000 && waitMs <= 32_000, `waits the named 30 s (${waitMs} ms)`);
+    }
+    assert.equal(abandoned, false);
+  });
+
+  it("notAttempted refuses a wait that is not a positive finite number", () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.throws(() => notAttempted("x", bad), /retryAfterMs/);
+    }
   });
 
   // ─── Lane split ───────────────────────────────────────────────────────────

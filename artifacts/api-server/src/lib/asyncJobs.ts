@@ -69,11 +69,43 @@ import { reportOperationalAlert } from "./operationalAlerts";
 export type HandlerResult =
   | { ok: true; result?: unknown }
   | { ok: false; error: string; retryable?: true; code?: string }
-  | { ok: false; error: string; retryable: false; code: string };
+  | { ok: false; error: string; retryable: false; code: string }
+  | NotAttemptedResult;
+
+/**
+ * The work was refused before it began, so it was not an attempt (Issue
+ * #1469): a provider's rate limit turned the request away unaccepted. The row
+ * goes back to wait `retryAfterMs` with its attempts, status and recovery
+ * stamp as they were, and nothing rings: like a job that met the AI pause
+ * (`deferForPause`), it is neither a success nor a failure. Only for a refusal
+ * that is certain nothing happened; anything that may have had an effect is a
+ * failure. Build it with `notAttempted()`.
+ */
+export type NotAttemptedResult = {
+  ok: false;
+  error: string;
+  notAttempted: true;
+  retryAfterMs: number;
+  /** Neither retryable nor terminal: it was not an attempt. Present so a reader of `retryable` reads it as unset. */
+  retryable?: undefined;
+};
 
 /** Build a terminal (non-retryable) failure with its required typed code. */
 export function terminalFailure(code: string, error: string): HandlerResult {
   return { ok: false, error, retryable: false, code };
+}
+
+/** Build a not-attempted outcome: back to wait `retryAfterMs`, no attempt used (Issue #1469). */
+export function notAttempted(error: string, retryAfterMs: number): NotAttemptedResult {
+  if (!Number.isFinite(retryAfterMs) || retryAfterMs <= 0) {
+    // A zero or unreadable wait would re-run the refused work at once, every tick.
+    throw new Error(`notAttempted: retryAfterMs must be a positive finite number, got ${retryAfterMs}`);
+  }
+  return { ok: false, error, notAttempted: true, retryAfterMs };
+}
+
+function isNotAttempted(outcome: HandlerResult): outcome is NotAttemptedResult {
+  return !outcome.ok && "notAttempted" in outcome && outcome.notAttempted === true;
 }
 
 export interface JobHandler {
@@ -630,6 +662,10 @@ async function processClaimedJob(
       outcome = raced;
     }
 
+    if (isNotAttempted(outcome)) {
+      await deferNotAttempted(dbInstance, row, leaseToken, outcome, lane);
+      return;
+    }
     await finalizeOutcome(dbInstance, row, handler, leaseToken, outcome, lane);
   } finally {
     if (limitTimer) clearTimeout(limitTimer);
@@ -695,12 +731,51 @@ async function deferForPause(dbInstance: DbWithTransaction, row: AsyncJobRow, le
   }
 }
 
+/**
+ * Put back a job whose handler reports the work was refused before it began
+ * (`notAttempted`, Issue #1469): no attempt used, the status it had (a row in
+ * recovery stays in recovery, and one that was not does not enter it), no
+ * failure alert, due again after the wait the handler named. One fenced
+ * write, like every finalize: a claim already lost writes nothing.
+ */
+async function deferNotAttempted(
+  dbInstance: DbWithTransaction,
+  row: AsyncJobRow,
+  leaseToken: string,
+  outcome: NotAttemptedResult,
+  lane?: JobLane,
+): Promise<void> {
+  try {
+    const owned = await dbInstance.transaction(async (tx) => {
+      const updated = await tx
+        .update(asyncJobsTable)
+        .set({
+          status: requeueStatus(row),
+          lastError: outcome.error,
+          nextAttemptAt: new Date(Date.now() + outcome.retryAfterMs),
+          ...LEASE_RELEASED,
+          updatedAt: new Date(),
+        })
+        .where(ownedBy(row.id, leaseToken))
+        .returning({ id: asyncJobsTable.id });
+      return updated.length > 0;
+    });
+    logger.info(
+      { ...laneField(lane), id: row.id, queue: row.queue, owned, retryAfterMs: outcome.retryAfterMs, error: outcome.error },
+      `${lanePrefix(lane)} job refused before it began — waiting, no attempt used`,
+    );
+  } catch (err) {
+    logger.error({ ...laneField(lane), err, queue: row.queue, id: row.id }, `${lanePrefix(lane)} deferring a not-attempted job failed — row left in processing for the reclaim sweep`);
+  }
+}
+
 async function finalizeOutcome(
   dbInstance: DbWithTransaction,
   row: AsyncJobRow,
   handler: JobHandler,
   leaseToken: string,
-  outcome: HandlerResult,
+  // A not-attempted outcome never reaches here: it used no attempt (`deferNotAttempted`).
+  outcome: Exclude<HandlerResult, NotAttemptedResult>,
   lane?: JobLane,
 ): Promise<void> {
   const newAttempts = row.attempts + 1;
