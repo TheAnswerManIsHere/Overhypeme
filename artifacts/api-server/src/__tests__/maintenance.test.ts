@@ -41,7 +41,7 @@ const OK_RESULTS: Record<JobName, unknown> = {
   "child-safety-recovery": { recovered: 0, unfiled: 0, alerted: 0 },
   "child-safety-evidence-purge": { selected: 0, deleted: 0, skipped: 0, failed: 0 },
   "ai-cost-record": { finalized: 0 },
-  "reports-upkeep": { realerted: 0, copiesMade: 0, copiesPending: 0, copiesExpired: 0, contactsCleared: 0 },
+  "reports-upkeep": { realerted: 0, copiesMade: 0, copiesPending: 0, copiesExpired: 0, childSafetyDestroyed: 0, childSafetyFailed: 0, contactsCleared: 0 },
 };
 const { sweepExpiredSessions } = await import("../lib/sessionSweep.js");
 const { runRetentionWindowJobs, monthsBefore } = await import("../lib/dataLifecycle.js");

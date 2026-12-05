@@ -54,6 +54,10 @@ export const ADMIN_ACTION_VALUES = [
   "report_child_safety",
   "report_not_child_safety",
   "restriction_lifted",
+  // What child safety governed, destroyed by reports upkeep once every case's
+  // evidence is destroyed and no open matter claims it (Issue #1636). The
+  // one report-side action that destroys content; written by the system.
+  "child_safety_disposal",
   // Launch Phase 9, increment 3: a copyright notice entered by hand, a
   // counter-notice entered, accepted or rejected, sent by post, a court action
   // reported, and the restoration that voids the strike.
