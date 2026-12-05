@@ -74,7 +74,7 @@ test("read-only mode: on from Operations, browsing and a name save carry on, a w
     // A signed-out visitor: browsing works and the notice is shown.
     const visitorContext = await browser.newContext();
     const visitor = await visitorContext.newPage();
-    await visitor.goto("/top-facts");
+    await visitor.goto("/goat");
     await expect(visitor.getByTestId("read-only-notice")).toBeVisible();
     await expect(visitor.getByTestId("read-only-notice")).toHaveText(
       "Overhype.me is undergoing maintenance. Real men get pedicures. Keep browsing but the site is read-only until we're done waiting for our toes to dry.",
@@ -83,7 +83,7 @@ test("read-only mode: on from Operations, browsing and a name save carry on, a w
     await visitorContext.close();
 
     // A signed-in member: browsing works, the notice is shown, a name and pronouns save (Q11).
-    await member.goto("/top-facts");
+    await member.goto("/goat");
     await expect(member.getByTestId("read-only-notice")).toBeVisible();
     const nameSave = await appWrite(member, "PATCH", "/api/users/me", { displayName: "Readonly Tester", pronouns: "they/them" });
     expect(nameSave.status, "a name and pronouns save while read-only").toBe(200);

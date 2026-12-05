@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 
 import request from "supertest";
 import { db } from "@workspace/db";
-import { usersTable, userFactPreferencesTable, factsTable } from "@workspace/db/schema";
-import { eq, like } from "drizzle-orm";
+import { usersTable } from "@workspace/db/schema";
+import { like } from "drizzle-orm";
 
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
@@ -218,20 +218,6 @@ describe("an account that has not agreed to the current Terms can still stop pay
     const res = await request(app).post("/api/stripe/checkout").set("authorization", `Bearer ${sid}`).send({});
     assert.equal(res.status, 403);
     assert.equal(res.body.code, REFUSAL_CODE.terms_unaccepted);
-  });
-});
-
-describe("the public hero read keeps its read and skips its write for an account that cannot act", () => {
-  it("answers with a fact and writes no preference row", async () => {
-    const [fact] = await db.select({ id: factsTable.id }).from(factsTable).limit(1);
-    if (!fact) return; // the shard's database carries no facts; the write is covered by routes.facts.hero for eligible accounts
-    const userId = await userIn("unonboarded");
-    const sid = await bearer(userId);
-    const res = await request(createApp()).get("/api/facts/hero").set("authorization", `Bearer ${sid}`);
-    assert.notEqual(res.status, 403);
-    await new Promise((r) => setTimeout(r, 100));
-    const rows = await db.select().from(userFactPreferencesTable).where(eq(userFactPreferencesTable.userId, userId));
-    assert.equal(rows.length, 0);
   });
 });
 

@@ -164,6 +164,8 @@ export const LogoutBrowserSessionResponse = zod.void();
 export const listFactsQuerySearchMax = 100;
 
 export const listFactsQuerySortDefault = `top`;
+export const listFactsQuerySeedMax = 2147483647;
+
 export const listFactsQueryLimitDefault = 20;
 export const listFactsQueryLimitMax = 100;
 
@@ -185,10 +187,19 @@ export const ListFactsQueryParams = zod.object({
       "One hashtag, or up to ten separated by commas: the facts carrying every one of them.",
     ),
   sort: zod
-    .enum(["top", "newest", "trending"])
+    .enum(["top", "newest", "trending", "discover"])
     .default(listFactsQuerySortDefault)
     .describe(
-      "top is all-time Wilson; trending is decayed heat, what is hot now (Wilson breaks ties); newest is by creation time.",
+      "The Facts page's four tabs (Issue #1616). `top` is G.O.A.T, all-time Wilson. `trending` is\nHot Now: only the public facts whose stored heat is above zero, by decayed heat, Wilson then\nid breaking ties; an unheated fact is not listed. `newest` is Freshly Minted, by creation\ntime. `discover` is a random order that is a pure function of the fact and `seed`, so one\nseed pages through every matching fact exactly once. On `top` and `trending` each fact\ncarries `rank`, its place in that tab's unfiltered public catalogue.\n",
+    ),
+  seed: zod.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(listFactsQuerySeedMax)
+    .optional()
+    .describe(
+      "Discover's order: an integer from 1 to 2147483647 the client picks once per visit. Required with sort=discover (absent or invalid is a 400); ignored otherwise.",
     ),
   limit: zod.coerce
     .number()
@@ -262,85 +273,33 @@ export const ListFactsResponse = zod.object({
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
         ),
       createdAt: zod.coerce.date(),
+      rank: zod
+        .int()
+        .min(1)
+        .optional()
+        .describe(
+          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+        ),
     }),
   ),
   total: zod.int(),
 });
 
 /**
- * @summary Weighted-random hero fact (the top 50 live facts by heat, the same for everyone; unseen ones preferred)
+ * Hot Now once at least ten public facts have stored heat above zero (counted over the
+ * unfiltered catalogue by the predicate Hot Now lists them with), G.O.A.T otherwise
+ * (Issue #1616). Answers only where the bare address goes: a named tab or a filter never
+ * moves the visitor.
+ * @summary Which tab the bare Facts address opens
  */
-export const GetHeroFactQueryParams = zod.object({
-  exclude: zod.coerce
-    .string()
-    .optional()
-    .describe(
-      "Comma-separated list of fact IDs the visitor has seen; unseen facts in the pool are preferred, and any of the pool is drawn when every one has been seen.",
-    ),
-});
+export const getFactsOpeningTabResponseHotCountMin = 0;
 
-export const getHeroFactResponseFactReactionCountsLikeMin = 0;
-
-export const getHeroFactResponseFactReactionCountsFireMin = 0;
-
-export const getHeroFactResponseFactReactionCountsLaughMin = 0;
-
-export const getHeroFactResponseFactReactionCountsLoveMin = 0;
-
-export const getHeroFactResponseFactReactionCountsMindblownMin = 0;
-
-export const getHeroFactResponseFactReactionTotalMin = 0;
-
-export const getHeroFactResponseFactShareCountMin = 0;
-
-export const GetHeroFactResponse = zod.object({
-  fact: zod.object({
-    id: zod.int(),
-    text: zod.string(),
-    reactionCounts: zod
-      .object({
-        like: zod.int().min(getHeroFactResponseFactReactionCountsLikeMin),
-        fire: zod.int().min(getHeroFactResponseFactReactionCountsFireMin),
-        laugh: zod.int().min(getHeroFactResponseFactReactionCountsLaughMin),
-        love: zod.int().min(getHeroFactResponseFactReactionCountsLoveMin),
-        mindblown: zod
-          .int()
-          .min(getHeroFactResponseFactReactionCountsMindblownMin),
-      })
-      .describe(
-        "The five counted reactions' counts. The 👎 count is never sent.",
-      ),
-    reactionTotal: zod.int().min(getHeroFactResponseFactReactionTotalMin),
-    viewerReaction: zod
-      .union([
-        zod.literal("like"),
-        zod.literal("fire"),
-        zod.literal("laugh"),
-        zod.literal("love"),
-        zod.literal("mindblown"),
-        zod.literal("dislike"),
-        zod.literal(null),
-      ])
-      .nullable()
-      .describe("The caller's own reaction, or null."),
-    commentCount: zod.int(),
-    shareCount: zod.int().min(getHeroFactResponseFactShareCountMin),
-    hashtags: zod.array(zod.string()),
-    submittedBy: zod.string().nullish(),
-    submittedByImage: zod.string().nullish(),
-    submittedByHandle: zod
-      .string()
-      .nullish()
-      .describe(
-        "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
-      ),
-    createdAt: zod.coerce.date(),
-  }),
-  poolSize: zod
+export const GetFactsOpeningTabResponse = zod.object({
+  tab: zod.enum(["hot", "goat"]),
+  hotCount: zod
     .int()
-    .describe(
-      "Size of the hero pool (at most 50), before the visitor's seen facts are set aside.",
-    ),
+    .min(getFactsOpeningTabResponseHotCountMin)
+    .describe("How many public facts have stored heat above zero."),
 });
 
 /**
@@ -404,6 +363,13 @@ export const GetFactResponse = zod
         "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
       ),
     createdAt: zod.coerce.date(),
+    rank: zod
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+      ),
   })
   .and(
     zod.object({
@@ -541,6 +507,13 @@ export const ListRelatedFactsResponse = zod.object({
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
         ),
       createdAt: zod.coerce.date(),
+      rank: zod
+        .int()
+        .min(1)
+        .optional()
+        .describe(
+          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+        ),
     }),
   ),
 });
@@ -907,6 +880,13 @@ export const GetMyProfileResponse = zod.object({
           "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
         ),
       createdAt: zod.coerce.date(),
+      rank: zod
+        .int()
+        .min(1)
+        .optional()
+        .describe(
+          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+        ),
     }),
   ),
   favoriteHashtags: zod.array(zod.string()),
@@ -1141,6 +1121,13 @@ export const ListMySubmissionsResponse = zod.object({
                   "The handle of the creator page this name links to (/@handle); null when the account has no shown page.",
                 ),
               createdAt: zod.coerce.date(),
+              rank: zod
+                .int()
+                .min(1)
+                .optional()
+                .describe(
+                  "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+                ),
             }),
             zod.null(),
           ])

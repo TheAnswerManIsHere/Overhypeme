@@ -298,8 +298,8 @@ export default function FactDetail() {
       )}
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
 
-        {/* Main Fact Card — same FactCard primitive used in the feed and
-            on TopFacts, with size="detail" for h1/larger padding/no Link wrap.
+        {/* Main Fact Card — same FactCard primitive used on the Facts
+            page, with size="detail" for h1/larger padding/no Link wrap.
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
         <div className="mb-4">

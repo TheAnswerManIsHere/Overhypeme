@@ -1,65 +1,87 @@
 # Public Site and Sharing
 
-> The surfaces where the core loop closes: home, search, hashtags,
-> leaderboard, the profile/library split, OG cards, and sharing
-> mechanics. Primary code: `artifacts/overhype-me/src/pages/Home.tsx`,
-> `Search.tsx`, `TopFacts.tsx`, `Profile.tsx`, `Library.tsx`;
-> `artifacts/api-server/src/routes/facts.ts`, `hashtags.ts`, `og.ts`,
+> The surfaces where the core loop closes: the Facts page, search, hashtags,
+> the profile/library split, OG cards, and sharing
+> mechanics. Primary code: `artifacts/overhype-me/src/pages/Home.tsx` (the
+> Facts page), `Search.tsx`, `Profile.tsx`, `Library.tsx`;
+> `artifacts/api-server/src/routes/facts.ts`, `artifacts/api-server/src/lib/factTabs.ts`, `hashtags.ts`, `og.ts`,
 > `share.ts`, `shareCopy.ts`, `shareIntents.ts`; `cloudflare/og-router`.
 
-## Home
+## The Facts page
 
-Two independent surfaces, not a personalization-driven feed:
+Issue #1616, increment 2 (plan `docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md`).
+One page, `pages/Home.tsx`, shows the public catalogue four ways, each a tab
+at its own address, all reading `GET /facts` with a different `sort`:
 
-- **Hero billboard** (`Home.tsx:79-139`, `useHeroFact()`,
-  `hooks/use-hero-fact.ts:63-113` → `GET /facts/hero`,
-  `facts.ts:117-207`). Takes the top-50 facts by `wilsonScore`
-  (`POOL_SIZE = 50`) and does a **weighted-random pick**,
-  probability-proportional to `wilsonScore` with an epsilon floor
-  (`facts.ts:179-190`) — not a plain top-1. "Next Random Fact"
-  (`Home.tsx:115-123`) re-rolls, excluding the fact just shown.
-- **Fact feed grid** (`Home.tsx:672-734`) — `useListFacts()` with a fixed
-  `{sort:"newest", limit:20}` (or `sort:"top"` / hashtag-filtered per
-  `filterMode`, `Home.tsx:508-514`).
+| Tab | Address | `sort` | Lists | Rank |
+| --- | --- | --- | --- | --- |
+| Hot Now | `/hot` | `trending` | public facts with stored heat above zero, by decayed heat, Wilson then id | yes |
+| G.O.A.T | `/goat` | `top` | every public fact, by Wilson, then id | yes |
+| Freshly Minted | `/fresh` | `newest` | every public fact, newest first | no |
+| Discover | `/discover` | `discover` + `seed` | every public fact, in the seed's order | no |
+
+- **Routes.** `/` and one pattern route for the four tab addresses render the
+  same component, so the filter survives a tab switch; `/top-facts` and
+  `/hall-of-fame` (one pattern route, wouter's `Redirect`) replace themselves with
+  `/goat`. The nav is Facts, Library, Activity; Facts is active on `/` and
+  every tab.
+- **The opening rule.** The bare address asks `GET /facts/opening-tab` and
+  replaces itself with `/hot` when at least ten public facts have heat above
+  zero (`HOT_NOW_OPENING_THRESHOLD`, counted by `factHot()`, the predicate Hot
+  Now lists with), else `/goat`; a failed answer opens `/goat`. A named tab
+  is never moved, and a filter never moves the visitor.
+- **Rank is the fact's** (`artifacts/api-server/src/lib/factTabs.ts`, `ranksOf`): on Hot Now and
+  G.O.A.T each returned fact carries `rank`, SQL `rank()` over the tab's key
+  across the **unfiltered** public catalogue — one plus the number of facts
+  strictly ahead, ties sharing — so a filter or a page never changes it. The
+  key is Wilson on G.O.A.T (equal to the fact page's rank, which counts
+  Wilson strictly greater) and decayed heat then Wilson on Hot Now; the id
+  only keeps paging stable. Unrated facts share the last-place number and
+  show it (Q11: 2). Decayed heat orders the same at any moment, since every
+  fact decays by the same factor between two reads.
+- **Discover's order** is `md5(id || ':' || seed)`, then id: a pure function
+  of fact and seed, so one seed pages through every matching fact exactly
+  once and a filter shows the same order restricted. The browser picks the
+  seed once per visit (a page load) and keeps it across Load more, retries,
+  filter changes and tab switches. A missing or invalid seed (not an integer
+  from 1 to 2³¹−1) is a 400, never an unseeded shuffle.
+- **Filters.** One filter (`components/ui/ListFilter.tsx`, debounced;
+  `search`, the shared matching rule below) and the hashtag rail and Trending
+  Topics strip (`hashtag`, every picked tag) narrow whichever tab is open. The
+  words and tags live in the address with the tab (`?q=` and `?tags=`,
+  `artifacts/overhype-me/src/lib/facts-view.ts`), so the tab links keep them, a filtered view can be
+  shared, and Back and reload restore it; picking a tag is a history entry,
+  typing replaces the entry. On a phone the rail opens from "# Tags".
+- **Load more** on every tab (`hooks/use-fact-pages.ts`): pages by offset and
+  total, starting again from page one when the tab or filter changes.
+- **Empty states** say why: "Nothing's hot yet…" on an unfiltered Hot Now,
+  "No … facts match that filter…" under a filter.
+- **Removed** (Issue #1616): Home's For you / Latest / Trending controls and
+  "Trending now" label, the random-fact card and `GET /facts/hero` with its
+  pool and draw, and the Top Facts page. The random-fact history stays for
+  increment 3's seen list: the browser's `overhype_hero_seen` key and a
+  member's `user_fact_preferences.last_seen_as_hero_at`; nothing writes
+  either now.
 
 **Personalization is entirely client-side and never changes which facts
 are fetched.** `usePersonName()` (`hooks/use-person-name.ts`) reads/writes
 `localStorage` (or seeds the halves the browser lacks from a share link's
-`?displayName=&pronouns=` params, `resolveInitialIdentity`) — neither `useListFacts` nor `useHeroFact` ever
-sends name/pronouns to the server; only the rendered text substitutes
-tokens per-visitor. **The feed pool is identical for everyone, but the
-hero pool is not** — `GET /facts/hero` (`facts.ts:117-207`) accepts a
-client-tracked `exclude` list of recently-shown ids, and for an
-authenticated caller additionally excludes every fact already recorded as
-shown-as-hero to that user (`userFactPreferencesTable`, `facts.ts:127-139`)
-— so two visitors (or the same visitor across sessions) can draw from
-different-sized hero pools, even though the ranking/weighting logic
-itself is identical.
+`?displayName=&pronouns=` params, `resolveInitialIdentity`); no list request
+sends a name or pronouns, and every visitor sees the same facts — Discover
+changes only the order, by a seed that carries nothing about them.
 
-**Cold vs. warm.** Cold = no name yet (`isCold = !name` in `Home.tsx`) —
-shows a static placeholder teaser with a demo name instead of the real
-hero result. **The `/facts/hero` request still fires while cold** —
-`useHeroFact()` is called unconditionally, regardless of `isCold`; the
-cold UI only hides the response behind the teaser, it doesn't suppress
-the request. Home has no capture of its own: the identity sheet
-(`WelcomeModal`, mounted once at route level) asks for the name and
-pronouns on every ordinary page, and its decision of when to ask lives in
-`artifacts/overhype-me/src/lib/identity.ts`, read through `artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared meme (`/m/:slug`) and, since launch Phase 6 (Q14), a shared
-Overhype (`/o/:slug`) are the two content-first landings: their first
-landing shows the picture before asking; a fact page asks on arrival.
+**Cold vs. warm.** Cold = no name yet (`isCold = !name`) — the placeholder
+teaser with a demo name sits above the tabs. The page has no capture of its
+own: the identity sheet (`WelcomeModal`, mounted once at route level) asks
+for the name and pronouns on every ordinary page, and its decision of when to
+ask lives in `artifacts/overhype-me/src/lib/identity.ts`, read through
+`artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared meme
+(`/m/:slug`) and, since launch Phase 6 (Q14), a shared Overhype (`/o/:slug`)
+are the two content-first landings: their first landing shows the picture
+before asking; a fact page asks on arrival.
 
-**No pagination or infinite scroll on the fact-discovery surfaces
-(Home, Search).** `useListFacts` is called once with a fixed `limit` — no
-offset increment, "load more," or scroll observer in `Home.tsx` or
-`Search.tsx` (confirmed by grep). The API supports `offset`
-(`ListFactsQueryParams`, `lib/api-zod/src/generated/api.ts:97-112`);
-neither page drives it. **This is not true site-wide** — the private
-Activity Feed (`ActivityFeed.tsx`) has its own real page-based pagination
-(`page` state, `GET /activity-feed?page=...`, prev/next controls,
-`ActivityFeed.tsx:142-147,235-246`), outside this chapter's scope.
-
-A sticky hashtag rail and a "Trending Topics" strip (`Home.tsx:26-72,
-713-733`) both call `GET /hashtags` — see below.
+The page's `h1` is screen-reader only and names the open tab ("G.O.A.T
+facts"), so a tab switch's route focus lands on it.
 
 ## Search
 
@@ -79,11 +101,8 @@ duplicate detection at moderation time** — search never touches it.
 
 **A tag is a filter on the Facts list, not a search.** A hashtag pill on any
 `FactCard` links to the Facts page filtered to that tag (`/?tags={tag}`,
-`artifacts/overhype-me/src/lib/facts-view.ts`), and an old `/search?q=%23{tag}` address
-redirects there. The Facts page keeps its whole view in its address —
-`view=trending`, `tags=a,b` and the filter words `q` — so a filtered view can
-be shared, and its filter (`components/ui/ListFilter.tsx`) narrows the list on
-the server before paging.
+`artifacts/overhype-me/src/lib/facts-view.ts`; the bare address opens its tab and keeps the
+query), and an old `/search?q=%23{tag}` address redirects there.
 
 **No relevance ranking** — `Search.tsx:28` hardcodes `sort:"newest"`,
 always `desc(factsTable.createdAt)`. A `sort:"trending"` option exists
@@ -105,9 +124,10 @@ makes none (David, 2026-11-24) — see the glossary's
 
 Two live browsing surfaces: `GET /hashtags` (`hashtags.ts:9-20`, ordered
 `desc(hashtagsTable.factCount)`, optional `?search=` via `ilike`) feeds
-Home's rail/trending strip, and `GET /facts?hashtag=X` (exact match,
-`facts.ts:87-93`) feeds both those selections and every `FactCard`
-hashtag pill.
+the Facts page's rail and Trending Topics strip (ordered by heat,
+`trendingHashtags` in `artifacts/api-server/src/lib/heat.ts`), and `GET /facts?hashtag=X` (exact
+match; several comma-separated tags must all be carried) feeds both those
+selections and every `FactCard` hashtag pill.
 
 There is no standalone hashtag page. `pages/Hashtags.tsx`, a listing and
 per-tag view whose `/hashtags` route only redirected to Home, was deleted in
@@ -116,23 +136,11 @@ not-found page (ledger [`docs/retired/README.md`](../retired/README.md); tag `pr
 
 ## Leaderboard
 
-Route `/top-facts` → `TopFacts.tsx` (`/hall-of-fame` is a legacy alias
-redirecting to the same page, `App.tsx:397`, `HallOfFameRedirect`).
-
-**Ranks facts only, by `wilsonScore`** — `useListFacts({sort:"top",
-limit:20})` → `desc(factsTable.wilsonScore)`. **There is no user/activity
-leaderboard anywhere in the codebase** (repo-wide grep for "leaderboard"
-turns up only this page and an unrelated ad-slot name,
-`components/layout/Layout.tsx:95`).
-
-**All time only.** The page had time-window pills (This week / This month /
-All time) that never reached the query, and three static hashtag pills with
-no handler; both went in launch Phase 4
-([`docs/retired/README.md`](../retired/README.md)), and the #1 card reads
-"#1 All time".
-
-No dedicated test asserts `GET /facts?sort=top` orders by `wilsonScore` —
-the query is only exercised indirectly via unrelated related-facts tests.
+Retired as a page (Issue #1616): the all-time ranking is the Facts page's
+G.O.A.T tab (above), and `/top-facts` and `/hall-of-fame` open it. **Facts
+only, never people** — there is no user or activity leaderboard anywhere.
+**All time only**: there is no "this week" ranking; what is hot now is Hot
+Now, by heat.
 
 ## Profiles and Library — the self-view split
 
@@ -332,20 +340,20 @@ chapters*), built by `generate:help`'s second output into
 
 ## Files to inspect before public-site/sharing work
 
-- `artifacts/overhype-me/src/pages/Home.tsx`, `Search.tsx`,
-  `TopFacts.tsx`, `Profile.tsx`, `Library.tsx`.
+- `artifacts/overhype-me/src/pages/Home.tsx` (the Facts page), `Search.tsx`,
+  `Profile.tsx`, `Library.tsx`; `hooks/use-fact-pages.ts`.
 - `artifacts/overhype-me/src/components/ShareModal.tsx`,
   `components/share/MemeShareModal.tsx`.
-- `artifacts/api-server/src/routes/facts.ts` (hero, list/search, share
-  count), `hashtags.ts`, `og.ts`, `share.ts`,
+- `artifacts/api-server/src/routes/facts.ts` (the list and its tabs, the
+  opening tab, share count), `artifacts/api-server/src/lib/factTabs.ts`, `hashtags.ts`, `og.ts`, `share.ts`,
   `shareCopy.ts`, `shareIntents.ts`.
 - `artifacts/api-server/src/lib/memeVisibility.ts` (`canViewMeme`, the
   one shared gate behind OG/share/library-memes).
 - `cloudflare/og-router/src/index.ts` — bot routing, header handling.
-- `App.tsx` — the redirect routes (`HallOfFameRedirect` and the admin
+- `App.tsx` — the redirect routes (the old Top Facts addresses and the admin
   redirects) worth checking before assuming a page is live.
 - Tests: `__tests__/routes.facts.test.ts`,
-  `routes.facts.hero.test.ts`, `routes.hashtags.test.ts`,
+  `routes.facts.tabs.test.ts`, `phase6.feedPaging.test.ts`, `routes.hashtags.test.ts`,
   `phase5.og.routes.test.ts`, `memes.privacy-cache.test.ts`,
   `routes.shareCopy.test.ts`, `routes.shareIntents.test.ts`,
   `routes.share.test.ts`.

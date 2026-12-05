@@ -180,7 +180,7 @@ unused `vote_cast` type suggesting one may have been planned.
 
 **Pagination is real, page-based — a confirmed exception to the "no
 pagination on the public site" pattern** documented in
-[`public-site-and-sharing.md`](./public-site-and-sharing.md#home).
+[`public-site-and-sharing.md`](./public-site-and-sharing.md#the-facts-page).
 `page`/`limit` query params (clamped, default `limit:20`, max `50`),
 `offset = (page-1)*limit`, response includes `{entries, total, unread,
 page, limit}` (`reviews.ts:1922-1944`). Frontend drives it with real
