@@ -85,6 +85,11 @@ export interface AdminFactRow {
   attention?: string[];
   /** The draft differs from the published set (plan 3B; lib/factLifecycle.ts). */
   hasUnpublishedChanges?: boolean;
+  /** Heat now and the credited events behind it, which the server always sends (lib/heat.ts, HEAT_ADMIN_COLUMNS). */
+  heat: number;
+  heatReactions: number;
+  heatShares: number;
+  heatMakes: number;
 }
 
 export function adminFactRow(overrides: Partial<AdminFactRow> & Pick<AdminFactRow, "id" | "text">): AdminFactRow {
@@ -105,6 +110,11 @@ export function adminFactRow(overrides: Partial<AdminFactRow> & Pick<AdminFactRo
     primaryArchetype: "superhuman_physical_feat",
     enrichmentStatus: "ok",
     hasEnrichment: true,
+    // No credited events: the public counters above are not heat.
+    heat: 0,
+    heatReactions: 0,
+    heatShares: 0,
+    heatMakes: 0,
     ...overrides,
   };
 }
