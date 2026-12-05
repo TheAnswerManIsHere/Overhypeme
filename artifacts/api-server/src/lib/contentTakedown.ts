@@ -2,6 +2,7 @@
  * @purpose An admin's takedown of a member's meme, Overhype or photo (image-surface audit R9, Issue #875; Overhypes: plan PLAN_PHASE7_OVERHYPES.md §2): the content leaves every surface at once, its owner cannot restore it, and the content purger removes it from storage on its next hourly run. Quarantined content (a moderation-scan match, held as evidence) is never taken down here: it is already off every surface and must not be purged. Each takedown is recorded as an admin action. Taking down a member's profile photo also ends Google's automatic picture for them (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q16).
  * @subsystem studio
  */
+import { releaseVendorCopiesForUploads } from "./vendorCleanup";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { db } from "@workspace/db";
 import { adminActionsTable, memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
@@ -94,6 +95,9 @@ export async function takeDownContent(
       .where(and(eq(t.objectPath, item.key), isNull(t.arachnidMatchType), takeable(t, now)))
       .returning({ ownerId: t.userId, factId: t.factId });
     if (!row) return { status: "not_found" };
+    // Any copy of it still at the image engine is due for deletion now
+    // (Issue #1365, item 1; lib/vendorCleanup.ts).
+    await releaseVendorCopiesForUploads(tx, [item.key]);
     // Its derivatives go with it.
     await tx
       .update(t)

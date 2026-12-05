@@ -117,6 +117,9 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // Someone Else permission events (0204; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
   // intent 6): an audit trail of each tick, kept 3 years (Q47: 1).
   someone_permission_events: { class: "runtime" },
+  // Engine cleanup of a member's photo (0215; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+  // intent 8): each copy at the image engine, until it is deleted there.
+  vendor_file_cleanups: { class: "runtime" },
 
   // ── Excluded classes ──────────────────────────────────────────────────────
   sessions: { class: "excluded", excluded: "sessions" },
