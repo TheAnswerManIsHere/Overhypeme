@@ -191,7 +191,7 @@ function OverviewTab({ member, flags, onJump }: { member: AdminMember; flags: Me
           <Field label="Joined">{when(member.createdAt)}</Field>
           <Field label="Tier">{member.membershipTier.replace(/^./, (c) => c.toUpperCase())}</Field>
           <Field label="Credits">
-            <span data-testid="member-overview-credits">{balance === null ? "…" : balance === "error" ? "Couldn't load" : balance}</span>
+            <span data-testid="member-overview-credits">{balance === null ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-label="Loading the credit balance" /> : balance === "error" ? "Couldn't load" : balance}</span>
           </Field>
           <Field label="Member id" mono><span className="select-all text-xs">{member.id}</span></Field>
           {member.isAdmin && <Field label="Role"><span className="inline-flex items-center gap-1"><Shield className="w-3.5 h-3.5 text-primary" /> Administrator</span></Field>}
