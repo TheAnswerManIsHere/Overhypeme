@@ -75,6 +75,9 @@ async function upsertAccount(def: AccountDefinition): Promise<string> {
     onboardingCompletedAt: new Date(),
     dateOfBirth: "1990-01-01",
     isActive: true,
+    // The journeys buy in test mode, so each seeded buyer is an allowed
+    // tester (Issue #1604). The bootstrap admin has it by the admin default.
+    mayTestPurchase: true,
   };
   const [existing] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email)).limit(1);
   if (existing) {

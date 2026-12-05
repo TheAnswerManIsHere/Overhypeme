@@ -35,11 +35,15 @@ seed prior"*); later stages add evidence, never relax a requirement.
   see how their submitted facts end up looking"); David moderates every fact
   through the full pipeline. Target **50 approved facts**, every one submitted
   by a real user who is not David: no CSV seeding (*"I really want every fact
-  attributable to a real user who isn't me"*).
+  attributable to a real user who isn't me"*). Stripe stays in test mode, and
+  only accounts an admin allows may make test purchases (#1604; David,
+  2026-12-04: *"lock down the site from now through seed"*).
 - **Soft launch.** A wider invited group uses the whole loop; the real-data
-  verification pass runs here; friends exercise test-mode payments.
-- **Full launch (US).** The gate comes off and money is real. Stripe is in live
-  mode under the evidence split below. Geography: **everyone is admitted
+  verification pass runs here. **Money is real from here: Stripe is in live
+  mode and takes real cards only** (Q15, David, 2026-12-04: *"Once we get to
+  Soft Launch, we'll only allow real cards"*), under the evidence split below.
+- **Full launch (US).** The gate comes off. Stripe stays in live mode under
+  the evidence split below. Geography: **everyone is admitted
   except the GDPR territories (the EEA and the UK) and OFAC-sanctioned
   countries** (David, 2026-10-07: *"I'm happy to have users from anywhere
   other than GDPR and OFAC countries"*), enforced at the deployment edge and
@@ -295,7 +299,7 @@ outstanding and never becomes an earlier stage's pass.
 |---|---|---|---|---|---|---|
 | 1 | Scope approved; every route and admin screen in it or removed | must | — | — | — | — |
 | 2 | Production database built from code alone; backup **and media** restore rehearsed with recovery time recorded | must | — | re-verified | — | — |
-| 3 | Stripe membership lifecycle (monthly and annual) and credit-pack purchase, and every adverse event (failed payment, cancel, refund, dispute, duplicate/out-of-order webhook, interrupted processing) proven **in test mode** with the automatic daily check against Stripe demonstrated (it replaced the reconciliation runbook: `membership-entitlements.md`, *The daily check against Stripe*; decisions.md, 2026-12-03); retained test purchases shown unable to grant live benefits after the mode switch; live account, price, credentials, webhook and boot guard verified on the deployed site; genuine live payments observed under the launch watch; `livemode` recorded; unused CI Stripe secrets removed | test-mode proof complete | friends' test-mode use | live configuration verified; genuine payments watched | per-region configuration | per column |
+| 3 | Stripe membership lifecycle (monthly and annual) and credit-pack purchase, and every adverse event (failed payment, cancel, refund, dispute, duplicate/out-of-order webhook, interrupted processing) proven **in test mode** with the automatic daily check against Stripe demonstrated (it replaced the reconciliation runbook: `membership-entitlements.md`, *The daily check against Stripe*; decisions.md, 2026-12-03); retained test purchases shown unable to grant live benefits after the mode switch; live account, price, credentials, webhook and boot guard verified on the deployed site; genuine live payments observed under the launch watch; `livemode` recorded; unused CI Stripe secrets removed | test-mode proof complete; test purchases limited to accounts an admin allows (#1604) | live configuration verified before the first payment; genuine payments watched (real cards only, Q15) | re-verified; genuine payments watched | per-region configuration | per column |
 | 4 | Paid AI calls are recorded and compared with the providers' bills, within the limits accepted in Q4 and Q6; the tripwire and the stop exercised on the deployed site | must | — | re-verified live | — | — |
 | 5 | `/security-review` on the launch scope with no open highs; `ADMIN_API_KEY` scoped (no password reset through it) or gone (gone since #455, [`decisions.md`](./decisions.md#2026-11-21--admin_api_key-is-deleted-not-scoped-admin-actions-need-a-signed-in-admin)); `sharp` upgraded or mitigated; CSP enforced on the API and on the web app (after a report-only period); HSTS sent once, by Cloudflare; `pnpm audit --prod` shows no High or Critical; the old production dump's exposure closed by rotation (sessions revoked by the fresh database, that account's password changed), not a history purge; **every credential rotated and the old one revoked**; **every Cloudflare setting audited** against a committed record of what it should be, account-level settings (Turnstile, the OG worker) included, each setting the product depends on measured from outside or on the origin, never read off the dashboard (David, 2026-11-04) | must | — | green on the current head; Cloudflare re-audited | — | — |
 | 6 | Every in-scope UAT step has a disposition; the manual residue fits an afternoon; the real-data pass has run on the Repl | dispositions | real-data pass done | — | — | — |

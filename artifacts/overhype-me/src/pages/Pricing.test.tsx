@@ -124,6 +124,24 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(calls.some((c) => c.url === "/api/stripe/portal")).toBe(true);
   });
 
+  it("a buyer who is not an allowed tester sees the testers-only line on both purchases, and can try again (Issue #1604, Q17: 1)", async () => {
+    signIn("registered");
+    routes["/api/member-pictures"] = { body: { credits: 0 } };
+    const refusal = { status: 403, body: { error: "Buying is open to testers only right now.", code: "test_purchases_not_allowed" } };
+    routes["/api/stripe/checkout"] = refusal;
+    routes["/api/stripe/credit-pack/checkout"] = refusal;
+    render(<Pricing />);
+    await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
+    for (const [testId, url] of [["pricing-join", "/api/stripe/checkout"], ["credit-pack-buy", "/api/stripe/credit-pack/checkout"]] as const) {
+      fireEvent.click(screen.getByTestId(testId));
+      // The page's one checkout alert, above the offers.
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Buying is open to testers only right now."));
+      await waitFor(() => expect(screen.getByTestId(testId)).not.toHaveProperty("disabled", true));
+      fireEvent.click(screen.getByTestId(testId));
+      await waitFor(() => expect(calls.filter((c) => c.url === url)).toHaveLength(2));
+    }
+  });
+
   it("sends a signed-out buyer to sign-up (a device with no sign-in history, Issue #1541), and starts no checkout", async () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-join")).toBeTruthy());
