@@ -991,7 +991,9 @@ earns a fact credit once per item and kind. Trending (Home's Trending view,
 `sort=trending`), the home page's random fact (drawn from the top 50 by heat,
 the same 50 for everyone) and [Trending Topics](#trending-topics) follow it;
 where nothing has heat they fall back to [Wilson](#wilson-score), which stays
-the all-time ranking. Launch Phase 6 (migration 0200; `artifacts/api-server/src/lib/heat.ts`).
+the all-time ranking. The admin Facts list shows each fact's heat now and the
+credited reactions, shares and makes behind it, and can be ordered hottest
+first (Issue #1616). Launch Phase 6 (migration 0200; `artifacts/api-server/src/lib/heat.ts`).
 → [community-and-engagement](./community-and-engagement.md)
 
 ### Rating

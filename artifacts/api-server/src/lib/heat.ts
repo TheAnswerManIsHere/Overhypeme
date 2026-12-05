@@ -87,6 +87,31 @@ export function decayedHeat(alias?: string): SQL {
   return sql`(${heat} * ${decay(heatAt, sql`now()`)})`;
 }
 
+/**
+ * How many credited events of one kind a fact has, in an outer query over
+ * `facts`. Nested in a second fragment on purpose, as `factHasUnpublishedChanges`
+ * (lib/factLifecycle.ts) explains: a bare top-level column of a single-table
+ * select renders its references unqualified, and the outer "id" would bind to
+ * heat_events' own id.
+ */
+function creditedCount(kind: HeatEventKind): SQL<number> {
+  return sql<number>`(${sql`(SELECT count(*) FROM heat_events e WHERE e.fact_id = ${factsTable.id} AND e.kind = ${kind})::int`})`.mapWith(Number);
+}
+
+/**
+ * The admin facts list's view of heat (Issue #1616, increment 1): the fact's
+ * heat now, and how many credited events of each kind earned it, counted from
+ * `heat_events` — never from reaction totals or `share_count`, which count
+ * every tap by anyone rather than one credit per person per item. `heat` is
+ * also the list's hottest-first sort key.
+ */
+export const HEAT_ADMIN_COLUMNS = {
+  heat: sql<number>`(${decayedHeat()})::float8`.mapWith(Number),
+  heatReactions: creditedCount("reaction"),
+  heatShares: creditedCount("share"),
+  heatMakes: creditedCount("made"),
+} as const;
+
 /** Hold the heat lock for the transaction: shared by every credit and admin removal, exclusive for a settings change. */
 export async function holdHeatLock(tx: SqlRunner, mode: "shared" | "exclusive"): Promise<void> {
   if (mode === "shared") await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${ADVISORY_LOCK_KEYS.heat})`);
