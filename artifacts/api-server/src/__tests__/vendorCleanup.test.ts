@@ -16,7 +16,7 @@ import { imageGenerationRequestsTable, imagePromptAttemptsTable, uploadImageMeta
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import {
-  __setVendorCleanupCallsForTest, __setVendorUploadStepsForTest, cleanVendorCopyNow,
+  __setBeforeRequestCloseForTest, __setVendorCleanupCallsForTest, __setVendorUploadStepsForTest, cleanVendorCopyNow,
   linkVendorCopyToAttempt, MEMBER_COPY_HOLD_MS, recordVendorCopy, releaseVendorCopiesForAccount,
   releaseVendorCopiesForUploads, runVendorCleanup, uploadRecordedCopy, vendorCleanupCounts,
 } from "../lib/vendorCleanup.js";
@@ -93,7 +93,7 @@ beforeEach(() => {
     status: async (_e, id) => fake.statuses.get(id) ?? "COMPLETED",
   });
 });
-afterEach(() => { __setVendorCleanupCallsForTest(null); __setVendorUploadStepsForTest(null); });
+afterEach(() => { __setVendorCleanupCallsForTest(null); __setVendorUploadStepsForTest(null); __setBeforeRequestCloseForTest(null); });
 
 /**
  * The sweep never deletes a copy in its first 10 minutes (an upload may still
@@ -288,6 +288,40 @@ describe("a member's picture's request is deleted at fal once nothing of ours ne
     assert.equal((await requestRow(paused)).vendorCleanup, "not_sent");
     assert.equal((await requestRow(lost)).vendorCleanup, "untraceable");
     assert.equal((await requestRow(lostButDrawing)).vendorCleanup, "pending", "a recovery may still find it");
+  });
+
+  it("a receipt saved after the request was closed untraceable: the next run takes it up and deletes it (PR #1639, round 2)", async () => {
+    const id = await request({ vendorStatus: "LOST", attemptId: await attempt("failed") });
+    await sweep();
+    assert.equal((await requestRow(id)).vendorCleanup, "untraceable");
+    const vid = `v-${RUN}-late-${randomUUID()}`;
+    await db.update(imageGenerationRequestsTable).set({ vendorRequestId: vid, vendorStatus: "COMPLETED" }).where(eq(imageGenerationRequestsTable.id, id));
+    await sweep();
+    assert.ok(fake.deletedRequests.includes(vid), "deleted at fal");
+    assert.equal((await requestRow(id)).vendorCleanup, "cleaned");
+  });
+
+  it("a receipt saved between the claim and the close: never closed untraceable, and deleted on a later run", async () => {
+    const id = await request({ vendorStatus: null, attemptId: await attempt("failed") });
+    const vid = `v-${RUN}-between-${randomUUID()}`;
+    __setBeforeRequestCloseForTest(async (rid) => {
+      if (rid === id) await db.update(imageGenerationRequestsTable).set({ vendorRequestId: vid, vendorStatus: "COMPLETED" }).where(eq(imageGenerationRequestsTable.id, id));
+    });
+    await sweep();
+    __setBeforeRequestCloseForTest(null);
+    assert.equal((await requestRow(id)).vendorCleanup, "pending", "the stale no-receipt decision is not written");
+    await db.update(imageGenerationRequestsTable).set({ vendorCleanupTriedAt: new Date(Date.now() - 11 * 60_000) }).where(eq(imageGenerationRequestsTable.id, id));
+    await sweep();
+    assert.ok(fake.deletedRequests.includes(vid));
+    assert.equal((await requestRow(id)).vendorCleanup, "cleaned");
+  });
+
+  it("Queue Health never counts a request that holds a receipt as untraceable", async () => {
+    const before = await vendorCleanupCounts();
+    await request({ vendorCleanup: "untraceable", vendorRequestId: `v-${RUN}-held-${randomUUID()}`, createdAt: new Date(Date.now() - 30 * 24 * 60 * 60_000) });
+    const after = await vendorCleanupCounts();
+    assert.equal(after.requestsUntraceable, before.requestsUntraceable);
+    assert.equal(after.requestsPending, before.requestsPending + 1);
   });
 
   it("in flight at fal when last seen: left until fal says it has ended", async () => {

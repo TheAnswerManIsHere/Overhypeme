@@ -22,7 +22,9 @@
  *   is a known failure, or once its picture is no longer being drawn: nothing
  *   is cleaned while a recovery could still collect it. A request fal never
  *   accepted needs nothing (`not_sent`); one whose receipt was lost and never
- *   found cannot be named (`untraceable`), and is counted.
+ *   found cannot be named (`untraceable`), and is counted. A receipt decides on
+ *   every run: an `untraceable` request whose receipt is saved later is taken
+ *   up again (PR #1639, round 2).
  *
  * Recovery reads fal's request history to find a lost receipt
  * (`renderRequestRecovery.ts`), and a cleaned request's entry no longer
@@ -287,6 +289,15 @@ async function cleanFiles(vendor: VendorCleanupCalls, limit: number, result: Ven
 /** The request half of a run: claim what is due, delete it at fal (or close it when there is nothing there), record each result. */
 async function cleanRequests(vendor: VendorCleanupCalls, limit: number, result: VendorCleanupResult): Promise<void> {
   const r = imageGenerationRequestsTable;
+  // A receipt decides, every run: a request closed `untraceable` whose receipt
+  // was saved afterwards (by the submit, the cost record or a recovery that
+  // finished as its picture ended) is owed its cleanup again (PR #1639, round
+  // 2). Receipts arrive within minutes, so a week bounds the look-back to a
+  // range the created-at index serves.
+  await db.execute(sql`
+    UPDATE image_generation_requests SET vendor_cleanup = 'pending', vendor_cleanup_error = NULL, vendor_cleanup_tried_at = NULL
+    WHERE vendor_cleanup = 'untraceable' AND vendor_request_id IS NOT NULL
+      AND created_at > now() - ${REOPEN_WITHIN}::interval`);
   const requests = await db.execute<{ id: string; endpoint_id: string; vendor_request_id: string | null; vendor_status: string | null }>(sql`
     UPDATE image_generation_requests g SET vendor_cleanup_attempts = vendor_cleanup_attempts + 1, vendor_cleanup_tried_at = now()
     WHERE g.id IN (
@@ -300,8 +311,11 @@ async function cleanRequests(vendor: VendorCleanupCalls, limit: number, result: 
     )
     RETURNING g.id, g.endpoint_id, g.vendor_request_id, g.vendor_status`);
   const close = async (id: number, state: "cleaned" | "not_sent" | "untraceable") => {
+    await beforeRequestClose?.(id);
     await db.update(r).set({ vendorCleanup: state, vendorCleanedAt: state === "cleaned" ? sql`now()` as never : null, vendorCleanupError: null })
-      .where(and(eq(r.id, id), eq(r.vendorCleanup, "pending")));
+      // Nothing-to-delete closes only while the row still has no receipt: one
+      // saved between the claim and now leaves the row pending for the next run.
+      .where(and(eq(r.id, id), eq(r.vendorCleanup, "pending"), state === "cleaned" ? undefined : isNull(r.vendorRequestId)));
   };
   await inBatches(requests.rows, async (row) => {
     const id = Number(row.id);
@@ -335,6 +349,15 @@ async function cleanRequests(vendor: VendorCleanupCalls, limit: number, result: 
     }
   });
 }
+
+let beforeRequestClose: ((generationRequestId: number) => Promise<void>) | null = null;
+/** Test seam: run between a request's claim and its close, where a receipt can land. */
+export function __setBeforeRequestCloseForTest(fn: ((generationRequestId: number) => Promise<void>) | null): void {
+  beforeRequestClose = fn;
+}
+
+/** How far back the sweep looks for an `untraceable` request whose receipt arrived after it was closed. */
+const REOPEN_WITHIN = "7 days";
 
 const processStartedAt = Date.now();
 /** How long after a process starts it adopts the previous release's copies: covers a publish's overlap; the 0215 backfill covers everything older. */
@@ -394,10 +417,10 @@ export async function vendorCleanupCounts(executor: Executor = db): Promise<Vend
       count(*) FILTER (WHERE cleaned_at IS NOT NULL)::int AS cleaned
     FROM f`), executor.execute(sql`
     SELECT
-      count(*) FILTER (WHERE vendor_cleanup = 'pending')::int AS pending,
+      count(*) FILTER (WHERE vendor_cleanup = 'pending' OR (vendor_cleanup = 'untraceable' AND vendor_request_id IS NOT NULL))::int AS pending,
       count(*) FILTER (WHERE vendor_cleanup = 'pending' AND vendor_cleanup_error IS NOT NULL)::int AS failing,
       count(*) FILTER (WHERE vendor_cleanup = 'cleaned')::int AS cleaned,
-      count(*) FILTER (WHERE vendor_cleanup = 'untraceable')::int AS untraceable
+      count(*) FILTER (WHERE vendor_cleanup = 'untraceable' AND vendor_request_id IS NULL)::int AS untraceable
     FROM image_generation_requests WHERE vendor_cleanup IS NOT NULL`)]);
   const [f] = files.rows as Array<{ in_use: number; waiting: number; failing: number; cleaned: number }>;
   const [q] = requests.rows as Array<{ pending: number; failing: number; cleaned: number; untraceable: number }>;
