@@ -1,5 +1,5 @@
 /**
- * @purpose The one onboarding screen every sign-in method reaches once its email is verified (launch Phase 5, plan S8, S22): the display name (draft, the account's own display name, the browser's name, else blank and required; a provider first name never counts — identity-flow Phase 2), pronouns (draft, the account's stored choice, the device's choice for a new account, then the name suggestion, else blank and required), date of birth asked neutrally, with no age stated before it is answered (a submitted date under 18 sends the account, and marks this browser, to the adults-only screen; launch Phase 14, increment 4), agreement to the Terms and acknowledgement of the Privacy Policy as one explicit tick recording the versions shown, the marketing box with the server's default, and a Turnstile challenge; progress is saved as a draft so a reload resumes it; an adult then gets the optional profile-photo step, and everyone goes to the safe returnTo.
+ * @purpose The one onboarding screen every sign-in method reaches once its email is verified (launch Phase 5, plan S8, S22): the display name (draft, the account's own display name, the browser's name, else blank and required; a provider first name never counts — identity-flow Phase 2), pronouns (draft, the account's stored choice, the device's choice for a new account, then the name suggestion, else blank and required), date of birth asked neutrally, with no age stated before it is answered (a submitted date under 18 sends the account, and marks this browser, to the adults-only screen; launch Phase 14, increment 4), agreement to the Terms and acknowledgement of the Privacy Policy as one explicit tick recording the versions shown, one box per mailing list (Issue #1535; names from the shared list copy Profile uses), each starting where the server says (the draft's answer, else the country default), and a Turnstile challenge; progress is saved as a draft so a reload resumes it; an adult then gets the optional profile-photo step, and everyone goes to the safe returnTo.
  * @subsystem accounts-auth
  */
 import { HandleField, handleReady, useHandleStatus } from "@/components/creators/HandleField";
@@ -25,6 +25,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useReadOnly } from "@/hooks/use-read-only";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
+import { emailListCopy } from "@/lib/emailLists";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -35,7 +36,7 @@ type Step = "loading" | "details" | "photo";
  * untouched suggestion never becomes a choice. One shape for the opening
  * value and every save, so "nothing changed" compares like with like.
  */
-function draftBody(d: { displayName: string; handle: string | null; pronouns: string; dobYear: string; dobMonth: string; dobDay: string; marketingOptIn: boolean }): string {
+function draftBody(d: { displayName: string; handle: string | null; pronouns: string; dobYear: string; dobMonth: string; dobDay: string; listChoices: ListChoices }): string {
   const { handle, ...rest } = d;
   return JSON.stringify(handle ? { ...rest, handle } : rest);
 }
@@ -48,14 +49,20 @@ interface OnboardingDraft {
   dobYear?: string;
   dobMonth?: string;
   dobDay?: string;
-  marketingOptIn?: boolean;
+  listChoices?: ListChoices;
 }
+
+/** One answer per mailing list, keyed by the server's topic (Issue #1535). */
+type ListChoices = Record<string, boolean>;
 
 interface OnboardingState {
   completed: boolean;
   emailVerified: boolean;
   marketingDefault: boolean;
-  marketingWordingVersion: string;
+  /** The mailing lists in the server registry's order, each with where its box starts (the draft's answer, else the default). */
+  lists: { topic: string; checked: boolean }[];
+  /** The wording these boxes are shown under; sent back at completion, so an answer is recorded against what was shown. */
+  listWordingVersion: string;
   accountPronouns: string | null;
   /** The account's own display name; a provider first name never counts as one. */
   displayName: string | null;
@@ -136,7 +143,9 @@ export default function Onboard() {
   const [dobDay, setDobDay] = useState("");
   /** True when support corrected this account's date: shown, not asked. */
   const [dobCorrected, setDobCorrected] = useState(false);
-  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [lists, setLists] = useState<string[]>([]);
+  const [listChoices, setListChoices] = useState<ListChoices>({});
+  const [listWordingVersion, setListWordingVersion] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -195,7 +204,7 @@ export default function Onboard() {
   }
 
   // Load what the form starts from: the draft, the account's choice, the
-  // marketing default for this visitor's country.
+  // list-email default for this visitor's country.
   useEffect(() => {
     if (isLoading || !isAuthenticated || loaded.current) return;
     loaded.current = true;
@@ -233,8 +242,10 @@ export default function Onboard() {
         setDobMonth(dob.dobMonth);
         setDobDay(dob.dobDay);
         setDobCorrected(!!state.dateOfBirth);
-        const marketing = state.draft?.marketingOptIn ?? state.marketingDefault;
-        setMarketingOptIn(marketing);
+        const startLists: ListChoices = Object.fromEntries(state.lists.map((l) => [l.topic, l.checked]));
+        setLists(state.lists.map((l) => l.topic));
+        setListChoices(startLists);
+        setListWordingVersion(state.listWordingVersion);
         // What the form opens with is already saved, or is the default: no
         // save until the visitor changes something.
         lastSavedDraft.current = draftBody({
@@ -242,7 +253,7 @@ export default function Onboard() {
           handle: draftHandle ?? null,
           pronouns: startPronouns,
           ...dob,
-          marketingOptIn: marketing,
+          listChoices: startLists,
         });
         setStep("details");
       } catch {
@@ -256,7 +267,7 @@ export default function Onboard() {
   useEffect(() => {
     // Not saved while the site is read-only; the form keeps it, and it saves once the pause ends (#1109 D3).
     if (step !== "details" || readOnly) return;
-    const body = draftBody({ displayName, handle: handleEdited ? handle : null, pronouns, dobYear, dobMonth, dobDay, marketingOptIn });
+    const body = draftBody({ displayName, handle: handleEdited ? handle : null, pronouns, dobYear, dobMonth, dobDay, listChoices });
     if (body === lastSavedDraft.current) return;
     if (draftTimer.current) clearTimeout(draftTimer.current);
     draftTimer.current = setTimeout(async () => {
@@ -277,7 +288,7 @@ export default function Onboard() {
     return () => {
       if (draftTimer.current) clearTimeout(draftTimer.current);
     };
-  }, [step, displayName, handle, handleEdited, pronouns, dobYear, dobMonth, dobDay, marketingOptIn, readOnly]);
+  }, [step, displayName, handle, handleEdited, pronouns, dobYear, dobMonth, dobDay, listChoices, readOnly]);
 
   // The suggestion follows the name until the member edits the handle.
   useEffect(() => {
@@ -305,7 +316,7 @@ export default function Onboard() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          displayName, pronouns, dobYear, dobMonth, dobDay, marketingOptIn, captchaToken,
+          displayName, pronouns, dobYear, dobMonth, dobDay, listChoices, listWordingVersion, captchaToken,
           legalAcceptance: shownLegalVersions(),
           ...(handleEdited ? { handle } : {}),
         }),
@@ -620,15 +631,31 @@ export default function Onboard() {
           )}
         </section>
 
-        <label className="flex items-start gap-3 text-sm text-foreground cursor-pointer">
-          <input
-            type="checkbox"
-            checked={marketingOptIn}
-            onChange={(e) => setMarketingOptIn(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-primary"
-          />
-          <span>Send me emails about new features and the best new facts. Unsubscribe any time.</span>
-        </label>
+        {/* One box per mailing list (Issue #1535), named as Profile → Email names them. */}
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium text-foreground mb-2">Emails you'd like:</legend>
+          {lists.map((topic) => {
+            const copy = emailListCopy(topic);
+            return (
+              <label key={topic} className="flex items-start gap-3 text-sm text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!!listChoices[topic]}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setListChoices((prev) => ({ ...prev, [topic]: checked }));
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                />
+                <span>
+                  <span className="font-medium">{copy?.name ?? topic}</span>
+                  {copy && <span className="block text-muted-foreground">{copy.line}</span>}
+                </span>
+              </label>
+            );
+          })}
+          <p className="text-xs text-muted-foreground">Unsubscribe any time.</p>
+        </fieldset>
 
         <div className="flex justify-center">
           <Turnstile

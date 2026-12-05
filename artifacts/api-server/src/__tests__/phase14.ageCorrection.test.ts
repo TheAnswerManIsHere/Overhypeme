@@ -3,6 +3,7 @@
  * @subsystem accounts-auth
  */
 import { describe, it, before, after } from "node:test";
+import { LIST_WORDING_VERSION } from "../routes/onboarding.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
@@ -103,7 +104,7 @@ describe("POST /api/admin/users/:id/correct-date-of-birth", () => {
 
     // Set-up keeps the corrected date whatever the form sends.
     const done = await request(app).post("/api/users/me/onboarding").set("authorization", `Bearer ${sid}`).send({
-      displayName: "Alex Franklin", pronouns: "they/them", ...parts(yearsAgo(40)), marketingOptIn: false,
+      displayName: "Alex Franklin", pronouns: "they/them", ...parts(yearsAgo(40)), listChoices: { fact_of_the_day: false, product_news: false }, listWordingVersion: LIST_WORDING_VERSION,
       captchaToken: "dev-bypass", legalAcceptance: requiredLegalVersions(),
     });
     assert.equal(done.status, 200, JSON.stringify(done.body));
@@ -121,7 +122,7 @@ describe("POST /api/admin/users/:id/correct-date-of-birth", () => {
     assert.equal((await correct(admin, id, corrected)).status, 200);
     const sid = await bearer(id);
     const res = await request(createApp()).post("/api/users/me/onboarding").set("authorization", `Bearer ${sid}`).send({
-      displayName: "Alex Franklin", pronouns: "they/them", ...parts(yearsAgo(15)), marketingOptIn: false,
+      displayName: "Alex Franklin", pronouns: "they/them", ...parts(yearsAgo(15)), listChoices: { fact_of_the_day: false, product_news: false }, listWordingVersion: LIST_WORDING_VERSION,
       captchaToken: "dev-bypass", legalAcceptance: requiredLegalVersions(),
     });
     assert.equal(res.status, 200, JSON.stringify(res.body));

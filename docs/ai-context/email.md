@@ -58,10 +58,29 @@ first, so a password reset never waits behind a Fact of the Day batch (PR
 `email_list_choices` holds the current on/off per (member, topic); no row means
 off. `email_list_choice_history` is append-only, every change with its source:
 `signup`, `profile`, `unsubscribe_link`, `mail_client_one_click`, `complaint`,
-`hard_bounce`. The sign-up answer (`users.marketing_consent_at/method/
-wording_version`) is the record of one answer and is never rewritten; the
-choices are seeded from it at onboarding (`writeSignupChoices`) and by an
-insert-if-absent backfill at start, before each batch and before Profile reads.
+`hard_bounce`.
+
+**The sign-up answer is per list (Issue #1535).** A member's answer for a list
+is their one `signup` history row for it — `subscribed`, `signup_method`
+(`ticked`/`default_checked`/`declined`), `wording_version`, `created_at` —
+never rewritten. A partial unique index (`UQ_email_list_choice_history_signup`)
+keeps it to one per (member, list). At onboarding, `writeSignupChoices` writes
+every list's `signup` row whether or not a choice row exists, because a
+complaint or hard bounce can turn both lists off before set-up finishes. It
+inserts the current choice only if absent, so that turn-off stands. The
+account's older single-answer columns (`users.marketing_consent_*`) are no
+longer written; they are frozen history, read only by the historical repair.
+
+**The historical repair** (`repairSignupRecords`, also in migration 0215, with
+a test that runs both) files a pre-#1535 member's single answer under every
+list. It fills a method-less `signup` row, or inserts a missing one from the
+account's answer and time, never from today's choice. A member with no recorded
+answer stays "not recorded". It runs with the choice backfill (at start, before
+each batch, on a Profile save) and before the admin counts, so a sign-up the
+previous release completes during a deploy overlap is counted under its answer.
+
+The choices of members from before Phase 12 are seeded by the insert-if-absent
+backfill at start, before each batch and before Profile reads.
 
 **Lock order, everywhere both are taken:** the address's suppression lock, then
 the choice rows (PR #1506 round 1). The suppression lock is a transaction
@@ -178,8 +197,9 @@ our HTML, and open tracking is off on the sending domain.
 ## Counts
 
 `GET /api/admin/email-counts` (admins only) and the panel on the admin
-dashboard keep three things apart: the **sign-up answer** (ticked, left ticked,
-unticked, not recorded), what members have **chosen now** per list, and
+dashboard keep three things apart: the **sign-up answer** per list (ticked,
+left ticked, unticked, not recorded; read from the `signup` rows only, after the
+historical repair), what members have **chosen now** per list, and
 **blocked addresses** by reason. Beside them: lists turned off in the last 7 and
 30 days by source (the sign-up answer is not a change), and the last Fact of the
 Day batch (queued, left out before queueing, held back at sending). Counts only;

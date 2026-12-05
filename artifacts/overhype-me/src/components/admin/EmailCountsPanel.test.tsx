@@ -10,7 +10,10 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 const zero = { profile: 0, unsubscribe_link: 0, mail_client_one_click: 0, complaint: 0, hard_bounce: 0 };
 const COUNTS: EmailCounts = {
   onboarded: 12,
-  signupAnswers: { ticked: 5, default_checked: 4, declined: 3, none: 0 },
+  signupAnswers: {
+    fact_of_the_day: { ticked: 5, default_checked: 4, declined: 3, none: 0 },
+    product_news: { ticked: 1, default_checked: 2, declined: 9, none: 0 },
+  },
   choicesOn: { fact_of_the_day: 8, product_news: 7 },
   turnedOff: { last7Days: { ...zero, unsubscribe_link: 2 }, last30Days: { ...zero, unsubscribe_link: 3, complaint: 1 } },
   suppressions: { hard_bounce: 0, complaint: 1, invite_block: 2 },
@@ -28,6 +31,9 @@ describe("EmailCountsPanel", () => {
     const panel = screen.getByTestId("email-counts").textContent ?? "";
     expect(panel).toContain("What the 12 members who finished signing up answered then");
     expect(panel).toContain("Not recorded0");
+    // Each list's sign-up answer on its own (Issue #1535).
+    expect(screen.getByTestId("email-counts-signup-fact_of_the_day").textContent).toBe("Fact of the DayTicked the box5Left it ticked4Unticked it3Not recorded0");
+    expect(screen.getByTestId("email-counts-signup-product_news").textContent).toBe("Product newsTicked the box1Left it ticked2Unticked it9Not recorded0");
     expect(panel).toContain("The email's unsubscribe link2 / 3");
     expect(panel).toContain("A spam report0 / 1");
     expect(panel).toContain("Bounced0");

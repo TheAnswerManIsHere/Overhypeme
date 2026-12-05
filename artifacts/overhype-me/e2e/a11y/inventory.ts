@@ -164,7 +164,7 @@ const customer: ScanEntry[] = [
     id: "onboard", declaration: "/onboard", audience: "customer", url: "/onboard", account: "free",
     prepare: async (page) => {
       await page.route(/\/api\/auth\/onboarding$/, (r) => json(r, {
-        completed: false, emailVerified: true, marketingDefault: false, marketingWordingVersion: "2026-10-01",
+        completed: false, emailVerified: true, marketingDefault: false, lists: [{ topic: "fact_of_the_day", checked: false }, { topic: "product_news", checked: false }], listWordingVersion: "2026-10-01",
         accountPronouns: null, displayName: null, providerFirstName: null, draft: null, dateOfBirth: null,
       }));
       await page.route(/\/api\/users\/me\/onboarding\/draft$/, (r) => json(r, { ok: true }));

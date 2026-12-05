@@ -99,7 +99,7 @@ describe("Onboard screen", () => {
       calls.push({ url, init });
       if (url.endsWith("api/auth/onboarding")) {
         return new Response(JSON.stringify({
-          completed: false, emailVerified: true, marketingDefault: true, marketingWordingVersion: "v",
+          completed: false, emailVerified: true, marketingDefault: true, lists: [{ topic: "fact_of_the_day", checked: true }, { topic: "product_news", checked: true }], listWordingVersion: "v",
           accountPronouns: null, displayName: null, providerFirstName: "Google-Raena",
           draft: { pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15" },
         }), { status: 200 });
@@ -136,7 +136,46 @@ describe("Onboard screen", () => {
     expect(await screen.findByLabelText("Year")).toHaveProperty("value", "1990");
     expect((screen.getByLabelText("Month") as HTMLInputElement).value).toBe("6");
     expect((screen.getByLabelText("Day") as HTMLInputElement).value).toBe("15");
-    expect((screen.getByRole("checkbox", { name: /Send me emails/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: /Fact of the Day/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: /Product news/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  // Issue #1535: one box per mailing list, named as Profile names them, each
+  // starting where the server says and answered on its own.
+  it("shows one box per list in the server's order, each answered on its own and posted with the wording shown", async () => {
+    const posts: unknown[] = [];
+    const drafts: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("api/auth/onboarding")) {
+        return new Response(JSON.stringify({
+          completed: false, emailVerified: true, marketingDefault: true,
+          lists: [{ topic: "fact_of_the_day", checked: true }, { topic: "product_news", checked: false }], listWordingVersion: "lists-test",
+          accountPronouns: null, displayName: "Raena", providerFirstName: null,
+          draft: { pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15", listChoices: { product_news: false } },
+        }), { status: 200 });
+      }
+      if (url.endsWith("onboarding/draft")) { drafts.push(JSON.parse(String(init!.body))); return new Response("{}", { status: 200 }); }
+      if (url.endsWith("api/users/me/onboarding")) { posts.push(JSON.parse(String(init!.body))); return new Response(JSON.stringify({ completed: true }), { status: 200 }); }
+      return new Response("{}", { status: 200 });
+    }));
+    render(<Onboard />);
+    await screen.findByLabelText("Year");
+    const boxes = screen.getAllByRole("checkbox").filter((b) => /Fact of the Day|Product news/.test(b.closest("label")?.textContent ?? ""));
+    expect(boxes.map((b) => b.closest("label")?.textContent)).toEqual([
+      "Fact of the DayOne fact a day, made about you. Daily.",
+      "Product newsWhat's new on Overhype.me. Occasional — none yet.",
+    ]);
+    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([true, false]);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Fact of the Day/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Product news/ }));
+    await waitFor(() => expect(drafts.length).toBeGreaterThan(0), { timeout: 2000 });
+    expect((drafts.at(-1) as { listChoices: unknown }).listChoices).toEqual({ fact_of_the_day: false, product_news: true });
+    fireEvent.click(screen.getByTestId("turnstile-pass"));
+    fireEvent.click(screen.getByTestId("onboard-legal-agree"));
+    fireEvent.click(screen.getByRole("button", { name: "Finish set-up" }));
+    await waitFor(() => expect(posts.length).toBe(1));
+    expect(posts[0]).toMatchObject({ listChoices: { fact_of_the_day: false, product_news: true }, listWordingVersion: "lists-test" });
+    expect(posts[0]).not.toHaveProperty("marketingOptIn");
   });
 
   // PR #1543 round 1: a typed handle is saved with the draft and comes back as
@@ -148,7 +187,7 @@ describe("Onboard screen", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("api/auth/onboarding")) {
         return new Response(JSON.stringify({
-          completed: false, emailVerified: true, marketingDefault: true, marketingWordingVersion: "v",
+          completed: false, emailVerified: true, marketingDefault: true, lists: [{ topic: "fact_of_the_day", checked: true }, { topic: "product_news", checked: true }], listWordingVersion: "v",
           accountPronouns: null, displayName: "Raena", providerFirstName: null,
           draft: { pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15", ...(draftHandle ? { handle: draftHandle } : {}) },
         }), { status: 200 });
@@ -219,7 +258,7 @@ describe("Onboard screen", () => {
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("api/users/me/onboarding") && c.init?.method === "POST")).toBe(true));
     const post = calls.find((c) => c.url.endsWith("api/users/me/onboarding") && c.init?.method === "POST")!;
     expect(JSON.parse(String(post.init!.body))).toEqual({
-      displayName: "Raena", pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15", marketingOptIn: true, captchaToken: "tok-1",
+      displayName: "Raena", pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15", listChoices: { fact_of_the_day: true, product_news: true }, listWordingVersion: "v", captchaToken: "tok-1",
       legalAcceptance: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
     });
   });
@@ -229,7 +268,7 @@ describe("Onboard screen", () => {
       calls.push({ url, init });
       if (url.endsWith("api/auth/onboarding")) {
         return new Response(JSON.stringify({
-          completed: false, emailVerified: true, marketingDefault: false, marketingWordingVersion: "v",
+          completed: false, emailVerified: true, marketingDefault: false, lists: [{ topic: "fact_of_the_day", checked: false }, { topic: "product_news", checked: false }], listWordingVersion: "v",
           accountPronouns: null, displayName: "Alex", providerFirstName: null,
           draft: { pronouns: "they/them", dobYear: "2012", dobMonth: "6", dobDay: "15" },
         }), { status: 200 });
@@ -260,7 +299,7 @@ describe("Onboard screen", () => {
     window.localStorage.setItem("overhype.ageRefused", "1");
     authUser = { eligibility: "unonboarded", is18Plus: true };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
-      completed: false, emailVerified: true, marketingDefault: false, marketingWordingVersion: "v",
+      completed: false, emailVerified: true, marketingDefault: false, lists: [{ topic: "fact_of_the_day", checked: false }, { topic: "product_news", checked: false }], listWordingVersion: "v",
       accountPronouns: null, displayName: null, providerFirstName: null, draft: null, dateOfBirth: "1990-06-15",
     }), { status: 200 })));
     render(<Onboard />);
@@ -278,7 +317,7 @@ describe("Onboard screen", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("api/auth/onboarding")) {
         return new Response(JSON.stringify({
-          completed: false, emailVerified: true, marketingDefault: false, marketingWordingVersion: "v",
+          completed: false, emailVerified: true, marketingDefault: false, lists: [{ topic: "fact_of_the_day", checked: false }, { topic: "product_news", checked: false }], listWordingVersion: "v",
           accountPronouns: "they/them", displayName: "Alex", providerFirstName: null, draft: null, dateOfBirth: "1990-06-15",
         }), { status: 200 });
       }
@@ -361,7 +400,7 @@ describe("Onboard screen", () => {
       calls.push({ url, init });
       if (url.endsWith("api/auth/onboarding")) {
         return new Response(JSON.stringify({
-          completed: false, emailVerified: true, marketingDefault: true, marketingWordingVersion: "v",
+          completed: false, emailVerified: true, marketingDefault: true, lists: [{ topic: "fact_of_the_day", checked: true }, { topic: "product_news", checked: true }], listWordingVersion: "v",
           accountPronouns: null, displayName: null, providerFirstName: null,
           draft: { pronouns: "they/them", dobYear: "1990", dobMonth: "6", dobDay: "15" },
         }), { status: 200 });

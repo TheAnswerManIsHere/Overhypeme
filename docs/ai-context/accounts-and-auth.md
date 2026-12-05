@@ -159,9 +159,10 @@ the server enforces it:
   the production-mode launcher serves only when given `E2E_FAKE_OAUTH_PORT`).
 - **Onboarding** is one screen for every sign-in method (`pages/Onboard.tsx`,
   `routes/onboarding.ts`): `GET /auth/onboarding` (the draft, the account's
-  stored pronouns and name, the marketing default — ticked when Cloudflare's
-  `CF-IPCountry` is `US`, unticked otherwise or when absent — and the
-  wording version), `PUT /users/me/onboarding/draft` (saves the
+  stored pronouns and name, the mailing lists in registry order, each box's
+  starting state — the draft's answer, else the default: ticked when
+  Cloudflare's `CF-IPCountry` is `US`, unticked otherwise or when absent — and
+  the list wording version; an older single-box draft answers every list), `PUT /users/me/onboarding/draft` (saves the
   half-finished form; a complete date under 18 is refused `UNDER_AGE` and
   nothing is written, and no refusal is recorded: a draft is not an answer),
   and `POST /users/me/onboarding` (a submitted date under 18 is recorded as
@@ -183,8 +184,13 @@ the server enforces it:
   Otherwise the current Terms and
   Privacy versions the screen showed, `legalAcceptance: { terms, privacy }`,
   checked server-side, then a fresh Turnstile token, then date of birth,
-  pronouns, the consent record — `marketing_consent_at`, `_method`
-  `default_checked`/`ticked`/`declined`, `_wording_version` — and
+  pronouns, each list's sign-up record — one `signup` row per list in
+  `email_list_choice_history` with `signup_method`
+  `default_checked`/`ticked`/`declined`, the wording version and the time,
+  written whether or not a choice row already exists (Issue #1535; the
+  account's `marketing_consent_*` columns are no longer written), with a
+  true/false answer required for every list and an old screen's single-box
+  completion refused `ONBOARDING_RELOAD` — and
   `onboarding_completed_at` in one transaction with the acceptance rows, the
   draft cleared; completing twice changes nothing). The date question states
   no age before it is answered, and a young date in a draft says nothing.

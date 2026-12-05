@@ -16,6 +16,7 @@ import {
   type EmailChoiceSource,
   type EmailListTopic,
   type EmailSuppressionReason,
+  type SignupMethod,
   seedInvitesTable,
 } from "@workspace/db/schema";
 import { logger } from "./logger";
@@ -57,37 +58,96 @@ export async function backfillListChoices(executor: Executor = db, userId?: stri
       ON CONFLICT (user_id, topic) DO NOTHING
       RETURNING user_id, topic, subscribed, changed_at
     ), history AS (
-      INSERT INTO email_list_choice_history (user_id, topic, subscribed, source, wording_version, created_at)
-      SELECT i.user_id, i.topic, i.subscribed, 'signup', u.marketing_consent_wording_version, i.changed_at
+      INSERT INTO email_list_choice_history (user_id, topic, subscribed, source, wording_version, signup_method, created_at)
+      SELECT i.user_id, i.topic, i.subscribed, 'signup', u.marketing_consent_wording_version, u.marketing_consent_method, i.changed_at
         FROM inserted i JOIN users u ON u.id = i.user_id
+      ON CONFLICT (user_id, topic) WHERE source = 'signup' DO NOTHING
       RETURNING 1
     )
     SELECT count(*)::int AS n FROM history`);
+  await repairSignupRecords(executor, userId);
   return (result.rows[0] as { n?: number } | undefined)?.n ?? 0;
 }
 
 /**
- * The sign-up answer as the member's two starting choices, written in the
- * onboarding-completion transaction beside the consent columns (which stay the
- * record of that one answer). Insert-if-absent, so a backfill that got there
- * first is left as it is.
+ * The historical repair (Issue #1535; migration 0215 runs the same statement,
+ * and a test runs both): file each onboarded member's single recorded sign-up
+ * answer (`users.marketing_consent_*`) as their `signup` record for every list.
+ * A `signup` row with no method gets the account's; a list with no `signup` row
+ * gets one from the account's answer, wording and time, never from today's
+ * choice. A member with no recorded answer is left "not recorded". Current
+ * choices are never touched. Conflict-safe on the one-`signup`-row-per-list
+ * index, so concurrent runs record nothing twice.
+ *
+ * Only the previous release writes the account columns, so after a deploy's
+ * overlap this matches nothing new. It runs wherever the choice backfill runs
+ * (at start, before each Fact of the Day batch, on a Profile save) and before
+ * the admin counts are read, which are the sign-up record's one reader.
+ */
+export async function repairSignupRecords(executor: Executor = db, userId?: string): Promise<{ filled: number; inserted: number }> {
+  const forUserH = userId === undefined ? sql`` : sql`AND u.id = ${userId}`;
+  const result = await executor.execute(sql`
+    WITH filled AS (
+      UPDATE email_list_choice_history h
+         SET signup_method = u.marketing_consent_method
+        FROM users u
+       WHERE h.user_id = u.id
+         AND h.source = 'signup'
+         AND h.signup_method IS NULL
+         AND u.onboarding_completed_at IS NOT NULL
+         AND u.marketing_consent_method IS NOT NULL ${forUserH}
+      RETURNING 1
+    ), inserted AS (
+      INSERT INTO email_list_choice_history (user_id, topic, subscribed, source, wording_version, signup_method, created_at)
+      SELECT u.id, t.topic,
+             u.marketing_consent_method IN ('default_checked', 'ticked'),
+             'signup',
+             u.marketing_consent_wording_version,
+             u.marketing_consent_method,
+             COALESCE(u.marketing_consent_at, u.onboarding_completed_at)
+        FROM users u
+       CROSS JOIN (VALUES ('fact_of_the_day'), ('product_news')) AS t(topic)
+       WHERE u.onboarding_completed_at IS NOT NULL
+         AND u.marketing_consent_method IS NOT NULL ${forUserH}
+         AND NOT EXISTS (SELECT 1 FROM email_list_choice_history h
+                          WHERE h.user_id = u.id AND h.topic = t.topic AND h.source = 'signup')
+      ON CONFLICT (user_id, topic) WHERE source = 'signup' DO NOTHING
+      RETURNING 1
+    )
+    SELECT (SELECT count(*) FROM filled)::int AS filled, (SELECT count(*) FROM inserted)::int AS inserted`);
+  const row = result.rows[0] as { filled?: number; inserted?: number } | undefined;
+  return { filled: row?.filled ?? 0, inserted: row?.inserted ?? 0 };
+}
+
+/** One list's sign-up answer: how the box was left, which fixes whether the list starts on. */
+export type SignupAnswers = Record<EmailListTopic, SignupMethod>;
+
+/**
+ * The sign-up answers as the member's consent record and starting choices
+ * (Issue #1535), written in the onboarding-completion transaction. Each list
+ * gets its `signup` record whether or not a choice row already exists (a
+ * complaint or hard bounce can make one before completion); the current choice
+ * is insert-if-absent, so a turn-off that got there first stands. Conflict-safe
+ * on the one-`signup`-row-per-list index.
  */
 export async function writeSignupChoices(
   tx: Tx,
   userId: string,
-  subscribed: boolean,
+  answers: SignupAnswers,
   at: Date,
   wordingVersion: string,
 ): Promise<void> {
-  const inserted = await tx
+  const rows = EMAIL_LIST_TOPICS.map((topic) => ({ topic, method: answers[topic], subscribed: answers[topic] !== "declined" }));
+  await tx
+    .insert(emailListChoiceHistoryTable)
+    .values(rows.map(({ topic, method, subscribed }) => ({
+      userId, topic, subscribed, source: "signup", wordingVersion, signupMethod: method, createdAt: at,
+    })))
+    .onConflictDoNothing({ target: [emailListChoiceHistoryTable.userId, emailListChoiceHistoryTable.topic], where: sql`source = 'signup'` });
+  await tx
     .insert(emailListChoicesTable)
-    .values(EMAIL_LIST_TOPICS.map((topic) => ({ userId, topic, subscribed, source: "signup", changedAt: at })))
-    .onConflictDoNothing()
-    .returning({ topic: emailListChoicesTable.topic });
-  if (inserted.length === 0) return;
-  await tx.insert(emailListChoiceHistoryTable).values(
-    inserted.map(({ topic }) => ({ userId, topic, subscribed, source: "signup", wordingVersion, createdAt: at })),
-  );
+    .values(rows.map(({ topic, subscribed }) => ({ userId, topic, subscribed, source: "signup", changedAt: at })))
+    .onConflictDoNothing();
 }
 
 /**
