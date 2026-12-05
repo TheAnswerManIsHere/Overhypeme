@@ -65,7 +65,7 @@ test.describe("Keyboard foundation", () => {
     await page.setViewportSize(DESKTOP);
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
     await page.goto("/goat");
-    await expect(page.getByRole("heading", { level: 3, name: /out-stared the sun/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "G.O.A.T facts" })).toBeAttached();
     // An in-app navigation, as a link inside the app makes it.
     await page.evaluate(() => {
       window.history.pushState(null, "", "/profile#membership");

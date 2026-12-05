@@ -22,7 +22,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
 
 - **Routes.** `/` and one pattern route for the four tab addresses render the
   same component, so the filter survives a tab switch; `/top-facts` and
-  `/hall-of-fame` (one pattern route, `GoatRedirect`) replace themselves with
+  `/hall-of-fame` (one pattern route, wouter's `Redirect`) replace themselves with
   `/goat`. The nav is Facts, Library, Activity; Facts is active on `/` and
   every tab.
 - **The opening rule.** The bare address asks `GET /facts/opening-tab` and
@@ -344,7 +344,7 @@ chapters*), built by `generate:help`'s second output into
 - `artifacts/api-server/src/lib/memeVisibility.ts` (`canViewMeme`, the
   one shared gate behind OG/share/library-memes).
 - `cloudflare/og-router/src/index.ts` — bot routing, header handling.
-- `App.tsx` — the redirect routes (`GoatRedirect` and the admin
+- `App.tsx` — the redirect routes (the old Top Facts addresses and the admin
   redirects) worth checking before assuming a page is live.
 - Tests: `__tests__/routes.facts.test.ts`,
   `routes.facts.tabs.test.ts`, `phase6.feedPaging.test.ts`, `routes.hashtags.test.ts`,

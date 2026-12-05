@@ -4,7 +4,7 @@ import { AuthFailedBanner } from "@/components/auth/AuthFailedBanner";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 import { AccountIdentityMirror } from "@/components/auth/AccountIdentityMirror";
 import { lazyWithRetry as lazy } from "@/lib/lazy-retry";
-import { Switch, Route, Router as WouterRouter, useLocation, useSearch } from "wouter";
+import { Switch, Route, Redirect, Router as WouterRouter, useLocation, useSearch } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sentry, sentryUserFor } from "@/lib/sentry";
 import { Toaster } from "@/components/ui/toaster";
@@ -92,13 +92,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-/** The old Top Facts addresses open G.O.A.T, the Facts page's all-time tab (Issue #1616). */
-function GoatRedirect() {
-  const [, setLocation] = useLocation();
-  useEffect(() => { setLocation("/goat", { replace: true }); }, [setLocation]);
-  return null;
-}
 
 function AdminModerationRedirect() {
   const [, setLocation] = useLocation();
@@ -346,7 +339,7 @@ function Router() {
         <Route path="/admin" component={AdminDashboard} />
         <Route path="/library" component={Library} />
         {/* The old Top Facts addresses open G.O.A.T. */}
-        <Route path={/^\/(?:top-facts|hall-of-fame)\/?$/}><GoatRedirect /></Route>
+        <Route path={/^\/(?:top-facts|hall-of-fame)\/?$/}><Redirect to="/goat" replace /></Route>
         <Route path="/activity" component={ActivityFeed} />
         <Route path="/m/:slug" component={MemePage} />
         <Route path="/o/:slug" component={OverhypePage} />

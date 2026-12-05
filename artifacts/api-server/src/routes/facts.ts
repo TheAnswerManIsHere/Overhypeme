@@ -13,8 +13,7 @@ import {
   pendingReviewsTable,
 } from "@workspace/db/schema";
 import { getViewerReactions, reactionFields } from "../lib/reactions";
-import { decayedHeat } from "../lib/heat";
-import { discoverOrder, factHot, openingTab, ranksOf } from "../lib/factTabs";
+import { isRanked, openingTab, ranksOf, tabCatalogue, tabOrder } from "../lib/factTabs";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
@@ -43,7 +42,7 @@ router.get("/facts", async (req: Request, res: Response) => {
   const conds = [];
 
   // Hot Now lists only facts with heat; every other tab, the whole public catalogue.
-  conds.push(sort === "trending" ? factHot() : factPublic());
+  conds.push(tabCatalogue(sort));
   if (search) conds.push(ilike(factsTable.text, `%${search}%`));
 
   // Opt-in: only templated facts (text contains {NAME}/{OBJ}/… tokens). Real
@@ -73,23 +72,22 @@ router.get("/facts", async (req: Request, res: Response) => {
   }
 
   const where = and(...conds);
-  const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where);
-  // The Facts page's tabs (Issue #1616): Hot Now (`trending`) by decayed heat,
-  // Wilson then id breaking ties; G.O.A.T (`top`) by Wilson; Freshly Minted
-  // (`newest`); Discover by its seed (lib/factTabs.ts). Every order ends on
-  // the id, so "Load more" pages by offset without a fact appearing twice or
-  // never between two equal keys.
-  const order = sort === "newest" ? [desc(factsTable.createdAt), desc(factsTable.id)]
-    : sort === "trending" ? [desc(decayedHeat()), desc(factsTable.wilsonScore), desc(factsTable.id)]
-    : sort === "discover" ? discoverOrder(seed!)
-    : [desc(factsTable.wilsonScore), desc(factsTable.id)];
-  const rows = await db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset);
-  const summaries = await buildFactSummaries(rows, req.user?.id);
+
+  // The Facts page's tabs (Issue #1616): Hot Now (`trending`), G.O.A.T
+  // (`top`), Freshly Minted (`newest`) and Discover, each ordered by
+  // lib/factTabs.ts.
+  const order = tabOrder(sort, seed);
+  const [[{ count }], rows] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where),
+    db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset),
+  ]);
   // Hot Now and G.O.A.T carry each fact's rank in the unfiltered catalogue,
   // never its place in this response.
-  if (sort !== "top" && sort !== "trending") { res.json({ facts: summaries, total: count }); return; }
-  const ranks = await ranksOf(sort, rows.map((r) => r.id));
-  res.json({ facts: summaries.map((s) => ({ ...s, rank: ranks.get(s.id) })), total: count });
+  const [summaries, ranks] = await Promise.all([
+    buildFactSummaries(rows, req.user?.id),
+    isRanked(sort) ? ranksOf(sort, rows.map((r) => r.id)) : null,
+  ]);
+  res.json({ facts: ranks ? summaries.map((s) => ({ ...s, rank: ranks.get(s.id) })) : summaries, total: count });
 });
 
 // GET /facts/opening-tab — where the bare Facts address goes: Hot Now once

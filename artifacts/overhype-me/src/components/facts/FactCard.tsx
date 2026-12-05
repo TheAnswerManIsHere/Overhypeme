@@ -13,13 +13,12 @@ type Size = "feed" | "detail";
 
 export function FactCard({
   fact,
-  rank,
   showRank = false,
   size = "feed",
   onCommentClick,
 }: {
   fact: FactSummary;
-  rank?: number;
+  /** Draw the fact's rank (`fact.rank`, the server's) as the corner badge. */
   showRank?: boolean;
   /** Visual scale + chrome.
       - `feed`: default card in feeds/grids.
@@ -32,6 +31,7 @@ export function FactCard({
   index?: number;
 }) {
   const { name, pronouns } = useRenderIdentity();
+  const rank = fact.rank;
   const isDetail = size === "detail";
   // The detail page renders its own full-fidelity comment surface below the
   // card, so the inline-expand affordance is suppressed there.
@@ -124,15 +124,16 @@ export function FactCard({
         // conflict with framer-motion's opacity animation on iOS Safari
         // and cause the load-in flash.
         "relative group block transition-colors duration-300 overflow-hidden",
-        isDetail && "bg-card rounded-2xl border border-border shadow-lg",
-        !isDetail && cn(
-          "bg-card rounded-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] border",
-          expanded ? "border-primary/25" : "border-border hover:border-primary/40",
-        ),
+        isDetail
+          ? "bg-card rounded-2xl border border-border shadow-lg"
+          : cn(
+            "bg-card rounded-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] border",
+            expanded ? "border-primary/25" : "border-border hover:border-primary/40",
+          ),
       )}
       style={{ opacity: show ? 1 : 0 }}
     >
-      {showRank && rank && (
+      {showRank && rank != null && (
         <div className="absolute top-0 left-0 min-w-[2.5rem] h-10 px-2 bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center z-10 rounded-br-[12px] rounded-tl-[20px]">
           #{rank}
         </div>
@@ -140,9 +141,8 @@ export function FactCard({
 
       <div className={cn(
         "relative z-10",
-        isDetail && "p-6 md:p-8",
-        !isDetail && "p-5 sm:p-6",
-        showRank && rank && "pt-14 sm:pt-14",
+        isDetail ? "p-6 md:p-8" : "p-5 sm:p-6",
+        showRank && rank != null && "pt-14 sm:pt-14",
       )}>
         {/* Fact text — a feed card links to the detail page; on the
             detail page itself we're already there, so we render plain text. */}

@@ -15,19 +15,21 @@ import { FALLBACK_NAME } from "@/lib/identity";
 import { cn } from "@/components/ui/Button";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFactPages } from "@/hooks/use-fact-pages";
+import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
+import { FACT_TAB_PATHS } from "@/lib/factTabs";
 
 /** The four tabs, in the order they are shown: each one's address, its list order on the server, and whether its cards carry a rank. */
-export const FACT_TABS = [
-  { id: "hot", path: "/hot", label: "Hot Now", sort: "trending", ranked: true },
-  { id: "goat", path: "/goat", label: "G.O.A.T", sort: "top", ranked: true },
-  { id: "fresh", path: "/fresh", label: "Freshly Minted", sort: "newest", ranked: false },
-  { id: "discover", path: "/discover", label: "Discover", sort: "discover", ranked: false },
+const FACT_TABS = [
+  { id: "hot", path: FACT_TAB_PATHS.hot, label: "Hot Now", sort: "trending", ranked: true },
+  { id: "goat", path: FACT_TAB_PATHS.goat, label: "G.O.A.T", sort: "top", ranked: true },
+  { id: "fresh", path: FACT_TAB_PATHS.fresh, label: "Freshly Minted", sort: "newest", ranked: false },
+  { id: "discover", path: FACT_TAB_PATHS.discover, label: "Discover", sort: "discover", ranked: false },
 ] as const satisfies ReadonlyArray<{ id: string; path: string; label: string; sort: ListFactsSort; ranked: boolean }>;
 
 type FactTab = (typeof FACT_TABS)[number];
 
 /** The tab an address names, or undefined for the bare Facts address. */
-export function tabOfPath(path: string): FactTab | undefined {
+function tabOfPath(path: string): FactTab | undefined {
   const bare = path.split(/[?#]/)[0]!.replace(/\/+$/, "");
   return FACT_TABS.find((t) => t.path === bare);
 }
@@ -179,18 +181,14 @@ export default function Home() {
   // The bare address opens Hot Now once ten facts are hot, G.O.A.T until
   // then; an address that names a tab is never moved (Q7: 1).
   const opening = useGetFactsOpeningTab({ query: { queryKey: getGetFactsOpeningTabQueryKey(), enabled: !tab, staleTime: 60_000 } });
-  const openingPath = opening.data ? (opening.data.tab === "hot" ? "/hot" : "/goat") : opening.isError ? "/goat" : null;
+  const openingPath = opening.data ? FACT_TAB_PATHS[opening.data.tab] : opening.isError ? FACT_TAB_PATHS.goat : null;
   useEffect(() => {
     if (!tab && openingPath) setLocation(openingPath, { replace: true });
   }, [tab, openingPath, setLocation]);
 
   // One filter for every tab: it stays as the visitor moves between them.
   const [filterText, setFilterText] = useState("");
-  const [search, setSearch] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(filterText.trim()), FILTER_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [filterText]);
+  const search = useDebouncedValue(filterText.trim(), FILTER_DELAY_MS);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [showTagsMobile, setShowTagsMobile] = useState(false);
   // One Discover order per visit: the same across Load more, retries, tab
@@ -278,7 +276,7 @@ export default function Home() {
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
                 {facts.map((fact, idx) => (
-                  <FactCard key={fact.id} fact={fact} index={idx} rank={tab.ranked ? fact.rank : undefined} showRank={tab.ranked && fact.rank != null} />
+                  <FactCard key={fact.id} fact={fact} index={idx} showRank={tab.ranked} />
                 ))}
               </div>
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />

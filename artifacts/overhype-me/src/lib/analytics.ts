@@ -3,6 +3,7 @@
  * @subsystem public-site
  */
 import { LEGAL_SLUGS } from "@/generated/legal";
+import { FACT_TAB_PATHS, isFactsPagePath } from "@/lib/factTabs";
 import type { PostHog, CaptureResult } from "posthog-js/dist/module.slim";
 
 declare global {
@@ -69,7 +70,7 @@ export function cleanProperties(props: FunnelProperties | undefined): Record<str
 // ---------------------------------------------------------------------------
 
 const STATIC_ROUTES = new Set<string>([
-  "/", "/hot", "/goat", "/fresh", "/discover", "/search", "/submit", "/profile", "/onboard", "/check-email",
+  "/", ...Object.values(FACT_TAB_PATHS), "/search", "/submit", "/profile", "/onboard", "/check-email",
   "/account/deletion", "/account/suspended", "/account/adults-only", "/account/terms", "/top-facts", "/library",
   "/hall-of-fame", "/activity", "/pricing", "/login", "/signup", "/sign-in/connect", "/forgot-password", "/support", "/report", "/copyright/counter-notice",
   "/reset-password", "/verify-email", "/invite", "/help", "/admin",
@@ -549,12 +550,9 @@ export function normalizePathToRouteKey(path: string): string | null {
   const clean = path.split("?")[0].replace(/^\/+|\/+$/g, "");
   const [first] = clean.split("/");
 
+  // The Facts page, at its bare address or any tab, counts as one route.
+  if (isFactsPagePath(`/${clean}`)) return "home";
   switch (first) {
-    case "":
-    case "hot":
-    case "goat":
-    case "fresh":
-    case "discover": return "home";
     case "search":  return "search";
     case "facts":   return "facts";
     case "submit":  return "submit";

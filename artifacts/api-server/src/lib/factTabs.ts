@@ -16,14 +16,19 @@
  * is decayed by the same factor between two reads, so a ratio between two
  * facts, and so the order and the ranks, do not depend on the moment.
  */
-import { and, gt, sql, type SQL } from "drizzle-orm";
+import { and, desc, gt, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable } from "@workspace/db/schema";
 import { decayedHeat } from "./heat";
-import { factPublic, factPublicRaw } from "./reports/restrictions";
+import { factPublic } from "./reports/restrictions";
 
 /** Hot facts it takes for the bare Facts address to open Hot Now rather than G.O.A.T (Q7: 1). */
 export const HOT_NOW_OPENING_THRESHOLD = 10;
+
+/** A list order, by its `sort` name on `GET /facts`. */
+export type FactSort = "top" | "trending" | "newest" | "discover";
+/** The tabs that carry a rank. */
+export type RankedSort = "top" | "trending";
 
 /**
  * A fact Hot Now lists: public, and stored heat above zero. A fact credited
@@ -33,35 +38,48 @@ export function factHot(): SQL {
   return and(factPublic(), gt(factsTable.heat, 0))!;
 }
 
-/**
- * Discover's order: a pure function of the fact and the seed, so one seed
- * pages through every matching fact exactly once whatever the filter, and
- * everyone sending the same seed sees the same order. The id ends it only for
- * the vanishing case of two equal digests.
- */
-export function discoverOrder(seed: number): SQL[] {
-  return [sql`md5(${factsTable.id}::text || ':' || ${seed}::text)`, sql`${factsTable.id}`];
+/** Each ranked tab's ranking key: what puts one fact strictly ahead of another. The list orders by it, then the id. */
+const RANK_KEYS: Record<RankedSort, () => SQL[]> = {
+  top: () => [desc(factsTable.wilsonScore)],
+  trending: () => [desc(decayedHeat()), desc(factsTable.wilsonScore)],
+};
+
+export function isRanked(sort: FactSort): sort is RankedSort {
+  return sort in RANK_KEYS;
 }
 
-/** The tabs that carry a rank, by their `sort` name. */
-export type RankedSort = "top" | "trending";
+/** The facts a tab lists before any filter: Hot Now only hot ones, every other tab the public catalogue. */
+export function tabCatalogue(sort: FactSort): SQL {
+  return sort === "trending" ? factHot() : factPublic();
+}
 
 /**
- * Each given fact's rank in the tab's unfiltered public catalogue. A fact not
- * in that catalogue (no heat, on Hot Now) has no entry.
+ * A tab's list order. Every order ends on the id, so "Load more" pages by
+ * offset without a fact appearing twice or never between two equal keys.
+ * Discover's is a pure function of the fact and the seed, so one seed pages
+ * through every matching fact exactly once whatever the filter, and everyone
+ * sending the same seed sees the same order.
+ */
+export function tabOrder(sort: FactSort, seed?: number): SQL[] {
+  if (isRanked(sort)) return [...RANK_KEYS[sort](), desc(factsTable.id)];
+  if (sort === "discover") return [sql`md5(${factsTable.id}::text || ':' || ${seed}::text)`, sql`${factsTable.id}`];
+  return [desc(factsTable.createdAt), desc(factsTable.id)];
+}
+
+/**
+ * Each given fact's rank in the tab's unfiltered catalogue: SQL rank() over
+ * the tab's ranking key, read by the same catalogue and key the list uses. A
+ * fact not in that catalogue (no heat, on Hot Now) has no entry.
  */
 export async function ranksOf(sort: RankedSort, factIds: number[]): Promise<Map<number, number>> {
   if (factIds.length === 0) return new Map();
-  const key = sort === "top"
-    ? sql`f.wilson_score DESC`
-    : sql`${decayedHeat("f")} DESC, f.wilson_score DESC`;
-  const inTab = sort === "top" ? sql`${factPublicRaw("f")}` : sql`${factPublicRaw("f")} AND f.heat > 0`;
-  const rows = await db.execute<{ id: number; rank: number }>(sql`
-    SELECT r.id, r.rank FROM (
-      SELECT f.id, rank() OVER (ORDER BY ${key})::int AS rank FROM facts f WHERE ${inTab}
-    ) r
-    WHERE r.id IN (${sql.join(factIds.map((id) => sql`${id}`), sql`, `)})`);
-  return new Map(rows.rows.map((r) => [Number(r.id), Number(r.rank)]));
+  const ranked = db
+    .select({ id: factsTable.id, rank: sql<number>`(rank() OVER (ORDER BY ${sql.join(RANK_KEYS[sort](), sql`, `)}))::int`.as("rank") })
+    .from(factsTable)
+    .where(tabCatalogue(sort))
+    .as("ranked");
+  const rows = await db.select({ id: ranked.id, rank: ranked.rank }).from(ranked).where(inArray(ranked.id, factIds));
+  return new Map(rows.map((r) => [Number(r.id), Number(r.rank)]));
 }
 
 /** The opening rule itself: Hot Now from ten hot facts, G.O.A.T below. */

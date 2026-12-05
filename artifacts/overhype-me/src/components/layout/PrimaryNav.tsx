@@ -1,5 +1,6 @@
 import { useLocation } from "wouter";
 import { Home, Library as LibraryIcon, Activity } from "lucide-react";
+import { isFactsPagePath } from "@/lib/factTabs";
 
 const DESTINATIONS = [
   { href: "/",          label: "Facts",     Icon: Home        },
@@ -9,7 +10,7 @@ const DESTINATIONS = [
 
 function isActive(location: string, href: string): boolean {
   // Facts: the bare address and each of its four tabs (Issue #1616).
-  if (href === "/")          return ["/", "/hot", "/goat", "/fresh", "/discover"].includes(location);
+  if (href === "/")          return isFactsPagePath(location);
   if (href === "/library")   return location.startsWith("/library");
   return location.startsWith(href);
 }

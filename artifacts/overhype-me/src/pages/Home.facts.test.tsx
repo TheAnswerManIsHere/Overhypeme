@@ -17,8 +17,8 @@ import Home from "./Home";
 
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/facts/FactCard", () => ({
-  FactCard: ({ fact, rank, showRank }: { fact: { id: number }; rank?: number; showRank?: boolean }) => (
-    <div data-testid="fact-card" data-rank={showRank ? String(rank) : ""}>{fact.id}</div>
+  FactCard: ({ fact, showRank }: { fact: { id: number; rank?: number }; showRank?: boolean }) => (
+    <div data-testid="fact-card" data-rank={showRank ? String(fact.rank) : ""}>{fact.id}</div>
   ),
 }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
