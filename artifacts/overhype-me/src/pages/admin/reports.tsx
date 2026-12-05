@@ -29,7 +29,9 @@ interface Report {
   status: "open" | "awaiting_handoff" | "closed";
   createdAt: string;
   deadlineAt: string | null;
-  knownCopies: Array<{ kind: Kind; key: string; why: "exact" | "embeds" }>;
+  knownCopies: Array<{ kind: Kind; key: string; why: "exact" | "embeds" | "source" }>;
+  /** A "that's me" report on a Someone Else picture (increment 4 of PLAN_FRIEND_PHOTO_PROTECTIONS.md). */
+  someoneElse?: boolean;
   assessed: boolean;
   resolution: string | null;
   resolutionNote: string | null;
@@ -58,7 +60,8 @@ const CATEGORY: Record<Category, string> = {
 const CAUSE: Record<string, string> = {
   report: "hidden by a report",
   member_threshold: "hidden after 3 members reported it",
-  known_copy: "a copy of a confirmed intimate image",
+  known_copy: "hidden with the reported picture",
+  same_photo: "made by the same member from the same photo as an upheld \"that's me\" report",
   child_safety: "child safety governs it",
 };
 
@@ -81,6 +84,12 @@ const DECISION = {
     upholdText: "It stays hidden (or is hidden now), with any confirmed copies. Nothing is deleted. Its owner is told; a reporter who left an address is told the outcome.",
     dismiss: "Dismiss",
     dismissText: "This report's restriction lifts. Anything else keeping it hidden stays.",
+  },
+  someoneElse: {
+    uphold: "Uphold: remove, and turn off Someone Else",
+    upholdText: "It stays hidden, with the Overhype and every meme made from it. Also: Someone Else is turned off for the member who made it until you restore it on their profile; every Overhype and meme they made from the same photo is hidden; that photo can't be used for Someone Else by anyone; and our copies of it at the image engine are deleted. Nothing is deleted from our site. Its owner is told; a reporter who left an address is told the outcome.",
+    dismiss: "Dismiss",
+    dismissText: "The Overhype and its memes come back unless something else keeps them hidden. Nothing else changes.",
   },
   copyright: {
     uphold: "Accept notice: remove and strike",
@@ -164,7 +173,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
   const picture = !!r.preview && (r.targetKind === "meme" || r.targetKind === "overhype" || r.targetKind === "photo");
   const closed = r.status === "closed";
   const preservation = PRESERVATION[r.preservation];
-  const decision = r.category === "copyright" ? DECISION.copyright : DECISION.report;
+  const decision = r.category === "copyright" ? DECISION.copyright : r.someoneElse ? DECISION.someoneElse : DECISION.report;
 
   return (
     <div className={`rounded-sm border p-3 space-y-3 ${urgent && !closed ? "border-destructive" : "border-border"}`} data-testid="report-card">
@@ -203,7 +212,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
       {r.ownerId && <ThirdStrike ownerId={r.ownerId} standing={r.ownerStrikes} />}
 
       {r.knownCopies.length > 0 && (
-        <p className="text-xs">Known copies ({r.knownCopies.length}), hidden with it when you uphold: {r.knownCopies.map((c) => `${KIND[c.kind]} ${c.why === "exact" ? "(same picture)" : "(built on it)"}`).join(", ")}</p>
+        <p className="text-xs">Known copies ({r.knownCopies.length}), hidden with it when you uphold: {r.knownCopies.map((c) => `${KIND[c.kind]} ${c.why === "exact" ? "(same picture)" : c.why === "source" ? "(the Overhype it was made from)" : "(built on it)"}`).join(", ")}</p>
       )}
       {preservation && <p className={`text-xs ${r.preservation === "pending" ? "text-destructive font-bold" : "text-muted-foreground"}`}><ShieldCheck className="inline w-3 h-3 mr-1" />{preservation}</p>}
 

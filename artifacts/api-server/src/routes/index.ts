@@ -46,6 +46,7 @@ import shareIntentsRouter from "./shareIntents";
 import supportRouter from "./support";
 import reportsRouter from "./reports";
 import adminReportsRouter from "./adminReports";
+import adminSomeoneElseRouter from "./adminSomeoneElse";
 import copyrightRouter from "./copyright";
 import lookStylesRouter from "./lookStyles";
 import memberPicturesRouter from "./memberPictures";
@@ -102,6 +103,7 @@ router.use(shareIntentsRouter);
 router.use(supportRouter);
 router.use(reportsRouter);
 router.use(adminReportsRouter);
+router.use(adminSomeoneElseRouter);
 router.use(copyrightRouter);
 router.use(lookStylesRouter);
 

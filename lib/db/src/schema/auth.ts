@@ -70,7 +70,7 @@ export const usersTable = pgTable("users", {
   pronouns: varchar("pronouns", { length: 80 }),
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   /**
-   * When the member last signed in with their password (0218, plan
+   * When the member last signed in with their password (0219, plan
    * PLAN_ADMIN_USERS_SUPPORT.md, increment 3), written with the session the
    * password sign-in creates. Null before that release: "not recorded".
    */

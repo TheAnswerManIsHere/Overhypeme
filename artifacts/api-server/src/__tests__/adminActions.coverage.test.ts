@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../routes");
 const FILES = [
   "reviews.ts", "admin.ts", "gags.ts", "adminReferenceResearch.ts",
-  "accountDeletion.ts", "accountSuspension.ts", "adminCredits.ts", "adminMemberBilling.ts", "adminMemberSupport.ts", "ageCorrection.ts", "handles.ts",
+  "accountDeletion.ts", "accountSuspension.ts", "adminCredits.ts", "adminMemberBilling.ts", "adminMemberSupport.ts", "ageCorrection.ts", "handles.ts", "adminSomeoneElse.ts",
 ];
 const IN_SCOPE = /^\/admin\/(reviews|facts|references|users)\b/;
 const RECORDS = /record(AdminActions?|MemberAction)\(/;
@@ -52,6 +52,7 @@ const EXEMPT: Record<string, string> = {
   "POST /admin/users/:id/deletion/cancel": "cancelAccountDeletion records with its audit actor, in its transaction (lib/accountDeletion.ts)",
   "POST /admin/users/:id/suspend": "suspendAccount records in its transaction (lib/accountSuspension.ts)",
   "POST /admin/users/:id/unsuspend": "unsuspendAccount records in its transaction (lib/accountSuspension.ts)",
+  "POST /admin/users/:id/someone-else/restore": "restoreSomeoneElse records in its transaction (lib/reports/someoneElse.ts)",
   "POST /admin/users/:id/grant-lifetime": "membership_history's admin_grant event, with performedByAdminId, is the record (lib/membershipSources.ts)",
   "POST /admin/users/:id/revoke-lifetime": "membership_history's admin_revoke event, with performedByAdminId, is the record",
   "POST /admin/users/:id/credits": "the credit ledger entry, with its admin actor, is the record (lib/credits)",

@@ -196,14 +196,25 @@ export async function findKnownCopies(target: ResolvedTarget, executor: Executor
 
   // Memes built on it: a meme records the photo or AI picture it was made from.
   if (target.kind === "photo" || target.kind === "overhype") {
-    const field = target.kind === "photo" ? "uploadKey" : "aiImageId";
-    const embedding = await executor
-      .select({ id: memesTable.id })
-      .from(memesTable)
-      .where(and(sql`${memesTable.imageSource}->>${field} = ${target.key}`, ne(memesTable.status, "rejected")));
-    for (const m of embedding) add({ kind: "meme", key: String(m.id), why: "embeds" });
+    const embedding = await memesBuiltOn(target.kind === "photo" ? "uploadKey" : "aiImageId", [target.key], executor);
+    for (const id of embedding) add({ kind: "meme", key: String(id), why: "embeds" });
   }
   return [...out.values()];
+}
+
+/**
+ * The memes (not rejected) whose recorded source (`memes.image_source`) is one
+ * of these photos (`uploadKey`) or Overhypes (`aiImageId`), by id: the one
+ * "built on it" rule known copies and the Someone Else lineage share.
+ */
+export async function memesBuiltOn(field: "uploadKey" | "aiImageId", keys: string[], executor: Executor = db, createdById?: string): Promise<number[]> {
+  if (keys.length === 0) return [];
+  const rows = await executor.select({ id: memesTable.id }).from(memesTable).where(and(
+    inArray(sql<string>`${memesTable.imageSource}->>${field}`, keys),
+    ne(memesTable.status, "rejected"),
+    ...(createdById ? [eq(memesTable.createdById, createdById)] : []),
+  ));
+  return rows.map((r) => r.id);
 }
 
 /** The stored files of an item by its canonical key (a report's `target_key`), whatever its state; empty when it has none. */
