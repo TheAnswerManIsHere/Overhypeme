@@ -38,8 +38,14 @@ export function focusReadingPosition(el: HTMLElement): void {
  * to return to, so focus goes to the page's content as a reading position, as
  * the skip link puts it, rather than falling to the page body (Issue #1596,
  * increment 2).
+ *
+ * A window that closed because a link inside it moved to another page gives
+ * nothing back: the new page's heading or section takes focus (lib/routeFocus.ts),
+ * and returning it to the opener would take it from there. `openedOn` is the
+ * pathname when the window opened; a different one now means the page changed.
  */
-export function returnFocus(previous: HTMLElement | null): void {
+export function returnFocus(previous: HTMLElement | null, openedOn?: string): void {
+  if (openedOn !== undefined && window.location.pathname !== openedOn) return;
   if (previous && previous !== document.body && document.contains(previous)) {
     previous.focus({ preventScroll: true });
     return;
@@ -95,6 +101,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
     const token = {};
     open.push(token);
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const openedOn = window.location.pathname;
     const panel = ref.current;
     if (panel && !panel.contains(document.activeElement)) {
       const first = initialFocus === "first" ? focusableIn(panel)[0] : undefined;
@@ -118,7 +125,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       open.splice(open.indexOf(token), 1);
-      returnFocus(previous);
+      returnFocus(previous, openedOn);
     };
     // Once per opening: the window mounts when it opens and unmounts when it closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -33,6 +33,15 @@ test("every deferral names an inventory entry", () => {
   expect(Object.keys(DEFERRED_TO_2B).filter((id) => !ids.has(id))).toEqual([]);
 });
 
+test("a walk starts at the page's top even when a late control has focus", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  const support = INVENTORY.find((e) => e.id === "support")!;
+  await openEntry(page, support);
+  await page.getByRole("button", { name: /send message/i }).focus();
+  const { walk } = await check(page);
+  expect(walk.forward.map((s) => s.name), "the fields above Send message are walked").toEqual(expect.arrayContaining([expect.stringContaining("#support-email")]));
+});
+
 test.describe("keyboard walks", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(DESKTOP);

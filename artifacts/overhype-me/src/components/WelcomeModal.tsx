@@ -117,8 +117,9 @@ export function WelcomeModal() {
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const openedOn = window.location.pathname;
     return () => {
-      returnFocus(previous);
+      returnFocus(previous, openedOn);
     };
   }, [open]);
 

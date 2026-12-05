@@ -289,8 +289,12 @@ test.describe("keyboard journeys: signed in", () => {
     await expect(page).toHaveURL(PORTAL);
   });
 
-  test("profile: change the display name and save, by keyboard, then put it back", async ({ page }) => {
+  for (const slow of [null, "save", "refresh"] as const) {
+  test(`profile: change the display name and save, by keyboard, then put it back${slow ? ` (with a slow ${slow})` : ""}`, async ({ page }) => {
     await signedIn(page, "free");
+    // A slow save or a slow re-read after it: the journey waits for "Saved.", never for the button alone.
+    if (slow === "save") await page.route("**/api/users/me", async (r) => { if (r.request().method() === "PATCH") await new Promise((d) => setTimeout(d, 1500)); await r.fallback(); });
+    if (slow === "refresh") await page.route("**/api/auth/user", async (r) => { await new Promise((d) => setTimeout(d, 1500)); await r.fallback(); });
     await page.goto("/profile");
     const name = page.locator("#profile-display-name");
     await expect(name).toBeVisible({ timeout: 20_000 });
@@ -302,6 +306,7 @@ test.describe("keyboard journeys: signed in", () => {
       await page.request.patch("/api/users/me", { data: { displayName: original }, headers: { "x-csrf-token": await csrfToken(page) } });
     }
   });
+  }
 
   async function saveNamesByKeyboard(page: Page, name: Locator, names: string[]): Promise<void> {
     for (const next of names) {
@@ -311,9 +316,11 @@ test.describe("keyboard journeys: signed in", () => {
       await page.keyboard.type(next);
       await tabTo(page, page.getByTestId("profile-identity-save"));
       await page.keyboard.press("Enter");
-      await expect(page.getByTestId("profile-identity-save")).toBeDisabled();
-      await expect(name).toHaveValue(next);
+      // Focus is kept while the save is in flight, and again once it has finished.
       await expectFocusKept(page, "saving");
+      await expect(page.getByTestId("profile-identity-status")).toHaveText(/^\s*Saved\.\s*$/, { timeout: 20_000 });
+      await expect(name).toHaveValue(next);
+      await expectFocusKept(page, "the save finishing");
     }
   }
 
@@ -342,6 +349,37 @@ test.describe("keyboard journeys: signed in", () => {
     await expect(page.getByRole("heading", { name: /add a real photo of you/i })).toBeVisible();
     await expectFocusKept(page, "finishing set-up");
   });
+});
+
+test.describe("keyboard journeys: the help panel", () => {
+  for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
+    const label = viewport.width < 768 ? "phone (a window over the page)" : "desktop (a panel beside the page)";
+    test(`${label}: Esc gives focus back to the help button; Contact us gives it to the page it opens`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await seedIdentity(page);
+      await page.goto("/report");
+      await expect(page.getByRole("heading", { level: 1, name: /report something/i })).toBeVisible();
+      const control = page.getByTestId("member-help-control");
+      const panel = page.getByTestId("member-help-panel");
+      await startOfPage(page);
+      await tabTo(page, control);
+      await page.keyboard.press("Enter");
+      await expect(panel).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(control).toBeFocused();
+
+      await page.keyboard.press("Enter");
+      await expect(panel).toBeVisible();
+      await tabTo(page, panel.getByTestId("member-help-contact"));
+      await page.keyboard.press("Enter");
+      await page.waitForURL((u) => u.pathname === "/support");
+      await expect(page.getByRole("heading", { level: 1, name: /contact support/i })).toBeFocused();
+      // Still there once the panel has finished closing: nothing takes it back.
+      await expect(panel).toBeHidden();
+      await expect(page.getByRole("heading", { level: 1, name: /contact support/i })).toBeFocused();
+    });
+  }
 });
 
 test.describe("keyboard journeys: email choices", () => {

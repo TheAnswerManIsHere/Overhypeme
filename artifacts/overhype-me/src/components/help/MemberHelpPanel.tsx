@@ -72,10 +72,13 @@ export function MemberHelpPanel({
   const keepOpen = sideBySide ? (e: Event) => e.preventDefault() : undefined;
   // Opened from the help button, or by a link, with no Radix trigger: closing gives focus back to
   // what had it, or to the page's content, never to the page body (Issue #1596).
-  const opener = useRef<HTMLElement | null>(null);
+  // A help link that moves to another page leaves focus to that page (returnFocus).
+  const opener = useRef<{ el: HTMLElement | null; on: string }>({ el: null, on: "" });
   // Radix calls this as it opens, before it moves focus inside.
-  const noteOpener = () => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; };
-  const giveFocusBack = (e: Event) => { e.preventDefault(); returnFocus(opener.current); };
+  const noteOpener = () => {
+    opener.current = { el: document.activeElement instanceof HTMLElement ? document.activeElement : null, on: window.location.pathname };
+  };
+  const giveFocusBack = (e: Event) => { e.preventDefault(); returnFocus(opener.current.el, opener.current.on); };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={!sideBySide}>

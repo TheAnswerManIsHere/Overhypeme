@@ -17,6 +17,7 @@
  *   were never reached.
  */
 import type { Page } from "@playwright/test";
+import { startOfPage } from "./journey";
 
 export interface Stop {
   /** A short, stable description: tag, test id or accessible text. */
@@ -98,11 +99,12 @@ async function walk(page: Page, scope: string | null = null): Promise<Walk> {
   // Start before the first stop: focus the document itself (or the window), with no stop selected.
   await page.evaluate((sel) => {
     document.querySelectorAll("[data-keyboard-walk-id]").forEach((el) => el.removeAttribute("data-keyboard-walk-id"));
-    (document.activeElement as HTMLElement | null)?.blur?.();
     const root = sel ? document.querySelector<HTMLElement>(sel) : null;
     if (root) { if (!root.hasAttribute("tabindex")) root.setAttribute("tabindex", "-1"); root.focus({ preventScroll: true }); }
-    else window.scrollTo(0, 0);
   }, scope);
+  // The whole page: start at its top. Blurring alone would leave the Tab starting point on
+  // whatever the state's setup focused (a Submit button), and the walk would skip what is above it.
+  if (!scope) await startOfPage(page);
   for (let i = 0; i < CAP; i++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(inspect, scope);
