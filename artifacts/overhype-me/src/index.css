@@ -135,19 +135,33 @@
   }
 }
 
-/* Push the Sentry "Report a Bug" actor button above the mobile PrimaryNav
-   (~56px tall + safe-area inset). The widget is a custom element with a
-   shadow root; its actor uses `inset: var(--actor-inset)` (default
-   `auto 0 0 auto`) plus `margin: var(--page-margin)` (16px). CSS custom
-   properties inherit through the shadow boundary, so overriding
-   --actor-inset on the host element repositions it. */
+/* Put the Sentry "Report a Bug" actor button in the bottom-LEFT corner, so
+   the member help "?" button keeps the bottom-right one (#1611; David: "Can
+   we move the Sentry button the left side?"). The widget is a custom element
+   with a shadow root; its actor uses `inset: var(--actor-inset)` (default
+   `auto 0 0 auto`, bottom-right) plus `margin: var(--page-margin)` (16px).
+   CSS custom properties inherit through the shadow boundary, so overriding
+   --actor-inset on the host element repositions it. On phones it sits above
+   the PrimaryNav (~56px tall + safe-area inset).
+   e2e/feedbackWidgetPlacement.spec.ts checks the pair. */
 #sentry-feedback {
-  --actor-inset: auto 0 calc(56px + env(safe-area-inset-bottom, 0px)) auto;
+  --actor-inset: auto auto calc(56px + env(safe-area-inset-bottom, 0px)) 0;
 }
 
 @media (min-width: 768px) {
   #sentry-feedback {
-    --actor-inset: auto 0 0 auto;
+    --actor-inset: auto auto 0 0;
+  }
+}
+
+/* On phones the first-visit analytics notice spans the bottom of the screen
+   with its "Got it" button at the left, where Sentry's button now sits and
+   would cover it (the widget draws above everything). Hide Sentry's button
+   until the notice is dismissed (David's choice, #1611 Q1). From 768px up the
+   notice sits at the bottom right, clear of it. */
+@media (max-width: 767px) {
+  body:has([data-testid="analytics-notice"]) #sentry-feedback {
+    display: none;
   }
 }
 

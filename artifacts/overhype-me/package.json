@@ -17,7 +17,7 @@
     "check:help-content": "tsx scripts/generate-help-content.ts --check",
     "e2e": "playwright test",
     "e2e:smoke": "playwright test routeLoadSmoke a11yGuard a11yFoundation",
-    "e2e:surfaces": "playwright test memberHelp moderationKeyboard emailUnsubscribe adminEntryGesture adminQueueHealth adminSafetyFiling readOnlyMode readOnlyDisabledActions adminHelp adminPermissions comparisonJudging evalPage moderationHumorNote moderationReading bubbleSpeakers moderationTestRenders submitDuplicate submitHouseStyle",
+    "e2e:surfaces": "playwright test memberHelp feedbackWidgetPlacement moderationKeyboard emailUnsubscribe adminEntryGesture adminQueueHealth adminSafetyFiling readOnlyMode readOnlyDisabledActions adminHelp adminPermissions comparisonJudging evalPage moderationHumorNote moderationReading bubbleSpeakers moderationTestRenders submitDuplicate submitHouseStyle",
     "e2e:screens": "playwright test publicScreens adminScreens uploadConversion identityFlow librarySubmissions profilePhotoCrop builderWideLayout builderCaptionSliders aiPictureFlow pricingFirstScreen pricingEntryPoints pricingAlreadyMember profileLanding profileRedesign",
     "e2e:accounts": "playwright test testAccounts",
     "e2e:auth": "playwright test authJourney oauthJourney analyticsOutbound",
