@@ -42,6 +42,20 @@ export function parseReportLink(raw: string): ReportTarget | null {
 }
 
 /**
+ * The address `parseReportLink` reads back as this item: the inverse of it,
+ * for the four kinds the Report control is on (Issue #1634). A comment is
+ * named on its fact's page, so it needs the fact's id.
+ */
+export function reportPath(target: { kind: "meme" | "overhype" | "fact"; key: string } | { kind: "comment"; key: string; factId: number }): string {
+  switch (target.kind) {
+    case "meme": return `/m/${target.key}`;
+    case "overhype": return `/o/${target.key}`;
+    case "fact": return `/facts/${target.key}`;
+    case "comment": return `/facts/${target.factId}#comment-${target.key}`;
+  }
+}
+
+/**
  * How long a report's details may be, as the server takes them (routes/reports.ts):
  * 4,000 for copyright, 2,000 for the other legal categories, 1,000 for a member's report.
  */

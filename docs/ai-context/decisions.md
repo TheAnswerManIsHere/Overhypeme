@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-05 · The per-pass dependency sweep runs only for an unparked High or Critical production advisory (`/maintenance`, Q2: 1)
+- **Decision:** David, 2026-12-05, answered Q2 with 1. A `/maintenance` pass runs `pnpm audit --prod` every time, and runs a grouped in-range sweep only when that audit shows a High or Critical production row that is not parked elsewhere in `deferred-work.md`. Moderate and low rows are left to Dependabot.
+- **Supersedes:** "the `/maintenance` sweep stays" (David, 2026-10-13, `deferred-work.md`, *~40 lower-severity Dependabot alerts*) and that entry's trigger "At each `/maintenance` pass, run a sweep".
+- **Dissent:** none. Claude recommended 1, as did both assessors on PR #1649.
+- **Why:** three passes running (2026-11-20, 2026-11-30, 2026-12-05) found no High or Critical row for a sweep to clear, and since 2026-11-25 the Build's production audit step fails on any new one. A weekly sweep would cost a lockfile PR and a review round to clear moderates.
+- **Reference:** `docs/engineering/deferred-work.md`, *~40 lower-severity Dependabot alerts*; PR #1649.
+- **Revisit if:** a moderate or low production row sits unfixed by Dependabot long enough to matter, or the Build's audit gate is removed.
+
 ### 2026-12-05 · Sign-up asks each mailing list on its own (Issue #1535, Q2: 1, Q3: 1)
 - **Decision:** David approved `docs/plans/PLAN_SIGNUP_PER_LIST_CONSENT.md` (sha256 `3439563cf3a71392f383430f23f535d4e97ee68fb6a257766fea0e1508273dda`) on 2026-12-05.
   - **The screen:** set-up shows one checkbox per mailing list, named and described as Profile → Email shows them, from one shared list copy.

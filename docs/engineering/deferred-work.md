@@ -1,6 +1,6 @@
 # Deferred Engineering Work
 
-Last maintenance pass: 2026-11-30 — the `/maintenance` run updates this line
+Last maintenance pass: 2026-12-05 — the `/maintenance` run updates this line
 every pass (it is the durable window boundary the batched documentation
 harvest reads).
 
@@ -57,6 +57,7 @@ Proactive security and patching deferrals — bumps held for a reason, hardening
 we've sequenced for later.
 
 - **sharp / esbuild bumps parked (PR #243).**
+  - **sharp half SHIPPED — PR #1452 (Launch Phase 7, increment 7: sharp is current, and a PNG or HEIC photo uploads and is stored as JPEG), merged 2026-12-02; closed at the 2026-12-05 `/maintenance` pass.** `artifacts/api-server/package.json` asks for `^0.35.6`, the lockfile resolves `sharp@0.35.6`, and its bundled libvips reads `8.18.8` (the CVEs below are fixed from 8.18.3); `pnpm audit --prod` at `8cfcc8f` lists no sharp row. Two leftovers are open: the three sharp exceptions are still in `scripts/prod-audit-exceptions.json`, which the Build's audit step now reports as stale (a code change, for its own PR), and Dependabot may still be ignoring sharp minor bumps (the 2026-10-12 `ignore` below; unverified, settled by asking Dependabot for its ignore conditions on an open Dependabot PR). The esbuild half stays open with its own trigger. The text below is kept as history.
   - **Launch plan placement (David, 2026-10-13): blocking — `sharp` is upgraded in Phase 7 (the image offering), before Seed; Phase 15 confirms it landed. `esbuild` is not blocking.** Checked at `92024f3`, unchanged at `5f51f2b`: the lockfile still pins `sharp@0.34.5` (`libvips >=8.17.3`); the current release is `0.35.5` (`libvips >=8.18.7`), and the 0.35 typings bug was fixed in 0.35.1. `userImageUpload.ts` runs it on user-supplied files, so the CVEs bite from the first Seed upload. Phase 7 re-verifies renders anyway. The older `esbuild` copies arrive only through dev-time tools (`tsx`, `orval`, `wrangler`, `drizzle-kit`, `esbuild-register`), and their flaw is in the dev server, which production never runs. See
   [Dependencies & toolchain](#dependencies--toolchain) below — the sharp 0.35
   hold has a security dimension (we're declining a patch-eligible bump), so the
@@ -331,6 +332,7 @@ re-gather it when the work is scheduled.
 ## Dependencies & toolchain
 
 - **sharp 0.34.5 → 0.35.0 (and esbuild 0.27.3 → 0.28.1) — parked from PR #243.**
+  - **sharp SHIPPED, 2026-12-02 (PR #1452); see the closure line under *Security & patching*.** Only the esbuild half below is still parked.
   - **No longer parked (David, 2026-10-13): `sharp` is upgraded in launch Phase 7, before Seed, and confirmed in Phase 15; the "accepted risk" below held only until then.** See the placement under *Security & patching*.
   - **What.** A Dependabot `npm_and_yarn` group bump raising sharp to 0.35.0
     and esbuild to 0.28.1.
@@ -406,8 +408,8 @@ re-gather it when the work is scheduled.
     a workspace override and verify no breakage — whichever comes first.
 
 - **~40 lower-severity Dependabot alerts — DECIDED 2026-10-12: one grouped sweep, not individual triage.**
-  - **Launch plan gate (David, 2026-10-13):** the `/maintenance` sweep stays; Phase 15's bar is `pnpm audit --prod` showing no High or Critical. Measured on `main` 2026-10-13: 0 critical, 3 high (all `sharp`, fixed in Phase 7), 17 moderate, 2 low.
-  - **Enforced in CI since launch Phase 15, increment 4 (2026-11-25).** The `Build` job's "Production dependency audit (High/Critical)" step (`pnpm run check:prod-audit`, `scripts/check-prod-audit.mjs`) fails on any High or Critical production advisory that is not a named, owned exception in `scripts/prod-audit-exceptions.json`, and fails closed when the audit cannot be read. Measured 2026-11-25: 3 high, all `sharp` 0.34.5 (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w), excepted with Launch Phase 7 as owner; Phase 7's `sharp` upgrade deletes them (the gate reports a stale exception).
+  - **Launch plan gate (David, 2026-10-13):** the `/maintenance` sweep stays (narrowed 2026-12-05 to unparked High or Critical rows, David, Q2: 1; see the trigger below); Phase 15's bar is `pnpm audit --prod` showing no High or Critical. Measured on `main` 2026-10-13: 0 critical, 3 high (all `sharp`, fixed in Phase 7), 17 moderate, 2 low.
+  - **Enforced in CI since launch Phase 15, increment 4 (2026-11-25).** The `Build` job's "Production dependency audit (High/Critical)" step (`pnpm run check:prod-audit`, `scripts/check-prod-audit.mjs`) fails on any High or Critical production advisory that is not a named, owned exception in `scripts/prod-audit-exceptions.json`, and fails closed when the audit cannot be read. Measured 2026-11-25: 3 high, all `sharp` 0.34.5 (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w), excepted with Launch Phase 7 as owner. Phase 7's `sharp` upgrade shipped on 2026-12-02 (PR #1452), so the three exceptions are now stale; deleting them is still open (2026-12-05 `/maintenance`).
   - **What.** Of the repo's 54 open Dependabot alerts as of 2026-07-24, 9 CVEs
     across 5 packages were triaged and fixed (PR #246, see above). The
     remaining ~40, mostly Moderate/Low, were never triaged individually. They
@@ -457,10 +459,12 @@ re-gather it when the work is scheduled.
     PR #648 itself was closed as superseded: its lockfile no longer installed
     against `main` (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`), and its `orval`
     bump breaks the build (see the zod entry).
-  - **Revisit trigger.** At each `/maintenance` pass, run a sweep, then
-    `pnpm audit --prod`. A High or Critical row that the sweep did not clear
-    gets individual triage. Rows for a package parked elsewhere in this doc are
-    excluded; today that is sharp (zod's migration closed its entry on 2026-11-30). Since #819, `orval` generates
+  - **Revisit trigger (David, 2026-12-05, Q2: 1; `decisions.md`).** At each
+    `/maintenance` pass, run `pnpm audit --prod`; run a sweep only when it
+    shows a High or Critical row that is not parked, and give any such row the
+    sweep did not clear individual triage. Moderate and low rows are left to
+    Dependabot. (Until 2026-12-05 the trigger ran a sweep at every pass.) Rows for a package parked elsewhere in this doc are
+    excluded; today there is none (zod's migration closed its entry on 2026-11-30, and sharp shipped on 2026-12-02). Since #819, `orval` generates
     zod-3 output by explicit configuration (`override.zod.version: 3`), so
     an in-range orval bump is an ordinary sweep candidate again: the
     codegen-drift check in CI catches any change in what it generates. So
@@ -500,6 +504,40 @@ re-gather it when the work is scheduled.
     trigger is recommended to read "a sweep runs when a High or Critical row
     is not parked", with moderates left to Dependabot. That change is David's
     to accept, and is in this pass's report.
+  - **Fifth pass, 2026-12-05.** `pnpm audit --prod` on `main` (`8cfcc8f`)
+    reports critical 0, high 0, moderate 14, low 1: OpenTelemetry
+    instrumentation packages (Sentry's), `fast-xml-parser`, `minimatch` and
+    `uuid`. High went from 3 to 0 because sharp's upgrade shipped (PR #1452,
+    2026-12-02). No sweep was run, for the third pass running. David accepted
+    the rule change put to him on 2026-11-30 in this pass (Q2: 1, 2026-12-05):
+    a sweep runs only for an unparked High or Critical row, and the trigger
+    above now says so. No individual triage was needed. The
+    one open grouped Dependabot PR, #1503 (`fast-xml-parser` 5.10.1 → 5.12.1,
+    `vitest` and `@vitest/mocker` 4.1.4 → 4.1.11), now installs and passes
+    Build, Test, Frontend Test and E2E Smoke, so the overrides failure of
+    #1376 did not recur on it. It is held, not merged: see *Dependabot #1503
+    held* below.
+
+- **Dependabot #1503 held: its `vitest` 4.1.11 is still vulnerable, and it splits the coverage provider (2026-12-05 `/maintenance`).**
+  - **What.** Replace the grouped bump #1503 with one that takes
+    `fast-xml-parser` to 5.12.1 and `vitest`, `@vitest/mocker` and
+    `@vitest/coverage-v8` together to 4.1.12.
+  - **Why deferred now.** #1503 cannot merge as it stands. Its
+    `dependency-review` check fails on two moderate advisories in
+    `@vitest/mocker` 4.1.11 (GHSA-qxg6-89mg-rqv8 and GHSA-xp26-3454-mjgp;
+    OSV gives 4.1.12 as the fix for both). Codex's one finding (P2) is that it
+    leaves `@vitest/coverage-v8` at 4.1.4 against `vitest` 4.1.11, which
+    declare exact peer versions of each other. And its review gate fails for
+    want of the Astra and Fable assessments of that round. All of these are
+    dev-only test tooling; the production change, `fast-xml-parser`, clears
+    one low and one moderate audit row and is not urgent.
+  - **Cost of waiting.** The test runner keeps a moderate dev-only advisory
+    (unauthenticated mock registration, reachable only while a test server
+    runs), and the API server keeps the two `fast-xml-parser` DoS-class rows.
+    Neither grows.
+  - **Revisit trigger.** Dependabot opens a group that reaches `vitest`
+    4.1.12 with its coverage provider, or the next `/maintenance` pass,
+    whichever comes first; at that pass a hand-made bump PR replaces #1503.
 
 - **recharts v2 → v3.**
   - **Launch plan placement (on my recommendation, David delegated 2026-10-13): not blocking.** Upgraded with Phase 13's dashboard rebuild, which rewrites the charts anyway, or sooner if a security advisory lands against v2.
@@ -511,6 +549,13 @@ re-gather it when the work is scheduled.
   - **Cost of waiting.** No further bugfixes or security patches on the v2 line.
   - **Revisit trigger.** Next time we do meaningful charts work, or a security
     advisory on recharts v2, or the weekly maintenance sweep judges it overdue.
+  - **Placement passed, 2026-12-05 `/maintenance`.** Phase 13's dashboard
+    merged (PR #1518), and on `main` at `8cfcc8f`
+    `artifacts/overhype-me/package.json` no longer lists recharts, and `git grep` finds it imported only in
+    `artifacts/mockup-sandbox/src/components/ui/chart.tsx`. The product no
+    longer runs recharts, so the exposure is the design sandbox's alone.
+    Re-parked on the same trigger, now read as charts work in the sandbox
+    or an advisory on v2.
 
 - **~~zod 3 → 4 (found 2026-11-01 `/maintenance`).~~ — CLOSED (2026-11-30 `/maintenance`).**
   - **Closed.** PR #1309 (*Dependencies: zod 3 → 4, clearing the production High advisory*) merged 2026-11-25. `pnpm audit --prod` on `main` (`96c8526`) no longer lists zod: its only High rows are sharp ×3. Kept as history:
@@ -1108,6 +1153,10 @@ re-gather it when the work is scheduled.
     moderation surfaces that the launch phases are still changing, which is
     this deferral's reason, so it waits for the Seed harvest. Everything else stays deferred, and
     the Seed pass still starts its window on 2026-10-12.
+  - **Checked 2026-12-05 `/maintenance`: not fired.** #628 still has Seed
+    unopened. 139 more PRs merged in this pass's window (2026-11-30 06:34 →
+    2026-12-05), about 120 of them product features and fixes. Nothing was
+    harvested; the Seed pass still starts its window on 2026-10-12.
 
 ---
 

@@ -295,6 +295,32 @@ force flag, so the retention floor lives in the purge's predicate: **any new
 caller of the force flag on restricted evidence bypasses it, and is a
 defect.**
 
+**The case's evidence going ends what child safety governs on the reports
+side (Issue #1636; plan `PLAN_PHASE9_CS_DESTRUCTION.md`).** When a Phase 9
+report hands an item to child safety, the item stays held (an unreleased
+hold claim), hidden (a `child_safety` restriction no path lifts), and its
+handling copies stop expiring. Reports upkeep (`childSafetyDisposal.ts`)
+ends that once two things are true:
+
+- every case linked to the item by any durable link has a case row with
+  `evidence_deleted_at` set;
+- no report on the item is open, and no other claim on it is unsatisfied.
+
+Then it destroys the item's handling copies, the original's files and the
+content row, and releases the hold. All of that happens in one
+transaction under the preservation boundary held exclusive, rechecked
+there. It reads the mark and never writes a case. It uses the force flag
+only on handling copies (`restricted/handling/`), never on evidence. The
+restriction stays.
+
+Exclusions and limits:
+
+- A fact or comment has no case, so this never acts on one.
+- A file another content row still names is left whole, and the failure
+  is alerted.
+- The destroyed original passes through the 7-day media backup like any
+  deletion (Q2, David 2026-12-05).
+
 **Evidence deliberately survives an account deletion.** Three FKs are
 `ON DELETE SET NULL` on purpose — `ncmec_reports.user_id`,
 `quarantined_memes.user_id`/`meme_id`, and `ncmec_reports.quarantine_id`
