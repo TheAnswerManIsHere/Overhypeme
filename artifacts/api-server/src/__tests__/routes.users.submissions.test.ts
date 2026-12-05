@@ -273,6 +273,22 @@ describe("GET /users/me/submissions — search", () => {
   });
 });
 
+describe("GET /users/me/submissions — the shared rule (plan PLAN_SEARCH_AND_FILTER.md §3)", () => {
+  it("counts a ninth word, and never matches a placeholder's spelling", async () => {
+    const { id, bearer } = await createUser();
+    const app = makeApp();
+    await db.insert(pendingReviewsTable).values([
+      { submittedText: "{NAME} one two three four five six seven eight nine", submittedById: id },
+      { submittedText: "{NAME} one two three four five six seven eight", submittedById: id },
+    ]);
+    const nine = "one two three four five six seven eight nine";
+    assert.equal((await pageAll(app, bearer, { type: "facts", status: "review", q: nine })).length, 1, "an item missing the ninth word is excluded");
+    assert.equal((await pageAll(app, bearer, { type: "facts", status: "review", q: "NAME" })).length, 0, "a token's spelling is not a word");
+    const counts = await request(app).get("/users/me/submissions/counts").set("authorization", bearer).query({ q: nine });
+    assert.equal(counts.body.matches.facts.review, 1, "the count agrees with the list");
+  });
+});
+
 describe("GET /users/me/submissions — what each card may show", () => {
   it("shows a declined fact's reason and note (Issue #1057)", async () => {
     const { id, bearer } = await createUser();

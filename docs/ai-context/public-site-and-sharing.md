@@ -99,6 +99,37 @@ pool matches the same for everyone. `pgvector` (`facts.embedding`,
 `artifacts/api-server/src/lib/embeddings.ts`) is used **exclusively for AI
 duplicate detection at moderation time** — search never touches it.
 
+**Every member list whose items carry words has the same filter** (plan §2,
+increment 3): the shared control, its words in the list's own address
+(`?q=`, replaced as typed), the predicate in the list's server reader before
+paging and before any cap, and on a first page the number that match. The
+rule's word splitting lives in `@workspace/api-zod` (`textMatch.ts`:
+`queryWords`, `matchesAllWords`), which the server's `queryTerms` reuses, so
+the two lists filtered where they are already whole split a query the same
+way: the Library's Search History (its twenty entries) and the Profile credit
+history (`artifacts/api-server/src/lib/credits/statement.ts`, lines kept by the words the card shows
+only after the running balances are computed, so a kept line shows the same
+balance after it and the account balance never moves). Per list:
+- **Library** (`artifacts/api-server/src/lib/myContent.ts`, `artifacts/api-server/src/lib/myLiked.ts`, `artifacts/api-server/src/lib/mySubmissions.ts`):
+  Overhypes match their fact's words and the subject's name; Memes their saved
+  caption, name included, or for a meme with none, the fallback caption (fact
+  words, and the owner's name where the fact has a name placeholder); Liked is
+  its own paged read (`GET /users/me/liked`, in the order the facts were first
+  reacted to: a changed reaction keeps its place) over fact words and tags; Submissions match submitted words (placeholders dropped, every
+  word counted), hashtags and the owner's comments; Recently deleted filters
+  before its 200 cap on the kind label shown ("Photo", "Generated image",
+  "Meme") and each item's words, never a storage path or an id. These are the
+  owner's lists, so names match (David, Q8 part 2). An item hidden while a report is
+  reviewed shows as a placeholder, so none of its words match; it stays in the
+  unfiltered list, and in Recently deleted its kind label still matches.
+- **Creator pages** (`artifacts/api-server/src/lib/creators.ts`, `GET /creators/:handle/:kind?q=`):
+  a public surface, so memes and Overhypes match their fact's words only, never
+  the name of whoever they are about (Q8 part 1); facts their words and tags.
+  Each list keeps `publiclyListable` / `factPublic`; the filter only narrows.
+- **Activity** (`artifacts/api-server/src/lib/activityFilter.ts`): the message, the quoted excerpt, and
+  on a rejection the reason as labelled and the team's note; the unread count
+  stays the whole feed's.
+
 **A tag is a filter on the Facts list, not a search.** A hashtag pill on any
 `FactCard` links to the Facts page filtered to that tag (`/?tags={tag}`,
 `artifacts/overhype-me/src/lib/facts-view.ts`; the bare address opens its tab and keeps the
@@ -170,7 +201,7 @@ viewing another user's submissions or memes.**
 The open tab is in the address (`?tab=`). **Submissions** is
 `components/library/SubmissionsPanel.tsx`: tabs by type (Facts, Comments),
 then by status (Under Review, Approved & Live, Declined, and No longer live
-only when it has items), with search, sort and paging, all in the address.
+only when it has items), with the shared filter, sort and paging, all in the address.
 Each submission has exactly one status, classified on the server by
 `api-server/src/lib/mySubmissions.ts` and read through
 `GET /users/me/submissions` and `/users/me/submissions/counts`; counts, search

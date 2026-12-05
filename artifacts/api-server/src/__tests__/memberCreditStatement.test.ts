@@ -195,6 +195,36 @@ describe("a member's credit statement (Issue #1461)", () => {
     assertReconciles(all);
   });
 
+  it("a filter keeps lines by the words shown, after the balances are computed, and finds an older match (plan PLAN_SEARCH_AND_FILTER.md §3)", async () => {
+    const userId = await member();
+    // An old pack, then more support grants than one page, newest last.
+    await grant(userId, "pack_grant", 5);
+    for (let i = 0; i < 15; i++) await grant(userId, "admin_grant", 1);
+    const unfiltered = await memberCreditStatement(userId, 1000);
+    const packLine = unfiltered.lines.find((l) => l.kind === "pack_grant")!;
+    assert.equal(unfiltered.matches, null, "no filter, no match count");
+
+    const s = await memberCreditStatement(userId, 10, undefined, undefined, "PACK credit");
+    assert.deepEqual(s.lines.map((l) => [l.kind, l.balanceAfter]), [["pack_grant", packLine.balanceAfter]], "the older match is found, with the balance it showed unfiltered");
+    assert.equal(s.balance, unfiltered.balance, "the account balance does not change");
+    assert.equal(s.matches, 1);
+    assert.equal(s.hasOlder, false);
+
+    const support = await memberCreditStatement(userId, 10, undefined, undefined, "support added");
+    assert.equal(support.lines.length, 10, "the page counts kept lines");
+    assert.equal(support.hasOlder, true);
+    assert.equal(support.matches, 15);
+    assert.equal((await memberCreditStatement(userId, 10, undefined, undefined, "pack nowhere")).lines.length, 0, "every word counts");
+    assert.equal((await memberCreditStatement(userId, 10, undefined, undefined, "pack_grant")).lines.length, 0, "the stored kind is not a word the member sees");
+
+    const app = buildTestApp({ kind: "authenticated", userId }, memberCreditsRouter);
+    const res = await request(app).get("/api/me/credits").query({ q: "credit pack" });
+    assert.equal(res.status, 200);
+    memberCreditStatementSchema.parse(res.body);
+    assert.equal(res.body.matches, 1);
+    assert.equal((await request(app).get("/api/me/credits").query({ q: "x".repeat(101) })).status, 400);
+  });
+
   it("a change between two requests leaves the second answer one consistent reading (scope C3)", async () => {
     const userId = await member();
     const lot = await grant(userId, "admin_grant", 20);

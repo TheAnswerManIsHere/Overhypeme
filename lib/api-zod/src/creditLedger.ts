@@ -100,6 +100,8 @@ export const memberCreditStatementSchema = z.object({
   balance: z.number().int(),
   lines: z.array(memberCreditLineSchema),
   hasOlder: z.boolean(),
+  // With a filter, how many lines in the whole history match it; null with none (plan PLAN_SEARCH_AND_FILTER.md §3).
+  matches: z.number().int().nullable(),
 }).strict();
 export type MemberCreditStatement = z.infer<typeof memberCreditStatementSchema>;
 

@@ -2,9 +2,11 @@
  * @purpose The /activity page: a signed-in user's paginated feed of status updates on their own submissions and comments, from posting to moderation outcome, read from /api/activity-feed, with mark-all-read.
  * @subsystem community
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
 import { useLocation, Link } from "wouter";
+import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -141,14 +143,21 @@ export default function ActivityFeed() {
   const [data, setData] = useState<FeedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address; the server matches what
+  // each card shows, before paging, and a changed filter starts from page one.
+  const [filter, setFilter] = useUrlFilter(() => setPage(1));
+  /** The latest request; an older answer that arrives late is dropped. */
+  const latest = useRef(0);
 
   const load = async (p = page) => {
+    const id = ++latest.current;
     setLoading(true);
     try {
-      const r = await fetch(`/api/activity-feed?page=${p}&limit=20`, { credentials: "include" });
-      if (r.ok) setData(await r.json() as FeedResponse);
+      const q = filter.trim() ? `&q=${encodeURIComponent(filter)}` : "";
+      const r = await fetch(`/api/activity-feed?page=${p}&limit=20${q}`, { credentials: "include" });
+      if (r.ok && id === latest.current) setData(await r.json() as FeedResponse);
     } finally {
-      setLoading(false);
+      if (id === latest.current) setLoading(false);
     }
   };
 
@@ -159,7 +168,8 @@ export default function ActivityFeed() {
 
   useEffect(() => {
     if (isAuthenticated) void load(page);
-  }, [isAuthenticated, page]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, page, filter]);
 
   if (authLoading) {
     return (
@@ -214,7 +224,17 @@ export default function ActivityFeed() {
           </div>
         )}
 
-        {data && data.entries.length === 0 && (
+        <ListFilter
+          value={filter}
+          onChange={setFilter}
+          listName="your activity"
+          matches={filter && data ? data.total : null}
+          className="mb-6"
+        />
+
+        {data && data.entries.length === 0 && filter && <ListFilterEmpty q={filter} onClear={() => setFilter("")} />}
+
+        {data && data.entries.length === 0 && !filter && (
           <div className="text-center py-20 text-muted-foreground">
             <Activity className="w-14 h-14 mx-auto mb-4 opacity-20" />
             <p className="text-lg">No activity yet.</p>

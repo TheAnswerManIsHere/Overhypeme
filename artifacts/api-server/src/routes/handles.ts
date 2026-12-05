@@ -11,6 +11,7 @@ import { requireVerifiedAccount } from "../lib/verifiedAccount";
 import { claimHandle, handleAllowance, judgeHandle, reassignHandle, resolveHandle, suggestHandle } from "../lib/handles";
 import { listCreatorFacts, listCreatorMemes, listCreatorOverhypes, loadCreatorHeader, parseCursor } from "../lib/creators";
 import { buildFactSummaries } from "../lib/factSummaries";
+import { parseFilterParam } from "../lib/textMatch";
 import { requireAdmin } from "./admin";
 
 const router: IRouter = Router();
@@ -114,7 +115,7 @@ router.get("/creators/:handle", async (req: Request, res: Response) => {
   res.json({ creator: { ...header, isYou: req.user?.id === userId } });
 });
 
-// GET /creators/:handle/:kind?before= — one page of public memes, public
+// GET /creators/:handle/:kind?before=&q= — one page of public memes, public
 // Overhypes or approved facts, newest first; `next` is null at the end. Facts
 // go out as the summaries every fact list sends, so the page draws them with
 // the feed's card, reactions and comments.
@@ -125,11 +126,13 @@ router.get("/creators/:handle/:kind", async (req: Request, res: Response) => {
   // preview card is: a page opened before a rename keeps working (PR #1543 round 1).
   const userId = await creatorOf(req, res, { followRedirect: true });
   if (!userId) return;
+  const filter = parseFilterParam(req.query["q"]);
+  if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
   const before = parseCursor(req.query["before"]);
-  if (kind === "memes") { res.json({ kind, ...(await listCreatorMemes(userId, before)) }); return; }
-  if (kind === "overhypes") { res.json({ kind, ...(await listCreatorOverhypes(userId, before)) }); return; }
-  const facts = await listCreatorFacts(userId, before);
-  res.json({ kind, items: await buildFactSummaries(facts.items, req.user?.id), next: facts.next });
+  if (kind === "memes") { res.json({ kind, ...(await listCreatorMemes(userId, before, filter.q)) }); return; }
+  if (kind === "overhypes") { res.json({ kind, ...(await listCreatorOverhypes(userId, before, filter.q)) }); return; }
+  const facts = await listCreatorFacts(userId, before, filter.q);
+  res.json({ kind, items: await buildFactSummaries(facts.items, req.user?.id), next: facts.next, matches: facts.matches });
 });
 
 export default router;
