@@ -601,12 +601,13 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       await expect(row(email).getByText("SUSPENDED"), "6a: unsuspending clears the mark").toHaveCount(0);
 
       // Support desk, increment 3 — the four tabs read the real server: what they agreed to at sign-up,
-      // their live sign-in (never a credential), their email lists, and History naming each admin change.
+      // their sign-ins (none live after the suspension), their email lists, and History naming each admin change.
       await sheet.getByTestId("member-tab-account").click();
       await expect(sheet.getByTestId("member-legal-list"), "increment 3: the Account tab lists what they agreed to").toBeVisible();
       await expect(sheet.getByTestId("member-first-name"), "increment 3: first name is edited in the form").toHaveValue("E2E");
       await sheet.getByTestId("member-tab-signin").click();
-      await expect(sheet.getByTestId("member-sessions"), "increment 3: the registration's sign-in is listed").toContainText("ends");
+      // The suspension above signed them out everywhere (plan, Must Not Change), so no sign-in is live.
+      await expect(sheet.getByTestId("member-sessions"), "increment 3: the suspension above ended the registration's sign-in").toContainText("Not signed in anywhere.");
       await expect(sheet.getByTestId("member-last-password-sign-in"), "increment 3: no password sign-in yet").toHaveText("Not recorded");
       await sheet.getByTestId("member-tab-email").click();
       await expect(sheet.getByTestId("member-email-choices"), "increment 3: each list is shown").toContainText("Fact of the Day");
