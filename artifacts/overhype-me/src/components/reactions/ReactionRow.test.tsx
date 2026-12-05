@@ -163,7 +163,7 @@ describe("ReactionRow", () => {
 describe("syncAfterReaction", () => {
   const keys = [
     ["/api/facts", { sort: "top" }], ["/api/facts/5"], ["/api/facts/5/related"], ["/api/facts/5/comments", { sort: "top" }],
-    ["/api/users/me"], ["listFactMemes", 5, "community", "top"], ["meme-page", "abc"], ["profile-my-memes"], ["overhypes", "o1"],
+    ["/api/users/me"], ["my-liked", "/api/users/me/liked"], ["my-liked", "/api/users/me/liked?q=moon"], ["listFactMemes", 5, "community", "top"], ["meme-page", "abc"], ["profile-my-memes"], ["overhypes", "o1"],
     ["something-else"],
   ];
   const refreshed = (type: "fact" | "meme" | "comment" | "overhype") => {
@@ -174,7 +174,8 @@ describe("syncAfterReaction", () => {
   };
 
   it("refreshes exactly the views that show each kind of item", () => {
-    expect(refreshed("fact")).toEqual(["/api/facts", "/api/facts/5", "/api/facts/5/related", "/api/users/me"]);
+    // The Library's Liked list, under every filter, follows a fact reaction (PR #1658 round 1).
+    expect(refreshed("fact")).toEqual(["/api/facts", "/api/facts/5", "/api/facts/5/related", "/api/users/me", "my-liked", "my-liked"]);
     expect(refreshed("comment")).toEqual(["/api/facts/5/comments"]);
     expect(refreshed("meme")).toEqual(["listFactMemes", "meme-page", "profile-my-memes"]);
     expect(refreshed("overhype")).toEqual(["overhypes"]);

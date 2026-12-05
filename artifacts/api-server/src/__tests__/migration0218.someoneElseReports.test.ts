@@ -1,5 +1,5 @@
 /**
- * @purpose Migration 0217 (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4): content_restrictions accepts the `same_photo` cause and still refuses an unknown one, keeping every existing restriction; the two new tables hold at most one unlifted account restriction per account and one refusal per file and report; the account restriction dies with the account and a refusal with its report. A re-run changes nothing.
+ * @purpose Migration 0218 (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4): content_restrictions accepts the `same_photo` cause and still refuses an unknown one, keeping every existing restriction; the two new tables hold at most one unlifted account restriction per account and one refusal per file and report; the account restriction dies with the account and a refusal with its report. A re-run changes nothing.
  * @subsystem legal-safety
  */
 import { describe, it, before, after } from "node:test";
@@ -13,8 +13,8 @@ import { db, pool } from "@workspace/db";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
-const MIGRATION_SQL = readFileSync(path.join(ROOT, "lib/db/migrations/0217_someone_else_reports.sql"), "utf8");
-const P = `t-0217-${randomUUID().slice(0, 8)}-`;
+const MIGRATION_SQL = readFileSync(path.join(ROOT, "lib/db/migrations/0218_someone_else_reports.sql"), "utf8");
+const P = `t-0218-${randomUUID().slice(0, 8)}-`;
 const SHA = randomUUID().replace(/-/g, "").padEnd(64, "a");
 
 async function runMigration(): Promise<void> {
@@ -22,7 +22,7 @@ async function runMigration(): Promise<void> {
   try { await client.query(MIGRATION_SQL); } finally { client.release(); }
 }
 
-describe("migration 0217: Someone Else report consequences", () => {
+describe("migration 0218: Someone Else report consequences", () => {
   let existing = 0;
   let reportId = 0;
 

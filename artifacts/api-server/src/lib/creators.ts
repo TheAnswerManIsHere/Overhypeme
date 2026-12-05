@@ -2,13 +2,14 @@
  * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public Overhypes, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an Overhype also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
  * @subsystem studio
  */
-import { and, desc, eq, isNotNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { factsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
 import { publicPageShown } from "./contentVisibility";
 import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
+import { COUNT, allTermsMatch, factMatches, factWords, matchCount, queryTerms } from "./textMatch";
 import { overhypeImageUrl } from "./overhypes";
 import { profilePictureUrl } from "./profilePicture";
 
@@ -82,34 +83,62 @@ function page<T extends { id: number }, U>(rows: T[], map: (r: T) => U): { items
   return { items: shown.map(map), next: rows.length > PAGE_SIZE ? String(shown[shown.length - 1]!.id) : null };
 }
 
-export async function listCreatorMemes(userId: string, cursor: number | null) {
-  const rows = await db.select().from(memesTable)
-    .where(and(eq(memesTable.createdById, userId), publiclyListable(memesTable), cursor ? lt(memesTable.id, cursor) : undefined))
-    .orderBy(desc(memesTable.id)).limit(PAGE_SIZE + 1);
-  return page(rows, (r) => ({
-    id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: r.imageUrl, factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
-    createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
-  }));
+// ── The filter (plan PLAN_SEARCH_AND_FILTER.md §2–3) ─────────────────
+//
+// A public surface: a meme or an Overhype matches on its fact's words only,
+// never on the name of whoever it is about (David, Q8 part 1); a fact on its
+// words and its tags. The filter only narrows each list's own rule above, and
+// a filtered first page also says how many items match.
+
+/** A meme's or an Overhype's fact words, by the row's fact id. */
+function factWordsOf(factId: AnyColumn, q: string | undefined): SQL | undefined {
+  return allTermsMatch(queryTerms(q), (p) => [sql`EXISTS (SELECT 1 FROM facts cf WHERE cf.id = ${factId} AND ${factWords(sql`cf.text`)} ILIKE ${p})`]);
 }
 
-export async function listCreatorOverhypes(userId: string, cursor: number | null) {
+export async function listCreatorMemes(userId: string, cursor: number | null, q?: string) {
+  const filter = factWordsOf(memesTable.factId, q);
+  const scope = and(eq(memesTable.createdById, userId), publiclyListable(memesTable), filter);
+  const [rows, matches] = await Promise.all([
+    db.select().from(memesTable)
+      .where(and(scope, cursor ? lt(memesTable.id, cursor) : undefined))
+      .orderBy(desc(memesTable.id)).limit(PAGE_SIZE + 1),
+    matchCount(filter, cursor, () => db.select(COUNT).from(memesTable).where(scope)),
+  ]);
+  return { ...page(rows, (r) => ({
+    id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: r.imageUrl, factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
+    createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
+  })), matches };
+}
+
+export async function listCreatorOverhypes(userId: string, cursor: number | null, q?: string) {
   const a = userAiImagesTable;
-  const rows = await db
-    .select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal })
-    .from(a)
-    .innerJoin(factsTable, eq(factsTable.id, a.factId))
-    .where(and(eq(a.userId, userId), overhypeListable(), cursor ? lt(a.id, cursor) : undefined))
-    .orderBy(desc(a.id)).limit(PAGE_SIZE + 1);
-  return page(rows, (r) => ({
+  // The fact is joined here, so its words are read from the row itself.
+  const filter = allTermsMatch(queryTerms(q), (p) => [sql`${factWords(factsTable.text)} ILIKE ${p}`]);
+  const scope = and(eq(a.userId, userId), overhypeListable(), filter);
+  const [rows, matches] = await Promise.all([
+    db
+      .select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal })
+      .from(a)
+      .innerJoin(factsTable, eq(factsTable.id, a.factId))
+      .where(and(scope, cursor ? lt(a.id, cursor) : undefined))
+      .orderBy(desc(a.id)).limit(PAGE_SIZE + 1),
+    matchCount(filter, cursor, () => db.select(COUNT).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(scope)),
+  ]);
+  return { ...page(rows, (r) => ({
     id: r.id, slug: r.slug!, imageUrl: overhypeImageUrl(r.slug!), factId: r.factId,
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts, reactionTotal: r.reactionTotal,
-  }));
+  })), matches };
 }
 
 /** Approved facts anyone may read (live and not restricted by a report), credited to their submitter: whole rows, for the fact summaries every fact list sends. */
-export async function listCreatorFacts(userId: string, cursor: number | null) {
-  const rows = await db.select().from(factsTable)
-    .where(and(eq(factsTable.submittedById, userId), factPublic(), cursor ? lt(factsTable.id, cursor) : undefined))
-    .orderBy(desc(factsTable.id)).limit(PAGE_SIZE + 1);
-  return page(rows, (r) => r);
+export async function listCreatorFacts(userId: string, cursor: number | null, q?: string) {
+  const filter = factMatches(q);
+  const scope = and(eq(factsTable.submittedById, userId), factPublic(), filter);
+  const [rows, matches] = await Promise.all([
+    db.select().from(factsTable)
+      .where(and(scope, cursor ? lt(factsTable.id, cursor) : undefined))
+      .orderBy(desc(factsTable.id)).limit(PAGE_SIZE + 1),
+    matchCount(filter, cursor, () => db.select(COUNT).from(factsTable).where(scope)),
+  ]);
+  return { ...page(rows, (r) => r), matches };
 }

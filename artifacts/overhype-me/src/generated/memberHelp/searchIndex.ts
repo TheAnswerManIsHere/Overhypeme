@@ -14,7 +14,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "why-does-every-fact-have-a-name-in-it",
     "sectionTitle": "Why does every fact have a name in it?",
-    "text": "Why does every fact have a name in it? Every fact is written so it can be about anyone. The name you give, and its pronouns, are filled in wherever the fact talks about its hero, so the whole site reads as if it were written about that person. The first time you visit, we ask for a name. It can be yours or a friend's. To change it later, use the name tag beside As: at the top of the page. Signed in, the name tag opens your profile , where your own name and pronouns are kept."
+    "text": "Why does every fact have a name in it? Every fact is written so it can be about anyone. The name you give, and its pronouns, are filled in wherever the fact talks about its hero, so the whole site reads as if it were written about that person. The first time you visit, we ask for a name. It can be yours or a friend's. To change it later, use the name tag at the top of the page: beside As: on a computer, and at the top right on a phone. Signed in, your own name and pronouns are kept on your profile : the name tag opens it on a computer, and on a phone your picture at the top right does."
   },
   {
     "doc": "home",
@@ -38,7 +38,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "what-can-i-do-with-a-fact-in-the-list",
     "sectionTitle": "What can I do with a fact in the list?",
-    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
+    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. On a phone the list is shorter: each fact shows its words and one line with its reactions and, on Hot Now and G.O.A.T , its number. Tap it to open the full card, with all its actions, where tapping the fact's words opens its page. Collapse closes it again, and opening another fact closes the one before. A comment you started stays where you left it. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
+  },
+  {
+    "doc": "home",
+    "section": "what-is-the-welcome-back-fact",
+    "sectionTitle": "What is the \"Welcome back\" fact?",
+    "text": "What is the \"Welcome back\" fact? When you come back after a week or more away, a slim Welcome back line above the list offers one hot fact you haven't been shown. Tap it to open the fact, or tap × to close it. It appears at most once each time you visit. We know which facts you've been shown from what this browser has shown you, and, when you're signed in, from your account, so a fact you read on your phone isn't offered again on your computer. Facts you read before this was added can't be counted. The Privacy Policy says what we keep."
   },
   {
     "doc": "home",
@@ -140,7 +146,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-i-make-a-fact-about-someone-else",
     "sectionTitle": "How do I make a fact about someone else?",
-    "text": "How do I make a fact about someone else? Use the name tag beside As: at the top of the page. Type their name, pick their pronouns and choose Apply . Every fact then reads as if it were written about them. Signed in, the name tag opens your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
+    "text": "How do I make a fact about someone else? Use the name tag at the top of the page: beside As: on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose Apply . Every fact then reads as if it were written about them. Signed in, change the name on your profile instead. Changing the name only changes how facts look to you. Nobody else sees the name you typed."
   },
   {
     "doc": "facts",

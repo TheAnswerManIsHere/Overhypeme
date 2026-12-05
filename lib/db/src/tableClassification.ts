@@ -146,7 +146,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   content_restrictions: { class: "excluded", excluded: "childSafety" },
   preservation_claims: { class: "excluded", excluded: "childSafety" },
   handling_copies: { class: "excluded", excluded: "childSafety" },
-  // A friend's photo, increment 4 (0217): an upheld "that's me" report's
+  // A friend's photo, increment 4 (0218): an upheld "that's me" report's
   // consequences hang off a report, which is never copied.
   someone_else_account_restrictions: { class: "excluded", excluded: "childSafety" },
   someone_else_refused_photos: { class: "excluded", excluded: "childSafety" },

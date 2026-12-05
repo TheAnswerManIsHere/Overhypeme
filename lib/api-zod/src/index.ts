@@ -32,3 +32,4 @@ export * from "./factReading";
 export * from "./factAttention";
 export * from "./creditLedger";
 export * from "./handleRule";
+export * from "./textMatch";

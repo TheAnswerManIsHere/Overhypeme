@@ -5,7 +5,7 @@ A fact's page shows one fact with the name you chose, the memes people made from
 
 ## How do I make a fact about someone else?
 
-Use the name tag beside **As:** at the top of the page. Type their name, pick their pronouns and choose **Apply**. Every fact then reads as if it were written about them. Signed in, the name tag opens your profile instead.
+Use the name tag at the top of the page: beside **As:** on a computer, and at the top right on a phone. Type their name, pick their pronouns and choose **Apply**. Every fact then reads as if it were written about them. Signed in, change the name on your profile instead.
 
 Changing the name only changes how facts look to you. Nobody else sees the name you typed.
 

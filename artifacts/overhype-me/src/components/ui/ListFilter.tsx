@@ -4,10 +4,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { ListFilter as FilterIcon, X } from "lucide-react";
-import { cn } from "./Button";
-
-/** The longest filter any list accepts; the server refuses a longer one. */
-const MAX_FILTER_LENGTH = 100;
+import { MAX_QUERY_LENGTH } from "@workspace/api-zod";
+import { Button, cn } from "./Button";
 
 /** How long typing pauses before the list is asked to narrow. */
 const SETTLE_MS = 300;
@@ -57,7 +55,7 @@ export function ListFilter({
         <input
           type="text"
           value={text}
-          maxLength={MAX_FILTER_LENGTH}
+          maxLength={MAX_QUERY_LENGTH}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape" && text) { e.preventDefault(); clear(); } }}
           placeholder={`Filter ${listName}`}
@@ -80,6 +78,16 @@ export function ListFilter({
           {matches === 1 ? "1 match" : `${matches} matches`}
         </span>
       )}
+    </div>
+  );
+}
+
+/** A filtered list with nothing in it: what was filtered, and the way back to the whole list. */
+export function ListFilterEmpty({ q, onClear, className }: { q: string; onClear: () => void; className?: string }) {
+  return (
+    <div className={cn("text-center py-12 bg-card border-2 border-dashed border-border rounded-sm", className)} data-testid="list-filter-empty">
+      <p className="text-muted-foreground text-lg font-medium mb-4">Nothing here matches "{q}".</p>
+      <Button variant="outline" size="sm" onClick={onClear}>Clear filter</Button>
     </div>
   );
 }

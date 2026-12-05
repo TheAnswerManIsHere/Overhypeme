@@ -425,3 +425,61 @@ test("an older Overhype's \"Made with AI\" label sits on the picture's lower-lef
     }
   }
 });
+
+// The share dialog shows the fact being shared (Issue #1526, plan
+// docs/plans/PLAN_SHARE_DIALOG_FACT.md): on arrival from "Send this to a
+// friend" it reads the fact about a stand-in, then about the person typed in,
+// never the sender, and the link it sends is still the fact's own (C1: no unit
+// test catches the fact page dropping its `path`).
+test("the share dialog from \"Send this to a friend\" shows the fact for the recipient, and its link is the fact's", async ({ page }) => {
+  await seedIdentity(page, "Quintessa Sender", "she/her");
+  await page.addInitScript(() => {
+    (window as unknown as { __opened: string[] }).__opened = [];
+    window.open = ((url?: string | URL) => { (window as unknown as { __opened: string[] }).__opened.push(String(url)); return null; }) as typeof window.open;
+  });
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await page.goto(`/facts/${FACT_ID}?share=1&${TAGS}`);
+  const dialog = page.getByRole("dialog");
+  const fact = dialog.getByTestId("share-modal-fact");
+  await expect(fact).toHaveText('"Your friend out-lifted the forklift."');
+
+  await dialog.getByPlaceholder(/e\.g\. David/).fill("Raena");
+  await expect(fact).toHaveText('"Raena out-lifted the forklift."');
+  await dialog.getByRole("button", { name: /next/i }).click();
+  await expect(fact).toHaveText('"Raena out-lifted the forklift."');
+  await expect(dialog).not.toContainText("Quintessa");
+  await expect(dialog).not.toContainText("{");
+
+  await dialog.getByTestId("share-modal-whatsapp").click();
+  const opened = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
+  expect(opened).toHaveLength(1);
+  const sent = decodeURIComponent(opened[0]!);
+  expect(sent).toContain('"Raena out-lifted the forklift."');
+  expect(sent).not.toContain("Quintessa");
+  const link = new URL(sent.slice(sent.indexOf("http", 10)));
+  expect(link.pathname).toMatch(new RegExp(`/facts/${FACT_ID}$`));
+  expect(link.searchParams.get("displayName")).toBe("Raena");
+  expect(link.searchParams.get("pronouns")).toBe("she/her");
+  expect(link.searchParams.get("s")).toBe("1");
+});
+
+test("on a phone, a long fact shows in full in the share dialog and the name field and Next stay reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await seedIdentity(page);
+  const long = Array.from({ length: 12 }, (_, i) => `{NAME} once out-lifted forklift number ${i + 1} before breakfast.`).join(" ");
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: long, canOverhype: true })] });
+  await page.goto(`/facts/${FACT_ID}?share=1`);
+  const dialog = page.getByRole("dialog");
+  const fact = dialog.getByTestId("share-modal-fact");
+  await expect(fact).toContainText("forklift number 12 before breakfast.");
+  const name = dialog.getByPlaceholder(/e\.g\. David/);
+  await name.scrollIntoViewIfNeeded();
+  await expect(name).toBeInViewport();
+  await name.fill("Raena");
+  await expect(fact).toContainText("Raena once out-lifted forklift number 12");
+  const next = dialog.getByRole("button", { name: /next/i });
+  await next.scrollIntoViewIfNeeded();
+  await expect(next).toBeInViewport();
+  await next.click();
+  await expect(dialog.getByTestId("share-options")).toBeVisible();
+});
