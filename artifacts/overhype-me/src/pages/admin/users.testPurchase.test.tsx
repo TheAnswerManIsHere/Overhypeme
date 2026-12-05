@@ -62,3 +62,46 @@ describe("Admin → Users: May make test purchases", () => {
     expect(screen.getByTestId("admin-user-may-test-purchase").getAttribute("aria-checked")).toBe("true");
   });
 });
+
+describe("Admin → Users: a slow result never lands on another account (PR #1608, review round 1)", () => {
+  const other = { ...base, id: "u-2", email: "bea@test.local", displayName: "Bea Other", isAdmin: false, mayTestPurchase: false, mayTestPurchaseIsDefault: true };
+  let release: (r: Response) => void;
+  let saves: Array<{ url: string; body: unknown }>;
+
+  beforeEach(() => {
+    saves = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (url.startsWith("/api/admin/users?")) return Promise.resolve(new Response(JSON.stringify({ users: [base, other], total: 2, page: 1, limit: 50 })));
+      if (method === "PATCH") {
+        saves.push({ url, body: JSON.parse(String(init!.body)) });
+        // The first PATCH (on Tess) is held until the test releases it.
+        if (saves.length === 1) return new Promise<Response>((r) => { release = r; });
+        return Promise.resolve(new Response(JSON.stringify({ success: true, user: other })));
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 404 }));
+    }));
+  });
+
+  for (const [name, act] of [
+    ["the switch", () => fireEvent.click(screen.getByTestId("admin-user-may-test-purchase"))],
+    ["Save", () => fireEvent.click(screen.getByTestId("admin-user-save"))],
+  ] as const) {
+    it(`${name}: Tess's late result updates her row, and the editor stays on Bea; the next Save targets Bea`, async () => {
+      render(<AdminUsers />);
+      fireEvent.click(await screen.findByText("Tess Tester"));
+      await screen.findByTestId("admin-user-may-test-purchase");
+      act();
+      await waitFor(() => expect(saves).toHaveLength(1));
+      fireEvent.click(screen.getAllByText("Bea Other")[0]);
+      await waitFor(() => expect(screen.getByDisplayValue("bea@test.local")).toBeTruthy());
+      release(new Response(JSON.stringify({ success: true, user: { ...base, mayTestPurchase: false, mayTestPurchaseIsDefault: false } })));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.getByDisplayValue("bea@test.local")).toBeTruthy();
+      expect(screen.queryByDisplayValue("tester@test.local")).toBeNull();
+      fireEvent.click(screen.getByTestId("admin-user-save"));
+      await waitFor(() => expect(saves).toHaveLength(2));
+      expect(saves[1]!.url).toBe("/api/admin/users/u-2");
+    });
+  }
+});

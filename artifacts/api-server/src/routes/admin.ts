@@ -697,7 +697,7 @@ router.post("/admin/users/:id/grant-lifetime", requireAdmin, async (req: Request
     }
 
     const [updated] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
-    res.json({ success: true, user: updated });
+    res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Grant failed";
     res.status(500).json({ error: msg });
@@ -836,7 +836,7 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
     });
 
     const { passwordHash: _omit, ...safeUser } = created;
-    res.status(201).json({ success: true, user: safeUser });
+    res.status(201).json({ success: true, user: { ...safeUser, ...testPurchaseView(safeUser) } });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("duplicate key") || msg.includes("unique")) {
@@ -1285,7 +1285,7 @@ router.post("/admin/users/:id/verify-email", requireAdmin, async (req: Request, 
 
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
 
-  res.json({ success: true, user: updated });
+  res.json({ success: true, user: { ...updated, ...testPurchaseView(updated) } });
 });
 
 // GET /api/admin/users/:id/spend — monthly spend history for any user (computed at request time)

@@ -280,6 +280,18 @@ export default function AdminUsers() {
       .finally(() => { if (isLatest()) setMembershipLoading(false); });
   }
 
+  /**
+   * A finished action on one account: its list entry always takes the result,
+   * and the open editor only while it still shows that account. Without the
+   * guard, a slow response for A arriving after B was selected put A back in
+   * the editor under B's draft, so Save wrote B's edits to A (PR #1608, review
+   * round 1).
+   */
+  function applyUserResult(updated: User) {
+    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+    setSelectedUser((prev) => (prev?.id === updated.id ? updated : prev));
+  }
+
   function selectUser(user: User) {
     setSelectedUser(user);
     setTestPurchaseError(null);
@@ -318,8 +330,7 @@ export default function AdminUsers() {
       const data = (await res.json()) as { success?: boolean; user?: User; error?: string };
       if (!res.ok) throw new Error(data.error ?? "Grant failed");
       if (data.user) {
-        setUsers((prev) => prev.map((u) => (u.id === data.user!.id ? data.user! : u)));
-        setSelectedUser(data.user!);
+        applyUserResult(data.user);
       }
       setLifetimeActionResult({ type: "success", message: "Legendary for Life granted." });
       fetchMembership(selectedUser.id);
@@ -368,8 +379,7 @@ export default function AdminUsers() {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "Correction failed");
       const updated: User = { ...selectedUser, dateOfBirth: dobCorrection, ageRefusedAt: null };
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      setSelectedUser(updated);
+      applyUserResult(updated);
       setDobCorrection("");
       setSaveResult({
         type: "success",
@@ -394,9 +404,7 @@ export default function AdminUsers() {
       });
       const data = (await res.json()) as { success?: boolean; user?: User; error?: string };
       if (!res.ok) throw new Error(data.error ?? "Verification failed");
-      const updated = data.user!;
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      setSelectedUser(updated);
+      applyUserResult(data.user!);
     } catch (err) {
       setSaveResult({ type: "error", message: err instanceof Error ? err.message : "Verification failed" });
     } finally {
@@ -425,9 +433,7 @@ export default function AdminUsers() {
       });
       const data = (await res.json()) as { success?: boolean; user?: User; error?: string };
       if (!res.ok) throw new Error(data.error ?? "Save failed");
-      const updated = data.user!;
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      setSelectedUser(updated);
+      applyUserResult(data.user!);
       setSaveResult({ type: "success", message: "Saved successfully." });
     } catch (err) {
       setSaveResult({ type: "error", message: err instanceof Error ? err.message : "Save failed" });
@@ -453,9 +459,7 @@ export default function AdminUsers() {
       });
       const data = (await res.json()) as { user?: User; error?: string };
       if (!res.ok || !data.user) throw new Error(data.error ?? "Couldn't save. Try again.");
-      const updated = data.user;
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      setSelectedUser(updated);
+      applyUserResult(data.user);
     } catch (err) {
       setTestPurchaseError(err instanceof Error ? err.message : "Couldn't save. Try again.");
     } finally {
@@ -568,9 +572,7 @@ export default function AdminUsers() {
       const res = await fetch(`/api/admin/users/${selectedUser.id}/handle/reassign`, { method: "POST", credentials: "include" });
       const data = (await res.json().catch(() => ({}))) as { to?: string; error?: string };
       if (!res.ok || !data.to) throw new Error(data.error ?? "Reassigning the handle failed");
-      const updated: User = { ...selectedUser, handle: data.to };
-      setSelectedUser(updated);
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      applyUserResult({ ...selectedUser, handle: data.to });
       setSaveResult({ type: "success", message: `Handle replaced: now @${data.to}.` });
     } catch (err) {
       setSaveResult({ type: "error", message: (err as Error).message });
@@ -598,8 +600,7 @@ export default function AdminUsers() {
       const updated: User = suspend
         ? { ...selectedUser, suspendedAt: new Date().toISOString(), suspendedReason: reason }
         : { ...selectedUser, suspendedAt: null, suspendedReason: null };
-      setUsers((prev) => prev.map((u) => u.id === updated.id ? updated : u));
-      setSelectedUser(updated);
+      applyUserResult(updated);
       setSuspendDraft(null);
       setSaveResult({ type: "success", message: suspensionResultMessage(suspend ? "suspend" : "unsuspend", data) });
     } catch (err) {
@@ -1440,7 +1441,7 @@ export default function AdminUsers() {
 
             {/* Actions */}
             <div className="flex gap-3 pt-1">
-              <Button onClick={saveUser} isLoading={saving} className="flex-1">
+              <Button onClick={saveUser} isLoading={saving} className="flex-1" data-testid="admin-user-save">
                 <Save className="w-4 h-4" /> Save Changes
               </Button>
               <Button variant="outline" onClick={clearSelection} className="flex-1">

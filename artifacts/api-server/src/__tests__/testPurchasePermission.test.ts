@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import type Stripe from "stripe";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { adminConfigTable, stripeCheckoutRequestLedgerTable } from "@workspace/db/schema";
 
@@ -157,6 +157,8 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
   after(async () => {
     if (userIds.length) {
       await db.delete(stripeCheckoutRequestLedgerTable).where(inArray(stripeCheckoutRequestLedgerTable.userId, userIds));
+      // The lifetime grant in the admin-response test leaves history rows that restrict the user delete.
+      await db.execute(sql`DELETE FROM membership_history WHERE user_id IN ${userIds} OR performed_by_admin_id IN ${userIds}`);
       await db.delete(usersTable).where(inArray(usersTable.id, userIds));
     }
   });
@@ -270,6 +272,29 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
     const ignored = await request(app).patch(`/api/admin/users/${member.id}`).set("authorization", `Bearer ${admin.sid}`).send({ mayTestPurchase: "yes", displayName: "Tester Person" });
     assert.equal(ignored.status, 200, JSON.stringify(ignored.body));
     assert.equal(ignored.body.user.mayTestPurchase, true, "a non-boolean is ignored, as for the route's other switches");
+  });
+
+  it("every admin user response the Users page installs carries the effective switch (round 1, 4807542813)", async () => {
+    useAccount(false);
+    const admin = await buyer({ isAdmin: true });
+    const target = await buyer({ isAdmin: true });
+    const expectDefaultOn = (body: { user?: Record<string, unknown> }, why: string) => {
+      assert.equal(body.user?.["mayTestPurchase"], true, why);
+      assert.equal(body.user?.["mayTestPurchaseIsDefault"], true, why);
+    };
+    const verified = await request(app).post(`/api/admin/users/${target.id}/verify-email`).set("authorization", `Bearer ${admin.sid}`).send({});
+    assert.equal(verified.status, 200, JSON.stringify(verified.body));
+    expectDefaultOn(verified.body, "verify-email");
+    const granted = await request(app).post(`/api/admin/users/${target.id}/grant-lifetime`).set("authorization", `Bearer ${admin.sid}`).send({ reason: "test" });
+    assert.equal(granted.status, 200, JSON.stringify(granted.body));
+    expectDefaultOn(granted.body, "grant-lifetime");
+    const email = `${PREFIX}created-${randomUUID().slice(0, 6)}@test.local`;
+    const created = await request(app).post("/api/admin/users").set("authorization", `Bearer ${admin.sid}`)
+      .send({ email, password: "a-long-password-1", displayName: "Created Admin", isAdmin: true });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    userIds.push(created.body.user.id);
+    expectDefaultOn(created.body, "create");
+    assert.equal(created.body.user.passwordHash, undefined, "the password hash stays out of the response");
   });
 
   it("admins are allowed by default by all three grants, and an explicit off refuses them", async () => {
