@@ -51,6 +51,15 @@ export async function enterCopyBoundary(tx: Pick<Executor, "execute">, mode: "ad
 
 const INTIMATE = sql`(${contentReportsTable.category} = 'about_me' AND ${contentReportsTable.intimate})`;
 
+/**
+ * The report named something that existed at intake. Its key is otherwise
+ * only what was typed, and is never an item's identity for matching (Codex,
+ * PR #1661 round 1): a report about nothing matches nothing. Read from the
+ * intake snapshot, never from whether the item exists today, so deleting the
+ * original leaves matching in place (Product Intent 4).
+ */
+const EXISTED = sql`((${contentReportsTable.targetSnapshot}->>'existed') IS DISTINCT FROM 'false')`;
+
 export function isIntimate(report: Pick<ContentReport, "category" | "intimate">): boolean {
   return report.category === "about_me" && report.intimate;
 }
@@ -122,7 +131,7 @@ export async function catchUpMatchHashes(): Promise<void> {
  * nothing.
  */
 const MATCHING = sql`(
-  ${INTIMATE} AND (
+  ${INTIMATE} AND ${EXISTED} AND (
     ${contentReportsTable.status} <> 'closed'
     OR (${contentReportsTable.resolution} = 'upheld' AND EXISTS (
       SELECT 1 FROM content_restrictions cr
@@ -242,6 +251,9 @@ export async function admitMeme(tx: Executor, memeId: number, source: { kind: "p
  * found before the decision.
  */
 export async function discoverCopies(tx: Executor, report: ContentReport): Promise<KnownCopy[]> {
+  // A report about nothing that existed has no copies, including any listed
+  // before this guard (Codex, PR #1661 round 1).
+  if (report.targetSnapshot.existed === false) return [];
   if (report.hashState == null) {
     const [fresh] = await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, report.id)).limit(1);
     if (fresh && fresh.hashState == null) await recordHashes(tx, fresh);

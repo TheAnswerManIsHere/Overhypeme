@@ -53,6 +53,16 @@ interface CopyRow {
   foundAt: string | null;
   restriction: { id: number; active: boolean } | null;
   childSafety: boolean;
+  /** What tells this copy apart beside its Lift (Codex, PR #1661 round 1): its page, its owner. */
+  ref: { slug: string | null; owner: { id: string; label: string } | null };
+}
+
+/** A copy's public page, when it has one and child safety does not hold it. */
+function copyLink(c: CopyRow): string | null {
+  if (!c.ref.slug) return null;
+  if (c.kind === "meme") return `/m/${c.ref.slug}`;
+  if (c.kind === "overhype") return `/o/${c.ref.slug}`;
+  return null;
 }
 
 const FOUND: Record<CopyRow["found"], string> = {
@@ -232,7 +242,12 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
           <ul className="space-y-1">
             {r.copies.map((c) => (
               <li key={`${c.kind}:${c.key}`} className="flex flex-wrap items-center gap-2" data-testid="known-copy">
-                <span>{KIND[c.kind]} {c.why === "exact" ? "(same picture)" : "(built on it)"} · {FOUND[c.found]} · <span className="font-bold">{copyState(c)}</span></span>
+                <span data-testid="known-copy-ref">
+                  {copyLink(c) ? <Link href={copyLink(c)!} className="text-primary underline">{KIND[c.kind]}</Link> : KIND[c.kind]}
+                  {c.ref.owner ? <> by <Link href={`/admin/users?search=${encodeURIComponent(c.ref.owner.id)}`} className="text-primary underline">{c.ref.owner.label}</Link></> : null}
+                  {c.foundAt ? ` · ${new Date(c.foundAt).toLocaleString()}` : ""}
+                </span>
+                <span>{c.why === "exact" ? "(same picture)" : "(built on it)"} · {FOUND[c.found]} · <span className="font-bold">{copyState(c)}</span></span>
                 {/* A copy's own lift: it releases that copy only and tells nobody (#1635, Q22: 1). */}
                 {c.restriction?.active && !c.childSafety && (
                   <ConfirmedAction label="Lift this copy" testId={`lift-copy-${c.restriction.id}`}

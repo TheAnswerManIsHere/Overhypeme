@@ -8,7 +8,7 @@ import { Readable } from "node:stream";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, preservationClaimsTable, type ContentReport, type KnownCopy, type PreservationClaim } from "@workspace/db/schema";
+import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, memesTable, preservationClaimsTable, uploadImageMetadataTable, userAiImagesTable, usersTable, type ContentReport, type KnownCopy, type PreservationClaim } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { childSafetyHoldsTargetSql, childSafetyRefusesPath } from "../lib/reports/preservation";
@@ -50,8 +50,15 @@ interface CopyRow {
   foundAt: string | null;
   /** This report's restriction on the copy, if it ever placed one. */
   restriction: { id: number; active: boolean } | null;
-  /** Child safety governs it: shown as such, with no lift. */
+  /** Child safety governs it: shown as such, with no lift and no link. */
   childSafety: boolean;
+  /**
+   * What identifies the copy beside its Lift (Codex, PR #1661 round 1; plan,
+   * Admin UX: "its kind and link"): its public page for a meme or Overhype
+   * (whose own access rules decide what it shows while hidden), and its
+   * owner. A photo has no page; its owner and found time tell it apart.
+   */
+  ref: { slug: string | null; owner: { id: string; label: string } | null };
 }
 
 /**
@@ -65,6 +72,22 @@ async function copyStates(rows: ContentReport[]): Promise<Map<number, CopyRow[]>
   if (!pairs.length) return out;
   const unique = new Map(pairs.map((p) => [`${p.c.kind}:${p.c.key}`, p.c]));
   const items = sql.join([...unique.values()].map((c) => sql`(${c.kind}, ${c.key})`), sql`, `);
+  const keysOf = (kind: KnownCopy["kind"]) => [...unique.values()].filter((c) => c.kind === kind).map((c) => c.key);
+  const ids = (kind: KnownCopy["kind"]) => keysOf(kind).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  const [memes, overhypes, photos] = await Promise.all([
+    ids("meme").length ? db.select({ id: memesTable.id, slug: memesTable.permalinkSlug, owner: memesTable.createdById }).from(memesTable).where(inArray(memesTable.id, ids("meme"))) : [],
+    ids("overhype").length ? db.select({ id: userAiImagesTable.id, slug: userAiImagesTable.permalinkSlug, owner: userAiImagesTable.userId }).from(userAiImagesTable).where(inArray(userAiImagesTable.id, ids("overhype"))) : [],
+    keysOf("photo").length ? db.select({ key: uploadImageMetadataTable.objectPath, owner: uploadImageMetadataTable.userId }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, keysOf("photo"))) : [],
+  ]);
+  const item = new Map<string, { slug: string | null; owner: string | null }>([
+    ...memes.map((m) => [`meme:${m.id}`, { slug: m.slug, owner: m.owner }] as const),
+    ...overhypes.map((o) => [`overhype:${o.id}`, { slug: o.slug, owner: o.owner }] as const),
+    ...photos.map((p) => [`photo:${p.key}`, { slug: null, owner: p.owner }] as const),
+  ]);
+  const ownerIds = [...new Set([...item.values()].map((i) => i.owner).filter((o): o is string => !!o))];
+  const owners = new Map((ownerIds.length
+    ? await db.select({ id: usersTable.id, displayName: usersTable.displayName, handle: usersTable.handle }).from(usersTable).where(inArray(usersTable.id, ownerIds))
+    : []).map((u) => [u.id, u.handle ? `@${u.handle}` : (u.displayName ?? "a member")]));
   const [placed, held] = await Promise.all([
     db.select({ id: contentRestrictionsTable.id, reportId: contentRestrictionsTable.reportId, kind: contentRestrictionsTable.targetKind, key: contentRestrictionsTable.targetKey, liftedAt: contentRestrictionsTable.liftedAt })
       .from(contentRestrictionsTable)
@@ -86,6 +109,11 @@ async function copyStates(rows: ContentReport[]): Promise<Map<number, CopyRow[]>
       kind: c.kind, key: c.key, why: c.why, found: c.found ?? "receipt", foundAt: c.foundAt ?? null,
       restriction: latest.get(`${reportId}:${c.kind}:${c.key}`) ?? null,
       childSafety: heldSet.has(`${c.kind}:${c.key}`),
+      ref: (() => {
+        const found = item.get(`${c.kind}:${c.key}`);
+        const owner = found?.owner ? { id: found.owner, label: owners.get(found.owner) ?? "a deleted account" } : null;
+        return { slug: heldSet.has(`${c.kind}:${c.key}`) ? null : (found?.slug ?? null), owner };
+      })(),
     }]);
   }
   return out;

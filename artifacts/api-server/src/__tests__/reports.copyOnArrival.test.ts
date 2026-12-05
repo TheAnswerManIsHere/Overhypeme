@@ -14,7 +14,7 @@ import type { Request } from "express";
 
 import { db } from "@workspace/db";
 import {
-  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imageProvenanceTable,
+  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imageProvenanceTable, memesTable, userAiImagesTable,
   reportMatchHashesTable, uploadImageMetadataTable, usersTable, type ContentReport,
 } from "@workspace/db/schema";
 import { and, eq, isNull, like, sql } from "drizzle-orm";
@@ -27,7 +27,7 @@ import { createMemeRecord, CreateMemeError, type MemeAuthorizationDecisions } fr
 import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { dismissReport, liftOneRestriction, upholdReport } from "../lib/reports/actions.js";
 import { isRestricted, placeRestriction } from "../lib/reports/restrictions.js";
-import { enterCopyBoundary, recordPendingHashes } from "../lib/reports/copyMatching.js";
+import { admitMeme, enterCopyBoundary, recordPendingHashes } from "../lib/reports/copyMatching.js";
 import { logger } from "../lib/logger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -301,6 +301,36 @@ describe("overlaps", () => {
   });
 });
 
+describe("a report about nothing (Codex, PR #1661 round 1)", () => {
+  it("a report whose key only collides with a real Overhype's id gains no meme while open and hides none on uphold", async () => {
+    const owner = await user();
+    const [o] = await db.insert(userAiImagesTable).values({
+      userId: owner, factId, gender: "neutral", storagePath: `/objects/${randomUUID()}.png`, imageType: "member_picture", permalinkSlug: `p9c${randomUUID().slice(0, 8)}`,
+    } as never).returning({ id: userAiImagesTable.id });
+    const memeOf = async () => (await db.insert(memesTable).values({
+      factId, createdById: owner, templateId: "legacy", renderedFactText: "x", imageUrl: "/x", permalinkSlug: `p9m${randomUUID().replace(/-/g, "").slice(0, 10)}`,
+      isPublic: true, imageSource: { type: "ai_picture", aiImageId: o!.id },
+    } as never).returning({ id: memesTable.id }))[0]!.id;
+    const before = await memeOf();
+    // The reporter typed the Overhype's number, not its link: nothing by that link existed.
+    await submitReport({
+      kind: "overhype", key: String(o!.id), category: "about_me", intimate: true, details: null, form: { signature: "x", goodFaith: true }, intake: "legal",
+      reporterUserId: null, reporterName: "A Person", reporterEmail: "person@test.local", addressHash: `addr-${randomUUID()}`, networkHash: null,
+    }, asReq());
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(o!.id))));
+    assert.equal(r!.targetSnapshot.existed, false);
+
+    const during = await memeOf();
+    await db.transaction(async (tx) => { await enterCopyBoundary(tx, "admission"); await admitMeme(tx, during, { kind: "overhype", key: String(o!.id) }); });
+    assert.equal((await reportRow(r!.id)).knownCopies.length, 0, "an open report about nothing gains no copy");
+
+    await upholdReport(r!.id, admin, "upheld anyway");
+    assert.equal(await isRestricted("meme", before), false);
+    assert.equal(await isRestricted("meme", during), false);
+    assert.equal((await reportRow(r!.id)).knownCopies.length, 0);
+  });
+});
+
 describe("the Reports page", () => {
   it("opens a closed report by id outside the latest 200, with each copy's state and its own restriction; child safety shows no lift", async () => {
     await resetLimits();
@@ -324,6 +354,8 @@ describe("the Reports page", () => {
     assert.equal(c.restriction?.active, true);
     assert.equal(c.restriction?.id, await activeCopyRestriction("photo", copy, r.id));
     assert.equal(copies.find((x) => x.key === governed)!.childSafety, true);
+    const ref = (c as unknown as { ref: { slug: string | null; owner: { id: string } | null } }).ref;
+    assert.equal(ref.owner?.id, uploader, "each copy names its owner beside its Lift");
 
     await liftOneRestriction(c.restriction!.id, admin, "fine");
     const again = await request(app).get(`/api/admin/reports?report=${r.id}`);

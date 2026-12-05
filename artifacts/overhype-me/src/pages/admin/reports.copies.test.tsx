@@ -25,9 +25,10 @@ const REPORT = {
 
 function copies(liftedLate: boolean) {
   return [
-    { kind: "photo", key: "/objects/uploads/b.jpg", why: "exact", found: "before_decision", foundAt: null, restriction: { id: 7, active: true }, childSafety: false },
-    { kind: "photo", key: "/objects/uploads/c.jpg", why: "exact", found: "after_decision", foundAt: null, restriction: { id: 8, active: !liftedLate }, childSafety: false },
-    { kind: "meme", key: "9", why: "embeds", found: "receipt", foundAt: null, restriction: { id: 9, active: true }, childSafety: true },
+    { kind: "photo", key: "/objects/uploads/b.jpg", why: "exact", found: "after_decision", foundAt: "2026-12-03T09:00:00Z", restriction: { id: 7, active: true }, childSafety: false, ref: { slug: null, owner: { id: "u-b", label: "@bee" } } },
+    { kind: "photo", key: "/objects/uploads/c.jpg", why: "exact", found: "after_decision", foundAt: "2026-12-04T09:00:00Z", restriction: { id: 8, active: !liftedLate }, childSafety: false, ref: { slug: null, owner: { id: "u-c", label: "@cee" } } },
+    { kind: "meme", key: "9", why: "embeds", found: "receipt", foundAt: null, restriction: { id: 9, active: true }, childSafety: true, ref: { slug: null, owner: { id: "u-b", label: "@bee" } } },
+    { kind: "meme", key: "10", why: "embeds", found: "before_decision", foundAt: null, restriction: null, childSafety: false, ref: { slug: "memeslug10", owner: null } },
   ];
 }
 
@@ -52,11 +53,17 @@ describe("a report's known copies", () => {
     const fetchMock = stub();
     renderAt("/admin/reports?report=42");
     const rows = await screen.findAllByTestId("known-copy");
-    expect(rows).toHaveLength(3);
-    expect(rows[0]!.textContent).toMatch(/uploaded before your decision · hidden/);
+    expect(rows).toHaveLength(4);
+    // Two photo copies found the same way read differently: each names its owner and time (Codex, PR #1661 round 1).
+    expect(rows[0]!.textContent).toMatch(/@bee/);
+    expect(rows[1]!.textContent).toMatch(/@cee/);
+    expect(rows[0]!.textContent).not.toEqual(rows[1]!.textContent);
     expect(rows[1]!.textContent).toMatch(/uploaded after you upheld it, hidden on arrival · hidden/);
+    expect(within(rows[1]!).getByTestId("lift-copy-8-open")).toBeTruthy();
     expect(rows[2]!.textContent).toMatch(/child safety governs it/);
     expect(within(rows[2]!).queryByRole("button", { name: /Lift this copy/ })).toBeNull();
+    expect(within(rows[2]!).queryByRole("link", { name: /Meme/ })).toBeNull();
+    expect(within(rows[3]!).getByRole("link", { name: "Meme" }).getAttribute("href")).toBe("/m/memeslug10");
 
     fireEvent.click(screen.getByTestId("lift-copy-8-open"));
     fireEvent.click(screen.getByTestId("lift-copy-8-confirm"));
