@@ -580,6 +580,8 @@ reverses half of it.
 
 ### Increment 3 — Triage suggestion and keyboard review
 
+> **Amended 2026-12-05:** the AI's suggestion below is removed entirely, with its stored fields and queue (David, Q2: 1 and Q1: 1; Issue #1607; `docs/plans/PLAN_REMOVE_TRIAGE_SUGGESTION.md`). The keyboard review and the report rows stand.
+
 - **The AI's suggestion.** When a submission enters `triage`, a durable job
   asks a text model for a verdict and a one-sentence reason:
   - `accept`, `duplicate`, `spam`, `offensive` or `lame`, the same

@@ -1485,6 +1485,20 @@
       "when": 1793500700000,
       "tag": "0211_may_test_purchase",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1793500800000,
+      "tag": "0212_drop_triage_suggestion_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1793500900000,
+      "tag": "0213_drop_triage_suggestion_jobs",
+      "breakpoints": true
     }
   ]
 }

@@ -67,37 +67,18 @@ near-duplicate is either rejected as `duplicate` or accepted as a fact of its
 own; nothing links one fact to another
 ([`taxonomy-and-enrichment.md`](./taxonomy-and-enrichment.md#every-fact-stands-alone)).
 
-### The AI's triage suggestion
+### No AI suggestion at triage
 
-Each submission at triage gets an AI suggestion — accept, or reject as
-`duplicate`, `spam`, `offensive` or `lame` — with a short reason (launch
-Phase 13, increment 3; `artifacts/api-server/src/lib/triageSuggestion.ts`).
-It is advice only (Q7): **no route acts on it**, and the accept and reject
-routes never read it (`phase13.triageSuggestion.test.ts` scans the routes
-for it).
+Triage is the moderator's own call. Launch Phase 13, increment 3 added an AI
+suggestion on each submission at triage; David removed it entirely on
+2026-12-05 (Issue #1607; plan `docs/plans/PLAN_REMOVE_TRIAGE_SUGGESTION.md`):
+a person decides faster than it advised, and each one was a paid call.
+Migrations 0212 and 0213 dropped its stored fields and its queue's jobs.
+Past spend on it still reads under the ledger kind "Triage suggestions".
 
-- **When it is asked.** Once the duplicate check stores its verdict, and
-  again after a triage wording edit: the job reads the wording and the
-  duplicate evidence, and the review stores a hash of them
-  (`ai_suggestion_input`). The same input is never asked twice.
-- **A suggestion belongs to the wording David sees.** A finished job installs
-  its answer only while the review is still pending at triage and its input
-  hash still matches, under the review's lock; anything else is discarded as
-  superseded and never overwrites newer advice. The screen marks a shown
-  suggestion out of date while the wording is being edited.
-- **Its cost** is the `triage_suggestion` queue's, recorded under the ledger
-  kind "Triage suggestions"; it stops while paid AI is paused, and the screen
-  then says the suggestion is unavailable, with why, and keeps watching it
-  until it lands. A wording save or a stored duplicate check puts the shown
-  suggestion aside at once and shows its replacement when it lands. The step is listed on
-  the read-only AI Settings page.
-- **Its record.** The queue's header shows how often David's decision
-  matched it (`GET /admin/reviews/suggestion-agreement`: an accept matched
-  by a provisional approval, a reject by a rejection with that reason), and
-  the dashboard's triage row sums what the suggestions say.
-
-This is the one paid call before provisional approval; everything else paid
-still waits for it (*Why staged moderation exists*).
+Before provisional approval nothing paid runs except the duplicate check;
+everything else paid waits for that approval (*Why staged moderation
+exists*).
 
 ### The wording locks at triage
 
@@ -275,9 +256,6 @@ on long prep or render work: poll until terminal.
   (`ApprovedRenders.tsx`).
 - `artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx` —
   the queue's batch views.
-- `artifacts/api-server/src/lib/triageSuggestion.ts` and
-  `artifacts/overhype-me/src/components/admin/TriageSuggestionCard.tsx` — the
-  AI's triage suggestion.
 - `artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx` —
   keyboard review.
 - Comment moderation: the comment panel in `pages/admin/moderation.tsx`.

@@ -34,21 +34,6 @@ export const pendingReviewsTable = pgTable("pending_reviews", {
   /** The other pending review an exact match found (null when the match is a fact). */
   matchingReviewId: integer("matching_review_id").references((): AnyPgColumn => pendingReviewsTable.id, { onDelete: "set null" }),
   duplicateCheckedAt: timestamp("duplicate_checked_at", { withTimezone: true }),
-  /**
-   * The AI's triage suggestion (0206; launch Phase 13, increment 3; Q7: 1, it
-   * suggests only). Written only by lib/triageSuggestion.ts, and only while
-   * `aiSuggestionInput` — a hash of the wording and the duplicate evidence it
-   * judged — still matches the review and the review is still at triage. No
-   * route reads it to change the review's state.
-   */
-  aiSuggestion: varchar("ai_suggestion", { length: 16 }).$type<"accept" | "duplicate" | "spam" | "offensive" | "lame">(),
-  aiSuggestionReason: varchar("ai_suggestion_reason", { length: 400 }),
-  aiSuggestionModel: varchar("ai_suggestion_model", { length: 80 }),
-  aiSuggestionStatus: varchar("ai_suggestion_status", { length: 16 }).$type<"pending" | "ok" | "unavailable">(),
-  /** Why the suggestion is unavailable, in words. */
-  aiSuggestionNote: varchar("ai_suggestion_note", { length: 200 }),
-  aiSuggestionInput: varchar("ai_suggestion_input", { length: 64 }),
-  aiSuggestedAt: timestamp("ai_suggested_at", { withTimezone: true }),
   hashtags: jsonb("hashtags").$type<string[]>().default([]),
   /** Visual-taxonomy enrichment blob (FactEnrichment from @workspace/api-zod). Null until the async enrichment job writes it. */
   enrichment: jsonb("enrichment"),

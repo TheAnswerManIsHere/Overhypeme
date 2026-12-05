@@ -11,11 +11,11 @@
  *  - the money number subtracts AI spend only;
  *  - a paused AI or an unconfirmed read-only state is never shown as healthy;
  *  - increment 3: urgent reports sit second and the other reports after the
- *    stuck facts; the triage row says what the AI suggests and that David
- *    decides; a report or suggestion read that fails is named.
+ *    stuck facts; a report read that fails is named; the triage row carries
+ *    no AI suggestion line (Issue #1607).
  */
 import { describe, it, expect } from "vitest";
-import { needsRows, suggestionWords, numberTiles, paymentsLine, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData, type PaymentCheckData } from "./dashboardModel";
+import { needsRows, numberTiles, paymentsLine, pipelineColumns, stripTiles, NEEDS_ORDER, type DashboardData, type NumbersData, type PaymentCheckData } from "./dashboardModel";
 
 const ok = <T,>(data: T) => ({ status: "ok" as const, data });
 const NOW = new Date("2026-12-03T12:00:00Z");
@@ -109,14 +109,12 @@ describe("needsRows, increment 3", () => {
     expect(r.unavailable).toEqual(["urgent reports"]);
   });
 
-  it("says on the triage row what the AI suggests, and that David decides", () => {
-    const { rows } = needsRows(needs({
-      triage: ok({ count: 6, oldest: hoursAgo(5) }),
-      triageSuggestions: ok({ accept: 3, reject: 2, waiting: 1, unavailable: 0 }),
-    }), NOW);
-    expect(rows[0]!.detail).toBe("AI suggests: 3 accept · 2 reject · 1 still coming — you decide");
-    expect(suggestionWords({ status: "unavailable" })).toBe("AI suggestions couldn't be read");
-    expect(suggestionWords(ok({ accept: 0, reject: 0, waiting: 0, unavailable: 0 }))).toBe("No AI suggestions yet");
+  it("shows the triage row with its count and age, and no AI suggestion line (Issue #1607)", () => {
+    const { rows } = needsRows(needs({ triage: ok({ count: 6, oldest: hoursAgo(5) }) }), NOW);
+    const triage = rows.find((r) => r.key === "triage")!;
+    expect(triage.title).toBe("6 facts need a first pass");
+    expect(triage.detail).toBeUndefined();
+    expect(triage.action).toBe("Start reviewing");
   });
 });
 

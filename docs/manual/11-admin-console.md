@@ -70,8 +70,7 @@ bottom:
   waiting to be filed; urgent reports (one involving a minor, or an intimate
   picture of the reporter); payment disputes needing a response, with
   Stripe's deadline; payment mismatches the automatic check against Stripe
-  could not fix; facts needing a first pass, with a summary of what the AI's
-  [triage](../ai-context/glossary.md#triage) suggestions on them say; facts with renders ready to approve;
+  could not fix; facts needing a first pass at [triage](../ai-context/glossary.md#triage); facts with renders ready to approve;
   facts ready to publish; facts stuck in preparation; other reports; held
   comments; and emails that failed to send. Each row says how long its
   oldest item has waited (or when a deadline falls) and has one button to
@@ -275,8 +274,8 @@ section.
 ## Boundaries & known limitations
 
 - **The dashboard reads only what is already recorded, with named
-  exceptions** — friend-link opens (counted for it), dispute deadlines (read
-  from Stripe) and the AI triage suggestion. So a child-safety row shows how
+  exceptions** — friend-link opens (counted for it) and dispute deadlines
+  (read from Stripe). So a child-safety row shows how
   long a case has waited, not a legal deadline: none is stored, and
   inventing one would be a legal claim the product can't back.
 - **Some rows count only the oldest reviews.** Renders to approve, facts

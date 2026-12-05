@@ -7,14 +7,12 @@
  * urgent reports, payment disputes, payment problems, facts needing a first
  * pass, renders to approve, facts stuck, other reports and held comments,
  * failed emails. Payment problems have no source on this build; its row is
- * absent until its source exists, never shown as empty. The report rows and
- * the triage row's AI suggestion summary are increment 3's.
+ * absent until its source exists, never shown as empty. The report rows are
+ * increment 3's.
  */
 
 export type Section<T> = { status: "ok"; data: T } | { status: "unavailable" };
 export interface CountRow { count: number; oldest: string | null }
-/** What the AI's suggestions on the facts at triage say; advice, never a decision. */
-export interface TriageSuggestionSummary { accept: number; reject: number; waiting: number; unavailable: number }
 type Capped = CountRow & { capped: boolean };
 
 export interface DashboardData {
@@ -31,7 +29,6 @@ export interface DashboardData {
     disputes: Section<{ source: "stripe" | "records"; count: number; nextDueBy: string | null }>;
     triage: Section<CountRow>;
     /** Optional: a server from before increment 3 sends none. */
-    triageSuggestions?: Section<TriageSuggestionSummary>;
     reportsUrgent?: Section<CountRow>;
     reportsOther?: Section<CountRow>;
     rendersAwaiting: Section<Capped>;
@@ -151,7 +148,6 @@ const SOURCE_NAMES: Record<Exclude<keyof DashboardData["needsYou"], "paymentProb
   safety: "child-safety cases",
   disputes: "payment disputes",
   triage: "facts at triage",
-  triageSuggestions: "AI suggestions at triage",
   reportsUrgent: "urgent reports",
   reportsOther: "other reports",
   rendersAwaiting: "renders to approve",
@@ -160,19 +156,6 @@ const SOURCE_NAMES: Record<Exclude<keyof DashboardData["needsYou"], "paymentProb
   heldComments: "held comments",
   failedEmails: "failed emails",
 };
-
-/** The triage row's AI summary: what the suggestions say, never a decision. */
-export function suggestionWords(s: Section<TriageSuggestionSummary>): string {
-  if (s.status !== "ok") return "AI suggestions couldn't be read";
-  const d = s.data;
-  const parts = [
-    d.accept ? `${d.accept} accept` : null,
-    d.reject ? `${d.reject} reject` : null,
-    d.waiting ? `${d.waiting} still coming` : null,
-    d.unavailable ? `${d.unavailable} unavailable` : null,
-  ].filter(Boolean);
-  return parts.length ? `AI suggests: ${parts.join(" · ")} — you decide` : "No AI suggestions yet";
-}
 
 export function needsRows(n: DashboardData["needsYou"], now = new Date()): { rows: NeedsRow[]; unavailable: string[]; allAnswered: boolean } {
   const rows: NeedsRow[] = [];
@@ -212,7 +195,7 @@ export function needsRows(n: DashboardData["needsYou"], now = new Date()): { row
   }
   if (n.triage.status === "ok" && n.triage.data.count > 0) {
     const d = n.triage.data;
-    rows.push({ key: "triage", urgency: "today", title: `${plural(d.count, "fact needs", "facts need")} a first pass`, detail: n.triageSuggestions ? suggestionWords(n.triageSuggestions) : undefined, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=triage", action: "Start reviewing", primary: true });
+    rows.push({ key: "triage", urgency: "today", title: `${plural(d.count, "fact needs", "facts need")} a first pass`, when: d.oldest ? `oldest ${ago(d.oldest, now).replace(" ago", "")}` : "", href: "/admin/moderation?stage=triage", action: "Start reviewing", primary: true });
   }
   // These three are counted over the oldest reviews only; past that limit
   // (`capped`) the count is a lower bound, and a zero means "not fully checked",

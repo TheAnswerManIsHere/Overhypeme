@@ -35,7 +35,6 @@ import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
 import { VisualConceptCandidates } from "@/components/admin/VisualConceptCandidates";
 import { GagsPanel } from "@/components/admin/gags/GagsPanel";
 import { ApprovedRenders } from "@/components/admin/gags/ApprovedRenders";
-import { SuggestionAgreement, TriageSuggestionCard, type TriageSuggestionView } from "@/components/admin/TriageSuggestionCard";
 import { ReadyToPublish, RendersToReview } from "@/components/admin/moderation/BatchViews";
 import { findShortcutButton, Kbd, REJECT_KEYS, ShortcutSheet, useShortcutKeys } from "@/components/admin/moderation/keyboard";
 import { SubmissionWording, type WordingSaved } from "@/components/admin/SubmissionWording";
@@ -253,8 +252,6 @@ interface ReviewDetail extends Review {
   visualConcepts?: VisualConceptsResponse;
   /** The Reading step: the latest reading run and the approved note (null before acceptance). */
   reading?: ReviewReadingView | null;
-  /** The AI's triage suggestion (launch Phase 13, increment 3); it decides nothing. */
-  triageSuggestion?: TriageSuggestionView;
 }
 
 /** Four-step wizard for a non-terminal review (WizardStep from the shared helper). */
@@ -379,15 +376,9 @@ function ReviewModal({
     view: wording.duplicate,
     canCheck: stage === "triage",
     onView: setDuplicate,
-    onChecked: () => { onActionDone(); setSuggestionInputsChanged((n) => n + 1); },
+    onChecked: onActionDone,
   });
   const duplicateSeq = duplicateCheck.seq;   // stable
-  // The suggestion belongs to the wording and duplicate verdict it judged: a
-  // save or a stored check replaces it on the server, so the shown one is put
-  // aside at once, and a detail request begun before the change cannot bring
-  // it back.
-  const [suggestionInputsChanged, setSuggestionInputsChanged] = useState(0);
-  const suggestionSeqRef = useRef(0);
 
   // The stored taxonomy, read-only and only for two conveniences: the fact's
   // characters (naming hints for a gag's cast) and its suggested hashtags. It
@@ -448,11 +439,10 @@ function ReviewModal({
 
   const loadDetail = useCallback(async () => {
     const seqAtStart = duplicateSeq();
-    const suggestionSeqAtStart = suggestionSeqRef.current;
     const r = await fetch(`/api/admin/reviews/${review.id}`, { credentials: "include" });
     if (!r.ok) return;
     const d = (await r.json()) as ReviewDetail;
-    setDetail((prev) => (suggestionSeqRef.current === suggestionSeqAtStart ? d : { ...d, triageSuggestion: prev?.triageSuggestion }));
+    setDetail(d);
     // The detail's verdict, unless the wording moved on or a newer check or
     // save replaced the verdict while this request was in flight.
     if (d.duplicate && duplicateSeq() === seqAtStart) {
@@ -466,13 +456,6 @@ function ReviewModal({
 
   useEffect(() => { void loadDetail(); }, [loadDetail]);
 
-  useEffect(() => {
-    if (suggestionInputsChanged === 0) return;
-    suggestionSeqRef.current += 1;
-    setDetail((d) => (d ? { ...d, triageSuggestion: { status: "pending", suggestion: null, reason: null, model: null, at: null, note: null } } : d));
-    void loadDetail();
-  }, [suggestionInputsChanged, loadDetail]);
-
   // Live reading polling (rule 8): while the reading run is in flight, poll
   // ~1.2s with NO timeout so the Reading step updates until it is terminal.
   const readingPending = isReading && detail?.reading?.latest?.status === "pending";
@@ -481,17 +464,6 @@ function ReviewModal({
     const h = setInterval(() => { void loadDetail(); }, 1200);
     return () => clearInterval(h);
   }, [readingPending, loadDetail]);
-
-  // The triage suggestion is written in the background: poll while it is on
-  // its way, at triage only, and stop on any other state (rule 8, no timeout).
-  // While paid AI is paused it waits longer between reads.
-  const suggestionPending = stage === "triage" && detail?.triageSuggestion?.status === "pending";
-  const suggestionWaiting = !!detail?.triageSuggestion?.note;
-  useEffect(() => {
-    if (!suggestionPending) return;
-    const h = setInterval(() => { void loadDetail(); }, suggestionWaiting ? 10_000 : 2000);
-    return () => clearInterval(h);
-  }, [suggestionPending, suggestionWaiting, loadDetail]);
 
   // Finite candidate-concept polling: the concept job runs in the background,
   // so poll ONLY while its status is "pending" and
@@ -794,7 +766,7 @@ function ReviewModal({
           text={wording.submittedText}
           originalText={wording.submittedTextOriginal}
           editable={canEditWording(stage, review.status, review.stagingFactId != null)}
-          onSaved={(saved) => { duplicateCheck.supersede(); setWording(saved); setShowClosest(false); onActionDone(); setSuggestionInputsChanged((n) => n + 1); }}
+          onSaved={(saved) => { duplicateCheck.supersede(); setWording(saved); setShowClosest(false); onActionDone(); }}
           onDirtyChange={setWordingDirty}
         />
         {matchVisible && <DuplicateMatchPanel view={wording.duplicate} showClosest={showClosest} />}
@@ -899,11 +871,6 @@ function ReviewModal({
 
           {/* Submitter + fact + duplicate context: Triage step, and always when resolved. */}
           {(isResolved || step === "triage") && SubmitterContext}
-
-          {/* The AI's suggestion: advice for the triage decision, which stays David's (Q7: 1). */}
-          {!isResolved && step === "triage" && stage === "triage" && (
-            <TriageSuggestionCard view={detail?.triageSuggestion} wordingDirty={wordingDirty} />
-          )}
 
           {/* ── Stage helper line (Triage step) ── */}
           {!isResolved && step === "triage" && (
@@ -1216,8 +1183,6 @@ function FactReviewsPanel() {
   // when none is open); ? shows the shortcut sheet. The review window takes
   // the other keys.
   const [sheetOpen, setSheetOpen] = useState(false);
-  // Bumped by each decision, so the agreement count is read after one, not on every poll.
-  const [decisions, setDecisions] = useState(0);
   useShortcutKeys((key) => {
     if (key === "?") { setSheetOpen((o) => !o); return true; }
     if (key === "Escape" && sheetOpen) { setSheetOpen(false); return true; }
@@ -1293,8 +1258,7 @@ function FactReviewsPanel() {
             {f.label}
           </button>
         ))}
-        <span className="ml-auto"><SuggestionAgreement refreshKey={decisions} /></span>
-        <button type="button" onClick={() => setSheetOpen(true)} className="text-xs text-muted-foreground hover:text-foreground" data-testid="shortcut-sheet-open">
+        <button type="button" onClick={() => setSheetOpen(true)} className="ml-auto text-xs text-muted-foreground hover:text-foreground" data-testid="shortcut-sheet-open">
           Keyboard shortcuts <Kbd k="?" />
         </button>
         <button onClick={reloadList}
@@ -1448,7 +1412,7 @@ function FactReviewsPanel() {
           // Closes only the review that asked: a decision still saving when
           // j / k (or a click) opened the next one must not close that one.
           onClose={() => { const closing = selectedReview.id; setSelectedReview((cur) => (cur?.id === closing ? null : cur)); }}
-          onActionDone={() => { setDecisions((n) => n + 1); reloadList(); }}
+          onActionDone={reloadList}
           onRendersEnqueued={() => void load()}
           keysSuspended={sheetOpen}
         />

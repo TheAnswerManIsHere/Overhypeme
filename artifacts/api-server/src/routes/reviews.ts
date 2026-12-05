@@ -2,7 +2,6 @@ import { can, principalFromRequest } from "../lib/featureAccess";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { z } from "zod";
-import { suggestionAgreement, triageSuggestionView } from "../lib/triageSuggestion";
 import { currentPublishRevision, listReadyToPublish, tallyOutcomes, type BatchOutcomeKind } from "../lib/gags/batchReview";
 import { PUBLISH_BATCH_MAX, pgIntIdSchema } from "@workspace/api-zod";
 import { randomUUID } from "node:crypto";
@@ -194,12 +193,6 @@ router.post("/facts/submit-review", requireAuth, requireFactSubmitRateLimit, asy
   // an inactive staging fact). So enrichment is left null and the row enters the
   // lifecycle at `triage`. (Pre-submit tokenize/duplicate-check on the
   // form are a separate, deliberate product decision and are unaffected.)
-  // The one paid call before provisional approval is the AI's triage
-  // suggestion (launch Phase 13, increment 3; plan
-  // docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md): a small text-model call asked
-  // once the duplicate check stores its verdict, recorded as "triage
-  // suggestions" in the cost ledger and stopped while paid AI is paused. It
-  // advises the moderator and changes nothing (lib/triageSuggestion.ts).
   //
   // The unresolved-pending cap + insert run in one transaction guarded by a
   // per-user advisory lock, so concurrent submits can't race past the cap.
@@ -381,12 +374,6 @@ router.get("/admin/reviews", requireAdmin, async (req: Request, res: Response) =
   res.json({ reviews: enriched, total, page, limit });
 });
 
-// ─── The triage suggestion's agreement with David (launch Phase 13, increment 3) ──
-
-router.get("/admin/reviews/suggestion-agreement", requireAdmin, async (_req: Request, res: Response) => {
-  res.json(await suggestionAgreement());
-});
-
 // ─── Batch publishing: facts ready to publish (launch Phase 13, increment 2) ──
 //
 // Facts at Test Renders whose every offered gag has its approved male example.
@@ -465,7 +452,6 @@ router.get("/admin/reviews/:id", requireAdmin, async (req: Request, res: Respons
     stagingFact,
     visualConcepts,
     reading,
-    triageSuggestion: await triageSuggestionView(review, undefined, duplicate.state),
   });
 });
 
