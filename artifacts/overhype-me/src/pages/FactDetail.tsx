@@ -25,7 +25,6 @@ import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/compon
 import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
 import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ShareModal } from "@/components/ShareModal";
-import { factShareText } from "@/components/facts/FactActionCluster";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 
@@ -265,7 +264,7 @@ export default function FactDetail() {
           onClose={() => setShareOpen(false)}
           path={`/facts/${factId}`}
           factId={factId}
-          shareText={factShareText(fact.text)}
+          factTemplate={fact.text}
         />
       )}
       {showMemeStudio && (

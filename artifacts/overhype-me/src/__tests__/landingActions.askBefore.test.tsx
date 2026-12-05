@@ -39,7 +39,8 @@ vi.mock("@tanstack/react-query", async (orig) => ({
   useIsMutating: () => 0,
 }));
 vi.mock("@/components/ShareModal", () => ({
-  ShareModal: ({ open }: { open: boolean }) => (open ? <div data-testid="share-modal-open" /> : null),
+  ShareModal: ({ open, factTemplate }: { open: boolean; factTemplate?: string }) =>
+    (open ? <div data-testid="share-modal-open" data-fact-template={factTemplate} /> : null),
 }));
 const toast = vi.fn();
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
@@ -96,6 +97,12 @@ describe("the fact card's actions", () => {
     render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
     fireEvent.click(screen.getByTitle("Share"));
     expect(screen.getByTestId("share-modal-open")).toBeTruthy();
+  });
+
+  it("hands the share dialog the fact's stored template, for it to render for the recipient (Issue #1526)", () => {
+    render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
+    fireEvent.click(screen.getByTitle("Share"));
+    expect(screen.getByTestId("share-modal-open").getAttribute("data-fact-template")).toBe("{NAME} wins.");
   });
 
   it("the comment button hands its effect to askBefore", () => {
