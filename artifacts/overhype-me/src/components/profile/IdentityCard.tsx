@@ -53,7 +53,7 @@ function savedValues(profile: UserProfile): Record<Field, string> {
 }
 
 const inputClass =
-  "w-full bg-secondary border border-border rounded-sm px-3 py-2 text-foreground outline-none focus:border-primary transition-colors";
+  "w-full bg-secondary border border-border rounded-sm px-3 py-2 text-foreground focus:border-primary transition-colors";
 const labelClass = "block text-sm font-bold text-muted-foreground uppercase tracking-wide mb-1";
 
 /** The display-name input is forwarded so the identity prompt's Add Name can move focus to it. */

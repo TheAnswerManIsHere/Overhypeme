@@ -388,7 +388,7 @@ export default function AdminRefundsDisputes() {
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Search by user email, name, or ID"
-                  className="w-full pl-8 pr-2 py-1.5 text-sm bg-muted border border-border rounded-sm focus:outline-none focus:border-primary"
+                  className="w-full pl-8 pr-2 py-1.5 text-sm bg-muted border border-border rounded-sm focus:border-primary"
                 />
               </div>
               <Button type="submit" variant="outline" size="sm" className="h-8 px-3 text-xs">

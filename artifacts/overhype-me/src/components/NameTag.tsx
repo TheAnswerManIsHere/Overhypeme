@@ -206,7 +206,7 @@ export function NameTag() {
               {...nameField.inputProps}
               onKeyDown={onNameKeyDown}
               placeholder="Your name"
-              className="flex-1 bg-secondary border border-border rounded-sm px-2 py-1 text-sm font-bold text-foreground outline-none focus:border-primary transition-colors placeholder:text-muted-foreground"
+              className="flex-1 bg-secondary border border-border rounded-sm px-2 py-1 text-sm font-bold text-foreground focus:border-primary transition-colors placeholder:text-muted-foreground"
             />
           </div>
           <NameFieldHint hint={nameField.hint} />

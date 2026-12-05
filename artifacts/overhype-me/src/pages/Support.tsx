@@ -3,6 +3,7 @@
  * @subsystem operations
  */
 import { useEffect, useRef, useState } from "react";
+import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { scrollBehavior } from "@/lib/motion";
 import { Link, useSearch } from "wouter";
 import { SUPPORT_CATEGORIES, isSupportCategory } from "@/lib/supportCategories";
@@ -46,6 +47,9 @@ export default function Support() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
+  // Sending replaces the form, so focus moves to what replaced it (Issue #1596).
+  const resultRef = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(resultRef, outcome);
   const formStartedAt = useRef(Date.now());
   const captchaRef = useRef<TurnstileHandle>(null);
 
@@ -97,7 +101,7 @@ export default function Support() {
             </div>
 
             {outcome?.kind === "sent" ? (
-              <div className="space-y-6" data-testid="support-sent">
+              <div ref={resultRef} className="space-y-6" data-testid="support-sent">
                 <div className="bg-primary/10 border border-primary/20 rounded-sm px-4 py-4 text-sm text-foreground">
                   <p className="font-medium">We got your message.</p>
                   <p className="mt-1 text-muted-foreground">
@@ -109,7 +113,7 @@ export default function Support() {
                 <Link href="/" className="block text-center text-sm text-muted-foreground hover:text-primary">Back to the facts</Link>
               </div>
             ) : outcome?.kind === "unavailable" ? (
-              <div className="space-y-4" data-testid="support-unavailable">
+              <div ref={resultRef} className="space-y-4" data-testid="support-unavailable">
                 <div className="bg-destructive/10 border border-destructive/30 rounded-sm px-4 py-4 text-sm text-foreground">
                   <p className="font-medium">We couldn't send your message just now.</p>
                   <p className="mt-1 text-muted-foreground">

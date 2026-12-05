@@ -21,6 +21,7 @@ import {
 } from "@/components/creators/creatorApi";
 import type { FactSummary } from "@workspace/api-client-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 const TABS: Array<{ kind: CreatorListKind; label: string }> = [
   { kind: "memes", label: "Memes" },
@@ -125,13 +126,14 @@ function CreatorView({ creator: c }: { creator: Creator }) {
           </p>
         ) : (
           <>
-            <div role="tablist" aria-label="What they made" className="mt-10 flex gap-2 border-b border-white/10">
+            <div role="tablist" onKeyDown={rovingKeys} aria-label="What they made" className="mt-10 flex gap-2 border-b border-white/10">
               {TABS.map((t) => (
                 <button
                   key={t.kind}
                   role="tab"
                   type="button"
                   aria-selected={tab === t.kind}
+                  tabIndex={rovingTabIndex(tab === t.kind)}
                   onClick={() => setTab(t.kind)}
                   className={`-mb-px border-b-2 px-3 py-2 font-display text-lg uppercase tracking-wide ${tab === t.kind ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                   data-testid={`creator-tab-${t.kind}`}

@@ -10,6 +10,7 @@
 import { CAPTION_FONTS, type CaptionFontId } from "@workspace/api-zod";
 import { useCaptionFont } from "@/lib/captionFontLoader";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 /**
  * Whether the chosen face is still loading or failed to load, with a retry.
@@ -53,13 +54,14 @@ export function CaptionFontPicker({ value, onChange, showStatus = true }: Props)
       <span id="caption-font-label" className="text-xs uppercase tracking-wider text-muted-foreground">
         Caption style
       </span>
-      <div role="radiogroup" aria-labelledby="caption-font-label" className="flex flex-wrap gap-2">
+      <div role="radiogroup" onKeyDown={rovingKeys} aria-labelledby="caption-font-label" className="flex flex-wrap gap-2">
         {CAPTION_FONTS.map((f) => (
           <button
             key={f.id}
             type="button"
             role="radio"
             aria-checked={value === f.id}
+            tabIndex={rovingTabIndex(value === f.id)}
             data-testid={`caption-font-${f.id}`}
             onClick={() => onChange(f.id)}
             className={`rounded-full px-3 py-1.5 text-xs ${

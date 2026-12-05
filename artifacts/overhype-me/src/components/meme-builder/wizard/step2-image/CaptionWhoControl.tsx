@@ -4,6 +4,7 @@
  */
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { PRONOUN_PRESETS } from "@/lib/pronouns";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 export type CaptionWho = "me" | "someone";
 
@@ -44,13 +45,14 @@ export function CaptionWhoControl({
       <h2 id="caption-who-label" className="font-display text-xs font-bold uppercase tracking-widest text-muted-foreground">
         Who's this meme about?
       </h2>
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="caption-who-label">
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" onKeyDown={rovingKeys} aria-labelledby="caption-who-label">
         {(["me", "someone"] as const).map((w) => (
           <button
             key={w}
             type="button"
             role="radio"
             aria-checked={who === w}
+            tabIndex={rovingTabIndex(who === w)}
             onClick={() => onWho(w)}
             className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
             data-testid={`caption-who-${w}`}

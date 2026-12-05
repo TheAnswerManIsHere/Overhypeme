@@ -2,7 +2,8 @@
  * @purpose Forgot-password page: posts the email to /api/auth/forgot-password and shows the same confirmation whatever happens, network errors included.
  * @subsystem accounts-auth
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { scrollBehavior } from "@/lib/motion";
 import { useLocation } from "wouter";
 import { Layout } from "@/components/layout/Layout";
@@ -18,6 +19,9 @@ export default function ForgotPassword() {
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState(() => getEmailParam());
   const [submitted, setSubmitted] = useState(false);
+  // The confirmation replaces the form, so focus moves to it (Issue #1596).
+  const resultRef = useRef<HTMLDivElement>(null);
+  useFocusWhenLost(resultRef, submitted);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -54,7 +58,7 @@ export default function ForgotPassword() {
             </div>
 
             {submitted ? (
-              <div className="space-y-6">
+              <div ref={resultRef} className="space-y-6">
                 <div className="bg-primary/10 border border-primary/20 rounded-sm px-4 py-4 text-sm text-foreground">
                   <p className="font-medium">Check your inbox</p>
                   <p className="mt-1 text-muted-foreground">

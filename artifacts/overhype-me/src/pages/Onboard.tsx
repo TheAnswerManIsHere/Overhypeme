@@ -5,6 +5,7 @@
 import { HandleField, handleReady, useHandleStatus } from "@/components/creators/HandleField";
 import { suggestHandleFor } from "@/components/creators/creatorApi";
 import { useEffect, useRef, useState } from "react";
+import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { Link, useLocation } from "wouter";
 import { shownLegalVersions } from "@/lib/legal-versions";
 import { ADULTS_ONLY_PATH, isAgeRefusedBrowser, isPastAgeMark, markAgeRefusedBrowser } from "@/lib/age-refusal";
@@ -123,6 +124,9 @@ export default function Onboard() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>("loading");
+  // Finishing set-up replaces the form with the photo step, so its heading takes focus (Issue #1596).
+  const photoHeadingRef = useRef<HTMLHeadingElement>(null);
+  useFocusWhenLost(photoHeadingRef, step === "photo");
   const [loadError, setLoadError] = useState("");
   const [displayName, setDisplayName] = useState("");
   const nameField = useNameField(displayName, setDisplayName);
@@ -428,7 +432,7 @@ export default function Onboard() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 shadow-lg space-y-6">
           <div className="text-center space-y-2">
-            <h1 className="text-3xl font-display uppercase tracking-tight text-foreground">
+            <h1 ref={photoHeadingRef} className="text-3xl font-display uppercase tracking-tight text-foreground">
               Add a real photo of you
             </h1>
             <p className="text-muted-foreground text-sm leading-relaxed">
@@ -522,7 +526,7 @@ export default function Onboard() {
   }
 
   const dobInput =
-    "h-10 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:border-primary";
+    "h-10 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground focus:border-primary";
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -545,7 +549,7 @@ export default function Onboard() {
             aria-labelledby="onboard-name"
             {...nameField.inputProps}
             autoComplete="name"
-            className="h-10 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:border-primary"
+            className="h-10 w-full rounded-sm border border-border bg-background px-3 text-sm text-foreground focus:border-primary"
           />
           <NameFieldHint hint={nameField.hint} />
         </section>

@@ -67,6 +67,12 @@ export default function SubmitFact() {
   const isCaptchaVerified = hasBypassEntitlement || !!user?.onboardingCompleted;
 
   const [step, setStep] = useState<Step>("write");
+  // Backing out of the preview returns to the wording, and so does focus (Issue #1596).
+  const wordingRef = useRef<HTMLTextAreaElement>(null);
+  const backToWording = useCallback(() => {
+    setStep("write");
+    requestAnimationFrame(() => wordingRef.current?.focus({ preventScroll: false }));
+  }, []);
   const readOnly = useReadOnly();
 
   const [rawText, setRawText] = useState("");
@@ -494,6 +500,7 @@ export default function SubmitFact() {
                   Use any real name. Our AI will convert it into a universal template that works for any person.
                 </p>
                 <Textarea
+                  ref={wordingRef}
                   value={rawText}
                   onChange={(e) => setRawText(e.target.value)}
                   placeholder={
@@ -561,11 +568,11 @@ export default function SubmitFact() {
 
               {/* Identical wording, refused by the server; otherwise the "duplicate" verdict's warning. */}
               {identicalShown ? (
-                <IdenticalRefusal match={identicalShown} onBackOut={() => setStep("write")} />
+                <IdenticalRefusal match={identicalShown} onBackOut={backToWording} />
               ) : !checkingDuplicate && shownDuplicate && (
                 <DuplicateWarning
                   match={toDuplicateMatch(shownDuplicate)}
-                  onBackOut={() => setStep("write")}
+                  onBackOut={backToWording}
                 />
               )}
 

@@ -2,6 +2,7 @@
  * @purpose Real-browser checks of profile-photo zoom and crop (#1215, PLAN_PHOTO_CROP.md) on onboarding's photo step and Profile's "Change photo": what the round frame shows after dragging, slider and pinch zoom is exactly what is uploaded (read off the screen and off the outgoing JPEG, independently of the crop code), for a plain photo, an EXIF-rotated phone JPEG, a transparent PNG and an animated GIF; confirming untouched saves today's centre crop; cancel and a replaced selection upload nothing; a GIF on Profile skips the editor and uploads its original bytes; a pause during framing refuses the upload; a failed upload or profile-image save leaves the editor open with its error.
  * @subsystem studio
  */
+import { passingTurnstile } from "./helpers/turnstile";
 import { confirmPhoto } from "./helpers/photoConfirmation";
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
@@ -195,16 +196,7 @@ async function stubPhotoSave(page: Page, opts: { uploadStatus?: number; setStatu
 
 /** Onboarding's photo step, reached by finishing set-up with the server's answers stubbed. */
 async function openOnboardingPhotoStep(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    (window as unknown as { turnstile: unknown }).turnstile = {
-      render: (_el: HTMLElement, opts: { callback: (t: string) => void }) => {
-        setTimeout(() => opts.callback("e2e-token"), 0);
-        return "e2e-widget";
-      },
-      reset: () => {},
-      remove: () => {},
-    };
-  });
+  await passingTurnstile(page);
   await page.route("**/api/auth/onboarding", (route) =>
     route.fulfill({
       json: {

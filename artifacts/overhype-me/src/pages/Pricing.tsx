@@ -18,6 +18,7 @@ import { CREDITS_TARGET_ID, useCreditsLanding } from "@/lib/creditsLanding";
 import { formatDollars, formatPerOverhype, pricingOffers, type PaidOffer, type StripePlan } from "./pricingPlans";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 type Catalogue = { state: "loading" } | { state: "failed" } | { state: "loaded"; plans: StripePlan[] };
 type Interval = "month" | "year";
@@ -96,6 +97,7 @@ function IntervalSwitch({ value, onChange }: { value: Interval; onChange: (v: In
       type="button"
       role="radio"
       aria-checked={value === v}
+      tabIndex={rovingTabIndex(value === v)}
       onClick={() => onChange(v)}
       data-testid={`pricing-interval-${v}`}
       className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition-colors ${value === v ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
@@ -104,7 +106,7 @@ function IntervalSwitch({ value, onChange }: { value: Interval; onChange: (v: In
     </button>
   );
   return (
-    <div role="radiogroup" aria-label="Billing" className="inline-flex rounded-full border border-border bg-background p-0.5">
+    <div role="radiogroup" onKeyDown={rovingKeys} aria-label="Billing" className="inline-flex rounded-full border border-border bg-background p-0.5">
       {option("month", "Monthly")}
       {option("year", "Annual")}
     </div>

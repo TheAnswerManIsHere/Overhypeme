@@ -55,6 +55,7 @@ export function MemeBuilderWizard(props: MemeBuilderWizardProps) {
     <FocusedDialog
       className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 bg-[#111] text-white"
       initialFocus="panel"
+      onEscape={handleClose}
       aria-label="Meme builder"
       data-testid="meme-builder-wizard"
     >

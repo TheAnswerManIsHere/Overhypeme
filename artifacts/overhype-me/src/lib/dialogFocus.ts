@@ -31,6 +31,31 @@ export function focusReadingPosition(el: HTMLElement): void {
   el.focus({ preventScroll: true });
 }
 
+/**
+ * Gives focus back when a window closes: to `previous`, the element that had it
+ * when the window opened, while that is still on the page. A window that opened
+ * on its own (a first visit's name sheet) or whose opener has gone has nothing
+ * to return to, so focus goes to the page's content as a reading position, as
+ * the skip link puts it, rather than falling to the page body (Issue #1596,
+ * increment 2).
+ *
+ * A window that closed because a link inside it moved to another page gives
+ * nothing back: the new page's heading or section takes focus (lib/routeFocus.ts),
+ * and returning it to the opener would take it from there. `openedOn` is the
+ * pathname when the window opened; a different one now means the page changed.
+ */
+export function returnFocus(previous: HTMLElement | null, openedOn?: string): void {
+  if (openedOn !== undefined && window.location.pathname !== openedOn) return;
+  if (previous && previous !== document.body && document.contains(previous)) {
+    previous.focus({ preventScroll: true });
+    return;
+  }
+  const active = document.activeElement;
+  if (active && active !== document.body) return;
+  const main = document.getElementById("main-content");
+  if (main) focusReadingPosition(main);
+}
+
 /** Keeps Tab and Shift+Tab inside `root`; returns true when it moved focus. */
 export function containTab(e: KeyboardEvent, root: HTMLElement): boolean {
   if (e.key !== "Tab" || e.defaultPrevented) return false;
@@ -76,6 +101,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
     const token = {};
     open.push(token);
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const openedOn = window.location.pathname;
     const panel = ref.current;
     if (panel && !panel.contains(document.activeElement)) {
       const first = initialFocus === "first" ? focusableIn(panel)[0] : undefined;
@@ -86,6 +112,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
       const root = ref.current;
       if (!root || open[open.length - 1] !== token) return;
       if (e.key === "Escape" && onEscape.current) {
+        // Escape inside a popover or menu opened over this window is that layer's to close.
+        const owner = document.activeElement?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]');
+        if (e.defaultPrevented || (owner && owner !== root && root.contains(owner) === false)) return;
         e.preventDefault();
         onEscape.current();
         return;
@@ -96,7 +125,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       open.splice(open.indexOf(token), 1);
-      if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
+      returnFocus(previous, openedOn);
     };
     // Once per opening: the window mounts when it opens and unmounts when it closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,4 +145,19 @@ export function activateOnKey(activate: () => void): (e: ReactKeyboardEvent<HTML
     e.preventDefault();
     activate();
   };
+}
+
+/**
+ * Keeps focus when a form is replaced by what it produced (Issue #1596, increment 2): a sent
+ * message, a report's reference, the next step. The control that had focus is gone, so focus fell
+ * to the page body; this puts it on the element `ref` names, as a reading position, so Tab
+ * continues from the result. It acts each time `shown` turns truthy. Focus somewhere else is left
+ * alone. A control that is disabled rather than removed is lib/focusKeeper.ts's.
+ */
+export function useFocusWhenLost(ref: RefObject<HTMLElement | null>, shown: unknown): void {
+  useEffect(() => {
+    const el = ref.current;
+    const active = document.activeElement;
+    if (shown && el && (!active || active === document.body)) focusReadingPosition(el);
+  }, [ref, shown]);
 }
