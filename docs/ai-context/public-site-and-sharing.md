@@ -114,12 +114,14 @@ balance after it and the account balance never moves). Per list:
   Overhypes match their fact's words and the subject's name; Memes their saved
   caption, name included, or for a meme with none, the fallback caption (fact
   words, and the owner's name where the fact has a name placeholder); Liked is
-  its own paged read (`GET /users/me/liked`, newest reaction first) over fact
-  words and tags; Submissions match submitted words (placeholders dropped, every
+  its own paged read (`GET /users/me/liked`, in the order the facts were first
+  reacted to: a changed reaction keeps its place) over fact words and tags; Submissions match submitted words (placeholders dropped, every
   word counted), hashtags and the owner's comments; Recently deleted filters
   before its 200 cap on the kind label shown ("Photo", "Generated image",
   "Meme") and each item's words, never a storage path or an id. These are the
-  owner's lists, so names match (David, Q8 part 2).
+  owner's lists, so names match (David, Q8 part 2). An item hidden while a report is
+  reviewed shows as a placeholder, so none of its words match; it stays in the
+  unfiltered list, and in Recently deleted its kind label still matches.
 - **Creator pages** (`artifacts/api-server/src/lib/creators.ts`, `GET /creators/:handle/:kind?q=`):
   a public surface, so memes and Overhypes match their fact's words only, never
   the name of whoever they are about (Q8 part 1); facts their words and tags.

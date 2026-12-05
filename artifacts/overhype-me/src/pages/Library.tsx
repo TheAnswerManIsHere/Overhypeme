@@ -29,6 +29,8 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
 import { matchesAllWords } from "@workspace/api-zod";
 import { useUrlFilter } from "@/hooks/use-url-filter";
+import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
+import { LIKED_LIST_KEY } from "@/components/library/likedKey";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -112,9 +114,12 @@ async function failure(res: Response, fallback: string): Promise<Error> {
  * carries the next page's cursor, and `loadMore` fetches it.
  */
 function usePagedList<T>(key: string, url: string, pick: (page: Record<string, unknown>) => T[], enabled: boolean) {
+  // The URL carries the filter, so a changed filter is a new list, and one
+  // visited before starts again from its first page (PR #1577's rule).
+  const queryKey = [key, url];
+  useFirstPageOnFilterChange(queryKey);
   const query = useInfiniteQuery({
-    // The URL carries the filter, so a changed filter is a new list from its first page.
-    queryKey: [key, url],
+    queryKey,
     queryFn: async ({ pageParam }) => {
       const sep = url.includes("?") ? "&" : "?";
       const res = await fetch(pageParam ? `${url}${sep}cursor=${encodeURIComponent(pageParam)}` : url, { credentials: "include" });
@@ -132,7 +137,9 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
   return {
     items,
     isLoading: query.isLoading,
-    isError: query.isError,
+    // A failed later page keeps what was loaded; only a list with nothing loaded fails.
+    isError: query.isError && !query.data,
+    moreFailed: query.isFetchNextPageError,
     /** With a filter, how many items match, as the first page says; null without one. */
     matches: (query.data?.pages[0]?.matches as number | null | undefined) ?? null,
     hasMore: query.hasNextPage,
@@ -254,7 +261,7 @@ export default function Library() {
   );
   // Liked facts: their own paged, ordered read (plan PLAN_SEARCH_AND_FILTER.md §2).
   const liked = usePagedList<LikedFact>(
-    "my-liked", withFilter(`${BASE_URL}api/users/me/liked`, filter),
+    LIKED_LIST_KEY, withFilter(`${BASE_URL}api/users/me/liked`, filter),
     (page) => page.facts as LikedFact[], isAuthenticated && activeTab === "liked",
   );
 
@@ -750,10 +757,11 @@ function LoadFailed({ what }: { what: string }) {
 }
 
 /** The "Load more" control under a paged list, shown while the server has more. */
-function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; loadMore: () => void } }) {
+function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; moreFailed: boolean; loadMore: () => void } }) {
   if (!list.hasMore) return null;
   return (
-    <div className="flex justify-center mt-6">
+    <div className="flex flex-col items-center gap-2 mt-6">
+      {list.moreFailed && !list.loadingMore && <p className="text-sm text-destructive">Couldn't load more. Try again.</p>}
       <Button variant="outline" onClick={list.loadMore} disabled={list.loadingMore}>
         {list.loadingMore ? <BusyLabel>LOADING…</BusyLabel> : "LOAD MORE"}
       </Button>

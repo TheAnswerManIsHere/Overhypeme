@@ -2,7 +2,7 @@
  * @purpose My content's data layer (launch Phase 5, plan S2/S18): one page at a time of a member's live photos, generated images and memes, their Recently deleted list, and the delete and restore of a photo or a generated image. Deleting stamps `deleted_at` and `purge_after`; nothing in storage changes until the content purger (`jobs/contentPurger.ts`) runs after the restore window.
  * @subsystem studio
  */
-import { rowRestricted } from "./reports/restrictions";
+import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
 import { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
@@ -52,14 +52,14 @@ const uploadNotQuarantined = and(isNull(uploadImageMetadataTable.arachnidMatchTy
  */
 function ownMemeFields(p: string): SQL[] {
   const m = memesTable;
-  return [
+  return withheldWhenRestricted("meme", [
     sql`${m.renderedFactText} ILIKE ${p}`,
     sql`(${m.renderedFactText} IS NULL AND EXISTS (
       SELECT 1 FROM facts mf WHERE mf.id = ${m.factId} AND (
         ${factWords(sql`mf.text`)} ILIKE ${p}
         OR (mf.text ~* '\\{NAME(_POSSESSIVE)?\\}' AND EXISTS (SELECT 1 FROM users mu WHERE mu.id = ${m.createdById} AND mu.display_name ILIKE ${p}))
       )))`,
-  ];
+  ]);
 }
 
 /**
@@ -69,12 +69,22 @@ function ownMemeFields(p: string): SQL[] {
  */
 function ownOverhypeFields(p: string): SQL[] {
   const a = userAiImagesTable;
-  return [
+  return withheldWhenRestricted("overhype", [
     sql`EXISTS (SELECT 1 FROM facts ohf WHERE ohf.id = ${a.factId} AND ${factWords(sql`ohf.text`)} ILIKE ${p})`,
     sql`EXISTS (SELECT 1 FROM image_prompt_attempts oha WHERE oha.id = ${a.attemptId} AND (
       CASE WHEN trim(coalesce(oha.member_subject->>'name', '')) <> '' THEN oha.member_subject->>'name'
            ELSE oha.render_controls->'promptIdentity'->>'name' END) ILIKE ${p})`,
-  ];
+  ]);
+}
+
+/**
+ * An item hidden while a report is reviewed is listed as a placeholder that
+ * shows none of its words, so none of them can match (plan §3: a filter never
+ * matches on text the surface withholds). It stays in the unfiltered list.
+ */
+function withheldWhenRestricted(kind: "meme" | "overhype", fields: SQL[]): SQL[] {
+  const shown = rowNotRestricted(kind);
+  return fields.map((f) => sql`(${shown} AND ${f})`);
 }
 
 // ── Photos ─────────────────────────────────────────────────────────

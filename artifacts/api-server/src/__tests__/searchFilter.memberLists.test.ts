@@ -20,11 +20,11 @@ import request from "supertest";
 
 import { db } from "@workspace/db";
 import {
-  activityFeedTable, factsTable, imagePromptAttemptsTable, memesTable, reactionsTable, userAiImagesTable, usersTable,
+  activityFeedTable, contentRestrictionsTable, factsTable, imagePromptAttemptsTable, memesTable, reactionsTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { inArray, like } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 
 import usersRouter from "../routes/users.js";
 import handlesRouter from "../routes/handles.js";
@@ -99,7 +99,16 @@ async function get(app: Express, bearer: string | null, path: string, query: Rec
   return res.body;
 }
 
+const restricted: { kind: "meme" | "overhype"; key: string }[] = [];
+async function restrict(kind: "meme" | "overhype", id: number) {
+  await db.insert(contentRestrictionsTable).values({ targetKind: kind, targetKey: String(id), cause: "report" });
+  restricted.push({ kind, key: String(id) });
+}
+
 async function cleanup() {
+  for (const r of restricted) {
+    await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, r.kind), eq(contentRestrictionsTable.targetKey, r.key)));
+  }
   const users = await db.select({ id: usersTable.id }).from(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
   const ids = users.map((u) => u.id);
   if (ids.length) {
@@ -184,6 +193,37 @@ describe("Library: Memes and Overhypes", () => {
     assert.equal((await list(`cheetahs ${K}`)).matches, 2);
     assert.deepEqual((await list(`rex${RUN} fido${RUN}`)).images, [], "every word must appear in one item");
     assert.deepEqual((await get(app, me.bearer, "/users/me/ai-images", { imageType: "reference", q: K })).images, []);
+  });
+});
+
+describe("Library: an item hidden for review matches none of its words (plan §3, PR #1658 round 1)", () => {
+  it("stays in the unfiltered list, never matches on its caption, fact or subject, and in Recently deleted matches only its kind label", async () => {
+    const app = makeApp();
+    const me = await createUser("Hider");
+    const f = await fact(`{NAME} hides ${K} volcanoes`);
+    const [shownMeme, hiddenMeme] = await memes(me.id, [
+      { factId: f, caption: `Gus${RUN} hides ${K} volcanoes` },
+      { factId: f, caption: `Gus${RUN} hides ${K} volcanoes` },
+    ]);
+    await restrict("meme", hiddenMeme!.id);
+    const shownOh = await overhype(me.id, f, `Rex${RUN}`);
+    const hiddenOh = await overhype(me.id, f, `Rex${RUN}`);
+    await restrict("overhype", hiddenOh);
+    const [deletedHidden] = await memes(me.id, [{ factId: f, caption: `Gus${RUN} deleted ${K}`, deleted: true }]);
+    await restrict("meme", deletedHidden!.id);
+
+    const memeIds = async (q?: string) => (await get(app, me.bearer, "/users/me/memes", q ? { q } : {})).memes.map((m: { id: number }) => m.id);
+    assert.ok((await memeIds()).includes(hiddenMeme!.id), "the hidden meme is still listed unfiltered");
+    assert.deepEqual(await memeIds(`gus${RUN}`), [shownMeme!.id], "its caption does not match");
+    assert.equal((await get(app, me.bearer, "/users/me/memes", { q: `gus${RUN}` })).matches, 1, "nor is it counted");
+
+    const ohIds = async (q: string) => (await get(app, me.bearer, "/users/me/ai-images", { imageType: "member_picture", q })).images.map((i: { id: number }) => i.id);
+    assert.deepEqual(await ohIds(`rex${RUN}`), [shownOh], "its subject does not match");
+    assert.deepEqual(await ohIds(`volcanoes ${K}`), [shownOh], "nor its fact's words");
+
+    const deletedKeys = async (q: string) => (await get(app, me.bearer, "/users/me/recently-deleted", { q })).items.map((i: { key: string }) => i.key);
+    assert.deepEqual(await deletedKeys(`gus${RUN} deleted`), [], "a hidden deleted meme's caption does not match");
+    assert.ok((await deletedKeys("meme")).includes(deletedHidden!.slug), "its kind label still does");
   });
 });
 

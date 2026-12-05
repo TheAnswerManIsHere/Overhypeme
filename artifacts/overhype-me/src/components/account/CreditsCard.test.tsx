@@ -146,6 +146,23 @@ describe("CreditsCard", () => {
     expect(link().textContent).toContain("Get more credits");
   });
 
+  it("keeps re-reading while a filter is on, so a late grant reaches the balance (PR #1658 round 1)", async () => {
+    window.history.replaceState(null, "", "/profile?q=membership");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stub((_, call) => (call === 0
+        ? { balance: 1, hasOlder: false, matches: 0, lines: [] }
+        : { balance: 31, hasOlder: false, matches: 1, lines: [line(2, "membership_grant", 30, 31)] }));
+      renderCard();
+      expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("1 credit");
+      await act(async () => { await vi.advanceTimersByTimeAsync(CREDITS_REFRESH_MS + 100); });
+      await waitFor(() => expect(screen.getByTestId("profile-credits-balance").textContent).toBe("31 credits"));
+      expect(texts()[0]).toContain("Membership credits");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("filters the history on the server by the address's words, keeps the account balance, and says when nothing matches (plan PLAN_SEARCH_AND_FILTER.md §3)", async () => {
     window.history.replaceState(null, "", "/profile?q=pack");
     try {

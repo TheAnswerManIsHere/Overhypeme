@@ -24,10 +24,10 @@ export function CreditsCard() {
   const [moreFailed, setMoreFailed] = useState(false);
   // The filter lives in the page address (`?q=`); a changed filter starts from its first page.
   const [filter, setFilter] = useUrlFilter(() => { setLimit(MEMBER_CREDIT_PAGE); setMoreFailed(false); });
-  // A filtered history is read whole on the server, so it is not re-read in the background.
+  // Filtered or not, the card re-reads while on screen, so the balance and its lines stay one fresh reading (scope C3, C4).
   const q = useQuery({
     ...creditStatementQuery(limit, filter),
-    refetchInterval: filter ? false : CREDITS_REFRESH_MS,
+    refetchInterval: CREDITS_REFRESH_MS,
     refetchOnMount: "always",
     placeholderData: (prev) => prev,
   });

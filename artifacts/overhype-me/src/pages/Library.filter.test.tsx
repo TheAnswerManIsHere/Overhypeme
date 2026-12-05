@@ -101,4 +101,36 @@ describe("the Library's filter", () => {
     expect(screen.getAllByTestId("deleted-item-open")).toHaveLength(1);
     await act(async () => {});
   });
+
+  it("keeps the loaded rows when a later page fails, and says so beside Load more (PR #1658 round 1)", async () => {
+    renderAt("/library?tab=liked", {
+      liked: (url) => {
+        if (url.includes("cursor=")) throw new Error("boom");
+        return { facts: [{ id: 1, text: "first page fact" }], nextCursor: "1", matches: null };
+      },
+    });
+    expect((await screen.findByTestId("fact")).textContent).toBe("first page fact");
+    fireEvent.click(screen.getByRole("button", { name: "LOAD MORE" }));
+    expect(await screen.findByText("Couldn't load more. Try again.")).toBeTruthy();
+    expect(screen.getByTestId("fact").textContent).toBe("first page fact");
+  });
+
+  it("starts a list visited before from its first page when the filter returns to it (PR #1577's rule)", async () => {
+    renderAt("/library?tab=liked", {
+      liked: (url) => {
+        if (url.includes("q=")) return { facts: [{ id: 9, text: "matching fact" }], nextCursor: null, matches: 1 };
+        return url.includes("cursor=")
+          ? { facts: [{ id: 2, text: "second page fact" }], nextCursor: null, matches: null }
+          : { facts: [{ id: 1, text: "first page fact" }], nextCursor: "1", matches: null };
+      },
+    });
+    await screen.findByText("first page fact");
+    fireEvent.click(screen.getByRole("button", { name: "LOAD MORE" }));
+    await screen.findByText("second page fact");
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter your liked facts" }), { target: { value: "moon" } });
+    await screen.findByText("matching fact");
+    fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
+    await screen.findByText("first page fact");
+    expect(screen.queryByText("second page fact")).toBeNull();
+  });
 });

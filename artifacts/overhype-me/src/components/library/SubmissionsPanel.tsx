@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { ListFilter } from "@/components/ui/ListFilter";
+import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -238,8 +239,11 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
   type: SubmissionType; status: SubmissionStatus; q: string; sort: Sort; typeIsEmpty: boolean; onClearSearch: () => void;
 }) {
   const base = { type, status, ...(q ? { q } : {}), ...(sort === "oldest" ? { sort } : {}) } as const;
+  // A changed view starts again from its first page, a list visited before included (PR #1577's rule).
+  const queryKey = getListMySubmissionsQueryKey(base);
+  useFirstPageOnFilterChange(queryKey);
   const list = useInfiniteQuery({
-    queryKey: getListMySubmissionsQueryKey(base),
+    queryKey,
     queryFn: ({ pageParam }) => listMySubmissions({ ...base, ...(pageParam ? { cursor: pageParam } : {}) }),
     initialPageParam: "" as string,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -247,7 +251,8 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
 
-  if (list.isError) return <LoadError onRetry={() => void list.refetch()} />;
+  // A failed later page keeps what was loaded; Load more tries again.
+  if (list.isError && !list.data) return <LoadError onRetry={() => void list.refetch()} />;
   if (list.isLoading) return <ListSkeleton />;
 
   if (items.length === 0) {
@@ -260,7 +265,8 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
         {items.map((item) => <SubmissionCard key={`${item.kind}:${item.id}`} item={item} status={status} />)}
       </div>
       {list.hasNextPage && (
-        <div className="flex justify-center mt-6">
+        <div className="flex flex-col items-center gap-2 mt-6">
+          {list.isFetchNextPageError && !list.isFetchingNextPage && <p className="text-sm text-destructive">Couldn't load more. Try again.</p>}
           <Button variant="outline" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
             {list.isFetchingNextPage ? <BusyLabel>LOADING…</BusyLabel> : "LOAD MORE"}
           </Button>
