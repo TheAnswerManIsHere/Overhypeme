@@ -6,9 +6,9 @@ export interface MemberHelpSearchEntry { doc: string; section: string; sectionTi
 export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   {
     "doc": "home",
-    "section": "the-home-feed",
-    "sectionTitle": "The home feed",
-    "text": "The home feed The home page is where you browse facts. Type a name once and every fact you read is about that person."
+    "section": "the-facts-page",
+    "sectionTitle": "The Facts page",
+    "text": "The Facts page The Facts page is where you browse facts. Type a name once and every fact you read is about that person."
   },
   {
     "doc": "home",
@@ -18,33 +18,33 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "home",
-    "section": "what-are-for-you-trending-and-latest",
-    "sectionTitle": "What are For you, Trending and Latest?",
-    "text": "What are For you, Trending and Latest? They change which facts the feed shows. For you and Latest show the newest facts, with a random fact at the top. Trending shows the facts people are reacting to, sharing and making things from right now. On a phone, Trending and Latest sit just under the top bar."
+    "section": "what-are-hot-now-goat-freshly-minted-and-discover",
+    "sectionTitle": "What are Hot Now, G.O.A.T, Freshly Minted and Discover?",
+    "text": "What are Hot Now, G.O.A.T, Freshly Minted and Discover? They are four ways to look at the same facts. Each one has its own address, so you can bookmark or share it. Hot Now shows the facts people are reacting to, sharing and making things from right now, hottest first. A fact appears here once someone reacts to it, shares it or makes something from it, and slowly sinks as time passes. G.O.A.T shows the greatest facts of all time, by their reactions. Freshly Minted shows the newest facts first. Discover shows every fact in a random order. The order stays the same while you scroll and filter, and changes on your next visit. The Facts page opens on Hot Now once enough facts are hot, and on G.O.A.T until then."
+  },
+  {
+    "doc": "home",
+    "section": "what-does-the-number-on-a-fact-mean",
+    "sectionTitle": "What does the number on a fact mean?",
+    "text": "What does the number on a fact mean? On Hot Now and G.O.A.T , the number is the fact's place among all facts on that tab. It stays the same when you filter, so a fact marked 7 is the seventh hottest (or greatest) of them all, even if it's the first one you see. Facts that are exactly level share a number. On G.O.A.T it's the same rank the fact's own page shows."
   },
   {
     "doc": "home",
     "section": "how-do-i-see-facts-about-one-topic",
     "sectionTitle": "How do I see facts about one topic?",
-    "text": "How do I see facts about one topic? Tap a hashtag to show only facts with that hashtag. Tap more than one to widen the list, and tap a hashtag again to remove it. On a computer the hashtags run along the top of the feed, and Trending Topics sits at the bottom. On a phone, tap # Tags to show them. For you clears your choice."
+    "text": "How do I see facts about one topic? Type in Filter these facts to show only facts containing those words, on whichever tab you're on. Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs, and Trending Topics sits at the bottom. On a phone, tap # Tags to show them. Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more."
   },
   {
     "doc": "home",
-    "section": "what-is-the-random-fact-at-the-top",
-    "sectionTitle": "What is the Random Fact at the top?",
-    "text": "What is the Random Fact at the top? It's one fact picked from what's popular. Tap Next Random Fact to see another. You can react to it, share it or open it, just like any other fact."
-  },
-  {
-    "doc": "home",
-    "section": "what-can-i-do-with-a-fact-in-the-feed",
-    "sectionTitle": "What can I do with a fact in the feed?",
-    "text": "What can I do with a fact in the feed? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
+    "section": "what-can-i-do-with-a-fact-in-the-list",
+    "sectionTitle": "What can I do with a fact in the list?",
+    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
   },
   {
     "doc": "home",
     "section": "i-landed-on-a-page-that-doesnt-exist",
     "sectionTitle": "I landed on a page that doesn't exist",
-    "text": "I landed on a page that doesn't exist The address you opened doesn't match any page on Overhype.me. It may have been typed wrong, or the page may have been removed. Go back to the home page and start from there, or use search to find the fact you wanted. The home page is always a safe place to start again."
+    "text": "I landed on a page that doesn't exist The address you opened doesn't match any page on Overhype.me. It may have been typed wrong, or the page may have been removed. Go back to the Facts page and start from there, or use search to find the fact you wanted. The Facts page is always a safe place to start again."
   },
   {
     "doc": "getting-started",
@@ -92,7 +92,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "finding-facts",
     "sectionTitle": "Finding facts",
-    "text": "Finding facts Search, the Top Facts leaderboard, your Library and your Activity feed all help you find facts and the things you've made."
+    "text": "Finding facts Search, the Facts page, your Library and your Activity feed all help you find facts and the things you've made."
   },
   {
     "doc": "finding-facts",
@@ -102,9 +102,9 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "finding-facts",
-    "section": "what-is-top-facts",
-    "sectionTitle": "What is Top Facts?",
-    "text": "What is Top Facts? Top Facts is the all-time leaderboard: the facts with the best reactions. It ranks facts, never people. Open it from Top Facts in the main menu."
+    "section": "where-did-top-facts-go",
+    "sectionTitle": "Where did Top Facts go?",
+    "text": "Where did Top Facts go? The all-time leaderboard is now the G.O.A.T tab on the Facts page : the facts with the best reactions of all time. It ranks facts, never people. Old Top Facts links open it. See The Facts page for the other tabs."
   },
   {
     "doc": "finding-facts",

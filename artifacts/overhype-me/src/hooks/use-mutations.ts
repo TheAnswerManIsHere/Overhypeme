@@ -14,7 +14,7 @@ export function useAppMutations() {
 
   // Every view a comment change shows up in: the fact's comment list, the
   // fact itself, and every fact list whose cards show its comment count
-  // (Home, Top Facts, Search) — posting and deleting both come through here.
+  // (the Facts page, Search) — posting and deleting both come through here.
   const refreshFactComments = (factId: number) => {
     queryClient.invalidateQueries({ queryKey: getListCommentsQueryKey(factId) });
     queryClient.invalidateQueries({ queryKey: getGetFactQueryKey(factId) });

@@ -21,7 +21,7 @@ import request from "supertest";
 import { db, pool } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { adminConfigTable, commentsTable, factsTable, heatEventsTable, memesTable, userFactPreferencesTable, usersTable, type Fact } from "@workspace/db/schema";
+import { adminConfigTable, commentsTable, factsTable, heatEventsTable, memesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 
 import reactionsRouter from "../routes/reactions.js";
@@ -31,7 +31,7 @@ import adminRouter from "../routes/admin.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { acceptAccountDeletion, advanceAccountDeletion } from "../lib/accountDeletion.js";
-import { creditHeat, decayedHeat, HEAT_CONFIG, heroPool, lockFact, pickHero, recomputeHeat } from "../lib/heat.js";
+import { creditHeat, decayedHeat, HEAT_CONFIG, lockFact, recomputeHeat } from "../lib/heat.js";
 
 const PREFIX = "t_heat_";
 const factIds: number[] = [];
@@ -311,50 +311,19 @@ describe("heat: settings and locks (PR #1523 round 1)", () => {
 });
 
 describe("heat: readers", () => {
-  it("an all-zero list is Wilson's order; a heated fact leads Trending, not Top", async () => {
+  it("Hot Now lists only heated facts; the first credit adds a fact, and it leads; G.O.A.T stays all-time Wilson", async () => {
     const app = makeApp();
     const tag = randomUUID();
     const ids = [await fact(tag), await fact(tag), await fact(tag)];
     // Distinct Wilson scores, none heated.
     await db.update(factsTable).set({ wilsonScore: sql`(${factsTable.id} % 7) / 10.0 + 0.01 * ${factsTable.id}` }).where(inArray(factsTable.id, ids));
     const list = async (sort: string) => (await request(app).get(`/facts?search=${tag}&sort=${sort}&limit=10`)).body.facts.map((x: { id: number }) => x.id);
-    assert.deepEqual(await list("trending"), await list("top"), "all zero: trending is Wilson's order");
+    assert.deepEqual(await list("trending"), [], "all zero: Hot Now lists none of them");
 
     const coldest = (await list("top")).at(-1);
     const m = await member();
     await share(app, m.bearer, "fact", coldest);
-    assert.equal((await list("trending"))[0], coldest, "the heated fact leads Trending");
-    assert.equal((await list("top")).at(-1), coldest, "Top stays all-time Wilson");
-  });
-
-  it("the draw: Wilson weights when every candidate is cold, heat once any is warm, unseen first", () => {
-    const f = (id: number, wilsonScore: number) => ({ id, wilsonScore } as Fact);
-    const cold = [{ fact: f(1, 0.9), heat: 0 }, { fact: f(2, 0.1), heat: 0 }];
-    assert.equal(pickHero(cold, new Set(), () => 0.5).id, 1, "all cold: drawn by Wilson");
-    const warm = [{ fact: f(1, 0.9), heat: 0 }, { fact: f(2, 0.1), heat: 5 }];
-    assert.equal(pickHero(warm, new Set(), () => 0.5).id, 2, "warm: drawn by heat");
-    assert.equal(pickHero(warm, new Set([2]), () => 0.99).id, 1, "an unseen fact is preferred");
-    assert.ok([1, 2].includes(pickHero(warm, new Set([1, 2]), () => 0.5).id), "every one seen: any of the pool");
-  });
-
-  it("two accounts with different viewing histories are offered the same pool", async () => {
-    const app = makeApp();
-    await fact();
-    const pool = await heroPool();
-    assert.ok(pool.length > 0);
-    for (let i = 1; i < pool.length; i++) {
-      const [a, b] = [pool[i - 1]!, pool[i]!];
-      assert.ok(a.heat > b.heat || (a.heat === b.heat && a.fact.wilsonScore >= b.fact.wilsonScore), "ordered by heat, Wilson breaking ties");
-    }
-    const seenAll = await member();
-    const seenNone = await member();
-    await db.insert(userFactPreferencesTable).values(pool.map((c) => ({ userId: seenAll.id, factId: c.fact.id, lastSeenAsHeroAt: new Date() })));
-    for (const who of [seenAll, seenNone]) {
-      const res = await request(app).get("/facts/hero").set("authorization", `Bearer ${who.bearer}`);
-      assert.equal(res.status, 200);
-      const poolIds = new Set((await heroPool()).map((c) => c.fact.id));
-      assert.ok(poolIds.has(res.body.fact.id), "the pick comes from the common pool, whatever was seen");
-      assert.equal(res.body.poolSize, poolIds.size);
-    }
+    assert.deepEqual(await list("trending"), [coldest], "the heated fact, and only it, is on Hot Now");
+    assert.equal((await list("top")).at(-1), coldest, "G.O.A.T stays all-time Wilson");
   });
 });

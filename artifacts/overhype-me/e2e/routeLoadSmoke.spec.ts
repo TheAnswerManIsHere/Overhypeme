@@ -56,7 +56,7 @@ interface SmokeRoute {
  */
 const ROUTES: SmokeRoute[] = [
   { path: "/", name: "Home", admin: false },
-  { path: "/top-facts", name: "Top Facts", admin: false },
+  { path: "/goat", name: "Facts · G.O.A.T", admin: false },
   { path: "/admin/moderation", name: "Admin · Moderation", admin: true },
   { path: "/admin/facts", name: "Admin · Facts", admin: true },
   { path: "/admin/billing", name: "Admin · Billing", admin: true },
@@ -368,11 +368,11 @@ test.describe("7b — Facts page and fact lifecycle (PR228, PR242)", () => {
 import { FREE_ACCOUNT, PAID_ACCOUNT, csrfToken } from "./helpers/testAccounts";
 
 /**
- * The one non-2xx answer an ordinary load gets on this stack, by design: the
- * home page's hero pick answers 404 "No facts available" while the catalogue
- * is empty, as the test database's is (routes/facts.ts, GET /facts/hero).
+ * Non-2xx answers an ordinary load gets on this stack by design: none since
+ * the home page's random fact, which answered 404 on an empty catalogue, was
+ * removed (Issue #1616). Kept as the one place to name such an answer.
  */
-const EXPECTED_NON_2XX = [{ method: "GET", path: "/api/facts/hero", status: 404 }];
+const EXPECTED_NON_2XX: { method: string; path: string; status: number }[] = [];
 
 /**
  * Records every /api/ response, every uncaught page error and every console
@@ -453,11 +453,11 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
   // signs in as admin before every route, so it never sees what a visitor sees.
   test("logged out, the ordinary and feed routes load with no sign-in wall, no error and no redirect", async ({ page }) => {
     const api = trackApi(page);
-    for (const path of ["/", "/top-facts", "/library"]) {
+    for (const path of ["/", "/goat", "/library"]) {
       api.begin();
       await page.goto(path, { waitUntil: "domcontentloaded" });
       if (path === "/") {
-        await expect(page.getByText("For you").first(), "PR425 R1: / should render the real feed for a logged-out visitor").toBeVisible({ timeout: 20_000 });
+        await expect(page.getByTestId("fact-tabs").first(), "PR425 R1: / should render the real feed for a logged-out visitor").toBeVisible({ timeout: 20_000 });
         await expect(page.getByPlaceholder("Enter your password"), "PR425 R1: / should not put a sign-in wall in front of a logged-out visitor").toHaveCount(0);
       }
       await expect
@@ -468,7 +468,8 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       expect(api.failed(), `PR308 step 1: no API call made while loading ${path} should fail`).toEqual([]);
       expect(api.pageErrors(), `PR308 step 1: loading ${path} should raise no page error`).toEqual([]);
       expect(api.consoleErrors(), `PR308 step 1: loading ${path} should log no console error from the app`).toEqual([]);
-      expect(new URL(page.url()).pathname, `PR308 step 1: ${path} should stay on its own address`).toBe(path);
+      // The bare Facts address opens a tab (Issue #1616): G.O.A.T on this stack, where nothing is hot.
+      expect(new URL(page.url()).pathname, `PR308 step 1: ${path} should stay on its own address`).toBe(path === "/" ? "/goat" : path);
     }
   });
 

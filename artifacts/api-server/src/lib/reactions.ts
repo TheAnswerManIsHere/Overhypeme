@@ -17,7 +17,7 @@ import { creditHeat, factOfItem, holdHeatFact } from "./heat";
 
 /**
  * Wilson score lower bound (95%) for `up` successes in `up + down` trials:
- * the all-time ranking's one definition (Top Facts, a fact's rank, related
+ * the all-time ranking's one definition (the Facts page's G.O.A.T, a fact's rank, related
  * facts). Up is any of the five counted reactions and down is 👎 (Q8).
  */
 export function computeWilsonScore(upvotes: number, downvotes: number): number {

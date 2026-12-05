@@ -203,6 +203,14 @@ export interface FactSummary {
    */
   submittedByHandle?: string | null;
   createdAt: string;
+  /**
+   * The fact's real rank, never its position in a response: one plus the number of public
+   * facts strictly ahead of it, so equal facts share a number. On a fact's own page, by
+   * Wilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed
+   * heat, then Wilson), counted over the unfiltered catalogue; absent on other orders.
+   * @minimum 1
+   */
+  rank?: number;
 }
 
 export interface ExternalLink {
@@ -251,10 +259,21 @@ export interface RecordFactShareResponse {
   shareCount: number;
 }
 
-export interface HeroFactResponse {
-  fact: FactSummary;
-  /** Size of the hero pool (at most 50), before the visitor's seen facts are set aside. */
-  poolSize: number;
+export type FactsOpeningTabResponseTab =
+  (typeof FactsOpeningTabResponseTab)[keyof typeof FactsOpeningTabResponseTab];
+
+export const FactsOpeningTabResponseTab = {
+  hot: "hot",
+  goat: "goat",
+} as const;
+
+export interface FactsOpeningTabResponse {
+  tab: FactsOpeningTabResponseTab;
+  /**
+   * How many public facts have stored heat above zero.
+   * @minimum 0
+   */
+  hotCount: number;
 }
 
 /**
@@ -685,8 +704,21 @@ export type ListFactsParams = {
   search?: string;
   /** One hashtag, or up to ten separated by commas: the facts carrying every one of them. */
   hashtag?: string;
-  /** top is all-time Wilson; trending is decayed heat, what is hot now (Wilson breaks ties); newest is by creation time. */
+  /**
+   * The Facts page's four tabs (Issue #1616). `top` is G.O.A.T, all-time Wilson. `trending` is
+   * Hot Now: only the public facts whose stored heat is above zero, by decayed heat, Wilson then
+   * id breaking ties; an unheated fact is not listed. `newest` is Freshly Minted, by creation
+   * time. `discover` is a random order that is a pure function of the fact and `seed`, so one
+   * seed pages through every matching fact exactly once. On `top` and `trending` each fact
+   * carries `rank`, its place in that tab's unfiltered public catalogue.
+   */
   sort?: ListFactsSort;
+  /**
+   * Discover's order: an integer from 1 to 2147483647 the client picks once per visit. Required with sort=discover (absent or invalid is a 400); ignored otherwise.
+   * @minimum 1
+   * @maximum 2147483647
+   */
+  seed?: number;
   /**
    * @minimum 1
    * @maximum 100
@@ -702,12 +734,8 @@ export const ListFactsSort = {
   top: "top",
   newest: "newest",
   trending: "trending",
+  discover: "discover",
 } as const;
-
-export type GetHeroFactParams = {
-  /** Comma-separated list of fact IDs the visitor has seen; unseen facts in the pool are preferred, and any of the pool is drawn when every one has been seen. */
-  exclude?: string;
-};
 
 export type ListRelatedFactsParams = {
   /**

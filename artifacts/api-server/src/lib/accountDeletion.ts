@@ -3,6 +3,7 @@
  * @subsystem security
  */
 import { openDisputeSql } from "./openDispute";
+import { releaseVendorCopiesForAccount } from "./vendorCleanup";
 import { recordMemberAction, scrubMemberActionsAtPurge } from "./memberAudit";
 import { holdHandleAtPurge } from "./handles";
 import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
@@ -761,6 +762,13 @@ async function purgeAccount(userId: string): Promise<void> {
           member_caption = NULL, member_subject = NULL, member_consent = NULL, member_friend_upload = NULL, render_controls = render_controls - 'promptIdentity' - 'referenceImageUrl'
       WHERE user_id = ${userId}
     `);
+
+    // Every copy of their photos still at the image engine is due for deletion
+    // now (Issue #1365, item 1; lib/vendorCleanup.ts): the cleanup record
+    // outlives the rows deleted here, and the engine cleanup deletes the
+    // copies within minutes, retrying any that fail. Their pictures' requests
+    // are cleaned there too, as each picture is no longer being drawn.
+    await releaseVendorCopiesForAccount(tx, userId);
 
     // Their support requests go with the account (David, Q19: 1, 2026-11-19):
     // those sent signed in, and those sent signed out from the account's

@@ -35,6 +35,10 @@ export type GenerationProducer = (typeof GENERATION_PRODUCERS)[number];
 export const VENDOR_REQUEST_STATUSES = ["IN_QUEUE", "IN_PROGRESS", "COMPLETED", "FAILED", "LOST", "REFUSED"] as const;
 export type VendorRequestStatus = (typeof VENDOR_REQUEST_STATUSES)[number];
 
+/** Where a member-photo request's cleanup at the engine stands (migration 0215). */
+export const VENDOR_CLEANUP_STATES = ["pending", "cleaned", "not_sent", "untraceable"] as const;
+export type VendorCleanupState = (typeof VENDOR_CLEANUP_STATES)[number];
+
 /**
  * The exact request a vendor received, persisted BEFORE it was submitted
  * (plan, Proposed Design: "Execution context, before the vendor is called"),
@@ -85,8 +89,23 @@ export const imageGenerationRequestsTable = pgTable("image_generation_requests",
    * was blanked at the account's deletion.
    */
   costRecordedAt: timestamp("cost_recorded_at", { withTimezone: true }),
+  /**
+   * Engine cleanup of a request made with a member's photo (migration 0215;
+   * plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 8): null for every other
+   * request. `pending` until its payload and generated files are deleted at
+   * fal (`cleaned`); `not_sent` when fal never accepted it; `untraceable` when
+   * its receipt was lost and nothing of ours can name it (api-server
+   * lib/vendorCleanup.ts). This row is never deleted, so the obligation
+   * outlives the picture, the fact and the account.
+   */
+  vendorCleanup: varchar("vendor_cleanup", { length: 12 }).$type<VendorCleanupState>(),
+  vendorCleanupAttempts: integer("vendor_cleanup_attempts").notNull().default(0),
+  vendorCleanupTriedAt: timestamp("vendor_cleanup_tried_at", { withTimezone: true }),
+  vendorCleanupError: text("vendor_cleanup_error"),
+  vendorCleanedAt: timestamp("vendor_cleaned_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
+  index("IDX_igr_vendor_cleanup_pending").on(t.vendorCleanupTriedAt.asc().nullsFirst(), t.id).where(sql`vendor_cleanup = 'pending'`),
   index("IDX_igr_attempt_id").on(t.attemptId),
   index("IDX_igr_comparison_cell_id").on(t.comparisonCellId),
   index("IDX_igr_vendor_request_id").on(t.vendorRequestId),

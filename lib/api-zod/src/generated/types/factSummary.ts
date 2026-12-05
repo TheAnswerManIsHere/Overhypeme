@@ -29,4 +29,12 @@ export interface FactSummary {
    */
   submittedByHandle?: string | null;
   createdAt: Date;
+  /**
+   * The fact's real rank, never its position in a response: one plus the number of public
+   * facts strictly ahead of it, so equal facts share a number. On a fact's own page, by
+   * Wilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed
+   * heat, then Wilson), counted over the unfiltered catalogue; absent on other orders.
+   * @minimum 1
+   */
+  rank?: number;
 }

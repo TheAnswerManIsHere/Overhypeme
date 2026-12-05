@@ -324,3 +324,61 @@ export async function deleteFalFile(fileUrl: string): Promise<void> {
   });
   if (!res.ok && res.status !== 404) throw new Error(`fal refused the delete: ${res.status}`);
 }
+
+/**
+ * The first step of fal's two-step upload (`@fal-ai/client` 1.9.5,
+ * storage.js: initiateUpload, then a PUT): fal names the file's address before
+ * any byte is sent, so a caller can record it in between (vendorCleanup.ts).
+ */
+export async function initiateFalUpload(contentType: string, lifecycleSeconds: number): Promise<{ uploadUrl: string; fileUrl: string }> {
+  const key = getFalApiKey();
+  if (!key) throw new Error("FAL_AI_API_KEY (or FAL_KEY) is not set, so no photo can be prepared");
+  const ext = (contentType.split("/")[1] ?? "bin").split(/[-;]/)[0] || "bin";
+  const res = await fetch("https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3", {
+    method: "POST",
+    headers: {
+      Authorization: `Key ${key}`,
+      "Content-Type": "application/json",
+      "X-Fal-Object-Lifecycle": JSON.stringify({ expiration_duration_seconds: lifecycleSeconds, allow_io_storage: true }),
+    },
+    body: JSON.stringify({ content_type: contentType, file_name: `${Date.now()}.${ext}` }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`fal refused the upload: ${res.status} ${text.slice(0, 200)}`);
+  const body = JSON.parse(text) as { upload_url?: unknown; file_url?: unknown };
+  if (typeof body.upload_url !== "string" || typeof body.file_url !== "string") throw new Error("fal's upload answer named no address");
+  return { uploadUrl: body.upload_url, fileUrl: body.file_url };
+}
+
+/** The second step: send the bytes to the address `initiateFalUpload` was given. */
+export async function putFalUpload(uploadUrl: string, bytes: Uint8Array, contentType: string): Promise<void> {
+  const res = await fetch(uploadUrl, { method: "PUT", body: bytes, headers: { "Content-Type": contentType } });
+  if (!res.ok) throw new Error(`fal refused the photo's bytes: ${res.status}`);
+}
+
+/**
+ * Delete a request's payload and generated files (fal, *Delete request
+ * payloads*: DELETE api.fal.ai/v1/models/requests/{id}/payloads). `gone` when
+ * fal has no such request; `deleted` when it confirmed every file; else
+ * throws. The key needs the permission to delete requests (a key on the `API`
+ * preset is refused with a 403: probe, Issue #1637), so `FAL_CLEANUP_KEY` is
+ * read first when it is set.
+ */
+export async function deleteFalRequestPayloads(requestId: string): Promise<"deleted" | "gone"> {
+  const key = process.env["FAL_CLEANUP_KEY"] || getFalApiKey();
+  if (!key) throw new Error("no fal key to delete the request with");
+  const res = await fetch(`https://api.fal.ai/v1/models/requests/${encodeURIComponent(requestId)}/payloads`, {
+    method: "DELETE",
+    headers: { Authorization: `Key ${key}`, "Idempotency-Key": `overhype-cleanup-${requestId}` },
+  });
+  const text = await res.text();
+  if (res.status === 404) return "gone";
+  if (!res.ok) throw new Error(`fal refused the request delete: ${res.status} ${text.slice(0, 200)}`);
+  let body: { cdn_delete_results?: Array<{ exception?: string | null }> } = {};
+  try { body = JSON.parse(text); } catch { /* no body: nothing reported as failed */ }
+  const failed = (body.cdn_delete_results ?? []).filter((r) => r.exception);
+  if (failed.length > 0) {
+    throw new Error(`fal could not delete ${failed.length} generated file(s): ${failed.map((r) => r.exception).join("; ").slice(0, 300)}`);
+  }
+  return "deleted";
+}

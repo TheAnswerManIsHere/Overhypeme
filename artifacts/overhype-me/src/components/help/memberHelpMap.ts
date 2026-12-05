@@ -12,13 +12,16 @@ export type MemberHelpSlug =
 
 /** Each route's first path segment (or whole path) and the page that answers it. Order matters only for /facts. */
 const BY_ROOT: Record<string, MemberHelpSlug> = {
+  // The Facts page, at its bare address and its four tabs (Issue #1616).
   "": "home",
+  hot: "home",
+  goat: "home",
+  fresh: "home",
+  discover: "home",
   onboard: "getting-started",
   search: "finding-facts",
-  "top-facts": "finding-facts",
   library: "finding-facts",
   activity: "finding-facts",
-  "hall-of-fame": "finding-facts",
   m: "making-memes",
   o: "overhypes",
   submit: "submitting-facts",

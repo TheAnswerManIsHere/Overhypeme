@@ -1,7 +1,7 @@
 <!-- support-category: other -->
-# The home feed
+# The Facts page
 
-The home page is where you browse facts. Type a name once and every fact you read is about that person.
+The Facts page is where you browse facts. Type a name once and every fact you read is about that person.
 
 ## Why does every fact have a name in it?
 
@@ -9,23 +9,30 @@ Every fact is written so it can be about anyone. The name you give, and its pron
 
 The first time you visit, we ask for a name. It can be yours or a friend's. To change it later, use the name tag beside **As:** at the top of the page. Signed in, the name tag opens your [profile](https://overhype.me/profile), where your own name and pronouns are kept.
 
-## What are For you, Trending and Latest?
+## What are Hot Now, G.O.A.T, Freshly Minted and Discover?
 
-They change which facts the feed shows. **For you** and **Latest** show the newest facts, with a random fact at the top. **Trending** shows the facts people are reacting to, sharing and making things from right now.
+They are four ways to look at the same facts. Each one has its own address, so you can bookmark or share it.
 
-On a phone, **Trending** and **Latest** sit just under the top bar.
+- **Hot Now** shows the facts people are reacting to, sharing and making things from right now, hottest first. A fact appears here once someone reacts to it, shares it or makes something from it, and slowly sinks as time passes.
+- **G.O.A.T** shows the greatest facts of all time, by their reactions.
+- **Freshly Minted** shows the newest facts first.
+- **Discover** shows every fact in a random order. The order stays the same while you scroll and filter, and changes on your next visit.
+
+The Facts page opens on **Hot Now** once enough facts are hot, and on **G.O.A.T** until then.
+
+## What does the number on a fact mean?
+
+On **Hot Now** and **G.O.A.T**, the number is the fact's place among all facts on that tab. It stays the same when you filter, so a fact marked 7 is the seventh hottest (or greatest) of them all, even if it's the first one you see. Facts that are exactly level share a number. On **G.O.A.T** it's the same rank the fact's own page shows.
 
 ## How do I see facts about one topic?
 
-Tap a hashtag to show only facts with that hashtag. Tap more than one to widen the list, and tap a hashtag again to remove it.
+Type in **Filter these facts** to show only facts containing those words, on whichever tab you're on.
 
-On a computer the hashtags run along the top of the feed, and **Trending Topics** sits at the bottom. On a phone, tap **# Tags** to show them. **For you** clears your choice.
+Or tap a hashtag to show only facts with that hashtag. Tap more than one to show only facts that have all of them, and tap a hashtag again to remove it. On a computer the hashtags run under the tabs, and **Trending Topics** sits at the bottom. On a phone, tap **# Tags** to show them.
 
-## What is the Random Fact at the top?
+Your filter stays as you move between tabs. If nothing matches, the page says so; clear the filter or remove a hashtag to see more.
 
-It's one fact picked from what's popular. Tap **Next Random Fact** to see another. You can react to it, share it or open it, just like any other fact.
-
-## What can I do with a fact in the feed?
+## What can I do with a fact in the list?
 
 Each fact card has the same actions as a fact's own page: reactions, comments, **Share**, **Overhype me** and **Make a meme**. Tap the fact itself to open its page.
 
@@ -33,6 +40,6 @@ See [A fact's page](facts.md) for what each one does. When you reach the end of 
 
 ## I landed on a page that doesn't exist
 
-The address you opened doesn't match any page on Overhype.me. It may have been typed wrong, or the page may have been removed. Go back to the home page and start from there, or use search to find the fact you wanted.
+The address you opened doesn't match any page on Overhype.me. It may have been typed wrong, or the page may have been removed. Go back to the Facts page and start from there, or use search to find the fact you wanted.
 
-The [home page](https://overhype.me/) is always a safe place to start again.
+The [Facts page](https://overhype.me/) is always a safe place to start again.

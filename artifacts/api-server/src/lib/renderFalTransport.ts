@@ -37,14 +37,17 @@ export interface RenderFal {
   result(endpointId: string, requestId: string): Promise<unknown>;
   /**
    * Every request fal's history holds for the endpoint since `since`, with its
-   * input. Throws when the history cannot be read in full, or when an entry
-   * comes back without its input: the caller treats either as ambiguous.
+   * input. Throws when the history cannot be read in full: the caller treats
+   * that as ambiguous. An entry without its input (one whose payload was
+   * deleted) comes back with `input: undefined`; the caller decides whether
+   * that is our own cleanup or an unexplained gap (renderRequestRecovery.ts).
    */
   history(endpointId: string, since: Date): Promise<FalHistoryEntry[]>;
 }
 
 export interface FalHistoryEntry {
   requestId: string;
+  /** Undefined when fal returned the entry without its input (absent or null). */
   input: unknown;
 }
 
@@ -113,8 +116,8 @@ const liveFal: RenderFal = {
       for (const item of b.items as Array<Record<string, unknown>>) {
         const requestId = item["request_id"];
         if (typeof requestId !== "string" || !requestId) throw new Error("fal request history returned an entry without its request_id");
-        if (!("json_input" in item)) throw new Error(`fal request history returned ${requestId} without its input`);
-        entries.push({ requestId, input: item["json_input"] });
+        const input = item["json_input"];
+        entries.push({ requestId, input: input === null ? undefined : input });
       }
       cursor = typeof b.next_cursor === "string" && b.next_cursor ? b.next_cursor : null;
       if (!cursor) return entries;

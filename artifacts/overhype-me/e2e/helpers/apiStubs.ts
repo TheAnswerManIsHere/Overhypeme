@@ -157,12 +157,15 @@ export async function stubPublicFacts(page: Page, stubs: PublicFactStubs): Promi
 
   await page.route(/\/api\/facts(\?.*)?$/, (route) => {
     requested.push(route.request().url());
-    const summaries = roots.map((f) => factSummary(f));
+    // Hot Now and G.O.A.T carry each fact's rank (Issue #1616): here, its place in the stub.
+    const ranked = ["top", "trending"].includes(new URL(route.request().url()).searchParams.get("sort") ?? "top");
+    const summaries = roots.map((f, i) => ({ ...factSummary(f), ...(ranked ? { rank: i + 1 } : {}) }));
     return json(route, { facts: summaries, total: summaries.length });
   });
-  await page.route(/\/api\/facts\/hero(\?.*)?$/, (route) => {
+  // The bare Facts address opens G.O.A.T: the stub's facts carry no heat.
+  await page.route(/\/api\/facts\/opening-tab(\?.*)?$/, (route) => {
     requested.push(route.request().url());
-    return roots[0] ? json(route, { fact: factSummary(roots[0]), poolSize: roots.length }) : json(route, { error: "none" }, 404);
+    return json(route, { tab: "goat", hotCount: 0 });
   });
   await page.route(/\/api\/facts\/(\d+)(\/[^?]*)?(\?.*)?$/, (route) => {
     const url = new URL(route.request().url());

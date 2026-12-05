@@ -25,8 +25,8 @@ async function publicPages(page: Page): Promise<void> {
 test.describe("Keyboard foundation", () => {
   test("the first Tab reaches a visible skip link, and it moves focus to the page's content", async ({ page }) => {
     await publicPages(page);
-    await page.goto("/top-facts");
-    await expect(page.getByRole("heading", { level: 1, name: /everyone's memeing/i })).toBeVisible();
+    await page.goto("/goat");
+    await expect(page.getByRole("heading", { level: 3, name: /out-stared the sun/i })).toBeVisible();
     const skip = page.getByTestId("skip-link");
     await expect(skip).not.toBeInViewport();
     await page.keyboard.press("Tab");
@@ -42,11 +42,12 @@ test.describe("Keyboard foundation", () => {
   test("following a link moves focus to the new page's main heading, and the focus indicator shows", async ({ page }) => {
     await publicPages(page);
     await page.goto("/");
-    const link = page.getByRole("link", { name: "Top Facts", exact: true }).filter({ visible: true }).first();
+    await page.waitForURL((u) => u.pathname === "/goat");
+    const link = page.getByTestId("fact-tabs").getByRole("link", { name: "Freshly Minted" });
     await link.focus();
     await page.keyboard.press("Enter");
-    await page.waitForURL((u) => u.pathname === "/top-facts");
-    const heading = page.getByRole("heading", { level: 1, name: /everyone's memeing/i });
+    await page.waitForURL((u) => u.pathname === "/fresh");
+    const heading = page.getByRole("heading", { level: 1, name: "Freshly Minted facts" });
     await expect(heading).toBeFocused();
 
     // Tab onward and the next control shows the indicator: a 2px outline in the ring colour.
@@ -63,8 +64,8 @@ test.describe("Keyboard foundation", () => {
   test("arriving at a Profile section puts focus in that section, not at the page's top", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    await page.goto("/top-facts");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/goat");
+    await expect(page.getByRole("heading", { level: 1, name: "G.O.A.T facts" })).toBeAttached();
     // An in-app navigation, as a link inside the app makes it.
     await page.evaluate(() => {
       window.history.pushState(null, "", "/profile#membership");
@@ -128,8 +129,8 @@ test.describe("Keyboard foundation", () => {
   test("with reduced motion asked for, transitions and animations finish at once and scrolling jumps", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await publicPages(page);
-    await page.goto("/top-facts");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/goat");
+    await expect(page.getByRole("heading", { level: 3, name: /out-stared the sun/i })).toBeVisible();
     const motion = await page.evaluate(() => {
       const animated = [...document.querySelectorAll<HTMLElement>("[class*='duration-'], [class*='animate-']")]
         .filter((el) => !el.classList.contains("animate-spin"));

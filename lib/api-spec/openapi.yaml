@@ -167,9 +167,23 @@ paths:
           required: false
           schema:
             type: string
-            enum: [top, newest, trending]
+            enum: [top, newest, trending, discover]
             default: top
-          description: "top is all-time Wilson; trending is decayed heat, what is hot now (Wilson breaks ties); newest is by creation time."
+          description: |
+            The Facts page's four tabs (Issue #1616). `top` is G.O.A.T, all-time Wilson. `trending` is
+            Hot Now: only the public facts whose stored heat is above zero, by decayed heat, Wilson then
+            id breaking ties; an unheated fact is not listed. `newest` is Freshly Minted, by creation
+            time. `discover` is a random order that is a pure function of the fact and `seed`, so one
+            seed pages through every matching fact exactly once. On `top` and `trending` each fact
+            carries `rank`, its place in that tab's unfiltered public catalogue.
+        - name: seed
+          in: query
+          required: false
+          description: "Discover's order: an integer from 1 to 2147483647 the client picks once per visit. Required with sort=discover (absent or invalid is a 400); ignored otherwise."
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
         - name: limit
           in: query
           required: false
@@ -195,31 +209,23 @@ paths:
     # POST /facts (admin direct-create) was removed in the Phase 2 fact-lifecycle
     # closure — every fact now enters through the moderation funnel. No post: here.
 
-  /facts/hero:
+  /facts/opening-tab:
     get:
-      operationId: getHeroFact
+      operationId: getFactsOpeningTab
       tags: [facts]
-      summary: Weighted-random hero fact (the top 50 live facts by heat, the same for everyone; unseen ones preferred)
-      parameters:
-        - name: exclude
-          in: query
-          required: false
-          description: Comma-separated list of fact IDs the visitor has seen; unseen facts in the pool are preferred, and any of the pool is drawn when every one has been seen.
-          schema:
-            type: string
+      summary: Which tab the bare Facts address opens
+      description: |
+        Hot Now once at least ten public facts have stored heat above zero (counted over the
+        unfiltered catalogue by the predicate Hot Now lists them with), G.O.A.T otherwise
+        (Issue #1616). Answers only where the bare address goes: a named tab or a filter never
+        moves the visitor.
       responses:
         "200":
-          description: A weighted-random hero fact
+          description: The opening tab
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HeroFactResponse"
-        "404":
-          description: No facts available
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
+                $ref: "#/components/schemas/FactsOpeningTabResponse"
 
   /facts/{factId}:
     get:
@@ -1147,6 +1153,14 @@ components:
         createdAt:
           type: string
           format: date-time
+        rank:
+          type: integer
+          minimum: 1
+          description: |
+            The fact's real rank, never its position in a response: one plus the number of public
+            facts strictly ahead of it, so equal facts share a number. On a fact's own page, by
+            Wilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed
+            heat, then Wilson), counted over the unfiltered catalogue; absent on other orders.
 
     FactDetail:
       allOf:
@@ -1208,15 +1222,17 @@ components:
           type: integer
           minimum: 0
 
-    HeroFactResponse:
+    FactsOpeningTabResponse:
       type: object
-      required: [fact, poolSize]
+      required: [tab, hotCount]
       properties:
-        fact:
-          $ref: "#/components/schemas/FactSummary"
-        poolSize:
+        tab:
+          type: string
+          enum: [hot, goat]
+        hotCount:
           type: integer
-          description: Size of the hero pool (at most 50), before the visitor's seen facts are set aside.
+          minimum: 0
+          description: How many public facts have stored heat above zero.
 
     Comment:
       type: object

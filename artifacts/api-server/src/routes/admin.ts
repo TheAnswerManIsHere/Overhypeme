@@ -103,6 +103,7 @@ import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/pr
 import { logger } from "../lib/logger";
 import { HEAT_ADMIN_COLUMNS, holdHeatLock, isHeatConfigKey, recomputeHeat } from "../lib/heat";
 import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
+import { vendorCleanupCounts } from "../lib/vendorCleanup";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
 import { listCreditPurchases } from "../lib/credits/purchases";
@@ -2272,7 +2273,7 @@ router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Respon
     );
     if (!rateLimit.allowed) { res.status(429).json({ error: "Too many requests" }); return; }
 
-    const [queues, lanes, storedFileDeletions, friendPhotos] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts()]);
+    const [queues, lanes, storedFileDeletions, friendPhotos, engineCleanup] = await Promise.all([queueHealth(db), laneHealth(db), storedFileDeletionHealth(db), friendPhotoCounts(), vendorCleanupCounts(db)]);
     const now = Date.now();
     res.json({
       ts: new Date(now).toISOString(),
@@ -2283,6 +2284,10 @@ router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Respon
       // Picture files still to delete (lib/storedFileDeletions.ts): the
       // durable cleanup list's outstanding count, so nothing waits unseen.
       storedFileDeletions,
+      // Engine cleanup of members' photos (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md,
+      // intent 8; lib/vendorCleanup.ts): copies and requests in use, waiting,
+      // failing and cleaned, so a cleanup that stalls is seen.
+      engineCleanup,
       lanes: lanes.map((l) => ({
         ...l,
         lastScheduledAt: l.lastScheduledAt?.toISOString() ?? null,

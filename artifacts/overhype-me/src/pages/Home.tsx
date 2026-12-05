@@ -1,87 +1,125 @@
-import { useListHashtags, getListHashtagsQueryKey, type FactSummary } from "@workspace/api-client-react";
+/**
+ * @purpose The Facts page (Issue #1616, increment 2; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. The cold visitor's teaser sits above the tabs.
+ * @subsystem public-site
+ */
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearch } from "wouter";
+import { Search as SearchIcon, X } from "lucide-react";
+import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
-import { FactComments } from "@/components/facts/FactComments";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { Layout } from "@/components/layout/Layout";
-import { Flame, Loader2 } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useAuth } from "@workspace/replit-auth-web";
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { DEFAULT_PRONOUNS } from "@/hooks/use-person-name";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { FALLBACK_NAME } from "@/lib/identity";
-import { useHeroFact } from "@/hooks/use-hero-fact";
 import { cn } from "@/components/ui/Button";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFactPages } from "@/hooks/use-fact-pages";
+import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
+import { FACT_TAB_PATHS } from "@/lib/factTabs";
 
-// default: the hero and the latest facts; trending: facts by heat, what is
-// hot now (launch Phase 6, increment 4); hashtags: facts under picked tags.
-type FilterMode = "default" | "trending" | "hashtags";
+/** The four tabs, in the order they are shown: each one's address, its list order on the server, and whether its cards carry a rank. */
+const FACT_TABS = [
+  { id: "hot", path: FACT_TAB_PATHS.hot, label: "Hot Now", sort: "trending", ranked: true },
+  { id: "goat", path: FACT_TAB_PATHS.goat, label: "G.O.A.T", sort: "top", ranked: true },
+  { id: "fresh", path: FACT_TAB_PATHS.fresh, label: "Freshly Minted", sort: "newest", ranked: false },
+  { id: "discover", path: FACT_TAB_PATHS.discover, label: "Discover", sort: "discover", ranked: false },
+] as const satisfies ReadonlyArray<{ id: string; path: string; label: string; sort: ListFactsSort; ranked: boolean }>;
 
-// Placeholder fact used in the cold-visitor hero before they've typed a name.
+type FactTab = (typeof FACT_TABS)[number];
+
+/** The tab an address names, or undefined for the bare Facts address. */
+function tabOfPath(path: string): FactTab | undefined {
+  const bare = path.split(/[?#]/)[0]!.replace(/\/+$/, "");
+  return FACT_TABS.find((t) => t.path === bare);
+}
+
+/**
+ * Discover's seed: one per visit, which is one page load, so it lives here
+ * and not in the page's state — opening a fact and coming back keeps the
+ * order and the pages already loaded; a reload draws a new one. A whole
+ * number the server accepts (1 to 2³¹−1).
+ */
+let visitSeed: number | undefined;
+export function discoverSeed(): number {
+  visitSeed ??= 1 + Math.floor(Math.random() * 2_147_483_646);
+  return visitSeed;
+}
+
+/** How long typing rests before the filter box asks again. */
+const FILTER_DELAY_MS = 300;
+
+// Placeholder fact used in the cold-visitor teaser before they've typed a name.
 const COLD_TEASER_FACT = "The universe doesn't expand. {NAME} pushes it.";
 
-// Sample name shown in the cold-visitor hero so visitors immediately see
+// Sample name shown in the cold-visitor teaser so visitors immediately see
 // the personalisation — the name renders in orange just like their own will.
 const DEMO_NAME = FALLBACK_NAME;
 
-function HashtagRail({
-  hashtags,
-  selectedTags,
-  onToggle,
-  onForYou,
-  isForYou,
-  onTrending,
-  isTrending,
-}: {
+function TabRow({ active }: { active: FactTab | undefined }) {
+  return (
+    <nav aria-label="Fact lists" className="flex gap-1 overflow-x-auto no-scrollbar px-4 md:px-0 pt-3" data-testid="fact-tabs">
+      {FACT_TABS.map((t) => {
+        const on = active?.id === t.id;
+        return (
+          <Link
+            key={t.id}
+            href={t.path}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "flex-shrink-0 px-3 md:px-4 py-2 font-display text-sm md:text-base uppercase tracking-wider border-b-2 transition-colors",
+              on ? "text-foreground border-primary" : "text-muted-foreground border-transparent hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function FilterBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="relative flex-1 min-w-0">
+      <SearchIcon aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Filter these facts"
+        aria-label="Filter these facts"
+        data-testid="fact-filter"
+        className="w-full h-9 pl-9 pr-9 rounded-full bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+      />
+      {value && (
+        <button type="button" onClick={() => onChange("")} aria-label="Clear the filter" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted-foreground hover:text-foreground">
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function HashtagRail({ hashtags, selectedTags, onToggle }: {
   hashtags: { name: string }[];
   selectedTags: string[];
   onToggle: (t: string) => void;
-  onForYou: () => void;
-  isForYou: boolean;
-  onTrending: () => void;
-  isTrending: boolean;
 }) {
   return (
-    <div className="flex gap-2 overflow-x-auto px-4 py-3 no-scrollbar">
-      <button
-        onClick={onForYou}
-        className={cn(
-          "flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors",
-          isForYou
-            ? "bg-foreground text-background"
-            : "bg-card border border-border text-foreground hover:border-primary/50"
-        )}
-      >
-        {isForYou && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
-        For you
-      </button>
-      <button
-        onClick={onTrending}
-        aria-pressed={isTrending}
-        className={cn(
-          "flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors",
-          isTrending
-            ? "bg-foreground text-background"
-            : "bg-card border border-border text-foreground hover:border-primary/50"
-        )}
-      >
-        <Flame className={cn("w-3.5 h-3.5", isTrending ? "text-primary" : "text-muted-foreground")} />
-        Trending
-      </button>
-      {hashtags.map(tag => {
+    <div className="flex gap-2 overflow-x-auto px-4 md:px-0 py-3 no-scrollbar">
+      {hashtags.map((tag) => {
         const active = selectedTags.includes(tag.name);
         return (
           <button
             key={tag.name}
             onClick={() => onToggle(tag.name)}
+            aria-pressed={active}
             className={cn(
               "flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition-colors",
               active
                 ? "bg-foreground text-background"
-                : "bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50"
+                : "bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50",
             )}
           >
             #{tag.name}
@@ -92,342 +130,188 @@ function HashtagRail({
   );
 }
 
-
-// Hero billboard — single component for warm-visitor desktop + mobile.
-// Retains its distinctive glow chrome but is otherwise a FactCard size="hero"
-// so the action cluster, comment expansion, and share button all flow from
-// the same shared code path as the feed and detail pages.
-function Hero({
-  fact,
-  onShuffle,
-  isShuffling,
-}: {
-  fact: FactSummary | null;
-  onShuffle: () => void;
-  isShuffling: boolean;
-}) {
-  const prefersReducedMotion = useReducedMotion();
-
-  if (!fact) {
-    return (
-      <div
-        className="rounded-[24px] md:rounded-[32px] relative overflow-hidden border border-primary/25"
-        style={{
-          background: "linear-gradient(145deg, hsl(var(--card)) 0%, rgba(249,115,22,0.07) 100%)",
-          boxShadow: "0 0 60px rgba(249,115,22,0.10), inset 0 1px 0 rgba(255,255,255,0.07)",
-        }}
-        aria-hidden="true"
-      >
-        <div className="p-5 md:px-10 md:py-8 space-y-4">
-          <div className="h-3 w-24 bg-secondary/80 animate-pulse rounded-full" />
-          <div className="h-9 w-11/12 bg-secondary/80 animate-pulse rounded-xl" />
-          <div className="h-9 w-3/4 bg-secondary/80 animate-pulse rounded-xl" />
-          <div className="h-9 w-1/2 bg-secondary/60 animate-pulse rounded-xl" />
+// The cold visitor's teaser: the placeholder fact with a demo name. The
+// identity sheet asks for the visitor's own name over it (#719).
+function ColdTeaser() {
+  return (
+    <>
+      <div className="md:hidden flex flex-col" style={{ minHeight: "calc(100svh - 56px)" }}>
+        <div className="flex-1 px-5 pt-8 pb-6 flex flex-col justify-center">
+          <div className="flex items-center gap-2 mb-5">
+            <span className="w-5 h-px bg-muted-foreground/40" />
+            <span className="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase font-display">
+              About {DEMO_NAME}
+            </span>
+            <span className="w-5 h-px bg-muted-foreground/40" />
+          </div>
+          <h2 className="font-display font-bold uppercase tracking-tight leading-[0.95] text-foreground"
+            style={{ fontSize: "clamp(36px, 10vw, 52px)" }}>
+            <HighlightedFactText template={COLD_TEASER_FACT} name={DEMO_NAME} pronouns={DEFAULT_PRONOUNS} />
+          </h2>
         </div>
       </div>
-    );
-  }
-
-  const headerSlot = (
-    <div className="flex items-center justify-between mb-2 md:mb-4 gap-3">
-      <span className="flex items-center gap-1.5 text-[10px] md:text-[11px] font-bold tracking-[0.2em] text-primary uppercase font-display">
-        <Flame className="w-3 h-3 md:w-3.5 md:h-3.5" /> Random Fact
-      </span>
-      <button
-        onClick={onShuffle}
-        disabled={isShuffling}
-        className="flex items-center gap-1.5 md:gap-2 px-3 md:px-5 py-1.5 md:py-2.5 bg-secondary border border-border text-foreground rounded-full text-[11px] md:text-[12px] font-display font-bold uppercase tracking-[0.1em] md:tracking-[0.12em] hover:border-primary/50 hover:text-primary active:scale-95 transition-all disabled:opacity-60"
-      >
-        {isShuffling ? <Loader2 className="w-3 h-3 md:w-3.5 md:h-3.5 animate-spin" /> : <Flame className="w-3 h-3 md:w-3.5 md:h-3.5" />}
-        Next Random Fact
-      </button>
-    </div>
-  );
-
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={fact.id}
-        initial={{ opacity: prefersReducedMotion ? 1 : 0, y: prefersReducedMotion ? 0 : 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: prefersReducedMotion ? 1 : 0, y: prefersReducedMotion ? 0 : -8 }}
-        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
-      >
-        <FactCard fact={fact} size="hero" headerSlot={headerSlot} />
-      </motion.div>
-    </AnimatePresence>
+      <div className="hidden md:block pt-6 pb-2">
+        <div className="max-w-[1120px] mx-auto px-6">
+          <div className="rounded-[32px] bg-card border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] px-10 py-9">
+            <div className="flex items-center gap-2 mb-3 text-[11px] font-bold tracking-[0.18em] text-muted-foreground uppercase font-display">
+              <span className="w-5 h-px bg-muted-foreground/40" />
+              About {DEMO_NAME}
+            </div>
+            <h2
+              className="font-display font-bold text-[52px] leading-[0.96] uppercase tracking-tight mb-8 text-foreground"
+              style={{ textWrap: "pretty" } as React.CSSProperties}
+            >
+              <HighlightedFactText template={COLD_TEASER_FACT} name={DEMO_NAME} pronouns={DEFAULT_PRONOUNS} />
+            </h2>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
-
-// Full-screen cold-visitor hero for mobile: the teaser fact with a demo name.
-// The identity sheet asks for the visitor's own name over it (#719).
-function ColdMobileHero() {
-  return (
-    <div className="flex flex-col" style={{ minHeight: "calc(100svh - 56px)" }}>
-      <div className="flex-1 px-5 pt-8 pb-6 flex flex-col justify-center">
-        <div className="flex items-center gap-2 mb-5">
-          <span className="w-5 h-px bg-muted-foreground/40" />
-          <span className="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase font-display">
-            About {DEMO_NAME}
-          </span>
-          <span className="w-5 h-px bg-muted-foreground/40" />
-        </div>
-
-        <h2 className="font-display font-bold uppercase tracking-tight leading-[0.95] text-foreground"
-          style={{ fontSize: "clamp(36px, 10vw, 52px)" }}>
-          <HighlightedFactText template={COLD_TEASER_FACT} name={DEMO_NAME} pronouns={DEFAULT_PRONOUNS} />
-        </h2>
-      </div>
-    </div>
-  );
+/** What an empty tab says: why it is empty, in words. */
+function emptyText(tab: FactTab, filtered: boolean): string {
+  if (filtered) return `No ${tab.label} facts match that filter. Try fewer words or tags.`;
+  if (tab.id === "hot") return "Nothing's hot yet. React to a fact or share one and it shows up here.";
+  return "No facts here yet. Better start running.";
 }
 
 export default function Home() {
-  const [, setLocation] = useLocation();
-  const [filterMode, setFilterMode] = useState<FilterMode>("default");
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [showHashtagRail, setShowHashtagRail] = useState(false);
+  const [location, setLocation] = useLocation();
+  const search = useSearch();
+  const tab = tabOfPath(location);
   const { name } = useRenderIdentity();
-  const prefersReducedMotion = useReducedMotion();
-
-  // Cold visitor = no name yet, and the sheet not closed in this tab (a closed
-  // sheet renders as the fallback identity, #1557). The hero shows a placeholder fact while the
-  // identity sheet asks; as soon as a name is set we flip to warm mode.
+  // Cold visitor = no name yet, and the sheet not closed in this tab (a
+  // closed sheet renders as the fallback identity, #1557).
   const isCold = !name;
-  const { fact: heroFact, isLoading: heroLoading, shuffle: shuffleHero } = useHeroFact();
 
-  // Every mode pages from the server, the tag filter included, so "Load more"
-  // reaches every fact the filter names (launch Phase 6, increment 6).
-  const pickingTags = filterMode === "hashtags" && selectedTags.length === 0;
+  // The bare address opens Hot Now once ten facts are hot, G.O.A.T until
+  // then; an address that names a tab is never moved (Q7: 1).
+  const opening = useGetFactsOpeningTab({ query: { queryKey: getGetFactsOpeningTabQueryKey(), enabled: !tab, staleTime: 60_000 } });
+  const openingPath = opening.data ? FACT_TAB_PATHS[opening.data.tab] : opening.isError ? FACT_TAB_PATHS.goat : null;
+  // The query and fragment go along: a share link's name and pronouns
+  // (`?displayName=&pronouns=`) arrive on the bare address.
+  useEffect(() => {
+    if (!tab && openingPath) setLocation(`${openingPath}${search ? `?${search}` : ""}${window.location.hash}`, { replace: true });
+  }, [tab, openingPath, search, setLocation]);
+
+  // One filter for every tab: it stays as the visitor moves between them.
+  const [filterText, setFilterText] = useState("");
+  const filter = useDebouncedValue(filterText.trim(), FILTER_DELAY_MS);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [showTagsMobile, setShowTagsMobile] = useState(false);
+
   const pages = useFactPages(
-    filterMode === "trending"
-      ? { sort: "trending" }
-      : filterMode === "hashtags"
-      ? { hashtag: selectedTags.join(","), sort: "newest" }
-      : { sort: "newest" },
-    { enabled: !pickingTags },
+    {
+      sort: tab?.sort ?? "top",
+      ...(filter ? { search: filter } : {}),
+      ...(selectedTags.length ? { hashtag: selectedTags.join(",") } : {}),
+      ...(tab?.id === "discover" ? { seed: discoverSeed() } : {}),
+    },
+    { enabled: !!tab },
   );
   const { facts, isLoading, error } = pages;
+  const filtered = !!filter || selectedTags.length > 0;
 
   const { data: hashtagData, isLoading: hashtagsLoading } = useListHashtags(
     { limit: 30 },
     { query: { queryKey: getListHashtagsQueryKey({ limit: 30 }), staleTime: 60_000 } },
   );
+  const hashtags = hashtagData?.hashtags ?? [];
 
   const toggleTag = (tagName: string) => {
-    setFilterMode("hashtags");
-    setSelectedTags(prev =>
-      prev.includes(tagName) ? prev.filter(t => t !== tagName) : [...prev, tagName]
-    );
+    setSelectedTags((prev) => (prev.includes(tagName) ? prev.filter((t) => t !== tagName) : [...prev, tagName]));
   };
 
-  const showTrending = () => { setFilterMode("trending"); setSelectedTags([]); };
+  const railSkeleton = (
+    <div className="flex gap-2 px-4 md:px-0 py-3">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="h-8 w-20 rounded-full bg-card animate-pulse flex-shrink-0" />
+      ))}
+    </div>
+  );
 
   return (
     <Layout>
-      {/* ── MOBILE: Hashtag rail (always-visible, sticky) ─────────────── */}
-      <div className="md:hidden sticky top-14 z-30 bg-background/95 backdrop-blur border-b border-border">
-        <AnimatePresence>
-          {showHashtagRail && (
-            <motion.div
-              key="rail"
-              initial={{ height: prefersReducedMotion ? "auto" : 0, opacity: prefersReducedMotion ? 1 : 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: prefersReducedMotion ? "auto" : 0, opacity: prefersReducedMotion ? 1 : 0 }}
-              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18 }}
-              className="overflow-hidden"
-            >
-              {hashtagsLoading ? (
-                <div className="flex gap-2 px-4 py-3">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="h-8 w-20 rounded-full bg-card animate-pulse flex-shrink-0" />
-                  ))}
-                </div>
-              ) : (
-                <HashtagRail
-                  hashtags={hashtagData?.hashtags ?? []}
-                  selectedTags={selectedTags}
-                  onToggle={toggleTag}
-                  onForYou={() => { setFilterMode("default"); setSelectedTags([]); }}
-                  isForYou={filterMode === "default"}
-                  onTrending={showTrending}
-                  isTrending={filterMode === "trending"}
-                />
+      {/* The page's heading, for screen readers and route focus: the open tab's name. */}
+      <h1 className="sr-only">{tab ? `${tab.label} facts` : "Facts"}</h1>
+      {isCold && <ColdTeaser />}
+
+      {/* Tabs and the filter: sticky under the top bar. */}
+      {/* Pinned just below the shell's sticky rows: on a phone, the header's
+          own measured height (it grows with the name row; Navbar.tsx
+          publishes it); from tablet up, the 65px top bar and the 45px
+          Facts/Library/Activity row (Navbar.tsx, PrimaryNav.tsx). */}
+      <div className="sticky top-[var(--mobile-header-h,56px)] md:top-[109px] z-30 bg-background/95 backdrop-blur border-b border-border">
+        <div className="max-w-[1120px] mx-auto md:px-6">
+          <TabRow active={tab} />
+          <div className="flex items-center gap-2 px-4 md:px-0 py-2">
+            <FilterBox value={filterText} onChange={setFilterText} />
+            <button
+              type="button"
+              onClick={() => setShowTagsMobile((v) => !v)}
+              aria-expanded={showTagsMobile}
+              className={cn(
+                "md:hidden flex-shrink-0 px-3 h-9 rounded-full text-xs font-bold uppercase tracking-wide transition-colors",
+                selectedTags.length ? "bg-primary text-white" : "bg-card border border-border text-muted-foreground",
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <div className="flex items-center gap-2 px-4 py-2">
-          <button
-            onClick={() => {
-              const next = !showHashtagRail;
-              setShowHashtagRail(next);
-              if (!next) { setFilterMode("default"); setSelectedTags([]); }
-              else setFilterMode("hashtags");
-            }}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide transition-colors",
-              filterMode === "hashtags"
-                ? "bg-primary text-white"
-                : "bg-card border border-border text-muted-foreground"
-            )}
-          >
-            # Tags
-          </button>
-          <div className="flex-1" />
-          <button
-            onClick={() => { showTrending(); setShowHashtagRail(false); }}
-            aria-pressed={filterMode === "trending"}
-            className={cn(
-              "flex items-center gap-1 text-xs font-bold uppercase tracking-wide transition-colors px-3 py-1.5 rounded-full",
-              filterMode === "trending" ? "text-foreground" : "text-muted-foreground"
-            )}
-          >
-            <Flame className={cn("w-3 h-3", filterMode === "trending" && "text-primary")} />
-            Trending
-          </button>
-          <button
-            onClick={() => { setFilterMode("default"); setSelectedTags([]); setShowHashtagRail(false); }}
-            className={cn(
-              "text-xs font-bold uppercase tracking-wide transition-colors px-3 py-1.5 rounded-full",
-              filterMode === "default" ? "text-foreground" : "text-muted-foreground"
-            )}
-          >
-            Latest
-          </button>
+            >
+              # Tags{selectedTags.length ? ` (${selectedTags.length})` : ""}
+            </button>
+          </div>
+          <div className={cn(showTagsMobile ? "block" : "hidden", "md:block")}>
+            {hashtagsLoading ? railSkeleton : <HashtagRail hashtags={hashtags} selectedTags={selectedTags} onToggle={toggleTag} />}
+          </div>
         </div>
       </div>
 
-      {/* ── DESKTOP: Sticky hashtag rail ─────────────────────────── */}
-      <div className="hidden md:block sticky top-16 z-30 bg-background/95 backdrop-blur border-b border-border">
-        <div className="max-w-[1120px] mx-auto">
-          {hashtagsLoading ? (
-            <div className="flex gap-2 px-4 py-3">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-9 w-24 rounded-full bg-card animate-pulse flex-shrink-0" />
-              ))}
-            </div>
-          ) : (
-            <HashtagRail
-              hashtags={hashtagData?.hashtags ?? []}
-              selectedTags={selectedTags}
-              onToggle={toggleTag}
-              onForYou={() => { setFilterMode("default"); setSelectedTags([]); }}
-              isForYou={filterMode === "default"}
-              onTrending={showTrending}
-              isTrending={filterMode === "trending"}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* ── DESKTOP: Hero billboard (only in default mode) ────────── */}
-      {filterMode === "default" && (
-        <div className="hidden md:block pt-6 pb-2">
-          <div className="max-w-[1120px] mx-auto px-6">
-            {isCold ? (
-              <div className="rounded-[32px] bg-card border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] px-10 py-9">
-                <div className="flex items-center gap-2 mb-3 text-[11px] font-bold tracking-[0.18em] text-muted-foreground uppercase font-display">
-                  <span className="w-5 h-px bg-muted-foreground/40" />
-                  About {DEMO_NAME}
-                </div>
-                <h2
-                  className="font-display font-bold text-[52px] leading-[0.96] uppercase tracking-tight mb-8 text-foreground"
-                  style={{ textWrap: "pretty" } as React.CSSProperties}
-                >
-                  <HighlightedFactText template={COLD_TEASER_FACT} name={DEMO_NAME} pronouns={DEFAULT_PRONOUNS} />
-                </h2>
-              </div>
-            ) : (
-              <Hero
-                fact={heroFact}
-                onShuffle={shuffleHero}
-                isShuffling={heroLoading}
-              />
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── MOBILE: Hero billboard ────────────────────────────── */}
-      {filterMode === "default" && (
-        <div className="md:hidden">
-          {isCold ? (
-            <ColdMobileHero />
-          ) : (
-            <div className="px-4 pb-4 pt-3">
-              <Hero
-                fact={heroFact}
-                onShuffle={shuffleHero}
-                isShuffling={heroLoading}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Fact feed ─────────────────────────────────────────── */}
-      <section className="max-w-[1120px] mx-auto px-4 md:px-6 py-4 md:py-6">
-        {filterMode === "trending" && (
-          <div className="flex items-center gap-2 mb-4 text-[11px] font-bold tracking-[0.18em] text-primary uppercase font-display">
-            <Flame className="w-3.5 h-3.5" /> Trending now
-          </div>
-        )}
-        {isLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5 animate-pulse">
-            {[1, 2, 3, 4].map(i => (
+      {/* ── The list ─────────────────────────────────────────── */}
+      <section className="max-w-[1120px] mx-auto px-4 md:px-6 py-4 md:py-6" data-testid="fact-list" data-tab={tab?.id ?? ""}>
+        {(isLoading || !tab) && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5 animate-pulse" aria-busy="true">
+            {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-48 md:h-64 bg-card rounded-[20px] border border-border" />
             ))}
           </div>
         )}
 
-        {error && (
+        {tab && error && (
           <div className="bg-destructive/10 border-2 border-destructive p-8 text-center rounded-[20px]">
             <p className="text-destructive font-bold text-xl uppercase">Error loading facts. {name || "Someone"} destroyed the server.</p>
           </div>
         )}
 
-        {pickingTags && !isLoading && !error && (
-          <div className="text-center py-20 bg-card border border-border rounded-[20px]">
-            <p className="text-muted-foreground text-lg font-bold uppercase">Pick a hashtag above to filter facts.</p>
-          </div>
-        )}
-
-        {!isLoading && !error && !pickingTags && (
+        {tab && !isLoading && !error && (
           facts.length > 0 ? (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
                 {facts.map((fact, idx) => (
-                  <FactCard
-                    key={fact.id}
-                    fact={fact}
-                    index={idx}
-                  />
+                  <FactCard key={fact.id} fact={fact} index={idx} showRank={tab.ranked} />
                 ))}
               </div>
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
             </>
           ) : (
-            <p className="text-muted-foreground text-center py-12 text-lg">No facts found. Better start running.</p>
+            <p className="text-muted-foreground text-center py-12 text-lg" data-testid="fact-list-empty">{emptyText(tab, filtered)}</p>
           )
         )}
 
-        {/* Desktop: trending tags strip at bottom */}
-        {hashtagData?.hashtags && hashtagData.hashtags.length > 0 && (
+        {/* Desktop: Trending Topics, which filter whichever tab is open. */}
+        {hashtags.length > 0 && (
           <div className="hidden md:block mt-8 rounded-[20px] bg-card border border-border p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
             <p className="text-[11px] font-bold tracking-[0.16em] text-muted-foreground uppercase font-display mb-3">Trending Topics</p>
             <div className="flex flex-wrap gap-2">
-              {hashtagData.hashtags.slice(0, 20).map(tag => (
+              {hashtags.slice(0, 20).map((tag) => (
                 <button
                   key={tag.name}
                   onClick={() => toggleTag(tag.name)}
+                  aria-pressed={selectedTags.includes(tag.name)}
                   className={cn(
                     "px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors",
                     selectedTags.includes(tag.name)
                       ? "bg-primary text-white"
-                      : "bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/40"
+                      : "bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/40",
                   )}
                 >
                   #{tag.name}
@@ -437,7 +321,6 @@ export default function Home() {
           </div>
         )}
       </section>
-
     </Layout>
   );
 }

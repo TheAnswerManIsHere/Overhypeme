@@ -28,8 +28,8 @@ import { getConfigInt } from "../adminConfig";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
 import { recordCost } from "../budgetGate";
 import { uploadMemberReference } from "./reference";
-import { admitFriendPhoto, deleteVendorFile, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
-import { FRIEND_REFERENCE_UPLOAD_LIFECYCLE } from "../falRetention";
+import { admitFriendPhoto, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
+import { cleanVendorCopyNow, linkVendorCopyToAttempt } from "../vendorCleanup";
 import { logger } from "../logger";
 import { withCostKind } from "../costLedger/context";
 import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiPaused } from "../costLedger/pause";
@@ -307,7 +307,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   // can refuse, and recorded with the attempt; until then every way out of
   // this request, the photo check included, deletes it (the 3-day expiry
   // backs that up; PR #1377, round 1).
-  const trackedCopy = storedSomeone ? await prepareReference(() => uploadMemberReference(cmd.uploadKey, FRIEND_REFERENCE_UPLOAD_LIFECYCLE), cmd.userId) : null;
+  const trackedCopy = storedSomeone ? await prepareReference(() => uploadMemberReference(cmd.uploadKey, { userId: cmd.userId, kind: "member_photo" }), cmd.userId) : null;
   let referenceRecorded = !trackedCopy;
   try {
     const { referenceImageUrl, analysis, subject: photoSubject } = await checkMemberPhoto(cmd.userId, cmd.uploadKey, { friend, ...(trackedCopy ? { referenceImageUrl: trackedCopy } : {}) });
@@ -377,6 +377,14 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
         },
       });
       referenceRecorded = true;
+      // The copy this picture draws from is kept while it is drawn and goes
+      // once it is delivered or has failed (lib/vendorCleanup.ts). A friend's
+      // photo's one copy follows the photo instead, which a failed picture
+      // may use again while it is open.
+      if (!friend) {
+        await linkVendorCopyToAttempt(referenceImageUrl, attemptId)
+          .catch((err) => logger.warn({ err, attemptId }, "[memberPictures] the engine copy could not be linked to its picture; it is deleted when its hold ends"));
+      }
       return { attemptId, renderJobId, created: true };
     } catch (err) {
       // The same command sent twice at once: the second is refused for the
@@ -396,7 +404,8 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
     }
   } finally {
     if (!referenceRecorded && trackedCopy) {
-      await deleteVendorFile(trackedCopy).catch((err) => logger.warn({ err }, "[memberPictures] an unrecorded engine copy could not be deleted; it expires on its own"));
+      await cleanVendorCopyNow(trackedCopy, { kind: "member_photo", userId: cmd.userId, uploadObjectPath: cmd.uploadKey })
+        .catch((err) => logger.warn({ err }, "[memberPictures] an unused engine copy could not be deleted yet; the engine cleanup retries it"));
     }
   }
 }
@@ -483,7 +492,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
   // photo check and the engine can fetch it. A friend's photo has one tracked
   // copy on its own short lifetime, and none once it closes (plan PLAN_OVERHYPE_WHO.md, C3).
   const referenceImageUrl = opts.referenceImageUrl
-    ?? await prepareReference(() => (opts.friend ? friendReferenceUrl(uploadKey, userId) : uploadMemberReference(uploadKey)), userId);
+    ?? await prepareReference(() => (opts.friend ? friendReferenceUrl(uploadKey, userId) : uploadMemberReference(uploadKey, { userId, kind: "member_photo" })), userId);
   let analysis: SourceImageAnalysis;
   try {
     await gateMemberCall(userId, PHOTO_CHECK_ENDPOINT);
