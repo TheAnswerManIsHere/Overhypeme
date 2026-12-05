@@ -187,6 +187,50 @@ describe("round 1 corrections", () => {
   });
 });
 
+describe("round 2 corrections", () => {
+  before(someoneElseOn);
+  after(someoneElseDefault);
+
+  it("lifting an open report's hold before the decision keeps what the uphold needs", async () => {
+    const owner = await user();
+    const sha = hash();
+    const o = await overhype(owner, sha);
+    const sameFile = await overhype(owner, sha);
+    await submitReport(thatsMe("overhype", await slugOf(o)), asReq);
+    const r = await reportFor("overhype", String(o));
+    const [hold] = await db.select().from(contentRestrictionsTable).where(and(
+      eq(contentRestrictionsTable.reportId, r.id), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt)));
+    await liftOneRestriction(hold!.id, admin, "lifted while open");
+    await upholdReport(r.id, admin, null);
+    const refused = await db.select().from(someoneElseRefusedPhotosTable).where(eq(someoneElseRefusedPhotosTable.sha256, sha));
+    assert.equal(refused.length, 1, "the file is refused");
+    assert.equal(await isRestricted("overhype", sameFile), true, "the uploader's other picture from the file is hidden");
+  });
+
+  it("reports from one address on an Overhype and on its meme each keep their own hold when the other is dismissed", async () => {
+    for (const order of ["overhype-first", "meme-first"] as const) {
+      const owner = await user();
+      const o = await overhype(owner, hash());
+      const m = await memeOn(owner, { aiImageId: o });
+      const addressHash = `addr-${randomUUID()}`;
+      const subs = [thatsMe("overhype", await slugOf(o), { addressHash }), thatsMe("meme", m.slug, { addressHash })];
+      if (order === "meme-first") subs.reverse();
+      for (const sub of subs) await submitReport(sub, asReq);
+      const first = subs[0]!.kind === "overhype" ? await reportFor("overhype", String(o)) : await reportFor("meme", String(m.id));
+      await dismissReport(first.id, admin, "dismissed");
+      assert.equal(await isRestricted("overhype", o), true, `${order}: the Overhype stays hidden while a report on it waits`);
+      assert.equal(await isRestricted("meme", m.id), true, `${order}: the meme stays hidden while a report on it waits`);
+    }
+    const o = await overhype(await user(), hash());
+    const addressHash = `addr-${randomUUID()}`;
+    await submitReport(thatsMe("overhype", await slugOf(o), { addressHash }), asReq);
+    await submitReport(thatsMe("overhype", await slugOf(o), { addressHash, reporterEmail: "other@test.local" }), asReq);
+    const holds = await db.select().from(contentRestrictionsTable).where(and(
+      eq(contentRestrictionsTable.targetKind, "overhype"), eq(contentRestrictionsTable.targetKey, String(o)), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt)));
+    assert.equal(holds.length, 1, "a repeat on the same item from the same address places no second hold");
+  });
+});
+
 describe("upholding it", () => {
   before(someoneElseOn);
   after(someoneElseDefault);

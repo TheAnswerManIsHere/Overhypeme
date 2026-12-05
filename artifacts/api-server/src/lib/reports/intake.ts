@@ -163,6 +163,8 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
         SELECT count(*)::int AS n FROM content_restrictions x JOIN content_reports r ON r.id = x.report_id
         WHERE x.target_kind = ${input.kind} AND x.target_key = ${target.key} AND x.lifted_at IS NULL
           AND r.reporter_address_hash = ${input.addressHash} AND r.id <> ${report.id}
+          -- only a hold owned by a report about this same item, which a hand-over can pass on (PR #1656, round 2)
+          AND r.target_kind = x.target_kind AND r.target_key = x.target_key
           AND (r.category = 'minor' OR (r.category = 'about_me' AND r.intimate) OR ${qualifyingReportSql("r")})
       `) : null;
       restrict = !(repeat && (repeat.rows[0]?.n ?? 0) > 0);

@@ -195,7 +195,13 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
     else await liftRestrictions(tx, { id: restrictionId }, by);
     // Lifting an upheld report's own hold on the reported item reverses the
     // removal, so its photo file is no longer refused (increment 4, intent 10).
-    if (x.cause === "report" && x.reportId !== null) await releaseSomeoneElseReport(tx, x.reportId);
+    // Only for an upheld report: lifting an open report's intake hold keeps the
+    // hash its eventual decision needs (PR #1656, round 2).
+    if (x.cause === "report" && x.reportId !== null) {
+      const [r] = await tx.select({ status: contentReportsTable.status, resolution: contentReportsTable.resolution })
+        .from(contentReportsTable).where(eq(contentReportsTable.id, x.reportId)).limit(1);
+      if (r?.status === "closed" && r.resolution === "upheld") await releaseSomeoneElseReport(tx, x.reportId);
+    }
     await tx.insert(adminActionsTable).values({
       factId: await auditFactId(tx, x.targetKind, x.targetKey), actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
