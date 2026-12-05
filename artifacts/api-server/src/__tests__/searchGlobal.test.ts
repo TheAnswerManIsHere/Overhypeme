@@ -108,6 +108,13 @@ describe("global search", () => {
     assert.equal((await search({ q: K, limit: "25" })).status, 400);
     assert.equal((await search({ q: K, limit: "0" })).status, 400);
     assert.equal((await search({ q: K, offset: "-1" })).status, 400);
+    assert.equal((await search({ q: K, offset: "1000000000" })).status, 400, "ten digits");
+    // A type pages to its end: no depth stops a page the server itself advertised (round 1, F1).
+    for (const offset of ["2001", "2016", "999999999"]) {
+      const deep = await search({ q: K, type: "facts", offset });
+      assert.equal(deep.status, 200, `offset ${offset}`);
+      assert.equal(deep.body.groups.facts.next, null);
+    }
     const ok = await search({ q: K });
     assert.match(String(ok.headers["cache-control"]), /no-store/);
     assert.deepEqual(Object.keys(ok.body.groups).sort(), ["creators", "facts", "memes", "overhypes", "tags"]);

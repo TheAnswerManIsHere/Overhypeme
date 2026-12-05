@@ -4,7 +4,7 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { setNoStore } from "../lib/cacheHeaders";
-import { MAX_SEARCH_LIMIT, MAX_SEARCH_OFFSET, SEARCH_TYPES, globalSearch, isSearchType } from "../lib/globalSearch";
+import { MAX_SEARCH_LIMIT, SEARCH_TYPES, globalSearch, isSearchType } from "../lib/globalSearch";
 import { parseFilterParam } from "../lib/textMatch";
 
 const router: IRouter = Router();
@@ -14,10 +14,13 @@ const DEFAULT_GROUP_LIMIT = 5;
 /** Rows per page when one type is asked for (a group's "see all"). */
 const DEFAULT_TYPE_LIMIT = 24;
 
+/** The longest offset accepted: nine digits, far past any catalogue, so a type pages to its end. */
+const MAX_OFFSET = 999_999_999;
+
 /** A whole number in [min, max] from a query value, the fallback when absent, or null when it is anything else. */
 function intParam(raw: unknown, min: number, max: number, fallback: number): number | null {
   if (raw === undefined) return fallback;
-  if (typeof raw !== "string" || !/^\d{1,6}$/.test(raw)) return null;
+  if (typeof raw !== "string" || !/^\d{1,9}$/.test(raw)) return null;
   const n = Number(raw);
   return n >= min && n <= max ? n : null;
 }
@@ -31,7 +34,7 @@ router.get("/search", async (req: Request, res: Response) => {
   const type = req.query["type"];
   if (type !== undefined && !isSearchType(type)) { res.status(400).json({ error: "Invalid type" }); return; }
   const limit = intParam(req.query["limit"], 1, MAX_SEARCH_LIMIT, type ? DEFAULT_TYPE_LIMIT : DEFAULT_GROUP_LIMIT);
-  const offset = intParam(req.query["offset"], 0, MAX_SEARCH_OFFSET, 0);
+  const offset = intParam(req.query["offset"], 0, MAX_OFFSET, 0);
   if (limit === null || offset === null) { res.status(400).json({ error: "Invalid page" }); return; }
   const groups = await globalSearch(q, {
     types: type ? [type] : SEARCH_TYPES,

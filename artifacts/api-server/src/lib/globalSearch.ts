@@ -23,9 +23,8 @@ export function isSearchType(x: unknown): x is SearchType {
   return typeof x === "string" && (SEARCH_TYPES as readonly string[]).includes(x);
 }
 
-/** The most rows one type returns in one page, and the deepest offset a page may start at. */
+/** The most rows one type returns in one page. A page may start at any offset: a type pages to its end. */
 export const MAX_SEARCH_LIMIT = 24;
-export const MAX_SEARCH_OFFSET = 2000;
 
 /** A word as a case-insensitive regular expression for "starts a word": its own metacharacters escaped, so it stays literal. */
 function wordStart(word: string): string {
@@ -144,12 +143,14 @@ const EMPTY: SearchGroup<never> = { items: [], total: 0, next: null };
 export async function globalSearch(q: string, opts: { types: readonly SearchType[]; limit: number; offset: number; viewerId?: string }) {
   const w = { limit: opts.limit, offset: opts.offset };
   const blank = !queryWords(q).length;
-  const run = {
-    facts: () => searchFacts(q, w, opts.viewerId),
-    creators: () => searchCreators(q, w),
-    tags: () => searchTags(q, w),
-    memes: () => searchMemes(q, w),
-    overhypes: () => searchOverhypes(q, w),
-  } satisfies Record<SearchType, () => Promise<SearchGroup<unknown>>>;
-  return Object.fromEntries(await Promise.all(opts.types.map(async (t) => [t, blank ? EMPTY : await run[t]()] as const)));
+  const run = (t: SearchType): Promise<SearchGroup<unknown>> => {
+    switch (t) {
+      case "facts": return searchFacts(q, w, opts.viewerId);
+      case "creators": return searchCreators(q, w);
+      case "tags": return searchTags(q, w);
+      case "memes": return searchMemes(q, w);
+      case "overhypes": return searchOverhypes(q, w);
+    }
+  };
+  return Object.fromEntries(await Promise.all(opts.types.map(async (t) => [t, blank ? EMPTY : await run(t)] as const)));
 }

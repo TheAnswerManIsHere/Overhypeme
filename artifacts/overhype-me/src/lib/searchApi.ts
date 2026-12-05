@@ -64,6 +64,8 @@ export function creatorInitial(c: SearchCreator): string {
 }
 
 export const searchKeys = {
+  /** Every search read: refreshed whenever something its fact summaries show changes (a comment). */
+  all: ["search"] as const,
   groups: (q: string, type: SearchType | null, limit: number) => ["search", q, type, limit] as const,
 };
 

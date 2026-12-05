@@ -143,8 +143,8 @@ facts"), so a tab switch's route focus lands on it.
 `artifacts/api-server/src/lib/globalSearch.ts`; plan `docs/plans/PLAN_SEARCH_AND_FILTER.md` §4,
 increment 4): given `q` and optionally one `type` (`facts`, `creators`,
 `tags`, `memes`, `overhypes`), it returns per type a page of matches, the
-total, and the offset of the next page (`limit` at most 24, `offset` at most
-2000). The nav's suggestions and the results page both call it, so a
+total, and the offset of the next page (`limit` at most 24; any offset, so a type
+pages to its end). The nav's suggestions and the results page both call it, so a
 suggestion never shows what results would not. It is **public-only for every
 caller**, owners and admins included: facts pass `factPublic()`, creators
 `publicPageShown()`, memes `publiclyListable`, Overhypes `overhypeListable()`
