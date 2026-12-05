@@ -24,6 +24,7 @@ import {
   rateLimitCountersTable,
   sessionsTable,
   supportRequestsTable,
+  userSignInIdentitiesTable,
   usersTable,
 } from "@workspace/db/schema";
 
@@ -196,6 +197,12 @@ describe("sign-in tools", () => {
     assert.ok(row?.at && Date.now() - row.at.getTime() < 60_000);
     assert.equal(row?.updatedAt.toISOString(), "2026-01-01T00:00:00.000Z");
 
+    // Overlapping correct sign-ins for one account all succeed (PR #1660 round 1): the
+    // timestamp's write lock is taken before the session's share lock, so none deadlocks.
+    const results = await Promise.all(Array.from({ length: 6 }, () =>
+      request(app).post("/auth/local-login").send({ email: `${id}@test.local`, password: "correct horse 1" })));
+    assert.deepEqual(results.map((r) => r.status), [200, 200, 200, 200, 200, 200], results.map((r) => r.text).join(" | "));
+
     const wrong = await member({ passwordHash: await bcrypt.hash("correct horse 1", 4) });
     await request(app).post("/auth/local-login").send({ email: `${wrong}@test.local`, password: "wrong" });
     const [none] = await db.select({ at: usersTable.lastPasswordSignInAt }).from(usersTable).where(eq(usersTable.id, wrong));
@@ -275,10 +282,40 @@ describe("History", () => {
     assert.ok(all.every((e) => e.actorName === `Admin ${RUN}`));
   });
 
+  it("keeps a Legendary grant or revoke whose admin was later deleted (PR #1660 round 1)", async () => {
+    const id = await member();
+    // The account purge clears performed_by_admin_id on the admin's operations (lib/accountDeletion.ts).
+    await db.insert(membershipHistoryTable).values({ userId: id, event: "admin_revoke", performedByAdminId: null });
+    const res = await asAdmin(request(app).get(`/admin/users/${id}/lists/history`));
+    assert.deepEqual(res.body.rows.map((e: { action: string; actorName: string | null }) => [e.action, e.actorName]), [["admin_revoke", null]]);
+  });
+
   it("an unknown list is a 404", async () => {
     const id = await member();
     assert.equal((await asAdmin(request(app).get(`/admin/users/${id}/lists/__proto__`))).status, 404);
     assert.equal((await asAdmin(request(app).get(`/admin/users/${id}/lists/nope`))).status, 404);
+  });
+});
+
+describe("Account and Sign-in sources", () => {
+  it("the set-up email answer is each list's signup record, not the frozen account columns (PR #1660 round 1)", async () => {
+    const id = await member({ marketingConsentMethod: null });
+    await db.insert(emailListChoiceHistoryTable).values([
+      { userId: id, topic: "fact_of_the_day", subscribed: true, source: "signup", signupMethod: "ticked", wordingVersion: "w1" },
+      { userId: id, topic: "product_news", subscribed: false, source: "signup", signupMethod: "declined", wordingVersion: "w1" },
+      { userId: id, topic: "product_news", subscribed: true, source: "profile" },
+    ]);
+    const res = await asAdmin(request(app).get(`/admin/users/${id}/account`));
+    assert.equal(res.status, 200, res.text);
+    assert.deepEqual(res.body.signupAnswers.map((a: { topic: string; method: string }) => [a.topic, a.method]), [["fact_of_the_day", "ticked"], ["product_news", "declined"]]);
+  });
+
+  it("a provider connected by the older link alone is listed as connected (PR #1660 round 1)", async () => {
+    const legacy = await member({ googleLinked: true });
+    assert.deepEqual((await asAdmin(request(app).get(`/admin/users/${legacy}/sign-in`))).body.legacyProviders, ["google"]);
+    const dated = await member({ googleLinked: true });
+    await db.insert(userSignInIdentitiesTable).values({ userId: dated, provider: "google", subject: `${PREFIX}sub` });
+    assert.deepEqual((await asAdmin(request(app).get(`/admin/users/${dated}/sign-in`))).body.legacyProviders, [], "a dated connection is listed by itself");
   });
 });
 

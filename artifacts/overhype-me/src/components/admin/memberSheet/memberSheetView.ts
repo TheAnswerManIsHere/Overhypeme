@@ -50,9 +50,6 @@ export interface AdminMember {
   lastPasswordSignInAt?: string | null;
   /** Google's picture is never copied in again (they removed a picture, or an admin took one down). */
   noAutoPicture?: boolean;
-  marketingConsentAt?: string | null;
-  marketingConsentMethod?: "ticked" | "default_checked" | "declined" | null;
-  marketingConsentWordingVersion?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -321,8 +318,11 @@ export interface HandleRelease { id: number; handle: string; kind: "changed" | "
 export interface LegalAcceptance { id: number; document: "terms" | "privacy" | "photo" | "friend_photo" | string; version: string; acceptedAt: string; forUpload: boolean }
 export interface MemberInvite { sentAt: string; sentByName: string | null; openedAt: string | null; joinedAt: string | null }
 
+/** What they answered about one email list at set-up: its `signup` record (Issue #1535). */
+export interface SignupAnswer { topic: string; subscribed: boolean; method: "ticked" | "default_checked" | "declined" | string | null; wordingVersion: string | null; at: string }
+
 /** The Account tab's read (GET /admin/users/:id/account). */
-export interface MemberAccount { handles: Page<HandleRelease>; legal: Page<LegalAcceptance>; invite: MemberInvite | null }
+export interface MemberAccount { handles: Page<HandleRelease>; legal: Page<LegalAcceptance>; invite: MemberInvite | null; signupAnswers: SignupAnswer[] }
 
 export interface SignInIdentity { id: number; provider: "google" | "apple" | string; email: string | null; connectedAt: string; disconnectedAt: string | null; lastSignInAt: string | null }
 /** A live sign-in: when, how and until when. Never a credential. */
@@ -332,6 +332,8 @@ export interface SignInThrottle { attempts: number; limit: number; throttled: bo
 /** The Sign-in tab's read (GET /admin/users/:id/sign-in). */
 export interface MemberSignIn {
   identities: Page<SignInIdentity>;
+  /** Providers connected by the account's older link alone, with no dated connection. */
+  legacyProviders: Array<"google" | "apple">;
   sessions: Page<MemberSession>;
   /** When the newest live, unused link of each kind was sent; never the link. */
   outstanding: { verification: { sentAt: string; toPending: boolean } | null; reset: { sentAt: string } | null };

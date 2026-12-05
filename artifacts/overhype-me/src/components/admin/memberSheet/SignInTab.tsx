@@ -70,11 +70,17 @@ export function SignInTab({ member, onMember }: TabProps) {
         </Fields>
         <TabRead state={signIn} loading="Loading their sign-in methods">
           {(s) => (
+            <>
+            {s.legacyProviders.map((p) => (
+              <p key={p} className="text-xs" data-testid={`member-legacy-provider-${p}`}>
+                <span className="font-semibold">{PROVIDER_WORDS[p] ?? p}</span>: connected from before connections were dated, so when it was connected and last used are not recorded.
+              </p>
+            ))}
             <PagedList<SignInIdentity>
               memberId={member.id}
               list="identities"
               first={s.identities}
-              empty="No Google or Apple sign-in connected."
+              empty={s.legacyProviders.length > 0 ? "No dated connection." : "No Google or Apple sign-in connected."}
               testId="member-signin-identities"
               render={(i) => (
                 <li key={i.id} className={`px-2 py-1.5 flex flex-wrap gap-x-3 ${i.disconnectedAt ? "text-muted-foreground" : ""}`}>
@@ -85,6 +91,7 @@ export function SignInTab({ member, onMember }: TabProps) {
                 </li>
               )}
             />
+            </>
           )}
         </TabRead>
       </Section>

@@ -326,13 +326,16 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
   // The sign-in's time is kept on the account with its session, in one
   // transaction, so the console's "last password sign-in" never names one that
   // did not happen (PLAN_ADMIN_USERS_SUPPORT.md, increment 3). updated_at is
-  // left as it was: signing in is not an edit of the account.
+  // left as it was: signing in is not an edit of the account. The write comes
+  // first: it takes the row's write lock before createSignInSession takes its
+  // share lock, so overlapping sign-ins queue rather than deadlock upgrading
+  // two share locks (PR #1660 round 1). A suspension refused below rolls the
+  // timestamp back with the session.
   let sid: string;
   try {
     sid = await db.transaction(async (tx) => {
-      const created = await createSignInSession(sessionData, user.id, tx);
       await tx.update(usersTable).set({ lastPasswordSignInAt: new Date(), updatedAt: sql`${usersTable.updatedAt}` }).where(eq(usersTable.id, user.id));
-      return created;
+      return createSignInSession(sessionData, user.id, tx);
     });
   } catch (err) {
     if (err instanceof SuspendedAccountError) {

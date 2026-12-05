@@ -18,10 +18,11 @@ const CHOICE_SOURCE_WORDS: Record<string, string> = {
   admin: "by an admin",
 };
 
+/** Each reason, and what it withholds: list email only for a bounce or a spam report (lib/emailChoices.ts, LIST_BLOCKING_REASONS). */
 const BLOCK_WORDS: Record<string, string> = {
-  hard_bounce: "Mail to it bounced: their mail provider says the address does not exist.",
-  complaint: "They reported one of our emails as spam.",
-  invite_block: "Someone at this address asked never to be sent an invite.",
+  hard_bounce: "Mail to it bounced: their mail provider says the address does not exist. List email (Fact of the Day, Product news) is not sent to it.",
+  complaint: "They reported one of our emails as spam. List email (Fact of the Day, Product news) is not sent to it.",
+  invite_block: "Someone at this address asked never to be sent an invite. Only invites are withheld; their list email is unaffected.",
 };
 
 const CATEGORY_WORDS: Record<string, string> = { account: "Account", billing: "Billing", bug: "Something broke", content: "Content", other: "Other" };
@@ -95,7 +96,7 @@ export function EmailTab({ member, onMember }: TabProps) {
                   <li key={b.reason} className="text-amber-600">{BLOCK_WORDS[b.reason] ?? b.reason} <span className="text-muted-foreground">Since {when(b.createdAt)}.</span></li>
                 ))}
               </ul>
-              <p className="text-xs text-muted-foreground">List email is not sent to a blocked address. Sign-in, verification and reset emails still are. A block is shown here, not lifted.</p>
+              <p className="text-xs text-muted-foreground">Sign-in, verification and reset emails still reach a blocked address. A block is shown here, not lifted.</p>
             </div>
           ))}
         </TabRead>

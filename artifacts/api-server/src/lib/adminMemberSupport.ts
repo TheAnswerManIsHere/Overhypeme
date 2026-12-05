@@ -4,7 +4,8 @@
  *
  * History's rule (plan, "History recording"): a domain history that durably
  * names the operation, the actor, the time and the change is read as it is —
- * membership_history's admin events, credit_ledger rows with an actor (one
+ * membership_history's admin events (chosen by event, since the purge of the
+ * admin who made one clears its actor), credit_ledger rows with an actor (one
  * entry per adjustment, however many lots it touched), handle_history's admin
  * reassignments — and everything else is the member audit trail
  * (admin_actions.subject_member_id). Nothing is fabricated for earlier events.
@@ -103,11 +104,25 @@ async function inviteFor(userId: string): Promise<MemberInvite | null> {
   return row ?? null;
 }
 
+/**
+ * What they answered about each email list at set-up: its one `signup` row per
+ * list (Issue #1535; migration 0216 filed earlier single answers per list). The
+ * account's old marketing-consent columns are frozen and no longer written.
+ */
+async function signupAnswers(userId: string) {
+  return db.select({
+    topic: emailListChoiceHistoryTable.topic, subscribed: emailListChoiceHistoryTable.subscribed,
+    method: emailListChoiceHistoryTable.signupMethod, wordingVersion: emailListChoiceHistoryTable.wordingVersion, at: emailListChoiceHistoryTable.createdAt,
+  }).from(emailListChoiceHistoryTable)
+    .where(and(eq(emailListChoiceHistoryTable.userId, userId), eq(emailListChoiceHistoryTable.source, "signup")))
+    .orderBy(emailListChoiceHistoryTable.topic);
+}
+
 export async function readMemberAccount(userId: string) {
-  const [handlePage, legalPage, invite] = await Promise.all([
-    handles(userId, 0, MEMBER_LIST_PAGE), legal(userId, 0, MEMBER_LIST_PAGE), inviteFor(userId),
+  const [handlePage, legalPage, invite, answers] = await Promise.all([
+    handles(userId, 0, MEMBER_LIST_PAGE), legal(userId, 0, MEMBER_LIST_PAGE), inviteFor(userId), signupAnswers(userId),
   ]);
-  return { handles: handlePage, legal: legalPage, invite };
+  return { handles: handlePage, legal: legalPage, invite, signupAnswers: answers };
 }
 
 // ── Sign-in ──────────────────────────────────────────────────────────────────
@@ -159,16 +174,31 @@ async function outstanding(userId: string) {
   return { verification: verify ?? null, reset: reset ?? null };
 }
 
+/**
+ * Providers still connected by the account's pre-0183 flag alone: the flag is
+ * set and no connected identity row of that provider exists (an unconverted
+ * legacy link, lib/signInIdentities.ts). Such a link signs in but has no dates.
+ */
+async function legacyProviders(userId: string): Promise<Array<"google" | "apple">> {
+  const [row] = await db.select({
+    // The outer row is named in full: inside the subquery an unqualified "id" would bind to the identity's own id.
+    google: sql<boolean>`"users"."google_linked" AND NOT EXISTS (SELECT 1 FROM ${userSignInIdentitiesTable} i WHERE i.user_id = "users"."id" AND i.provider = 'google' AND i.disconnected_at IS NULL)`,
+    apple: sql<boolean>`"users"."apple_linked" AND NOT EXISTS (SELECT 1 FROM ${userSignInIdentitiesTable} i WHERE i.user_id = "users"."id" AND i.provider = 'apple' AND i.disconnected_at IS NULL)`,
+  }).from(usersTable).where(eq(usersTable.id, userId));
+  return (["google", "apple"] as const).filter((p) => row?.[p]);
+}
+
 export async function readMemberSignIn(userId: string, email: string | null): Promise<{
   identities: Awaited<ReturnType<typeof identities>>;
+  legacyProviders: Array<"google" | "apple">;
   sessions: Awaited<ReturnType<typeof sessions>>;
   outstanding: Awaited<ReturnType<typeof outstanding>>;
   throttle: SignInThrottle | null;
 }> {
-  const [identityPage, sessionPage, links, throttle] = await Promise.all([
-    identities(userId, 0, MEMBER_LIST_PAGE), sessions(userId, 0, MEMBER_LIST_PAGE), outstanding(userId), readSignInThrottle(email),
+  const [identityPage, legacy, sessionPage, links, throttle] = await Promise.all([
+    identities(userId, 0, MEMBER_LIST_PAGE), legacyProviders(userId), sessions(userId, 0, MEMBER_LIST_PAGE), outstanding(userId), readSignInThrottle(email),
   ]);
-  return { identities: identityPage, sessions: sessionPage, outstanding: links, throttle };
+  return { identities: identityPage, legacyProviders: legacy, sessions: sessionPage, outstanding: links, throttle };
 }
 
 // ── Email and support ────────────────────────────────────────────────────────
@@ -247,7 +277,7 @@ function historySql(userId: string) {
       FROM admin_actions a WHERE a.subject_member_id = ${userId}
     UNION ALL
     SELECT 'membership', 'membership:' || m.id, m.event, jsonb_strip_nulls(jsonb_build_object('plan', m.plan)), m.performed_by_admin_id, NULL, m.created_at
-      FROM membership_history m WHERE m.user_id = ${userId} AND m.performed_by_admin_id IS NOT NULL
+      FROM membership_history m WHERE m.user_id = ${userId} AND m.event IN ('admin_grant', 'admin_revoke')
     UNION ALL
     SELECT 'credits', 'credits:' || min(c.id), c.kind, jsonb_strip_nulls(jsonb_build_object('credits', sum(c.credits), 'note', max(c.note))), max(c.actor_id), max(c.actor_label), min(c.created_at)
       FROM credit_ledger c WHERE c.user_id = ${userId} AND c.actor_id IS NOT NULL GROUP BY c.kind, c.ref

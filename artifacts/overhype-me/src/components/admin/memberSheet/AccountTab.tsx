@@ -12,6 +12,7 @@ import { PronounEditor } from "@/components/ui/PronounEditor";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { formatShortDate } from "@/lib/formatDate";
 import { takeDownContent } from "@/lib/adminTakedown";
+import { emailListCopy } from "@/lib/emailLists";
 import { Field, Fields, InstantSwitch, PagedList, runSave, SaveStatus, Section, TabRead, useTabRead, type SaveState, type TabProps } from "./sheetParts";
 import { loadAccount, loadMember, memberAction, patchMember, when, type HandleRelease, type LegalAcceptance } from "./memberSheetView";
 
@@ -312,11 +313,23 @@ export function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & {
             />
           )}
         </TabRead>
-        <p className="text-xs text-muted-foreground" data-testid="member-marketing-consent">
-          Email at set-up: {member.marketingConsentMethod
-            ? `${CONSENT_WORDS[member.marketingConsentMethod] ?? member.marketingConsentMethod}${member.marketingConsentAt ? ` on ${day(member.marketingConsentAt)}` : ""}${member.marketingConsentWordingVersion ? ` (wording ${member.marketingConsentWordingVersion})` : ""}. Their choices now are on the Email and support tab.`
-            : "not recorded."}
-        </p>
+        <div className="text-xs text-muted-foreground space-y-0.5" data-testid="member-signup-answers">
+          <p className="font-bold uppercase tracking-wider">Email, at set-up</p>
+          <TabRead state={account} loading="Loading their set-up answers">
+            {(a) => (a.signupAnswers.length === 0 ? (
+              <p>Not recorded.</p>
+            ) : (
+              <ul>
+                {a.signupAnswers.map((x) => (
+                  <li key={x.topic}>
+                    {emailListCopy(x.topic)?.name ?? x.topic}: {x.method ? CONSENT_WORDS[x.method] ?? x.method : x.subscribed ? "on" : "off"}, {day(x.at)}{x.wordingVersion ? ` (wording ${x.wordingVersion})` : ""}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </TabRead>
+          <p>Their choices now are on the Email and support tab.</p>
+        </div>
       </Section>
 
       <Section title="How they joined" testId="member-invite">

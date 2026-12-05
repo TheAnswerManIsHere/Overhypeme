@@ -23,12 +23,13 @@ const page = <T,>(rows: T[], total = rows.length, offset = 0) => ({ rows, total,
 
 const signIn: MemberSignIn = {
   identities: page([{ id: 1, provider: "google", email: "tess@gmail.test", connectedAt: "2026-12-01T00:00:00Z", disconnectedAt: null, lastSignInAt: null }]),
+  legacyProviders: ["apple"],
   sessions: page([{ signedInAt: "2026-12-04T10:00:00.000Z", method: "password", expiresAt: "2026-12-11T10:00:00Z" }]),
   outstanding: { verification: null, reset: { sentAt: "2026-12-05T09:00:00Z" } },
   throttle: { attempts: 30, limit: 30, throttled: true, resetsAt: "2026-12-05T12:00:00Z" },
 };
 
-const email: MemberEmail = {
+const EMAIL: MemberEmail = {
   choices: [
     { topic: "fact_of_the_day", subscribed: true, source: "signup", changedAt: "2026-12-01T00:00:00Z" },
     { topic: "product_news", subscribed: false, source: null, changedAt: null },
@@ -38,7 +39,13 @@ const email: MemberEmail = {
   contactRequests: page([{ id: 4, category: "billing", message: "I paid and got nothing", email: "tess@test.local", accountState: null, inboxDelivery: "sent", createdAt: "2026-12-02T00:00:00Z", sameAddress: true }]),
 };
 
-const account: MemberAccount = { handles: page([]), legal: page([]), invite: null };
+const account: MemberAccount = {
+  handles: page([]), legal: page([]), invite: null,
+  signupAnswers: [
+    { topic: "fact_of_the_day", subscribed: true, method: "ticked", wordingVersion: "v2", at: "2026-12-01T00:00:00Z" },
+    { topic: "product_news", subscribed: false, method: "declined", wordingVersion: "v2", at: "2026-12-01T00:00:00Z" },
+  ],
+};
 
 const entry = (id: number, over: Partial<MemberHistoryEntry> = {}): MemberHistoryEntry => ({
   source: "audit", id: `audit:${id}`, action: "member_signed_out_everywhere", detail: { sessionsEnded: 2 }, actorName: "Ada Admin", createdAt: "2026-12-05T00:00:00Z", ...over,
@@ -50,6 +57,7 @@ const HISTORY = [
   ...Array.from({ length: 27 }, (_, i) => entry(97 - i)),
 ];
 
+let email: MemberEmail;
 let posts: Array<{ url: string; body: unknown }>;
 let patches: Array<Record<string, unknown>>;
 let memberReads: number;
@@ -58,6 +66,7 @@ let checkStatus: unknown;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {
+  email = EMAIL;
   posts = [];
   patches = [];
   memberReads = 0;
@@ -102,6 +111,8 @@ describe("Sign-in tab", () => {
     expect(screen.getByTestId("member-last-password-sign-in").textContent).toBe("Not recorded");
     expect((await screen.findByTestId("member-throttle-state")).textContent).toContain("Throttled: 30 attempts");
     expect(screen.getByTestId("member-signin-identities").textContent).toContain("Google");
+    // A link from before connections were dated is listed, not read as "not connected" (PR #1660 round 1).
+    expect(screen.getByTestId("member-legacy-provider-apple").textContent).toContain("Apple: connected");
   });
 
   it("a reset email posts once, says what the server said, and takes the member it answers with", async () => {
@@ -127,6 +138,14 @@ describe("Email and support tab", () => {
     expect(off.hasAttribute("disabled")).toBe(true);
     fireEvent.click(on);
     await waitFor(() => expect(posts.map((p) => p.url)).toEqual(["/api/admin/users/u-1/email-choices/fact_of_the_day/off"]));
+  });
+
+  it("an invite-only block says list email is unaffected (PR #1660 round 1)", async () => {
+    email = { ...email, blocks: [{ reason: "invite_block", createdAt: "2026-12-03T00:00:00Z" }] };
+    render(<EmailTab member={member} onMember={noop} onDirty={noop} />);
+    const blocks = await screen.findByTestId("member-email-blocks");
+    expect(blocks.textContent).toContain("their list email is unaffected");
+    expect(blocks.textContent).not.toContain("is not sent to it");
   });
 
   it("shows a block without lifting it, and a signed-out request from the same address", async () => {
@@ -166,6 +185,14 @@ describe("Account tab", () => {
     fireEvent.click(save);
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0]).toMatchObject({ firstName: "Tess", lastName: "Testerson" });
+  });
+
+  it("shows each list's set-up answer from its own record (PR #1660 round 1)", async () => {
+    render(<AccountTab member={member} onMember={noop} onDirty={noop} viewerId="admin" />);
+    const answers = await screen.findByTestId("member-signup-answers");
+    await waitFor(() => expect(answers.textContent).toContain("Fact of the Day: ticked the box"));
+    expect(answers.textContent).toContain("Product news: said no");
+    expect(answers.textContent).toContain("wording v2");
   });
 });
 
