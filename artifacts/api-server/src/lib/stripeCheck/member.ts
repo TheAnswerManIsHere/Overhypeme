@@ -45,7 +45,6 @@ import {
   identity,
   IN_FLIGHT_MS,
   inFlightObjectIds,
-  missedDisputeCreationsOf,
   recordFindings,
   resolveVerified,
   stripeCheckDeps,
@@ -53,6 +52,8 @@ import {
 } from "./run";
 
 export const MEMBER_STRIPE_CHECK_QUEUE = "stripe_check_member";
+/** Findings judged across several objects, which a member's read cannot see all of: it records them, never resolves them. */
+const ACCOUNT_WIDE_KINDS: ReadonlySet<string> = new Set(["two_billable_subscriptions"]);
 const dedupeKeyOf = (memberId: string) => `stripe-check-member:${memberId}`;
 
 /** What a member's re-check found and did, in words the Billing tab shows. */
@@ -161,7 +162,9 @@ export async function runMemberStripeCheck(memberId: string, adminId: string, jo
     const recent = await inFlightObjectIds(client, deps.now());
     if (recent === null) outcome = { ...outcome, complete: false, incomplete: [...outcome.incomplete, "Stripe's recent events could not be read, so changes still being delivered could not be told apart"] };
     else deferred = recent;
-    disputeCreations = missedDisputeCreationsOf(await deps.missedEvents().catch(() => null));
+    // No missed event is replayed here, so a repair recording a new dispute sends its admin alert itself
+    // rather than leaving it to a replay that waits for the daily run (an alert sent twice is the accepted cost).
+    disputeCreations = new Set<string>();
   } catch (err) {
     rethrowIfOwnershipLost(err);
     if (jobAbortSignal()?.aborted) throw new JobOwnershipLostError(jobId ?? 0, "the re-check was stopped while reading Stripe");
@@ -186,7 +189,9 @@ export async function runMemberStripeCheck(memberId: string, adminId: string, jo
   const resolved = await fencedTransaction(db, async (tx) => {
     // Findings unannounced: the daily run sends each one's push (run.ts, announceNew).
     await recordFindings(tx, accountId, live, findings, new Set(), now);
-    return outcome.complete ? resolveVerified(tx, accountId, live, outcome.examined, stillFound, deferred, now) : 0;
+    // An item judged across several objects (two memberships billing) needs every one of them, which only the
+    // account-wide read has: a member's read, through one customer, never resolves it.
+    return outcome.complete ? resolveVerified(tx, accountId, live, outcome.examined, stillFound, deferred, now, ACCOUNT_WIDE_KINDS) : 0;
   });
 
   return {

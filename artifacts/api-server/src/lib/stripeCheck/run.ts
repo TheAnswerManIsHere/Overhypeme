@@ -208,12 +208,12 @@ export async function recordFindings(tx: Executor, accountId: string, live: bool
  * withholding it must never resolve it. An item whose own object is in flight
  * is left alone too.
  */
-export async function resolveVerified(tx: Executor, accountId: string, live: boolean, examined: Set<string>, found: Finding[], deferred: Set<string>, now: Date): Promise<number> {
+export async function resolveVerified(tx: Executor, accountId: string, live: boolean, examined: Set<string>, found: Finding[], deferred: Set<string>, now: Date, keepKinds: ReadonlySet<string> = new Set()): Promise<number> {
   const open = await tx.select({ id: stripeCheckItemsTable.id, objectId: stripeCheckItemsTable.objectId, kind: stripeCheckItemsTable.kind })
     .from(stripeCheckItemsTable)
     .where(itemsOf(accountId, live, true));
   const still = new Set(found.map((f) => identity(f.objectId, f.kind)));
-  const gone = open.filter((i) => examined.has(i.objectId) && !deferred.has(i.objectId) && !still.has(identity(i.objectId, i.kind)));
+  const gone = open.filter((i) => !keepKinds.has(i.kind) && examined.has(i.objectId) && !deferred.has(i.objectId) && !still.has(identity(i.objectId, i.kind)));
   if (gone.length === 0) return 0;
   await tx.update(stripeCheckItemsTable)
     .set({ status: "resolved", resolvedAt: now, lastVerifiedAt: now })

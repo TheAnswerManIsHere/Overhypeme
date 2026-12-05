@@ -34,6 +34,7 @@ import { db, usersTable } from "@workspace/db";
 import {
   activityFeedTable,
   adminActionsTable,
+  adminConfigTable,
   asyncJobsTable,
   creditLedgerTable,
   membershipEntitlementsTable,
@@ -54,7 +55,8 @@ import { __resetVerificationStateForTests, __setStrictModeReaderForTests } from 
 import { __endCachedSyncForTests, getVerifiedStripeClient } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
-import { __setStripeCheckDepsForTest } from "../lib/stripeCheck/run.js";
+import { __setStripeCheckDepsForTest, STRIPE_CHECK_BRAKE_KEY } from "../lib/stripeCheck/run.js";
+import { bustConfigCache } from "../lib/adminConfig.js";
 import { __setDisputeNoticeForTest, repairFromStripe } from "../lib/stripeCheck/repair.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { MEMBER_STRIPE_CHECK_QUEUE, runMemberStripeCheck } from "../lib/stripeCheck/member.js";
@@ -86,11 +88,20 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
   let account: FakeStripeAccount;
   const accounts: FakeStripeAccount[] = [];
 
+  let brakeBefore: string | null = null;
   before(async () => {
     const { runMigrations } = await import("stripe-replit-sync");
     await runMigrations({ databaseUrl: process.env.DATABASE_URL! });
     app = createApp();
+    const [row] = await db.select({ value: adminConfigTable.value }).from(adminConfigTable).where(eq(adminConfigTable.key, STRIPE_CHECK_BRAKE_KEY));
+    brakeBefore = row?.value ?? null;
   });
+
+  async function setBrake(n: number): Promise<void> {
+    await db.insert(adminConfigTable).values({ key: STRIPE_CHECK_BRAKE_KEY, value: String(n), dataType: "integer", label: "brake", minValue: 0, maxValue: 1000 })
+      .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: String(n) } });
+    bustConfigCache();
+  }
 
   beforeEach(async () => {
     restoreEnv = clearStripeEnv();
@@ -124,6 +135,9 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
   });
 
   after(async () => {
+    if (brakeBefore === null) await db.delete(adminConfigTable).where(eq(adminConfigTable.key, STRIPE_CHECK_BRAKE_KEY));
+    else await db.update(adminConfigTable).set({ value: brakeBefore }).where(eq(adminConfigTable.key, STRIPE_CHECK_BRAKE_KEY));
+    bustConfigCache();
     const eventIds = accounts.flatMap((a) => a.events.map((e) => e.id));
     if (eventIds.length) {
       await db.delete(stripeProcessedEventsTable).where(inArray(stripeProcessedEventsTable.eventId, eventIds));
@@ -322,6 +336,50 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
     );
     assert.equal(refused.outcome, "refused", JSON.stringify(refused));
     assert.equal(await tier(other.userId), "registered", "nothing applied");
+  });
+
+  it("a removal follows the brake: a limit of 0 holds it for a person; within the limit it applies, recorded as a removal", async () => {
+    useAccount();
+    const admin = await member({ admin: true });
+    const m = await member();
+    const sub = account.subscribe(m.customer, m.userId);
+    await deliver(...sub.events);
+    account.advance(60);
+    account.cancel(sub.subscription.id); // withheld: our record still gives access
+    assert.equal(await tier(m.userId), "legendary");
+
+    await setBrake(0);
+    const held = await runMemberStripeCheck(m.userId, admin.userId);
+    assert.equal(held.complete, true, held.incomplete.join("; "));
+    assert.equal(held.held.length, 1, JSON.stringify(held));
+    assert.deepEqual(held.repaired, []);
+    assert.equal(await tier(m.userId), "legendary", "a limit of 0 holds every removal for a person");
+    assert.deepEqual(await memberRepairs(m.userId), []);
+
+    await setBrake(5);
+    const applied = await runMemberStripeCheck(m.userId, admin.userId);
+    assert.deepEqual(applied.repaired.map((r) => r.removed), [true], JSON.stringify(applied));
+    assert.equal(await tier(m.userId), "registered", "within the limit the removal applies");
+    const rows = await memberRepairs(m.userId);
+    assert.equal(rows.length, 1);
+    assert.equal((rows[0]!.detail as Record<string, unknown>)["removed"], true, "its History row says it removed access");
+  });
+
+  it("an item judged across several objects is never resolved by one member's read", async () => {
+    useAccount();
+    const admin = await member({ admin: true });
+    const m = await member();
+    const sub = account.subscribe(m.customer, m.userId);
+    await deliver(...sub.events);
+    // As the account-wide run would have recorded it, keyed on a subscription this re-check reads.
+    const [item] = await db.insert(stripeCheckItemsTable).values({
+      accountId: accountIds.at(-1)!, livemode: false, objectId: sub.subscription.id, kind: "two_billable_subscriptions",
+      action: "another_action", userId: m.userId, sentence: "two memberships billing",
+    }).returning({ id: stripeCheckItemsTable.id });
+    const summary = await runMemberStripeCheck(m.userId, admin.userId);
+    assert.equal(summary.complete, true, summary.incomplete.join("; "));
+    const [after] = await db.select({ status: stripeCheckItemsTable.status }).from(stripeCheckItemsTable).where(eq(stripeCheckItemsTable.id, item!.id));
+    assert.equal(after!.status, "open", "only the account-wide read sees every subscription it rests on");
   });
 
   it("an incomplete read repairs nothing and resolves nothing", async () => {

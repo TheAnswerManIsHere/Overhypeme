@@ -730,7 +730,8 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
       continue;
     }
     await checkCheckoutSession(run, stripe, session, recorded);
-    run.examined.add(sid);
+    // Another member's checkout is not this read's to examine, so its item is not resolved by it.
+    if (!run.foreign.includes(sid)) run.examined.add(sid);
   }
 
   return {
