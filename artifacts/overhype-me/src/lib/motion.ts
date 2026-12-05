@@ -3,13 +3,9 @@
  * @subsystem public-site
  */
 
-/** True when the visitor's device asks for less motion. */
-export function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 /** The scroll behaviour to pass to `scrollTo` / `scrollIntoView`: smooth, unless less motion was asked for. */
 export function scrollBehavior(): ScrollBehavior {
-  return prefersReducedMotion() ? "auto" : "smooth";
+  const reduced = typeof window !== "undefined" && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return reduced ? "auto" : "smooth";
 }

@@ -27,6 +27,25 @@ function readValue(src: string, i: number): { raw: string; end: number } | null 
 }
 
 /**
+ * The raw `path` value of the tag whose attributes start at `i`: null when the
+ * tag has none, "unreadable" when its value cannot be read. The tag ends at
+ * the first `>` outside a `{…}` expression.
+ */
+function readPathAttribute(src: string, i: number): string | null | "unreadable" {
+  while (i < src.length && src[i] !== ">") {
+    if (src.startsWith("path=", i)) return readValue(src, i + 5)?.raw ?? "unreadable";
+    if (src[i] === "{") {
+      const v = readValue(src, i);
+      if (!v) return "unreadable";
+      i = v.end;
+    } else {
+      i++;
+    }
+  }
+  return null;
+}
+
+/**
  * Every `<Route>` inside the router's one `<Switch>`. A legal route is the
  * `LEGAL_SLUGS.map((slug) => <Route path={`/${slug}`}>…)` shape, expanded
  * over `legalSlugs`; a route with no `path` is the not-found fallback.
@@ -43,41 +62,19 @@ export function routeDeclarations(appSource: string, legalSlugs: readonly string
   const body = appSource.slice(open, close);
   const routeTag = /<Route(?=[\s/>])/g;
   for (let m = routeTag.exec(body); m; m = routeTag.exec(body)) {
-    const start = m.index + m[0].length;
-    // The tag's own attribute text, up to the first `>` outside a `{…}` expression.
-    let i = start;
-    let pathValue: string | null = null;
-    let ended = false;
-    while (i < body.length && !ended) {
-      if (body.startsWith("path=", i)) {
-        const v = readValue(body, i + 5);
-        if (!v) { unmappable.push(body.slice(m.index, m.index + 80)); ended = true; pathValue = "\u0000"; break; }
-        pathValue = v.raw;
-        i = v.end;
-        continue;
-      }
-      if (body[i] === "{") {
-        const v = readValue(body, i);
-        if (!v) break;
-        i = v.end;
-        continue;
-      }
-      if (body[i] === ">") ended = true;
-      i++;
-    }
-    const tagText = body.slice(m.index, i);
-    if (pathValue === "\u0000") continue;
-    if (pathValue === null) { keys.push("fallback"); continue; }
-    if (pathValue.startsWith('"')) { keys.push(pathValue.slice(1, -1)); continue; }
-    const expr = pathValue.slice(1, -1).trim();
-    const regex = /^\/(.+)\/([a-z]*)$/s.exec(expr);
-    if (regex) { keys.push(`pattern:${expr}`); continue; }
+    const path = readPathAttribute(body, m.index + m[0].length);
+    const tagText = body.slice(m.index, m.index + 120).replace(/\s+/g, " ");
+    if (path === "unreadable") { unmappable.push(tagText); continue; }
+    if (path === null) { keys.push("fallback"); continue; }
+    if (path.startsWith('"')) { keys.push(path.slice(1, -1)); continue; }
+    const expr = path.slice(1, -1).trim();
+    if (/^\/.+\/[a-z]*$/s.test(expr)) { keys.push(`pattern:${expr}`); continue; }
     const before = body.slice(Math.max(0, m.index - 160), m.index);
     if (expr === "`/${slug}`" && /LEGAL_SLUGS\.map\(\(slug\)\s*=>\s*\(?\s*$/.test(before)) {
-      for (const slug of legalSlugs) keys.push(`/${slug}`);
+      keys.push(...legalSlugs.map((slug) => `/${slug}`));
       continue;
     }
-    unmappable.push(tagText.replace(/\s+/g, " ").slice(0, 120));
+    unmappable.push(tagText);
   }
   return { keys, unmappable };
 }

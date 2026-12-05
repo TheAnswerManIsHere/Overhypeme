@@ -2,8 +2,8 @@
  * @purpose The accessibility guard's inventory (Issue #1596, plan PLAN_ACCESSIBILITY.md, increment 1): one scan entry per surface the router or public/ serves — a representative address, the account and data it needs, how to tell its intended surface rendered rather than a loading shell or an access gate, and the open states (menus, dialogs, validation errors) scanned beside it. `coverage.ts` checks it against App.tsx, so a route with no entry here fails the guard.
  * @subsystem public-site
  */
-import { expect, type Page, type Route } from "@playwright/test";
-import { factDetail, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS } from "../helpers/apiStubs";
+import { expect, type Page } from "@playwright/test";
+import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
 import { LEGAL_SLUGS } from "../../src/generated/legal/index";
 
 /** Who the scan is signed in as. `visitor` is signed out. */
@@ -40,13 +40,6 @@ export interface ScanEntry {
 }
 
 // ── Shared data ─────────────────────────────────────────────────────────────
-
-const PIXEL = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
-  "base64",
-);
-const json = (route: Route, body: unknown, status = 200) =>
-  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 const FACT = factDetail({ id: 501, text: "{NAME} counted to infinity. Twice.", hashtags: ["math"], canOverhype: true });
 const OTHER = factDetail({ id: 502, text: "{NAME} can slam a revolving door.", hashtags: ["doors"] });

@@ -23,7 +23,7 @@
  *
  * Re-seeding the baseline (only ever to remove entries, since it cannot grow):
  * `A11Y_OBSERVED_DIR=<dir> pnpm exec playwright test a11yGuard`, then
- * `node e2e/a11y/writeBaseline.mjs <dir>`.
+ * `pnpm exec tsx e2e/a11y/writeBaseline.ts <dir>`.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -157,14 +157,15 @@ async function settle(page: Page): Promise<void> {
 }
 
 /**
- * A finding's element, named so a restyle does not change it: its test id,
+ * Each finding's element, named so a restyle does not change it: its test id,
  * else its tag and accessible text (digits masked), else axe's own selector.
+ * One round trip for all of a scan's targets.
  */
-async function elementKey(page: Page, target: string[]): Promise<string> {
-  const selector = target.join(" >> ");
-  if (target.length !== 1) return selector;
-  const named = await page.evaluate((sel) => {
-    const el = document.querySelector(sel);
+async function elementKeys(page: Page, targets: string[][]): Promise<string[]> {
+  const named = await page.evaluate((selectors) => selectors.map((sel) => {
+    // A target inside a frame or shadow root has more than one part; its selector is its name.
+    if (sel.length !== 1) return null;
+    const el = document.querySelector(sel[0]!);
     if (!el) return null;
     const tag = el.tagName.toLowerCase();
     const testId = el.getAttribute("data-testid");
@@ -173,8 +174,8 @@ async function elementKey(page: Page, target: string[]): Promise<string> {
       // Digits become "#", so a year, a count or a date does not change the key.
       .replace(/\s+/g, " ").replace(/\d+/g, "#").trim().slice(0, 60);
     return text ? `${tag} "${text}"` : null;
-  }, target[0]!);
-  return named ?? selector;
+  }), targets);
+  return named.map((n, i) => n ?? targets[i]!.join(" >> "));
 }
 
 async function scan(page: Page, entry: ScanEntry): Promise<Finding[]> {
@@ -183,15 +184,13 @@ async function scan(page: Page, entry: ScanEntry): Promise<Finding[]> {
     // Other companies' steps are held to their own statements (Q5: 1); our side of each step is in scope.
     .exclude('iframe[src*="challenges.cloudflare.com"]');
   const results = await builder.analyze();
-  const findings: Finding[] = [];
-  for (const violation of results.violations) {
-    const keyboard = violation.tags.includes("cat.keyboard");
-    for (const node of violation.nodes) {
-      findings.push({ rule: violation.id, element: await elementKey(page, node.target as string[]), keyboard });
-    }
-  }
-  return findings;
+  const nodes = results.violations.flatMap((v) => v.nodes.map((node) => ({ rule: v.id, keyboard: v.tags.includes("cat.keyboard"), target: node.target as string[] })));
+  const keys = await elementKeys(page, nodes.map((n) => n.target));
+  return nodes.map((n, i) => ({ rule: n.rule, element: keys[i]!, keyboard: n.keyboard }));
 }
+
+let cachedBaseline: BaselineEntry[] | null = null;
+const baseline = () => (cachedBaseline ??= readBaseline());
 
 function record(entry: ScanEntry, state: string, findings: Finding[]): void {
   const dir = process.env["A11Y_OBSERVED_DIR"];
@@ -204,7 +203,7 @@ function record(entry: ScanEntry, state: string, findings: Finding[]): void {
 function assertAgainstBaseline(entry: ScanEntry, state: string, findings: Finding[]): void {
   record(entry, state, findings);
   if (process.env["A11Y_OBSERVED_DIR"]) return;
-  const { unexpected, stale } = compare(entry.id, state, findings, readBaseline());
+  const { unexpected, stale } = compare(entry.id, state, findings, baseline());
   expect(unexpected, `new accessibility findings on ${entry.url} (${state}) — fix them; the baseline cannot grow`).toEqual([]);
   expect(stale, `baselined findings on ${entry.url} (${state}) that no longer occur — delete them from e2e/a11y/baseline.json`).toEqual([]);
 }

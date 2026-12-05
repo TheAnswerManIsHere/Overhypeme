@@ -5,6 +5,7 @@
 import { useEffect, useRef } from "react";
 import { CREDITS_TARGET_ID, isCreditsArrival } from "@/lib/creditsLanding";
 import { profileSectionArrival } from "@/lib/profileLanding";
+import { focusReadingPosition, isVisible } from "@/lib/dialogFocus";
 
 export type FocusTarget = { kind: "heading" } | { kind: "section"; id: string };
 
@@ -19,26 +20,17 @@ export function routeFocusTarget(pathname: string, hash: string): FocusTarget {
 /** How long a page may take to arrive before the hand-off gives up and leaves focus where it is. */
 const WAIT_MS = 10_000;
 
-function visible(el: Element): boolean {
-  return el.getClientRects().length > 0;
-}
-
 /** True while any modal dialog is showing: its own focus management owns the page. */
 export function dialogOpen(doc: Document = document): boolean {
-  return [...doc.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')].some(visible);
+  return [...doc.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')].some(isVisible);
 }
 
 /** The page's main heading: the first visible h1 inside <main>, else anywhere outside a dialog. */
 export function mainHeading(doc: Document = document): HTMLElement | null {
-  const candidates = [...doc.querySelectorAll<HTMLElement>("main h1"), ...doc.querySelectorAll<HTMLElement>("h1")];
-  return candidates.find((h) => visible(h) && !h.closest('[role="dialog"], [role="alertdialog"]')) ?? null;
-}
-
-/** Moves focus to `el` as a reading position: focusable from script only, no ring, no scroll. */
-export function focusReadingPosition(el: HTMLElement): void {
-  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
-  el.setAttribute("data-focus-target", "");
-  el.focus({ preventScroll: true });
+  const usable = (h: HTMLElement) => isVisible(h) && !h.closest('[role="dialog"], [role="alertdialog"]');
+  return [...doc.querySelectorAll<HTMLElement>("main h1")].find(usable)
+    ?? [...doc.querySelectorAll<HTMLElement>("h1")].find(usable)
+    ?? null;
 }
 
 /**
@@ -69,15 +61,21 @@ export function useRouteFocus(location: string): void {
       if (dialogOpen()) return;
       if (movedOn()) { stop(); return; }
       const el = target.kind === "section" ? document.getElementById(target.id) : mainHeading();
-      if (!el || !visible(el)) return;
+      if (!el || !isVisible(el)) return;
       focusReadingPosition(el);
       stop();
     };
-    const observer = new MutationObserver(attempt);
+    // One attempt per frame however many mutations land in it: each attempt reads layout.
+    let frame = 0;
+    const schedule = () => {
+      if (frame || stopped) return;
+      frame = requestAnimationFrame(() => { frame = 0; attempt(); });
+    };
+    const observer = new MutationObserver(schedule);
     observer.observe(document.body, { childList: true, subtree: true });
     const deadline = window.setTimeout(stop, WAIT_MS);
     // After this commit's layout and the app's own scroll effects.
-    const frame = requestAnimationFrame(attempt);
+    schedule();
     return stop;
   }, [location]);
 }

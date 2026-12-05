@@ -9,9 +9,21 @@ const FOCUSABLE = [
   "textarea:not([disabled])", "[tabindex]:not([tabindex='-1'])", "[contenteditable=true]",
 ].join(",");
 
+/** True when the element takes up space on screen. */
+export function isVisible(el: Element): boolean {
+  return el.getClientRects().length > 0;
+}
+
 /** The visible, keyboard-reachable elements inside `root`, in tab order of the document. */
 export function focusableIn(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length > 0);
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isVisible);
+}
+
+/** Moves focus to `el` as a reading position: focusable from script only, no ring, no scroll. */
+export function focusReadingPosition(el: HTMLElement): void {
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  el.setAttribute("data-focus-target", "");
+  el.focus({ preventScroll: true });
 }
 
 /** Keeps Tab and Shift+Tab inside `root`; returns true when it moved focus. */
@@ -61,11 +73,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, opts: DialogF
     if (panel && !panel.contains(document.activeElement)) {
       const first = initialFocus === "first" ? focusableIn(panel)[0] : undefined;
       if (first) first.focus({ preventScroll: true });
-      else {
-        if (!panel.hasAttribute("tabindex")) panel.setAttribute("tabindex", "-1");
-        panel.setAttribute("data-focus-target", "");
-        panel.focus({ preventScroll: true });
-      }
+      else focusReadingPosition(panel);
     }
     const onKeyDown = (e: KeyboardEvent) => {
       const root = ref.current;

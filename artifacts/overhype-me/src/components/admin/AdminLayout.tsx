@@ -35,6 +35,7 @@ import {
   ScanSearch,
 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { FocusedDialog } from "@/components/FocusedDialog";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -159,14 +160,6 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
 
   // Close the mobile drawer whenever the route changes.
   useEffect(() => { setMobileNavOpen(false); }, [location]);
-
-  // Escape closes the mobile drawer, as a tap outside it does (Issue #1596).
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMobileNavOpen(false); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [mobileNavOpen]);
 
   // Lock body scroll while the mobile drawer is open.
   useEffect(() => {
@@ -343,7 +336,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-64 max-w-[80vw] bg-card border-r border-border flex flex-col shadow-xl">
+          <FocusedDialog aria-label="Admin navigation" onEscape={() => setMobileNavOpen(false)} className="relative z-10 w-64 max-w-[80vw] bg-card border-r border-border flex flex-col shadow-xl">
             <div className="border-b border-border flex items-center justify-between p-4">
               <div className="flex items-center gap-2 min-w-0">
                 <Shield className="w-5 h-5 text-primary shrink-0" />
@@ -360,7 +353,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
               </button>
             </div>
             {renderNav(true)}
-          </aside>
+          </FocusedDialog>
         </div>
       )}
 

@@ -2,7 +2,8 @@
  * @purpose The skip link (Issue #1596, launch accessibility pass, WCAG 2.4.1): the first thing Tab reaches on every page, hidden until it has focus, it moves focus past the header and navigation to the page's own content.
  * @subsystem frontend-shell
  */
-import { focusReadingPosition, mainHeading } from "@/lib/routeFocus";
+import { focusReadingPosition } from "@/lib/dialogFocus";
+import { mainHeading } from "@/lib/routeFocus";
 
 export function SkipLink() {
   return (

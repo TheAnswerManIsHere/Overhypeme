@@ -18,6 +18,7 @@ import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { teaserFor } from "@/components/welcomeTeaser";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { trackPersonaliseOnce } from "@/lib/analytics";
+import { containTab } from "@/lib/dialogFocus";
 
 /** Pronouns are saved only once the visitor can see them: a suggestion shown, or their own pick. Never the fallback. */
 function canSave(draftPronouns: string): boolean {
@@ -26,13 +27,6 @@ function canSave(draftPronouns: string): boolean {
   const p = parseCustom(draftPronouns);
   if (!p) return false;
   return !!(p.subj.trim() && p.obj.trim() && p.poss.trim() && p.possPro.trim() && p.refl.trim());
-}
-
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
-
-/** The controls a keyboard can reach inside `root`, in tab order, visible ones only. */
-function focusableIn(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length > 0);
 }
 
 function FlameMark() {
@@ -148,24 +142,8 @@ export function WelcomeModal() {
         dismissRef.current();
         return;
       }
-      if (e.key !== "Tab") return;
       const root = visibleRoot();
-      if (!root) return;
-      const focusable = focusableIn(root);
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (!root.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      if (root) containTab(e, root);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => {
