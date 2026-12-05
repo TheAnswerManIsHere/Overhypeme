@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 2026-12-03.3
+version: 2026-12-05
 editorial: true
 summary: The agreement between you and the company that runs Overhype.me.
 ---
@@ -28,10 +28,10 @@ Overhype.me is a collection of deliberately exaggerated, humorous "facts" that a
 
 ## 4. Photos and pictures of real people
 
-- **Photos of you, and of someone else with their permission.** When you upload a photo you confirm that you have the right to use it, and that whoever it shows is you, your pet, or someone 18 or older who has agreed to it. When you make an Overhype of someone else, from a new photo or one in your photos, you confirm, each time, that you know them personally, that they have given you permission and that they are 18 or older; for a pet, that its owner has given you permission. Never upload a photo of a child, or of anyone who has not agreed; we refuse a photo that plainly shows a child. Pictures of someone else must never be sexual, nude or degrading, and we instruct the image models accordingly. A new photo of someone else uploaded for an Overhype is used only for that Overhype, is never kept with your photos, and is deleted soon after; a photo you choose from your photos stays there until you delete it. Our [Privacy Policy](/privacy) describes both. **Making an Overhype of someone else is offered only in the United States**, and we may pause it at any time.
+- **Photos of you, and of someone else with their permission.** When you upload a photo you confirm that you have the right to use it, and that whoever it shows is you, your pet, or someone 18 or older who has agreed to it. You promise that this is true, that the person agreed to their photo, name and likeness being used for the picture you make, and that you will not use a photo of anyone who has not. When you make an Overhype of someone else, from a new photo or one in your photos, you confirm, each time, that you know them personally, that they have given you permission and that they are 18 or older; for a pet, that its owner has given you permission. Never upload a photo of a child, or of anyone who has not agreed; we refuse a photo that plainly shows a child. Pictures of someone else must never be sexual, nude or degrading, and we instruct the image models accordingly. A new photo of someone else uploaded for an Overhype is used only for that Overhype, is never kept with your photos, and is deleted soon after; a photo you choose from your photos stays there until you delete it. Our [Privacy Policy](/privacy) describes both. **Making an Overhype of someone else is offered only in the United States**, and we may pause it at any time.
 - **What happens to a photo.** To make a picture, your photo is sent to the image-generation services we use, as described in our [Privacy Policy](/privacy). Pictures are made by artificial intelligence.
 - **Do not use the Service to depict anyone in a sexual, degrading, harassing or deceptive way**, or to make a picture intended to be mistaken for a real photograph of a real event.
-- **If a picture shows you without your permission**, report it on our [Report page](/report), signed in or not, or write to legal@overhype.me with a link to it, and we will review it and remove it where appropriate. If it is an intimate or sexual image of you shared without your consent, tick that box on the report (or say so in your message): we hide the picture at once while we review it, and we decide on a valid request, and remove the picture and the copies of it we know of here, within 48 hours of receiving it.
+- **If a picture shows you without your permission**, report it on our [Report page](/report), signed in or not, or write to legal@overhype.me with a link to it, and we will review it and remove it where appropriate. An Overhype someone else made of you, and any meme made from it, is hidden as soon as you report it as a picture of you, while we review it. If we agree, it stays removed, with every Overhype and meme that member made from the same photo; that photo can no longer be used to make an Overhype of anyone; and the member can no longer make Overhypes of other people unless we restore it. If it is an intimate or sexual image of you shared without your consent, tick that box on the report (or say so in your message): we hide the picture at once while we review it, and we decide on a valid request, and remove the picture and the copies of it we know of here, within 48 hours of receiving it.
 
 ## 5. Acceptable use
 
@@ -75,7 +75,7 @@ To the fullest extent the law allows, we are not liable for any indirect, incide
 
 ## 11. Indemnity
 
-If someone brings a claim against us because of content you posted or your breach of these Terms, you agree to cover our reasonable costs and losses from that claim, to the extent the law allows.
+If someone brings a claim against us because of content you posted or your breach of these Terms, including a claim by a person shown in a photo you used, or about their name, likeness or image in a picture you made, you agree to cover our reasonable costs and losses from that claim, to the extent the law allows.
 
 ## 12. Governing law and disputes
 

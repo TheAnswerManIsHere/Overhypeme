@@ -10,6 +10,7 @@
  * The invariant the tests hold: no member picture ends failed with its spend
  * standing and no return, and none is delivered with a return.
  */
+import { restrictOnArrival } from "../reports/arrival";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { asyncJobsTable, db, imagePromptAttemptsTable, userAiImagesTable, type ImagePromptAttempt } from "@workspace/db";
 import { pictureCreditState, pictureHasLedgerRow, returnedPictures, returnPictureCredit } from "../credits/pictures";
@@ -31,7 +32,7 @@ const STRANDED_AFTER_MS = 5 * 60_000;
 import { PICTURE_DEADLINE_MS } from "./deadline";
 export { PICTURE_DEADLINE_MS };
 
-type LockedAttempt = Pick<ImagePromptAttempt, "id" | "userId" | "factId" | "gagId" | "memberRequestId" | "renderControls" | "memberIsPublic" | "memberFriendUpload" | "generatedImageObjectPath" | "error">;
+type LockedAttempt = Pick<ImagePromptAttempt, "id" | "userId" | "factId" | "gagId" | "memberRequestId" | "renderControls" | "memberIsPublic" | "memberFriendUpload" | "generatedImageObjectPath" | "error" | "memberSubject" | "sourceImageSha256">;
 
 async function lockAttempt(attemptId: number, tx: Executor): Promise<LockedAttempt | null> {
   const [row] = await tx.select({
@@ -45,6 +46,8 @@ async function lockAttempt(attemptId: number, tx: Executor): Promise<LockedAttem
     memberFriendUpload: imagePromptAttemptsTable.memberFriendUpload,
     generatedImageObjectPath: imagePromptAttemptsTable.generatedImageObjectPath,
     error: imagePromptAttemptsTable.error,
+    memberSubject: imagePromptAttemptsTable.memberSubject,
+    sourceImageSha256: imagePromptAttemptsTable.sourceImageSha256,
   }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId)).for("update").limit(1);
   return row ?? null;
 }
@@ -133,10 +136,11 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // PLAN_PHASE7_OVERHYPES.md §2), with the visibility its request chose,
   // frozen on the attempt; private when it chose none. A slug collision is retried under a savepoint,
   // so it never fails the completion transaction.
+  let aiImageId: number | null = null;
   for (let tries = 1; ; tries++) {
     try {
-      await (tx as unknown as { transaction: (fn: (sp: Executor) => Promise<unknown>) => Promise<unknown> }).transaction((sp) =>
-        sp.insert(userAiImagesTable).values({
+      await (tx as unknown as { transaction: (fn: (sp: Executor) => Promise<unknown>) => Promise<unknown> }).transaction(async (sp) => {
+        const [row] = await sp.insert(userAiImagesTable).values({
           userId: attempt.userId!,
           factId: attempt.factId,
           gender: "neutral",
@@ -148,13 +152,18 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
           permalinkSlug: generatePermalinkSlug(),
           isPublic: attempt.memberIsPublic ?? false,
           markedPath,
-        }));
+        }).returning({ id: userAiImagesTable.id });
+        aiImageId = row!.id;
+      });
       break;
     } catch (err) {
       // Only the slug's index is retried: a second delivery (UQ_uai_attempt) still fails loudly.
       if (tries >= 5 || !isConstraintViolation(err, "UQ_uai_permalink_slug")) throw err;
     }
   }
+  // A Someone Else picture whose photo file was refused while it was being
+  // drawn arrives hidden (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4).
+  if (aiImageId !== null) await restrictOnArrival(tx, aiImageId, attempt.sourceImageSha256 ?? null, attempt.memberSubject);
   // A friend's photo closes when its Overhype is delivered; cleanup follows
   // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
   if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);

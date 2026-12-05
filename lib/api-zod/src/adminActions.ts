@@ -54,6 +54,11 @@ export const ADMIN_ACTION_VALUES = [
   "report_child_safety",
   "report_not_child_safety",
   "restriction_lifted",
+  // A friend's photo, increment 4: an upheld "that's me" report on a Someone
+  // Else picture switched Someone Else off for its uploader, and David's
+  // restore that switches it back on.
+  "someone_else_account_restricted",
+  "someone_else_account_restored",
   // Launch Phase 9, increment 3: a copyright notice entered by hand, a
   // counter-notice entered, accepted or rejected, sent by post, a court action
   // reported, and the restoration that voids the strike.

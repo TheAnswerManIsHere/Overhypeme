@@ -413,6 +413,18 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   content_restrictions: { personal: "the admin who placed or lifted a restriction", rules: [{ kind: "kept", reason: "the record of what a report kept hidden, and why it came back" }] },
+  // A friend's photo, increment 4 (0216; PLAN_FRIEND_PHOTO_PROTECTIONS.md intent 9 and 10).
+  someone_else_account_restrictions: {
+    personal: "the account Someone Else is turned off for, and the admins who placed and lifted it",
+    rules: [
+      { kind: "account-deletion", effect: "deleted" },
+      { kind: "kept", reason: "the record that Someone Else was turned off for abuse and when it was restored (Q46: 1)" },
+    ],
+  },
+  someone_else_refused_photos: {
+    personal: "a photo file's SHA-256 and the admin who refused it; never the photo",
+    rules: [{ kind: "kept", reason: "kept while the upheld removal stands; lifted with the upheld report's own restriction" }],
+  },
   preservation_claims: { personal: "the owner's account id, and a fact's or comment's text, held while a report needs it", rules: [{ kind: "kept", reason: "a claim is the record that reported material was preserved, and released" }] },
   // ── Copyright (launch Phase 9, increment 3; Q13: 1) ────────────────────────
   copyright_notices: { personal: "the admin who entered a notice that came by email or post", rules: [{ kind: "kept", reason: "the record of when a copyright notice reached us; the complainant's details live on its report and are cleared with it" }] },

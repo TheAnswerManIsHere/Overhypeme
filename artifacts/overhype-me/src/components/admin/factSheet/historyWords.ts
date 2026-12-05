@@ -195,6 +195,8 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   report_child_safety: { title: "A report handed to child safety" },
   report_not_child_safety: { title: "A report about a minor found not a child-safety matter" },
   restriction_lifted: { title: "A restriction lifted" },
+  someone_else_account_restricted: { title: "Someone Else turned off for abuse: a \"that's me\" report upheld" },
+  someone_else_account_restored: { title: "Someone Else restored" },
   copyright_notice_entered: { title: "A copyright notice entered by hand" },
   copyright_counter_entered: { title: "A copyright counter-notice entered by hand" },
   copyright_counter_accepted: { title: "A copyright counter-notice accepted: restoration scheduled" },
