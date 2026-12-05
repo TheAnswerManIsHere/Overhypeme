@@ -1,5 +1,5 @@
 /**
- * @purpose The mailing lists as members see them (Issue #1535): each list's name and one-line description, in the server registry's order (`EMAIL_LIST_TOPICS`, lib/db/src/schema/emailChoices.ts). The one copy both Profile → Email and the set-up screen read, so a new list appears in both places; an api-server test fails if its lists differ from the registry. Changing a name or line changes what sign-up shows, so bump `LIST_WORDING_VERSION` in artifacts/api-server/src/routes/onboarding.ts with it.
+ * @purpose The mailing lists as members see them (Issue #1535): each list's name and one-line description, in the server registry's order (`EMAIL_LIST_TOPICS`, lib/db/src/schema/emailChoices.ts). The one copy both Profile → Email and the set-up screen read, so a new list appears in both places; an api-server test fails if its lists differ from the registry. Changing a name or line changes what sign-up shows, so bump `LIST_WORDING_VERSION` in artifacts/api-server/src/lib/listWording.ts with it.
  * @subsystem accounts-auth
  */
 

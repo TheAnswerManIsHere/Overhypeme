@@ -18,15 +18,10 @@ import { assignFirstHandle, claimHandle, judgeHandle } from "../lib/handles";
 
 const router: IRouter = Router();
 
-/**
- * The version of the mailing-list wording the screen shows: the lead-in and
- * each list's name and line (Issue #1535). Stored with every sign-up answer, so
- * a later wording change can tell who agreed to which. Change it whenever that
- * wording changes, in `Onboard.tsx` or the shared list copy
- * (`artifacts/overhype-me/src/lib/emailLists.ts`). The single-box sentence
- * before it was `marketing-2026-11-01`.
- */
-export const LIST_WORDING_VERSION = "lists-2026-12-05";
+import { LIST_WORDING_VERSION } from "../lib/listWording";
+
+/** The mailing-list wording version (Issue #1535); defined in a module with no imports, re-exported here. */
+export { LIST_WORDING_VERSION };
 
 /**
  * Every list box's default (Q2: 1 of Issue #1535 applies it per box): ticked for a visitor Cloudflare places in the

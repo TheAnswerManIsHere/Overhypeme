@@ -48,7 +48,7 @@ import { checkImage } from "./imageCheck";
 import { renderCoverageProblems, settledBaselineRenders } from "../aiBaselineCoverage";
 
 import { requiredLegalVersions } from "../../lib/legalAcceptance";
-import { LIST_WORDING_VERSION } from "../../routes/onboarding";
+import { LIST_WORDING_VERSION } from "../../lib/listWording";
 /**
  * Two decoded pictures (raw pixels, same size) are the same drawing when no colour value differs by more than
  * SAME_DRAWING_TOLERANCE: each saved meme carries its own invisible watermark (image tracing, #912), which moves
