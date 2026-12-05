@@ -80,6 +80,37 @@ test.describe("Keyboard foundation", () => {
     await expect(page.locator("section#membership")).toBeFocused({ timeout: 15_000 });
   });
 
+  test("arriving at the credit pack from the same page, and again, puts focus on it each time", async ({ page }) => {
+    await publicPages(page);
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 1, name: /keep overhyping/i })).toBeVisible();
+    const credits = page.locator("#credits");
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole("heading", { level: 1 }).click();
+      // Only the fragment changes, as the header's credits chip changes it.
+      await page.evaluate(() => {
+        window.history.pushState(null, "", "/pricing#credits");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      await expect(credits, `arrival ${i + 1}`).toBeFocused();
+    }
+  });
+
+  test("a window that opens on itself keeps Shift+Tab inside it", async ({ page }) => {
+    await publicPages(page);
+    await stubPublicFacts(page, { facts: [factDetail({ id: 702, text: "{NAME} out-ran the weekend." })] });
+    await page.goto("/facts/702/meme");
+    const builder = page.getByRole("dialog", { name: "Meme builder" });
+    await expect(builder).toBeVisible();
+    await expect(builder).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    expect(await builder.evaluate((d) => d.contains(document.activeElement) && document.activeElement !== d), "Shift+Tab from the window lands on its last control").toBe(true);
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Shift+Tab");
+      expect(await builder.evaluate((d) => d.contains(document.activeElement)), `Shift+Tab ${i + 2} left the window`).toBe(true);
+    }
+  });
+
   test("a hand-built window takes focus, keeps Tab inside, closes on Escape and gives focus back", async ({ page, context }) => {
     await page.setViewportSize(DESKTOP);
     expect((await context.request.post("/api/auth/dev-admin-login")).ok()).toBe(true);

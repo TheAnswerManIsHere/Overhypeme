@@ -81,6 +81,30 @@ describe("a window built without the shared dialog", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("treats the panel itself as an edge when the window opens on it, and never ends at a control Tab skips", () => {
+    document.body.innerHTML = `
+      <div id="panel" role="dialog" tabindex="-1">
+        <button id="first">First</button>
+        <button id="last">Last</button>
+        <a href="/x" id="skipped" tabindex="-1">Not a Tab stop</a>
+      </div>`;
+    const panel = document.getElementById("panel")!;
+    panel.focus();
+    const back = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, cancelable: true });
+    expect(containTab(back, panel)).toBe(true);
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe("last");
+
+    panel.focus();
+    containTab(new KeyboardEvent("keydown", { key: "Tab", cancelable: true }), panel);
+    expect(document.activeElement?.id).toBe("first");
+
+    // From the last real Tab stop, Tab wraps; the tabindex="-1" link after it is not the edge.
+    document.getElementById("last")!.focus();
+    containTab(new KeyboardEvent("keydown", { key: "Tab", cancelable: true }), panel);
+    expect(document.activeElement?.id).toBe("first");
+  });
+
   it("leaves Tab alone inside another window opened over it", () => {
     document.body.innerHTML = `
       <div id="mine" role="dialog"><button>Mine</button></div>

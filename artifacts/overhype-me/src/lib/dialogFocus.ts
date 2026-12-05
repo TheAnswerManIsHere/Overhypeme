@@ -14,9 +14,14 @@ export function isVisible(el: Element): boolean {
   return el.getClientRects().length > 0;
 }
 
-/** The visible, keyboard-reachable elements inside `root`, in tab order of the document. */
+/**
+ * The visible elements inside `root` that Tab stops on, in document order. An
+ * element taken out of the tab order (tabindex="-1") is focusable but never a
+ * Tab stop, so it is never a window's first or last control.
+ */
 export function focusableIn(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isVisible);
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter((el) => el.getAttribute("tabindex") !== "-1" && isVisible(el));
 }
 
 /** Moves focus to `el` as a reading position: focusable from script only, no ring, no scroll. */
@@ -39,6 +44,8 @@ export function containTab(e: KeyboardEvent, root: HTMLElement): boolean {
   const last = focusable[focusable.length - 1]!;
   const active = document.activeElement;
   if (!root.contains(active)) { e.preventDefault(); first.focus(); return true; }
+  // The panel itself holds focus when a window opens on it: it is an edge in both directions.
+  if (active === root) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return true; }
   if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); return true; }
   if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); return true; }
   return false;
