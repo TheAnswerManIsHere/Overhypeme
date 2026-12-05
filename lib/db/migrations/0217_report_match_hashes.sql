@@ -48,7 +48,9 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'content_reports_hash_state_chk') THEN
     ALTER TABLE "content_reports"
-      ADD CONSTRAINT "content_reports_hash_state_chk" CHECK (hash_state IS NULL OR hash_state IN ('recorded', 'unmatchable'));
+      -- Written in the form PostgreSQL prints back after a dump and restore,
+      -- so production adoption's structure proof sees one shape (#1635).
+      ADD CONSTRAINT "content_reports_hash_state_chk" CHECK (((hash_state IS NULL) OR ((hash_state)::text = ANY ((ARRAY['recorded'::character varying, 'unmatchable'::character varying])::text[]))));
   END IF;
 END $$;
 
