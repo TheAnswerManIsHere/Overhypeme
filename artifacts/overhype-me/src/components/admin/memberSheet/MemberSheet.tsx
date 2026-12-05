@@ -1,5 +1,5 @@
 /**
- * @purpose The member sheet: one member in a large tabbed modal (full screen on a phone), the Users page's support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 1). Six tabs carry what the page could do before, each in its logical home: Overview (who, and every problem flag linking to its tab), Billing, Credits, Account, Sign-in, and Content and safety. A switch saves the moment it moves and returns to the stored position if the server refuses; a typed form's Save is enabled only while it differs from what was last loaded or saved and is valid; leaving a tab or the sheet with a typed change unsaved asks first.
+ * @purpose The member sheet: one member in a large tabbed modal (full screen on a phone), the Users page's support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increments 1 and 2; the Billing tab is its own file, BillingTab.tsx). Six tabs carry what the page could do before, each in its logical home: Overview (who, and every problem flag linking to its tab), Billing, Credits, Account, Sign-in, and Content and safety. A switch saves the moment it moves and returns to the stored position if the server refuses; a typed form's Save is enabled only while it differs from what was last loaded or saved and is valid; leaving a tab or the sheet with a typed change unsaved asks first.
  * @subsystem accounts-auth
  *
  * Built to the FactSheet pattern (components/admin/factSheet/FactSheet.tsx):
@@ -8,23 +8,21 @@
  * member sheet opens a window over itself (the delete dialog) and only the
  * window in front may answer the key.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Ban, CheckCircle2, CreditCard, Infinity as InfinityIcon, Loader2, MailCheck, Save, Shield, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Ban, Loader2, MailCheck, Save, Shield, Trash2, X } from "lucide-react";
 import { joinWithAnd } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { PronounEditor } from "@/components/ui/PronounEditor";
-import { SpendInline } from "@/components/ui/SpendHistory";
-import { SubscriptionInfo } from "@/components/SubscriptionInfo";
-import { StripeLink } from "@/components/StripeLink";
 import { UserCredits } from "@/components/admin/UserCredits";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { suspensionResultMessage, type SuspensionNotice } from "@/lib/suspension-notice";
 import { formatShortDate } from "@/lib/formatDate";
 import { MemberDeleteDialog } from "./MemberDeleteDialog";
+import { BillingTab } from "./BillingTab";
+import { Field, Fields, InstantSwitch, runSave, SaveStatus, Section, type SaveState, type TabProps } from "./sheetParts";
 import {
   MEMBER_SHEET_TABS,
   loadMember,
@@ -36,111 +34,7 @@ import {
   type AdminMember,
   type MemberFlag,
   type MemberSheetTab,
-  type MembershipData,
 } from "./memberSheetView";
-
-type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; message?: string } | { kind: "error"; message: string };
-
-/**
- * One save: Saving…, then Saved (or the message `fn` returns), or the
- * server's refusal in words. Answers whether it saved.
- */
-async function runSave(set: (s: SaveState) => void, fn: () => Promise<string | void>, fallback: string): Promise<boolean> {
-  set({ kind: "saving" });
-  try {
-    const message = await fn();
-    set(message ? { kind: "saved", message } : { kind: "saved" });
-    return true;
-  } catch (err) {
-    set({ kind: "error", message: err instanceof Error ? err.message : fallback });
-    return false;
-  }
-}
-
-/** Saving / saved / the server's refusal, beside a control or a form. */
-function SaveStatus({ state, testId }: { state: SaveState; testId?: string }) {
-  if (state.kind === "saving") return <span data-testid={testId} className="text-xs text-muted-foreground inline-flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Saving…</span>;
-  if (state.kind === "saved") return <span data-testid={testId} className="text-xs text-green-600 dark:text-green-400 inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> {state.message ?? "Saved"}</span>;
-  if (state.kind === "error") return <span data-testid={testId} className="text-xs text-destructive inline-flex items-start gap-1" role="alert"><AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {state.message}</span>;
-  return null;
-}
-
-/** A titled block of a tab. */
-function Section({ title, children, testId, aside }: { title: string; children: ReactNode; testId?: string; aside?: ReactNode }) {
-  return (
-    <section className="rounded-sm border border-border bg-muted/20 p-3 space-y-3" data-testid={testId}>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{title}</h3>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Field({ label, children, mono = false }: { label: string; children: ReactNode; mono?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className={`text-sm text-foreground break-words ${mono ? "font-mono" : ""}`}>{children}</dd>
-    </div>
-  );
-}
-
-function Fields({ children }: { children: ReactNode }) {
-  return <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">{children}</dl>;
-}
-
-/**
- * A switch that saves the moment it moves (plan, "Saving"): it shows the new
- * position while saving, then Saved, or the server's refusal in words and the
- * stored position again.
- */
-function InstantSwitch({
-  id, label, note, checked, save, testId,
-}: {
-  id: string;
-  label: ReactNode;
-  note?: ReactNode;
-  checked: boolean;
-  save: (next: boolean) => Promise<void>;
-  testId: string;
-}) {
-  const [shown, setShown] = useState<boolean | null>(null);
-  const [state, setState] = useState<SaveState>({ kind: "idle" });
-  const change = async (next: boolean) => {
-    setShown(next);
-    await runSave(setState, () => save(next), "Couldn't save. Nothing was changed.");
-    setShown(null);
-  };
-  return (
-    <div>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="font-bold text-sm text-foreground" id={`${id}-label`}>{label}</p>
-          {note && <p className="text-xs text-muted-foreground">{note}</p>}
-        </div>
-        <Switch
-          checked={shown ?? checked}
-          onCheckedChange={(v) => { void change(v); }}
-          aria-labelledby={`${id}-label`}
-          disabled={state.kind === "saving"}
-          data-testid={testId}
-        />
-      </div>
-      <div className="mt-1 min-h-4"><SaveStatus state={state} testId={`${testId}-status`} /></div>
-    </div>
-  );
-}
-
-/** What a tab needs from the sheet. */
-interface TabProps {
-  member: AdminMember;
-  /** The member as the server now stores it, after a change. */
-  onMember: (m: AdminMember) => void;
-  /** A typed form in the tab has (or no longer has) an unsaved change; `name` says which, for the leave question. */
-  onDirty: (name: string, dirty: boolean) => void;
-}
 
 // ── Overview ─────────────────────────────────────────────────────────────────
 
@@ -199,175 +93,6 @@ function OverviewTab({ member, flags, onJump }: { member: AdminMember; flags: Me
           <Field label="Member id" mono><span className="select-all text-xs">{member.id}</span></Field>
           {member.isAdmin && <Field label="Role"><span className="inline-flex items-center gap-1"><Shield className="w-3.5 h-3.5 text-primary" /> Administrator</span></Field>}
         </Fields>
-      </Section>
-    </div>
-  );
-}
-
-// ── Billing ──────────────────────────────────────────────────────────────────
-
-function BillingTab({ member, onMember, onDirty }: TabProps) {
-  const [data, setData] = useState<MembershipData | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [lifetime, setLifetime] = useState<SaveState>({ kind: "idle" });
-  const seq = useRef(0);
-  const load = useCallback(() => {
-    const mine = ++seq.current;
-    setLoadError("");
-    fetch(`/api/admin/users/${encodeURIComponent(member.id)}/membership`, { credentials: "include" })
-      .then(async (r) => {
-        if (!r.ok) throw new Error("Couldn't load billing.");
-        const body = (await r.json()) as MembershipData;
-        if (mine === seq.current) setData(body);
-      })
-      .catch((err: unknown) => { if (mine === seq.current) setLoadError(err instanceof Error ? err.message : "Couldn't load billing."); });
-  }, [member.id]);
-  useEffect(() => { setData(null); load(); }, [load]);
-
-  async function lifetimeAction(kind: "grant" | "revoke") {
-    const done = await runSave(setLifetime, async () => {
-      const body = await memberAction<{ user?: AdminMember }>(member.id, `${kind}-lifetime`);
-      if (body.user) onMember(body.user);
-      return kind === "grant" ? "Legendary for Life granted." : "Legendary for Life revoked.";
-    }, `${kind === "grant" ? "Grant" : "Revoke"} failed`);
-    if (done) load();
-  }
-
-  // The monthly AI limit override: a typed form, saved by its own button.
-  const stored = member.monthlyGenerationLimitOverrideUsd ?? "";
-  const [limit, setLimit] = useState(stored);
-  const [limitState, setLimitState] = useState<SaveState>({ kind: "idle" });
-  useEffect(() => { setLimit(stored); }, [stored]);
-  const limitNumber = limit.trim() === "" ? null : Number(limit);
-  const limitValid = limitNumber === null || (Number.isFinite(limitNumber) && limitNumber >= 0);
-  const limitDirty = (limit.trim() === "" ? "" : String(Number(limit))) !== (stored === "" ? "" : String(Number(stored)));
-  useEffect(() => { onDirty("the monthly AI limit", limitDirty); return () => onDirty("the monthly AI limit", false); }, [limitDirty, onDirty]);
-  async function saveLimit() {
-    await runSave(setLimitState, async () => { onMember(await patchMember(member.id, { monthlyGenerationLimitOverrideUsd: limitNumber })); }, "Couldn't save.");
-  }
-
-  // Stripe sends seconds since the epoch; our own rows send ISO dates.
-  const fmt = (d: string | number | null | undefined) => d == null ? null : formatShortDate(typeof d === "number" ? new Date(d * 1000).toISOString() : d);
-
-  return (
-    <div className="space-y-3">
-      <Section title="Membership" testId="member-billing-membership" aside={<CreditCard className="w-3.5 h-3.5 text-primary" />}>
-        {loadError ? (
-          <p className="text-sm text-destructive flex items-center gap-2" role="alert">
-            {loadError} <Button size="sm" variant="outline" onClick={load}>Retry</Button>
-          </p>
-        ) : !data ? (
-          <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading billing…</p>
-        ) : (
-          <>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2">
-                <InfinityIcon className={`w-4 h-4 mt-0.5 ${data.isLifetime ? "text-amber-400" : "text-muted-foreground"}`} />
-                <div className="text-xs">
-                  <p className="font-semibold text-foreground">Legendary for Life</p>
-                  {data.lifetimeEntitlement ? (
-                    <>
-                      <p className="text-muted-foreground">
-                        {data.lifetimeEntitlement.status === "revoked" ? "Revoked grant" : data.lifetimeEntitlement.status === "refunded" ? "Refunded" : "Granted"}{" "}
-                        {fmt(data.lifetimeEntitlement.createdAt)}
-                        {data.lifetimeEntitlement.sourceType === "admin_grant" && ` (admin${data.lifetimeEntitlement.grantedByAdminLabel ? `: ${data.lifetimeEntitlement.grantedByAdminLabel}` : ""})`}
-                      </p>
-                      {data.lifetimeEntitlement.sourceType === "admin_grant" && data.lifetimeEntitlement.grantReason && (
-                        <p className="text-muted-foreground italic">“{data.lifetimeEntitlement.grantReason}”</p>
-                      )}
-                      {data.lifetimeEntitlement.status === "revoked" && (
-                        <p className="text-destructive">
-                          Revoked{data.lifetimeEntitlement.revokedAt ? ` ${fmt(data.lifetimeEntitlement.revokedAt)}` : ""}
-                          {data.lifetimeEntitlement.revokedByAdminLabel ? ` by ${data.lifetimeEntitlement.revokedByAdminLabel}` : ""}
-                          {data.lifetimeEntitlement.revokedReason ? ` — ${data.lifetimeEntitlement.revokedReason}` : ""}
-                        </p>
-                      )}
-                      {data.lifetimeEntitlement.sourceType !== "admin_grant" && data.lifetimeEntitlement.stripePaymentIntentId && (
-                        <StripeLink entity="payment_intents" id={data.lifetimeEntitlement.stripePaymentIntentId} liveMode={data.liveMode} label={data.lifetimeEntitlement.stripePaymentIntentId} className="flex items-center gap-1 text-xs text-muted-foreground font-mono hover:text-primary hover:underline" />
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-muted-foreground">Not granted</p>
-                  )}
-                </div>
-              </div>
-              {/* Revoke acts only on an active admin grant; a paid lifetime purchase gets neither button (un-selling it is a refund). */}
-              {data.hasActiveAdminGrant ? (
-                <Button size="sm" variant="outline" className="text-destructive border-destructive/40" onClick={() => void lifetimeAction("revoke")} isLoading={lifetime.kind === "saving"} data-testid="member-lifetime-revoke">Revoke</Button>
-              ) : data.isLifetime ? null : (
-                <Button size="sm" variant="outline" className="text-amber-500 border-amber-500/40" onClick={() => void lifetimeAction("grant")} isLoading={lifetime.kind === "saving"} data-testid="member-lifetime-grant">Grant</Button>
-              )}
-            </div>
-            <SaveStatus state={lifetime} />
-            <div className="border-t border-border pt-3 space-y-1.5">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Subscription</p>
-              {data.appSubscription ? (
-                <>
-                  <SubscriptionInfo
-                    key={member.id}
-                    variant="compact"
-                    liveMode={data.liveMode}
-                    data={{
-                      isLifetime: data.isLifetime,
-                      cancelAtPeriodEnd: data.appSubscription.cancelAtPeriodEnd,
-                      periodEnd: fmt(data.stripeSub?.current_period_end ?? null) ?? fmt(data.appSubscription.currentPeriodEnd),
-                      status: data.appSubscription.status,
-                      plan: data.appSubscription.plan,
-                      history: data.history,
-                    }}
-                  />
-                  <StripeLink entity="subscriptions" id={data.appSubscription.stripeSubscriptionId} liveMode={data.liveMode} label={data.appSubscription.stripeSubscriptionId} className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono hover:text-primary hover:underline" />
-                </>
-              ) : (
-                <>
-                  <p className="text-xs text-muted-foreground italic">No active subscription</p>
-                  {data.history.length > 0 && (
-                    <SubscriptionInfo key={member.id} variant="compact" liveMode={data.liveMode} data={{ isLifetime: data.isLifetime, cancelAtPeriodEnd: false, periodEnd: null, status: null, plan: null, history: data.history }} />
-                  )}
-                </>
-              )}
-              {data.history.length === 0 && <p className="text-xs text-muted-foreground italic">No payment history</p>}
-            </div>
-          </>
-        )}
-      </Section>
-
-      <Section title="Stripe">
-        <Fields>
-          <Field label="Customer">
-            {member.stripeCustomerId ? (
-              data ? <StripeLink entity="customers" id={member.stripeCustomerId} liveMode={data.liveMode} label={member.stripeCustomerId} className="text-sm font-mono text-primary hover:underline break-all" />
-                : <span className="font-mono text-sm">{member.stripeCustomerId}</span>
-            ) : "None yet"}
-          </Field>
-        </Fields>
-        <InstantSwitch
-          id="admin-user-may-test-purchase"
-          label={<>May make test purchases{member.mayTestPurchaseIsDefault && <span className="ml-1 text-xs font-normal text-muted-foreground">(admin default)</span>}</>}
-          note="Lets this account buy with Stripe's test card while payments are in test mode. Has no effect in live mode."
-          checked={member.mayTestPurchase}
-          save={async (next) => { onMember(await patchMember(member.id, { mayTestPurchase: next })); }}
-          testId="admin-user-may-test-purchase"
-        />
-      </Section>
-
-      <Section title="AI spend">
-        <SpendInline userId={member.id} isAdmin />
-        <div>
-          <label htmlFor="member-limit" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Monthly AI limit override (USD)</label>
-          <div className="flex gap-2">
-            <Input id="member-limit" type="number" min="0" step="0.01" value={limit} onChange={(e) => { setLimit(e.target.value); setLimitState({ kind: "idle" }); }} placeholder="Blank uses the global default" className="flex-1" data-testid="member-limit-input" />
-            <Button onClick={() => void saveLimit()} disabled={!limitDirty || !limitValid || limitState.kind === "saving"} isLoading={limitState.kind === "saving"} data-testid="member-limit-save">
-              <Save className="w-4 h-4" /> Save
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            {!limitValid ? <span className="text-destructive">Enter an amount of zero or more, or leave it blank.</span>
-              : stored ? <span className="text-yellow-500 font-medium">Override active: ${Number(stored).toFixed(2)} a month.</span>
-              : "Blank inherits the global Legendary budget (admin config)."}
-          </p>
-          <SaveStatus state={limitState} />
-        </div>
       </Section>
     </div>
   );

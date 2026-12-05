@@ -43,6 +43,7 @@ const REGISTERED_QUEUES = [
   "operations_drill",
   "photo_subject_check",
   "stripe_check",
+  "stripe_check_member",
 ] as const;
 
 const HEALTH_URL = /\/api\/admin\/queue-health(\?.*)?$/;

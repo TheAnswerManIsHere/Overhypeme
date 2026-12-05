@@ -37,6 +37,7 @@ import { registerGagPrefillJobHandler } from "./lib/gags/prefill.js";
 import { registerOperationsDrillHandler } from "./lib/operationsDrill.js";
 import { registerPhotoSubjectCheckHandler } from "./lib/memberPictures/photoCheckJob.js";
 import { registerStripeCheckHandler } from "./lib/stripeCheck/run.js";
+import { registerMemberStripeCheckHandler } from "./lib/stripeCheck/member.js";
 import { registerNcmecSubmitHandler, scheduleNcmecReconciler } from "./lib/moderation/ncmecSubmission";
 import { runAsyncJobsWorker } from "./lib/asyncJobs.js";
 import { ALL_ENGINES } from "./lib/engines";
@@ -814,6 +815,7 @@ registerGagPrefillJobHandler();
 registerOperationsDrillHandler();
 registerPhotoSubjectCheckHandler();
 registerStripeCheckHandler();
+registerMemberStripeCheckHandler();
 // Automated NCMEC filing (launch Phase 14, increment 7b.1): the worker, and
 // the reconciler on the shared task scheduler, outside every lane. Neither
 // files anything while `ncmec_submission_enabled` is off, and real filing

@@ -210,6 +210,7 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   member_unsuspended: { title: "Unsuspended" },
   member_deletion_purge_now: { title: "Deleted now by an admin" },
   member_deletion_cancelled: { title: "Deletion cancelled by an admin" },
+  member_stripe_repair: { title: "Put right from Stripe by a re-check", detail: (d) => (typeof d["sentence"] === "string" ? d["sentence"] : null) },
 };
 
 /** What the record acted on, in words: "Gag 2 · pet picture" (Issue #1284). */

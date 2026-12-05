@@ -44,12 +44,18 @@ export interface CreditPurchaseRow {
   suggestedRefundCents: number;
 }
 
-/** A page of paid purchases of credits, newest first, optionally narrowed to accounts matching `search`. */
-export async function listCreditPurchases(opts: { search?: string; page: number; limit: number }): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
+/**
+ * A page of paid purchases of credits, newest first, optionally narrowed to
+ * accounts matching `search`, or to one account (`userId`: a member's Billing
+ * tab on Admin → Users).
+ */
+export async function listCreditPurchases(opts: { search?: string; userId?: string; page: number; limit: number }): Promise<{ rows: CreditPurchaseRow[]; total: number }> {
   const search = opts.search?.trim();
-  const where = search
-    ? sql`(${usersTable.email} ilike ${`%${search}%`} OR ${usersTable.displayName} ilike ${`%${search}%`} OR ${usersTable.id}::text ilike ${`%${search}%`})`
-    : undefined;
+  const where = opts.userId
+    ? eq(creditPurchasesTable.userId, opts.userId)
+    : search
+      ? sql`(${usersTable.email} ilike ${`%${search}%`} OR ${usersTable.displayName} ilike ${`%${search}%`} OR ${usersTable.id}::text ilike ${`%${search}%`})`
+      : undefined;
   // A lot's unspent credits: its grant plus every row naming it, never below zero (reversals.ts, unspentOfLot).
   const unspent = sql<number>`GREATEST(0, (SELECT l.credits FROM credit_ledger l WHERE l.id = ${creditPurchasesTable.lotId})
     + COALESCE((SELECT SUM(d.credits) FROM credit_ledger d WHERE d.lot_id = ${creditPurchasesTable.lotId}), 0))::int`;

@@ -13,6 +13,7 @@ import {
   applyAdminAdjustment,
   creditBalance,
   creditEntries,
+  creditEntryCount,
 } from "../lib/credits/ledger";
 import { logger } from "../lib/logger";
 import { adminLabel, requireAdmin } from "./admin";
@@ -27,15 +28,21 @@ const adjustmentBody = z.object({
   requestId: z.string().uuid(),
 });
 
+/** One page of a member's ledger (Admin → Users, the Credits tab pages it with Show more). */
+export const CREDIT_LEDGER_ADMIN_PAGE = 50;
+
 router.get("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
   const id = String(req.params["id"]);
-  const [[user], balance, entries] = await Promise.all([
+  const offset = Math.max(0, Number.parseInt(String(req.query["offset"] ?? "0"), 10) || 0);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query["limit"] ?? CREDIT_LEDGER_ADMIN_PAGE), 10) || CREDIT_LEDGER_ADMIN_PAGE));
+  const [[user], balance, entries, total] = await Promise.all([
     db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, id)).limit(1),
     creditBalance(id),
-    creditEntries(id),
+    creditEntries(id, limit, db, undefined, offset),
+    creditEntryCount(id),
   ]);
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
-  res.json({ balance, entries });
+  res.json({ balance, entries, total, offset, limit });
 });
 
 router.post("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
