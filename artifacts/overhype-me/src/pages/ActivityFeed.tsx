@@ -3,9 +3,10 @@
  * @subsystem community
  */
 import { useState, useEffect, useRef } from "react";
-import { MAX_QUERY_LENGTH, REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
-import { useLocation, useSearch, Link } from "wouter";
-import { ListFilter } from "@/components/ui/ListFilter";
+import { REJECTION_REASON_LABELS, type RejectionReason } from "@workspace/api-zod";
+import { useLocation, Link } from "wouter";
+import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Layout } from "@/components/layout/Layout";
@@ -138,24 +139,15 @@ function EntryCard({ entry }: { entry: ActivityEntry }) {
 
 export default function ActivityFeed() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const [location, setLocation] = useLocation();
-  const search = useSearch();
-  // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address, replaced as it is typed;
-  // the server matches what each card shows, before paging.
-  const filter = (new URLSearchParams(search).get("q") ?? "").slice(0, MAX_QUERY_LENGTH);
+  const [, setLocation] = useLocation();
   const [data, setData] = useState<FeedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address; the server matches what
+  // each card shows, before paging, and a changed filter starts from page one.
+  const [filter, setFilter] = useUrlFilter(() => setPage(1));
   /** The latest request; an older answer that arrives late is dropped. */
   const latest = useRef(0);
-
-  const setFilter = (next: string) => {
-    const p = new URLSearchParams(search);
-    if (next.trim()) p.set("q", next); else p.delete("q");
-    const qs = p.toString();
-    setPage(1);
-    setLocation(`${location}${qs ? `?${qs}` : ""}`, { replace: true });
-  };
 
   const load = async (p = page) => {
     const id = ++latest.current;
@@ -240,12 +232,7 @@ export default function ActivityFeed() {
           className="mb-6"
         />
 
-        {data && data.entries.length === 0 && filter && (
-          <div className="text-center py-16 text-muted-foreground" data-testid="list-filter-empty">
-            <p className="text-lg">Nothing here matches "{filter}".</p>
-            <Button size="sm" variant="outline" className="mt-4" onClick={() => setFilter("")}>Clear filter</Button>
-          </div>
-        )}
+        {data && data.entries.length === 0 && filter && <ListFilterEmpty q={filter} onClear={() => setFilter("")} />}
 
         {data && data.entries.length === 0 && !filter && (
           <div className="text-center py-20 text-muted-foreground">

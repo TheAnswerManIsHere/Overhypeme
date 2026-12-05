@@ -8,7 +8,7 @@ import { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import { and, desc, eq, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
-import { allTermsMatch, factWords, queryTerms } from "./textMatch";
+import { COUNT, allTermsMatch, factWords, matchCount, queryTerms } from "./textMatch";
 
 import { RESTORED, aiImageIsOwnersOwn, deletionStamp, liveContent, restorable } from "./contentVisibility";
 
@@ -19,7 +19,7 @@ export interface Page<T> {
 }
 
 /** An id cursor: the last id served, for lists ordered newest id first. */
-function parseIdCursor(cursor: string | undefined): number | null {
+export function parseIdCursor(cursor: string | undefined): number | null {
   if (!cursor) return null;
   const id = Number.parseInt(cursor, 10);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
@@ -271,18 +271,20 @@ export async function listAiImagesPage(
     opts.factId !== null ? eq(t.factId, opts.factId) : undefined,
     filter,
   );
-  const rows = await db
-    .select({
-      id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
-      imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug,
-      restricted: rowRestricted("overhype"),
-    })
-    .from(t)
-    .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
-    .orderBy(desc(t.id))
-    .limit(opts.limit + 1);
+  const [rows, matches] = await Promise.all([
+    db
+      .select({
+        id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
+        imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug,
+        restricted: rowRestricted("overhype"),
+      })
+      .from(t)
+      .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
+      .orderBy(desc(t.id))
+      .limit(opts.limit + 1),
+    matchCount(filter, opts.cursor, () => db.select(COUNT).from(t).where(scope)),
+  ]);
   const page = idPage(rows, opts.limit);
-  const matches = await matchCount(filter && !opts.cursor ? db.select({ n: sql<number>`count(*)::int` }).from(t).where(scope) : null);
   return { ...page, items: page.items.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })), matches };
 }
 
@@ -317,37 +319,29 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
   const afterId = parseIdCursor(opts.cursor);
   const filter = allTermsMatch(queryTerms(opts.q), ownMemeFields);
   const scope = and(eq(t.createdById, userId), liveContent(t), ne(t.status, "quarantined"), filter);
-  const rows = await db
-    .select({
-      id: t.id,
-      factId: t.factId,
-      templateId: t.templateId,
-      imageUrl: t.imageUrl,
-      permalinkSlug: t.permalinkSlug,
-      isPublic: t.isPublic,
-      createdAt: t.createdAt,
-      originalWidth: t.originalWidth,
-      originalHeight: t.originalHeight,
-      uploadFileSizeBytes: t.uploadFileSizeBytes,
-      reactionCounts: t.reactionCounts,
-      restricted: rowRestricted("meme"),
-    })
-    .from(t)
-    .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
-    .orderBy(desc(t.id))
-    .limit(opts.limit + 1);
-  const matches = await matchCount(filter && !opts.cursor ? db.select({ n: sql<number>`count(*)::int` }).from(t).where(scope) : null);
+  const [rows, matches] = await Promise.all([
+    db
+      .select({
+        id: t.id,
+        factId: t.factId,
+        templateId: t.templateId,
+        imageUrl: t.imageUrl,
+        permalinkSlug: t.permalinkSlug,
+        isPublic: t.isPublic,
+        createdAt: t.createdAt,
+        originalWidth: t.originalWidth,
+        originalHeight: t.originalHeight,
+        uploadFileSizeBytes: t.uploadFileSizeBytes,
+        reactionCounts: t.reactionCounts,
+        restricted: rowRestricted("meme"),
+      })
+      .from(t)
+      .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
+      .orderBy(desc(t.id))
+      .limit(opts.limit + 1),
+    matchCount(filter, opts.cursor, () => db.select(COUNT).from(t).where(scope)),
+  ]);
   return { ...idPage(rows, opts.limit), matches };
-}
-
-/**
- * How many items a filtered list holds, read with its first page so the
- * filter can show a match count; null when no filter is in force.
- */
-async function matchCount(query: PromiseLike<{ n: number }[]> | null): Promise<number | null> {
-  if (!query) return null;
-  const [row] = await query;
-  return row?.n ?? 0;
 }
 
 // ── Recently deleted ───────────────────────────────────────────────

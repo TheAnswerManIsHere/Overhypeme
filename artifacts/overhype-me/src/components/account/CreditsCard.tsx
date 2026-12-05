@@ -3,12 +3,13 @@
  * @subsystem membership
  */
 import { useState } from "react";
-import { Link, useLocation, useSearch } from "wouter";
+import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins, Loader2, Plus } from "lucide-react";
-import { MAX_QUERY_LENGTH, MEMBER_CREDIT_PAGE, memberCreditLineWords } from "@workspace/api-zod";
+import { MEMBER_CREDIT_PAGE, memberCreditLineWords } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
-import { ListFilter } from "@/components/ui/ListFilter";
+import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 import { CREDITS_REFRESH_MS, creditStatementQuery, creditsWord } from "@/components/account/creditsQuery";
 import { CREDITS_HREF } from "@/lib/creditsLanding";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
@@ -18,25 +19,19 @@ const credits = (n: number): string => `${n} ${creditsWord(n)}`;
 
 export function CreditsCard() {
   const queryClient = useQueryClient();
-  const [location, setLocation] = useLocation();
-  const search = useSearch();
-  // The filter lives in the page address (`?q=`), replaced as it is typed, so reload and Back keep it.
-  const filter = (new URLSearchParams(search).get("q") ?? "").slice(0, MAX_QUERY_LENGTH);
   const [limit, setLimit] = useState(MEMBER_CREDIT_PAGE);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  const q = useQuery({ ...creditStatementQuery(limit, filter), refetchInterval: CREDITS_REFRESH_MS, refetchOnMount: "always", placeholderData: (prev) => prev });
+  // The filter lives in the page address (`?q=`); a changed filter starts from its first page.
+  const [filter, setFilter] = useUrlFilter(() => { setLimit(MEMBER_CREDIT_PAGE); setMoreFailed(false); });
+  // A filtered history is read whole on the server, so it is not re-read in the background.
+  const q = useQuery({
+    ...creditStatementQuery(limit, filter),
+    refetchInterval: filter ? false : CREDITS_REFRESH_MS,
+    refetchOnMount: "always",
+    placeholderData: (prev) => prev,
+  });
   const data = q.data;
-
-  /** A changed filter starts from its first page. */
-  function setFilter(next: string) {
-    const p = new URLSearchParams(search);
-    if (next.trim()) p.set("q", next); else p.delete("q");
-    const qs = p.toString();
-    setLimit(MEMBER_CREDIT_PAGE);
-    setMoreFailed(false);
-    setLocation(`${location}${qs ? `?${qs}` : ""}`, { replace: true });
-  }
 
   // The deeper reading is fetched first and shown only once it arrives, whole:
   // a failure leaves the lines already shown in place.
@@ -97,10 +92,7 @@ export function CreditsCard() {
           />
           {data.lines.length === 0 ? (
             filter ? (
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm" data-testid="list-filter-empty">
-                <span className="text-muted-foreground">No credit changes match "{filter}".</span>
-                <Button variant="outline" size="sm" onClick={() => setFilter("")}>Clear filter</Button>
-              </div>
+              <ListFilterEmpty q={filter} onClear={() => setFilter("")} className="mt-4" />
             ) : (
               <p className="mt-4 text-sm text-muted-foreground">No credit changes yet.</p>
             )

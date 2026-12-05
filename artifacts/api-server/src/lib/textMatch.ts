@@ -7,7 +7,6 @@ import { factsTable } from "@workspace/db";
 import { MAX_QUERY_LENGTH, queryWords } from "@workspace/api-zod";
 import { likeContains } from "./sqlLike";
 
-export { MAX_QUERY_LENGTH };
 
 /**
  * The words of a query as LIKE patterns that match literally. Every word
@@ -60,4 +59,21 @@ export function parseFilterParam(raw: unknown): { ok: true; q: string | undefine
   if (raw === undefined) return { ok: true, q: undefined };
   if (typeof raw !== "string" || raw.length > MAX_QUERY_LENGTH) return { ok: false };
   return { ok: true, q: raw.trim() === "" ? undefined : raw };
+}
+
+/** The selection a list's match count reads. */
+export const COUNT = { n: sql<number>`count(*)::int` };
+
+/**
+ * How many items a filtered list holds, read beside its first page so the
+ * filter can show a match count; null with no filter, or on a later page.
+ */
+export async function matchCount(
+  filter: SQL | undefined,
+  cursor: unknown,
+  count: () => PromiseLike<{ n: number }[]>,
+): Promise<number | null> {
+  if (!filter || cursor) return null;
+  const [row] = await count();
+  return row?.n ?? 0;
 }

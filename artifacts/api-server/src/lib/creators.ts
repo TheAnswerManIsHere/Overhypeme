@@ -9,7 +9,7 @@ import { publicPageShown } from "./contentVisibility";
 import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
-import { allTermsMatch, factMatches, factWords, queryTerms } from "./textMatch";
+import { COUNT, allTermsMatch, factMatches, factWords, matchCount, queryTerms } from "./textMatch";
 import { overhypeImageUrl } from "./overhypes";
 import { profilePictureUrl } from "./profilePicture";
 
@@ -95,15 +95,6 @@ function factWordsOf(factId: AnyColumn, q: string | undefined): SQL | undefined 
   return allTermsMatch(queryTerms(q), (p) => [sql`EXISTS (SELECT 1 FROM facts cf WHERE cf.id = ${factId} AND ${factWords(sql`cf.text`)} ILIKE ${p})`]);
 }
 
-/** How many rows a filtered list holds, with its first page; null with no filter or on a later page. */
-async function matchCount(filter: SQL | undefined, cursor: number | null, count: () => PromiseLike<{ n: number }[]>): Promise<number | null> {
-  if (!filter || cursor) return null;
-  const [row] = await count();
-  return row?.n ?? 0;
-}
-
-const N = { n: sql<number>`count(*)::int` };
-
 export async function listCreatorMemes(userId: string, cursor: number | null, q?: string) {
   const filter = factWordsOf(memesTable.factId, q);
   const scope = and(eq(memesTable.createdById, userId), publiclyListable(memesTable), filter);
@@ -111,7 +102,7 @@ export async function listCreatorMemes(userId: string, cursor: number | null, q?
     db.select().from(memesTable)
       .where(and(scope, cursor ? lt(memesTable.id, cursor) : undefined))
       .orderBy(desc(memesTable.id)).limit(PAGE_SIZE + 1),
-    matchCount(filter, cursor, () => db.select(N).from(memesTable).where(scope)),
+    matchCount(filter, cursor, () => db.select(COUNT).from(memesTable).where(scope)),
   ]);
   return { ...page(rows, (r) => ({
     id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: r.imageUrl, factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
@@ -131,7 +122,7 @@ export async function listCreatorOverhypes(userId: string, cursor: number | null
       .innerJoin(factsTable, eq(factsTable.id, a.factId))
       .where(and(scope, cursor ? lt(a.id, cursor) : undefined))
       .orderBy(desc(a.id)).limit(PAGE_SIZE + 1),
-    matchCount(filter, cursor, () => db.select(N).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(scope)),
+    matchCount(filter, cursor, () => db.select(COUNT).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(scope)),
   ]);
   return { ...page(rows, (r) => ({
     id: r.id, slug: r.slug!, imageUrl: overhypeImageUrl(r.slug!), factId: r.factId,
@@ -147,7 +138,7 @@ export async function listCreatorFacts(userId: string, cursor: number | null, q?
     db.select().from(factsTable)
       .where(and(scope, cursor ? lt(factsTable.id, cursor) : undefined))
       .orderBy(desc(factsTable.id)).limit(PAGE_SIZE + 1),
-    matchCount(filter, cursor, () => db.select(N).from(factsTable).where(scope)),
+    matchCount(filter, cursor, () => db.select(COUNT).from(factsTable).where(scope)),
   ]);
   return { ...page(rows, (r) => r), matches };
 }

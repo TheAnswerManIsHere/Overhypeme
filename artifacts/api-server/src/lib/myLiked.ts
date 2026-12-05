@@ -2,13 +2,14 @@
  * @purpose The Library's Liked tab (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §2): the facts the member reacted to with a counted reaction, newest reaction first, a page at a time, optionally narrowed by the shared filter rule over each fact's words and tags. Only facts anyone may read are listed (`factPublic`), as before; the filter only narrows.
  * @subsystem public-site
  */
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { db, factsTable } from "@workspace/db";
 import { COUNTED_REACTIONS, reactionsTable } from "@workspace/db/schema";
 import { factPublic } from "./reports/restrictions";
-import { factMatches } from "./textMatch";
+import { COUNT, factMatches, matchCount } from "./textMatch";
+import { parseIdCursor } from "./myContent";
 
-export type FactRow = typeof factsTable.$inferSelect;
+type FactRow = typeof factsTable.$inferSelect;
 
 /**
  * One page of the member's liked facts, ordered by their reaction, newest
@@ -20,7 +21,7 @@ export async function listLikedPage(
   opts: { q?: string; cursor?: string; limit: number },
 ): Promise<{ items: FactRow[]; nextCursor: string | null; matches: number | null }> {
   const r = reactionsTable;
-  const afterId = opts.cursor && /^\d{1,12}$/.test(opts.cursor) ? Number(opts.cursor) : null;
+  const afterId = parseIdCursor(opts.cursor);
   const filter = factMatches(opts.q);
   const scope = and(
     eq(r.userId, userId),
@@ -29,21 +30,19 @@ export async function listLikedPage(
     factPublic(),
     filter,
   );
-  const [rows, counted] = await Promise.all([
+  const [rows, matches] = await Promise.all([
     db.select({ likeId: r.id, fact: factsTable })
       .from(r)
       .innerJoin(factsTable, eq(factsTable.id, r.targetId))
       .where(and(scope, afterId !== null ? lt(r.id, afterId) : undefined))
       .orderBy(desc(r.id))
       .limit(opts.limit + 1),
-    filter && !opts.cursor
-      ? db.select({ n: sql<number>`count(*)::int` }).from(r).innerJoin(factsTable, eq(factsTable.id, r.targetId)).where(scope)
-      : Promise.resolve(null),
+    matchCount(filter, opts.cursor, () => db.select(COUNT).from(r).innerJoin(factsTable, eq(factsTable.id, r.targetId)).where(scope)),
   ]);
   const kept = rows.slice(0, opts.limit);
   return {
     items: kept.map((row) => row.fact),
     nextCursor: rows.length > opts.limit ? String(kept[kept.length - 1]!.likeId) : null,
-    matches: counted ? (counted[0]?.n ?? 0) : null,
+    matches,
   };
 }

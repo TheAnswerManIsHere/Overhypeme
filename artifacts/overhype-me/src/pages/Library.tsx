@@ -26,8 +26,9 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { MemberPicturesSection } from "@/components/library/MemberPicturesSection";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { ListFilter } from "@/components/ui/ListFilter";
-import { MAX_QUERY_LENGTH, matchesAllWords } from "@workspace/api-zod";
+import { ListFilter, ListFilterEmpty } from "@/components/ui/ListFilter";
+import { matchesAllWords } from "@workspace/api-zod";
+import { useUrlFilter } from "@/hooks/use-url-filter";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -56,11 +57,6 @@ const FILTERED_TABS: Partial<Record<LibraryTab, string>> = {
   history: "your searches",
   deleted: "recently deleted",
 };
-
-/** The filter in force, from the address (`?q=`), so Back and reload keep it. */
-function filterFrom(search: string): string {
-  return (new URLSearchParams(search).get("q") ?? "").slice(0, MAX_QUERY_LENGTH);
-}
 
 /** A list URL with the filter added, when one is in force. */
 function withFilter(url: string, q: string): string {
@@ -182,15 +178,9 @@ export default function Library() {
   const setActiveTab = (tab: LibraryTab) => {
     if (tab !== activeTab) setLocation(tab === DEFAULT_TAB ? "/library" : `/library?tab=${tab}`);
   };
-  // The filter narrows the open tab in place; typing replaces the address entry
-  // rather than adding one, and a tab change starts without it.
-  const filter = FILTERED_TABS[activeTab] ? filterFrom(search) : "";
-  const setFilter = (q: string) => {
-    const p = new URLSearchParams(search);
-    if (q.trim()) p.set("q", q); else p.delete("q");
-    const qs = p.toString();
-    setLocation(qs ? `/library?${qs}` : "/library", { replace: true });
-  };
+  // The filter narrows the open tab in place, from the address; a tab change starts without it.
+  const [addressFilter, setFilter] = useUrlFilter();
+  const filter = FILTERED_TABS[activeTab] ? addressFilter : "";
   const submissionCounts = useSubmissionCounts("", isAuthenticated);
   const submissionCount = submissionTotal(submissionCounts.data);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -457,7 +447,7 @@ export default function Library() {
                 <LoadMore list={liked} />
               </>
             ) : filter ? (
-              <NoMatches q={filter} onClear={() => setFilter("")} />
+              <ListFilterEmpty q={filter} onClear={() => setFilter("")} />
             ) : (
               <p className="text-center text-muted-foreground py-12">No liked facts. You have high standards.</p>
             )
@@ -475,14 +465,14 @@ export default function Library() {
                   </Link>
                 ))}
                 {history.length === 0 && (filter
-                  ? <NoMatches q={filter} onClear={() => setFilter("")} />
+                  ? <ListFilterEmpty q={filter} onClear={() => setFilter("")} />
                   : <p className="text-muted-foreground italic">Memory wiped. No history found.</p>)}
               </div>
             </div>
           )}
 
           {activeTab === "overhypes" && (
-            <MemberPicturesSection drawing={filter ? [] : drawing} recentlyFailed={filter ? [] : recentlyFailed} list={memberPictures} empty={filter ? <NoMatches q={filter} onClear={() => setFilter("")} /> :
+            <MemberPicturesSection drawing={filter ? [] : drawing} recentlyFailed={filter ? [] : recentlyFailed} list={memberPictures} empty={filter ? <ListFilterEmpty q={filter} onClear={() => setFilter("")} /> :
               <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm" data-testid="my-overhypes-empty">
                 <Sparkles className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
                 <p className="text-muted-foreground text-lg font-medium mb-2">No Overhypes yet.</p>
@@ -702,7 +692,7 @@ export default function Library() {
               ) : myMemes.isError ? (
                 <LoadFailed what="your memes" />
               ) : filter ? (
-                <NoMatches q={filter} onClear={() => setFilter("")} />
+                <ListFilterEmpty q={filter} onClear={() => setFilter("")} />
               ) : (
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <ImageIcon className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
@@ -719,7 +709,7 @@ export default function Library() {
               data={deletedFilter ? filteredDeleted : deletedData}
               isLoading={deletedFilter ? isFilteredDeletedLoading : isDeletedLoading}
               windowDays={windowDays} onRestore={restore} onPurge={purgeNow}
-              noMatches={deletedFilter ? <NoMatches q={deletedFilter} onClear={() => setFilter("")} /> : null}
+              noMatches={deletedFilter ? <ListFilterEmpty q={deletedFilter} onClear={() => setFilter("")} /> : null}
             />
           )}
         </div>
@@ -746,16 +736,6 @@ function TabButton({ active, onClick, icon, label }: { active: boolean; onClick:
     >
       {icon} {label}
     </button>
-  );
-}
-
-/** A filtered list with nothing in it: what was filtered, and the way back to the whole list. */
-function NoMatches({ q, onClear }: { q: string; onClear: () => void }) {
-  return (
-    <div className="text-center py-12 bg-card border-2 border-dashed border-border rounded-sm" data-testid="list-filter-empty">
-      <p className="text-muted-foreground text-lg font-medium mb-4">Nothing here matches "{q}".</p>
-      <Button variant="outline" size="sm" onClick={onClear}>CLEAR FILTER</Button>
-    </div>
   );
 }
 

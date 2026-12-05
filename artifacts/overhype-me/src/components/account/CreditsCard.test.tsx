@@ -159,7 +159,7 @@ describe("CreditsCard", () => {
       cleanupCard();
       stub(() => ({ balance: 9, hasOlder: false, matches: 0, lines: [] }));
       renderCard();
-      expect(await screen.findByText('No credit changes match "pack".')).toBeTruthy();
+      expect(await screen.findByText('Nothing here matches "pack".')).toBeTruthy();
     } finally {
       window.history.replaceState(null, "", "/");
     }
