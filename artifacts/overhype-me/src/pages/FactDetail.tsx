@@ -264,7 +264,7 @@ export default function FactDetail() {
         <ShareModal
           open
           onClose={() => setShareOpen(false)}
-          path={`/facts/${factId}`}
+         
           factId={factId}
           shareText={factShareText(fact.text)}
         />
@@ -317,14 +317,14 @@ export default function FactDetail() {
             }}
           />
           {/* Who submitted it, linked to their creator page (launch Phase 6, increment 5). */}
-          <div className="mt-2 flex items-center justify-between gap-4">
-            {fact.submittedBy ? (
+          <div className="mt-2 flex items-center gap-4">
+            {fact.submittedBy && (
               <p className="text-sm text-muted-foreground" data-testid="fact-submitted-by">
                 Submitted by <CreatorName name={fact.submittedBy} handle={fact.submittedByHandle} className="text-foreground font-semibold" testId="fact-submitter" />
               </p>
-            ) : <span />}
+            )}
             {/* Anyone may report a fact (Issue #1634). */}
-            <ReportControl kind="fact" targetKey={String(factId)} path={`/facts/${factId}`} />
+            <ReportControl kind="fact" targetKey={String(factId)} className="ml-auto" />
           </div>
         </div>
 

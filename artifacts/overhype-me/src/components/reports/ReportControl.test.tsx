@@ -29,8 +29,8 @@ function answer(status: number, body: unknown) {
 
 function openWindow(kind: "meme" | "comment" = "meme") {
   render(kind === "meme"
-    ? <ReportControl kind="meme" targetKey="abc123" path="/m/abc123" />
-    : <ReportControl kind="comment" targetKey="77" path="/facts/5#comment-77" />);
+    ? <ReportControl kind="meme" targetKey="abc123" />
+    : <ReportControl kind="comment" targetKey="77" factId={5} />);
   fireEvent.click(screen.getByTestId(`report-${kind}`));
   return screen.getByTestId("report-window");
 }
@@ -39,7 +39,7 @@ const choose = (label: RegExp) => fireEvent.click(screen.getByLabelText(label));
 
 describe("ReportControl", () => {
   it("names what it reports to assistive technology", () => {
-    render(<ReportControl kind="overhype" targetKey="o1" path="/o/o1" />);
+    render(<ReportControl kind="overhype" targetKey="o1" />);
     expect(screen.getByRole("button", { name: "Report this Overhype" })).toBeTruthy();
   });
 

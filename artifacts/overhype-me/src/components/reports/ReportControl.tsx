@@ -6,59 +6,67 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { Flag } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button, cn } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/textarea";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { focusReadingPosition } from "@/lib/dialogFocus";
 import { loginHrefHere } from "@/lib/safe-return-to";
-import { reportDetailsLimit, type ReportKind } from "@/lib/reportLink";
+import { reportDetailsLimit, reportPath, type ReportKind } from "@/lib/reportLink";
 import { LEGAL_CATEGORIES, REPORT_CATEGORIES, type ReportCategory } from "@/lib/reportCategories";
 
 type Reportable = Exclude<ReportKind, "photo">;
 
 const NOUN: Record<Reportable, string> = { fact: "fact", meme: "meme", overhype: "Overhype", comment: "comment" };
 
-interface Props {
-  kind: Reportable;
-  /** What the intake names it by: a meme's or Overhype's slug, a fact's or comment's id. */
-  targetKey: string;
-  /** The item's address on this site, as `/report` reads it (`reportLink.ts`): `/m/:slug`, `/o/:slug`, `/facts/:id`, `/facts/:id#comment-:id`. */
-  path: string;
+type Props = ({ kind: "meme" | "overhype" | "fact"; targetKey: string } | { kind: "comment"; targetKey: string; factId: number }) & {
   /** `sm` for a comment's row; `md` beside an item. */
   size?: "sm" | "md";
   className?: string;
-}
+};
 
 /** What a member's report came to. Rate-limited and failed keep the form, with the reason. */
 type Outcome = { state: "received"; reference: string } | { state: "already" };
 
-export function ReportControl({ kind, targetKey, path, size = "md", className }: Props) {
+export function ReportControl(props: Props) {
+  const { kind, targetKey, size = "md", className } = props;
+  const path = reportPath(props.kind === "comment" ? { kind: "comment", key: targetKey, factId: props.factId } : { kind: props.kind, key: targetKey });
   const [open, setOpen] = useState(false);
-  // A fresh form on every opening; the window stays mounted so it can give focus back to this button on close.
-  const [opening, setOpening] = useState(0);
+  // The window is mounted on the first click only: a list of comments carries one button per
+  // row, not one dialog per row. Once mounted it stays, so closing gives focus back to the
+  // button; its content unmounts on close, so every opening starts a fresh form.
+  const [used, setUsed] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          onClick={() => setOpening((n) => n + 1)}
-          aria-label={`Report this ${NOUN[kind]}`}
-          className={cn(
-            "inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground",
-            size === "sm" ? "text-[10px]" : "text-xs",
-            className,
-          )}
-          data-testid={`report-${kind}`}
-        >
-          <Flag className="h-3 w-3" aria-hidden="true" />
-          Report
-        </button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto" data-testid="report-window">
-        {open && <ReportWindow key={opening} kind={kind} targetKey={targetKey} path={path} onClose={() => setOpen(false)} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => { setUsed(true); setOpen(true); }}
+        aria-label={`Report this ${NOUN[kind]}`}
+        aria-haspopup="dialog"
+        className={cn(
+          "inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground",
+          size === "sm" ? "text-[10px]" : "text-xs",
+          className,
+        )}
+        data-testid={`report-${kind}`}
+      >
+        <Flag className="h-3 w-3" aria-hidden="true" />
+        Report
+      </button>
+      {used && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent
+            className="sm:max-w-md max-h-[90vh] overflow-y-auto"
+            data-testid="report-window"
+            onCloseAutoFocus={(e) => { e.preventDefault(); buttonRef.current?.focus(); }}
+          >
+            <ReportWindow kind={kind} targetKey={targetKey} path={path} onClose={() => setOpen(false)} />
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -75,16 +83,13 @@ function ReportWindow({ kind, targetKey, path, onClose }: { kind: Reportable; ta
 
   const available = REPORT_CATEGORIES.filter((c) => user || !c.membersOnly);
   const legal = category !== null && LEGAL_CATEGORIES.has(category);
+  // A member's report: the four ordinary categories all take the same length.
   const limit = reportDetailsLimit(category);
-  const fullFormHref = category
-    ? `/report?${new URLSearchParams({ link: `${window.location.origin}${path}`, category }).toString()}`
-    : "/report";
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!category || legal) return;
     setError(null);
-    if (details.trim().length > limit) { setError(`Shorten what you wrote to ${limit.toLocaleString("en-US")} characters or fewer.`); return; }
     setBusy(true);
     try {
       const res = await fetch("/api/reports", {
@@ -106,77 +111,77 @@ function ReportWindow({ kind, targetKey, path, onClose }: { kind: Reportable; ta
 
   return (
     <>
-        <DialogHeader>
-          <DialogTitle className="font-display text-3xl uppercase tracking-wide">Report this {NOUN[kind]}</DialogTitle>
-          <DialogDescription>
-            {outcome ? "Thanks for telling us." : "Tell us what's wrong with it. We review every report."}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogHeader>
+        <DialogTitle className="font-display text-3xl uppercase tracking-wide">Report this {NOUN[kind]}</DialogTitle>
+        <DialogDescription>
+          {outcome ? "Thanks for telling us." : "Tell us what's wrong with it. We review every report."}
+        </DialogDescription>
+      </DialogHeader>
 
-        {outcome ? (
-          <div ref={resultRef} className="space-y-4" data-testid="report-result" role="status">
-            {outcome.state === "received" ? (
-              <p>We've received your report{outcome.reference ? <> (reference <span className="font-mono">{outcome.reference}</span>)</> : null}. You won't hear back about this one.</p>
-            ) : (
-              <p>You've already reported this {NOUN[kind]} for that reason. We'll look at it.</p>
-            )}
-            <Button variant="outline" className="w-full" onClick={onClose}>Done</Button>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-5" noValidate>
-            {!user && (
-              <p className="text-sm text-muted-foreground" data-testid="report-signed-out-note">
-                Anyone can report something involving a minor, a picture of themselves, or copyright.{" "}
-                <Link href={loginHrefHere()} className="underline">Sign in</Link> to report anything else.
+      {outcome ? (
+        <div ref={resultRef} className="space-y-4" data-testid="report-result" role="status">
+          {outcome.state === "received" ? (
+            <p>We've received your report{outcome.reference ? <> (reference <span className="font-mono">{outcome.reference}</span>)</> : null}. You won't hear back about this one.</p>
+          ) : (
+            <p>You've already reported this {NOUN[kind]} for that reason. We'll look at it.</p>
+          )}
+          <Button variant="outline" className="w-full" onClick={onClose}>Done</Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-5" noValidate>
+          {!user && (
+            <p className="text-sm text-muted-foreground" data-testid="report-signed-out-note">
+              Anyone can report something involving a minor, a picture of themselves, or copyright.{" "}
+              <Link href={loginHrefHere()} className="underline">Sign in</Link> to report anything else.
+            </p>
+          )}
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-sm font-medium">What's wrong with it?</legend>
+            {available.map((c) => (
+              <label key={c.id} className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="report-category"
+                  value={c.id}
+                  checked={category === c.id}
+                  onChange={() => { setCategory(c.id); setError(null); }}
+                  className="mt-1"
+                />
+                <span>{c.label}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          {legal ? (
+            <div className="space-y-3 rounded-sm border-2 border-border p-4" data-testid="report-legal-next">
+              <p className="text-sm">
+                {category === "copyright"
+                  ? "A copyright notice needs your contact details, the work you say is copied, a signature and two statements the law requires."
+                  : category === "about_me"
+                    ? "This needs your name, email and a signature, so we can act on it and tell you what we decided."
+                    : "The next page asks for a short statement, and your email if you'd like to hear the outcome."}
               </p>
-            )}
-            <fieldset className="space-y-2">
-              <legend className="mb-1 text-sm font-medium">What's wrong with it?</legend>
-              {available.map((c) => (
-                <label key={c.id} className="flex items-start gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="report-category"
-                    value={c.id}
-                    checked={category === c.id}
-                    onChange={() => { setCategory(c.id); setError(null); }}
-                    className="mt-1"
-                  />
-                  <span>{c.label}</span>
+              <Link
+                href={`/report?${new URLSearchParams({ link: `${window.location.origin}${path}`, category: category! })}`}
+                className="inline-flex h-11 w-full items-center justify-center rounded-sm border-2 border-border px-6 font-display text-base font-bold uppercase tracking-wide text-foreground transition-colors hover:border-primary hover:text-primary"
+                data-testid="report-continue"
+              >
+                Continue to the form
+              </Link>
+            </div>
+          ) : (
+            <>
+              {category && (
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium">Anything we should know (optional)</span>
+                  <Textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={limit} rows={3} />
                 </label>
-              ))}
-            </fieldset>
-
-            {legal ? (
-              <div className="space-y-3 rounded-sm border-2 border-border p-4" data-testid="report-legal-next">
-                <p className="text-sm">
-                  {category === "copyright"
-                    ? "A copyright notice needs your contact details, the work you say is copied, a signature and two statements the law requires."
-                    : category === "about_me"
-                      ? "This needs your name, email and a signature, so we can act on it and tell you what we decided."
-                      : "The next page asks for a short statement, and your email if you'd like to hear the outcome."}
-                </p>
-                <Link
-                  href={fullFormHref}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-sm border-2 border-border px-6 font-display text-base font-bold uppercase tracking-wide text-foreground transition-colors hover:border-primary hover:text-primary"
-                  data-testid="report-continue"
-                >
-                  Continue to the form
-                </Link>
-              </div>
-            ) : (
-              <>
-                {category && (
-                  <label className="block space-y-1">
-                    <span className="text-sm font-medium">Anything we should know (optional)</span>
-                    <Textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={limit} rows={3} />
-                  </label>
-                )}
-                {error && <p className="text-sm text-destructive" role="alert" data-testid="report-error">{error}</p>}
-                <Button type="submit" className="w-full" disabled={busy || !category} data-testid="report-send">
-                  {busy ? <BusyLabel>Sending…</BusyLabel> : "Send report"}
-                </Button>
-              </>
+              )}
+              {error && <p className="text-sm text-destructive" role="alert" data-testid="report-error">{error}</p>}
+              <Button type="submit" className="w-full" disabled={busy || !category} data-testid="report-send">
+                {busy ? <BusyLabel>Sending…</BusyLabel> : "Send report"}
+              </Button>
+            </>
             )}
           </form>
         )}

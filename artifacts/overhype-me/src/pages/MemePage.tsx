@@ -294,10 +294,9 @@ export default function MemePage() {
           />
         }
         footer={
-          <div className="flex items-center justify-between gap-4">
-            {fact ? <Link href={`/facts/${factId}`} className="underline">See the fact</Link> : <span />}
-            {/* Anyone but its maker may report it (Issue #1634). */}
-            {viewer !== "maker" && <ReportControl kind="meme" targetKey={slug} path={`/m/${slug}`} />}
+          <div className="flex items-center gap-4">
+            {fact && <Link href={`/facts/${factId}`} className="underline">See the fact</Link>}
+            {actions.report && <ReportControl kind="meme" targetKey={slug} className="ml-auto" />}
           </div>
         }
       />

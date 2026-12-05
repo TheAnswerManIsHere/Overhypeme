@@ -13,13 +13,9 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { parseReportLink, reportDetailsLimit, type ReportTarget } from "@/lib/reportLink";
-import { LEGAL_CATEGORIES, REPORT_CATEGORIES, parseReportCategory, type ReportCategory } from "@/lib/reportCategories";
+import { LEGAL_CATEGORIES, REPORT_CATEGORIES, isLegalCategory, type ReportCategory } from "@/lib/reportCategories";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-
-type Category = ReportCategory;
-const LEGAL = LEGAL_CATEGORIES;
-const CATEGORIES = REPORT_CATEGORIES;
 
 /** The copyright statements, in the published Copyright Policy's words (docs/legal/copyright.md). */
 const COPYRIGHT_GOOD_FAITH = "I have a good-faith belief that the use is not authorised by the copyright owner, its agent, or the law.";
@@ -32,9 +28,9 @@ export default function Report() {
   // The Report control on an item sends a legal report here with its category chosen (Issue #1634).
   // Only a legal category is taken from the address: those are open to anyone, so the
   // choice is never one this visitor cannot make.
-  const [category, setCategory] = useState<Category | null>(() => {
-    const c = parseReportCategory(new URLSearchParams(search).get("category"));
-    return c && LEGAL.has(c) ? c : null;
+  const [category, setCategory] = useState<ReportCategory | null>(() => {
+    const c = new URLSearchParams(search).get("category");
+    return isLegalCategory(c) ? c : null;
   });
   const [details, setDetails] = useState("");
   const [intimate, setIntimate] = useState(false);
@@ -57,8 +53,8 @@ export default function Report() {
   useFocusWhenLost(doneRef, done);
 
   const target: ReportTarget | null = parseReportLink(link);
-  const legal = category !== null && LEGAL.has(category);
-  const available = CATEGORIES.filter((c) => user || !c.membersOnly);
+  const legal = category !== null && LEGAL_CATEGORIES.has(category);
+  const available = REPORT_CATEGORIES.filter((c) => user || !c.membersOnly);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

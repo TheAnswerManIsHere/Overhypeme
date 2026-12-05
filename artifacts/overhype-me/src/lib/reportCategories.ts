@@ -17,7 +17,7 @@ export const REPORT_CATEGORIES: Array<{ id: ReportCategory; label: string; membe
   { id: "other", label: "Something else", membersOnly: true },
 ];
 
-/** A category named in a `?category=` parameter, or null. */
-export function parseReportCategory(raw: string | null): ReportCategory | null {
-  return REPORT_CATEGORIES.find((c) => c.id === raw)?.id ?? null;
+/** Whether a value (a `?category=` parameter, say) names one of the legal categories. */
+export function isLegalCategory(raw: string | null): raw is ReportCategory {
+  return LEGAL_CATEGORIES.has(raw as ReportCategory);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReportLink, reportDetailsLimit } from "./reportLink";
+import { parseReportLink, reportDetailsLimit, reportPath } from "./reportLink";
 
 describe("parseReportLink (launch Phase 9, increment 2)", () => {
   it("names a meme, an Overhype, a fact, a comment and a stored photo", () => {
@@ -33,5 +33,14 @@ describe("reportDetailsLimit", () => {
     expect(reportDetailsLimit("about_me")).toBe(2000);
     expect(reportDetailsLimit("minor")).toBe(2000);
     for (const c of ["spam", "harassment", "sexual_violent", "other", null]) expect(reportDetailsLimit(c)).toBe(1000);
+  });
+});
+
+describe("reportPath (Issue #1634)", () => {
+  it("is read back by parseReportLink as the same item, for each kind the Report control is on", () => {
+    expect(parseReportLink(reportPath({ kind: "meme", key: "AbC123xyz" }))).toEqual({ kind: "meme", key: "AbC123xyz" });
+    expect(parseReportLink(reportPath({ kind: "overhype", key: "Zz99yy88" }))).toEqual({ kind: "overhype", key: "Zz99yy88" });
+    expect(parseReportLink(reportPath({ kind: "fact", key: "42" }))).toEqual({ kind: "fact", key: "42" });
+    expect(parseReportLink(reportPath({ kind: "comment", key: "7", factId: 42 }))).toEqual({ kind: "comment", key: "7" });
   });
 });

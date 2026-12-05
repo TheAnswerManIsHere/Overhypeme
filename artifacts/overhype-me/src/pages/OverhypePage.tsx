@@ -188,10 +188,9 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
           />
         }
         footer={
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
             <Link href={`/facts/${o.factId}`} className="underline">See the fact</Link>
-            {/* Anyone but its maker may report it (Issue #1634). */}
-            {viewer !== "maker" && <ReportControl kind="overhype" targetKey={o.slug} path={`/o/${o.slug}`} />}
+            {actions.report && <ReportControl kind="overhype" targetKey={o.slug} className="ml-auto" />}
           </div>
         }
       />

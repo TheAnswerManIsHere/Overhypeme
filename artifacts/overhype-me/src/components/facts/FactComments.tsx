@@ -329,8 +329,7 @@ export function FactComments({
                 initialViewerReaction={c.viewerReaction}
               />
             )}
-            {"authorId" in c && isOwn(c) && renderDelete(c.id, "sm")}
-            {!isPending && !("authorId" in c && isOwn(c)) && renderReport(c.id, "sm")}
+            {"authorId" in c && isOwn(c) ? renderDelete(c.id, "sm") : !isPending && renderReport(c.id, "sm")}
           </div>
         </div>
       </div>
@@ -359,9 +358,9 @@ export function FactComments({
     );
   }
 
-  /** Anyone may report someone else's comment (Issue #1634); its address names it as `/report` reads it. */
+  /** Anyone may report someone else's comment (Issue #1634). */
   function renderReport(commentId: number, size: "sm" | "md") {
-    return <ReportControl kind="comment" targetKey={String(commentId)} path={`/facts/${fact.id}#comment-${commentId}`} size={size} />;
+    return <ReportControl kind="comment" targetKey={String(commentId)} factId={fact.id} size={size} />;
   }
 
   function renderDetailRow(c: (typeof comments)[number]) {
