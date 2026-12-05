@@ -31,7 +31,9 @@ An unknown kind reads as account mail.
 ## The check is at delivery
 
 The queue freezes the whole message at enqueue (Issue #1000's never-twice
-protocol: frozen message, idempotency key, `possibly_sent`), and adds the
+protocol: frozen message, idempotency key, `possibly_sent`; a refusal for
+Resend's rate limit is not one of the five tries and leaves the record as it
+was before that send, Issue #1469), and adds the
 campaign tags before freezing. Whether it may go is decided when it is sent, in
 `runEmailJob`'s `holdReason`, twice: once early (before the failure branches,
 so a held job is *skipped*, never failed or retried) and again under lock in

@@ -12,15 +12,18 @@
  * rate limit — how many sends were refused and how they recovered.
  *
  *   cd artifacts/api-server
- *   DATABASE_URL=<test db> N=5000 LATENCY_MS=0 RATE_PER_S=0 \
+ *   DATABASE_URL=<test db> N=5000 LATENCY_MS=0 RATE_PER_S=0 TIMEOUT_S=3600 \
  *     node --import tsx/esm scripts/measure-fotd-volume.ts
  *
  * LATENCY_MS: a delay per send standing in for the provider's API call.
  * RATE_PER_S: a per-second send limit; a send over it gets a 429-shaped error
- *   (Resend's default is 10 per second per team, docs read 2026-12-02).
+ *   with a one-second `retry-after` (Resend's default is 10 per second per
+ *   team, docs read 2026-12-02). Since Issue #1469 such a refusal uses none of
+ *   an email's tries.
  * RETRY_DELAY_MS: shortens the email queue's retry delays for this run only
  *   (written to admin config, restored at the end), so recovery fits a run.
- * TIMEOUT_S: how long to wait for the queue to drain (default 1800).
+ * TIMEOUT_S: how long to wait for the queue to drain (default 3600: the default
+ *   5,000 drains in about 2,500 s, so the old 1,800 cut it short).
  *
  * Everything it writes is deleted at the end: the members (and with them
  * their choices and tokens), their queue rows, the fact, the day's send
@@ -39,7 +42,7 @@ const N = Number(process.env.N ?? 5000);
 const LATENCY_MS = Number(process.env.LATENCY_MS ?? 0);
 const RATE_PER_S = Number(process.env.RATE_PER_S ?? 0);
 const RETRY_DELAY_MS = process.env.RETRY_DELAY_MS ? Number(process.env.RETRY_DELAY_MS) : null;
-const TIMEOUT_S = Number(process.env.TIMEOUT_S ?? 1800);
+const TIMEOUT_S = Number(process.env.TIMEOUT_S ?? 3600);
 const RUN = `fotdload${randomUUID().slice(0, 6)}`;
 const DOMAIN = `${RUN}.example.test`;
 const RESET_TO = `reset-${RUN}@${DOMAIN}`;
@@ -70,7 +73,10 @@ email.installEmailTransportForTestHarness({
       while (windowStarts.length && now - windowStarts[0]! >= 1000) windowStarts.shift();
       if (windowStarts.length >= RATE_PER_S) {
         refused429++;
-        return { error: { name: "rate_limit_exceeded", statusCode: 429, message: "Too many requests. You can only make 10 requests per second." } };
+        return {
+          error: { name: "rate_limit_exceeded", statusCode: 429, message: "Too many requests. You can only make 10 requests per second." },
+          headers: { "retry-after": "1" },
+        };
       }
       windowStarts.push(now);
     }

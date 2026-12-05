@@ -36,6 +36,7 @@ import {
   JOB_PRIORITY,
   registerJobHandler,
   terminalFailure,
+  notAttempted,
   type ClaimedJobRow,
   type HandlerResult,
   type JobHandler,
@@ -99,6 +100,8 @@ export interface EmailTransportResult {
   /** Resend's id for the accepted email. */
   data?: { id?: string } | null;
   error?: { message: unknown; name?: unknown; statusCode?: unknown } | null;
+  /** The response's headers, lower-cased by the SDK; a rate-limit refusal's `retry-after` is read from here. */
+  headers?: Record<string, string> | null;
 }
 
 /** Per-send options: the subset of Resend's `emails.send` options we use. */
@@ -394,13 +397,42 @@ export async function deliverFromOutbox(
   return sendMessage(await resolveOutgoingMessage(row));
 }
 
-interface SendOutcome { ok: boolean; error?: string; errorName?: string; providerId?: string }
+interface SendOutcome {
+  ok: boolean;
+  error?: string;
+  errorName?: string;
+  providerId?: string;
+  /** Set when Resend refused the request for its rate limit: how long it asked us to wait, in ms. */
+  rateLimitedForMs?: number;
+}
+
+/** Resend's error name for its per-second request limit (HTTP 429). Its daily and monthly quotas are other names. */
+const RESEND_RATE_LIMIT_ERROR = "rate_limit_exceeded";
+
+/** The wait when a rate-limit refusal names none, or names one we cannot read: Resend's limit is per second. */
+const RATE_LIMIT_DEFAULT_WAIT_MS = 1_000;
+/** The longest `retry-after` taken at its word; a larger one is capped so a bad header cannot park mail for days. */
+const RATE_LIMIT_MAX_WAIT_MS = 10 * 60_000;
+/**
+ * Spread added to each refused email's wait, up to one worker tick (5 s), so
+ * emails refused in the same burst fall due on different ticks rather than
+ * all again together (Issue #1469).
+ */
+const RATE_LIMIT_JITTER_MS = 5_000;
+
+/** How long to wait after a rate-limit refusal: its `retry-after` in seconds, else a second; capped. */
+export function rateLimitWaitMs(headers: Record<string, string> | null | undefined): number {
+  const raw = headers?.["retry-after"]?.trim();
+  const seconds = raw && /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+  const ms = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : RATE_LIMIT_DEFAULT_WAIT_MS;
+  return Math.min(ms, RATE_LIMIT_MAX_WAIT_MS);
+}
 
 /** Send one resolved message, with a no-duplicate key when given one. Never throws. */
 async function sendMessage(message: OutgoingEmail, idempotencyKey?: string): Promise<SendOutcome> {
   if (resendAuthDisabled) return { ok: false, error: RESEND_DISABLED_ERROR };
   try {
-    const { data, error } = await transport!.send(message, idempotencyKey ? { idempotencyKey } : undefined);
+    const { data, error, headers } = await transport!.send(message, idempotencyKey ? { idempotencyKey } : undefined);
     if (error) {
       if (isResendAuthError(error)) {
         resendAuthDisabled = true;
@@ -415,7 +447,13 @@ async function sendMessage(message: OutgoingEmail, idempotencyKey?: string): Pro
           `Error: ${String(error.message)}`,
         );
       }
-      return { ok: false, error: String(error.message), errorName: typeof error.name === "string" ? error.name : undefined };
+      const errorName = typeof error.name === "string" ? error.name : undefined;
+      return {
+        ok: false,
+        error: String(error.message),
+        errorName,
+        ...(errorName === RESEND_RATE_LIMIT_ERROR ? { rateLimitedForMs: rateLimitWaitMs(headers) } : {}),
+      };
     }
     return { ok: true, providerId: data?.id ?? undefined };
   } catch (err) {
@@ -693,6 +731,21 @@ async function runEmailJob(ep: EmailJobPayload, row: ClaimedJobRow): Promise<Han
     // the same key and Resend answers without sending again.
     await writeDelivery(row.id, { state: "sent", providerId: sent.providerId ?? null });
     return { ok: true, result: { providerId: sent.providerId ?? null } };
+  }
+  if (sent.rateLimitedForMs !== undefined) {
+    // Issue #1469: Resend refused the request for its rate limit, before
+    // accepting it, so this run sent nothing and used none of the email's
+    // tries. The record goes back to what it was before this run: `unsent` if
+    // nothing earlier may have been sent (so the job does not enter recovery or
+    // the 24-hour window), or the earlier send's `possibly_sent` unchanged.
+    // Same nonce and frozen message, so the next try sends under the same key.
+    if (prior?.state !== "possibly_sent") {
+      const { firstDispatchAt: _none, ...unsent } = record;
+      await writeDelivery(row.id, { ...unsent, state: "unsent", resendApproved: prior?.resendApproved ?? false }, true);
+    }
+    const waitMs = sent.rateLimitedForMs + Math.floor(Math.random() * RATE_LIMIT_JITTER_MS);
+    logger.info({ id: row.id, waitMs }, "[email] refused for Resend's rate limit — not sent, no try used; waiting");
+    return notAttempted(`Resend rate limit: refused, not sent (${sent.error ?? "429"})`, waitMs);
   }
   if (sent.errorName === "invalid_idempotent_request") {
     // Same key, different message: cannot happen with a frozen message, and retrying cannot fix it.
