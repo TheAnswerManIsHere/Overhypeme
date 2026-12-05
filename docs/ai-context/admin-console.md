@@ -189,10 +189,26 @@ switches). A result opens the **member sheet**, a tabbed modal built to the
 fact sheet's pattern: Overview (who, and each problem flag linking to the
 tab that owns it), Billing (membership with the lifetime grant and revoke,
 subscription, Stripe customer, the test-purchase switch, AI spend and the
-monthly limit override), Credits, Account (names, email, pronouns, admin
-access, handle, date-of-birth correction), Sign-in (password set or not,
-manual email verification) and Content and safety (suspension and the
-permanent delete). `?search=`, `?member=<id>` and `&tab=` address it.
+monthly limit override), Credits, Account (display, first and last names,
+email and a pending change of it, pronouns, admin access, handle and its
+history, profile picture and its takedown, date-of-birth correction, Terms,
+Privacy and photo confirmations, the email answer at set-up, the invite that
+brought them), Sign-in (password set or not, last password sign-in —
+`users.last_password_sign_in_at`, migration 0217, "not recorded" before it —
+Google and Apple connections, live sign-ins by when, how and expiry and never
+a credential, manual verification, a verification or password-reset email
+queued through the member flows' own senders in `artifacts/api-server/src/lib/accountEmails.ts`, sign
+out everywhere, and clearing the per-address sign-in throttle defined once in
+`artifacts/api-server/src/lib/signInThrottle.ts`), Email and support (each list's choice, switched off
+and never on by an admin under the `admin` source, its history, address
+blocks shown and not lifted, contact requests by the account and from its
+address signed out), Content and safety (suspension and the permanent
+delete) and History (every admin change to the member, newest first, merged
+from `admin_actions` and the domain histories that name the actor:
+membership grants, credit adjustments, handle replacements). Every list in
+the sheet pages with Show more and a total (`GET
+/admin/users/:id/lists/:list`). `?search=`, `?member=<id>` and `&tab=`
+address it.
 Switches save the moment they move and return to the stored position on a
 refusal; a typed form's Save is enabled only while it differs from what is
 stored; leaving with an unsaved typed change asks first. Every admin

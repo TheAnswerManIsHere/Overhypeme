@@ -1,5 +1,5 @@
 /**
- * @purpose Admin → Users as a support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 1): the page lists nobody until a search is typed and has no Add User; a result opens the member sheet with its six tabs, and `?member=&tab=` opens it directly; a switch saves at once with one PATCH and, refused, returns to the stored position and says why (the test-purchase switch keeps its admin-default wording, Issue #1604); a form's Save is enabled only while it differs from what was stored, and leaving with a typed change asks first; a slow answer for one member never lands in another's sheet.
+ * @purpose Admin → Users as a support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 1): the page lists nobody until a search is typed and has no Add User; a result opens the member sheet with its eight tabs (increment 3 added Email and support, and History), and `?member=&tab=` opens it directly; a switch saves at once with one PATCH and, refused, returns to the stored position and says why (the test-purchase switch keeps its admin-default wording, Issue #1604); a form's Save is enabled only while it differs from what was stored, and leaving with a typed change asks first; a slow answer for one member never lands in another's sheet.
  * @subsystem accounts-auth
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,10 +99,10 @@ describe("Admin → Users: the page", () => {
     expect(screen.getByTestId("member-verify-email")).toBeTruthy();
   });
 
-  it("the sheet has the six tabs, and an Overview flag jumps to the tab that owns it", async () => {
+  it("the sheet has the eight tabs, and an Overview flag jumps to the tab that owns it", async () => {
     await openMember("Bea Other");
     const tabs = within(screen.getByRole("tablist", { name: "Member" })).getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Overview", "Billing", "Credits", "Account", "Sign-in", "Content and safety"]);
+    expect(tabs).toEqual(["Overview", "Billing", "Credits", "Account", "Sign-in", "Email and support", "Content and safety", "History"]);
     fireEvent.click(screen.getByTestId("member-flag-unverified"));
     expect(screen.getByTestId("member-tab-signin").getAttribute("aria-selected")).toBe("true");
   });

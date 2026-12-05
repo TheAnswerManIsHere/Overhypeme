@@ -4,8 +4,9 @@
  */
 import { eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { membershipEntitlementsTable, stripeCheckItemsTable, usersTable, type User } from "@workspace/db/schema";
+import { emailSuppressionsTable, membershipEntitlementsTable, stripeCheckItemsTable, usersTable, type User } from "@workspace/db/schema";
 import { openDisputeSql } from "./openDispute";
+import { signInThrottledSql } from "./signInThrottle";
 import { profilePictureUrl } from "./profilePicture";
 import { testPurchaseView, type TestPurchaseSubject } from "./testPurchasePermission";
 import { effectiveTierExpr } from "./membershipState";
@@ -34,14 +35,28 @@ function billingFlagColumns(asOf: Date) {
 }
 
 /**
+ * The sign-in and email problems the Overview raises (plan, increment 3):
+ * sign-in throttled for their address (the counter the password sign-in
+ * counts under, at its limit), and their address blocked by a bounce,
+ * complaint or invite block.
+ */
+function signInFlagColumns(asOf: Date) {
+  return {
+    signInThrottled: sql<boolean>`${signInThrottledSql(sql`"users"."email"`, asOf)}`.as("sign_in_throttled"),
+    addressBlocked: sql<boolean>`("users"."email" IS NOT NULL AND EXISTS (SELECT 1 FROM ${emailSuppressionsTable} es
+      WHERE es.address_normalized = lower(trim("users"."email"))))`.as("address_blocked"),
+  };
+}
+
+/**
  * The columns every admin read of a member selects: the stored row, with the
  * EFFECTIVE tier in place of the stored one (authorization may already have
  * demoted a lapsed member the convergence sweep has not reached), whether a
- * deletion is pending, and the billing flags. One instant per read, so a page
+ * deletion is pending, the billing flags and the sign-in and email flags. One instant per read, so a page
  * cannot disagree with itself.
  */
 export function adminMemberColumns(asOf: Date = new Date()) {
-  return { ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(asOf), deletionPending: userLeaving(), ...billingFlagColumns(asOf) };
+  return { ...getTableColumns(usersTable), membershipTier: effectiveTierExpr(asOf), deletionPending: userLeaving(), ...billingFlagColumns(asOf), ...signInFlagColumns(asOf) };
 }
 
 /**
