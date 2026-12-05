@@ -57,6 +57,7 @@ Proactive security and patching deferrals — bumps held for a reason, hardening
 we've sequenced for later.
 
 - **sharp / esbuild bumps parked (PR #243).**
+  - **sharp half SHIPPED — PR #1452 (Launch Phase 7, increment 7: sharp is current, and a PNG or HEIC photo uploads and is stored as JPEG), merged 2026-12-02; closed at the 2026-12-05 `/maintenance` pass.** `artifacts/api-server/package.json` asks for `^0.35.6`, the lockfile resolves `sharp@0.35.6`, and its bundled libvips reads `8.18.8` (the CVEs below are fixed from 8.18.3); `pnpm audit --prod` at `8cfcc8f` lists no sharp row. Two leftovers are open: the three sharp exceptions are still in `scripts/prod-audit-exceptions.json`, which the Build's audit step now reports as stale (a code change, for its own PR), and Dependabot may still be ignoring sharp minor bumps (the 2026-10-12 `ignore` below; unverified, settled by asking Dependabot for its ignore conditions on an open Dependabot PR). The esbuild half stays open with its own trigger. The text below is kept as history.
   - **Launch plan placement (David, 2026-10-13): blocking — `sharp` is upgraded in Phase 7 (the image offering), before Seed; Phase 15 confirms it landed. `esbuild` is not blocking.** Checked at `92024f3`, unchanged at `5f51f2b`: the lockfile still pins `sharp@0.34.5` (`libvips >=8.17.3`); the current release is `0.35.5` (`libvips >=8.18.7`), and the 0.35 typings bug was fixed in 0.35.1. `userImageUpload.ts` runs it on user-supplied files, so the CVEs bite from the first Seed upload. Phase 7 re-verifies renders anyway. The older `esbuild` copies arrive only through dev-time tools (`tsx`, `orval`, `wrangler`, `drizzle-kit`, `esbuild-register`), and their flaw is in the dev server, which production never runs. See
   [Dependencies & toolchain](#dependencies--toolchain) below — the sharp 0.35
   hold has a security dimension (we're declining a patch-eligible bump), so the
@@ -331,6 +332,7 @@ re-gather it when the work is scheduled.
 ## Dependencies & toolchain
 
 - **sharp 0.34.5 → 0.35.0 (and esbuild 0.27.3 → 0.28.1) — parked from PR #243.**
+  - **sharp SHIPPED, 2026-12-02 (PR #1452); see the closure line under *Security & patching*.** Only the esbuild half below is still parked.
   - **No longer parked (David, 2026-10-13): `sharp` is upgraded in launch Phase 7, before Seed, and confirmed in Phase 15; the "accepted risk" below held only until then.** See the placement under *Security & patching*.
   - **What.** A Dependabot `npm_and_yarn` group bump raising sharp to 0.35.0
     and esbuild to 0.28.1.
@@ -407,7 +409,7 @@ re-gather it when the work is scheduled.
 
 - **~40 lower-severity Dependabot alerts — DECIDED 2026-10-12: one grouped sweep, not individual triage.**
   - **Launch plan gate (David, 2026-10-13):** the `/maintenance` sweep stays; Phase 15's bar is `pnpm audit --prod` showing no High or Critical. Measured on `main` 2026-10-13: 0 critical, 3 high (all `sharp`, fixed in Phase 7), 17 moderate, 2 low.
-  - **Enforced in CI since launch Phase 15, increment 4 (2026-11-25).** The `Build` job's "Production dependency audit (High/Critical)" step (`pnpm run check:prod-audit`, `scripts/check-prod-audit.mjs`) fails on any High or Critical production advisory that is not a named, owned exception in `scripts/prod-audit-exceptions.json`, and fails closed when the audit cannot be read. Measured 2026-11-25: 3 high, all `sharp` 0.34.5 (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w), excepted with Launch Phase 7 as owner; Phase 7's `sharp` upgrade deletes them (the gate reports a stale exception).
+  - **Enforced in CI since launch Phase 15, increment 4 (2026-11-25).** The `Build` job's "Production dependency audit (High/Critical)" step (`pnpm run check:prod-audit`, `scripts/check-prod-audit.mjs`) fails on any High or Critical production advisory that is not a named, owned exception in `scripts/prod-audit-exceptions.json`, and fails closed when the audit cannot be read. Measured 2026-11-25: 3 high, all `sharp` 0.34.5 (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w), excepted with Launch Phase 7 as owner. Phase 7's `sharp` upgrade shipped on 2026-12-02 (PR #1452), so the three exceptions are now stale; deleting them is still open (2026-12-05 `/maintenance`).
   - **What.** Of the repo's 54 open Dependabot alerts as of 2026-07-24, 9 CVEs
     across 5 packages were triaged and fixed (PR #246, see above). The
     remaining ~40, mostly Moderate/Low, were never triaged individually. They
@@ -460,7 +462,7 @@ re-gather it when the work is scheduled.
   - **Revisit trigger.** At each `/maintenance` pass, run a sweep, then
     `pnpm audit --prod`. A High or Critical row that the sweep did not clear
     gets individual triage. Rows for a package parked elsewhere in this doc are
-    excluded; today that is sharp (zod's migration closed its entry on 2026-11-30). Since #819, `orval` generates
+    excluded; today there is none (zod's migration closed its entry on 2026-11-30, and sharp shipped on 2026-12-02). Since #819, `orval` generates
     zod-3 output by explicit configuration (`override.zod.version: 3`), so
     an in-range orval bump is an ordinary sweep candidate again: the
     codegen-drift check in CI catches any change in what it generates. So
@@ -503,7 +505,12 @@ re-gather it when the work is scheduled.
   - **Fifth pass, 2026-12-05.** `pnpm audit --prod` on `main` (`8cfcc8f`)
     reports critical 0, high 0, moderate 14, low 1: OpenTelemetry
     instrumentation packages (Sentry's), `fast-xml-parser`, `minimatch` and
-    `uuid`. No High or Critical row, so no sweep and no individual triage. The
+    `uuid`. High went from 3 to 0 because sharp's upgrade shipped (PR #1452,
+    2026-12-02). No sweep was run, for the third pass running, taken on
+    recommendation: the rule change put to David on 2026-11-30 (a sweep only
+    for an unparked High or Critical row) has no answer in the record, so the
+    trigger above still reads as written and the question is in this pass's
+    report again. No individual triage was needed. The
     one open grouped Dependabot PR, #1503 (`fast-xml-parser` 5.10.1 → 5.12.1,
     `vitest` and `@vitest/mocker` 4.1.4 → 4.1.11), now installs and passes
     Build, Test, Frontend Test and E2E Smoke, so the overrides failure of
