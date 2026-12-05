@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-05.2
+version: 2026-12-05.3
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -17,6 +17,7 @@ Overhype.me is offered only in the places listed in our [Terms](/terms) and only
 - **How you use the site.** Our analytics providers, Google Analytics and PostHog, receive the pages you visit and the steps you take, such as personalising a fact, making a meme or signing up, with a random identifier and, if you are signed in, your account ID. They do not receive your name, your email address, the names you type or what you search for. Our error-monitoring provider receives error details and page-speed measurements. A notice tells you this the first time you visit.
 - **Your approximate location** (country), worked out from your IP address by our network provider. We use it to decide which marketing-email default to show you and, as described in our Terms, where the Service is offered.
 - **Names you type to personalise facts** are kept in your browser, and sent to our servers when they are needed to show or make something with them.
+- **Which facts you've been shown.** When you're not signed in, a list of the facts shown to you is kept in your browser. It is sent to our servers only to pick a fact you haven't seen, and we don't keep it there.
 
 **When you create an account**
 
@@ -27,6 +28,7 @@ Overhype.me is offered only in the places listed in our [Terms](/terms) and only
 **When you use the Service**
 
 - **Content you create**: facts, comments, votes, reactions, the memes and pictures you make, and searches you run.
+- **The facts you've been shown**: the facts shown to you while you're signed in, and those shown in this browser before you signed in, with when. We keep them with your account so we don't offer you the same one twice.
 - **Photos you upload.** A photo is a picture of your face. We use it only to make the pictures and memes you ask for, and to show it as your profile photo if you choose.
 - **A photo of someone else.** When you make an Overhype of someone else, you choose a photo of them, a new upload or one already in your photos, give their name and pronouns, and confirm that you know them personally, that they agreed and that they're 18 or older. We keep a record of that confirmation (your account ID, the Overhype, which confirmation you gave and the wording you saw, never the photo) for 3 years, even if your account, the Overhype or its fact is deleted first, as the table below says. We do not make an Overhype from a photo that plainly shows a child, of you or of anyone else. We ask search engines not to list an Overhype of someone else, or a meme made from one; anyone you share its link with can still see it. A new upload is used only for that Overhype: it is never kept with your photos or used for anything else, and it is deleted soon after. A photo you choose from your photos stays there until you delete it. Either way, the copy we give fal.ai to draw from is deleted once the Overhype is made, as the table below says. We keep the name and pronouns with the Overhype, because they are part of it.
 - **The marks on an Overhype.** Every Overhype carries a small "Made with AI" mark drawn into the picture and a standard label in the file saying it was made by AI, and the overhype.me mark unless a member who may remove it chose not to. The picture the image model returned is kept unchanged alongside, privately, so we can trace a picture back to how it was made.

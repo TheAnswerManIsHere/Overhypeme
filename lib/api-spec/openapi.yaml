@@ -229,6 +229,104 @@ paths:
               schema:
                 $ref: "#/components/schemas/FactsOpeningTabResponse"
 
+  /fact-views:
+    post:
+      operationId: recordFactViews
+      tags: [facts]
+      summary: Record facts shown to a member (their seen list)
+      description: |
+        Records, for an eligible member (signed in, verified, onboarded, not suspended), that
+        these facts' text was shown to them in a public fact card (Issue #1616, increment 3;
+        Q10: 2). Signed out is a 401; a signed-in account that may not act is refused by the
+        verified-actor gate. An id that is not a positive integer naming a public fact is
+        dropped. At most 100 ids; rate-limited per member. Best-effort for the caller.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordFactViewsBody"
+      responses:
+        "200":
+          description: How many facts were recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordFactViewsResponse"
+        "400":
+          description: Not a list of at most 100 ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Signed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate-limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /fact-views/last-visit:
+    get:
+      operationId: getFactViewsLastVisit
+      tags: [facts]
+      summary: Whether this account keeps a seen list, and its last recorded display
+      description: |
+        `recording` is true for an eligible member, whose displays are recorded on the account;
+        false for anyone else, whose seen list is the browser's. `lastVisitAt` is the latest
+        display recorded on the account (null when none, or when not recording). The client
+        reads it once per session, before it records that session's first display.
+      responses:
+        "200":
+          description: The account's seen-list state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactViewsLastVisitResponse"
+
+  /fact-views/returning-pick:
+    post:
+      operationId: getReturningFactPick
+      tags: [facts]
+      summary: The fact the returning-visitor strip offers
+      description: |
+        The hottest public fact with stored heat above zero, searched over the unfiltered hot
+        catalogue, that is not in `exclude` (the browser's seen list and the first screen of the
+        open tab) and, for an eligible member, not on the account's seen list. `fact` is null when
+        none qualifies; it never falls back to a seen or unheated fact (Issue #1616, increment 3).
+        A read sent as a POST because the exclusion list is long. Rate-limited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturningFactPickBody"
+      responses:
+        "200":
+          description: The candidate, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturningFactPickResponse"
+        "400":
+          description: Not a list of at most 1000 ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate-limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /facts/{factId}:
     get:
       operationId: getFact
@@ -1223,6 +1321,54 @@ components:
         shareCount:
           type: integer
           minimum: 0
+
+    RecordFactViewsBody:
+      type: object
+      required: [factIds]
+      properties:
+        factIds:
+          type: array
+          maxItems: 100
+          items:
+            type: integer
+
+    RecordFactViewsResponse:
+      type: object
+      required: [recorded]
+      properties:
+        recorded:
+          type: integer
+          minimum: 0
+
+    FactViewsLastVisitResponse:
+      type: object
+      required: [recording, lastVisitAt]
+      properties:
+        recording:
+          type: boolean
+        lastVisitAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ReturningFactPickBody:
+      type: object
+      required: [exclude]
+      properties:
+        exclude:
+          type: array
+          maxItems: 1000
+          items:
+            type: integer
+
+    ReturningFactPickResponse:
+      type: object
+      required: [fact]
+      properties:
+        fact:
+          allOf:
+            - $ref: "#/components/schemas/FactSummary"
+          nullable: true
 
     FactsOpeningTabResponse:
       type: object
