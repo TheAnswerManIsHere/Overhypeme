@@ -1,5 +1,5 @@
 /**
- * @purpose The one decision behind a meme's page and an Overhype's page (plan docs/plans/PLAN_ITEM_PAGES.md): from what the item is, who is looking and whether it is public, which primary button shows, which one next step sits under it, and whether its maker's own controls show. Both pages render this answer and decide nothing themselves.
+ * @purpose The one decision behind a meme's page and an Overhype's page (plan docs/plans/PLAN_ITEM_PAGES.md): from what the item is, who is looking and whether it is public, which primary button shows, which one next step sits under it, and whether its maker's own controls show, and whether the Report control does. Both pages render this answer and decide nothing themselves.
  * @subsystem public-site
  */
 import type { SharedKind } from "@/lib/loop-journey";
@@ -20,6 +20,8 @@ export interface ItemActions {
   makerExtras: boolean;
   /** "Free to sign up. Your first Overhype is on us." under Make your own. */
   signUpLine: boolean;
+  /** The Report control (Issue #1634): anyone but its maker. */
+  report: boolean;
 }
 
 const MAKER_NEXT_STEP: Record<ItemKind, ItemNextStep> = {
@@ -37,9 +39,9 @@ const MAKER_NEXT_STEP: Record<ItemKind, ItemNextStep> = {
  */
 export function itemActions({ kind, viewer, isPublic }: { kind: ItemKind; viewer: ItemViewer; isPublic: boolean }): ItemActions {
   if (viewer === "maker") {
-    return { primary: isPublic ? "share" : "make-public", nextStep: MAKER_NEXT_STEP[kind], makerExtras: true, signUpLine: false };
+    return { primary: isPublic ? "share" : "make-public", nextStep: MAKER_NEXT_STEP[kind], makerExtras: true, signUpLine: false, report: false };
   }
-  return { primary: "make-your-own", nextStep: isPublic ? "share" : null, makerExtras: false, signUpLine: viewer === "signed-out" };
+  return { primary: "make-your-own", nextStep: isPublic ? "share" : null, makerExtras: false, signUpLine: viewer === "signed-out", report: true };
 }
 
 /** Where Make your own leads: a meme built on an Overhype to the fact's Overhype page (Q4: 1); any other meme to the meme builder. */

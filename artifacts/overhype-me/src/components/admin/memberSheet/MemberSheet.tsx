@@ -239,8 +239,10 @@ function AccountTab({ member, onMember, onDirty, viewerId }: TabProps & { viewer
         </Fields>
         <div className="space-y-1">
           <label htmlFor="admin-dob-input" className="block text-sm font-medium">New date of birth</label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="w-full sm:w-56">
+          {/* Stacked at every width: Safari draws a date field wider than any
+              width it is given, so a button beside it can be overlapped. */}
+          <div className="flex flex-col items-start gap-2">
+            <div className="w-full max-w-sm">
               <Input id="admin-dob-input" type="date" aria-label="Corrected date of birth" value={dob} onChange={(e) => { setDob(e.target.value); setDobState({ kind: "idle" }); }} />
             </div>
             <Button variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => void correctDob()} isLoading={dobState.kind === "saving"} disabled={!dob || dobState.kind === "saving"}>Correct date of birth</Button>
