@@ -2071,6 +2071,27 @@ router.post("/admin/stripe/check/run", requireAdmin, async (req: Request, res: R
 });
 
 /**
+ * Payment history (Issue #1275): every check, replay and repair from Stripe,
+ * newest first, a page at a time; `before` is the previous page's
+ * `nextBefore`. These actions belong to no fact, so this is the only screen
+ * that reads them.
+ */
+router.get("/admin/stripe/history", requireAdmin, async (req: Request, res: Response) => {
+  const raw = (k: string): number | null => {
+    const v = req.query[k];
+    if (typeof v !== "string" || !/^\d{1,15}$/.test(v)) return null;
+    return Number(v);
+  };
+  try {
+    const { readPaymentHistory } = await import("../lib/stripeCheck/history");
+    res.json(await readPaymentHistory({ before: raw("before"), limit: raw("limit") ?? undefined }));
+  } catch (err) {
+    logger.error({ err }, "[admin] payment history read failed");
+    res.status(500).json({ error: "The payment history could not be read" });
+  }
+});
+
+/**
  * Repair from Stripe, on one remaining row of the panel (launch Phase 10,
  * increment 4b): the item is named by its worklist id only; the server reads
  * its object and kind from the worklist and re-reads the object from Stripe.

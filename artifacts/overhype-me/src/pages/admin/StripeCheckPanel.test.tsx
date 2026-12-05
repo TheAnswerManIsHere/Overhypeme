@@ -85,6 +85,21 @@ describe("StripeCheckPanel", () => {
     await waitFor(() => expect(screen.queryByTestId("stripe-check-running")).toBeNull(), { timeout: 5_000 });
   });
 
+  it("tells the Payment history when a run it showed in progress has ended, and when a repair ran (Issue #1275)", async () => {
+    stub([
+      view({ items: [ITEM], running: { jobId: 2, status: "processing", progress: { step: "reading", examined: 3, startedAt: RUN.startedAt } } }),
+      view({ items: [ITEM] }),
+    ]);
+    const onChanged = vi.fn();
+    render(<StripeCheckPanel onChanged={onChanged} />);
+    await screen.findByTestId("stripe-check-running");
+    expect(onChanged).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId("stripe-check-running")).toBeNull(), { timeout: 5_000 });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByTestId("stripe-check-repair"));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
+  });
+
   it("a refused Check now says why", async () => {
     stub([view({})], { status: 429, body: { error: "A check finished moments ago. Another can start in 4 minute(s)." } });
     render(<StripeCheckPanel />);

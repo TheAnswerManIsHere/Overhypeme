@@ -59,6 +59,13 @@ export interface ReplayDeps {
 
 const ACTION: AdminAction = "stripe_event_replayed";
 
+/**
+ * Who replayed, stored in the record itself (Issue #1275): `actor_id` is nulled
+ * when an admin's account is deleted, so it cannot tell an admin's replay from
+ * the automatic check's afterwards.
+ */
+const byOf = (actorId: string | null): "admin" | "automatic" => (actorId ? "admin" : "automatic");
+
 async function record(actorId: string | null, detail: Record<string, unknown>): Promise<void> {
   await db.insert(adminActionsTable).values({ actorId, action: ACTION, detail });
 }
@@ -80,7 +87,7 @@ export async function replayStripeEvent(eventId: string, actorId: string | null,
   const deps: ReplayDeps = { ...realDeps, ...overrides };
 
   try {
-    await deps.record(actorId, { phase: "attempt", eventId });
+    await deps.record(actorId, { phase: "attempt", by: byOf(actorId), eventId });
   } catch (err) {
     logger.error({ err, eventId }, "Stripe replay: the attempt could not be recorded, so nothing was processed");
     return { outcome: "refused", reason: "audit_unavailable", eventId };
@@ -95,7 +102,7 @@ export async function replayStripeEvent(eventId: string, actorId: string | null,
     result = { outcome: "failed", reason: err instanceof Error ? err.message.slice(0, 400) : String(err), eventId };
   }
   try {
-    await deps.record(actorId, { phase: "outcome", ...result });
+    await deps.record(actorId, { phase: "outcome", by: byOf(actorId), ...result });
   } catch (err) {
     // The attempt row already names the admin and the event; the outcome is in
     // the webhook audit log. Not worth failing a replay that has happened.
