@@ -2,6 +2,7 @@
  * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
+import { openDisputeSql } from "./openDispute";
 import { recordMemberAction, scrubMemberActionsAtPurge } from "./memberAudit";
 import { holdHandleAtPurge } from "./handles";
 import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
@@ -476,21 +477,8 @@ export function __setAccountDeletionBillingForTests(fake: AccountDeletionBilling
   return () => { billing = realBilling; };
 }
 
-/**
- * A billing dispute on any of the person's sources, or on a credit pack they
- * bought, is still open: the purge waits for it. A pack has no entitlement
- * source; its purchase row carries its last reconciled dispute state (launch
- * Phase 7, increment 4; plan §1).
- */
-function disputeOpen(userId: string): SQL {
-  return sql`(EXISTS (
-    SELECT 1 FROM entitlement_source_disputes d
-    JOIN membership_entitlements e ON e.id = d.source_id
-    WHERE e.user_id = ${userId} AND NOT d.is_terminal
-  ) OR EXISTS (
-    SELECT 1 FROM credit_purchases p WHERE p.user_id = ${userId} AND p.dispute_open
-  ))`;
-}
+/** A billing dispute is still open for the person: the purge waits for it (lib/openDispute.ts). */
+const disputeOpen = (userId: string): SQL => openDisputeSql(userId);
 
 export async function openDispute(userId: string): Promise<boolean> {
   const rows = await db.execute(sql`SELECT ${disputeOpen(userId)} AS open`);

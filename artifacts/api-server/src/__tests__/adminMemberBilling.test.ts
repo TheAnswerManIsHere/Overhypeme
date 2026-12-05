@@ -57,7 +57,7 @@ import { __setAlertCaptureForTest } from "../lib/operationalAlerts.js";
 import { __setStripeCheckDepsForTest } from "../lib/stripeCheck/run.js";
 import { __setDisputeNoticeForTest, repairFromStripe } from "../lib/stripeCheck/repair.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
-import { __deleteMemberStripeChecksForTest, MEMBER_STRIPE_CHECK_QUEUE, runMemberStripeCheck } from "../lib/stripeCheck/member.js";
+import { MEMBER_STRIPE_CHECK_QUEUE, runMemberStripeCheck } from "../lib/stripeCheck/member.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 
@@ -133,7 +133,7 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
       await db.delete(stripeCheckItemsTable).where(inArray(stripeCheckItemsTable.accountId, accountIds));
       await db.delete(stripeCheckCoverageTable).where(inArray(stripeCheckCoverageTable.accountId, accountIds));
     }
-    await __deleteMemberStripeChecksForTest(userIds);
+    await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, MEMBER_STRIPE_CHECK_QUEUE), inArray(asyncJobsTable.dedupeKey, userIds.map((id) => `stripe-check-member:${id}`))));
     if (userIds.length) {
       await db.delete(adminActionsTable).where(inArray(adminActionsTable.subjectMemberId, userIds));
       await db.delete(adminActionsTable).where(inArray(adminActionsTable.actorId, userIds));
@@ -318,7 +318,7 @@ describe("Admin → Users, increment 2: Billing, Credits and the member re-check
     const { client } = await getVerifiedStripeClient();
     const refused = await repairFromStripe(
       { objectId: theirs.subscription.id, kind: "payment_unrecorded", missedDisputeCreations: new Set() },
-      { stripe: client, live: false, allowRemoval: true, actor: { kind: "admin", adminId: admin.userId }, expectedUserId: m.userId, attribution: { memberId: m.userId, adminId: admin.userId, jobId: null } },
+      { stripe: client, live: false, allowRemoval: true, actor: { kind: "admin", adminId: admin.userId }, expectedUserId: m.userId },
     );
     assert.equal(refused.outcome, "refused", JSON.stringify(refused));
     assert.equal(await tier(other.userId), "registered", "nothing applied");

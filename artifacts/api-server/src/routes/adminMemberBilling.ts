@@ -5,7 +5,8 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { readMemberBilling, readMemberPaymentHistory, PAYMENT_HISTORY_PAGE } from "../lib/adminMemberBilling";
+import { readMemberBilling, readMemberPaymentHistory, MEMBER_PAYMENT_HISTORY_PAGE } from "../lib/adminMemberBilling";
+import { pageParams } from "../lib/pageParams";
 import { enqueueMemberStripeCheck, readMemberStripeCheck } from "../lib/stripeCheck/member";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { logger } from "../lib/logger";
@@ -28,8 +29,7 @@ router.get("/admin/users/:id/billing", requireAdmin, async (req: Request, res: R
 
 router.get("/admin/users/:id/billing/history", requireAdmin, async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
-  const offset = Math.max(0, Number.parseInt(String(req.query["offset"] ?? "0"), 10) || 0);
-  const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query["limit"] ?? PAYMENT_HISTORY_PAGE), 10) || PAYMENT_HISTORY_PAGE));
+  const { offset, limit } = pageParams(req.query, MEMBER_PAYMENT_HISTORY_PAGE);
   try {
     res.setHeader("Cache-Control", "no-store");
     res.json(await readMemberPaymentHistory(id, offset, limit));

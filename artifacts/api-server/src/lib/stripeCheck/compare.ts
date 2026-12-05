@@ -185,14 +185,16 @@ class Run {
   absent = new Set<string>();
   signal: AbortSignal | undefined;
   /** The member a scoped run checks; undefined for the account-wide run. */
-  scope: string | undefined;
+  member: MemberScope | undefined;
+  /** A scoped run whose member has no Stripe customer: there is nothing of theirs to list. */
+  get noCustomer(): boolean { return this.member !== undefined && !this.member.customerId; }
   foreign: string[] = [];
   /**
    * Under a member scope, an owner that is a different member: the object is
    * listed as foreign and the caller skips it. Never true account-wide.
    */
   notThisMember(owner: Owner, objectId: string): boolean {
-    if (this.scope === undefined || owner.kind !== "member" || owner.userId === this.scope) return false;
+    if (this.member === undefined || owner.kind !== "member" || owner.userId === this.member.userId) return false;
     if (!this.foreign.includes(objectId)) this.foreign.push(objectId);
     return true;
   }
@@ -531,12 +533,12 @@ async function checkSubscriptionsAndInvoices(
   run: Run,
   stripe: StripeApi,
   local: { subscriptions: Map<string, SourceRow>; purchaseByInvoice: Set<string>; disputes: Map<string, string> },
-  member?: MemberScope,
 ): Promise<void> {
   // A member with no customer has no subscription of theirs to list; their recorded ones are still read below.
-  const listed = member && !member.customerId
+  const customer = run.member?.customerId;
+  const listed = run.noCustomer
     ? { complete: true as const, items: [] as Stripe.Subscription[] }
-    : await listAllPages<Stripe.Subscription>((p) => stripe.subscriptions.list({ status: "all", ...(member ? { customer: member.customerId! } : {}), ...p }));
+    : await listAllPages<Stripe.Subscription>((p) => stripe.subscriptions.list({ status: "all", ...(customer ? { customer } : {}), ...p }));
   if (!listed.complete) {
     run.incomplete.push(`the list of subscriptions could not be read to the end (${listed.reason})`);
     return;
@@ -546,13 +548,14 @@ async function checkSubscriptionsAndInvoices(
   for (const sub of listed.items) {
     const localRow = local.subscriptions.get(sub.id);
     if (!localRow && !isAppSubscription(sub)) continue;
-    run.examined.add(sub.id);
     let userId: string;
-    if (localRow) userId = localRow.userId;
+    if (localRow) { userId = localRow.userId; run.examined.add(sub.id); }
     else {
       const owner = await run.owner(sub.metadata?.userId, idOf(sub.customer as string | { id: string }));
+      // Another member's object, read through this member's customer, is not this read's to examine.
+      if (run.notThisMember(owner, sub.id)) continue;
+      run.examined.add(sub.id);
       if (owner.kind === "deleted") { run.passedOverDeleted += 1; continue; }
-      if (run.notThisMember(owner, sub.id)) { run.examined.delete(sub.id); continue; }
       if (owner.kind === "none") {
         run.add("no_owner", sub.id, null, `A subscription tagged as ours (status ${sub.status}) has no account that owns it. Find its customer in Stripe's dashboard.`);
         continue;
@@ -687,7 +690,7 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
   const run = new Run();
   run.examined.onGrow = input.progress ?? null;
   run.signal = input.signal;
-  run.scope = input.member?.userId;
+  run.member = input.member;
   const { stripe, live, member } = input;
   const local = await readLocal(live, member?.userId);
   const recorded = recordedPaymentsOf(local);
@@ -707,9 +710,9 @@ export async function checkAgainstStripe(input: CheckInput, recheck: string[] = 
     subscriptions: new Map(local.sources.filter((s) => s.sourceType === "stripe_subscription").map((s) => [s.providerRef!, s])),
     purchaseByInvoice: new Set(local.purchases.map((p) => p.invoiceId).filter((x): x is string => !!x)),
     disputes: local.disputes,
-  }, member);
+  });
   // A member with no customer has no checkout of theirs to list.
-  if (!member || member.customerId) {
+  if (!run.noCustomer) {
     const sessions = await listWindowSessions(stripe, input.windowFrom, input.windowTo, member?.customerId ?? undefined);
     if (!sessions.complete) run.incomplete.push(`the list of completed checkouts could not be read to the end (${sessions.reason})`);
     else for (const s of sessions.items) { run.checkStop(); await checkCheckoutSession(run, stripe, s, recorded); }

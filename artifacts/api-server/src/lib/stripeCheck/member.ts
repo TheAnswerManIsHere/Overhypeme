@@ -27,7 +27,7 @@
  *    account-wide run's discovery mark, is never moved, and no missed event is
  *    replayed: both belong to the whole account.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { asyncJobsTable, stripeCheckItemsTable, usersTable } from "@workspace/db/schema";
 import { enqueueJob, registerJobHandler, RESUMES_FROM_CHECKPOINTS, terminalFailure, type ClaimedJobRow, type JobHandler } from "../asyncJobs";
@@ -38,6 +38,7 @@ import type { StripeApi } from "../stripeApi";
 import { declaredAccountId, itemsOf, modeName } from "./state";
 import { checkAgainstStripe, type CheckOutcome, type Finding } from "./compare";
 import { isRepairable, type RepairOutcome } from "./repair";
+import { recordMemberAction } from "../memberAudit";
 import {
   brakeLimit,
   CHECK_ORIGIN,
@@ -99,7 +100,12 @@ async function repairForMember(stripe: StripeApi, live: boolean, memberId: strin
     { objectId: f.objectId, kind: f.kind, missedDisputeCreations: disputeCreations },
     {
       stripe, live, allowRemoval, actor: { kind: "admin", adminId }, jobId, sentence: f.sentence,
-      expectedUserId: memberId, attribution: { memberId, adminId, jobId },
+      expectedUserId: memberId,
+      // The member's History row, in the repair's own transaction (the plan's History recording).
+      onChange: (tx, { removed }) => recordMemberAction(tx, {
+        memberId, actorId: adminId, action: "member_stripe_repair",
+        detail: { jobId, objectId: f.objectId, kind: f.kind, sentence: f.sentence, removed },
+      }),
     },
   );
   const attempts: Attempt[] = [];
@@ -112,7 +118,8 @@ async function repairForMember(stripe: StripeApi, live: boolean, memberId: strin
     else attempts.push({ f, r });
   }
   const held: Finding[] = [];
-  if (removals.length > 0 && 1 > (await brakeLimit())) held.push(...removals);
+  // One member is one member reached; a limit of 0 holds every removal for a person.
+  if (removals.length > 0 && (await brakeLimit()) < 1) held.push(...removals);
   else {
     for (const f of removals) {
       stopped();
@@ -163,15 +170,17 @@ export async function runMemberStripeCheck(memberId: string, adminId: string, jo
   }
 
   // A change still being delivered is not a finding yet: the webhook is on its way.
-  let findings = outcome.findings.filter((f) => !f.relatedIds.some((id) => deferred.has(id)));
+  const settled = (f: Finding) => !f.relatedIds.some((id) => deferred.has(id));
   let attempts: Attempt[] = [];
   let held: Finding[] = [];
   if (outcome.complete && stripe && deps.repairs) {
-    ({ attempts, held } = await repairForMember(stripe, live, memberId, adminId, findings, disputeCreations, jobId));
+    ({ attempts, held } = await repairForMember(stripe, live, memberId, adminId, outcome.findings.filter(settled), disputeCreations, jobId));
   }
   const fixed = new Set(attempts.filter((a) => a.r.outcome === "repaired" || a.r.outcome === "nothing_to_change").map((a) => identity(a.f.objectId, a.f.kind)));
-  findings = findings.filter((f) => !fixed.has(identity(f.objectId, f.kind)));
+  // Every finding not put right, deferred ones included, still stands against resolving its item;
+  // of those, the settled ones are what this re-check records.
   const stillFound = outcome.findings.filter((f) => !fixed.has(identity(f.objectId, f.kind)));
+  const findings = stillFound.filter(settled);
 
   const now = deps.now();
   const resolved = await fencedTransaction(db, async (tx) => {
@@ -244,9 +253,4 @@ export async function readMemberStripeCheck(memberId: string): Promise<MemberStr
   const summary = job.result as MemberStripeCheckSummary | null;
   if (job.status === "done" && summary && typeof summary === "object" && "complete" in summary) return { state: "done", jobId: job.id, startedAt, finishedAt, summary };
   return { state: "failed", jobId: job.id, startedAt, finishedAt, error: job.lastError ?? "The re-check stopped before it finished." };
-}
-
-/** Test seam: every re-check job of these members, removed. */
-export async function __deleteMemberStripeChecksForTest(memberIds: string[]): Promise<void> {
-  if (memberIds.length) await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, MEMBER_STRIPE_CHECK_QUEUE), inArray(asyncJobsTable.dedupeKey, memberIds.map(dedupeKeyOf))));
 }

@@ -2,7 +2,7 @@
  * @purpose What a member's Billing tab shows (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 2): every membership source with its status, period, grace, dispute and admin-grant details and whether it gives access today under the membership policy itself; their credit purchases with refunds and disputes; the items the check against Stripe holds about them; and their payment history, paged. Reads only; nothing here derives a second tier or balance.
  * @subsystem payments
  */
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { count, desc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, usersTable } from "@workspace/db";
 import {
@@ -18,9 +18,9 @@ import { getConfigStringRaw } from "./adminConfig";
 
 /** How many of a member's credit purchases and check items the tab lists. */
 const LISTED = 100;
-export const PAYMENT_HISTORY_PAGE = 25;
+export const MEMBER_PAYMENT_HISTORY_PAGE = 25;
 
-export interface MemberSourceDispute {
+interface MemberSourceDispute {
   stripeDisputeId: string;
   status: string;
   isTerminal: boolean;
@@ -80,9 +80,8 @@ export interface MemberBilling {
 
 /** The member's Billing tab, or undefined when there is no such member. */
 export async function readMemberBilling(userId: string, asOf = new Date()): Promise<MemberBilling | undefined> {
-  const [member] = await db.select({ id: usersTable.id, stripeCustomerId: usersTable.stripeCustomerId }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  if (!member) return undefined;
-  const [sources, purchases, checkItems, isLifetime, liveMode] = await Promise.all([
+  const [[member], sources, purchases, checkItems, isLifetime, liveMode] = await Promise.all([
+    db.select({ id: usersTable.id, stripeCustomerId: usersTable.stripeCustomerId }).from(usersTable).where(eq(usersTable.id, userId)).limit(1),
     db.select().from(membershipEntitlementsTable).where(eq(membershipEntitlementsTable.userId, userId)).orderBy(desc(membershipEntitlementsTable.createdAt), desc(membershipEntitlementsTable.id)),
     listCreditPurchases({ userId, page: 1, limit: LISTED }),
     db.select({
@@ -96,6 +95,7 @@ export async function readMemberBilling(userId: string, asOf = new Date()): Prom
     hasQualifyingLifetimeSource(userId),
     getConfigStringRaw("stripe_live_mode", "false").then((v) => v === "true"),
   ]);
+  if (!member) return undefined;
   const ids = sources.map((s) => s.id);
   const disputes = ids.length
     ? await db.select().from(entitlementSourceDisputesTable).where(inArray(entitlementSourceDisputesTable.sourceId, ids)).orderBy(desc(entitlementSourceDisputesTable.firstSeenAt))
@@ -131,7 +131,7 @@ export async function readMemberBilling(userId: string, asOf = new Date()): Prom
 }
 
 /** A page of the member's payment history, newest first, each event with the admin who performed it, if one did. */
-export async function readMemberPaymentHistory(userId: string, offset: number, limit = PAYMENT_HISTORY_PAGE) {
+export async function readMemberPaymentHistory(userId: string, offset: number, limit = MEMBER_PAYMENT_HISTORY_PAGE) {
   const admins = alias(usersTable, "history_admins");
   const where = eq(membershipHistoryTable.userId, userId);
   const [rows, [totalRow]] = await Promise.all([
@@ -153,7 +153,7 @@ export async function readMemberPaymentHistory(userId: string, offset: number, l
       .orderBy(desc(membershipHistoryTable.createdAt), desc(membershipHistoryTable.id))
       .limit(limit)
       .offset(offset),
-    db.select({ total: count() }).from(membershipHistoryTable).where(and(where)),
+    db.select({ total: count() }).from(membershipHistoryTable).where(where),
   ]);
   return { rows, total: totalRow?.total ?? 0, offset, limit };
 }

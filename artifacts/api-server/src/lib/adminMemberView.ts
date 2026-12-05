@@ -4,7 +4,8 @@
  */
 import { eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { creditPurchasesTable, entitlementSourceDisputesTable, membershipEntitlementsTable, stripeCheckItemsTable, usersTable, type User } from "@workspace/db/schema";
+import { membershipEntitlementsTable, stripeCheckItemsTable, usersTable, type User } from "@workspace/db/schema";
+import { openDisputeSql } from "./openDispute";
 import { profilePictureUrl } from "./profilePicture";
 import { testPurchaseView, type TestPurchaseSubject } from "./testPurchasePermission";
 import { effectiveTierExpr } from "./membershipState";
@@ -25,9 +26,8 @@ function billingFlagColumns(asOf: Date) {
   return {
     inGrace: sql<boolean>`EXISTS (SELECT 1 FROM ${membershipEntitlementsTable} me
       WHERE me.user_id = "users"."id" AND me.grace_started_at IS NOT NULL AND me.grace_expires_at > ${at}::timestamptz)`.as("in_grace"),
-    disputeOpen: sql<boolean>`(EXISTS (SELECT 1 FROM ${entitlementSourceDisputesTable} d JOIN ${membershipEntitlementsTable} me ON me.id = d.source_id
-        WHERE me.user_id = "users"."id" AND NOT d.is_terminal)
-      OR EXISTS (SELECT 1 FROM ${creditPurchasesTable} cp WHERE cp.user_id = "users"."id" AND cp.dispute_open))`.as("dispute_open"),
+    // The same rule the account purge waits on (lib/openDispute.ts).
+    disputeOpen: sql<boolean>`${openDisputeSql(sql`"users"."id"`)}`.as("dispute_open"),
     stripeCheckOpen: sql<boolean>`EXISTS (SELECT 1 FROM ${stripeCheckItemsTable} sci
       WHERE sci.user_id = "users"."id" AND sci.status = 'open')`.as("stripe_check_open"),
   };

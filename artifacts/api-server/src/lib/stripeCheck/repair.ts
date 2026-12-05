@@ -49,9 +49,9 @@
  * PLAN_ADMIN_USERS_SUPPORT.md, *History recording*) adds two things. It is
  * refused, before anything is applied, unless Stripe's answer binds the object
  * to that member (`expectedUserId`). And the member's History row, naming the
- * admin, is written inside the apply transaction (`attribution`): a change
- * that commits carries its record, which the outcome row, written after the
- * commit, cannot promise.
+ * admin, is written inside the apply transaction (`onChange`, which the
+ * re-check supplies): a change that commits carries its record, which the
+ * outcome row, written after the commit, cannot promise.
  */
 import type Stripe from "stripe";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -90,7 +90,6 @@ import { lockAccountForSpend } from "../credits/pictures";
 import { applyPack, isPackSession, preparePackGrant, preparePackReconcile, releasePackPrepared, type PackPrepared } from "../credits/pack";
 import { isAppSubscription, paymentIntentForInvoice, prepareMembershipGrant } from "../credits/membership";
 import { notifyAdminsOfDispute } from "../adminNotify";
-import { recordMemberAction } from "../memberAudit";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import { logger } from "../logger";
 
@@ -136,8 +135,12 @@ export interface RepairOptions {
   sentence?: string;
   /** Apply only if Stripe's answer binds the object to this member; otherwise refused, nothing written. */
   expectedUserId?: string;
-  /** Written in the apply transaction when the repair changes something: the member's History row and who to name. */
-  attribution?: { memberId: string; adminId: string; jobId: number | null };
+  /**
+   * Run in the apply transaction when the repair changes something, before it
+   * commits: a throw undoes the repair. The member re-check writes the
+   * member's History row here.
+   */
+  onChange?: (tx: Tx, change: { removed: boolean }) => Promise<void>;
 }
 
 /** Each kind's object, by its Stripe id prefix: the kind selects a path, and the object must be of the type that path reads. */
@@ -249,7 +252,7 @@ async function repair(req: RepairRequest, opts: RepairOptions): Promise<RepairOu
       };
     }
   }
-  return applyWork(work, opts.allowRemoval, { ...opts, objectId: req.objectId, kind: req.kind });
+  return applyWork(work, opts.allowRemoval, opts.onChange);
 }
 
 // ─── What each kind prepares ────────────────────────────────────────────────
@@ -470,7 +473,7 @@ async function releaseWork(work: Work): Promise<void> {
   if (work.pack) await releasePackPrepared(work.pack);
 }
 
-async function applyWork(work: Work, allowRemoval: boolean, opts: Pick<RepairOptions, "attribution" | "sentence"> & { objectId?: string; kind?: StripeCheckKind } = {}): Promise<RepairOutcome> {
+async function applyWork(work: Work, allowRemoval: boolean, onChange?: RepairOptions["onChange"]): Promise<RepairOutcome> {
   const release = () => releaseWork(work);
   try {
     const result = await runBoundedApply(async (tx) => {
@@ -502,15 +505,8 @@ async function applyWork(work: Work, allowRemoval: boolean, opts: Pick<RepairOpt
       const removed = lostAccess || lostCredits;
       if (removed && !allowRemoval) throw new Held();
       const changed = before === null || after === null ? notifications.length > 0 || granted : before.state !== after.state || history.length > 0;
-      // The member's record of a change made for them commits with the change, or neither does.
-      if (changed && opts.attribution) {
-        await recordMemberAction(tx, {
-          memberId: opts.attribution.memberId,
-          actorId: opts.attribution.adminId,
-          action: "member_stripe_repair",
-          detail: { jobId: opts.attribution.jobId, objectId: opts.objectId ?? null, kind: opts.kind ?? null, sentence: opts.sentence ?? null, removed },
-        });
-      }
+      // Whatever the caller records of the change commits with it, or neither does.
+      if (changed && onChange) await onChange(tx, { removed });
       // A composed purchase's notices are judged on the whole transaction: a member who never had the access is not told they lost it.
       const notices = work.judgeNoticesByTier
         ? (lostAccess ? notifications.slice(-1) : [])

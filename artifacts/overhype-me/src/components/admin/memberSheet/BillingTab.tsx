@@ -25,6 +25,7 @@ import {
   type MemberBilling,
   type MemberBillingSource,
   type MemberStripeCheckStatus,
+  type MemberStripeCheckSummary,
   type PaymentEvent,
 } from "./memberSheetView";
 
@@ -242,15 +243,7 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
         <Button variant="outline" onClick={() => void start()} disabled={running || starting} isLoading={starting} data-testid="member-stripe-recheck-start">
           <RefreshCw className="w-4 h-4" /> Re-check this member
         </Button>
-        <span className="text-xs" data-testid="member-stripe-recheck-state" role="status">
-          {status === null ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-label="Reading" />
-            : status.state === "none" ? <span className="text-muted-foreground">Not re-checked yet.</span>
-            : status.state === "queued" ? <span className="inline-flex items-center gap-1 text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" /> Waiting to start…</span>
-            : status.state === "reading" ? <span className="inline-flex items-center gap-1 text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" /> Reading Stripe…</span>
-            : status.state === "failed" ? <span className="text-destructive">Could not finish ({when(status.finishedAt)}): {status.error}</span>
-            : status.state === "done" ? <span className="text-muted-foreground">Finished {when(status.finishedAt)}.</span>
-            : null}
-        </span>
+        <span className="text-xs" data-testid="member-stripe-recheck-state" role="status"><RecheckState status={status} /></span>
       </div>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
       {status?.state === "done" && <RecheckResult summary={status.summary} />}
@@ -258,7 +251,19 @@ function RecheckSection({ member, onFinished }: { member: AdminMember; onFinishe
   );
 }
 
-function RecheckResult({ summary }: { summary: Extract<MemberStripeCheckStatus, { state: "done" }>["summary"] }) {
+/** Where the re-check stands, in words. */
+function RecheckState({ status }: { status: MemberStripeCheckStatus | null }) {
+  if (status === null) return <Loader2 className="w-3.5 h-3.5 animate-spin" aria-label="Reading" />;
+  switch (status.state) {
+    case "none": return <span className="text-muted-foreground">Not re-checked yet.</span>;
+    case "queued": return <span className="inline-flex items-center gap-1 text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" /> Waiting to start…</span>;
+    case "reading": return <span className="inline-flex items-center gap-1 text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" /> Reading Stripe…</span>;
+    case "failed": return <span className="text-destructive">Could not finish ({when(status.finishedAt)}): {status.error}</span>;
+    case "done": return <span className="text-muted-foreground">Finished {when(status.finishedAt)}.</span>;
+  }
+}
+
+function RecheckResult({ summary }: { summary: MemberStripeCheckSummary }) {
   const lines: Array<{ tone: "ok" | "warn" | "bad"; text: string }> = [];
   if (!summary.complete) {
     lines.push({ tone: "bad", text: `Not everything could be read, so nothing was put right: ${summary.incomplete.join("; ")}.` });
