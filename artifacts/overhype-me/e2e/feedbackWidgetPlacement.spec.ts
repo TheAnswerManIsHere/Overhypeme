@@ -82,3 +82,17 @@ for (const { name, viewport } of WIDTHS) {
     }
   });
 }
+
+for (const { name, viewport } of WIDTHS) {
+  test.describe(`Sentry's feedback at ${name} width`, () => {
+    test.use({ viewport });
+
+    test("the Report a Bug form still opens", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.getByTestId("member-help-control")).toBeVisible();
+      const actor = await mountFeedbackWidget(page);
+      await actor.click();
+      await expect(page.locator("#sentry-feedback form"), "the feedback form opens").toBeVisible();
+    });
+  });
+}
