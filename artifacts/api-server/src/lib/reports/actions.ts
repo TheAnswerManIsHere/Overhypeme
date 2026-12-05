@@ -36,6 +36,7 @@ import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
 import { ReportActionError, auditFactId, record, type Tx } from "./common";
 import { acceptNoticeIn } from "./copyright";
+import { discoverCopies, enterCopyBoundary, isIntimate } from "./copyMatching";
 
 export { ReportActionError };
 
@@ -47,6 +48,14 @@ export { ReportActionError };
  */
 async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) => Promise<T>): Promise<{ report: ContentReport; out: T }> {
   return db.transaction(async (tx) => {
+    // A decision on an intimate-image report is a copy-matching participant,
+    // and the boundary comes before the report row's lock (#1635; plan
+    // PLAN_PHASE9_COPY_ON_ARRIVAL.md: one lock order everywhere, so an upload
+    // or meme overlapping it is either seen by it or sees it). Category and
+    // the intimate tick never change, so an unlocked read decides it.
+    const [kind] = await tx.select({ category: contentReportsTable.category, intimate: contentReportsTable.intimate })
+      .from(contentReportsTable).where(eq(contentReportsTable.id, reportId));
+    if (kind && isIntimate(kind)) await enterCopyBoundary(tx);
     const [report] = await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, reportId)).for("update");
     if (!report) throw new ReportActionError(404, "No such report.");
     if (report.status === "closed") throw new ReportActionError(409, "This report is already closed.");
@@ -144,15 +153,20 @@ export async function upholdReport(reportId: number, adminId: string, note: stri
     if (existed) {
       await restrictIn(tx, { kind: report.targetKind, key: report.targetKey, cause: "report", reportId, placedBy: adminId });
     }
-    if (report.category === "about_me" && report.intimate) {
-      for (const c of report.knownCopies) await restrictIn(tx, { kind: c.kind, key: c.key, cause: "known_copy", reportId, placedBy: adminId });
+    let copies = report.knownCopies;
+    if (isIntimate(report)) {
+      // Uphold's final discovery (#1635, Product Intent 3): copies that
+      // arrived since receipt, and memes built on the picture or any copy.
+      copies = await discoverCopies(tx, report);
+      await tx.update(contentReportsTable).set({ knownCopies: copies }).where(eq(contentReportsTable.id, report.id));
+      for (const c of copies) await restrictIn(tx, { kind: c.kind, key: c.key, cause: "known_copy", reportId, placedBy: adminId });
     }
     // A copyright notice accepted: the removal above, a strike against the
     // poster and the counter-notice link (launch Phase 9, increment 3). A
     // notice about nothing that existed removes nothing and strikes no one.
     const accepted = report.category === "copyright" && existed ? await acceptNoticeIn(tx, report) : null;
     await close(tx, report, adminId, "upheld", note);
-    await record(tx, adminId, "report_upheld", report, { note, copies: report.knownCopies.length, ...(accepted ? { strike: accepted.struck } : {}) });
+    await record(tx, adminId, "report_upheld", report, { note, copies: copies.length, ...(accepted ? { strike: accepted.struck } : {}) });
     return accepted;
   });
   // A copyright acceptance queued the poster's mail inside the decision.
@@ -176,6 +190,7 @@ export async function dismissReport(reportId: number, adminId: string, note: str
 /** Lift one restriction. A child-safety restriction is never lifted here. */
 export async function liftOneRestriction(restrictionId: number, adminId: string, reason: string): Promise<void> {
   const lifted = await db.transaction(async (tx) => {
+    await enterCopyBoundary(tx);
     const [x] = await tx.select().from(contentRestrictionsTable).where(eq(contentRestrictionsTable.id, restrictionId)).for("update");
     if (!x || x.liftedAt) throw new ReportActionError(404, "No such restriction in force.");
     if (x.cause === "child_safety") throw new ReportActionError(409, "Child safety governs this item; it is released only through the Safety screen.");
@@ -191,10 +206,13 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
   });
   // The owner told it was hidden or removed is told it is back, once nothing
   // else keeps it hidden: lifting is how an upheld report is reversed (Codex,
-  // PR #1517 round 3).
+  // PR #1517 round 3). Only the reported item's owner, and only when the
+  // lifted restriction was on the reported item: a copy's lift tells nobody
+  // (#1635, Product Intent 5).
   if (lifted.reportId === null || (await isRestricted(lifted.targetKind, lifted.targetKey))) return;
   const [report] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, lifted.reportId)).limit(1);
-  if (report?.ownerNotifiedAt) await notifyOwner(report, "restored");
+  if (!report || report.targetKind !== lifted.targetKind || report.targetKey !== lifted.targetKey) return;
+  if (report.ownerNotifiedAt) await notifyOwner(report, "restored");
 }
 
 // ─── Involves a minor (Q12: 1) ──────────────────────────────────────────────

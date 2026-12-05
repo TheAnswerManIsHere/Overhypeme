@@ -144,6 +144,60 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
   }
 }
 
+/** The content hashes of stored files: their provenance sha256, and an upload's scan hash (the same bytes' hash). */
+export async function hashesOfPaths(paths: string[], executor: Executor = db): Promise<string[]> {
+  if (!paths.length) return [];
+  const list = sql.join(paths.map((p) => sql`${p}`), sql`, `);
+  const rows = await executor.execute<{ h: string }>(sql`
+    SELECT sha256 AS h FROM image_provenance WHERE object_path IN (${list}) AND sha256 IS NOT NULL
+    UNION
+    SELECT arachnid_sha256_hex AS h FROM upload_image_metadata WHERE object_path IN (${list}) AND arachnid_sha256_hex IS NOT NULL`);
+  return [...new Set(rows.rows.map((r) => r.h.toLowerCase()))];
+}
+
+/**
+ * Every item holding a stored file with one of `hashes`: memes, uploads and
+ * Overhypes, by provenance, and uploads by their scan hash. The one rule for
+ * "the same picture" (intake's and uphold's discovery both use it).
+ */
+export async function itemsWithHashes(hashes: string[], executor: Executor = db): Promise<KnownCopy[]> {
+  if (!hashes.length) return [];
+  const exact = await executor.execute<{ object_path: string | null; meme_slug: string | null }>(sql`
+    SELECT DISTINCT object_path, meme_slug FROM image_provenance WHERE sha256 IN (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})`);
+  const slugs = [...new Set(exact.rows.map((r) => r.meme_slug).filter((x): x is string => !!x))];
+  const files = [...new Set(exact.rows.filter((r) => !r.meme_slug && r.object_path).map((r) => r.object_path!))];
+  const [memes, uploads, scanned, overhypes] = await Promise.all([
+    slugs.length ? executor.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.permalinkSlug, slugs)) : [],
+    files.length ? executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, files)) : [],
+    executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.arachnidSha256Hex, hashes)),
+    files.length
+      ? executor.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(and(
+          or(inArray(userAiImagesTable.storagePath, files), inArray(userAiImagesTable.markedPath, files)),
+          eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
+        ))
+      : [],
+  ]);
+  return [
+    ...memes.map((m): KnownCopy => ({ kind: "meme", key: String(m.id), why: "exact" })),
+    ...[...uploads, ...scanned].map((u): KnownCopy => ({ kind: "photo", key: u.p, why: "exact" })),
+    ...overhypes.map((o): KnownCopy => ({ kind: "overhype", key: String(o.id), why: "exact" })),
+  ];
+}
+
+/** Memes built on any of `sources`: a meme records the photo or AI picture it was made from. */
+export async function memesBuiltOn(sources: Array<{ kind: ReportTargetKind; key: string }>, executor: Executor = db): Promise<KnownCopy[]> {
+  const uploadKeys = sources.filter((s) => s.kind === "photo").map((s) => s.key);
+  const aiIds = sources.filter((s) => s.kind === "overhype").map((s) => s.key);
+  const terms = [
+    ...(uploadKeys.length ? [sql`${memesTable.imageSource}->>'uploadKey' IN (${sql.join(uploadKeys.map((k) => sql`${k}`), sql`, `)})`] : []),
+    ...(aiIds.length ? [sql`${memesTable.imageSource}->>'aiImageId' IN (${sql.join(aiIds.map((k) => sql`${k}`), sql`, `)})`] : []),
+  ];
+  if (!terms.length) return [];
+  const rows = await executor.select({ id: memesTable.id }).from(memesTable)
+    .where(and(sql`(${sql.join(terms, sql` OR `)})`, ne(memesTable.status, "rejected")));
+  return rows.map((m) => ({ kind: "meme", key: String(m.id), why: "embeds" }));
+}
+
 /**
  * An intimate image's known copies (plan, *The intimate-image request*):
  * exact copies of the reported picture, found by its stored files' content
@@ -153,55 +207,14 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
  */
 export async function findKnownCopies(target: ResolvedTarget, executor: Executor = db): Promise<KnownCopy[]> {
   if (!target.exists || !target.material.objectPaths?.length) return [];
-  const paths = target.material.objectPaths;
   const out = new Map<string, KnownCopy>();
-  const add = (c: KnownCopy) => {
-    if (c.kind === target.kind && c.key === target.key) return;
-    out.set(`${c.kind}:${c.key}`, c);
-  };
-
-  // Exact copies: any stored file with the same content hash as one of the
-  // target's, resolved to the items holding them in three batched reads.
-  const pathList = sql.join(paths.map((p) => sql`${p}`), sql`, `);
-  const exact = await executor.execute<{ object_path: string | null; meme_slug: string | null }>(sql`
-    SELECT DISTINCT o.object_path, o.meme_slug FROM image_provenance o
-    WHERE o.sha256 IN (SELECT p.sha256 FROM image_provenance p WHERE p.object_path IN (${pathList}))
-      AND (o.object_path IS NULL OR o.object_path NOT IN (${pathList}))
-  `);
-  const slugs = [...new Set(exact.rows.map((r) => r.meme_slug).filter((x): x is string => !!x))];
-  const files = [...new Set(exact.rows.filter((r) => !r.meme_slug && r.object_path).map((r) => r.object_path!))];
-  const [memes, uploads, overhypes] = await Promise.all([
-    slugs.length ? executor.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.permalinkSlug, slugs)) : [],
-    files.length ? executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, files)) : [],
-    files.length
-      ? executor.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(and(
-          or(inArray(userAiImagesTable.storagePath, files), inArray(userAiImagesTable.markedPath, files)),
-          eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
-        ))
-      : [],
-  ]);
-  for (const m of memes) add({ kind: "meme", key: String(m.id), why: "exact" });
-  for (const u of uploads) add({ kind: "photo", key: u.p, why: "exact" });
-  for (const o of overhypes) add({ kind: "overhype", key: String(o.id), why: "exact" });
-
-  // An uploaded photo's exact copies by its scan hash.
-  if (target.kind === "photo") {
-    const same = await executor.execute<{ object_path: string }>(sql`
-      SELECT u.object_path FROM upload_image_metadata u
-      WHERE u.arachnid_sha256_hex IS NOT NULL AND u.object_path <> ${target.key}
-        AND u.arachnid_sha256_hex = (SELECT t.arachnid_sha256_hex FROM upload_image_metadata t WHERE t.object_path = ${target.key})
-    `);
-    for (const r of same.rows) add({ kind: "photo", key: r.object_path, why: "exact" });
-  }
-
-  // Memes built on it: a meme records the photo or AI picture it was made from.
-  if (target.kind === "photo" || target.kind === "overhype") {
-    const field = target.kind === "photo" ? "uploadKey" : "aiImageId";
-    const embedding = await executor
-      .select({ id: memesTable.id })
-      .from(memesTable)
-      .where(and(sql`${memesTable.imageSource}->>${field} = ${target.key}`, ne(memesTable.status, "rejected")));
-    for (const m of embedding) add({ kind: "meme", key: String(m.id), why: "embeds" });
+  const found = [
+    ...(await itemsWithHashes(await hashesOfPaths(target.material.objectPaths, executor), executor)),
+    ...(await memesBuiltOn([{ kind: target.kind, key: target.key }], executor)),
+  ];
+  for (const c of found) {
+    if (c.kind === target.kind && c.key === target.key) continue;
+    if (!out.has(`${c.kind}:${c.key}`)) out.set(`${c.kind}:${c.key}`, c);
   }
   return [...out.values()];
 }

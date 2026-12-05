@@ -44,6 +44,9 @@ const SOURCES = {
   // Launch Phase 10, increment 4: the automatic check against Stripe found
   // payment mismatches it could not fix, or could not read Stripe.
   stripe_check: { title: "Payment mismatches the automatic check could not fix are listed on admin Billing", label: "Payment check", level: "error" },
+  // #1635: an identical copy of a picture under an upheld intimate-image
+  // report arrived and was hidden at once (Q21: 1); the report links it.
+  known_copy_arrived: { title: "A copy of an upheld intimate image was uploaded and hidden at once", label: "Copy hidden on arrival", level: "warning" },
   report_attention: { title: "A report's preservation or child-safety hand-off is still pending", label: "Report pending", level: "error" },
 } as const satisfies Record<string, { title: string; label: string; level: "error" | "warning" }>;
 

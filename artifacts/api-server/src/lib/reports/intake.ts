@@ -26,6 +26,7 @@ import { setCommentRestriction } from "../comments/lifecycle";
 import { holdBoundaryExclusive, placeClaim } from "./preservation";
 import { lockReportTarget, placeRestriction } from "./restrictions";
 import { findKnownCopies, resolveTarget } from "./targets";
+import { enterCopyBoundary, recordHashes } from "./copyMatching";
 import { makeHandlingCopy } from "./handlingCopies";
 import { notifyOwner } from "./mail";
 import { registerNotice } from "./copyright";
@@ -87,6 +88,11 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
     // A legal report reads what it will claim under the preservation
     // boundary, so a purge or account deletion in flight finishes first and
     // the claim names only material that is there (Codex, PR #1517 round 1).
+    // An intimate-image report is a copy-matching participant (#1635): its
+    // boundary comes first, so an upload committing alongside it is either
+    // found below or finds this report (plan PLAN_PHASE9_COPY_ON_ARRIVAL.md).
+    const intimate = input.category === "about_me" && input.intimate;
+    if (intimate) await enterCopyBoundary(tx);
     if (legal) await holdBoundaryExclusive(tx);
     const target = await resolveTarget(input.kind, input.key, tx);
     // A member reports only what they can see; anything else is answered as
@@ -103,7 +109,6 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       if (dup) return { duplicate: true as const };
     }
 
-    const intimate = input.category === "about_me" && input.intimate;
     const urgent = target.exists && hidesAtOnce(input.category, input.intimate);
     const now = new Date();
     const [report] = await tx.insert(contentReportsTable).values({
@@ -142,6 +147,12 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
     } else if (legal) {
       // Recorded as unavailable: nothing by that name existed at intake.
       await placeClaim(tx, { kind: input.kind, key: target.key, reportId: report.id, claim: "copy", material: {}, unavailable: true });
+    }
+
+    // Its match hashes, from the files the claim just named (#1635).
+    if (intimate) {
+      const [row] = await tx.select().from(contentReportsTable).where(eq(contentReportsTable.id, report.id)).limit(1);
+      if (row) await recordHashes(tx, row);
     }
 
     // The immediate restriction (Q5: 1), at most one active urgent one per

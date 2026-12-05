@@ -54,6 +54,8 @@ export const ADMIN_ACTION_VALUES = [
   "report_child_safety",
   "report_not_child_safety",
   "restriction_lifted",
+  // An identical copy of an upheld intimate image restricted when it arrived (#1635); the system acts, no admin
+  "known_copy_restricted",
   // What child safety governed, destroyed by reports upkeep once every case's
   // evidence is destroyed and no open matter claims it (Issue #1636). The
   // one report-side action that destroys content; written by the system.

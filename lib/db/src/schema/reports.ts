@@ -1,4 +1,4 @@
-import { pgTable, bigserial, bigint, text, varchar, boolean, integer, timestamp, jsonb, index, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, text, varchar, boolean, integer, timestamp, jsonb, index, uniqueIndex, check, primaryKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { usersTable } from "./auth";
 
@@ -53,6 +53,12 @@ export const contentReportsTable = pgTable("content_reports", {
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
   realertsSent: integer("realerts_sent").notNull().default(0),
   knownCopies: jsonb("known_copies").notNull().default(sql`'[]'::jsonb`).$type<KnownCopy[]>(),
+  /**
+   * Intimate image only: whether its match hashes are recorded (#1635). NULL
+   * is pending, retried inside the copy-matching boundary; `unmatchable`
+   * means no stored file of its target has a recoverable hash.
+   */
+  hashState: varchar("hash_state", { length: 12 }).$type<ReportHashState | null>(),
   /** Involves a minor: the one audited "view to assess". */
   assessedAt: timestamp("assessed_at", { withTimezone: true }),
   assessedBy: varchar("assessed_by").references(() => usersTable.id, { onDelete: "set null" }),
@@ -74,6 +80,25 @@ export const contentReportsTable = pgTable("content_reports", {
   index("idx_content_reports_target").on(t.targetKind, t.targetKey),
   index("idx_content_reports_open").on(t.createdAt).where(sql`status <> 'closed'`),
   index("idx_content_reports_address").on(t.reporterAddressHash).where(sql`reporter_address_hash IS NOT NULL`),
+  check("content_reports_hash_state_chk", sql`${t.hashState} IS NULL OR ${t.hashState} IN ('recorded','unmatchable')`),
+  index("idx_content_reports_hash_pending").on(t.id).where(sql`hash_state IS NULL AND category = 'about_me' AND intimate`),
+  index("idx_content_reports_intimate_copies").using("gin", sql`${t.knownCopies} jsonb_path_ops`).where(sql`category = 'about_me' AND intimate`),
+]);
+
+export type ReportHashState = "recorded" | "unmatchable";
+
+/**
+ * The sha256 of each stored file of an intimate-image report's target,
+ * recorded at intake (#1635; migration 0217): what an arriving upload or meme
+ * is matched on, after the original is gone as before.
+ */
+export const reportMatchHashesTable = pgTable("report_match_hashes", {
+  reportId: bigint("report_id", { mode: "number" }).notNull().references(() => contentReportsTable.id, { onDelete: "cascade" }),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.reportId, t.sha256] }),
+  index("idx_report_match_hashes_sha256").on(t.sha256),
 ]);
 
 export interface KnownCopy {
@@ -81,6 +106,13 @@ export interface KnownCopy {
   key: string;
   /** `exact` — the same picture; `embeds` — a meme or Overhype built on it. */
   why: "exact" | "embeds";
+  /**
+   * When it was found (#1635): at intake, while the report was open, or
+   * after it was upheld. Absent on entries written before #1635, which read
+   * as `receipt`.
+   */
+  found?: "receipt" | "before_decision" | "after_decision";
+  foundAt?: string;
 }
 
 /**

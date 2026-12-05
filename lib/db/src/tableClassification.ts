@@ -144,6 +144,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   // restrict or preserve material that is not there.
   content_reports: { class: "excluded", excluded: "childSafety" },
   content_restrictions: { class: "excluded", excluded: "childSafety" },
+  report_match_hashes: { class: "excluded", excluded: "childSafety" },
   preservation_claims: { class: "excluded", excluded: "childSafety" },
   handling_copies: { class: "excluded", excluded: "childSafety" },
   // Launch Phase 9, increment 3: copyright notices, counter-notices and

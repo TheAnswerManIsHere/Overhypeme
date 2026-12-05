@@ -1,9 +1,9 @@
 /**
- * @purpose Admin → Reports (launch Phase 9, increments 2 and 3; a copyright report is a notice David accepts or rejects, the owner's copyright strikes show with "third strike" at three in twelve months, and the Copyright tab holds notices, counter-notices and restorations): every open report, urgent first with its deadline in clock hours, its target's preview (never for a report about a minor), its history, what is keeping it hidden and whether its material is preserved; and what David can do: uphold, dismiss, lift one restriction, and for a minor report the one audited view and the hand-off to child safety. Nothing here destroys content.
+ * @purpose Admin → Reports (launch Phase 9, increments 2 and 3; a copyright report is a notice David accepts or rejects, the owner's copyright strikes show with "third strike" at three in twelve months, and the Copyright tab holds notices, counter-notices and restorations): every open report, urgent first with its deadline in clock hours, its target's preview (never for a report about a minor), its history, what is keeping it hidden and whether its material is preserved; an intimate image's known copies, each with when it was found, whether it is hidden and its own lift (#1635); one report by id from `?report=`, open or closed; and what David can do: uphold, dismiss, lift one restriction, and for a minor report the one audited view and the hand-off to child safety. Nothing here destroys content.
  * @subsystem community
  */
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { AlertTriangle, Clock, Eye, ShieldCheck } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
@@ -29,7 +29,6 @@ interface Report {
   status: "open" | "awaiting_handoff" | "closed";
   createdAt: string;
   deadlineAt: string | null;
-  knownCopies: Array<{ kind: Kind; key: string; why: "exact" | "embeds" }>;
   assessed: boolean;
   resolution: string | null;
   resolutionNote: string | null;
@@ -42,6 +41,41 @@ interface Report {
   ownerReports: number;
   ownerId: string | null;
   ownerStrikes: StrikeStanding | null;
+  /** Each known copy with its state (#1635): when it was found, and this report's restriction on it. */
+  copies: CopyRow[];
+}
+
+interface CopyRow {
+  kind: Kind;
+  key: string;
+  why: "exact" | "embeds";
+  found: "receipt" | "before_decision" | "after_decision";
+  foundAt: string | null;
+  restriction: { id: number; active: boolean } | null;
+  childSafety: boolean;
+  /** What tells this copy apart beside its Lift (Codex, PR #1661 round 1): its page, its owner. */
+  ref: { slug: string | null; owner: { id: string; label: string } | null };
+}
+
+/** A copy's public page, when it has one and child safety does not hold it. */
+function copyLink(c: CopyRow): string | null {
+  if (!c.ref.slug) return null;
+  if (c.kind === "meme") return `/m/${c.ref.slug}`;
+  if (c.kind === "overhype") return `/o/${c.ref.slug}`;
+  return null;
+}
+
+const FOUND: Record<CopyRow["found"], string> = {
+  receipt: "found when the report arrived",
+  before_decision: "uploaded before your decision",
+  after_decision: "uploaded after you upheld it, hidden on arrival",
+};
+
+/** A copy's state in words: whether it is hidden, by this report, now. */
+function copyState(c: CopyRow): string {
+  if (c.childSafety) return "child safety governs it";
+  if (!c.restriction) return "not hidden yet: hidden when you uphold";
+  return c.restriction.active ? "hidden" : "lifted";
 }
 
 const CATEGORY: Record<Category, string> = {
@@ -202,8 +236,32 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
 
       {r.ownerId && <ThirdStrike ownerId={r.ownerId} standing={r.ownerStrikes} />}
 
-      {r.knownCopies.length > 0 && (
-        <p className="text-xs">Known copies ({r.knownCopies.length}), hidden with it when you uphold: {r.knownCopies.map((c) => `${KIND[c.kind]} ${c.why === "exact" ? "(same picture)" : "(built on it)"}`).join(", ")}</p>
+      {r.copies.length > 0 && (
+        <div className="text-xs space-y-1" data-testid="known-copies">
+          <p>Known copies ({r.copies.length}){closed ? "" : ", hidden with it when you uphold"}:</p>
+          <ul className="space-y-1">
+            {r.copies.map((c) => (
+              <li key={`${c.kind}:${c.key}`} className="flex flex-wrap items-center gap-2" data-testid="known-copy">
+                <span data-testid="known-copy-ref">
+                  {copyLink(c) ? <Link href={copyLink(c)!} className="text-primary underline">{KIND[c.kind]}</Link> : KIND[c.kind]}
+                  {c.ref.owner ? <> by <Link href={`/admin/users?search=${encodeURIComponent(c.ref.owner.id)}`} className="text-primary underline">{c.ref.owner.label}</Link></> : null}
+                  {c.foundAt ? ` · ${new Date(c.foundAt).toLocaleString()}` : ""}
+                </span>
+                <span>{c.why === "exact" ? "(same picture)" : "(built on it)"} · {FOUND[c.found]} · <span className="font-bold">{copyState(c)}</span></span>
+                {/* A copy's own lift: it releases that copy only and tells nobody (#1635, Q22: 1). */}
+                {c.restriction?.active && !c.childSafety && (
+                  <ConfirmedAction label="Lift this copy" testId={`lift-copy-${c.restriction.id}`}
+                    confirmText="Lifts only this copy's restriction. New copies of the picture are still hidden while the report stands."
+                    onRun={async (note) => {
+                      const { ok, data } = await post(`/api/admin/restrictions/${c.restriction!.id}/lift`, { reason: note || "copy lifted on the Reports page" });
+                      if (!ok) { setError(String(data.error ?? "That failed.")); return; }
+                      onDone();
+                    }} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {preservation && <p className={`text-xs ${r.preservation === "pending" ? "text-destructive font-bold" : "text-muted-foreground"}`}><ShieldCheck className="inline w-3 h-3 mr-1" />{preservation}</p>}
 
@@ -245,17 +303,17 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
 }
 
 /** One tab of reports, waiting or closed, with its own loading and error states. */
-function ReportsList({ status }: { status: "open" | "closed" }) {
+function ReportsList({ status, reportId }: { status: "open" | "closed"; reportId?: number }) {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
-    fetch(`/api/admin/reports?status=${status}`, { credentials: "include" })
+    fetch(reportId ? `/api/admin/reports?report=${reportId}` : `/api/admin/reports?status=${status}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { reports: Report[] }) => setReports(d.reports))
       .catch(() => setFailed(true));
-  }, [status]);
+  }, [status, reportId]);
 
   useEffect(() => { setReports(null); load(); }, [load]);
 
@@ -267,7 +325,7 @@ function ReportsList({ status }: { status: "open" | "closed" }) {
     );
   }
   if (reports === null) return <p className="text-sm text-muted-foreground" aria-busy="true"><BusyLabel>Loading reports…</BusyLabel></p>;
-  if (reports.length === 0) return <p className="text-sm text-muted-foreground">{status === "open" ? "No reports are waiting." : "No closed reports yet."}</p>;
+  if (reports.length === 0) return <p className="text-sm text-muted-foreground">{reportId ? `There is no report ${reportId}.` : status === "open" ? "No reports are waiting." : "No closed reports yet."}</p>;
   return <>{reports.map((r) => <ReportCard key={r.id} r={r} onDone={load} />)}</>;
 }
 
@@ -279,17 +337,23 @@ const TABS = [
 
 export default function AdminReports() {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("open");
+  // One report by id, open or closed (#1635): where the "copy hidden on
+  // arrival" alert sends David. Choosing a tab leaves it.
+  const params = new URLSearchParams(useSearch());
+  const asked = Number(params.get("report"));
+  const [only, setOnly] = useState<number | null>(Number.isSafeInteger(asked) && asked > 0 ? asked : null);
   return (
     <AdminLayout title="Reports">
       <div className="space-y-4">
         <div className="flex gap-2" role="tablist">
           {TABS.map((t) => (
-            <Button key={t.id} size="sm" variant={tab === t.id ? "primary" : "outline"} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+            <Button key={t.id} size="sm" variant={!only && tab === t.id ? "primary" : "outline"} role="tab" aria-selected={!only && tab === t.id} onClick={() => { setOnly(null); setTab(t.id); }}>
               {t.label}
             </Button>
           ))}
         </div>
-        {tab === "copyright" ? <CopyrightNotices /> : <ReportsList key={tab} status={tab} />}
+        {only ? <ReportsList key={`report-${only}`} status="open" reportId={only} />
+          : tab === "copyright" ? <CopyrightNotices /> : <ReportsList key={tab} status={tab} />}
       </div>
     </AdminLayout>
   );
