@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-05 · The per-pass dependency sweep runs only for an unparked High or Critical production advisory (`/maintenance`, Q2: 1)
+- **Decision:** David, 2026-12-05, answered Q2 with 1. A `/maintenance` pass runs `pnpm audit --prod` every time, and runs a grouped in-range sweep only when that audit shows a High or Critical production row that is not parked elsewhere in `deferred-work.md`. Moderate and low rows are left to Dependabot.
+- **Supersedes:** "the `/maintenance` sweep stays" (David, 2026-10-13, `deferred-work.md`, *~40 lower-severity Dependabot alerts*) and that entry's trigger "At each `/maintenance` pass, run a sweep".
+- **Dissent:** none. Claude recommended 1, as did both assessors on PR #1649.
+- **Why:** three passes running (2026-11-20, 2026-11-30, 2026-12-05) found no High or Critical row for a sweep to clear, and since 2026-11-25 the Build's production audit step fails on any new one. A weekly sweep would cost a lockfile PR and a review round to clear moderates.
+- **Reference:** `docs/engineering/deferred-work.md`, *~40 lower-severity Dependabot alerts*; PR #1649.
+- **Revisit if:** a moderate or low production row sits unfixed by Dependabot long enough to matter, or the Build's audit gate is removed.
+
 ### 2026-12-04 · Only accounts an admin allows can make test-card purchases; Soft launch takes real cards only (Issue #1604, Q14: 1, Q15, Q16: 2, Q17: 1)
 - **Decision:** David, 2026-12-04, approving `PLAN_TEST_PURCHASE_PERMISSION.md`.
   - **Q16: 2.** While Stripe is in test mode, only an account with "May make test purchases" on can start a purchase (membership or credit pack). An admin turns it on or off in Admin → Users. Admins have it on by default and can be turned off: *"That's the whole point. We need users who aren't admins to be able to test the system out."* In live mode the switch does nothing.

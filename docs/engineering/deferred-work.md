@@ -408,7 +408,7 @@ re-gather it when the work is scheduled.
     a workspace override and verify no breakage — whichever comes first.
 
 - **~40 lower-severity Dependabot alerts — DECIDED 2026-10-12: one grouped sweep, not individual triage.**
-  - **Launch plan gate (David, 2026-10-13):** the `/maintenance` sweep stays; Phase 15's bar is `pnpm audit --prod` showing no High or Critical. Measured on `main` 2026-10-13: 0 critical, 3 high (all `sharp`, fixed in Phase 7), 17 moderate, 2 low.
+  - **Launch plan gate (David, 2026-10-13):** the `/maintenance` sweep stays (narrowed 2026-12-05 to unparked High or Critical rows, David, Q2: 1; see the trigger below); Phase 15's bar is `pnpm audit --prod` showing no High or Critical. Measured on `main` 2026-10-13: 0 critical, 3 high (all `sharp`, fixed in Phase 7), 17 moderate, 2 low.
   - **Enforced in CI since launch Phase 15, increment 4 (2026-11-25).** The `Build` job's "Production dependency audit (High/Critical)" step (`pnpm run check:prod-audit`, `scripts/check-prod-audit.mjs`) fails on any High or Critical production advisory that is not a named, owned exception in `scripts/prod-audit-exceptions.json`, and fails closed when the audit cannot be read. Measured 2026-11-25: 3 high, all `sharp` 0.34.5 (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w), excepted with Launch Phase 7 as owner. Phase 7's `sharp` upgrade shipped on 2026-12-02 (PR #1452), so the three exceptions are now stale; deleting them is still open (2026-12-05 `/maintenance`).
   - **What.** Of the repo's 54 open Dependabot alerts as of 2026-07-24, 9 CVEs
     across 5 packages were triaged and fixed (PR #246, see above). The
@@ -459,9 +459,11 @@ re-gather it when the work is scheduled.
     PR #648 itself was closed as superseded: its lockfile no longer installed
     against `main` (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`), and its `orval`
     bump breaks the build (see the zod entry).
-  - **Revisit trigger.** At each `/maintenance` pass, run a sweep, then
-    `pnpm audit --prod`. A High or Critical row that the sweep did not clear
-    gets individual triage. Rows for a package parked elsewhere in this doc are
+  - **Revisit trigger (David, 2026-12-05, Q2: 1; `decisions.md`).** At each
+    `/maintenance` pass, run `pnpm audit --prod`; run a sweep only when it
+    shows a High or Critical row that is not parked, and give any such row the
+    sweep did not clear individual triage. Moderate and low rows are left to
+    Dependabot. (Until 2026-12-05 the trigger ran a sweep at every pass.) Rows for a package parked elsewhere in this doc are
     excluded; today there is none (zod's migration closed its entry on 2026-11-30, and sharp shipped on 2026-12-02). Since #819, `orval` generates
     zod-3 output by explicit configuration (`override.zod.version: 3`), so
     an in-range orval bump is an ordinary sweep candidate again: the
@@ -506,11 +508,10 @@ re-gather it when the work is scheduled.
     reports critical 0, high 0, moderate 14, low 1: OpenTelemetry
     instrumentation packages (Sentry's), `fast-xml-parser`, `minimatch` and
     `uuid`. High went from 3 to 0 because sharp's upgrade shipped (PR #1452,
-    2026-12-02). No sweep was run, for the third pass running, taken on
-    recommendation: the rule change put to David on 2026-11-30 (a sweep only
-    for an unparked High or Critical row) has no answer in the record, so the
-    trigger above still reads as written and the question is in this pass's
-    report again. No individual triage was needed. The
+    2026-12-02). No sweep was run, for the third pass running. David accepted
+    the rule change put to him on 2026-11-30 in this pass (Q2: 1, 2026-12-05):
+    a sweep runs only for an unparked High or Critical row, and the trigger
+    above now says so. No individual triage was needed. The
     one open grouped Dependabot PR, #1503 (`fast-xml-parser` 5.10.1 → 5.12.1,
     `vitest` and `@vitest/mocker` 4.1.4 → 4.1.11), now installs and passes
     Build, Test, Frontend Test and E2E Smoke, so the overrides failure of
