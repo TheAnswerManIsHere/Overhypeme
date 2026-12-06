@@ -12,8 +12,8 @@ import {
 } from "../lib/auth";
 import type { SessionData } from "../lib/auth";
 import type { ViewingRow } from "../lib/supportViewing";
-import { authenticateSupport, presentsSupportCredential } from "./supportGate";
-import { authUserOf, loadAuthRow } from "../lib/authUser";
+import { resolveSupportRequest, presentsSupportCredential } from "./supportGate";
+import { requestUserOf, loadRequestUserRow } from "../lib/authUser";
 
 declare global {
   namespace Express {
@@ -39,7 +39,7 @@ declare global {
       /**
        * The support viewing this request presented a credential for (plan
        * PLAN_ADMIN_USERS_SUPPORT.md, increment 5). Set by
-       * `authenticateSupport`; such a request never has `authSessionId`.
+       * `resolveSupportRequest`; such a request never has `authSessionId`.
        */
       supportViewing?: ViewingRow | undefined;
 
@@ -89,7 +89,7 @@ export async function authMiddleware(
   // nothing else (increment 5, rule 1): it is the member or it is refused,
   // and the cookie or Bearer beside it is never read.
   if (presentsSupportCredential(req)) {
-    await authenticateSupport(req, res, next);
+    await resolveSupportRequest(req, res, next);
     return;
   }
 
@@ -118,7 +118,7 @@ export async function authMiddleware(
 
     const userId = session.user.id;
 
-    const dbUser = await loadAuthRow(userId);
+    const dbUser = await loadRequestUserRow(userId);
 
     if (!dbUser) {
       if (isCookie) {
@@ -129,7 +129,7 @@ export async function authMiddleware(
       continue;
     }
 
-    req.user = authUserOf(dbUser, { adminModeDisabled: !!session.adminModeDisabled });
+    req.user = requestUserOf(dbUser, { adminModeDisabled: !!session.adminModeDisabled });
     req.authSessionId = sid;
     req.authSession = session;
 

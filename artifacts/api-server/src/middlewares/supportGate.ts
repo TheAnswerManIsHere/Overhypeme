@@ -1,11 +1,11 @@
 /**
- * @purpose The support viewing's two checkpoints (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5, rules 1 and 2): `supportAllowListGate`, mounted where requests are first received, ahead of every route including those mounted before ordinary authentication, refuses any request presenting a support credential to a route off the allow-list of verified reads, whatever its method; `authenticateSupport`, called by the auth middleware in place of session lookup, resolves a presented credential as the member with no admin standing, or refuses it, never falling through to a cookie or Bearer beside it.
+ * @purpose The support viewing's two checkpoints (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5, rules 1 and 2): `supportAllowListGate`, mounted where requests are first received, ahead of every route including those mounted before ordinary authentication, refuses any request presenting a support credential to a route off the allow-list of verified reads, whatever its method; `resolveSupportRequest`, called by the auth middleware in place of session lookup, resolves a presented credential as the member with no admin standing, or refuses it, never falling through to a cookie or Bearer beside it.
  * @subsystem accounts-auth
  */
 import type { NextFunction, Request, Response } from "express";
 import { apiPath, matcher, type RouteKey } from "./requireEligibleActor";
 import { recordEnd, SUPPORT_VIEWING_HEADER, viewingByCredential, whyNotLive } from "../lib/supportViewing";
-import { authUserOf, loadAuthRow } from "../lib/authUser";
+import { requestUserOf, loadRequestUserRow } from "../lib/authUser";
 import { logger } from "../lib/logger";
 
 /**
@@ -140,7 +140,7 @@ export function credentialFromRequest(req: Request): string | null {
  * Bearer token. The viewing's own routes receive `req.supportViewing` in any
  * state and decide for themselves; every other route requires it live.
  */
-export async function authenticateSupport(req: Request, _res: Response, next: NextFunction): Promise<void> {
+export async function resolveSupportRequest(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const presented = credentialFromRequest(req);
   if (!presented) return refuse(req, next, INVALID);
   const v = await viewingByCredential(presented);
@@ -155,12 +155,12 @@ export async function authenticateSupport(req: Request, _res: Response, next: Ne
     if (!v.endedAt && v.startedAt) await recordEnd(v.id, why);
     return refuse(req, next, ENDED);
   }
-  const row = await loadAuthRow(v.memberId);
+  const row = await loadRequestUserRow(v.memberId);
   if (!row) {
     await recordEnd(v.id, "member_gone");
     return refuse(req, next, ENDED);
   }
-  req.user = authUserOf(row, { asSupport: true });
+  req.user = requestUserOf(row, { asSupport: true });
   logger.debug({ viewingId: v.id }, "[support] request served as the member");
   next();
 }

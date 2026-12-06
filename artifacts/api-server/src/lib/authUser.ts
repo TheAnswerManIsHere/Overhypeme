@@ -13,7 +13,7 @@ import { legalAcceptedExpr } from "./legalAcceptance";
 import { userLeaving } from "./contentVisibility";
 
 /** The account row `req.user` is rebuilt from, for an active account; undefined when there is none. */
-export async function loadAuthRow(userId: string) {
+export async function loadRequestUserRow(userId: string) {
   const [dbUser] = await db
     .select({
       id: usersTable.id,
@@ -44,14 +44,14 @@ export async function loadAuthRow(userId: string) {
   return dbUser;
 }
 
-type AuthRow = NonNullable<Awaited<ReturnType<typeof loadAuthRow>>>;
+type AuthRow = NonNullable<Awaited<ReturnType<typeof loadRequestUserRow>>>;
 
 /**
  * `req.user` from the account row. `asSupport` is a support viewing (plan
  * PLAN_ADMIN_USERS_SUPPORT.md, increment 5, rule 1): the member with no admin
  * standing of any kind, whatever the row says.
  */
-export function authUserOf(dbUser: AuthRow, opts: { adminModeDisabled?: boolean; asSupport?: boolean }): Express.User {
+export function requestUserOf(dbUser: AuthRow, opts: { adminModeDisabled?: boolean; asSupport?: boolean }): Express.User {
   const isRealAdmin = !opts.asSupport && !!(dbUser.isAdmin || isAdminById(dbUser.id) || isAdminByEmail(dbUser.email));
   const isAdmin = isRealAdmin && !opts.adminModeDisabled;
   return {
