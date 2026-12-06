@@ -88,9 +88,26 @@ re-accept (David, 2026-11-28; `decisions.md`).
   behave — and that its dev app can be stopped, so it is checked before
   David is handed anything to click — is
   [`replit-environment.md`](docs/ai-context/replit-environment.md), which
-  also records the dev site's address and the Repl's id, read there and
-  never guessed. Codex's
+  also records the Repl's id. Codex's
   sandbox is [`codex-environment.md`](docs/ai-context/codex-environment.md).
+- **The dev site is https://1f4dceef-1d85-4176-b8e7-de6afe117cc4-00-2g4ys2kfyzqjj.spock.replit.dev**
+  (David, 2026-12-04; `replit-environment.md`, *The dev site's address*).
+  Every place in the dev app that I name for David is this address with the
+  page's path appended. The paths are the routes in
+  `artifacts/overhype-me/src/App.tsx`, read there, with a real id or slug
+  filled in from the data: `/`, `/hot`, `/goat`, `/fresh`, `/discover`
+  (a filtered Facts list adds `?tags=a,b&q=words`), `/search?q=words`
+  (`&type=facts` for one type), `/facts/<id>`, `/m/<meme slug>`,
+  `/o/<Overhype slug>`, `/@<handle>`, `/library`, `/profile`, `/activity`,
+  `/pricing`, `/submit`, `/help`. An address built this way is known, so it
+  carries no "unconfirmed" marker. The site answers from the cloud
+  container (`curl` returned 200 for `/search` and `/api/search` on
+  2026-12-06), so the page and the record it shows are checked there before
+  the link goes to David. Another host is never composed from the
+  Repl's id or remembered from elsewhere, and if David reports the address
+  has changed, it is replaced here and in `replit-environment.md` in the same
+  pull request (David, 2026-12-06: "Do whatever it takes to know the proper
+  URLs to give me at all times").
 - **`.claude/settings.json`** points `DATABASE_URL` at the local test database
   and runs `scripts/setup-test-db.sh` at session start; its `permissions.deny`
   refuses `drizzle-kit push` in every spelling and any `.env*` read. Test
