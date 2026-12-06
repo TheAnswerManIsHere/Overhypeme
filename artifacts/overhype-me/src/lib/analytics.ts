@@ -72,7 +72,7 @@ export function cleanProperties(props: FunnelProperties | undefined): Record<str
 const STATIC_ROUTES = new Set<string>([
   "/", ...Object.values(FACT_TAB_PATHS), "/search", "/submit", "/profile", "/onboard", "/check-email",
   "/account/deletion", "/account/suspended", "/account/adults-only", "/account/terms", "/top-facts", "/library",
-  "/hall-of-fame", "/activity", "/pricing", "/login", "/signup", "/sign-in/connect", "/forgot-password", "/support", "/report", "/copyright/counter-notice",
+  "/hall-of-fame", "/activity", "/pricing", "/login", "/signup", "/sign-in/connect", "/forgot-password", "/support", "/report", "/copyright/counter-notice", "/support-access/allow", "/support-access/stop",
   "/reset-password", "/verify-email", "/invite", "/help", "/admin",
   ...LEGAL_SLUGS.map((slug) => `/${slug}`),
 ]);

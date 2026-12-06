@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { tokenFromHash } from "@/lib/linkToken";
 
 interface Context {
   reference: string;
@@ -28,10 +29,8 @@ export const COUNTER_MISTAKE = "Under penalty of perjury, I have a good-faith be
 export const COUNTER_JURISDICTION = "I consent to the jurisdiction of the federal district court for my address (or, if I am outside the United States, any district in which Overhype.me may be found).";
 export const COUNTER_SERVICE = "I will accept service of process from the person who sent the original notice or that person's agent.";
 
-/** The token from `#t=…`; empty when there is none. */
-export function tokenFromHash(hash: string): string {
-  return new URLSearchParams(hash.replace(/^#/, "")).get("t") ?? "";
-}
+/** The fragment token's reader, shared with the other emailed-link pages; exported here for this page's tests. */
+export { tokenFromHash };
 
 export default function CounterNotice() {
   const [token] = useState(() => tokenFromHash(window.location.hash));

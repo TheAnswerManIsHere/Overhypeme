@@ -15,6 +15,7 @@ import { userLeaving } from "./contentVisibility";
 import { sendEmail } from "./email";
 import { buildSupportAccessApprovedEmail, buildSupportAccessRequestEmail } from "./supportAccessEmails";
 import { getSiteBaseUrl } from "./siteUrl";
+import { sha256Hex } from "./signInIdentities";
 
 export const SUPPORT_VIEWING_HEADER = "x-support-viewing";
 
@@ -34,13 +35,22 @@ export class SupportRefusal extends Error {
   constructor(message: string, readonly status = 409, readonly code?: string) { super(message); }
 }
 
-export function hashToken(raw: string): string {
-  return crypto.createHash("sha256").update(raw).digest("hex");
-}
+export const hashToken = sha256Hex;
 
 function newToken(): { raw: string; hash: string } {
   const raw = crypto.randomBytes(32).toString("base64url");
   return { raw, hash: hashToken(raw) };
+}
+
+/** An account's columns for the three-way administrator check and its state. */
+const ACCOUNT_COLS = { id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive };
+
+/** The admin's name as a member reads it: their display name, else their first name. */
+async function adminName(executor: Pick<typeof db, "select">, adminId: string | null): Promise<string | null> {
+  if (!adminId) return null;
+  const [row] = await executor.select({ name: sql<string | null>`coalesce(${usersTable.displayName}, ${usersTable.firstName})` })
+    .from(usersTable).where(eq(usersTable.id, adminId));
+  return row?.name ?? null;
 }
 
 /** An administrator by any of the three ways one is recognised (rule 5). */
@@ -50,17 +60,25 @@ export function isAdministrator(row: { id: string; email: string | null; isAdmin
 
 /** The member row, locked FOR UPDATE: the lock suspension and deletion take (rule 4). */
 async function lockMember(tx: Tx, memberId: string) {
-  const [row] = await tx.select({
-    id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive,
-    leaving: userLeaving(),
-  }).from(usersTable).where(eq(usersTable.id, memberId)).for("update");
+  const [row] = await tx.select({ ...ACCOUNT_COLS, leaving: userLeaving() }).from(usersTable).where(eq(usersTable.id, memberId)).for("update");
   return row;
 }
 
-function assertViewable(member: Awaited<ReturnType<typeof lockMember>>): asserts member is NonNullable<Awaited<ReturnType<typeof lockMember>>> {
-  if (!member || !member.isActive) throw new SupportRefusal("No member has this id.", 404);
-  if (isAdministrator(member)) throw new SupportRefusal("An administrator's account can't be viewed as them.");
-  if (member.leaving) throw new SupportRefusal("This member has asked for their account to be deleted, so it can't be viewed as them.");
+type MemberState = { id: string; email: string | null; isAdmin: boolean | null; isActive: boolean | null; leaving: boolean } | undefined;
+
+/** Why this member can't be viewed as them, or null when they can (rule 5, a deletion request, an absent account). The one statement of it. */
+function notViewable(member: MemberState): EndReason | null {
+  if (!member || !member.isActive) return "member_gone";
+  if (isAdministrator(member)) return "member_admin";
+  if (member.leaving) return "deletion";
+  return null;
+}
+
+function assertViewable(member: MemberState): asserts member is NonNullable<MemberState> {
+  const why = notViewable(member);
+  if (why === "member_gone") throw new SupportRefusal("No member has this id.", 404);
+  if (why === "member_admin") throw new SupportRefusal("An administrator's account can't be viewed as them.");
+  if (why === "deletion") throw new SupportRefusal("This member has asked for their account to be deleted, so it can't be viewed as them.");
 }
 
 // ── The grant ────────────────────────────────────────────────────────────────
@@ -82,11 +100,9 @@ export async function requestAccess(adminId: string, memberId: string): Promise<
     const requestExpiresAt = new Date(now.getTime() + REQUEST_TTL_MS);
     const [row] = await tx.insert(grants).values({ memberId, adminId, requestedAt: now, requestExpiresAt, allowTokenHash: token.hash })
       .returning({ id: grants.id });
-    const [admin] = await tx.select({ name: sql<string | null>`coalesce(${usersTable.displayName}, ${usersTable.firstName})` })
-      .from(usersTable).where(eq(usersTable.id, adminId));
     await sendEmail({
       to: member.email, kind: "support_access_request",
-      ...buildSupportAccessRequestEmail(`${getSiteBaseUrl()}/support-access/allow#t=${token.raw}`, admin?.name ?? null, requestExpiresAt),
+      ...buildSupportAccessRequestEmail(`${getSiteBaseUrl()}/support-access/allow#t=${token.raw}`, await adminName(tx, adminId), requestExpiresAt),
     }, tx, { insertUnderTestKey: false });
     return { grantId: row!.id, requestExpiresAt };
   });
@@ -99,29 +115,32 @@ export type LinkState =
   | { state: "used" }
   | { state: "unavailable" };
 
-async function grantByAllow(executor: Pick<typeof db, "select">, raw: string) {
-  const [row] = await executor.select().from(grants).where(eq(grants.allowTokenHash, hashToken(raw))).limit(1);
+/** The grant an Allow or a Stop link's token names, if any. */
+async function grantByToken(executor: Pick<typeof db, "select">, link: "allow" | "stop", raw: string) {
+  const column = link === "allow" ? grants.allowTokenHash : grants.stopTokenHash;
+  const [row] = await executor.select().from(grants).where(eq(column, hashToken(raw))).limit(1);
   return row;
 }
 
-async function grantByStop(executor: Pick<typeof db, "select">, raw: string) {
-  const [row] = await executor.select().from(grants).where(eq(grants.stopTokenHash, hashToken(raw))).limit(1);
-  return row;
+/** The grant a token names, re-read FOR UPDATE under the member's lock (the lock order of suspension and deletion). */
+async function lockGrantByToken(tx: Tx, link: "allow" | "stop", raw: string) {
+  const found = await grantByToken(tx, link, raw);
+  if (!found) return null;
+  const member = await lockMember(tx, found.memberId);
+  const [g] = await tx.select().from(grants).where(eq(grants.id, found.id)).for("update");
+  return g ? { g, member } : null;
 }
 
 export async function readAllowLink(raw: string): Promise<LinkState> {
-  const g = await grantByAllow(db, raw);
+  const g = await grantByToken(db, "allow", raw);
   if (!g) return { state: "unavailable" };
   if (g.approvedAt) return { state: "used" };
   if (g.stoppedAt || g.requestExpiresAt <= new Date()) return { state: "unavailable" };
-  const [admin] = g.adminId
-    ? await db.select({ name: sql<string | null>`coalesce(${usersTable.displayName}, ${usersTable.firstName})` }).from(usersTable).where(eq(usersTable.id, g.adminId))
-    : [];
-  return { state: "pending", adminName: admin?.name ?? null, requestExpiresAt: g.requestExpiresAt.toISOString() };
+  return { state: "pending", adminName: await adminName(db, g.adminId), requestExpiresAt: g.requestExpiresAt.toISOString() };
 }
 
 export async function readStopLink(raw: string): Promise<LinkState> {
-  const g = await grantByStop(db, raw);
+  const g = await grantByToken(db, "stop", raw);
   if (!g) return { state: "unavailable" };
   if (g.stoppedAt) return { state: "used" };
   if (!g.accessExpiresAt || g.accessExpiresAt <= new Date()) return { state: "unavailable" };
@@ -134,12 +153,11 @@ export async function readStopLink(raw: string): Promise<LinkState> {
  */
 export async function allowAccess(raw: string): Promise<{ accessExpiresAt: Date } | null> {
   return db.transaction(async (tx) => {
-    const found = await grantByAllow(tx, raw);
-    if (!found) return null;
-    const member = await lockMember(tx, found.memberId);
-    const [g] = await tx.select().from(grants).where(eq(grants.id, found.id)).for("update");
-    if (!g || g.approvedAt || g.stoppedAt || g.requestExpiresAt <= new Date()) return null;
-    if (!member || !member.isActive || member.leaving || isAdministrator(member) || !member.email) return null;
+    const locked = await lockGrantByToken(tx, "allow", raw);
+    if (!locked) return null;
+    const { g, member } = locked;
+    if (g.approvedAt || g.stoppedAt || g.requestExpiresAt <= new Date()) return null;
+    if (notViewable(member) || !member?.email) return null;
     const stop = newToken();
     const now = new Date();
     const accessExpiresAt = new Date(now.getTime() + ACCESS_TTL_MS);
@@ -155,11 +173,10 @@ export async function allowAccess(raw: string): Promise<{ accessExpiresAt: Date 
 /** The member's Stop: access ends now, and any live viewing under it with it. */
 export async function stopAccess(raw: string): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const found = await grantByStop(tx, raw);
-    if (!found) return false;
-    await lockMember(tx, found.memberId);
-    const [g] = await tx.select().from(grants).where(eq(grants.id, found.id)).for("update");
-    if (!g || g.stoppedAt || !g.accessExpiresAt || g.accessExpiresAt <= new Date()) return false;
+    const locked = await lockGrantByToken(tx, "stop", raw);
+    if (!locked) return false;
+    const { g } = locked;
+    if (g.stoppedAt || !g.accessExpiresAt || g.accessExpiresAt <= new Date()) return false;
     await tx.update(grants).set({ stoppedAt: new Date(), stoppedBy: "member" }).where(eq(grants.id, g.id));
     await tx.update(viewings).set({ endedAt: new Date(), endReason: "member_stopped" })
       .where(and(eq(viewings.grantId, g.id), isNull(viewings.endedAt)));
@@ -199,10 +216,31 @@ export async function viewingByCredential(raw: string): Promise<ViewingRow | und
 }
 
 /**
+ * Why a viewing's grant or accounts no longer allow it, from stored state, or
+ * null: the grant stopped or expired, the member's deletion, absence or being
+ * an administrator, and the operator no longer an active administrator.
+ * Read in parallel; nothing here is cached.
+ */
+async function grantOrAccountProblem(v: ViewingRow, executor: Pick<typeof db, "select">): Promise<EndReason | null> {
+  const now = new Date();
+  const [[grant], [member], [operator]] = await Promise.all([
+    executor.select({ stoppedAt: grants.stoppedAt, accessExpiresAt: grants.accessExpiresAt }).from(grants).where(eq(grants.id, v.grantId)),
+    executor.select({ ...ACCOUNT_COLS, leaving: userLeaving() }).from(usersTable).where(eq(usersTable.id, v.memberId)),
+    v.operatorId ? executor.select(ACCOUNT_COLS).from(usersTable).where(eq(usersTable.id, v.operatorId)) : Promise.resolve([]),
+  ]);
+  if (!grant) return "member_gone";
+  if (grant.stoppedAt) return "member_stopped";
+  if (!grant.accessExpiresAt || grant.accessExpiresAt <= now) return "access_expired";
+  const memberWhy = notViewable(member);
+  if (memberWhy) return memberWhy;
+  if (!operator || !operator.isActive || !isAdministrator(operator)) return "operator_not_admin";
+  return null;
+}
+
+/**
  * Why a viewing is not live now, read from stored state (rule 4), or null when
- * it is. Every ending condition: time, an end already written, the grant
- * stopped or expired, the member's deletion or absence, the member being an
- * administrator, the operator no longer one, and the parked session gone.
+ * it is: an end already written, never confirmed, its 30 minutes, the parked
+ * session gone or expired, and every grant or account condition.
  */
 export async function whyNotLive(v: ViewingRow, executor: Pick<typeof db, "select"> = db): Promise<EndReason | null> {
   if (v.endedAt) return (v.endReason as EndReason | null) ?? "exit";
@@ -210,22 +248,7 @@ export async function whyNotLive(v: ViewingRow, executor: Pick<typeof db, "selec
   const now = new Date();
   if (v.hardEndAt <= now) return "time";
   if (!v.parkedSession || !v.parkedExpire || v.parkedExpire <= now) return "session_revoked";
-  const [row] = await executor.select({
-    stoppedAt: grants.stoppedAt, accessExpiresAt: grants.accessExpiresAt,
-  }).from(grants).where(eq(grants.id, v.grantId));
-  if (!row) return "member_gone";
-  if (row.stoppedAt) return "member_stopped";
-  if (!row.accessExpiresAt || row.accessExpiresAt <= now) return "access_expired";
-  const [member] = await executor.select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive, leaving: userLeaving() })
-    .from(usersTable).where(eq(usersTable.id, v.memberId));
-  if (!member || !member.isActive) return "member_gone";
-  if (member.leaving) return "deletion";
-  if (isAdministrator(member)) return "member_admin";
-  const [operator] = v.operatorId
-    ? await executor.select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive }).from(usersTable).where(eq(usersTable.id, v.operatorId))
-    : [];
-  if (!operator || !operator.isActive || !isAdministrator(operator)) return "operator_not_admin";
-  return null;
+  return grantOrAccountProblem(v, executor);
 }
 
 /** Writes the end a request found, once; an end already written stands. */
@@ -254,9 +277,7 @@ export async function confirmViewing(raw: string): Promise<{ hardEndAt: Date; me
       return new SupportRefusal(message, 409, "SUPPORT_VIEWING_NOT_STARTED");
     };
     if (v.createdAt.getTime() + CONFIRM_WINDOW_MS <= Date.now()) throw await end("not_confirmed", "The viewing took too long to start. Try again.");
-    // Every ending condition, as if it were already live, except time and the parked session.
-    const probe = { ...v, startedAt: new Date(), hardEndAt: new Date(Date.now() + VIEWING_MS), parkedSession: {}, parkedExpire: new Date(Date.now() + VIEWING_MS) };
-    const why = await whyNotLive(probe, tx);
+    const why = await grantOrAccountProblem(v, tx);
     if (why) throw await end(why, "The member's permission or account changed, so the viewing didn't start.");
     const parked = await tx.execute<{ sess: SessionData; expire: Date }>(sql`
       DELETE FROM ${sessionsTable}
@@ -288,7 +309,7 @@ export async function exitViewing(raw: string): Promise<{ sid: string | null }> 
     const ended = v.endedAt ? {} : { endedAt: now, endReason: (v.startedAt ? "exit" : "not_confirmed") as EndReason };
     let sid: string | null = null;
     if (v.parkedSession && v.parkedExpire && v.parkedExpire > now && !v.restoredAt && v.operatorId) {
-      const [operator] = await tx.select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive })
+      const [operator] = await tx.select(ACCOUNT_COLS)
         .from(usersTable).where(eq(usersTable.id, v.operatorId)).for("share");
       if (operator?.isActive && isAdministrator(operator)) {
         sid = await createSession(v.parkedSession as unknown as SessionData, v.operatorId, tx);

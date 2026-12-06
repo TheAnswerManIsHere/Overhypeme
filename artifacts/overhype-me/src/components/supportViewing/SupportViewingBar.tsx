@@ -1,5 +1,5 @@
 /**
- * @purpose The bar every page shows while a tab is viewing as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5, rule 8): the member's name, the time left and Exit, rendered from the server's answer about the viewing (GET /api/support-viewing), never from client state, and re-read every 15 seconds. When the viewing has ended (its 30 minutes, the member's Stop, or anything else) it says so and Exit is the way back. Exit restores the admin by a full page load.
+ * @purpose The bar every page shows while a tab is viewing as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5, rule 8): the member's name, the time left and Exit, rendered from the server's answer about the viewing (GET /api/support-viewing), never from client state, and re-read every 15 seconds while the tab is shown. When the viewing has ended (its 30 minutes, the member's Stop, or anything else) it says so and Exit is the way back. Exit restores the admin by a full page load.
  * @subsystem accounts-auth
  */
 import { useEffect, useState } from "react";
@@ -53,9 +53,12 @@ export function SupportViewingBar() {
       })
       .catch(() => setFailed(true));
     void read();
-    const poll = window.setInterval(read, 15_000);
+    // A hidden tab does not poll; it reads again the moment it is shown.
+    const poll = window.setInterval(() => { if (!document.hidden) void read(); }, 15_000);
+    const shown = () => { if (!document.hidden) void read(); };
+    document.addEventListener("visibilitychange", shown);
     const clock = window.setInterval(() => tick((t) => t + 1), 1_000);
-    return () => { window.clearInterval(poll); window.clearInterval(clock); };
+    return () => { window.clearInterval(poll); window.clearInterval(clock); document.removeEventListener("visibilitychange", shown); };
   }, [viewing]);
 
   if (!viewing) return null;

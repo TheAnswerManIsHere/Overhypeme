@@ -12,9 +12,10 @@ import { isReadOnly, READ_ONLY_CODE, READ_ONLY_MESSAGE } from "../lib/readOnlyMo
 import { SESSION_COOKIE, SESSION_TTL } from "../lib/auth";
 import {
   allowAccess, confirmViewing, exitViewing, readAllowLink, readStopLink, recordEnd, stopAccess, SupportRefusal,
-  SUPPORT_VIEWING_HEADER, whyNotLive,
+  whyNotLive,
 } from "../lib/supportViewing";
 import { logger } from "../lib/logger";
+import { credentialFromRequest } from "../middlewares/supportGate";
 
 /** Requests a minute per address, and per token: a person presses a button a few times; a guesser stops here. */
 export const SUPPORT_LINK_MAX_PER_MINUTE = 20;
@@ -88,11 +89,6 @@ export function supportAccessLinkRouter(): Router {
 
 const router: IRouter = Router();
 
-function credentialOf(req: Request): string | null {
-  const v = req.headers[SUPPORT_VIEWING_HEADER];
-  return typeof v === "string" && v ? v : null;
-}
-
 function refusal(res: Response, err: unknown, what: string): void {
   if (err instanceof SupportRefusal) { res.status(err.status).json({ error: err.message, code: err.code }); return; }
   logger.error({ err }, `[support] ${what} failed`);
@@ -115,9 +111,8 @@ router.get("/support-viewing", async (req: Request, res: Response) => {
   res.set("cache-control", "no-store");
   if (!v) { res.status(401).json({ error: "Not viewing as a member.", code: "SUPPORT_VIEWING_INVALID" }); return; }
   try {
-    const why = await whyNotLive(v);
+    const [why, member] = await Promise.all([whyNotLive(v), memberName(v.memberId)]);
     if (why && !v.endedAt && v.startedAt) await recordEnd(v.id, why);
-    const member = await memberName(v.memberId);
     res.json({
       state: why ? "ended" : "live",
       member,
@@ -130,7 +125,7 @@ router.get("/support-viewing", async (req: Request, res: Response) => {
 
 /** The first request answered as the member: the viewing goes live and the operator's session is parked. */
 router.post("/support-viewing/confirm", async (req: Request, res: Response) => {
-  const raw = credentialOf(req);
+  const raw = credentialFromRequest(req);
   if (!raw) { res.status(401).json({ error: "This viewing isn't valid.", code: "SUPPORT_VIEWING_INVALID" }); return; }
   try {
     const { hardEndAt, memberId } = await confirmViewing(raw);
@@ -144,7 +139,7 @@ router.post("/support-viewing/confirm", async (req: Request, res: Response) => {
  * when the page asks for one because that is how it signs in).
  */
 router.post("/support-viewing/exit", async (req: Request, res: Response) => {
-  const raw = credentialOf(req);
+  const raw = credentialFromRequest(req);
   if (!raw) { res.status(401).json({ error: "This viewing isn't valid.", code: "SUPPORT_VIEWING_INVALID" }); return; }
   const wantsBearer = (req.body as { bearer?: unknown } | undefined)?.bearer === true;
   try {

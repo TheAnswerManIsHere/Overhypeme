@@ -8,6 +8,7 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { useFocusWhenLost } from "@/lib/dialogFocus";
+import { tokenFromHash } from "@/lib/linkToken";
 
 type LinkState =
   | { state: "loading" }
@@ -19,10 +20,7 @@ type LinkState =
   | { state: "used" }
   | { state: "unavailable" };
 
-/** The token from `#t=…`; empty when there is none. */
-export function tokenFromHash(hash: string): string {
-  return new URLSearchParams(hash.replace(/^#/, "")).get("t") ?? "";
-}
+
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });

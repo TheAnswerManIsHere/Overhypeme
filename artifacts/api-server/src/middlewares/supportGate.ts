@@ -107,8 +107,17 @@ export function supportAllowListGate(req: Request, res: Response, next: NextFunc
   res.status(403).json({ error: "Not available while viewing as a member.", code: "SUPPORT_VIEWING_NOT_ALLOWED" });
 }
 
-function refuse(res: Response, code: string, error: string): void {
-  res.status(401).json({ error, code });
+const INVALID = { code: "SUPPORT_VIEWING_INVALID", error: "This viewing isn't valid." } as const;
+const ENDED = { code: "SUPPORT_VIEWING_ENDED", error: "This viewing has ended." } as const;
+
+function refuse(res: Response, why: typeof INVALID | typeof ENDED): void {
+  res.status(401).json(why);
+}
+
+/** The presented support credential, or null when the header is absent, repeated or empty. */
+export function credentialFromRequest(req: Request): string | null {
+  const v = req.headers[SUPPORT_VIEWING_HEADER];
+  return typeof v === "string" && v ? v : null;
 }
 
 /**
@@ -117,10 +126,10 @@ function refuse(res: Response, code: string, error: string): void {
  * state and decide for themselves; every other route requires it live.
  */
 export async function authenticateSupport(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const presented = req.headers[SUPPORT_VIEWING_HEADER];
-  if (typeof presented !== "string" || !presented) return refuse(res, "SUPPORT_VIEWING_INVALID", "This viewing isn't valid.");
+  const presented = credentialFromRequest(req);
+  if (!presented) return refuse(res, INVALID);
   const v = await viewingByCredential(presented);
-  if (!v) return refuse(res, "SUPPORT_VIEWING_INVALID", "This viewing isn't valid.");
+  if (!v) return refuse(res, INVALID);
   req.supportViewing = v;
   const path = apiPath(req);
   if (path !== null && isViewingRoute(methodOf(req), path)) return next();
@@ -129,12 +138,12 @@ export async function authenticateSupport(req: Request, res: Response, next: Nex
     // A viewing not yet confirmed is not ended by a stray request from the
     // page that is starting it; only its own confirmation decides it.
     if (!v.endedAt && v.startedAt) await recordEnd(v.id, why);
-    return refuse(res, "SUPPORT_VIEWING_ENDED", "This viewing has ended.");
+    return refuse(res, ENDED);
   }
   const row = await loadAuthRow(v.memberId);
   if (!row) {
     await recordEnd(v.id, "member_gone");
-    return refuse(res, "SUPPORT_VIEWING_ENDED", "This viewing has ended.");
+    return refuse(res, ENDED);
   }
   req.user = authUserOf(row, { asSupport: true });
   logger.debug({ viewingId: v.id }, "[support] request served as the member");
