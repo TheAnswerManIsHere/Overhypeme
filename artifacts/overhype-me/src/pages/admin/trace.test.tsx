@@ -68,6 +68,27 @@ function trace(input: string) {
 }
 
 describe("AdminTrace", () => {
+  it("shows an unfinished attempt's own record and its requests (Codex, PR #1666 round 1)", async () => {
+    const unfinished = {
+      method: null, matches: [], tried: ["render attempt 42: 0 records", "its generation requests: 1"],
+      note: "This attempt failed before a picture was made, so no picture record exists. What it recorded is below.",
+      attempt: {
+        id: 42, status: "failed", error: "engine down", errorCode: "engine_error", createdAt: "2026-12-04T00:00:00Z", updatedAt: "2026-12-04T00:01:00Z",
+        requests: [{ ...TRACED.matches[0]!.generationRequest, id: 7, vendorStatus: "FAILED", vendorStatusAt: "2026-12-04T00:00:30Z", vendorRequestId: "req-7" }],
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => unfinished }) as unknown as Response));
+    render(<AdminTrace />);
+    trace("/api/admin/eval/attempts/42/image");
+    const card = await screen.findByTestId("trace-attempt");
+    expect(card.textContent).toContain("Render attempt 42");
+    expect(card.textContent).toContain("Failed");
+    expect(card.textContent).toContain("engine down");
+    expect(card.textContent).toContain("FAILED");
+    expect(card.textContent).toContain("req-7");
+    expect(screen.getByText(/failed before a picture was made/)).toBeTruthy();
+  });
+
   it("traces a linked ?q= at once, as a member's picture attempt links here (PLAN_ADMIN_USERS_SUPPORT.md, increment 4)", async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, json: async () => TRACED }) as unknown as Response);
     vi.stubGlobal("fetch", fetchMock);

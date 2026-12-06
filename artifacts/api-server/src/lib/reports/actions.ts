@@ -217,8 +217,15 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
         .from(contentReportsTable).where(eq(contentReportsTable.id, x.reportId)).limit(1);
       if (r?.status === "closed" && r.resolution === "upheld") await releaseSomeoneElseReport(tx, x.reportId);
     }
+    // The owner its report recorded names the member when the item itself is
+    // gone (purged after its copy was kept), but only for the report's own
+    // item: a known copy's lift is never put on the original's owner.
+    const [ownReport] = x.reportId === null ? [] : await tx.select({ snapshot: contentReportsTable.targetSnapshot })
+      .from(contentReportsTable).where(and(eq(contentReportsTable.id, x.reportId),
+        eq(contentReportsTable.targetKind, x.targetKind), eq(contentReportsTable.targetKey, x.targetKey))).limit(1);
     await insertReportAudit(tx, {
-      kind: x.targetKind, key: x.targetKey, factId: await auditFactId(tx, x.targetKind, x.targetKey),
+      kind: x.targetKind, key: x.targetKey, snapshotOwner: ownReport?.snapshot["ownerId"],
+      factId: await auditFactId(tx, x.targetKind, x.targetKey),
       actorId: adminId, action: "restriction_lifted",
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
     });

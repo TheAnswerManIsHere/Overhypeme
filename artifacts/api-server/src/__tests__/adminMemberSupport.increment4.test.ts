@@ -18,6 +18,7 @@ import {
   copyrightStrikesTable,
   creditLedgerTable,
   factsTable,
+  imageGenerationRequestsTable,
   imagePromptAttemptsTable,
   memesTable,
   ncmecReportsTable,
@@ -38,6 +39,8 @@ import { itemIsLiveFor } from "../lib/adminMemberContent.js";
 import { record } from "../lib/reports/common.js";
 import { restrictCopy } from "../lib/reports/copyMatching.js";
 import { scrubMemberActionsAtPurge } from "../lib/memberAudit.js";
+import { liftOneRestriction } from "../lib/reports/actions.js";
+import { traceIdOrLink } from "../lib/provenance/trace.js";
 import { withCast } from "./helpers/gagCast.js";
 
 const RUN = randomUUID().slice(0, 8);
@@ -136,6 +139,8 @@ after(async () => {
     await db.delete(ncmecReportsTable).where(inArray(ncmecReportsTable.userId, users));
     await db.delete(quarantinedMemesTable).where(inArray(quarantinedMemesTable.userId, users));
     // credit_ledger is append-only; its rows go with their member by the cascade.
+    const attemptIds = (await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, users))).map((r) => Number(r.id));
+    if (attemptIds.length) await db.delete(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.attemptId, attemptIds));
     await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, users));
     await db.delete(memesTable).where(inArray(memesTable.createdById, users));
     await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, users));
@@ -338,5 +343,55 @@ describe("report decisions about a member's content reach their History", () => 
     const [row] = await db.select().from(adminActionsTable).where(eq(adminActionsTable.action, "report_upheld")).then((rs) => rs.filter((x) => (x.detail as { reportId?: number }).reportId === r.id));
     assert.equal(row?.subjectMemberId, null);
     assert.deepEqual(row?.detail, { fields: [], memberPurged: true, reportId: r.id });
+  });
+});
+
+describe("an unfinished attempt's trace link (Codex round 1, 4814107045)", () => {
+  it("shows a failed or pending attempt's own record and its requests, and never calls it pre-tracing", async () => {
+    const id = await member();
+    const f = await fact();
+    const failed = await attempt(id, f, { error: "engine down", errorCode: "engine_error" });
+    await db.insert(imageGenerationRequestsTable).values({
+      producer: "product_render", endpointId: "fal-ai/test", request: { prompt: "x" }, actorKind: "member", attemptId: failed, vendorStatus: "FAILED",
+    } as never);
+    const pending = await attempt(id, f);
+    const drawn = await attempt(id, f, { generatedImageObjectPath: `/objects/${PREFIX}drawn.png` } as never);
+
+    const t = await traceIdOrLink(`/api/admin/eval/attempts/${failed}/image`);
+    assert.equal(t.matches.length, 0);
+    assert.deepEqual([t.attempt?.status, t.attempt?.errorCode, t.attempt?.requests.map((r) => r.vendorStatus)], ["failed", "engine_error", ["FAILED"]]);
+    assert.match(t.note ?? "", /failed before a picture was made/);
+
+    const p = await traceIdOrLink(`/api/admin/eval/attempts/${pending}/image`);
+    assert.deepEqual([p.attempt?.status, p.attempt?.requests.length], ["in_progress", 0]);
+    assert.match(p.note ?? "", /has not made a picture yet/);
+
+    const d = await traceIdOrLink(`/api/admin/eval/attempts/${drawn}/image`);
+    assert.equal(d.attempt, null, "an attempt that made a picture is not unfinished");
+    assert.match(d.note ?? "", /before image tracing/);
+  });
+});
+
+describe("a lifted restriction names the member (Codex round 1, 4814107050)", () => {
+  it("names the report's recorded owner once the item is gone, and never puts a copy's lift on the original's owner", async () => {
+    const owner = await member();
+    const other = await member();
+    const f = await fact();
+    // The reported item, purged after its report kept a copy; the account remains.
+    const gone = await meme(owner, f);
+    const r = await report("meme", gone, owner);
+    reportIds.push(r.id);
+    const [own] = await db.insert(contentRestrictionsTable).values({ targetKind: "meme", targetKey: gone, cause: "report", reportId: r.id }).returning({ id: contentRestrictionsTable.id });
+    // A known copy of it, also gone, held under the same report.
+    const copy = await meme(other, f);
+    const [ofCopy] = await db.insert(contentRestrictionsTable).values({ targetKind: "meme", targetKey: copy, cause: "known_copy", reportId: r.id }).returning({ id: contentRestrictionsTable.id });
+    await db.delete(memesTable).where(inArray(memesTable.id, [Number(gone), Number(copy)]));
+
+    await liftOneRestriction(own!.id, adminId, "lifted in a test");
+    await liftOneRestriction(ofCopy!.id, adminId, "lifted in a test");
+    const lifts = await db.select().from(adminActionsTable).where(eq(adminActionsTable.action, "restriction_lifted"));
+    const forRestriction = (rid: number) => lifts.find((a) => (a.detail as { restrictionId?: number }).restrictionId === rid);
+    assert.equal(forRestriction(own!.id)?.subjectMemberId, owner, "the report's own item: its recorded owner");
+    assert.equal(forRestriction(ofCopy!.id)?.subjectMemberId, null, "a copy is never attributed to the original's owner");
   });
 });

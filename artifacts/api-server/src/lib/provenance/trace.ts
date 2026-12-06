@@ -2,7 +2,7 @@
  * @purpose The trace behind the admin "Trace an image" screen (plan PLAN_IMAGE_TRACING.md, Product Intent): from an id, a link or a picture file to every matching provenance record, with its generation request, the record of the picture it was made from, and whether the meme, the stored picture and the account still exist — reading what it shows only from records — a live row is used only to find a record or to say a pre-tracing picture has none, never to fill a gap. It says which lookup matched, and what it tried when nothing did.
  */
 import { createHash } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   imageProvenanceTable,
@@ -45,6 +45,26 @@ export interface TraceResult {
   tried: string[];
   /** A recognised picture that predates tracing, explained in words. */
   note: string | null;
+  /**
+   * A render attempt that has made no picture yet (in progress) or never will
+   * (failed): what it recorded, and every generation request sent for it, read
+   * from those records. A picture's provenance is written only once a picture
+   * exists, so these are the attempt's whole diagnostic record
+   * (PLAN_ADMIN_USERS_SUPPORT.md, increment 4: the Content and safety tab links
+   * its unfinished attempts here). Absent for every other lookup.
+   */
+  attempt?: UnfinishedAttempt | null;
+}
+
+export interface UnfinishedAttempt {
+  id: number;
+  status: "in_progress" | "failed";
+  error: string | null;
+  errorCode: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  /** Oldest first: a retry or an engine fallback sends more than one. Empty when none was sent. */
+  requests: ImageGenerationRequest[];
 }
 
 /** What a pasted string can be: a record id, a meme slug, or a stored object path. */
@@ -183,14 +203,32 @@ export async function traceIdOrLink(raw: string): Promise<TraceResult> {
     const label = parsed.kind === "attempt" ? `render attempt ${parsed.attemptId}` : `moderation render ${parsed.renderJobId}`;
     tried.push(`${label}: ${rows.length} record${rows.length === 1 ? "" : "s"}`);
     let note: string | null = null;
+    let unfinished: UnfinishedAttempt | null = null;
     if (!rows.length) {
       const where = parsed.kind === "attempt"
         ? eq(imagePromptAttemptsTable.id, parsed.attemptId)
         : eq(imagePromptAttemptsTable.renderJobId, parsed.renderJobId);
-      const [attempt] = await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(where).limit(1);
-      if (attempt) note = "This render was made before image tracing began, so it has no provenance record.";
+      const [attempt] = await db.select({
+        id: imagePromptAttemptsTable.id, error: imagePromptAttemptsTable.error, errorCode: imagePromptAttemptsTable.errorCode,
+        picture: imagePromptAttemptsTable.generatedImageObjectPath, createdAt: imagePromptAttemptsTable.createdAt, updatedAt: imagePromptAttemptsTable.updatedAt,
+      }).from(imagePromptAttemptsTable).where(where).limit(1);
+      if (attempt && attempt.picture == null) {
+        // No picture, so no provenance: the attempt's own record and its requests are what there is.
+        const requests = await db.select().from(imageGenerationRequestsTable)
+          .where(eq(imageGenerationRequestsTable.attemptId, Number(attempt.id))).orderBy(asc(imageGenerationRequestsTable.id));
+        tried.push(`its generation requests: ${requests.length}`);
+        unfinished = {
+          id: Number(attempt.id), status: attempt.error != null ? "failed" : "in_progress",
+          error: attempt.error, errorCode: attempt.errorCode, createdAt: attempt.createdAt, updatedAt: attempt.updatedAt, requests,
+        };
+        note = attempt.error != null
+          ? "This attempt failed before a picture was made, so no picture record exists. What it recorded is below."
+          : "This attempt has not made a picture yet, so no picture record exists. What it has recorded so far is below.";
+      } else if (attempt) {
+        note = "This render was made before image tracing began, so it has no provenance record.";
+      }
     }
-    return { method: rows.length ? "link" : null, matches: await expand(rows), tried, note };
+    return { method: rows.length ? "link" : null, matches: await expand(rows), tried, note, attempt: unfinished };
   }
   if (parsed.kind === "object") return traceObjectPath(parsed.objectPath, tried);
   tried.push("not an id or a link this screen recognises (a record id, a meme link, or an image link from the admin or member screens)");
