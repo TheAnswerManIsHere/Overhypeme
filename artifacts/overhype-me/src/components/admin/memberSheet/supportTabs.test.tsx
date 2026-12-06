@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "admin-1" } }) }));
 import { SignInTab } from "./SignInTab";
 import { EmailTab } from "./EmailTab";
 import { HistoryTab } from "./HistoryTab";
@@ -27,6 +28,7 @@ const signIn: MemberSignIn = {
   sessions: page([{ signedInAt: "2026-12-04T10:00:00.000Z", method: "password", expiresAt: "2026-12-11T10:00:00Z" }]),
   outstanding: { verification: null, reset: { sentAt: "2026-12-05T09:00:00Z" } },
   throttle: { attempts: 30, limit: 30, throttled: true, resetsAt: "2026-12-05T12:00:00Z" },
+  supportAccess: [],
 };
 
 const EMAIL: MemberEmail = {

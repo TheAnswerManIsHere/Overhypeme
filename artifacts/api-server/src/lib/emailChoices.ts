@@ -167,6 +167,26 @@ export async function readChoices(executor: Executor, userId: string, lock = fal
 }
 
 /**
+ * The same answer as `readChoicesBackfilled`, with nothing written: the
+ * backfill runs inside a transaction that is always rolled back. For a read
+ * served under a support viewing, which writes nothing about the member (plan
+ * PLAN_ADMIN_USERS_SUPPORT.md, increment 5, rule 3).
+ */
+export async function readChoicesWithoutWriting(userId: string): Promise<ListChoices> {
+  let answer: ListChoices | undefined;
+  const rollback = new Error("read without writing");
+  try {
+    await db.transaction(async (tx) => {
+      answer = await readChoicesBackfilled(tx, userId);
+      throw rollback;
+    });
+  } catch (err) {
+    if (err !== rollback) throw err;
+  }
+  return answer!;
+}
+
+/**
  * A member's current choices, running their insert-if-absent backfill first
  * only when a row is missing (true once per member at most), so a read never
  * shows an "off" that is really a sign-up answer not yet copied.

@@ -5,6 +5,7 @@
 import { openDisputeSql } from "./openDispute";
 import { releaseVendorCopiesForAccount } from "./vendorCleanup";
 import { recordMemberAction, scrubMemberActionsAtPurge } from "./memberAudit";
+import { removeSupportAccessAtPurge } from "./supportViewing";
 import { holdHandleAtPurge } from "./handles";
 import { destroyFiles, holdBoundaryShared, preservationBlockedSql } from "./reports/preservation";
 import { queueStoredFileDeletions } from "./storedFileDeletions";
@@ -794,6 +795,9 @@ async function purgeAccount(userId: string): Promise<void> {
     // (PLAN_ADMIN_USERS_SUPPORT.md, settled decisions).
     const scrubbed = await scrubMemberActionsAtPurge(tx, userId);
     if (scrubbed > 0) logger.info({ userId, scrubbed }, "[account-deletion] member history rows anonymized at purge");
+    // Sign in as a member (increment 5): their viewings end and their
+    // support-access grants go, explicitly rather than by the cascade below.
+    await removeSupportAccessAtPurge(tx, userId);
 
     // Last: the user row. Its cascades take sessions, tokens, entitlements,
     // preferences, share intents and this request; `ncmec_reports` and

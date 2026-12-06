@@ -21,6 +21,7 @@ import { pageParams } from "../lib/pageParams";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { clearSignInThrottle } from "../lib/signInThrottle";
 import { logger } from "../lib/logger";
+import { requestAccess, startViewing, SupportRefusal } from "../lib/supportViewing";
 import { requireAdmin } from "./admin";
 
 const router: IRouter = Router();
@@ -198,6 +199,46 @@ router.post("/admin/users/:id/email-choices/:topic/off", requireAdmin, (req, res
   if (!changed) return "Already off.";
   await recordMemberAction(tx, { memberId: member.id, actorId: adminId, action: "member_email_choice_off", detail: { topic, changes: { subscribed: { from: true, to: false } } } });
   return "Switched off.";
+}));
+
+// ── Sign in as a member (increment 5) ───────────────────────────────────────
+
+/** An ask or a start: the admin's rate limit, then the step, answering in words or refusing. */
+async function supportStep(req: Request, res: Response, name: string, step: (adminId: string, memberId: string) => Promise<Record<string, unknown>>) {
+  const id = String(req.params["id"] ?? "");
+  const adminId = req.user!.id;
+  try {
+    const limit = await checkSharedRateLimit({ endpoint: `admin.member.${name}`, userId: adminId }, ADMIN_TOOL_RATE);
+    if (!limit.allowed) { res.status(429).json({ error: "Too many at once. Wait a minute and try again." }); return; }
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await step(adminId, id));
+  } catch (err) {
+    if (err instanceof SupportRefusal) { res.status(err.status).json({ error: err.message }); return; }
+    logger.error({ err, userId: id }, `[admin] member ${name} failed`);
+    res.status(500).json({ error: "That didn't work. Nothing was changed." });
+  }
+}
+
+/**
+ * Ask the member's permission to view their account as them: they are
+ * emailed a link whose page asks them to Allow. A newer ask replaces an older
+ * unanswered one. The grant row is History's record of the ask.
+ */
+router.post("/admin/users/:id/support-access", requireAdmin, (req, res) => supportStep(req, res, "support-access", async (adminId, memberId) => {
+  const { requestExpiresAt } = await requestAccess(adminId, memberId);
+  return { message: `Asked. They've been emailed a link to allow it; the request stays open until ${requestExpiresAt.toUTCString()}.` };
+}));
+
+/**
+ * Start a viewing under the admin's own live permission. Answers the support
+ * credential once; the page holds it for itself and confirms with it, which
+ * is when the viewing goes live and this admin session is parked.
+ */
+router.post("/admin/users/:id/viewings", requireAdmin, (req, res) => supportStep(req, res, "viewing-start", async (adminId, memberId) => {
+  const sid = req.authSessionId;
+  if (!sid) throw new SupportRefusal("Your own sign-in couldn't be read. Sign in again.", 401);
+  const { credential } = await startViewing(adminId, sid, memberId);
+  return { credential };
 }));
 
 export default router;

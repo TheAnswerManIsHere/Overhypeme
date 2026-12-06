@@ -4,7 +4,8 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { backfillListChoices, ChoiceBlockedError, repairSignupRecords, isListTopic, memberListBlock, readChoices, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
+import { backfillListChoices, ChoiceBlockedError, repairSignupRecords, isListTopic, memberListBlock, readChoices, readChoicesBackfilled, readChoicesWithoutWriting, setChoice } from "../lib/emailChoices";
+import { isSupportRequest } from "../middlewares/supportGate";
 import type { EmailSuppressionReason } from "@workspace/db/schema";
 import { logger } from "../lib/logger";
 import { readEmailCounts } from "../lib/emailCounts";
@@ -32,7 +33,8 @@ router.get("/users/me/email-choices", async (req: Request, res: Response) => {
   try {
     // A member an older release onboarded gets their rows before the read
     // (plan, *Cutover*), so the switches show their sign-up answer.
-    const choices = await readChoicesBackfilled(db, req.user.id);
+    // A support viewing gets the same answer with nothing written (increment 5, rule 3).
+    const choices = isSupportRequest(req) ? await readChoicesWithoutWriting(req.user.id) : await readChoicesBackfilled(db, req.user.id);
     res.json({ choices, blocked: blockedAnswer(await memberListBlock(db, req.user.id)) });
   } catch (err) {
     logger.error({ err }, "[email-choices] read failed");

@@ -35,6 +35,9 @@ export const EMAIL_KINDS = {
   report_owner_notice: ACCOUNT,
   /** A legal reporter who left an address is told the outcome (Q10: 1). */
   report_outcome: ACCOUNT,
+  /** Sign in as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5): the request and the Allow's confirmation. */
+  support_access_request: ACCOUNT,
+  support_access_approved: ACCOUNT,
   admin_fact_notify: ACCOUNT,
   admin_dispute_notify: ACCOUNT,
   admin_abandoned_email_alert: ACCOUNT,
