@@ -88,9 +88,14 @@ re-accept (David, 2026-11-28; `decisions.md`).
   behave — and that its dev app can be stopped, so it is checked before
   David is handed anything to click — is
   [`replit-environment.md`](docs/ai-context/replit-environment.md), which
-  also records the dev site's address and the Repl's id, read there and
-  never guessed. Codex's
+  also records the Repl's id. Codex's
   sandbox is [`codex-environment.md`](docs/ai-context/codex-environment.md).
+- **The dev site's address, and how every page address is built from it**,
+  load at session start from [`dev-site.md`](docs/ai-context/dev-site.md),
+  its one home:
+
+@docs/ai-context/dev-site.md
+
 - **`.claude/settings.json`** points `DATABASE_URL` at the local test database
   and runs `scripts/setup-test-db.sh` at session start; its `permissions.deny`
   refuses `drizzle-kit push` in every spelling and any `.env*` read. Test
