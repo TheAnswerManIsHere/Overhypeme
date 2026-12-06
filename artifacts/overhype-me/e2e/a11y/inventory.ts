@@ -55,6 +55,25 @@ async function publicFacts(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Global search's one read, answered with a match of every type, so the scan
+ * covers the grouped results page and the nav box's suggestions as members see them.
+ */
+async function searchResults(page: Page): Promise<void> {
+  await publicFacts(page);
+  const group = <T,>(items: T[]) => ({ items, total: items.length, next: null });
+  await page.route(/\/api\/search\?/, (r) => json(r, {
+    q: "infinity",
+    groups: {
+      facts: group([FACT, OTHER]),
+      creators: group([{ handle: "a11ymaker", displayName: "Ada Maker", avatarUrl: null }]),
+      tags: group([{ name: "math", factCount: 1 }]),
+      memes: group([{ id: 9001, permalinkSlug: MEME_SLUG, imageUrl: `/api/memes/${MEME_SLUG}/image`, factId: 501, aspectRatio: "square", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
+      overhypes: group([]),
+    },
+  }));
+}
+
 /** Everything the Overhype builder and an Overhype's own page read, answered without any AI. */
 async function overhypeStubs(page: Page): Promise<void> {
   await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, { uploads: [], nextCursor: null }));
@@ -144,7 +163,9 @@ const customer: ScanEntry[] = [
     id: "home-member", declaration: "/", audience: "customer", url: "/", account: "free", prepare: publicFacts,
     ready: heading(/counted to infinity/i), states: [helpPanel],
   },
-  { id: "search", declaration: "/search", audience: "customer", url: "/search?q=infinity", account: "visitor", prepare: publicFacts, ready: heading(/search database/i) },
+  {
+    id: "search", declaration: "/search", audience: "customer", url: "/search?q=infinity", account: "visitor", prepare: searchResults, ready: testId("search-results"),
+  },
   { id: "fact", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501", account: "visitor", prepare: publicFacts, ready: h1(/counted to infinity/i) },
   {
     id: "meme-builder", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501/meme", account: "visitor", prepare: publicFacts,

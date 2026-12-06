@@ -8,6 +8,7 @@ import {
   getListCommentsQueryKey,
   getGetMyProfileQueryKey
 } from "@workspace/api-client-react";
+import { searchKeys } from "@/lib/searchApi";
 
 export function useAppMutations() {
   const queryClient = useQueryClient();
@@ -19,6 +20,7 @@ export function useAppMutations() {
     queryClient.invalidateQueries({ queryKey: getListCommentsQueryKey(factId) });
     queryClient.invalidateQueries({ queryKey: getGetFactQueryKey(factId) });
     queryClient.invalidateQueries({ queryKey: getListFactsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: searchKeys.all });
   };
 
   const addCommentMutation = useAddComment({

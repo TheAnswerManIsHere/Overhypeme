@@ -14,7 +14,7 @@ import { overhypeImageUrl } from "./overhypes";
 import { profilePictureUrl } from "./profilePicture";
 
 /** The public Overhypes, as SQL over user_ai_images joined to facts. */
-function overhypeListable(): SQL {
+export function overhypeListable(): SQL {
   return and(
     eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
     isNotNull(userAiImagesTable.permalinkSlug),

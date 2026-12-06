@@ -3,7 +3,7 @@ import { loginHrefHere } from "@/lib/safe-return-to";
 import { Search, User, LogIn } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { GlobalSearchBox } from "@/components/search/GlobalSearchBox";
 import { useLayoutEffect, useRef, useState } from "react";
 import { NameTag } from "@/components/NameTag";
 import { AccountMenuAvatarTrigger } from "@/components/layout/AccountMenu";
@@ -66,7 +66,6 @@ export function Navbar() {
   // Opening search in place is an in-page action: a visitor without a
   // complete identity is asked first (identity-flow Phase 3).
   const askBefore = useAskBefore();
-  const [searchQuery, setSearchQuery] = useState("");
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   function doAdminLogin() {
@@ -116,14 +115,6 @@ export function Navbar() {
     if (_logoTapCount >= 3) { doAdminLogin(); return; }
     _logoTapTimer = setTimeout(() => { _logoTapCount = 0; }, 1500);
     setLocation("/");
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      setLocation(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-      setMobileSearchOpen(false);
-    }
   };
 
   const accountFallbackInitial = user?.firstName?.[0]?.toUpperCase() ?? user?.email?.[0]?.toUpperCase();
@@ -178,16 +169,9 @@ export function Navbar() {
         {/* Inline search expansion */}
         {mobileSearchOpen && (
           <div className="px-4 pb-3">
-            <form onSubmit={handleSearch}>
-              <Input
-                placeholder="Search facts, hashtags…"
-                icon={<Search className="w-4 h-4" />}
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="bg-secondary border-transparent focus-visible:border-primary h-10"
-                autoFocus
-              />
-            </form>
+            {/* Global search (plan PLAN_SEARCH_AND_FILTER.md §4): recents while
+                empty, suggestions as you type, Enter for the results page. */}
+            <GlobalSearchBox variant="nav" autoFocus onDone={() => setMobileSearchOpen(false)} />
           </div>
         )}
       </header>
@@ -214,15 +198,7 @@ export function Navbar() {
 
             {/* Desktop Search */}
             <div className="hidden md:flex flex-1 max-w-xl mx-4">
-              <form onSubmit={handleSearch} className="w-full relative">
-                <Input
-                  placeholder="Search facts, hashtags…"
-                  icon={<Search className="w-5 h-5" />}
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  className="h-10 bg-secondary border-transparent focus-visible:border-primary focus-visible:ring-primary/20"
-                />
-              </form>
+              <GlobalSearchBox variant="nav" />
             </div>
 
             {/* Avatar / login — chrome contains navigation only; SHARE / SUBMIT

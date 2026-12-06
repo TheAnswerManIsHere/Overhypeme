@@ -19,6 +19,7 @@ vi.mock("@workspace/api-client-react", () => ({ useGetMyProfile: () => ({ data: 
 vi.mock("@/components/NameTag", () => ({ NameTag: ({ compact }: { compact?: boolean }) => <span data-testid={compact ? "name-tag-compact" : "name-tag"} /> }));
 vi.mock("@/components/layout/AccountMenu", () => ({ AccountMenuAvatarTrigger: () => <span data-testid="avatar" /> }));
 vi.mock("@/components/layout/CreditsChip", () => ({ CreditsChip: () => null }));
+vi.mock("@/components/search/GlobalSearchBox", () => ({ GlobalSearchBox: () => <input aria-label="Search Overhype.me" /> }));
 vi.mock("wouter", () => ({ useLocation: () => ["/goat", vi.fn()], Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 
 const phoneBar = () => document.querySelector("header") as HTMLElement;
