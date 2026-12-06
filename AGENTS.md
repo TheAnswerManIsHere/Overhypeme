@@ -126,6 +126,9 @@ Agent sandboxes:
 what Codex's container can and cannot do (it boots without a database by
 default, so the api-server integration suite is unavailable there unless
 `CODEX_SETUP_DB=1`);
+[`docs/ai-context/dev-site.md`](docs/ai-context/dev-site.md) — the dev site's
+address, the one home for it, and how every page address given to David is
+built and checked;
 [`docs/ai-context/replit-environment.md`](docs/ai-context/replit-environment.md) —
 how Replit's live-environment access, auto-commit checkpoints, and direct-to-`main`
 push actually work, and why that push path is unguarded on purpose.
