@@ -28,7 +28,7 @@ import { resendWebhookHandler } from "./routes/emailWebhook";
 import { RESEND_WEBHOOK_PATH } from "./lib/emailWebhook";
 import { healthzHandler } from "./routes/health";
 import { devPreviewGate } from "./middlewares/devPreviewGate";
-import { supportAllowListGate } from "./middlewares/supportGate";
+import { refuseSupportRequest, supportAllowListGate } from "./middlewares/supportGate";
 import { supportAccessLinkRouter } from "./routes/supportAccess";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -349,6 +349,9 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     next();
   });
   app.use(authMiddleware);
+  // A support credential the auth middleware refused (invalid, ended,
+  // expired) is answered here, before any route (increment 5, rule 1).
+  app.use(refuseSupportRequest);
   // The verified-actor gate (launch Phase 5, plan S1): a signed-in account
   // that is not yet eligible cannot write, except through the routes its state
   // allows. After authMiddleware, which sets req.user.eligibility.

@@ -110,8 +110,23 @@ export function supportAllowListGate(req: Request, res: Response, next: NextFunc
 const INVALID = { code: "SUPPORT_VIEWING_INVALID", error: "This viewing isn't valid." } as const;
 const ENDED = { code: "SUPPORT_VIEWING_ENDED", error: "This viewing has ended." } as const;
 
-function refuse(res: Response, why: typeof INVALID | typeof ENDED): void {
-  res.status(401).json(why);
+type Refusal = typeof INVALID | typeof ENDED;
+
+/**
+ * Marks a support request refused. The auth middleware writes no response
+ * (it authenticates, nothing more); `refuseSupportRequest`, mounted right
+ * after it in app.ts, answers 401. A refused request has no user either way,
+ * so it is never the cookie's or Bearer's account.
+ */
+function refuse(req: Request, next: NextFunction, why: Refusal): void {
+  req.supportRefusal = why;
+  next();
+}
+
+/** Answers a support request the auth middleware refused (rule 1): 401, never served. */
+export function refuseSupportRequest(req: Request, res: Response, next: NextFunction): void {
+  if (req.supportRefusal) { res.status(401).json(req.supportRefusal); return; }
+  next();
 }
 
 /** The presented support credential, or null when the header is absent, repeated or empty. */
@@ -125,11 +140,11 @@ export function credentialFromRequest(req: Request): string | null {
  * Bearer token. The viewing's own routes receive `req.supportViewing` in any
  * state and decide for themselves; every other route requires it live.
  */
-export async function authenticateSupport(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function authenticateSupport(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const presented = credentialFromRequest(req);
-  if (!presented) return refuse(res, INVALID);
+  if (!presented) return refuse(req, next, INVALID);
   const v = await viewingByCredential(presented);
-  if (!v) return refuse(res, INVALID);
+  if (!v) return refuse(req, next, INVALID);
   req.supportViewing = v;
   const path = apiPath(req);
   if (path !== null && isViewingRoute(methodOf(req), path)) return next();
@@ -138,12 +153,12 @@ export async function authenticateSupport(req: Request, res: Response, next: Nex
     // A viewing not yet confirmed is not ended by a stray request from the
     // page that is starting it; only its own confirmation decides it.
     if (!v.endedAt && v.startedAt) await recordEnd(v.id, why);
-    return refuse(res, ENDED);
+    return refuse(req, next, ENDED);
   }
   const row = await loadAuthRow(v.memberId);
   if (!row) {
     await recordEnd(v.id, "member_gone");
-    return refuse(res, ENDED);
+    return refuse(req, next, ENDED);
   }
   req.user = authUserOf(row, { asSupport: true });
   logger.debug({ viewingId: v.id }, "[support] request served as the member");

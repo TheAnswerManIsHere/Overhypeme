@@ -42,6 +42,9 @@ declare global {
        * `authenticateSupport`; such a request never has `authSessionId`.
        */
       supportViewing?: ViewingRow | undefined;
+
+      /** Set when a presented support credential was refused; `refuseSupportRequest` answers it with 401. */
+      supportRefusal?: { code: string; error: string } | undefined;
     }
 
     export interface AuthedRequest {

@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { eq, inArray, like, or, sql } from "drizzle-orm";
-import type { Express } from "express";
+import express, { type Express } from "express";
+import { authMiddleware } from "../middlewares/authMiddleware.js";
 
 import { db } from "@workspace/db";
 import {
@@ -255,6 +256,15 @@ describe("rule 1 and the parked session", () => {
     const ended = await whoAmI({ [H]: credential, ...bearer(s2) });
     assert.equal(ended.status, 401);
     assert.equal(ended.body.code, "SUPPORT_VIEWING_ENDED");
+  });
+  it("the auth middleware alone never falls through to the admin's Bearer for a refused credential", async () => {
+    const admin = await account({ isAdmin: true });
+    const adminSid = await sidFor(admin);
+    const bare = express();
+    bare.use(authMiddleware);
+    bare.get("/who", (req, res) => { res.json({ user: req.user?.id ?? null, refused: req.supportRefusal?.code ?? null }); });
+    const res = await request(bare).get("/who").set({ [H]: "not-a-credential", ...bearer(adminSid) });
+    assert.deepEqual(res.body, { user: null, refused: "SUPPORT_VIEWING_INVALID" });
   });
 });
 
