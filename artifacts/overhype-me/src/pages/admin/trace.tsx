@@ -10,8 +10,8 @@
  * matched, and whether the meme, the picture and the account still exist.
  * When nothing matches it says what it tried.
  */
-import { useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { Link } from "wouter";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { Link, useSearch } from "wouter";
 import { AlertTriangle, ImageUp, Search } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { takeDownContent } from "@/lib/adminTakedown";
@@ -312,7 +312,9 @@ function RecordCard({ t }: { t: TracedRecord }) {
 }
 
 export default function AdminTrace() {
-  const [query, setQuery] = useState("");
+  // `?q=` traces at once: a member's picture attempt links here from the Users page (PLAN_ADMIN_USERS_SUPPORT.md, increment 4).
+  const asked = new URLSearchParams(useSearch()).get("q")?.trim() ?? "";
+  const [query, setQuery] = useState(asked);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TraceResult | null>(null);
@@ -337,11 +339,21 @@ export default function AdminTrace() {
     }
   }
 
+  function traceQuery(q: string) {
+    void run(() => fetch(`/api/admin/provenance/trace?q=${encodeURIComponent(q)}`, { credentials: "include" }), q);
+  }
+
+  useEffect(() => {
+    if (asked) traceQuery(asked);
+    // Once per link: a later search is the form's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     const q = query.trim();
     if (!q) return;
-    void run(() => fetch(`/api/admin/provenance/trace?q=${encodeURIComponent(q)}`, { credentials: "include" }), q);
+    traceQuery(q);
   }
 
   function traceFile(file: File | null | undefined) {

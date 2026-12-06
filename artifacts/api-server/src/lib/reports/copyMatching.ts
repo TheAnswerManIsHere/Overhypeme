@@ -20,7 +20,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  adminActionsTable,
   contentReportsTable,
   contentRestrictionsTable,
   preservationClaimsTable,
@@ -29,10 +28,10 @@ import {
   type KnownCopy,
   type ReportTargetKind,
 } from "@workspace/db/schema";
-import type { AdminAction } from "@workspace/api-zod";
 import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { placeRestriction, type Executor } from "./restrictions";
+import { insertReportAudit } from "./common";
 import { hashesOfPaths, itemsWithHashes, memesEmbedding, originalPaths } from "./targets";
 
 /**
@@ -173,10 +172,7 @@ export async function restrictCopy(tx: Executor, reportId: number, kind: ReportT
   )).limit(1);
   if (prior) return false;
   await placeRestriction(tx, { kind, key, cause: "known_copy", reportId, placedBy: null });
-  await tx.insert(adminActionsTable).values({
-    factId: null, actorId: null, action: "known_copy_restricted" satisfies AdminAction,
-    detail: { reportId, kind, key },
-  });
+  await insertReportAudit(tx, { kind, key, actorId: null, action: "known_copy_restricted", detail: { reportId, kind, key } });
   return true;
 }
 

@@ -208,7 +208,10 @@ describe("the response boundary", () => {
       ["account", await asAdmin(request(app).get(`/admin/users/${id}/account`))],
       ["sign-in", await asAdmin(request(app).get(`/admin/users/${id}/sign-in`))],
       ["email", await asAdmin(request(app).get(`/admin/users/${id}/email`))],
-      ...await Promise.all(["handles", "legal", "identities", "sessions", "choice-history", "contact-requests", "history"].map(async (list) =>
+      // Increment 4: the Content and safety read and its lists.
+      ["content", await asAdmin(request(app).get(`/admin/users/${id}/content`))],
+      ...await Promise.all(["handles", "legal", "identities", "sessions", "choice-history", "contact-requests", "history",
+        "pictures", "uploads", "memes", "attempts", "reports-about", "reports-by", "strikes", "quarantines", "cases"].map(async (list) =>
         [`list ${list}`, await asAdmin(request(app).get(`/admin/users/${id}/lists/${list}`))] as [string, request.Response])),
       ["send verification", await asAdmin(request(app).post(`/admin/users/${id}/send-verification`).send({ }))],
       ["send reset", await asAdmin(request(app).post(`/admin/users/${id}/send-password-reset`).send({}))],

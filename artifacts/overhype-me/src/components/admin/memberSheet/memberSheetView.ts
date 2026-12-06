@@ -360,11 +360,30 @@ export interface MemberHistoryEntry {
 }
 
 /** The lists the server pages by name (GET /admin/users/:id/lists/:list). */
-export type MemberListName = "handles" | "legal" | "identities" | "sessions" | "choice-history" | "contact-requests" | "history";
+export type MemberListName = "handles" | "legal" | "identities" | "sessions" | "choice-history" | "contact-requests" | "history"
+  | "pictures" | "uploads" | "memes" | "attempts" | "reports-about" | "reports-by" | "strikes" | "quarantines" | "cases";
+
+// ── Content and safety (increment 4; the API's lib/adminMemberContent.ts) ────
+
+/** Where an item stands; only `live` has a picture (the server decides, and gives no address otherwise). */
+export type ContentItemState = "quarantined" | "child_safety" | "preserved" | "restricted" | "rejected" | "deleted" | "friend" | "live";
+export interface ContentItem { key: string; state: ContentItemState; createdAt: string; deletedAt: string | null; imageUrl: string | null; slug: string | null; isPublic: boolean | null; note: string | null; reportId: number | null }
+export interface PictureAttempt { id: number; status: "in_progress" | "failed"; reason: string | null; errorCode: string | null; credit: "returned" | "spent" | "none"; createdAt: string; updatedAt: string }
+export interface ReportLine { id: number; category: string; targetKind: string; status: string; resolution: string | null; createdAt: string; closedAt: string | null }
+export interface StrikeLine { id: number; reportId: number; struckAt: string; voidedAt: string | null; voidReason: string | null }
+export interface QuarantineLine { id: number; source: string; classification: string | null; contentOrigin: string | null; createdAt: string; deletedAt: string | null; caseId: number | null }
+export interface CaseLine { id: number; status: string; createdAt: string; finishedAt: string | null }
+export interface ContentCounts { submissionsPending: number; submissionsRejected: number; facts: number; comments: number; reactions: number; shares: number; someonePermissions: number }
+export interface MemberContent {
+  pictures: Page<ContentItem>; uploads: Page<ContentItem>; memes: Page<ContentItem>; attempts: Page<PictureAttempt>;
+  reportsAbout: Page<ReportLine>; reportsBy: Page<ReportLine>; strikes: Page<StrikeLine>; quarantines: Page<QuarantineLine>; cases: Page<CaseLine>;
+  counts: ContentCounts;
+}
 
 export const loadAccount = (id: string, signal?: AbortSignal) => readJson<MemberAccount>(id, "account", "Couldn't load the account.", signal);
 export const loadSignIn = (id: string, signal?: AbortSignal) => readJson<MemberSignIn>(id, "sign-in", "Couldn't load sign-in.", signal);
 export const loadEmail = (id: string, signal?: AbortSignal) => readJson<MemberEmail>(id, "email", "Couldn't load email and support.", signal);
+export const loadContent = (id: string, signal?: AbortSignal) => readJson<MemberContent>(id, "content", "Couldn't load content and safety.", signal);
 
 export function loadListPage<T>(id: string, list: MemberListName, offset: number, signal?: AbortSignal): Promise<Page<T>> {
   return readJson<Page<T>>(id, `lists/${list}?offset=${offset}`, "Couldn't load more.", signal);

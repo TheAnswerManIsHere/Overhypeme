@@ -68,6 +68,22 @@ function trace(input: string) {
 }
 
 describe("AdminTrace", () => {
+  it("traces a linked ?q= at once, as a member's picture attempt links here (PLAN_ADMIN_USERS_SUPPORT.md, increment 4)", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => TRACED }) as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    const link = "/api/admin/eval/attempts/42/image";
+    window.history.pushState({}, "", `/admin/trace?q=${encodeURIComponent(link)}`);
+    try {
+      render(<AdminTrace />);
+      expect(await screen.findByText(/Found by the record id/)).toBeTruthy();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe(`/api/admin/provenance/trace?q=${encodeURIComponent(link)}`);
+      expect((screen.getByLabelText("Record id or link") as HTMLInputElement).value).toBe(link);
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
   it("shows the record, the request, the code version and the lookup that matched", async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, json: async () => TRACED }) as unknown as Response);
     vi.stubGlobal("fetch", fetchMock);
