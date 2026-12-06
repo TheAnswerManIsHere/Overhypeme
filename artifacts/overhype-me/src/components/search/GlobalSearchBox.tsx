@@ -181,6 +181,11 @@ export function GlobalSearchBox({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    // A keystroke that composes text (an input method choosing or confirming
+    // characters) belongs to the input method, never to a search shortcut:
+    // `isComposing`, and key code 229 for the confirming keystroke, which can
+    // arrive after composition has ended (MDN, keydown events with IME).
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => (rows.length ? (a + 1) % rows.length : -1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (rows.length ? (a <= 0 ? rows.length - 1 : a - 1) : -1)); }
     else if (e.key === "Escape") { if (open) { e.preventDefault(); close(); } }

@@ -229,6 +229,24 @@ describe("the search box", () => {
     expect(posts).toEqual([]);
   });
 
+  // PR #1665 round 2: a keystroke an input method uses to compose text is never a shortcut.
+  it("ignores Enter and arrows while an input method composes, then submits the typed search once", async () => {
+    const input = renderBox({ tags: 2 });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "tag" } });
+    await settle();
+    await screen.findAllByTestId("suggestion-tags");
+    fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(window.location.search).toBe("");
+    expect(posts).toEqual([]);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(window.location.search).toBe("?q=tag");
+    await waitFor(() => expect(posts).toEqual([{ query: "tag" }]));
+  });
+
   it("arrows and Enter take the highlighted suggestion", async () => {
     const input = renderBox({ tags: 2 });
     fireEvent.focus(input);
