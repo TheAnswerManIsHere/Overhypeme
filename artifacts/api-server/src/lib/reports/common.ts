@@ -46,13 +46,31 @@ export function contentOwnerSql(kind: ContentReport["targetKind"], key: string, 
   return sql`(SELECT u.id FROM users u WHERE u.id = COALESCE((${current[kind]} LIMIT 1), ${recorded}::varchar))`;
 }
 
+/**
+ * Write one audit entry about a reported item or its report: the one writer
+ * on the report paths, so every entry names the content's member
+ * (contentOwnerSql) and reaches their History. `kind` and `key` are the
+ * item's stored target; `snapshotOwner` the owner its report recorded.
+ */
+export async function insertReportAudit(
+  tx: Pick<Tx, "insert"> | Pick<typeof db, "insert">,
+  e: { kind: ContentReport["targetKind"]; key: string; snapshotOwner?: unknown; factId?: number | null; actorId: string | null; action: AdminAction; detail: Record<string, unknown> },
+): Promise<void> {
+  await tx.insert(adminActionsTable).values({
+    factId: e.factId ?? null,
+    subjectMemberId: contentOwnerSql(e.kind, e.key, e.snapshotOwner),
+    actorId: e.actorId,
+    action: e.action,
+    detail: e.detail,
+  });
+}
+
 /** Audit one decision about a report; `actorId` is null for the restoration task. */
 export async function record(tx: Pick<Tx, "select" | "insert">, actorId: string | null, action: AdminAction, report: ContentReport, detail: Record<string, unknown> = {}): Promise<void> {
-  await tx.insert(adminActionsTable).values({
+  await insertReportAudit(tx, {
+    kind: report.targetKind, key: report.targetKey, snapshotOwner: report.targetSnapshot["ownerId"],
     factId: await auditFactId(tx, report.targetKind, report.targetKey),
-    subjectMemberId: contentOwnerSql(report.targetKind, report.targetKey, report.targetSnapshot["ownerId"]),
-    actorId,
-    action,
+    actorId, action,
     detail: { reportId: report.id, kind: report.targetKind, key: report.targetKey, category: report.category, ...detail },
   });
 }

@@ -10,8 +10,9 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
-import type { ReportTargetKind } from "@workspace/db/schema";
+import { imagePromptAttemptsTable, type ReportTargetKind } from "@workspace/db/schema";
 import type { Page } from "./adminMemberBilling";
+import { pictureHasLedgerRow } from "./credits/pictures";
 import { memberFailureWords } from "./memberPictures/failures";
 import { childSafetyHoldsTargetSql } from "./reports/preservation";
 import { restrictedSql } from "./reports/restrictions";
@@ -112,33 +113,42 @@ const EXTRA: Record<ContentKind, { slug: SQL; isPublic: SQL; note: SQL; where: S
 function itemsReader(kind: ContentKind): Reader<ContentItem> {
   const k = KIND_SQL[kind];
   const x = EXTRA[kind];
-  return async (userId, offset, limit) => {
-    const where = sql`${k.owner} = ${userId} AND ${x.where}`;
-    const [rows, totals] = await Promise.all([
-      db.execute<{ key: string; state: ItemState; created_at: Date | string; deleted_at: Date | string | null; slug: string | null; is_public: boolean | null; note: string | null; report_id: string | number | null }>(sql`
-        SELECT ${k.key} AS key, ${itemStateSql(kind)} AS state, t.created_at, t.deleted_at, ${x.slug} AS slug, ${x.isPublic} AS is_public, ${x.note} AS note,
-               COALESCE(
-                 (SELECT pc.report_id FROM preservation_claims pc WHERE pc.target_kind = ${kind} AND pc.target_key = ${k.key} AND pc.released_at IS NULL ORDER BY pc.id DESC LIMIT 1),
-                 (SELECT cr.report_id FROM content_restrictions cr WHERE cr.target_kind = ${kind} AND cr.target_key = ${k.key} AND cr.lifted_at IS NULL AND cr.report_id IS NOT NULL ORDER BY cr.id DESC LIMIT 1)
-               ) AS report_id
-          FROM ${k.from} WHERE ${where}
-         ORDER BY t.created_at DESC, ${k.key} DESC LIMIT ${limit} OFFSET ${offset}`),
-      db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM ${k.from} WHERE ${where}`),
-    ]);
-    const items = rows.rows.map((r): ContentItem => {
-      const live = r.state === "live";
-      return {
-        key: r.key, state: r.state, createdAt: iso(r.created_at)!, deletedAt: iso(r.deleted_at),
-        imageUrl: live ? adminImageUrl(userId, kind, r.key) : null,
-        slug: live ? r.slug : null, isPublic: r.is_public, note: r.note, reportId: r.report_id == null ? null : Number(r.report_id),
-      };
-    });
-    return { rows: items, total: totals.rows[0]?.total ?? 0, offset, limit };
-  };
+  type R = { key: string; state: ItemState; created_at: Date | string; deleted_at: Date | string | null; slug: string | null; is_public: boolean | null; note: string | null; report_id: string | number | null };
+  return (userId, offset, limit) => pagedRows<R, ContentItem>({
+    select: sql`${k.key} AS key, ${itemStateSql(kind)} AS state, t.created_at, t.deleted_at, ${x.slug} AS slug, ${x.isPublic} AS is_public, ${x.note} AS note,
+      COALESCE(
+        (SELECT pc.report_id FROM preservation_claims pc WHERE pc.target_kind = ${kind} AND pc.target_key = ${k.key} AND pc.released_at IS NULL ORDER BY pc.id DESC LIMIT 1),
+        (SELECT cr.report_id FROM content_restrictions cr WHERE cr.target_kind = ${kind} AND cr.target_key = ${k.key} AND cr.lifted_at IS NULL AND cr.report_id IS NOT NULL ORDER BY cr.id DESC LIMIT 1)
+      ) AS report_id`,
+    from: k.from, where: sql`${k.owner} = ${userId} AND ${x.where}`, order: sql`t.created_at DESC, ${k.key} DESC`,
+  }, offset, limit, (r) => {
+    const live = r.state === "live";
+    return {
+      key: r.key, state: r.state, createdAt: iso(r.created_at)!, deletedAt: iso(r.deleted_at),
+      imageUrl: live ? adminImageUrl(userId, kind, r.key) : null,
+      slug: live ? r.slug : null, isPublic: r.is_public, note: r.note, reportId: r.report_id == null ? null : Number(r.report_id),
+    };
+  });
 }
 
 function iso(v: Date | string | null): string | null {
   return v == null ? null : new Date(v).toISOString();
+}
+
+type Row = Record<string, unknown>;
+
+/**
+ * One page of `select` over `from` and `where`, in `order`, with its total:
+ * one query when the first page holds every row, a count beside it otherwise.
+ */
+async function pagedRows<R extends Row, T>(
+  q: { select: SQL; from: SQL; where: SQL; order: SQL },
+  offset: number, limit: number, map: (r: R) => T,
+): Promise<Page<T>> {
+  const { rows } = await db.execute<R>(sql`SELECT ${q.select} FROM ${q.from} WHERE ${q.where} ORDER BY ${q.order} LIMIT ${limit} OFFSET ${offset}`);
+  const total = offset === 0 && rows.length < limit ? rows.length
+    : (await db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM ${q.from} WHERE ${q.where}`)).rows[0]?.total ?? 0;
+  return { rows: (rows as R[]).map(map), total, offset, limit };
 }
 
 // ── Picture attempts ─────────────────────────────────────────────────────────
@@ -159,34 +169,24 @@ export interface PictureAttempt {
  * still in progress, or failed (an error, or a credit returned). Delivered
  * ones are the Pictures list.
  */
-const attempts: Reader<PictureAttempt> = async (userId, offset, limit) => {
-  // The ref the ledger writes for an attempt's credit (lib/credits/pictures.ts, pictureRef).
-  const spent = sql`EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.kind = 'picture_spend' AND cl.ref = 'picture:' || a.id)`;
-  const returned = sql`EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.kind = 'picture_return' AND cl.ref = 'picture:' || a.id)`;
-  const where = sql`a.user_id = ${userId} AND a.member_request_id IS NOT NULL AND a.generated_image_object_path IS NULL
-    AND NOT EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = a.id)`;
-  const [rows, totals] = await Promise.all([
-    db.execute<{ id: string | number; error: string | null; error_code: string | null; spent: boolean; returned: boolean; created_at: Date | string; updated_at: Date | string }>(sql`
-      SELECT a.id, a.error, a.error_code, ${spent} AS spent, ${returned} AS returned, a.created_at, a.updated_at
-        FROM image_prompt_attempts a WHERE ${where}
-       ORDER BY a.created_at DESC, a.id DESC LIMIT ${limit} OFFSET ${offset}`),
-    db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM image_prompt_attempts a WHERE ${where}`),
-  ]);
+const attempts: Reader<PictureAttempt> = (userId, offset, limit) => pagedRows<{ id: string | number; error: string | null; error_code: string | null; spent: boolean; returned: boolean; created_at: Date | string; updated_at: Date | string }, PictureAttempt>({
+  select: sql`image_prompt_attempts.id, error, error_code, ${pictureHasLedgerRow("picture_spend", imagePromptAttemptsTable.id)} AS spent,
+    ${pictureHasLedgerRow("picture_return", imagePromptAttemptsTable.id)} AS returned, created_at, updated_at`,
+  from: sql`image_prompt_attempts`,
+  where: sql`user_id = ${userId} AND member_request_id IS NOT NULL AND generated_image_object_path IS NULL
+    AND NOT EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = image_prompt_attempts.id)`,
+  order: sql`created_at DESC, image_prompt_attempts.id DESC`,
+}, offset, limit, (r) => {
+  const failed = r.error != null || r.returned;
   return {
-    rows: rows.rows.map((r) => {
-      const failed = r.error != null || r.returned;
-      return {
-        id: Number(r.id),
-        status: failed ? "failed" : "in_progress",
-        reason: failed ? memberFailureWords(r.error_code) : null,
-        errorCode: r.error_code,
-        credit: r.returned ? "returned" : r.spent ? "spent" : "none",
-        createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at)!,
-      } satisfies PictureAttempt;
-    }),
-    total: totals.rows[0]?.total ?? 0, offset, limit,
+    id: Number(r.id),
+    status: failed ? "failed" : "in_progress",
+    reason: failed ? memberFailureWords(r.error_code) : null,
+    errorCode: r.error_code,
+    credit: r.returned ? "returned" : r.spent ? "spent" : "none",
+    createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at)!,
   };
-};
+});
 
 // ── Safety records ───────────────────────────────────────────────────────────
 
@@ -201,22 +201,13 @@ export interface ReportLine {
 }
 
 function reportsReader(where: (userId: string) => SQL): Reader<ReportLine> {
-  return async (userId, offset, limit) => {
-    const w = where(userId);
-    const [rows, totals] = await Promise.all([
-      db.execute<{ id: string | number; category: string; target_kind: string; status: string; resolution: string | null; created_at: Date | string; closed_at: Date | string | null }>(sql`
-        SELECT r.id, r.category, r.target_kind, r.status, r.resolution, r.created_at, r.closed_at
-          FROM content_reports r WHERE ${w} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit} OFFSET ${offset}`),
-      db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM content_reports r WHERE ${w}`),
-    ]);
-    return {
-      rows: rows.rows.map((r) => ({
-        id: Number(r.id), category: r.category, targetKind: r.target_kind, status: r.status, resolution: r.resolution,
-        createdAt: iso(r.created_at)!, closedAt: iso(r.closed_at),
-      })),
-      total: totals.rows[0]?.total ?? 0, offset, limit,
-    };
-  };
+  return (userId, offset, limit) => pagedRows<{ id: string | number; category: string; target_kind: string; status: string; resolution: string | null; created_at: Date | string; closed_at: Date | string | null }, ReportLine>({
+    select: sql`r.id, r.category, r.target_kind, r.status, r.resolution, r.created_at, r.closed_at`,
+    from: sql`content_reports r`, where: where(userId), order: sql`r.created_at DESC, r.id DESC`,
+  }, offset, limit, (r) => ({
+    id: Number(r.id), category: r.category, targetKind: r.target_kind, status: r.status, resolution: r.resolution,
+    createdAt: iso(r.created_at)!, closedAt: iso(r.closed_at),
+  }));
 }
 
 /** Reports about their content: the owner the report recorded when it arrived (lib/reports/intake.ts). */
@@ -227,55 +218,31 @@ const reportsBy = reportsReader((userId) => sql`r.reporter_user_id = ${userId}`)
 export interface StrikeLine { id: number; reportId: number; struckAt: string; voidedAt: string | null; voidReason: string | null }
 
 /** Copyright strikes against them, each with the notice's report. */
-const strikes: Reader<StrikeLine> = async (userId, offset, limit) => {
-  const [rows, totals] = await Promise.all([
-    db.execute<{ id: string | number; report_id: string | number; struck_at: Date | string; voided_at: Date | string | null; void_reason: string | null }>(sql`
-      SELECT s.id, n.report_id, s.struck_at, s.voided_at, s.void_reason
-        FROM copyright_strikes s JOIN copyright_notices n ON n.id = s.notice_id
-       WHERE s.user_id = ${userId} ORDER BY s.struck_at DESC, s.id DESC LIMIT ${limit} OFFSET ${offset}`),
-    db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM copyright_strikes s WHERE s.user_id = ${userId}`),
-  ]);
-  return {
-    rows: rows.rows.map((r) => ({ id: Number(r.id), reportId: Number(r.report_id), struckAt: iso(r.struck_at)!, voidedAt: iso(r.voided_at), voidReason: r.void_reason })),
-    total: totals.rows[0]?.total ?? 0, offset, limit,
-  };
-};
+const strikes: Reader<StrikeLine> = (userId, offset, limit) => pagedRows<{ id: string | number; report_id: string | number; struck_at: Date | string; voided_at: Date | string | null; void_reason: string | null }, StrikeLine>({
+  select: sql`s.id, n.report_id, s.struck_at, s.voided_at, s.void_reason`,
+  from: sql`copyright_strikes s JOIN copyright_notices n ON n.id = s.notice_id`,
+  where: sql`s.user_id = ${userId}`, order: sql`s.struck_at DESC, s.id DESC`,
+}, offset, limit, (r) => ({ id: Number(r.id), reportId: Number(r.report_id), struckAt: iso(r.struck_at)!, voidedAt: iso(r.voided_at), voidReason: r.void_reason }));
 
 export interface QuarantineLine { id: number; source: string; classification: string | null; contentOrigin: string | null; createdAt: string; deletedAt: string | null; caseId: number | null }
 
 /** Quarantine records naming them, each with the child-safety case it opened, if any. Never the evidence. */
-const quarantines: Reader<QuarantineLine> = async (userId, offset, limit) => {
-  const [rows, totals] = await Promise.all([
-    db.execute<{ id: string | number; source: string; classification: string | null; content_origin: string | null; created_at: Date | string; deleted_at: Date | string | null; case_id: string | number | null }>(sql`
-      SELECT q.id, q.source, q.classification, q.content_origin, q.created_at, q.deleted_at,
-             (SELECT min(n.id) FROM ncmec_reports n WHERE n.quarantine_id = q.id) AS case_id
-        FROM quarantined_memes q WHERE q.user_id = ${userId} ORDER BY q.created_at DESC, q.id DESC LIMIT ${limit} OFFSET ${offset}`),
-    db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM quarantined_memes q WHERE q.user_id = ${userId}`),
-  ]);
-  return {
-    rows: rows.rows.map((r) => ({
-      id: Number(r.id), source: r.source, classification: r.classification, contentOrigin: r.content_origin,
-      createdAt: iso(r.created_at)!, deletedAt: iso(r.deleted_at), caseId: r.case_id == null ? null : Number(r.case_id),
-    })),
-    total: totals.rows[0]?.total ?? 0, offset, limit,
-  };
-};
+const quarantines: Reader<QuarantineLine> = (userId, offset, limit) => pagedRows<{ id: string | number; source: string; classification: string | null; content_origin: string | null; created_at: Date | string; deleted_at: Date | string | null; case_id: string | number | null }, QuarantineLine>({
+  select: sql`q.id, q.source, q.classification, q.content_origin, q.created_at, q.deleted_at,
+    (SELECT min(n.id) FROM ncmec_reports n WHERE n.quarantine_id = q.id) AS case_id`,
+  from: sql`quarantined_memes q`, where: sql`q.user_id = ${userId}`, order: sql`q.created_at DESC, q.id DESC`,
+}, offset, limit, (r) => ({
+  id: Number(r.id), source: r.source, classification: r.classification, contentOrigin: r.content_origin,
+  createdAt: iso(r.created_at)!, deletedAt: iso(r.deleted_at), caseId: r.case_id == null ? null : Number(r.case_id),
+}));
 
 export interface CaseLine { id: number; status: string; createdAt: string; finishedAt: string | null }
 
 /** Child-safety cases naming them. Never the evidence. */
-const cases: Reader<CaseLine> = async (userId, offset, limit) => {
-  const [rows, totals] = await Promise.all([
-    db.execute<{ id: string | number; submission_status: string; created_at: Date | string; finished_at: Date | string | null }>(sql`
-      SELECT n.id, n.submission_status, n.created_at, n.finished_at FROM ncmec_reports n
-       WHERE n.user_id = ${userId} ORDER BY n.created_at DESC, n.id DESC LIMIT ${limit} OFFSET ${offset}`),
-    db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM ncmec_reports n WHERE n.user_id = ${userId}`),
-  ]);
-  return {
-    rows: rows.rows.map((r) => ({ id: Number(r.id), status: r.submission_status, createdAt: iso(r.created_at)!, finishedAt: iso(r.finished_at) })),
-    total: totals.rows[0]?.total ?? 0, offset, limit,
-  };
-};
+const cases: Reader<CaseLine> = (userId, offset, limit) => pagedRows<{ id: string | number; submission_status: string; created_at: Date | string; finished_at: Date | string | null }, CaseLine>({
+  select: sql`n.id, n.submission_status, n.created_at, n.finished_at`,
+  from: sql`ncmec_reports n`, where: sql`n.user_id = ${userId}`, order: sql`n.created_at DESC, n.id DESC`,
+}, offset, limit, (r) => ({ id: Number(r.id), status: r.submission_status, createdAt: iso(r.created_at)!, finishedAt: iso(r.finished_at) }));
 
 // ── Counts ───────────────────────────────────────────────────────────────────
 

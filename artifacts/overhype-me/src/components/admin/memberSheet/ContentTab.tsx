@@ -86,6 +86,16 @@ function ItemList({ memberId, list, kind, first, empty }: { memberId: string; li
   return <PagedList<ContentItem> memberId={memberId} list={list} first={first} empty={empty} testId={`member-${list}`} render={(item) => <ItemRow key={item.key} item={item} kind={kind} />} />;
 }
 
+/** One titled list among the safety records. */
+function Titled({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <h4 className="text-xs font-semibold text-foreground">{title}</h4>
+      {children}
+    </div>
+  );
+}
+
 function ReportRow({ r }: { r: ReportLine }) {
   return (
     <li key={r.id} className="px-2 py-1.5 flex flex-wrap gap-x-3">
@@ -101,16 +111,13 @@ function ReportRow({ r }: { r: ReportLine }) {
 function SafetyRecords({ memberId, c }: { memberId: string; c: { reportsAbout: Page<ReportLine>; reportsBy: Page<ReportLine>; strikes: Page<StrikeLine>; quarantines: Page<QuarantineLine>; cases: Page<CaseLine> } }) {
   return (
     <div className="space-y-3">
-      <div className="space-y-1">
-        <h4 className="text-xs font-semibold text-foreground">Reports about their content</h4>
+      <Titled title="Reports about their content">
         <PagedList<ReportLine> memberId={memberId} list="reports-about" first={c.reportsAbout} empty="No reports about their content." testId="member-reports-about" render={(r) => <ReportRow key={r.id} r={r} />} />
-      </div>
-      <div className="space-y-1">
-        <h4 className="text-xs font-semibold text-foreground">Reports they made</h4>
+      </Titled>
+      <Titled title="Reports they made">
         <PagedList<ReportLine> memberId={memberId} list="reports-by" first={c.reportsBy} empty="No reports made while signed in." testId="member-reports-by" render={(r) => <ReportRow key={r.id} r={r} />} />
-      </div>
-      <div className="space-y-1">
-        <h4 className="text-xs font-semibold text-foreground">Copyright strikes</h4>
+      </Titled>
+      <Titled title="Copyright strikes">
         <PagedList<StrikeLine>
           memberId={memberId} list="strikes" first={c.strikes} empty="No copyright strikes." testId="member-strikes"
           render={(s) => (
@@ -121,9 +128,8 @@ function SafetyRecords({ memberId, c }: { memberId: string; c: { reportsAbout: P
             </li>
           )}
         />
-      </div>
-      <div className="space-y-1">
-        <h4 className="text-xs font-semibold text-foreground">Quarantine records</h4>
+      </Titled>
+      <Titled title="Quarantine records">
         <PagedList<QuarantineLine>
           memberId={memberId} list="quarantines" first={c.quarantines} empty="No quarantine records." testId="member-quarantines"
           render={(q) => (
@@ -136,9 +142,8 @@ function SafetyRecords({ memberId, c }: { memberId: string; c: { reportsAbout: P
             </li>
           )}
         />
-      </div>
-      <div className="space-y-1">
-        <h4 className="text-xs font-semibold text-foreground">Child-safety cases</h4>
+      </Titled>
+      <Titled title="Child-safety cases">
         <PagedList<CaseLine>
           memberId={memberId} list="cases" first={c.cases} empty="No child-safety cases." testId="member-cases"
           render={(k) => (
@@ -149,7 +154,7 @@ function SafetyRecords({ memberId, c }: { memberId: string; c: { reportsAbout: P
             </li>
           )}
         />
-      </div>
+      </Titled>
     </div>
   );
 }
