@@ -34,6 +34,7 @@ import { sessionBelongsToUser } from "./auth";
 import type { Page } from "./adminMemberBilling";
 import { normalizeAddress } from "./emailChoices";
 import { readSignInThrottle, type SignInThrottle } from "./signInThrottle";
+import { CONTENT_LISTS } from "./adminMemberContent";
 
 /** Each list's page; Show more reads the next. */
 export const MEMBER_LIST_PAGE = 25;
@@ -306,7 +307,8 @@ const history: Reader<MemberHistoryEntry> = async (userId, offset, limit) => {
 
 // ── The lists, paged by name ─────────────────────────────────────────────────
 
-/** Every paged list of the three tabs and History, by the name its route takes. */
+/** Every paged list of the member's tabs and History, by the name its route takes; Content and safety's are lib/adminMemberContent.ts's. */
 export const MEMBER_LISTS: Record<string, Reader<unknown>> = {
   handles, legal, identities, sessions, "choice-history": choiceHistory, "contact-requests": contactRequests, history,
+  ...CONTENT_LISTS,
 };

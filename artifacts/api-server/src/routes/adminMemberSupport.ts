@@ -1,12 +1,18 @@
 /**
- * @purpose The member sheet's Account, Sign-in, and Email and support tabs and its History on Admin → Users (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 3): each tab's read, every paged list by name, and the sign-in and email tools — send a password-reset or verification email (the member flows' own emails; the console never sees a link), sign out everywhere, clear the sign-in throttle for their address, and switch an email choice off (never on). Every change records itself in History in its own transaction and answers with the member as stored.
+ * @purpose The member sheet's Account, Sign-in, Email and support, and Content and safety tabs and its History on Admin → Users (plan PLAN_ADMIN_USERS_SUPPORT.md, increments 3 and 4): each tab's read, the member's live pictures through an admin-authorized read, every paged list by name, and the sign-in and email tools — send a password-reset or verification email (the member flows' own emails; the console never sees a link), sign out everywhere, clear the sign-in throttle for their address, and switch an email choice off (never on). Every change records itself in History in its own transaction and answers with the member as stored.
  * @subsystem accounts-auth
  */
 import { Router, type IRouter, type Request, type Response } from "express";
+import { pipeline } from "node:stream/promises";
+import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { MEMBER_LIST_PAGE, MEMBER_LISTS, readMemberAccount, readMemberEmail, readMemberSignIn } from "../lib/adminMemberSupport";
 import { loadAdminMember } from "../lib/adminMemberView";
+import { isContentKind, itemIsLiveFor, readMemberContent } from "../lib/adminMemberContent";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { childSafetyRefusesPath } from "../lib/reports/preservation";
+import { originalPaths } from "../lib/reports/targets";
 import { queuePasswordResetEmail, sendVerificationEmail } from "../lib/accountEmails";
 import { revokeUserSessions, type DbTransaction as Tx } from "../lib/auth";
 import { isListTopic, readChoicesBackfilled, setChoice } from "../lib/emailChoices";
@@ -53,8 +59,47 @@ function tabRead(name: string, read: (id: string, email: string | null) => Promi
 router.get("/admin/users/:id/account", requireAdmin, tabRead("the account", (id) => readMemberAccount(id)));
 router.get("/admin/users/:id/sign-in", requireAdmin, tabRead("sign-in", readMemberSignIn));
 router.get("/admin/users/:id/email", requireAdmin, tabRead("email and support", readMemberEmail));
+router.get("/admin/users/:id/content", requireAdmin, tabRead("content and safety", (id) => readMemberContent(id)));
 
-/** One page of a named list (handles, legal, identities, sessions, choice-history, contact-requests, history). */
+const storage = new ObjectStorageService();
+
+/**
+ * One of the member's live pictures, uploads or memes, read for the console
+ * (plan, increment 4: "an image reaches the admin's browser only through an
+ * admin-authorized read, never by loosening an object's access"). Served only
+ * while the item is this member's and its state is live, decided by the same
+ * expression the listing uses; quarantined, held, preserved and restricted
+ * content is a 404, as is any file child safety governs.
+ */
+router.get("/admin/users/:id/content/image", requireAdmin, async (req: Request, res: Response) => {
+  const id = String(req.params["id"] ?? "");
+  const kind = String(req.query["kind"] ?? "");
+  const key = String(req.query["key"] ?? "");
+  res.setHeader("Cache-Control", "private, no-store");
+  try {
+    if (!isContentKind(kind) || key === "" || !(await itemIsLiveFor(id, kind, key))) { res.status(404).json({ error: "image_not_found" }); return; }
+    for (const path of await originalPaths(kind, key)) {
+      if (await childSafetyRefusesPath(path)) { res.status(404).json({ error: "image_not_found" }); return; }
+      try {
+        const response = await storage.downloadObject(await storage.getObjectEntityFile(path), 0);
+        if (!response.ok) continue;
+        res.setHeader("Content-Type", response.headers.get("content-type") || "image/png");
+        if (response.body) await pipeline(Readable.fromWeb(response.body as never), res);
+        else res.end();
+        return;
+      } catch (err) {
+        if (res.headersSent) { res.destroy(); return; }
+        logger.debug({ err, path }, "[admin] member picture candidate unreadable");
+      }
+    }
+    res.status(404).json({ error: "image_not_found" });
+  } catch (err) {
+    logger.error({ err, userId: id }, "[admin] member picture read failed");
+    if (!res.headersSent) res.status(500).json({ error: "Couldn't load the picture." });
+  }
+});
+
+/** One page of a named list (MEMBER_LISTS: the Account, Sign-in, Email and support, and Content and safety lists, and History). */
 router.get("/admin/users/:id/lists/:list", requireAdmin, async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const reader = Object.hasOwn(MEMBER_LISTS, String(req.params["list"])) ? MEMBER_LISTS[String(req.params["list"])] : undefined;

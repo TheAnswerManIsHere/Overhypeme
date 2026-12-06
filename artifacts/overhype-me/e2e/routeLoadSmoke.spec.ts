@@ -589,6 +589,11 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       await expect(page.locator("#suspend-member-note"), "1110: a left draft's note is discarded").toHaveValue("");
       await expect(page.locator("#suspend-reason"), "1110: a left draft's reason is discarded").toHaveValue("");
 
+      // Support desk, increment 4 — Content and safety reads the real server: a new member's
+      // pictures, attempts and safety records are each said to be empty, in words.
+      await expect(sheet.getByTestId("member-pictures").getByText("No pictures."), "inc4: pictures read").toBeVisible();
+      await expect(sheet.getByTestId("member-reports-about").getByText("No reports about their content."), "inc4: safety records read").toBeVisible();
+
       // Launch Phase 5, Increment 6a — suspend with a reason, shown to the admin with a tag; unsuspend clears it.
       const suspend = sheet.getByTestId("member-suspension").getByRole("button", { name: "Suspend", exact: true });
       await expect(suspend, "6a: suspending needs a reason").toBeDisabled();

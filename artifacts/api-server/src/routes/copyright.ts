@@ -11,13 +11,13 @@ import { Router, type Request, type Response } from "express";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@workspace/db";
-import { REPORT_TARGET_KINDS, adminActionsTable, type ContentReport } from "@workspace/db/schema";
-import type { AdminAction } from "@workspace/api-zod";
+import { REPORT_TARGET_KINDS, type ContentReport } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { referenceFor } from "../lib/reports/mail";
-import { ReportActionError } from "../lib/reports/common";
+import { ReportActionError, insertReportAudit } from "../lib/reports/common";
+import { resolveTarget } from "../lib/reports/targets";
 import { Note, act, adminId, idParam, str } from "./reportRouteHelpers";
 import { submitReport } from "../lib/reports/intake";
 import { childSafetyHoldsTargetSql } from "../lib/reports/preservation";
@@ -220,9 +220,10 @@ router.post("/admin/copyright/notices", requireAdmin, async (req, res) => {
     notice: { receivedAt: b.receivedAt, channel: b.channel, enteredBy: adminId(req) },
   }, req);
   if (result.outcome !== "received") { res.status(409).json({ error: "That notice was not recorded." }); return; }
-  await db.insert(adminActionsTable).values({
-    actorId: adminId(req),
-    action: "copyright_notice_entered" satisfies AdminAction,
+  await insertReportAudit(db, {
+    // The notice names the item as entered (a meme by its link); the member is read from the item it resolves to.
+    kind: b.kind, key: (await resolveTarget(b.kind, b.key)).key,
+    actorId: adminId(req), action: "copyright_notice_entered",
     detail: { reference: result.reference, kind: b.kind, key: b.key, channel: b.channel, receivedAt: b.receivedAt.toISOString() },
   });
   res.status(201).json({ reference: result.reference });

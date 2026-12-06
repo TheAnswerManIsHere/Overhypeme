@@ -11,7 +11,6 @@
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  adminActionsTable,
   contentReportsTable,
   contentRestrictionsTable,
   factsTable,
@@ -22,7 +21,6 @@ import {
   type ContentReport,
   type ReportTargetKind,
 } from "@workspace/db/schema";
-import type { AdminAction } from "@workspace/api-zod";
 import { setCommentRestriction } from "../comments/lifecycle";
 import { ObjectStorageService } from "../objectStorage";
 import { quarantineImage } from "../moderation/quarantine";
@@ -34,7 +32,7 @@ import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { renderStoredMeme } from "../memeBake";
 import { notifyOwner, notifyReporter, referenceFor } from "./mail";
 import { positiveInt } from "./targets";
-import { ReportActionError, auditFactId, record, type Tx } from "./common";
+import { ReportActionError, auditFactId, insertReportAudit, record, type Tx } from "./common";
 import { acceptNoticeIn } from "./copyright";
 import { discoverCopies, enterCopyBoundary, isIntimate } from "./copyMatching";
 import { releaseSomeoneElseReport, qualifyingReportSql, someoneElseOf, upholdSomeoneElse } from "./someoneElse";
@@ -219,8 +217,16 @@ export async function liftOneRestriction(restrictionId: number, adminId: string,
         .from(contentReportsTable).where(eq(contentReportsTable.id, x.reportId)).limit(1);
       if (r?.status === "closed" && r.resolution === "upheld") await releaseSomeoneElseReport(tx, x.reportId);
     }
-    await tx.insert(adminActionsTable).values({
-      factId: await auditFactId(tx, x.targetKind, x.targetKey), actorId: adminId, action: "restriction_lifted" satisfies AdminAction,
+    // The owner its report recorded names the member when the item itself is
+    // gone (purged after its copy was kept), but only for the report's own
+    // item: a known copy's lift is never put on the original's owner.
+    const [ownReport] = x.reportId === null ? [] : await tx.select({ snapshot: contentReportsTable.targetSnapshot })
+      .from(contentReportsTable).where(and(eq(contentReportsTable.id, x.reportId),
+        eq(contentReportsTable.targetKind, x.targetKind), eq(contentReportsTable.targetKey, x.targetKey))).limit(1);
+    await insertReportAudit(tx, {
+      kind: x.targetKind, key: x.targetKey, snapshotOwner: ownReport?.snapshot["ownerId"],
+      factId: await auditFactId(tx, x.targetKind, x.targetKey),
+      actorId: adminId, action: "restriction_lifted",
       detail: { restrictionId, kind: x.targetKind, key: x.targetKey, cause: x.cause, reason },
     });
     return x;

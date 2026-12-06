@@ -10,8 +10,8 @@
  * matched, and whether the meme, the picture and the account still exist.
  * When nothing matches it says what it tried.
  */
-import { useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { Link } from "wouter";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { Link, useSearch } from "wouter";
 import { AlertTriangle, ImageUp, Search } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { takeDownContent } from "@/lib/adminTakedown";
@@ -80,6 +80,49 @@ interface TraceResult {
   matches: TracedRecord[];
   tried: string[];
   note: string | null;
+  /** A render attempt that has made no picture: its own record and the requests sent for it. */
+  attempt?: UnfinishedAttempt | null;
+}
+
+interface UnfinishedAttempt {
+  id: number;
+  status: "in_progress" | "failed";
+  error: string | null;
+  errorCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  requests: Array<GenerationRequest & { vendorStatus: string | null; vendorStatusAt: string | null }>;
+}
+
+/** An attempt with no picture: what it recorded, and each request sent for it, oldest first. */
+function AttemptCard({ a }: { a: UnfinishedAttempt }) {
+  return (
+    <div className="rounded-sm border border-border bg-background p-3 space-y-3" data-testid="trace-attempt">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="text-sm font-bold text-foreground">Render attempt {a.id}</span>
+        <span className={`text-xs font-semibold ${a.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>{a.status === "failed" ? "Failed" : "In progress"}</span>
+      </div>
+      <div>
+        <Row label="Started">{when(a.createdAt)}</Row>
+        <Row label="Last changed">{when(a.updatedAt)}</Row>
+        {a.error && <Row label="Error">{a.error}{a.errorCode ? <span className="font-mono text-muted-foreground"> ({a.errorCode})</span> : null}</Row>}
+      </div>
+      {a.requests.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No request was sent to an engine for it.</p>
+      ) : (
+        <ul className="text-xs space-y-2">
+          {a.requests.map((r) => (
+            <li key={r.id} className="rounded-sm border border-border p-2">
+              <Row label="Request">{r.id} · {when(r.createdAt)}</Row>
+              <Row label="Engine"><span className="font-mono">{r.engineId ?? r.endpointId}</span></Row>
+              <Row label="Engine status">{r.vendorStatus ?? "not recorded"}{r.vendorStatusAt ? `, ${when(r.vendorStatusAt)}` : ""}</Row>
+              {r.vendorRequestId && <Row label="Engine request id"><span className="font-mono">{r.vendorRequestId}</span></Row>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -312,7 +355,9 @@ function RecordCard({ t }: { t: TracedRecord }) {
 }
 
 export default function AdminTrace() {
-  const [query, setQuery] = useState("");
+  // `?q=` traces at once: a member's picture attempt links here from the Users page (PLAN_ADMIN_USERS_SUPPORT.md, increment 4).
+  const asked = new URLSearchParams(useSearch()).get("q")?.trim() ?? "";
+  const [query, setQuery] = useState(asked);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TraceResult | null>(null);
@@ -337,11 +382,21 @@ export default function AdminTrace() {
     }
   }
 
+  function traceQuery(q: string) {
+    void run(() => fetch(`/api/admin/provenance/trace?q=${encodeURIComponent(q)}`, { credentials: "include" }), q);
+  }
+
+  useEffect(() => {
+    if (asked) traceQuery(asked);
+    // Once per link: a later search is the form's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     const q = query.trim();
     if (!q) return;
-    void run(() => fetch(`/api/admin/provenance/trace?q=${encodeURIComponent(q)}`, { credentials: "include" }), q);
+    traceQuery(q);
   }
 
   function traceFile(file: File | null | undefined) {
@@ -435,6 +490,7 @@ export default function AdminTrace() {
                 {result.note && <p className="text-foreground">{result.note}</p>}
               </div>
             )}
+            {result.attempt && <AttemptCard a={result.attempt} />}
             {result.matches.map((t) => <RecordCard key={t.record.id} t={t} />)}
             <details className="text-xs text-muted-foreground" open={result.method === null || ["metadata", "hash", "watermark"].includes(result.method)}>
               <summary className="cursor-pointer">What was tried</summary>
