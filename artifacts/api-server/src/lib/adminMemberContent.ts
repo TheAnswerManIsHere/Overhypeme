@@ -212,8 +212,12 @@ function reportsReader(where: (userId: string) => SQL): Reader<ReportLine> {
 
 /** Reports about their content: the owner the report recorded when it arrived (lib/reports/intake.ts). */
 const reportsAbout = reportsReader((userId) => sql`r.target_snapshot->>'ownerId' = ${userId}`);
-/** Reports they made while signed in. */
-const reportsBy = reportsReader((userId) => sql`r.reporter_user_id = ${userId}`);
+/**
+ * Reports they made while signed in: a member report names them in
+ * `reporter_user_id`; a legal one (copyright, a minor, about me) keeps that
+ * column empty and names the signed-in account in its form (lib/reports/intake.ts).
+ */
+const reportsBy = reportsReader((userId) => sql`(r.reporter_user_id = ${userId} OR (r.intake = 'legal' AND r.form->>'signedInAs' = ${userId}))`);
 
 export interface StrikeLine { id: number; reportId: number; struckAt: string; voidedAt: string | null; voidReason: string | null }
 

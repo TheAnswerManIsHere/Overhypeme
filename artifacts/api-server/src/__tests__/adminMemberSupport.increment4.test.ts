@@ -41,6 +41,8 @@ import { restrictCopy } from "../lib/reports/copyMatching.js";
 import { scrubMemberActionsAtPurge } from "../lib/memberAudit.js";
 import { liftOneRestriction } from "../lib/reports/actions.js";
 import { traceIdOrLink } from "../lib/provenance/trace.js";
+import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
+import type { Request } from "express";
 import { withCast } from "./helpers/gagCast.js";
 
 const RUN = randomUUID().slice(0, 8);
@@ -393,5 +395,33 @@ describe("a lifted restriction names the member (Codex round 1, 4814107050)", ()
     const forRestriction = (rid: number) => lifts.find((a) => (a.detail as { restrictionId?: number }).restrictionId === rid);
     assert.equal(forRestriction(own!.id)?.subjectMemberId, owner, "the report's own item: its recorded owner");
     assert.equal(forRestriction(ofCopy!.id)?.subjectMemberId, null, "a copy is never attributed to the original's owner");
+  });
+});
+
+describe("reports they made include legal ones made signed in (Codex round 2, 4818914135)", () => {
+  it("lists a legal report made signed in, and never one made signed out or as someone else", async () => {
+    const id = await member();
+    const someoneElse = await member();
+    const owner = await member();
+    const f = await fact();
+    const target = await meme(owner, f);
+    const [m] = await db.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(eq(memesTable.id, Number(target)));
+    const asReq = (userId: string | null) => ({ user: userId ? { id: userId, isRealAdmin: false } : undefined }) as unknown as Request;
+    const legal = (reporterUserId: string | null): ReportSubmission => ({
+      kind: "meme", key: m!.slug!, category: "about_me", intimate: false, details: null, form: { relationship: "me" },
+      intake: "legal", reporterUserId, reporterName: "R", reporterEmail: `${PREFIX}r@test.local`, addressHash: `addr-${randomUUID()}`, networkHash: null,
+    });
+    for (const by of [id, null, someoneElse]) await submitReport(legal(by), asReq(by));
+    const mine = await db.select({ id: contentReportsTable.id, reporterUserId: contentReportsTable.reporterUserId }).from(contentReportsTable)
+      .where(sql`${contentReportsTable.form}->>'signedInAs' = ${id}`);
+    assert.equal(mine.length, 1, "intake recorded the signed-in report");
+    assert.equal(mine[0]!.reporterUserId, null, "legal intake keeps the column empty");
+    reportIds.push(...(await db.select({ id: contentReportsTable.id }).from(contentReportsTable).where(eq(contentReportsTable.targetKey, target))).map((r) => r.id));
+
+    const res = await asAdmin(request(app).get(`/admin/users/${id}/content`));
+    assert.equal(res.status, 200, res.text);
+    assert.deepEqual((res.body.reportsBy.rows as Array<{ id: number }>).map((r) => r.id), [mine[0]!.id]);
+    const page = await asAdmin(request(app).get(`/admin/users/${id}/lists/reports-by`));
+    assert.deepEqual([page.body.total, page.body.rows.length], [1, 1]);
   });
 });
