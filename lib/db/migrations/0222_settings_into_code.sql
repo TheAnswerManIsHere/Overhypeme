@@ -23,11 +23,12 @@
 --        retired (no reader)            -> archived (retired), deleted
 --        unknown key                    -> REFUSES, naming it
 --        absent                         -> nothing
---   3. tier_feature_permissions: every tier x feature cell as featureAccess
---      resolved it (a missing row denied) is compared with ENTITLEMENT_GRID
---      (lib/featureAccess.ts); any difference REFUSES, naming each cell. A row
---      for a feature the grid no longer names (beta_overlay) must be off.
---      Compared only while the table has rows (a re-run finds it empty).
+--   3. tier_feature_permissions: every stored cell is compared with
+--      ENTITLEMENT_GRID (lib/featureAccess.ts); any difference REFUSES, naming
+--      each cell. A row for a feature the grid no longer names (beta_overlay)
+--      must be off. A cell with no row is counted and changes nothing — the
+--      plan's matrix (absent: nothing); production and dev hold all 32, read
+--      2026-12-07, and a re-run finds the table empty.
 --      Then every row is archived (matched) and deleted.
 --   4. tier_feature_permission_audit: every row is copied to the archive
 --      (history) and LEFT in place; entitlement_grid_revision is left too.
@@ -74,6 +75,7 @@ DECLARE
   n_kept int := 0;
   n_cells int := 0;
   n_history int := 0;
+  n_absent int := 0;
   n_unarchived int;
 BEGIN
   DROP TABLE IF EXISTS pg_temp._moved, pg_temp._retired, pg_temp._kept, pg_temp._grid;
@@ -177,15 +179,11 @@ BEGIN
     ('admin', 'ads_free', true),
     ('admin', 'remove_watermark', true);
 
-  -- Compared only while the stored grid has rows: once retired, the table is
-  -- empty and a re-run has nothing to compare (every database is seeded with
-  -- the full grid by its migrations, so an empty table means already moved).
-  IF EXISTS (SELECT 1 FROM tier_feature_permissions) THEN
   SELECT string_agg(d, '; ' ORDER BY d) INTO grid_differences FROM (
-    SELECT format('%s/%s (stored %s, code %s)', g.tier, g.feature_key, coalesce(p.enabled, false)::text, g.enabled::text) AS d
+    SELECT format('%s/%s (stored %s, code %s)', g.tier, g.feature_key, p.enabled::text, g.enabled::text) AS d
       FROM _grid g
-      LEFT JOIN tier_feature_permissions p ON p.tier = g.tier AND p.feature_key = g.feature_key
-     WHERE coalesce(p.enabled, false) <> g.enabled
+      JOIN tier_feature_permissions p ON p.tier = g.tier AND p.feature_key = g.feature_key
+     WHERE p.enabled <> g.enabled
     UNION ALL
     SELECT format('%s/%s (stored true for a feature the grid no longer names)', p.tier, p.feature_key)
       FROM tier_feature_permissions p
@@ -195,7 +193,8 @@ BEGIN
   IF grid_differences IS NOT NULL THEN
     RAISE EXCEPTION '0222: entitlement cells differ from ENTITLEMENT_GRID: %', grid_differences;
   END IF;
-  END IF;
+  SELECT count(*) INTO n_absent FROM _grid g
+   WHERE NOT EXISTS (SELECT 1 FROM tier_feature_permissions p WHERE p.tier = g.tier AND p.feature_key = g.feature_key);
 
   -- Archive, then delete only what was archived.
   INSERT INTO retired_settings_capture (source, item_key, state, stored_value, code_value, row)
@@ -246,6 +245,6 @@ BEGIN
   DELETE FROM admin_config WHERE key IN (SELECT key FROM _moved) OR key IN (SELECT key FROM _retired);
   DELETE FROM tier_feature_permissions;
 
-  RAISE NOTICE '0222: settings moved into code % (matched %, development value %), retired %, kept %; entitlement cells retired %; audit rows archived and kept %; refused 0',
-    n_matched + n_dev, n_matched, n_dev, n_retired, n_kept, n_cells, n_history;
+  RAISE NOTICE '0222: settings moved into code % (matched %, development value %), retired %, kept %; entitlement cells retired % (absent %); audit rows archived and kept %; refused 0',
+    n_matched + n_dev, n_matched, n_dev, n_retired, n_kept, n_cells, n_absent, n_history;
 END $$;

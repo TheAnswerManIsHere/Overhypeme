@@ -170,7 +170,7 @@ for (const upgradePath of ["runner", "replit"] as const) {
       await inRolledBackTx(async (c) => {
         await stageProduction(c, upgradePath);
         const [notice] = await migrate(c);
-        assert.match(notice!, /settings moved into code 38 \(matched 38, development value 0\), retired 8, kept 11; entitlement cells retired 32; audit rows archived and kept 2; refused 0/);
+        assert.match(notice!, /settings moved into code 38 \(matched 38, development value 0\), retired 8, kept 11; entitlement cells retired 32 \(absent 0\); audit rows archived and kept 2; refused 0/);
 
         const left = (await c.query<{ key: string; value: string }>("SELECT key, value FROM admin_config ORDER BY key")).rows;
         assert.deepEqual(left.map((r) => r.key), KEPT);
@@ -220,7 +220,7 @@ for (const upgradePath of ["runner", "replit"] as const) {
         });
         const before = await snapshot();
         const [notice] = await migrate(c);
-        assert.match(notice!, /settings moved into code 0 \(matched 0, development value 0\), retired 0, kept 11; entitlement cells retired 0; audit rows archived and kept 2/);
+        assert.match(notice!, /settings moved into code 0 \(matched 0, development value 0\), retired 0, kept 11; entitlement cells retired 0 \(absent 28\); audit rows archived and kept 2/);
         assert.deepEqual(await snapshot(), before);
       });
     });
@@ -228,6 +228,15 @@ for (const upgradePath of ["runner", "replit"] as const) {
 }
 
 describe("migration 0222 refuses rather than change a value", () => {
+  it("counts a grid cell with no row and changes nothing for it (the plan's matrix: absent, nothing)", async () => {
+    await inRolledBackTx(async (c) => {
+      await stageProduction(c, "runner");
+      await c.query("DELETE FROM tier_feature_permissions WHERE tier = 'legendary'");
+      const [notice] = await migrate(c);
+      assert.match(notice!, /entitlement cells retired 24 \(absent 7\)/);
+    });
+  });
+
   it("refuses when a moved setting differs from code, naming every difference, and deletes nothing", async () => {
     await inRolledBackTx(async (c) => {
       await stageProduction(c, "runner", { heat_weight_share: "7", arachnid_fail_open: "true" });
@@ -246,11 +255,11 @@ describe("migration 0222 refuses rather than change a value", () => {
     });
   });
 
-  it("refuses when a stored entitlement cell differs from the grid in code, a missing row counting as off", async () => {
+  it("refuses when a stored entitlement cell differs from the grid in code", async () => {
     await inRolledBackTx(async (c) => {
       await stageProduction(c, "runner");
       await c.query("UPDATE tier_feature_permissions SET enabled = true WHERE tier = 'registered' AND feature_key = 'ads_free'");
-      await c.query("DELETE FROM tier_feature_permissions WHERE tier = 'admin' AND feature_key = 'remove_watermark'");
+      await c.query("UPDATE tier_feature_permissions SET enabled = false WHERE tier = 'admin' AND feature_key = 'remove_watermark'");
       await c.query("UPDATE tier_feature_permissions SET enabled = true WHERE tier = 'unregistered' AND feature_key = 'beta_overlay'");
       const message = await refusal(c);
       assert.match(message, /registered\/ads_free \(stored true, code false\)/);

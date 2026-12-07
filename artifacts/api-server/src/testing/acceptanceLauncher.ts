@@ -16,5 +16,21 @@ if (refusals.length > 0) {
   process.exit(1);
 }
 
+// A negative control's settings. They lived in admin_config until launch
+// Phase 13, increment 6 moved them into code; this launcher, which refuses any
+// non-test database above, is now the only thing that can change them.
+const testSettings = process.env.ACCEPTANCE_TEST_SETTINGS;
+if (testSettings) {
+  const settings = JSON.parse(testSettings) as { nsfwFailOpen?: boolean; maxAttempts?: Record<string, number> };
+  if (settings.nsfwFailOpen !== undefined) {
+    const { __setNsfwFailOpenForTest } = await import("../lib/moderation/nsfwClassifier");
+    __setNsfwFailOpenForTest(settings.nsfwFailOpen);
+  }
+  if (settings.maxAttempts) {
+    const { __setMaxAttemptsForTest } = await import("../lib/asyncJobs");
+    for (const [queue, n] of Object.entries(settings.maxAttempts)) __setMaxAttemptsForTest(queue, n);
+  }
+}
+
 // Only after the refusals: this reaches the database and the application.
 await import("../index");

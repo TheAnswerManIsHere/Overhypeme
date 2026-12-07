@@ -309,9 +309,20 @@ export const USE_CONFIGURED_MAX_ATTEMPTS = 0;
 /** Per-queue retry fallbacks (`RegisterJobHandlerOptions.retryDefaults`). */
 const RETRY_DEFAULTS_OF_QUEUE = new Map<string, { maxAttempts: number; delaysMs: readonly [number, number, number, number] }>();
 
+/** Per-queue max-attempts overrides installed by a test launcher, never by product code. */
+const MAX_ATTEMPTS_OVERRIDE_FOR_TEST = new Map<string, number>();
+
+/** Test seam: pin a queue's max attempts for this process; null removes the pin. */
+export function __setMaxAttemptsForTest(queue: string, maxAttempts: number | null): void {
+  if (maxAttempts === null) MAX_ATTEMPTS_OVERRIDE_FOR_TEST.delete(queue);
+  else MAX_ATTEMPTS_OVERRIDE_FOR_TEST.set(queue, maxAttempts);
+}
+
 /** Exported for tests. */
 export async function getRetryConfig(queue: string): Promise<{ maxAttempts: number; retryDelays: number[] }> {
   const fallback = RETRY_DEFAULTS_OF_QUEUE.get(queue);
+  const pinned = MAX_ATTEMPTS_OVERRIDE_FOR_TEST.get(queue);
+  if (pinned !== undefined) return { maxAttempts: pinned, retryDelays: [0, ...(fallback?.delaysMs ?? [RETRY_DELAYS_MS[1]!, RETRY_DELAYS_MS[2]!, RETRY_DELAYS_MS[3]!, RETRY_DELAYS_MS[4]!])] };
   const delays = fallback?.delaysMs ?? [RETRY_DELAYS_MS[1]!, RETRY_DELAYS_MS[2]!, RETRY_DELAYS_MS[3]!, RETRY_DELAYS_MS[4]!];
   return { maxAttempts: fallback?.maxAttempts ?? 5, retryDelays: [0, ...delays] };
 }
