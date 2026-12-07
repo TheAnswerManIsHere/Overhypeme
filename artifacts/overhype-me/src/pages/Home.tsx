@@ -7,7 +7,6 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { HeroFactList, HeroFooter } from "@/components/facts/hero-prototype/HeroFactList";
-import { usePictureSide } from "@/components/facts/hero-prototype/heroPictures";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -206,7 +205,6 @@ export default function Home() {
   // in the top slot below the sticky bar is drawn large, the rest compact.
   const isPhone = useIsMobile();
   const stickyRef = useRef<HTMLDivElement>(null);
-  const [pictureSide, setPictureSide] = usePictureSide();
 
   // The strip waits for the open tab's first screen, which it never offers.
   const firstIds = facts.slice(0, FIRST_SCREEN_FACTS).map((f) => f.id).join(",");
@@ -299,14 +297,14 @@ export default function Home() {
           facts.length > 0 ? (
             <>
               {isPhone ? (
-                <HeroFactList facts={facts} ranked={tab.ranked} slotRef={stickyRef} side={pictureSide} />
+                <HeroFactList facts={facts} ranked={tab.ranked} slotRef={stickyRef} />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
                   {facts.map((fact, idx) => <FactCard key={fact.id} fact={fact} index={idx} showRank={tab.ranked} />)}
                 </div>
               )}
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
-              {isPhone && <HeroFooter side={pictureSide} onSide={setPictureSide} />}
+              {isPhone && <HeroFooter />}
             </>
           ) : (
             <p className="text-muted-foreground text-center py-12 text-lg" data-testid="fact-list-empty">{emptyText(tab, filtered)}</p>

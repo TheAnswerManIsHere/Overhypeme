@@ -1,14 +1,68 @@
 {
   "feature": "Facts page on a phone: the hero card (Issue #1673)",
   "plan": "docs/plans/PLAN_FACTS_HERO_CARD.md",
-  "answeredIn": "session chat (Q19: 1 — no feedback rail)",
+  "answeredIn": "session chat (Q19: 1 \u2014 no feedback rail)",
   "questions": [
-    { "id": "hero-stop", "type": "scale", "min": 1, "max": 5, "text": "Does the hero card make you want to stop and read the fact?" },
-    { "id": "snap-feel", "type": "choice", "options": ["feels right", "too sticky", "too loose", "jarring"], "text": "Does the snap-and-settle feel right while scrolling, or does it fight you?" },
-    { "id": "hero-size", "type": "choice", "options": ["smaller", "right", "bigger"], "text": "Is about half the screen the right size for the hero?" },
-    { "id": "tap-to-hero", "type": "choice", "options": ["yes", "no", "sometimes"], "text": "Does tapping a lower fact to make it the hero feel natural?" },
-    { "id": "own-share", "type": "scale", "min": 1, "max": 5, "text": "With your own Overhype on the card, do you want to share it more?" },
-    { "id": "picture-side", "type": "choice", "options": ["left", "right", "no preference"], "text": "Picture on the left or on the right?" },
-    { "id": "anything-else", "type": "text", "text": "Anything else?" }
-  ]
+    {
+      "id": "hero-stop",
+      "type": "scale",
+      "min": 1,
+      "max": 5,
+      "text": "Does the hero card make you want to stop and read the fact?"
+    },
+    {
+      "id": "snap-feel",
+      "type": "choice",
+      "options": [
+        "feels right",
+        "blur too strong",
+        "blur too weak",
+        "jarring"
+      ],
+      "text": "Does the pinned hero, with the next fact sliding over it and the blur, feel right?"
+    },
+    {
+      "id": "hero-size",
+      "type": "choice",
+      "options": [
+        "smaller",
+        "right",
+        "bigger"
+      ],
+      "text": "Is about half the screen the right size for the hero?"
+    },
+    {
+      "id": "tap-to-hero",
+      "type": "choice",
+      "options": [
+        "yes",
+        "no",
+        "sometimes"
+      ],
+      "text": "Does a tap now feel like a quick scroll into place?"
+    },
+    {
+      "id": "own-share",
+      "type": "scale",
+      "min": 1,
+      "max": 5,
+      "text": "With your own Overhype on the card, do you want to share it more?"
+    },
+    {
+      "id": "anything-else",
+      "type": "text",
+      "text": "Anything else?"
+    }
+  ],
+  "version": 2,
+  "answered": {
+    "v1": {
+      "hero-stop": 5,
+      "snap-feel": "terrible \u2014 the hero must not scroll; the next fact scrolls over it, blurring it, and replaces it once across",
+      "hero-size": "right",
+      "tap-to-hero": "no \u2014 animate it as a quick scroll with the blur",
+      "own-share": 5,
+      "picture-side": "right"
+    }
+  }
 }
