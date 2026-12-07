@@ -67,6 +67,17 @@ export function isAdminByEmail(email: string | null | undefined): boolean {
   return !!email && email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
 }
 
+/**
+ * The bootstrap GRANT: the address, and only once it is verified. The address
+ * is a fixed string anyone can read, and anyone can register an address they
+ * do not own, so an unverified holder is not an admin (Issue #1711).
+ * `isAdminByEmail` stays the bare address match, for the email-change boundary
+ * guard, which asks whether an address crosses the line, not who holds it.
+ */
+export function isBootstrapAdmin(email: string | null | undefined, emailVerifiedAt: Date | string | null | undefined): boolean {
+  return emailVerifiedAt != null && isAdminByEmail(email);
+}
+
 // ── Google ────────────────────────────────────────────────────────────────────
 
 let googleConfig: client.Configuration | null = null;

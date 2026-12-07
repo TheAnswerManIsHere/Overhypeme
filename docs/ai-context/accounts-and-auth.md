@@ -876,9 +876,14 @@ that grants console access lives in the grid. See
 **`isAdmin` is granted three ways**, all checked in `authMiddleware.ts:122`:
 a manually-set `usersTable.isAdmin` flag (via `PATCH /admin/users/:id`); an
 env-var allowlist, `ADMIN_USER_IDS` (`auth.ts:27-30`); and one hardcoded
-bootstrap email, `BOOTSTRAP_ADMIN_EMAIL` (`auth.ts:19-22`), which
+bootstrap email, `BOOTSTRAP_ADMIN_EMAIL` (`auth.ts`), which
 guarantees at least one account can always reach the admin panel to grant
-access to others.
+access to others. **The bootstrap address grants admin only once the
+account's email is verified** (`isBootstrapAdmin`; Issue #1711): the address
+is a fixed string readable in this public repository, and anyone can register
+an address they do not own, so an unverified holder is not an admin by any
+check, request, row or SQL. Launch Phase 18 (`PLAN_PHASE18_SEED.md`, Q38: 1)
+removes this grant and `ADMIN_USER_IDS` from production altogether.
 
 All three are honoured together by `artifacts/api-server/src/lib/adminIdentity.ts`, which is the single
 definition used anywhere the question is asked outside a request — the

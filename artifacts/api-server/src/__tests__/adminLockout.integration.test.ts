@@ -40,6 +40,7 @@ async function createUser(opts: {
   isAdmin?: boolean;
   isActive?: boolean;
   email?: string | null;
+  emailVerified?: boolean;
 }): Promise<string> {
   const id = `${PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({
@@ -47,6 +48,9 @@ async function createUser(opts: {
     email: opts.email === undefined ? `${id}@example.test` : opts.email,
     isAdmin: opts.isAdmin ?? false,
     isActive: opts.isActive ?? true,
+    // Verified by default: the bootstrap address grants admin only once
+    // verified (Issue #1711).
+    emailVerifiedAt: opts.emailVerified === false ? null : new Date(),
   });
   return id;
 }
@@ -174,6 +178,11 @@ describe("the admin population is counted over all three grant mechanisms", () =
       1,
       "a bootstrap-email admin must be visible to the population count",
     );
+  });
+
+  it("does NOT count an unverified account holding the bootstrap address (Issue #1711)", async () => {
+    await createUser({ isAdmin: false, email: BOOTSTRAP_ADMIN_EMAIL, emailVerified: false });
+    assert.equal(await ourReachableAdminCount(), 0);
   });
 
   it("does NOT count an inactive admin — authMiddleware would not resolve them", async () => {
