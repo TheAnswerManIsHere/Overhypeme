@@ -3,8 +3,8 @@
  * docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md, Testing Plan, "Compact cards" and
  * "Strip eligibility"):
  *   - the hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md):
- *     the first fact is the hero, picture on the right, the rest compact
- *     with a slim line (rank on a ranked tab, reaction total);
+ *     version 7: every fact a hero card, in the server's order, picture on
+ *     the right, rank on a ranked tab;
  *   - at desktop width the full cards show, as before;
  *   - the returning-visitor strip shows for a named visitor whose previous
  *     visit is a week or more old, once per session, never excluding less
@@ -93,11 +93,8 @@ function renderAt(path: string, total = 8) {
   );
 }
 
-const compact = () => screen.queryAllByTestId("hero-compact-card");
-const hero = () => screen.getByTestId("hero-fact-card");
-const heroId = () => Number(hero().getAttribute("data-fact-id"));
-/** Every card on the list, hero and compact. */
-const listed = () => [...screen.queryAllByTestId("hero-fact-card"), ...compact()];
+/** Every card on the list. */
+const listed = () => screen.queryAllByTestId("hero-fact-card");
 
 beforeEach(() => {
   localStorage.clear();
@@ -110,20 +107,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the hero list on a phone (Issue #1673)", () => {
-  // Layout-driven behaviour (the pinned hero, the blur, a crossing or a tap
-  // replacing the hero) is the browser test's: e2e/factsPhone.spec.ts.
-  it("draws the first fact as the hero, picture on the right, and the rest compact, with the rank and reaction total", async () => {
+  // The swipe and the snap are the browser test's: e2e/factsPhone.spec.ts.
+  it("draws every fact as a hero card, in the server's order, picture on the right, with its rank", async () => {
     setPhone(true);
     renderAt("/goat");
     await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryAllByTestId("fact-card")).toHaveLength(0);
-    expect(heroId()).toBe(8);
-    expect(hero().getAttribute("data-picture-side")).toBe("right");
-    expect(compact().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([7, 6, 5, 4, 3, 2, 1]);
-    const first = compact()[0]!;
-    expect(first.textContent).toContain("fact 7");
-    expect(first.textContent).toContain("#21");
-    expect(first.querySelector('[aria-label="14 reactions"]')).not.toBeNull();
+    expect(listed().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(listed().every((c) => c.getAttribute("data-picture-side") === "right")).toBe(true);
+    expect(listed()[1]!.textContent).toContain("#21");
     expect(screen.getByRole("link", { name: "fact 8" }).getAttribute("href")).toBe("/facts/8");
   });
 
@@ -131,7 +123,7 @@ describe("the hero list on a phone (Issue #1673)", () => {
     setPhone(true);
     renderAt("/fresh");
     await waitFor(() => expect(listed()).toHaveLength(8));
-    expect(compact()[0]!.textContent).not.toContain("#");
+    expect(listed()[0]!.textContent).not.toContain("#");
   });
 
   it("are full cards at desktop width", async () => {
