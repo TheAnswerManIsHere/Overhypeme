@@ -53,7 +53,7 @@ function BarBody({ view, remaining, leaving, exitRef, onExit, testId }: {
           : live && view.answer
             ? remaining > 0
               ? <span>Viewing as {view.answer.member.name}. Look only. <span className="font-mono" aria-label={`${left(remaining)} left`}>{left(remaining)}</span> left.</span>
-              : <span>Viewing as {view.answer.member.name}. Its time is up; checking…</span>
+              : <span>Viewing as {view.answer.member.name}. <BusyLabel className="align-middle">Its time is up; checking…</BusyLabel></span>
             : view.readFailed
               ? <span>This viewing can't be read right now. Press Exit to return to your own account.</span>
               : <span aria-busy="true">Viewing as a member</span>}
