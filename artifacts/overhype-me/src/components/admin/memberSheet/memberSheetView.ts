@@ -339,6 +339,19 @@ export interface MemberSignIn {
   outstanding: { verification: { sentAt: string; toPending: boolean } | null; reset: { sentAt: string } | null };
   /** The password sign-in counter for their address, or null when none is counting. */
   throttle: SignInThrottle | null;
+  /** Sign in as a member (increment 5): each request still open and each approval still running, newest first. */
+  supportAccess: SupportAccessGrant[];
+}
+
+/** One permission to view a member as them: asked and waiting, or allowed until a time; bound to the admin who asked. */
+export interface SupportAccessGrant {
+  id: number;
+  adminId: string | null;
+  adminName: string | null;
+  state: "asked" | "allowed";
+  requestedAt: string;
+  requestExpiresAt: string;
+  accessExpiresAt: string | null;
 }
 
 export interface EmailChoice { topic: string; subscribed: boolean; source: string | null; changedAt: string | null }
@@ -351,7 +364,7 @@ export interface MemberEmail { choices: EmailChoice[]; history: Page<EmailChoice
 
 /** One admin change to the member, read from the audit trail or a domain history. */
 export interface MemberHistoryEntry {
-  source: "audit" | "membership" | "credits" | "handle";
+  source: "audit" | "membership" | "credits" | "handle" | "support";
   id: string;
   action: string;
   detail: Record<string, unknown>;

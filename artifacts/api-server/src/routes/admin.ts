@@ -6,6 +6,8 @@ import { db, usersTable, sessionsTable } from "@workspace/db";
 import { factsTable, commentsTable, adminConfigTable, featureFlagsTable, userGenerationCostsTable, membershipEntitlementsTable, entitlementSourceDisputesTable, membershipHistoryTable, asyncJobsTable, stripeWebhookAuditTable, factTaxonomyRunsTable } from "@workspace/db/schema";
 import { eq, desc, count, ilike, sql, and, or, inArray, isNull, asc, gt, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { withoutLinkCredentials } from "../lib/adminEmailView";
+import { destroyParkedSessions } from "../lib/auth";
 import { requireRole } from "../middlewares/tierMiddleware";
 import { backfillEmbeddings } from "../lib/embeddings";
 import { ATTENTION_COUNT_COLUMNS, ATTENTION_PREDICATES, ATTENTION_REASONS, ATTENTION_REASONS_COLUMN, approvedFact, attentionReasonOf } from "../lib/factAttention";
@@ -346,6 +348,9 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
       .set(updates)
       .where(eq(usersTable.id, id))
       .returning();
+    // Ceasing to be an administrator destroys any of their sessions parked in
+    // a support viewing, in this transaction (PR #1671 round 1).
+    if (row && removesAdminAccess) await destroyParkedSessions(tx, id, "operator_not_admin");
     if (row && updates.mayTestPurchase !== undefined) {
       logger.info(
         { adminId: req.user?.id, userId: id, before: previousMayTestPurchase, after: effectiveMayTestPurchase(row) },
@@ -2403,8 +2408,9 @@ router.get("/admin/email-queue", requireAdmin, async (req: Request, res: Respons
         id: r.id,
         to: p.to ?? "",
         subject: p.subject ?? "",
-        text: p.text ?? "",
-        html: p.html ?? null,
+        // Never a credential a link carries (PR #1671 round 1): the stored message keeps them for delivery.
+        text: withoutLinkCredentials(p.text ?? ""),
+        html: withoutLinkCredentials(p.html ?? null),
         kind: p.kind ?? null,
         status: r.status,
         attempts: r.attempts,
@@ -2512,7 +2518,8 @@ router.post("/admin/email-queue/:id/retry", requireAdmin, async (req: Request, r
       return;
     }
 
-    res.json({ success: true, row: updated });
+    // The row is not echoed: its payload holds the message, links and all (PR #1671 round 1).
+    res.json({ success: true, id: updated.id, status: updated.status });
   } catch (err) {
     logger.error({ err }, "[admin] email-queue retry error");
     const msg = err instanceof Error ? err.message : "Retry failed";

@@ -566,6 +566,10 @@ export const SUSPENSION_PERMITTED_KINDS: ReadonlySet<string> = new Set([
   // A legal reporter is told the outcome whatever their account state, as the
   // legal intake takes their report (Q10: 1; Codex, PR #1517 round 3).
   "report_outcome",
+  // Sign in as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5): a
+  // suspended member can be viewed, so they are asked, and told, all the same.
+  "support_access_request",
+  "support_access_approved",
 ]);
 
 /**
@@ -903,7 +907,7 @@ export function ctaButton(href: string, label: string): string {
 }
 
 /** Renders the small "Or copy this link" fallback block. */
-function linkFallback(url: string): string {
+export function linkFallback(url: string): string {
   return `<p style="margin:0 0 4px;font-size:11px;color:${EMAIL_COLORS.label};font-family:'Inter',-apple-system,sans-serif;">Or copy this link into your browser:</p>
 <p style="margin:0 0 28px;font-size:11px;color:${EMAIL_COLORS.label};word-break:break-all;line-height:1.6;font-family:'Inter',-apple-system,sans-serif;">${url}</p>`;
 }

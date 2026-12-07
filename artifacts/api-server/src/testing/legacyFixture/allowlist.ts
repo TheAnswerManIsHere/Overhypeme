@@ -606,6 +606,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.passwordResetTokensTable, "auth-state", "a reset token is a credential"),
   exclude(s.oauthPendingStatesTable, "auth-state", "OAuth state and PKCE verifiers are credentials"),
   exclude(s.pendingSignInIdentitiesTable, "auth-state", "a Google or Apple sign-in waiting on its step (0183): its token completes that sign-in"),
+  exclude(s.supportAccessGrantsTable, "auth-state", "sign in as a member's permissions (0221): Allow and Stop link token hashes"),
+  exclude(s.supportViewingsTable, "auth-state", "sign in as a member's viewings (0221): a support credential hash and an admin's parked session"),
   exclude(s.asyncJobsTable, "job-state", "job rows are executable work and their payloads carry recipients and results"),
   exclude(s.factGagFoldArchiveTable, "job-state", "the fold's reversal record (0147): it names gags by their source ids and restores content only where the fold ran"),
   exclude(s.workerLaneHeartbeatsTable, "job-state", "per-process worker liveness"),

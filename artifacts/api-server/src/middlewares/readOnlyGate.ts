@@ -69,6 +69,15 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /email/unsubscribe/one-click": { allowed: true, why: "a mail client's one-click unsubscribe (RFC 8058; launch Phase 12)", beforeLookup: true },
   "POST /email/unsubscribe/invites": { allowed: true, why: "blocks share invites by an invite's link; the token is the authority (launch Phase 12, increment 4)", beforeLookup: true },
   "PUT /users/me/email-choices": { allowed: true, why: "list email keeps sending during a pause, so a member can still stop it (launch Phase 12)" },
+  // Sign in as a member (PLAN_ADMIN_USERS_SUPPORT.md, increment 5). Mounted
+  // ahead of this gate (app.ts); the decision is recorded here. Stop always
+  // works; the Allow checks the switch in its handler and refuses with this
+  // gate's code. The viewing's confirm and Exit write only the viewing's own
+  // rows and the operator's session, which the plan permits.
+  "POST /support-access/allow": { allowed: true, why: "the member's Allow by an emailed link; refused in its handler while paused", beforeLookup: true },
+  "POST /support-access/stop": { allowed: true, why: "ends access an admin was given; never paused", beforeLookup: true },
+  "POST /support-viewing/confirm": { allowed: true, why: "starts a look-only viewing: its own row and parking the admin's session", beforeLookup: true },
+  "POST /support-viewing/exit": { allowed: true, why: "ends a viewing and signs the admin back in", beforeLookup: true },
 
   // Refused: what visitors and members do on purpose.
   "POST /auth/register": { allowed: false, why: "creates an account" },

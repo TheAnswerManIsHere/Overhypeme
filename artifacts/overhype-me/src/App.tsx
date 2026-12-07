@@ -5,6 +5,7 @@ import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 import { AccountIdentityMirror } from "@/components/auth/AccountIdentityMirror";
 import { SeenRecorder } from "@/components/facts/SeenRecorder";
 import { lazyWithRetry as lazy } from "@/lib/lazy-retry";
+import { SupportViewingBar } from "@/components/supportViewing/SupportViewingBar";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation, useSearch } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sentry, sentryUserFor } from "@/lib/sentry";
@@ -290,6 +291,7 @@ function RouteFocus() {
 function Router() {
   return (
     <>
+      <SupportViewingBar />
       <ScrollToTop />
       <RouteFocus />
       <GAPageTracker />

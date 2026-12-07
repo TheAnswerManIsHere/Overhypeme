@@ -87,6 +87,9 @@ const UNSUBSCRIBE_PATH = "/unsubscribe";
 const UNSUBSCRIBE_FILE = "/unsubscribe.html";
 const INVITE_BLOCK_PATH = "/stop-invites";
 const INVITE_BLOCK_FILE = "/stop-invites.html";
+/** Sign in as a member's Allow and Stop link pages (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5): one standalone file serves both. Same paths as the API's lib/supportViewing.ts. */
+const SUPPORT_ACCESS_PATHS = new Set(["/support-access/allow", "/support-access/stop"]);
+const SUPPORT_ACCESS_FILE = "/support-access.html";
 
 /** Cache-Control for a content-hashed build file; matches CACHE.STATIC_IMMUTABLE in the API's lib/cacheHeaders.ts. */
 export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
@@ -274,8 +277,8 @@ export function createHandler(root, options = {}) {
       const page = fileAt(absoluteRoot, EXPLANATION_FILE);
       if (page) return send(req, res, page, base, denyFraming);
     }
-    if (urlPath === UNSUBSCRIBE_PATH || urlPath === INVITE_BLOCK_PATH) {
-      const page = fileAt(absoluteRoot, urlPath === UNSUBSCRIBE_PATH ? UNSUBSCRIBE_FILE : INVITE_BLOCK_FILE);
+    if (urlPath === UNSUBSCRIBE_PATH || urlPath === INVITE_BLOCK_PATH || SUPPORT_ACCESS_PATHS.has(urlPath)) {
+      const page = fileAt(absoluteRoot, urlPath === UNSUBSCRIBE_PATH ? UNSUBSCRIBE_FILE : urlPath === INVITE_BLOCK_PATH ? INVITE_BLOCK_FILE : SUPPORT_ACCESS_FILE);
       // No caching: the page is tiny, and an old copy must never outlive a fix.
       if (page) return send(req, res, page, base, denyFraming, "no-store");
     }

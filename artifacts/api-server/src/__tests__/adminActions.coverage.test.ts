@@ -58,6 +58,8 @@ const EXEMPT: Record<string, string> = {
   "POST /admin/users/:id/credits": "the credit ledger entry, with its admin actor, is the record (lib/credits)",
   "POST /admin/users/:id/handle/reassign": "handle_history, with the admin who reassigned it, is the record (lib/handles.ts)",
   "POST /admin/users/:id/stripe-recheck": "queues the re-check and changes nothing itself; each repair it applies writes member_stripe_repair, naming this admin, in the repair's own transaction (lib/stripeCheck/repair.ts, attribution)",
+  "POST /admin/users/:id/support-access": "the support_access_grants row, naming the admin who asked, is the record; History reads it (lib/supportViewing.ts, lib/adminMemberSupport.ts)",
+  "POST /admin/users/:id/viewings": "the support_viewings row, naming the operator, is the record of its start and end; History reads it (lib/supportViewing.ts, lib/adminMemberSupport.ts)",
   "POST /admin/users/enable-notifications": "turns on alert email for every administrator: a setting of the console's own staff, not a change to one member",
 };
 

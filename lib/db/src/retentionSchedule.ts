@@ -116,6 +116,21 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     personal: "the account, who asked, and any hold reason",
     rules: [{ kind: "account-deletion", effect: "deleted" }],
   },
+  // Sign in as a member (0221; plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5).
+  support_access_grants: {
+    personal: "the member, the admin who asked, and when access was asked for, allowed and stopped",
+    rules: [
+      { kind: "account-deletion", effect: "deleted" },
+      { kind: "kept", reason: "the member's History of who was allowed to look at their account (plan PLAN_ADMIN_USERS_SUPPORT.md, History recording)" },
+    ],
+  },
+  support_viewings: {
+    personal: "the member, the admin who looked, when, and the admin's sign-in held while they looked",
+    rules: [
+      { kind: "account-deletion", effect: "deleted" },
+      { kind: "kept", reason: "the member's History of each look at their account (plan PLAN_ADMIN_USERS_SUPPORT.md, History recording); the admin's held sign-in is cleared when the look ends" },
+    ],
+  },
 
   // ── What members make ────────────────────────────────────────────────────
   facts: {

@@ -39,6 +39,7 @@ export * from "./factReadings";
 export * from "./legalAcceptances";
 export * from "./storedFileDeletions";
 export * from "./someonePermissionEvents";
+export * from "./supportAccess";
 export * from "./someoneElseReports";
 export * from "./vendorFileCleanups";
 export * from "./emailChoices";

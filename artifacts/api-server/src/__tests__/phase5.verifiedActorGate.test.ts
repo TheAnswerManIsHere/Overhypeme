@@ -48,21 +48,28 @@ const SUPPORT = ["POST /support/contact", "POST /reports/legal", "POST /copyrigh
 // suspended, can still unsubscribe). These routes are mounted ahead of the
 // gate (app.ts), so the entries record the decision rather than enforce it.
 const UNSUBSCRIBE = ["POST /email/unsubscribe", "POST /email/unsubscribe/one-click", "POST /email/unsubscribe/invites"];
+// Sign in as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5): the
+// member's Allow and Stop links work from every account state (a suspended
+// member can be viewed, so is asked); they are mounted ahead of the gate
+// (app.ts), so the entries record the decision. The viewing's own confirm and
+// Exit are authenticated by its support credential, never a session, so no
+// account's state applies to them; without a credential they refuse.
+const SUPPORT_ACCESS = ["POST /support-access/allow", "POST /support-access/stop", "POST /support-viewing/confirm", "POST /support-viewing/exit"];
 const PLAN_EXCEPTIONS = {
-  suspended: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE],
-  deletion_pending: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, "POST /users/me/deletion/cancel"],
-  unverified: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE],
-  unonboarded: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, "PUT /users/me/onboarding/draft", "POST /users/me/onboarding", "POST /users/me/deletion"],
+  suspended: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS],
+  deletion_pending: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS, "POST /users/me/deletion/cancel"],
+  unverified: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS],
+  unonboarded: [...RECOVERY, ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS, "PUT /users/me/onboarding/draft", "POST /users/me/onboarding", "POST /users/me/deletion"],
   // Launch Phase 14, increment 4 (plan PLAN_PHASE14_COMPLIANCE.md, item 4):
   // under 18, sign out or ask for deletion only; Terms not accepted, read but
   // do not act until accepting.
   // The Apple callback is the deletion request's identity proof for an
   // Apple-only account, not a third capability (PR #1178 round 1).
-  underage: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE, "POST /users/me/deletion", "POST /callback/apple"],
+  underage: ["POST /auth/logout", ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS, "POST /users/me/deletion", "POST /callback/apple"],
   // Cancelling a membership is a way out, not an act on the site (Q25: 1).
   terms_unaccepted: [
     ...RECOVERY,
-    ...SUPPORT, ...UNSUBSCRIBE,
+    ...SUPPORT, ...UNSUBSCRIBE, ...SUPPORT_ACCESS,
     "POST /users/me/legal-acceptance",
     "POST /users/me/deletion",
     "POST /stripe/portal",
