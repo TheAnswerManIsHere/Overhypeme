@@ -4,7 +4,12 @@
  * Plan):
  *   - First fact visible: at 390×844 a named visitor sees the open tab's first
  *     card whole without scrolling, with and without the returning strip;
- *   - Compact cards: a tap expands one; its text then opens the fact page;
+ *   - The hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md §3
+ *     `scripted` lane): the hero fills about half the screen with a compact
+ *     fact visible below it, with and without the strip; a tap makes a fact
+ *     the hero at the top slot; scrolling settles one hero; the three picture
+ *     cases on either side; the hero's text opens the fact page; desktop
+ *     keeps its two columns;
  *   - Name editing: signed out, the name changes from the top bar on a phone,
  *     on the Facts page and on a fact page, and the name row is gone;
  *   - Seen list: a fact shown on a fact page counts as seen in this browser;
@@ -28,14 +33,45 @@ async function seen(page: Page): Promise<number[]> {
   return page.evaluate(() => JSON.parse(localStorage.getItem("overhype_seen_facts") ?? "[]") as number[]);
 }
 
-/** The first card sits whole between the bottom of the sticky bars and the bottom of the screen. */
+/** The hero sits whole below the sticky bars, takes about half the screen, and a compact fact shows below it. */
 async function expectFirstCardWhole(page: Page) {
-  const card = page.getByTestId("compact-fact-card").first();
+  const card = page.getByTestId("hero-fact-card");
   await expect(card).toBeVisible();
   const box = (await card.boundingBox())!;
   const tabs = (await page.getByTestId("fact-tabs").boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
   expect(box.y + box.height).toBeLessThanOrEqual(PHONE.height);
+  expect(box.height).toBeGreaterThan(PHONE.height * 0.4);
+  const next = (await page.getByTestId("hero-compact-card").first().boundingBox())!;
+  expect(next.y).toBeLessThan(PHONE.height - 24);
+}
+
+/** The picture each fact gets: the first the member's own, the second an example, the rest none. */
+async function stubHeroPictures(page: Page) {
+  await page.route(/\/api\/facts\/hero-pictures\?/, (route) => {
+    const ids = (new URL(route.request().url()).searchParams.get("ids") ?? "").split(",").map(Number);
+    return json(route, { pictures: ids.map((id) => ({
+      factId: id,
+      ...(id === 9100 ? { imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own" }
+        : id === 9101 ? { imageUrl: "/api/member-pictures/examples/1/image", source: "example" }
+        : { imageUrl: null, source: null }),
+    })) });
+  });
+  // A small orange square stands in for both pictures.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+  await page.route(/\/api\/(memes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+}
+
+/** The hero's top sits at the slot: just below the sticky tabs-and-filter bar. */
+async function expectHeroAtSlot(page: Page, factId: number) {
+  const hero = page.getByTestId("hero-fact-card");
+  await expect(hero).toHaveAttribute("data-fact-id", String(factId));
+  const bar = page.getByTestId("fact-tabs").locator("xpath=ancestor::div[contains(@class,'sticky')][1]");
+  await expect.poll(async () => {
+    const h = (await hero.boundingBox())!;
+    const b = (await bar.boundingBox())!;
+    return Math.abs(h.y - (b.y + b.height));
+  }).toBeLessThan(24);
 }
 
 test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
@@ -46,6 +82,7 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
 
   test("the first fact is whole on the first screen, without the strip", async ({ page }) => {
     await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
     await page.goto("/goat");
     await expectFirstCardWhole(page);
     await expect(page.getByTestId("returning-strip")).toHaveCount(0);
@@ -56,19 +93,91 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await stubPublicFacts(page, { facts: FACTS });
     const strip = factDetail({ id: 9200, text: "{NAME} is the fact you missed while away." });
     await page.route(/\/api\/fact-views\/returning-pick$/, (route) => json(route, { fact: strip }));
+    await stubHeroPictures(page);
     await page.goto("/goat");
     await expect(page.getByTestId("returning-strip")).toContainText("Raena is the fact you missed");
     await expectFirstCardWhole(page);
   });
 
-  test("a tap expands a card, and its text then opens the fact page", async ({ page }) => {
+  test("a tap makes a fact the hero at the top slot, and the hero's text opens the fact page", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+    await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 4,/ }).click();
+    await expectHeroAtSlot(page, 9103);
+    await page.getByTestId("hero-fact-card").getByRole("link", { name: /Raena phone fact 4,/ }).click();
+    await expect(page).toHaveURL(/\/facts\/9103$/);
+  });
+
+  test("scrolling settles one hero at the slot, and it stays put", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card")).toBeVisible();
+    await page.mouse.move(195, 600);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(async () => page.getByTestId("hero-fact-card").getAttribute("data-fact-id")).not.toBe("9100");
+    const settled = Number(await page.getByTestId("hero-fact-card").getAttribute("data-fact-id"));
+    await expectHeroAtSlot(page, settled);
+    // Still, it stays the same hero.
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", String(settled));
+    await expect(page.getByTestId("hero-fact-card")).toHaveCount(1);
+  });
+
+  test("the picture: the member's own, else the example, else the placeholder, on either side", async ({ page }, info) => {
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    const hero = page.getByTestId("hero-fact-card");
+    await expect(hero).toHaveAttribute("data-picture-source", "own");
+    await expect(hero).toHaveAttribute("data-picture-side", "right");
+    const pic = (await hero.getByTestId("hero-picture").boundingBox())!;
+    const card = (await hero.boundingBox())!;
+    expect(pic.x).toBeGreaterThan(card.x + card.width / 2 - 1);
+    expect(pic.height).toBeGreaterThan(card.height * 0.6);
+    await page.screenshot({ path: info.outputPath("hero-own-right.png") });
+    // The switch sits at the foot of the list; back at the top, the first fact is the hero again.
+    await page.getByTestId("hero-footer").getByRole("button", { name: "left" }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectHeroAtSlot(page, 9100);
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-picture-side", "left");
+    await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 2,/ }).click();
+    await expectHeroAtSlot(page, 9101);
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-picture-source", "example");
+    const pic2 = (await page.getByTestId("hero-picture").boundingBox())!;
+    const card2 = (await page.getByTestId("hero-fact-card").boundingBox())!;
+    expect(pic2.x).toBeLessThan(card2.x + 2);
+    await page.screenshot({ path: info.outputPath("hero-example-left.png") });
+    await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 3,/ }).click();
+    await expectHeroAtSlot(page, 9102);
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-picture-source", "placeholder");
+    await expect(page.getByTestId("hero-placeholder")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("hero-placeholder-left.png") });
+  });
+
+  for (const path of ["/hot", "/goat", "/fresh", "/discover"]) {
+    test(`the hero list loads on ${path}`, async ({ page }) => {
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.route(/\/api\/facts\?.*sort=trending/, (route) => json(route, { facts: FACTS.map((f, i) => ({ ...f, rank: i + 1, hashtags: [] })), total: FACTS.length }));
+      await page.goto(path);
+      await expect(page.getByTestId("hero-fact-card")).toBeVisible();
+      await expect(page.getByTestId("hero-compact-card").first()).toBeVisible();
+    });
+  }
+
+  test("desktop keeps its two columns of full cards", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
     await stubPublicFacts(page, { facts: FACTS });
     await page.goto("/goat");
-    const first = page.getByTestId("compact-fact-card").first();
-    await first.getByRole("button").click();
-    await expect(first).toHaveAttribute("data-open", "true");
-    await first.getByRole("link", { name: /Raena phone fact 1,/ }).click();
-    await expect(page).toHaveURL(/\/facts\/9100$/);
+    await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
+    const cards = page.locator('[data-testid="fact-list"] .grid > *');
+    await expect(cards.first()).toBeVisible();
+    const a = (await cards.nth(0).boundingBox())!;
+    const b = (await cards.nth(1).boundingBox())!;
+    expect(Math.abs(a.y - b.y)).toBeLessThan(4);
   });
 
   for (const path of ["/goat", "/facts/9100"]) {

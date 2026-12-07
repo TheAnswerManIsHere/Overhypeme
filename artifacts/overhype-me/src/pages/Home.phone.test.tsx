@@ -2,10 +2,11 @@
  * The Facts page on a phone (Issue #1616, increment 3; plan
  * docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md, Testing Plan, "Compact cards" and
  * "Strip eligibility"):
- *   - a card shows the fact's text and a slim line (rank on a ranked tab,
- *     reaction total); a tap expands it to the full card; opening a second
- *     collapses the first; a comment draft survives collapse; the expanded
- *     card's own controls (here, the text's link) are the card's;
+ *   - the hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md):
+ *     the first fact is the hero, the rest compact with a slim line (rank on
+ *     a ranked tab, reaction total); a tap makes a compact fact the hero; a
+ *     comment draft survives a hero change; the picture side switch is
+ *     remembered;
  *   - at desktop width the full cards show, as before;
  *   - the returning-visitor strip shows for a named visitor whose previous
  *     visit is a week or more old, once per session, never excluding less
@@ -35,6 +36,19 @@ vi.mock("@/components/facts/FactCard", () => ({
     );
   },
 }));
+// The hero card, reduced to what these tests read: which fact it is, its
+// picture side, and a comment draft kept where the real card keeps it.
+vi.mock("@/components/facts/hero-prototype/HeroFactCard", () => ({
+  HeroFactCard: ({ fact, side, showRank }: { fact: { id: number; text: string; rank?: number }; side: string; showRank: boolean }) => {
+    const exp = useFactExpansion();
+    return (
+      <div data-testid="hero-fact-card" data-fact-id={fact.id} data-picture-side={side}>
+        <a href={`/facts/${fact.id}`}>{fact.text}</a>{showRank && fact.rank != null && <span>#{fact.rank}</span>}
+        <textarea aria-label={`draft ${fact.id}`} defaultValue={exp.getDraft(fact.id)} onChange={(e) => exp.setDraft(fact.id, e.target.value)} />
+      </div>
+    );
+  },
+}));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 let visitorName = "Chuck";
 vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name: visitorName, pronouns: "he/him" }) }));
@@ -56,6 +70,7 @@ function renderAt(path: string, total = 8) {
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://localhost");
     if (url.pathname === "/api/hashtags") return ok({ hashtags: [] });
+    if (url.pathname === "/api/facts/hero-pictures") return ok({ pictures: [] });
     if (url.pathname === "/api/fact-views/returning-pick") {
       pickBodies.push(JSON.parse(String(init?.body)));
       const answer = pickGate ? await new Promise<{ id: number; text: string } | null>((done) => pickGate!(done)) : pickFact;
@@ -80,8 +95,11 @@ function renderAt(path: string, total = 8) {
   );
 }
 
-const compact = () => screen.getAllByTestId("compact-fact-card");
-const openCards = () => compact().filter((c) => c.getAttribute("data-open") === "true").map((c) => Number(c.getAttribute("data-fact-id")));
+const compact = () => screen.queryAllByTestId("hero-compact-card");
+const hero = () => screen.getByTestId("hero-fact-card");
+const heroId = () => Number(hero().getAttribute("data-fact-id"));
+/** Every card on the list, hero and compact. */
+const listed = () => [...screen.queryAllByTestId("hero-fact-card"), ...compact()];
 
 beforeEach(() => {
   localStorage.clear();
@@ -93,49 +111,64 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe("compact cards on a phone", () => {
-  it("show the text and a slim line with the rank and reaction total, and expand one at a time", async () => {
+describe("the hero list on a phone (Issue #1673)", () => {
+  it("draws the first fact as the hero and the rest compact, with the rank and reaction total", async () => {
     setPhone(true);
     renderAt("/goat");
-    await waitFor(() => expect(compact()).toHaveLength(8));
+    await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryAllByTestId("fact-card")).toHaveLength(0);
+    expect(heroId()).toBe(8);
+    expect(compact()).toHaveLength(7);
     const first = compact()[0]!;
-    expect(first.textContent).toContain("fact 8");
-    expect(first.textContent).toContain("#24");
-    expect(first.querySelector('[aria-label="16 reactions"]')).not.toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /fact 8/ }));
-    expect(openCards()).toEqual([8]);
+    expect(first.textContent).toContain("fact 7");
+    expect(first.textContent).toContain("#21");
+    expect(first.querySelector('[aria-label="14 reactions"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "fact 8" }).getAttribute("href")).toBe("/facts/8");
-    fireEvent.click(screen.getByRole("button", { name: /fact 7/ }));
-    expect(openCards()).toEqual([7]);
-    fireEvent.click(screen.getByRole("button", { name: /Collapse/ }));
-    expect(openCards()).toEqual([]);
   });
 
-  it("draw no rank on an unranked tab", async () => {
+  it("makes a tapped compact fact the hero, and the old hero compact, in the server's order", async () => {
+    setPhone(true);
+    renderAt("/goat");
+    await waitFor(() => expect(listed()).toHaveLength(8));
+    fireEvent.click(screen.getByRole("button", { name: /fact 5/ }));
+    expect(heroId()).toBe(5);
+    const order = screen.getByTestId("hero-fact-list").querySelectorAll("[data-fact-id]");
+    expect([...order].map((e) => Number(e.getAttribute("data-fact-id")))).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(compact().map((c) => Number(c.getAttribute("data-fact-id")))).toContain(8);
+  });
+
+  it("draws no rank on an unranked tab", async () => {
     setPhone(true);
     renderAt("/fresh");
-    await waitFor(() => expect(compact()).toHaveLength(8));
+    await waitFor(() => expect(listed()).toHaveLength(8));
     expect(compact()[0]!.textContent).not.toContain("#");
   });
 
-  it("keep a comment draft when the card collapses and opens again", async () => {
+  it("keeps a comment draft when another fact becomes the hero and back", async () => {
     setPhone(true);
     renderAt("/goat");
-    await waitFor(() => expect(compact()).toHaveLength(8));
-    fireEvent.click(screen.getByRole("button", { name: /fact 8/ }));
+    await waitFor(() => expect(listed()).toHaveLength(8));
     fireEvent.change(screen.getByLabelText("draft 8"), { target: { value: "half a thought" } });
     fireEvent.click(screen.getByRole("button", { name: /fact 7/ }));
     fireEvent.click(screen.getByRole("button", { name: /fact 8/ }));
     expect((screen.getByLabelText("draft 8") as HTMLTextAreaElement).value).toBe("half a thought");
   });
 
+  it("puts the picture on the right by default and remembers the switch", async () => {
+    setPhone(true);
+    renderAt("/goat");
+    await waitFor(() => expect(listed()).toHaveLength(8));
+    expect(hero().getAttribute("data-picture-side")).toBe("right");
+    fireEvent.click(screen.getByRole("button", { name: "left" }));
+    expect(hero().getAttribute("data-picture-side")).toBe("left");
+    expect(localStorage.getItem("overhype.heroPictureSide")).toBe("left");
+  });
+
   it("are full cards at desktop width", async () => {
     setPhone(false);
     renderAt("/goat");
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(8));
-    expect(screen.queryAllByTestId("compact-fact-card")).toHaveLength(0);
+    expect(screen.queryAllByTestId("hero-fact-card")).toHaveLength(0);
   });
 });
 
@@ -168,7 +201,7 @@ describe("the returning-visitor strip", () => {
     await waitFor(() => expect(screen.getByTestId("returning-strip")).toBeTruthy());
     cleanup();
     renderAt("/goat");
-    await waitFor(() => expect(compact()).toHaveLength(8));
+    await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryByTestId("returning-strip")).toBeNull();
     expect(pickBodies).toHaveLength(0);
   });
@@ -184,7 +217,7 @@ describe("the returning-visitor strip", () => {
     pickFact = { id: 555, text: "strip fact" };
     recordToBrowser();
     renderAt("/hot");
-    await waitFor(() => expect(compact()).toHaveLength(8));
+    await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryByTestId("returning-strip")).toBeNull();
     expect(pickBodies).toHaveLength(0);
   });
