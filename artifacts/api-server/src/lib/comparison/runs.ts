@@ -312,7 +312,7 @@ async function preparePanelInFlight(panel: ComparisonPanel, p: PreparePayload): 
     ? validateEnrichment(gag && fact.enrichment ? gagRenderInput(fact.enrichment as FactEnrichment, gag) : fact.enrichment)
     : null;
   if (!fact || !enrichment?.ok || (panel.gagId != null && !gag)) {
-    const reason = !fact ? "the fact no longer exists" : panel.gagId != null && !gag ? `gag ${panel.gagId} no longer has content` : "the fact's enrichment does not validate";
+    const reason = !fact ? "the fact no longer exists" : panel.gagId != null && !gag ? "its gag no longer has content" : "the fact's enrichment does not validate";
     await failPanel(panel.id, "skipped", reason);
     await release(p.reservationId);
     return { ok: true, result: "skipped" };

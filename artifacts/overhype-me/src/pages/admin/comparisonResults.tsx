@@ -24,7 +24,7 @@ import { promoteRecipeVersion } from "@/components/admin/promoteRecipeVersion";
 import { Link } from "wouter";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
-import { COMPARISON_SCORE_MAX, JUDGING_CATEGORIES, type JudgingCategoryKey } from "@workspace/api-zod";
+import { COMPARISON_SCORE_MAX, gagName, JUDGING_CATEGORIES, type JudgingCategoryKey } from "@workspace/api-zod";
 
 interface JudgedRow {
   family: string;
@@ -65,6 +65,8 @@ interface JudgedResults {
   /** Rows within each case: "<factId>|<scenarioKey>|<gagId or 0>". */
   byCase?: Record<string, Record<string, JudgedRow[]>>;
   pictures?: JudgedPicture[];
+  /** Gag id → its place in its fact's current list now, null when removed (#1669). */
+  gagOrdinals?: Record<string, number | null>;
 }
 
 interface Score { mean: number | null; count: number }
@@ -285,10 +287,16 @@ export function fidelityDrops(byCase: Record<string, Record<string, JudgedRow[]>
   return out;
 }
 
+/** A gag by its place in its fact's current list, as every admin screen names it; never its id (#1669). */
+function gagLabel(gagId: number | string | null | undefined, ordinals: Record<string, number | null> | undefined): string {
+  if (gagId == null || String(gagId) === "0") return "";
+  return ` · ${gagName(ordinals?.[String(gagId)])}`;
+}
+
 /** "<factId>|<scenarioKey>|<gagId>" as a heading. */
-function caseLabel(key: string): string {
+function caseLabel(key: string, ordinals: Record<string, number | null> | undefined): string {
   const [factId, scenarioKey, gagId] = key.split("|");
-  return `Fact #${factId} · ${scenarioKey}${gagId && gagId !== "0" ? ` · gag ${gagId}` : ""}`;
+  return `Fact #${factId} · ${scenarioKey}${gagLabel(gagId, ordinals)}`;
 }
 
 function JudgedResultsView({ data }: { data: JudgedResults }) {
@@ -334,12 +342,12 @@ function JudgedResultsView({ data }: { data: JudgedResults }) {
                   ? <p data-testid="results-fidelity-drops-none">No case and engine shows a drop of more than half a point. This is a pointer, not a verdict: judge each case from the pictures.</p>
                   : drops.map((d) => (
                     <p key={`${d.caseKey}|${d.mode}|${d.engineId}|${d.recipeLabel}`} data-testid="results-fidelity-drop">
-                      {caseLabel(d.caseKey)} · <span className="font-mono">{d.family}</span>{d.recipeLabel !== "Baseline" ? ` (${d.recipeLabel})` : ""}: planned {d.planned.toFixed(2)}, direct {d.direct.toFixed(2)}
+                      {caseLabel(d.caseKey, data.gagOrdinals)} · <span className="font-mono">{d.family}</span>{d.recipeLabel !== "Baseline" ? ` (${d.recipeLabel})` : ""}: planned {d.planned.toFixed(2)}, direct {d.direct.toFixed(2)}
                     </p>
                   ))}
               </div>
               {cases.map((c) => ["t2i", "i2i"].filter((m) => data.byCase![c]![m]).map((mode) => (
-                <JudgedTable key={`${c}-${mode}`} label={caseLabel(c)} rows={data.byCase![c]![mode]!} wording={false} />
+                <JudgedTable key={`${c}-${mode}`} label={caseLabel(c, data.gagOrdinals)} rows={data.byCase![c]![mode]!} wording={false} />
               )))}
             </div>
           )}
@@ -354,7 +362,7 @@ function JudgedResultsView({ data }: { data: JudgedResults }) {
                   <li key={i} className="space-y-0.5">
                     <p className="text-foreground">
                       Fact #{p.factId} · {p.scenarioKey} · {p.lookStyleId} · <span className="font-mono">{p.family}</span> · {p.recipeLabel}
-                      {p.renderPath ? ` · ${PATH_LABEL[p.renderPath] ?? p.renderPath}` : ""}{p.gagId ? ` · gag ${p.gagId}` : ""}
+                      {p.renderPath ? ` · ${PATH_LABEL[p.renderPath] ?? p.renderPath}` : ""}{gagLabel(p.gagId, data.gagOrdinals)}
                       {p.picked ? " · picked to send" : ""}{p.broken ? " · broken" : ""}{p.lost ? " · could not be drawn" : ""}
                     </p>
                     {p.promptText && <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground max-h-40 overflow-auto">{p.promptText}</pre>}

@@ -1,26 +1,19 @@
 /**
- * @purpose Resolves the session (Bearer token, then cookie), records the id of the session that authenticated as req.authSessionId, and rebuilds req.user from the active user row: effective tier, admin over all three grants with the view-as-user toggle applied to isAdmin only, eligibility to act (verified, onboarded, 18+ and the current Terms accepted) and the 18+ threshold derived from the row; a session that is expired or whose user is missing or inactive is deleted, and with none valid, the request proceeds unauthenticated.
+ * @purpose Resolves the session (Bearer token, then cookie), records the id of the session that authenticated as req.authSessionId, and rebuilds req.user from the active user row (lib/authUser.ts): effective tier, admin over all three grants with the view-as-user toggle applied to isAdmin only, eligibility to act (verified, onboarded, 18+ and the current Terms accepted) and the 18+ threshold derived from the row; a session that is expired or whose user is missing or inactive is deleted, and with none valid, the request proceeds unauthenticated. A request presenting a support credential is resolved by middlewares/supportGate.ts instead, and its cookie and Bearer are never read.
  * @subsystem accounts-auth
  */
 import { type Request, type Response, type NextFunction } from "express";
 import type { AuthUser } from "@workspace/api-zod";
-import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { and, eq } from "drizzle-orm";
 import {
   clearSession,
   deleteSession,
   SESSION_COOKIE,
   getSession,
-  isAdminById,
-  isAdminByEmail,
 } from "../lib/auth";
 import type { SessionData } from "../lib/auth";
-import { deriveUserRole } from "../lib/userRole";
-import { effectiveTierExpr } from "../lib/membershipState";
-import { identityFieldsOf } from "../lib/eligibility";
-import { legalAcceptedExpr } from "../lib/legalAcceptance";
-import { userLeaving } from "../lib/contentVisibility";
+import type { ViewingRow } from "../lib/supportViewing";
+import { resolveSupportRequest, presentsSupportCredential } from "./supportGate";
+import { requestUserOf, loadRequestUserRow } from "../lib/authUser";
 
 declare global {
   namespace Express {
@@ -42,6 +35,16 @@ declare global {
 
       /** The session row's data as this request read it, set alongside `authSessionId`. */
       authSession?: SessionData | undefined;
+
+      /**
+       * The support viewing this request presented a credential for (plan
+       * PLAN_ADMIN_USERS_SUPPORT.md, increment 5). Set by
+       * `resolveSupportRequest`; such a request never has `authSessionId`.
+       */
+      supportViewing?: ViewingRow | undefined;
+
+      /** Set when a presented support credential was refused; `refuseSupportRequest` answers it with 401. */
+      supportRefusal?: { code: string; error: string } | undefined;
     }
 
     export interface AuthedRequest {
@@ -82,6 +85,14 @@ export async function authMiddleware(
     return this.user != null;
   } as Request["isAuthenticated"];
 
+  // A request presenting a support credential is a support request and
+  // nothing else (increment 5, rule 1): it is the member or it is refused,
+  // and the cookie or Bearer beside it is never read.
+  if (presentsSupportCredential(req)) {
+    await resolveSupportRequest(req, res, next);
+    return;
+  }
+
   const bearerSid = req.headers["authorization"]?.startsWith("Bearer ")
     ? req.headers["authorization"].slice(7)
     : undefined;
@@ -107,33 +118,7 @@ export async function authMiddleware(
 
     const userId = session.user.id;
 
-    const [dbUser] = await db
-      .select({
-        id: usersTable.id,
-        email: usersTable.email,
-        firstName: usersTable.firstName,
-        lastName: usersTable.lastName,
-        displayName: usersTable.displayName,
-        pronouns: usersTable.pronouns,
-        profileImageUrl: usersTable.profileImageUrl,
-        // The EFFECTIVE tier, not the raw column. Grace expiry has no Stripe
-        // event, so a deadline passing revokes nothing until the convergence
-        // sweep runs — and a sweep is a job that can fail. Enforcing it here
-        // makes revocation at the deadline independent of scheduler health.
-        // This is the chokepoint every `req.user.membershipTier` reader inherits.
-        membershipTier: effectiveTierExpr(),
-        isAdmin: usersTable.isAdmin,
-        emailVerifiedAt: usersTable.emailVerifiedAt,
-        onboardingCompletedAt: usersTable.onboardingCompletedAt,
-        dateOfBirth: usersTable.dateOfBirth,
-        deletionPending: userLeaving(),
-        suspendedAt: usersTable.suspendedAt,
-        ageRefusedAt: usersTable.ageRefusedAt,
-        legalAccepted: legalAcceptedExpr(),
-      })
-      .from(usersTable)
-      .where(and(eq(usersTable.id, userId), eq(usersTable.isActive, true)))
-      .limit(1);
+    const dbUser = await loadRequestUserRow(userId);
 
     if (!dbUser) {
       if (isCookie) {
@@ -144,26 +129,7 @@ export async function authMiddleware(
       continue;
     }
 
-    const isRealAdmin = !!(dbUser.isAdmin || isAdminById(dbUser.id) || isAdminByEmail(dbUser.email));
-    const isAdmin = isRealAdmin && !session.adminModeDisabled;
-
-    req.user = {
-      id: dbUser.id,
-      email: dbUser.email,
-      firstName: dbUser.firstName,
-      lastName: dbUser.lastName,
-      displayName: dbUser.displayName,
-      pronouns: dbUser.pronouns,
-      profileImageUrl: dbUser.profileImageUrl,
-      membershipTier: dbUser.membershipTier,
-      isAdmin,
-      isRealAdmin,
-      // Eligibility and age, derived from the row on every request, never
-      // stored (launch Phase 5, plan S4, S19).
-      ...identityFieldsOf(dbUser),
-      userRole: deriveUserRole(dbUser.membershipTier, isAdmin),
-      realUserRole: deriveUserRole(dbUser.membershipTier, isRealAdmin),
-    };
+    req.user = requestUserOf(dbUser, { adminModeDisabled: !!session.adminModeDisabled });
     req.authSessionId = sid;
     req.authSession = session;
 

@@ -32,7 +32,7 @@ const example = (attemptId: number) => ({ attemptId, imageUrl: null });
 /** A submission's gag: in the draft, with its male, female and pet renders picked. */
 function gag(id: number, slot: number): GagView {
   return {
-    id, slot, state: "new", availableToUsers: false, isDefault: false,
+    id, slot, ordinal: slot, state: "new", availableToUsers: false, isDefault: false,
     approvedContent: null,
     approvedExamples: { male: null, female: null, pet: null },
     grandfathered: false, approvedAt: null,
@@ -181,7 +181,7 @@ test.describe("Admin · moderation · Gags and renders", () => {
     await expect(go).toBeEnabled();
     await page.getByTestId("gag-card").first().getByTestId("visual-concept-textarea").fill("{NAME} outlifts two forklifts.");
     await expect(go).toBeDisabled();
-    await expect(page.getByTestId("workbench-unsaved")).toContainText("Visual gag 1");
+    await expect(page.getByTestId("workbench-unsaved")).toContainText("Gag 1");
     await page.getByTestId("gag-card").first().getByTestId("gag-undo").click();
     await expect(go).toBeEnabled();
   });
@@ -251,23 +251,23 @@ test.describe("Admin · moderation · Gags and renders", () => {
 
   // The lock beside Approve names what is missing, in the gags' own names (Issue #1018, 1.3b build report).
   test("Approve for production is locked while a gag lacks approved renders, and says which", async ({ page }) => {
-    await stubReview(page, "test_renders", { ok: false, reason: "Visual gag 2 needs male render approved." });
+    await stubReview(page, "test_renders", { ok: false, reason: "Gag 2 needs male render approved." });
     await page.goto("/admin/moderation");
     await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
     await page.getByTestId("continue-approved-renders").click();
     await expect(page.getByTestId("approve-for-production")).toBeDisabled();
-    await expect(page.getByText("Approve is locked: Visual gag 2 needs male render approved.")).toBeVisible();
+    await expect(page.getByText("Approve is locked: Gag 2 needs male render approved.")).toBeVisible();
   });
 
   // The Gags step's explanatory hint and Advanced Options are gone (plan
   // PLAN_FACT_LIFECYCLE_REBUILD.md, items 9 and 23; Issue #1018, increment 1.3b).
-  test("the workbench names its parts Gag ideas and Visual gag, with no hint and no Advanced Options", async ({ page }) => {
+  test("the workbench names its parts Gag ideas and Gag N, with no hint and no Advanced Options", async ({ page }) => {
     await stubReview(page, "gags");
     await page.goto("/admin/moderation");
     await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
 
     await expect(page.getByTestId("visual-concepts").getByText("Gag ideas", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("gag-card").first()).toContainText("Visual gag 1");
+    await expect(page.getByTestId("gag-card").first()).toContainText("Gag 1");
     await expect(page.getByTestId("gags-step-hint")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Advanced Options/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Reject", exact: true }), "Reject is on the Gags step too").toBeVisible();

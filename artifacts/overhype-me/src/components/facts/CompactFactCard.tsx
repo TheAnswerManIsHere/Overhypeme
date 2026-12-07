@@ -9,6 +9,7 @@ import { useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useRecordDisplay } from "@/hooks/use-record-display";
 import { FactCard } from "./FactCard";
 import { HighlightedFactText } from "./HighlightedFactText";
+import { cn } from "@/components/ui/Button";
 
 export function CompactFactCard({ fact, showRank, open, onToggle }: {
   fact: FactSummary;
@@ -46,13 +47,18 @@ export function CompactFactCard({ fact, showRank, open, onToggle }: {
         type="button"
         onClick={onToggle}
         aria-expanded="false"
-        className="w-full text-left bg-card rounded-[16px] border border-border px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:border-primary/40"
+        className="relative w-full text-left bg-card rounded-[16px] border border-border px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] active:border-primary/40 overflow-hidden"
       >
-        <h3 ref={textRef} className="text-base font-display font-bold text-foreground leading-tight uppercase tracking-tight">
+        {/* The rank as the full card draws it: the orange corner badge (David, UAT of PR #1652). */}
+        {rank != null && (
+          <span className="absolute top-0 left-0 min-w-[2.25rem] h-8 px-2 bg-primary text-primary-foreground font-display font-bold text-lg flex items-center justify-center rounded-br-[12px]">
+            #{rank}
+          </span>
+        )}
+        <h3 ref={textRef} className={cn("text-xl font-display font-bold text-foreground leading-tight uppercase tracking-tight", rank != null && "pt-8")}>
           {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
         </h3>
         <span className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-          {rank != null && <span className="font-display font-bold text-primary">#{rank}</span>}
           <span className="flex items-center gap-1" aria-label={`${fact.reactionTotal} reactions`}>
             <Heart aria-hidden className="w-3.5 h-3.5" /> {fact.reactionTotal}
           </span>

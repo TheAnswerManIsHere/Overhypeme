@@ -1,12 +1,14 @@
 /**
- * @purpose The member sheet's Sign-in tab (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increments 1 and 3, "Sign-in tools"): whether they have a password and when they last signed in with it; their Google and Apple connections; whether their email is verified, with Mark as verified and a verification email (to a pending new address when there is one); a password-reset email; their live sign-ins with when, how and until when, never a credential, and Sign out everywhere; and the sign-in throttle for their address, with Clear. Each email is the member flow's own, queued to the account's address; the console never sees its link.
+ * @purpose The member sheet's Sign-in tab (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increments 1 and 3, "Sign-in tools"): whether they have a password and when they last signed in with it; their Google and Apple connections; whether their email is verified, with Mark as verified and a verification email (to a pending new address when there is one); a password-reset email; their live sign-ins with when, how and until when, never a credential, and Sign out everywhere; the sign-in throttle for their address, with Clear; and sign in as a member (increment 5): ask their permission by email, and once they allow it, view the site as them, look only. Each email is the member flow's own, queued to the account's address; the console never sees its link.
  * @subsystem accounts-auth
  */
 import { useCallback, useState, type ReactNode } from "react";
-import { KeyRound, LogOut, MailCheck, Send, ShieldOff } from "lucide-react";
+import { Eye, KeyRound, LogOut, MailCheck, Send, ShieldOff, UserCheck } from "lucide-react";
+import { useAuth } from "@workspace/replit-auth-web";
+import { startViewing } from "@/lib/supportViewing";
 import { Button } from "@/components/ui/Button";
 import { Field, Fields, PagedList, runSave, SaveStatus, Section, TabRead, useTabRead, type SaveState, type TabProps } from "./sheetParts";
-import { loadSignIn, memberAction, when, type MemberToolResult, type AdminMember, type MemberSession, type SignInIdentity } from "./memberSheetView";
+import { loadSignIn, memberAction, when, type MemberToolResult, type AdminMember, type MemberSession, type SignInIdentity, type SupportAccessGrant } from "./memberSheetView";
 
 const METHOD_WORDS: Record<string, string> = { password: "Password", google: "Google", apple: "Apple" };
 const PROVIDER_WORDS: Record<string, string> = { google: "Google", apple: "Apple" };
@@ -37,6 +39,74 @@ function Tool({ label, icon, testId, run, confirm, disabled, variant = "outline"
       </Button>
       <SaveStatus state={state} testId={`${testId}-status`} />
     </div>
+  );
+}
+
+/**
+ * Sign in as a member (increment 5): ask the member's permission by email,
+ * and once they allow it, start a 30-minute look-only viewing as them. Start
+ * is offered only under this admin's own approval. Not for an administrator
+ * or a member whose deletion is requested; a suspended member can be viewed.
+ */
+function ViewAsMember({ member, grants, reload }: { member: AdminMember; grants: SupportAccessGrant[]; reload: () => void }) {
+  const { user } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const mine = grants.find((g) => g.state === "allowed" && g.adminId === user?.id);
+  const asked = grants.find((g) => g.state === "asked");
+  const blocked = member.isAdmin ? "An administrator's account can't be viewed as them."
+    : member.deletionPending ? "They've asked for their account to be deleted, so it can't be viewed as them."
+    : !member.email ? "They have no email address, so they can't be asked." : null;
+  const ask = async () => {
+    const { message } = await memberAction<{ message: string }>(member.id, "support-access");
+    reload();
+    return message;
+  };
+  const start = async () => {
+    setStarting(true);
+    setError(null);
+    const refused = await startViewing(member.id);
+    // On success the page is already loading as the member.
+    if (refused) { setError(refused); setStarting(false); reload(); }
+  };
+  return (
+    <Section title="Look at their account as them" testId="member-view-as">
+      <p className="text-xs text-muted-foreground">
+        With their permission, see the site as they see it for 30 minutes. Look only: nothing can be changed. While you look, this browser tab is not signed in as you; Exit brings you back.
+      </p>
+      {grants.length === 0
+        ? <p className="text-sm" data-testid="member-view-as-state">No permission asked for or given.</p>
+        : (
+          <ul className="text-sm space-y-1" data-testid="member-view-as-state">
+            {grants.map((g) => (
+              <li key={g.id}>
+                {g.state === "allowed"
+                  ? `Allowed for ${g.adminId === user?.id ? "you" : g.adminName ?? "another admin"} until ${when(g.accessExpiresAt!)}.`
+                  : `Asked by ${g.adminId === user?.id ? "you" : g.adminName ?? "another admin"} ${when(g.requestedAt)}; waiting for them to allow it, until ${when(g.requestExpiresAt)}.`}
+              </li>
+            ))}
+          </ul>
+        )}
+      {blocked
+        ? <p className="text-xs text-muted-foreground" data-testid="member-view-as-blocked">{blocked}</p>
+        : (
+          <div className="flex flex-wrap gap-3 items-start">
+            {mine && (
+              <Button size="sm" onClick={() => void start()} disabled={starting} isLoading={starting} data-testid="member-view-as-start">
+                <Eye className="w-4 h-4" /> View as them now
+              </Button>
+            )}
+            <Tool
+              label={asked || mine ? "Ask again" : "Ask their permission"}
+              icon={<UserCheck className="w-4 h-4" />}
+              testId="member-view-as-ask"
+              confirm={`Email ${member.email} asking to look at their account as them for 24 hours?`}
+              run={ask}
+            />
+          </div>
+        )}
+      {error && <p className="text-sm text-destructive" role="alert" data-testid="member-view-as-error">{error}</p>}
+    </Section>
   );
 }
 
@@ -167,6 +237,10 @@ export function SignInTab({ member, onMember }: TabProps) {
           run={tool("sign-out-everywhere")}
         />
       </Section>
+
+      <TabRead state={signIn} loading="Loading permission to view as them">
+        {(s) => <ViewAsMember member={member} grants={s.supportAccess} reload={signIn.reload} />}
+      </TabRead>
 
       <Section title="Sign-in throttle" testId="member-signin-throttle">
         <TabRead state={signIn} loading="Loading the sign-in throttle">

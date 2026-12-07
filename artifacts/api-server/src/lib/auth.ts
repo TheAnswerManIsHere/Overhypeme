@@ -5,7 +5,7 @@
 import * as client from "openid-client";
 import crypto from "crypto";
 import { type Request, type Response } from "express";
-import { db, sessionsTable, usersTable } from "@workspace/db";
+import { db, sessionsTable, supportViewingsTable, usersTable } from "@workspace/db";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import type { AuthUser } from "@workspace/api-zod";
 
@@ -262,7 +262,7 @@ export async function deleteSession(sid: string): Promise<void> {
   await db.delete(sessionsTable).where(eq(sessionsTable.sid, sid));
 }
 
-type SessionExecutor = Pick<typeof db, "delete">;
+type SessionExecutor = Pick<typeof db, "delete" | "update">;
 
 /**
  * Ends every session of one user in a single statement, optionally keeping the
@@ -292,7 +292,31 @@ export async function revokeUserSessions(
     .delete(sessionsTable)
     .where(keepSid ? and(belongsToUser, ne(sessionsTable.sid, keepSid)) : belongsToUser)
     .returning({ sid: sessionsTable.sid });
+  // A session of theirs parked in a support viewing is one of their sessions
+  // too (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5, "Restored only by
+  // Exit"): its restoration is destroyed, in the same transaction.
+  await destroyParkedSessions(executor, userId, "session_revoked");
   return rows.length;
+}
+
+/**
+ * Destroys every restoration of an administrator's session parked in a
+ * support viewing, ended viewings' included, and ends any viewing still going
+ * (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5: "Signing the operator out
+ * everywhere, or the operator ceasing to be an administrator, destroys the
+ * parked restoration"). In the caller's transaction, beside the change that
+ * causes it; nothing can bring a destroyed restoration back.
+ */
+export async function destroyParkedSessions(
+  executor: Pick<typeof db, "update">,
+  operatorId: string,
+  reason: "session_revoked" | "operator_not_admin",
+): Promise<void> {
+  await executor.update(supportViewingsTable).set({
+    parkedSession: null, parkedExpire: null,
+    endedAt: sql`coalesce(${supportViewingsTable.endedAt}, now())`,
+    endReason: sql`coalesce(${supportViewingsTable.endReason}, ${reason})`,
+  }).where(and(eq(supportViewingsTable.operatorId, operatorId), sql`${supportViewingsTable.parkedSession} IS NOT NULL`));
 }
 
 export async function clearSession(

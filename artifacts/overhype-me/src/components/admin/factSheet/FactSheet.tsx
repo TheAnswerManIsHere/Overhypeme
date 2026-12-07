@@ -26,7 +26,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Save, Send, Trash2, Undo2, X } from "lucide-react";
-import { GAG_EXAMPLE_KINDS, HUMOR_NOTE_MAX_CHARS, KIND_LABEL, joinWithAnd, type FactGagsView } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, HUMOR_NOTE_MAX_CHARS, KIND_LABEL, gagName, joinWithAnd, type FactGagsView } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { ReadingResearch } from "@/components/admin/ReadingStep";
@@ -237,7 +237,7 @@ function OverviewTab({ fact, hashtags }: { fact: FactSheetView; hashtags: Hashta
                   ? <CheckCircle2 className="w-4 h-4 mt-0.5 text-green-600 dark:text-green-400 shrink-0" />
                   : <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-600 shrink-0" />}
                 <span>
-                  <span className="font-semibold">Gag {g.slot}:</span>{" "}
+                  <span className="font-semibold">{gagName(g.ordinal)}:</span>{" "}
                   {g.missingKinds.length === 0
                     ? "all three examples published."
                     : `no ${joinWithAnd(g.missingKinds.map((k) => KIND_LABEL[k].toLowerCase()))} example published.`}

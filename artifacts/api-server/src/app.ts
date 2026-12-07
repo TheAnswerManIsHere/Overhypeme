@@ -28,6 +28,8 @@ import { resendWebhookHandler } from "./routes/emailWebhook";
 import { RESEND_WEBHOOK_PATH } from "./lib/emailWebhook";
 import { healthzHandler } from "./routes/health";
 import { devPreviewGate } from "./middlewares/devPreviewGate";
+import { refuseSupportRequest, supportAllowListGate } from "./middlewares/supportGate";
+import { supportAccessLinkRouter } from "./routes/supportAccess";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_COOKIE = "csrf_token";
@@ -181,6 +183,16 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     }
   });
 
+  // Sign in as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5,
+  // rule 2): a request presenting a support credential is served only by a
+  // route on the allow-list of verified reads, whatever its method. Mounted
+  // here, where requests are first received, so it stands ahead of every
+  // route, the ones mounted before ordinary authentication included (the
+  // Stripe and Resend webhooks, the unsubscribe and support-access links,
+  // the CSP report collector, healthz). It reads only the header and the
+  // path; the credential itself is checked in the auth middleware.
+  app.use(supportAllowListGate);
+
   // The dev preview key's unlock call (launch Phase 14, increment 3): ahead of
   // the origin and CSRF checks, since its fetch carries no CSRF header. The
   // key itself guards only the dev admin shortcut, checked in its handler
@@ -263,6 +275,12 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
   // body-scrubbing are in routes/emailUnsubscribe.ts.
   app.use("/api", emailUnsubscribeRouter());
 
+  // The Allow and Stop links of sign in as a member (increment 5): like the
+  // unsubscribe links, the token is the whole authority and a suspended
+  // member can still answer, so they sit ahead of the cookie parser, the
+  // CSRF and origin checks and the auth chain (routes/supportAccess.ts).
+  app.use("/api", supportAccessLinkRouter());
+
   // Resend's bounce and complaint reports (launch Phase 12, increment 4):
   // verified on the raw body, so ahead of express.json(), and behind the
   // global limiter (PR #1506 round 1, CodeQL): an unsigned flood stops there.
@@ -331,6 +349,9 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     next();
   });
   app.use(authMiddleware);
+  // A support credential the auth middleware refused (invalid, ended,
+  // expired) is answered here, before any route (increment 5, rule 1).
+  app.use(refuseSupportRequest);
   // The verified-actor gate (launch Phase 5, plan S1): a signed-in account
   // that is not yet eligible cannot write, except through the routes its state
   // allows. After authMiddleware, which sets req.user.eligibility.
@@ -352,7 +373,8 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
   // ensures concurrent requests don't leak each other's user context.
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const scope = Sentry.getIsolationScope();
-    if (req.user?.id) {
+    // A support viewing is never the member's own activity (increment 5, rule 6).
+    if (req.user?.id && !req.supportViewing) {
       scope.setUser({ id: req.user.id });
     } else {
       scope.setUser(null);

@@ -282,6 +282,16 @@ deliberately excludes them and points here instead.
   first-attempt terminal isn't). The image-prompt handler is the first
   consumer — see
   [`visual-pipeline.md`](./visual-pipeline.md#terminal-vs-retryable-render-failures).
+- **A third outcome: not attempted (Issue #1469).** `notAttempted(error,
+  retryAfterMs)` is for work refused *before it began*, where nothing can have
+  happened: a provider's rate limit turning the request away unaccepted. The
+  worker puts the row back to wait `retryAfterMs` with its attempts unchanged,
+  its status as it was (a row in recovery stays there, and one that was not
+  does not enter it), and no `job_failed` alert, like a job that met the AI
+  pause. A refusal that may have had any effect is a failure, never this. The
+  email handler is the first consumer: Resend's `rate_limit_exceeded` waits its
+  `retry-after` (a second when absent, capped at 10 minutes) plus up to a
+  tick's jitter, so a burst does not fall due together again.
 
 ### Worker liveness heartbeats + the Queue Health surface (Phase 1, PR #288)
 

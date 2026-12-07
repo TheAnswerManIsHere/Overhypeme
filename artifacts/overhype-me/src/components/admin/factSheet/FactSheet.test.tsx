@@ -41,8 +41,8 @@ const SHEET: FactSheetView = {
   hashtags: ["staring", "sun"],
   usage: { memes: 5, aiPictures: 1, comments: 3 },
   pictures: [
-    { gagId: 1, slot: 1, approvedKinds: ["male"], missingKinds: ["female", "pet"] },
-    { gagId: 2, slot: 2, approvedKinds: ["male", "female", "pet"], missingKinds: [] },
+    { gagId: 1, slot: 1, ordinal: 1, approvedKinds: ["male"], missingKinds: ["female", "pet"] },
+    { gagId: 2, slot: 2, ordinal: 2, approvedKinds: ["male", "female", "pet"], missingKinds: [] },
   ],
   reading: {
     latest: {
@@ -319,7 +319,7 @@ describe("FactSheet", () => {
 
   it("tells the list once when a gag change makes the draft differ, and never on a plain open and close", async () => {
     const changed = {
-      id: 7, slot: 1, state: "pending", availableToUsers: true, isDefault: true,
+      id: 7, slot: 1, ordinal: 1, state: "pending", availableToUsers: true, isDefault: true,
       approvedContent: null, approvedExamples: { male: null, female: null, pet: null }, grandfathered: false, approvedAt: null,
       pendingContent: null, pendingExamples: { male: null, female: null, pet: null }, draftRemoved: true, prefilledUntouched: false,
       roles: { male: { live: null, approvedNext: null, working: null }, female: { live: null, approvedNext: null, working: null }, pet: { live: null, approvedNext: null, working: null } },
@@ -359,7 +359,7 @@ describe("FactSheet", () => {
 
   it("a draft that isn't ready: Publish is held and the reason shown", async () => {
     const pending = {
-      id: 7, slot: 1, state: "pending", availableToUsers: true, isDefault: true,
+      id: 7, slot: 1, ordinal: 1, state: "pending", availableToUsers: true, isDefault: true,
       approvedContent: null, approvedExamples: { male: null, female: null, pet: null }, grandfathered: false, approvedAt: null,
       pendingContent: null, pendingExamples: { male: null, female: null, pet: null }, draftRemoved: true, prefilledUntouched: false,
       roles: { male: { live: null, approvedNext: null, working: null }, female: { live: null, approvedNext: null, working: null }, pet: { live: null, approvedNext: null, working: null } },
@@ -473,10 +473,10 @@ describe("FactSheet", () => {
     const LONG_SCENE = `{NAME} ${"stacks the clouds into a tower and waits for applause from the sky. ".repeat(4)}`.trim();
     stub(SHEET, {
       history: [
-        { id: 12, action: "gag_render_approval", reviewId: 6809, actorId: "a1", actorName: "Raena Admin", detail: { gagId: 5, attemptId: 77 }, gagSlot: 2, picture: "pet", createdAt: "2026-11-24T12:00:02Z" },
-        { id: 11, action: "gag_renders_requested", reviewId: null, actorId: "a1", actorName: "Raena Admin", detail: { gagId: 5, kinds: ["female", "pet"], redraw: false }, gagSlot: 2, picture: null, createdAt: "2026-11-24T12:00:01Z" },
+        { id: 12, action: "gag_render_approval", reviewId: 6809, actorId: "a1", actorName: "Raena Admin", detail: { gagId: 5, attemptId: 77 }, gag: { ordinal: 2 }, picture: "pet", createdAt: "2026-11-24T12:00:02Z" },
+        { id: 11, action: "gag_renders_requested", reviewId: null, actorId: "a1", actorName: "Raena Admin", detail: { gagId: 5, kinds: ["female", "pet"], redraw: false }, gag: { ordinal: 2 }, picture: null, createdAt: "2026-11-24T12:00:01Z" },
         {
-          id: 10, action: "gag_save", reviewId: null, actorId: "a1", actorName: "Raena Admin", gagSlot: 1, picture: null, createdAt: "2026-11-24T12:00:00Z",
+          id: 10, action: "gag_save", reviewId: null, actorId: "a1", actorName: "Raena Admin", gag: { ordinal: 1 }, picture: null, createdAt: "2026-11-24T12:00:00Z",
           detail: { gagId: 4, content: { coreSceneOverride: LONG_SCENE, bubbles: [{ type: "speech", entity: "the bartender", text: "That's my umbrella." }, { type: "thought", entity: "subject", text: "Nailed it." }] } },
         },
         { id: 9, action: "deactivate", reviewId: null, actorId: "a1", actorName: "Raena Admin", detail: {}, createdAt: "2026-11-23T12:00:00Z" },
@@ -589,7 +589,7 @@ describe("FactSheet", () => {
       const scene = { version: 1, requiredVisualDetails: [], forbiddenVisualDetails: [], roleBindings: [], bubbles: [], compositionGuidance: [], styleAgnosticPromptAdditions: [], negativePromptAdditions: [], coreSceneOverride: "{NAME} stares." };
       return gagsView({
         gags: [{
-          id: 1, slot: 1, state: "approved_with_change", availableToUsers: true, isDefault: true,
+          id: 1, slot: 1, ordinal: 1, state: "approved_with_change", availableToUsers: true, isDefault: true,
           approvedContent: scene, approvedExamples: { male: ex(1), female: ex(2), pet: null }, grandfathered: false, approvedAt: "2026-11-01T00:00:00Z",
           pendingContent: scene, pendingExamples: { male: ex(next.male ?? 1), female: ex(next.female ?? 2), pet: null },
           draftRemoved: false, prefilledUntouched: false, descriptions: { published: null, draft: null },

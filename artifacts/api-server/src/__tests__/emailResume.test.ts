@@ -50,13 +50,13 @@ interface Sent { to: string; from: string; subject: string; key: string | undefi
 
 /** Each call Resend would receive, and what the stub answers. */
 let sent: Sent[] = [];
-let answer: () => { data: { id: string } | null; error: { name: string; message: string; statusCode: number } | null } =
+let answer: () => { data: { id: string } | null; error: { name: string; message: string; statusCode: number } | null; headers?: Record<string, string> | null } =
   () => ({ data: { id: `re_${randomUUID().slice(0, 8)}` }, error: null });
 
 function stubResend(): void {
   mock.method(Resend.prototype, "post", async (_path: string, entity: Record<string, unknown>, options: { idempotencyKey?: string } = {}) => {
     sent.push({ to: String(entity["to"]), from: String(entity["from"]), subject: String(entity["subject"]), key: options.idempotencyKey });
-    return { ...answer(), headers: null };
+    return { headers: null, ...answer() };
   });
 }
 
@@ -380,5 +380,111 @@ describe("email is never sent twice (plan §E)", () => {
     await tick();
     assert.equal(sent.length, 1);
     assert.equal((await getJob(id)).status, "done");
+  });
+  // Issue #1469: Resend's rate limit refuses the request before it is
+  // accepted, so it is not one of the email's tries and nothing may have been
+  // sent. Measured before the fix: 177 of 301 emails failed after 5 tries.
+  const rateLimited = (retryAfter: string | null = "1") => (): ReturnType<typeof answer> => ({
+    data: null,
+    error: { name: "rate_limit_exceeded", message: "Too many requests. You can only make 10 requests per second.", statusCode: 429 },
+    headers: retryAfter === null ? {} : ({ "retry-after": retryAfter } as Record<string, string>),
+  });
+  const makeDue = (id: number) => db.update(asyncJobsTable).set({ nextAttemptAt: new Date(Date.now() - 1000) }).where(eq(asyncJobsTable.id, id));
+
+  it("a rate-limit refusal is not a try: the job waits for retry-after, unsent and unrecovered, and then sends once under its key", async () => {
+    const id = await enqueueEmail();
+    const { nonce } = (await deliveryOf(id))!;
+    useEmailHandler();
+    answer = rateLimited("7");
+    const before = Date.now();
+    await tick();
+
+    const waiting = await getJob(id);
+    assert.equal(sent.length, 1, "the refused request was made once");
+    assert.equal(waiting.status, "pending", "not `recovering`: a refused request reached nothing");
+    assert.equal(waiting.recoveryProtocol, null);
+    assert.equal(waiting.attempts, 0, "a refusal for the rate limit uses none of the email's tries");
+    assert.match(waiting.lastError ?? "", /rate limit/i);
+    const waitMs = waiting.nextAttemptAt.getTime() - before;
+    assert.ok(waitMs >= 7_000, `waits at least the retry-after (${waitMs} ms)`);
+    assert.ok(waitMs <= 7_000 + 5_000 + 2_000, `and at most one worker tick of jitter beyond it (${waitMs} ms)`);
+    const record = await deliveryOf(id);
+    assert.equal(record?.state, "unsent", "nothing was sent, so the record says so");
+    assert.equal(record?.firstDispatchAt, undefined);
+    assert.equal(record?.nonce, nonce, "the same no-duplicate key for the next try");
+    assert.ok(record?.message, "the frozen message is kept");
+
+    answer = () => ({ data: { id: "re_after_limit" }, error: null });
+    await makeDue(id);
+    await tick();
+    assert.equal(sent.length, 2);
+    assert.equal(sent[1]!.key, emailIdempotencyKey(id, nonce));
+    const done = await getJob(id);
+    assert.equal(done.status, "done");
+    assert.equal(done.attempts, 1, "the one try was the send that went");
+  });
+
+  it("a sustained rate limit never drops the email: more refusals than its tries, still pending", async () => {
+    const id = await enqueueEmail();
+    useEmailHandler();
+    answer = rateLimited();
+    for (let i = 0; i < 7; i++) {
+      await makeDue(id);
+      await tick();
+    }
+    const job = await getJob(id);
+    assert.equal(sent.length, 7);
+    assert.equal(job.status, "pending", "five or more refusals are not five tries");
+    assert.equal(job.attempts, 0);
+  });
+
+  it("a rate-limit refusal after an earlier failed send keeps that send's record: still possibly sent, same first dispatch", async () => {
+    const id = await enqueueEmail();
+    useEmailHandler();
+    answer = () => ({ data: null, error: { name: "internal_server_error", message: "upstream", statusCode: 500 } });
+    await tick();
+    const first = await deliveryOf(id);
+    assert.equal(first?.state, "possibly_sent");
+    assert.equal((await getJob(id)).attempts, 1);
+
+    answer = rateLimited();
+    await makeDue(id);
+    await tick();
+    const job = await getJob(id);
+    assert.equal(job.attempts, 1, "the refusal is not a try");
+    assert.equal(job.status, "recovering", "the earlier send may have reached Resend: only a worker that resends under the key takes it");
+    const after = await deliveryOf(id);
+    assert.equal(after?.state, "possibly_sent");
+    assert.equal(after?.firstDispatchAt, first?.firstDispatchAt, "the key's 24-hour window still counts from the first send");
+  });
+
+  it("a missing or unreadable retry-after waits about a second, never zero", async () => {
+    for (const header of [null, "soon"]) {
+      const id = await enqueueEmail(`limit-${header ?? "none"}@example.test`);
+      useEmailHandler();
+      answer = rateLimited(header);
+      const before = Date.now();
+      await tick();
+      const job = await getJob(id);
+      assert.equal(job.attempts, 0);
+      const waitMs = job.nextAttemptAt.getTime() - before;
+      assert.ok(waitMs >= 1_000 && waitMs <= 1_000 + 5_000 + 2_000, `header ${header}: waited ${waitMs} ms`);
+    }
+  });
+
+  it("other refusals still count as tries: a daily quota (also HTTP 429) and a server error", async () => {
+    for (const error of [
+      { name: "daily_quota_exceeded", message: "You have reached your daily email sending quota.", statusCode: 429 },
+      { name: "internal_server_error", message: "upstream", statusCode: 500 },
+    ]) {
+      const id = await enqueueEmail(`${error.name}@example.test`);
+      useEmailHandler();
+      answer = () => ({ data: null, error, headers: { "retry-after": "1" } });
+      await tick();
+      const job = await getJob(id);
+      assert.equal(job.attempts, 1, `${error.name} is a try`);
+      assert.equal(job.status, "recovering");
+      assert.equal((await deliveryOf(id))?.state, "possibly_sent");
+    }
   });
 });

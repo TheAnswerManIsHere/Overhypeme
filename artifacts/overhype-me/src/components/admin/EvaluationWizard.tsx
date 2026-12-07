@@ -379,6 +379,7 @@ function FactPicker({ chosen, onChange }: { chosen: FactHit[]; onChange: (facts:
 interface GagChoiceRow {
   id: number;
   slot: number;
+  ordinal: number;
   scene: string;
   bubbles: number;
   isDefault: boolean;
@@ -406,6 +407,7 @@ function GagPicker({ facts, chosen, onChange }: { facts: FactHit[]; chosen: Reco
           .map(({ g, content }) => ({
             id: g.id,
             slot: g.slot,
+            ordinal: g.ordinal,
             scene: content!.coreSceneOverride!.trim(),
             bubbles: content!.bubbles.length,
             isDefault: g.isDefault,
@@ -445,7 +447,7 @@ function GagPicker({ facts, chosen, onChange }: { facts: FactHit[]; chosen: Reco
               <label key={g.id} className="flex items-start gap-2 text-sm text-foreground">
                 <input type="checkbox" className="mt-1" checked={(chosen[f.id] ?? []).includes(g.id)} onChange={() => toggleGag(f.id, g.id)} data-testid={`wizard-gag-${g.id}`} />
                 <span>
-                  Gag {g.slot}{g.isDefault ? " (default)" : ""}: {g.scene}{g.bubbles ? ` · ${g.bubbles} bubble${g.bubbles === 1 ? "" : "s"}` : ""}
+                  Gag {g.ordinal}{g.isDefault ? " (default)" : ""}: {g.scene}{g.bubbles ? ` · ${g.bubbles} bubble${g.bubbles === 1 ? "" : "s"}` : ""}
                   {g.unapproved && (
                     <span className="ml-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-testid={`wizard-gag-unapproved-${g.id}`}>
                       · unapproved draft

@@ -30,6 +30,7 @@ import { FACT_HASHTAG_LIMIT, attachHashtags, detachHashtags, factHashtagNames } 
 import { readingView } from "./readingJobs";
 import { recordAdminAction } from "./adminActions";
 import { lockFactRow } from "./reviewLocks";
+import { ordinalsForFacts, ordinalsOf } from "./gags/ordinals";
 import { sanitizeHashtagsForPersistence } from "./hashtags";
 
 export { FACT_HASHTAG_LIMIT };
@@ -46,6 +47,8 @@ const isApproved = approvedFact;
 export interface FactSheetGagPictures {
   gagId: number;
   slot: number;
+  /** Its name: place in the fact's whole current list (lib/gags/ordinals.ts). */
+  ordinal: number | null;
   /** The kinds with a published example; a full set has every GAG_EXAMPLE_KINDS. */
   approvedKinds: GagExampleKind[];
   /** The kinds a full set still lacks. */
@@ -54,11 +57,15 @@ export interface FactSheetGagPictures {
 
 /** Per published gag, which example kinds are published. */
 async function gagPictures(factId: number): Promise<FactSheetGagPictures[]> {
-  const gags = await db
-    .select({ id: factGagsTable.id, slot: factGagsTable.slot })
+  const all = await db
+    .select({ id: factGagsTable.id, slot: factGagsTable.slot, published: isNotNull(factGagsTable.approvedContent) })
     .from(factGagsTable)
-    .where(and(eq(factGagsTable.factId, factId), isNull(factGagsTable.removedAt), isNotNull(factGagsTable.approvedContent)))
+    .where(and(eq(factGagsTable.factId, factId), isNull(factGagsTable.removedAt)))
     .orderBy(asc(factGagsTable.slot));
+  // Only the published gags show here, each named by its place in the whole
+  // current list, so it matches the Gags tab (#1669).
+  const ordinals = ordinalsOf(all);
+  const gags = all.filter((g) => g.published);
   if (gags.length === 0) return [];
   const examples = await db
     .select({ gagId: factGagExamplesTable.gagId, kind: factGagExamplesTable.subjectKind })
@@ -69,6 +76,7 @@ async function gagPictures(factId: number): Promise<FactSheetGagPictures[]> {
     return {
       gagId: g.id,
       slot: g.slot,
+      ordinal: ordinals.get(g.id) ?? null,
       approvedKinds: GAG_EXAMPLE_KINDS.filter((k) => have.has(k)),
       missingKinds: REQUIRED_GAG_EXAMPLE_KINDS.filter((k) => !have.has(k)),
     };
@@ -268,11 +276,11 @@ const idOf = (v: unknown): number | null => (typeof v === "number" && Number.isI
 /**
  * Issue #1284: what each History record acted on, read from what it already
  * stores. A gag record keeps its gag's id (`gagId`), a render approval or a
- * moderation test render its picture's attempt (`attemptId`); the gag's slot
- * and the picture's reference are looked up here, so records written before
- * this change name them too. A gag row is never deleted while its fact is
- * approved (removal stamps `removed_at`), so its slot stays readable; a
- * record whose gag or picture can't be found says only what it stores.
+ * moderation test render its picture's attempt (`attemptId`); the gag's place in
+ * its fact's current list (#1669) and the picture's reference are looked up
+ * here, so records written before this change name them too. A gag no
+ * longer in the list, removed or deleted, has no number ("a removed gag"); a
+ * picture that can't be found is left unsaid.
  */
 async function historySubjects(details: unknown[]) {
   const gagIds = new Set<number>();
@@ -290,16 +298,18 @@ async function historySubjects(details: unknown[]) {
     : [];
   for (const a of attempts) if (a.gagId) gagIds.add(a.gagId);
   const gags = gagIds.size
-    ? await db.select({ id: factGagsTable.id, slot: factGagsTable.slot }).from(factGagsTable).where(inArray(factGagsTable.id, [...gagIds]))
+    ? await db.select({ id: factGagsTable.id, factId: factGagsTable.factId }).from(factGagsTable).where(inArray(factGagsTable.id, [...gagIds]))
     : [];
-  const slotOf = new Map(gags.map((g) => [g.id, g.slot]));
+  // Ranked against each fact's whole current list, never the subset these
+  // records name; a gag no longer in its list has no number (#1669).
+  const ordinals = await ordinalsForFacts(gags.map((g) => g.factId));
   const attemptOf = new Map(attempts.map((a) => [a.id, a]));
-  return (d: unknown): { gagSlot: number | null; picture: HistoryPicture | null } => {
+  return (d: unknown): { gag: { ordinal: number | null } | null; picture: HistoryPicture | null } => {
     const o = (d ?? {}) as Record<string, unknown>;
     const attempt = attemptOf.get(idOf(o["attemptId"]) ?? -1);
     const gagId = idOf(o["gagId"]) ?? attempt?.gagId ?? null;
     return {
-      gagSlot: gagId != null ? slotOf.get(gagId) ?? null : null,
+      gag: gagId != null ? { ordinal: ordinals.get(gagId) ?? null } : null,
       picture: (attempt?.identity && PICTURE_OF_IDENTITY[attempt.identity]) || null,
     };
   };

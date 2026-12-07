@@ -28,6 +28,8 @@ export function knownReasons(reasons: readonly string[] | undefined): AttentionR
 export interface FactSheetGagPictures {
   gagId: number;
   slot: number;
+  /** Its name: place in the fact's whole current list (#1669). */
+  ordinal: number | null;
   approvedKinds: GagExampleKind[];
   missingKinds: GagExampleKind[];
 }

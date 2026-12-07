@@ -137,6 +137,7 @@ export function gagsView(factId: number, isActive: boolean, gag: VisualPromptStr
     ? [{
         id: gagIdFor(factId),
         slot: 1,
+        ordinal: 1,
         state: isActive ? "approved" : "new",
         availableToUsers: isActive,
         isDefault: isActive,
@@ -154,7 +155,7 @@ export function gagsView(factId: number, isActive: boolean, gag: VisualPromptStr
   // A live fact's published gag is ready as it stands; a staging gag has no renders approved yet.
   const draftReady = isActive && gag
     ? { ok: true, reason: null }
-    : { ok: false, reason: gag ? "Visual gag 1 needs male render approved." : "A fact needs at least one visual gag before it can go live." };
+    : { ok: false, reason: gag ? "Gag 1 needs male render approved." : "A fact needs at least one visual gag before it can go live." };
   return { factId, isActive, review, gags, maxGags: 3, draftReady, filling: false, fillFailed: false };
 }
 
@@ -190,7 +191,7 @@ export function factSheetOf(row: AdminFactRow, enrichment: FactEnrichment | null
     reviewId: null,
     hashtags: ["legend"],
     usage: { memes: 0, aiPictures: 0, comments: row.commentCount },
-    pictures: gag ? [{ gagId: gagIdFor(row.id), slot: 1, approvedKinds: [], missingKinds: ["male", "female", "pet"] }] : [],
+    pictures: gag ? [{ gagId: gagIdFor(row.id), slot: 1, ordinal: 1, approvedKinds: [], missingKinds: ["male", "female", "pet"] }] : [],
     reading: { latest: null, approved: null, approvedByName: null },
   };
 }

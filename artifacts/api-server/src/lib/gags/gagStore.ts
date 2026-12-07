@@ -218,7 +218,7 @@ async function lockGag(tx: Tx, factId: number, gagId: number): Promise<FactGag> 
     .where(and(eq(factGagsTable.id, gagId), eq(factGagsTable.factId, factId), isNull(factGagsTable.removedAt)))
     .for("update")
     .limit(1);
-  if (!gag) throw new GagError("GAG_NOT_FOUND", `Gag ${gagId} not found on fact ${factId}.`, 404);
+  if (!gag) throw new GagError("GAG_NOT_FOUND", "That gag is no longer on this fact.", 404);
   return gag;
 }
 

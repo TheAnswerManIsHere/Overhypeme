@@ -189,17 +189,38 @@ async function legacyProviders(userId: string): Promise<Array<"google" | "apple"
   return (["google", "apple"] as const).filter((p) => row?.[p]);
 }
 
+/**
+ * Sign in as a member's standing permissions (increment 5): every request
+ * still open and every approval still running, newest first, each with the
+ * admin it is bound to. The console offers Start only on the viewer's own.
+ */
+async function supportAccess(userId: string) {
+  const rows = await db.execute<{ id: number; admin_id: string | null; admin_name: string | null; requested_at: Date | string; request_expires_at: Date | string; approved_at: Date | string | null; access_expires_at: Date | string | null }>(sql`
+    SELECT g.id, g.admin_id, COALESCE(u.display_name, u.email) AS admin_name, g.requested_at, g.request_expires_at, g.approved_at, g.access_expires_at
+      FROM support_access_grants g LEFT JOIN users u ON u.id = g.admin_id
+     WHERE g.member_id = ${userId} AND g.stopped_at IS NULL
+       AND ((g.approved_at IS NULL AND g.request_expires_at > now()) OR (g.approved_at IS NOT NULL AND g.access_expires_at > now()))
+     ORDER BY g.requested_at DESC LIMIT 10`);
+  const iso = (d: Date | string | null) => (d === null ? null : new Date(d).toISOString());
+  return rows.rows.map((r) => ({
+    id: Number(r.id), adminId: r.admin_id, adminName: r.admin_name,
+    state: r.approved_at ? ("allowed" as const) : ("asked" as const),
+    requestedAt: iso(r.requested_at)!, requestExpiresAt: iso(r.request_expires_at)!, accessExpiresAt: iso(r.access_expires_at),
+  }));
+}
+
 export async function readMemberSignIn(userId: string, email: string | null): Promise<{
   identities: Awaited<ReturnType<typeof identities>>;
   legacyProviders: Array<"google" | "apple">;
   sessions: Awaited<ReturnType<typeof sessions>>;
   outstanding: Awaited<ReturnType<typeof outstanding>>;
   throttle: SignInThrottle | null;
+  supportAccess: Awaited<ReturnType<typeof supportAccess>>;
 }> {
-  const [identityPage, legacy, sessionPage, links, throttle] = await Promise.all([
-    identities(userId, 0, MEMBER_LIST_PAGE), legacyProviders(userId), sessions(userId, 0, MEMBER_LIST_PAGE), outstanding(userId), readSignInThrottle(email),
+  const [identityPage, legacy, sessionPage, links, throttle, support] = await Promise.all([
+    identities(userId, 0, MEMBER_LIST_PAGE), legacyProviders(userId), sessions(userId, 0, MEMBER_LIST_PAGE), outstanding(userId), readSignInThrottle(email), supportAccess(userId),
   ]);
-  return { identities: identityPage, legacyProviders: legacy, sessions: sessionPage, outstanding: links, throttle };
+  return { identities: identityPage, legacyProviders: legacy, sessions: sessionPage, outstanding: links, throttle, supportAccess: support };
 }
 
 // ── Email and support ────────────────────────────────────────────────────────
@@ -262,7 +283,7 @@ export async function readMemberEmail(userId: string, email: string | null) {
 
 interface MemberHistoryEntry {
   /** Which record it is read from: the audit trail or one of the domain histories. */
-  source: "audit" | "membership" | "credits" | "handle";
+  source: "audit" | "membership" | "credits" | "handle" | "support";
   /** Unique within the member's history. */
   id: string;
   /** The audit action, the membership event, the ledger kind, or `handle_reassigned`. */
@@ -284,7 +305,38 @@ function historySql(userId: string) {
       FROM credit_ledger c WHERE c.user_id = ${userId} AND c.actor_id IS NOT NULL GROUP BY c.kind, c.ref
     UNION ALL
     SELECT 'handle', 'handle:' || hh.id, 'handle_reassigned', jsonb_build_object('handle', hh.handle), hh.actor_id, NULL, hh.released_at
-      FROM handle_history hh WHERE hh.user_id = ${userId} AND hh.kind = 'admin'`;
+      FROM handle_history hh WHERE hh.user_id = ${userId} AND hh.kind = 'admin'
+    UNION ALL
+    -- Sign in as a member (increment 5): the grant and viewing rows are the
+    -- record, each event with the admin who asked. An end nobody wrote (the
+    -- 30 minutes or the 24 hours passing) is read from the stored end, so
+    -- History is complete even if the browser never called again.
+    SELECT 'support', 'support:asked:' || g.id, 'support_access_asked', '{}'::jsonb, g.admin_id, NULL, g.requested_at
+      FROM support_access_grants g WHERE g.member_id = ${userId}
+    UNION ALL
+    SELECT 'support', 'support:allowed:' || g.id, 'support_access_allowed', jsonb_build_object('until', g.access_expires_at), g.admin_id, NULL, g.approved_at
+      FROM support_access_grants g WHERE g.member_id = ${userId} AND g.approved_at IS NOT NULL
+    UNION ALL
+    SELECT 'support', 'support:stopped:' || g.id, 'support_access_stopped', '{}'::jsonb, g.admin_id, NULL, g.stopped_at
+      FROM support_access_grants g WHERE g.member_id = ${userId} AND g.stopped_by = 'member'
+    UNION ALL
+    SELECT 'support', 'support:request-expired:' || g.id, 'support_access_request_expired', '{}'::jsonb, g.admin_id, NULL, g.request_expires_at
+      FROM support_access_grants g WHERE g.member_id = ${userId} AND g.approved_at IS NULL AND g.stopped_at IS NULL AND g.request_expires_at <= now()
+    UNION ALL
+    SELECT 'support', 'support:expired:' || g.id, 'support_access_expired', '{}'::jsonb, g.admin_id, NULL, g.access_expires_at
+      FROM support_access_grants g WHERE g.member_id = ${userId} AND g.access_expires_at <= now()
+       AND (g.stopped_at IS NULL OR g.stopped_at > g.access_expires_at)
+    UNION ALL
+    SELECT 'support', 'support:started:' || v.id, 'support_viewing_started', jsonb_build_object('until', v.hard_end_at), v.operator_id, NULL, v.started_at
+      FROM support_viewings v WHERE v.member_id = ${userId} AND v.started_at IS NOT NULL
+    UNION ALL
+    -- A viewing's stored end is the earlier of its 30 minutes and the grant's
+    -- 24 hours; an end nobody wrote is read from it, with the deadline's cause.
+    SELECT 'support', 'support:ended:' || v.id, 'support_viewing_ended',
+           jsonb_build_object('how', coalesce(v.end_reason, CASE WHEN g.access_expires_at <= v.hard_end_at THEN 'access_expired' ELSE 'time' END)),
+           v.operator_id, NULL, coalesce(least(v.ended_at, v.hard_end_at), v.hard_end_at)
+      FROM support_viewings v LEFT JOIN support_access_grants g ON g.id = v.grant_id
+     WHERE v.member_id = ${userId} AND v.started_at IS NOT NULL AND (v.ended_at IS NOT NULL OR v.hard_end_at <= now())`;
 }
 
 /** Every admin change to the member, newest first, one entry per operator operation. */

@@ -557,7 +557,7 @@ function ReviewModal({
       });
       if (r.ok) { onActionDone(); onClose(); return; }
       // A refused approval says why in words: CONCEPT_MISSING names each gag's
-      // missing renders ("Visual gag 1 needs female and pet renders approved.").
+      // missing renders ("Gag 1 needs its male render approved.").
       const d = (await r.json().catch(() => ({}))) as { error?: string };
       setError(d.error ?? `Request failed (${r.status})`);
     } catch {

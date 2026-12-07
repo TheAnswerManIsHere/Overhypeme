@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import express, { type Express } from "express";
 import request from "supertest";
 
-import { db, pool } from "@workspace/db";
+import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import { factHashtagsTable, factsTable, hashtagsTable, memesTable, usersTable } from "@workspace/db/schema";
@@ -97,7 +97,7 @@ before(async () => {
   await member(`gl${RUN}s`, `Suspended ${K}`, { suspendedAt: new Date() });
   await member(`gl${RUN}i`, `Inactive ${K}`, { isActive: false });
 });
-after(async () => { await cleanup(); await pool.end(); });
+after(async () => { await cleanup(); });
 
 describe("global search", () => {
   it("bounds the query, the type and the page, and is never cached", async () => {

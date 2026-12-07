@@ -128,6 +128,10 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   oauth_pending_states: { class: "excluded", excluded: "sessions" },
   // A provider sign-in waiting on "Sign in and connect it" or "Create" (0183, Issue #846).
   pending_sign_in_identities: { class: "excluded", excluded: "sessions" },
+  // Sign in as a member (0221, plan PLAN_ADMIN_USERS_SUPPORT.md increment 5):
+  // a viewing holds an admin's parked session; a grant holds link tokens.
+  support_access_grants: { class: "excluded", excluded: "sessions" },
+  support_viewings: { class: "excluded", excluded: "sessions" },
   async_jobs: { class: "excluded", excluded: "jobs" },
   // The fold's reversal record (0147): names gags by this environment's ids.
   fact_gag_fold_archive: { class: "excluded", excluded: "jobs" },

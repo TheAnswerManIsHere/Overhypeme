@@ -42,7 +42,7 @@ import { FactCharactersContext } from "@/components/admin/FactCharactersContext"
 import { VisualConceptCard } from "@/components/admin/VisualConceptCard";
 import { BubbleEditor } from "@/components/admin/BubbleEditor";
 import { castIsCurrent, draftingWords, gagApi, prepareGag, readCast, tokenizeGag, type GagResult } from "./gagApi";
-import type { GagDescriptionView } from "@workspace/api-zod";
+import { gagName, type GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
 import { GagVersions } from "./GagVersions";
 import { Kbd } from "@/components/admin/moderation/keyboard";
@@ -93,7 +93,7 @@ export interface GagsPanelProps {
   disabled?: boolean;
   /**
    * The Gags step (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 9): with no gag
-   * yet, Visual gag 1 is shown at once, empty, and the first gag idea fills it
+   * yet, Gag 1 is shown at once, empty, and the first gag idea fills it
    * when it lands (lib/gags/prefill.ts) unless the moderator saved one first.
    * Text typed into it before then stays, as an edit over the filled gag.
    */
@@ -157,12 +157,12 @@ function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadK
   }, []);
   const onUnsavedRef = useRef(onUnsavedChange);
   onUnsavedRef.current = onUnsavedChange;
-  // The unsaved gags by name, in slot order, the new gag last.
-  const slotOf = useMemo(() => new Map((view?.gags ?? []).map((g) => [`gag-${g.id}`, g.slot])), [view]);
+  // The unsaved gags by name, in list order, the new gag last.
+  const ordinalOf = useMemo(() => new Map((view?.gags ?? []).map((g) => [`gag-${g.id}`, g.ordinal])), [view]);
   const unsavedNames = useMemo(() => [...unsavedKeys]
-    .map((k) => (k === "new" ? { order: 99, name: "the new visual gag" } : { order: slotOf.get(k) ?? 98, name: slotOf.has(k) ? `Visual gag ${slotOf.get(k)}` : "a visual gag" }))
+    .map((k) => (k === "new" ? { order: 99, name: "the new gag" } : { order: ordinalOf.get(k) ?? 98, name: gagName(ordinalOf.get(k)) }))
     .sort((a, b) => a.order - b.order)
-    .map((x) => x.name), [unsavedKeys, slotOf]);
+    .map((x) => x.name), [unsavedKeys, ordinalOf]);
   const unsavedSignature = unsavedNames.join("|");
   useEffect(() => { onUnsavedRef.current?.(unsavedNames); }, [unsavedSignature]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { onUnsavedRef.current?.([]); }, []);
@@ -223,14 +223,13 @@ function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadK
 
   const readOnly = disabled;
   const canAdd = !readOnly && !rendersEnabled && view.gags.length < view.maxGags;
-  // On the Gags step, Visual gag 1 is always there: empty until the first idea fills it.
+  // On the Gags step, Gag 1 is always there: empty until the first idea fills it.
   const showGag1 = startWithGag1 && view.gags.length === 0 && !readOnly;
 
   return (
     <div className="space-y-3" data-testid="gags-panel">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-sm font-bold text-foreground uppercase tracking-wide">Visual gags</p>
-        <p className="text-xs text-muted-foreground">{view.gags.length} of {view.maxGags}</p>
       </div>
 
       {filling && (
@@ -290,7 +289,7 @@ function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadK
           factId={factId}
           reviewId={reviewId}
           subjectNames={subjectNames}
-          title={showGag1 ? "Visual gag 1" : "New visual gag"}
+          title={showGag1 ? "Gag 1" : "New gag"}
           cancellable={!showGag1}
           onCancel={() => { reportUnsaved("new", false); setAdding(false); }}
           onView={(v) => { reportUnsaved("new", false); accept(v); setAdding(false); }}
@@ -628,7 +627,7 @@ function GagCard({
 
   const save = async () => done(await s.run(draft, working, (c) => gagApi.save(factId, gag.id, c, reviewId), setDraft));
   const remove = async () => {
-    if (!window.confirm(`Remove visual gag ${gag.slot}?`)) return;
+    if (!window.confirm(`Remove Gag ${gag.ordinal}?`)) return;
     done(await s.act(() => gagApi.remove(factId, gag.id, reviewId)));
   };
 
@@ -663,7 +662,7 @@ function GagCard({
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="space-y-1">
           <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
-            Visual gag {gag.slot}
+            Gag {gag.ordinal}
             {gag.isDefault && (
               <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-sm bg-primary/15 text-primary" data-testid="gag-default">Default</span>
             )}
@@ -977,7 +976,7 @@ function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }
               <figure key={role} className="space-y-1">
                 {example.imageUrl ? (
                   <a href={example.imageUrl} target="_blank" rel="noopener noreferrer" title="Open full size">
-                    <img src={example.imageUrl} alt={`Visual gag ${gag.slot} ${k}: ${roleWords(role, factLive).toLowerCase()}`} className="w-28 rounded-sm border border-border" data-testid="gag-example" data-kind={k} data-role={role} />
+                    <img src={example.imageUrl} alt={`Gag ${gag.ordinal} ${k}: ${roleWords(role, factLive).toLowerCase()}`} className="w-28 rounded-sm border border-border" data-testid="gag-example" data-kind={k} data-role={role} />
                   </a>
                 ) : <p className="text-[11px] text-muted-foreground">The picture is not available.</p>}
                 <figcaption className="text-[11px] text-muted-foreground" data-testid="gag-example-label">{roleWords(role, factLive)}</figcaption>
@@ -1087,7 +1086,7 @@ function GagRendersCard({
   return (
     <div className="rounded-sm border-2 border-border bg-card p-4 space-y-2" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e">
       <div className="flex items-center justify-between gap-2 flex-wrap" data-testid="gag-renders">
-        <p className="text-sm font-bold text-foreground">Visual gag {gag.slot}</p>
+        <p className="text-sm font-bold text-foreground">Gag {gag.ordinal}</p>
         {!readOnly && restMissing.length > 0 && (
           <button type="button" onClick={() => void runRenders(restMissing)} disabled={locked || drawing} data-testid="gag-render-rest"
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">

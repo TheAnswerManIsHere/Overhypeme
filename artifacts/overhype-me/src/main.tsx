@@ -8,6 +8,8 @@ import { devPreviewKey, DEV_PREVIEW_HEADER } from "./lib/devPreviewUnlock";
 import { startTelemetry } from "./lib/telemetry";
 import { inspectForReadOnly } from "./lib/readOnlyNotice";
 import { readBearerToken } from "./lib/bearerToken";
+import { readSupportCredential, SUPPORT_VIEWING_HEADER } from "./lib/supportViewing";
+import { startMonitoring } from "./lib/sentry";
 import { recordLastSignIn } from "./lib/lastSignIn";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -55,9 +57,18 @@ window.fetch = function (input, init) {
     const previewKey = devPreviewKey();
     if (previewKey && !headers.has(DEV_PREVIEW_HEADER)) headers.set(DEV_PREVIEW_HEADER, previewKey);
 
-    const token = readBearerToken();
-    if (token && !headers.has("Authorization")) {
-      headers.set("Authorization", `Bearer ${token}`);
+    // Sign in as a member (increment 5): a tab viewing as a member sends its
+    // support credential on every request and no Bearer beside it, so the
+    // server answers it as the member and nothing else.
+    const support = readSupportCredential();
+    if (support) {
+      headers.set(SUPPORT_VIEWING_HEADER, support);
+      headers.delete("Authorization");
+    } else {
+      const token = readBearerToken();
+      if (token && !headers.has("Authorization")) {
+        headers.set("Authorization", `Bearer ${token}`);
+      }
     }
 
     const method = (init?.method ?? (input as Request)?.method ?? "GET");
@@ -81,6 +92,9 @@ window.fetch = function (input, init) {
   return _originalFetch(input, init);
 };
 
-startTelemetry();
+// A tab viewing as a member sends nothing to analytics, so nothing in it is
+// attributed to the member (increment 5, rule 6); error monitoring still runs.
+if (readSupportCredential()) startMonitoring();
+else startTelemetry();
 
 createRoot(document.getElementById("root")!).render(<App />);

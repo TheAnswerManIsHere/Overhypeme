@@ -28,6 +28,7 @@ beforeAll(async () => {
   writeFileSync(path.join(root, "favicon.svg"), "<svg/>");
   writeFileSync(path.join(root, "unavailable.html"), "<!doctype html><title>unavailable</title>");
   writeFileSync(path.join(root, "unsubscribe.html"), "<!doctype html><title>unsubscribe</title><script>1</script>");
+  writeFileSync(path.join(root, "support-access.html"), "<!doctype html><title>support-access</title><script>2</script>");
   writeFileSync(path.join(root, "assets", "big.js"), Buffer.alloc(8 * 1024 * 1024, 97));
   writeFileSync(path.join(path.dirname(root), "outside-secret.txt"), "secret");
   server = createServer(createHandler(root));
@@ -204,6 +205,16 @@ describe("the published web server's Replit-address redirect (launch Phase 14, i
     expect(await res.text()).toContain("<title>unsubscribe</title>");
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("content-security-policy")).toMatch(/script-src 'self' 'sha256-/);
+  });
+
+  it("serves the sign-in-as-a-member page at /support-access/allow and /support-access/stop, uncached, with its inline script admitted by hash", async () => {
+    for (const p of ["/support-access/allow", "/support-access/stop"]) {
+      const res = await fetch(`${base}${p}`);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("<title>support-access</title>");
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(res.headers.get("content-security-policy")).toMatch(/script-src 'self' 'sha256-/);
+    }
   });
 
   it("does not redirect unless told to, as in development", async () => {

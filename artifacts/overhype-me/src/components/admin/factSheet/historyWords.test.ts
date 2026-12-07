@@ -1,12 +1,12 @@
 /**
- * @purpose The admin History lines for payments: a replayed Stripe event names the event and what came of it in words (Issue #1275), and a run of the automatic check against Stripe says whether it was complete and what it found (launch Phase 10, increment 4).
+ * @purpose The admin History lines for payments: a replayed Stripe event names the event and what came of it in words (Issue #1275), and a run of the automatic check against Stripe says whether it was complete and what it found (launch Phase 10, increment 4); and a gag is named by its current place in the list, never its id (#1669).
  * @subsystem payments
  */
 import { describe, expect, it } from "vitest";
-import { describeHistory, type FactHistoryEntry } from "./historyWords";
+import { describeHistory, historyFields, historySubject, type FactHistoryEntry } from "./historyWords";
 
 const entry = (action: string, detail: Record<string, unknown>) =>
-  ({ action, detail, gagSlot: null, picture: null }) as unknown as FactHistoryEntry;
+  ({ action, detail, gag: null, picture: null }) as unknown as FactHistoryEntry;
 const replay = (detail: Record<string, unknown>) => entry("stripe_event_replayed", detail);
 
 describe("the History line of a replayed Stripe event", () => {
@@ -57,5 +57,20 @@ describe("the History line of a repair from Stripe (launch Phase 10, increment 4
   it("a run's line counts what it repaired and replayed", () => {
     expect(describeHistory(entry("stripe_check_run", { mode: "test", actor: "schedule", complete: true, examined: 9, repaired: 2, replayed: 1, open: 0 })).detail)
       .toBe("test mode, automatic: 9 checked; 2 repaired, 1 replayed");
+  });
+});
+
+describe("a History entry about a gag (#1669)", () => {
+  it("names a gag still on the fact by its current place, and one that is gone without a number", () => {
+    expect(historySubject({ gag: { ordinal: 1 }, picture: "pet" })).toBe("Gag 1 · pet picture");
+    expect(historySubject({ gag: { ordinal: null }, picture: null })).toBe("a removed gag");
+    expect(historySubject({ gag: null, picture: null })).toBeNull();
+  });
+
+  it("does not show the gag's id among the expanded details", () => {
+    const e = { action: "gag_renders_requested", detail: { gagId: 412, redraw: false }, gag: { ordinal: 2 }, picture: null } as unknown as FactHistoryEntry;
+    const fields = historyFields(e);
+    expect(fields.find((f) => f.label === "About")?.lines).toEqual(["Gag 2"]);
+    expect(JSON.stringify(fields)).not.toMatch(/412|Gag id/);
   });
 });
