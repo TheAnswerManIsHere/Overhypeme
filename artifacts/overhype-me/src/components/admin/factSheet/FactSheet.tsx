@@ -446,7 +446,7 @@ function ConfirmPanel({ testId, confirmTestId, text, label, icon: Icon, busy, ac
     <div className="space-y-2" data-testid={`sheet-${testId}-confirm`}>
       <p className="text-sm text-muted-foreground">{text}</p>
       <div className="flex gap-2">
-        <Button size="sm" onClick={onConfirm} isLoading={acting} data-testid={confirmTestId}>
+        <Button size="sm" onClick={onConfirm} isLoading={acting} disabled={busy} data-testid={confirmTestId}>
           <Icon className="w-4 h-4" /> {label}
         </Button>
         <Button size="sm" variant="outline" onClick={onCancel} disabled={busy}>Cancel</Button>
@@ -678,7 +678,9 @@ export function FactSheet({
   };
 
   const reasons = knownReasons(fact?.attention);
-  const busy = acting != null;
+  // An idea being saved into the draft holds every lifecycle action too: a
+  // Publish or Discard taken meanwhile would act on the draft before it lands.
+  const busy = acting != null || ideaSaving;
   const attached = fact ? attachedWords(fact) : null;
 
   return (
@@ -826,7 +828,7 @@ export function FactSheet({
                 reloadKey={gagsReload}
                 onView={setGagView}
                 onUnsavedChange={onUnsavedGags}
-                disabled={busy || ideaSaving}
+                disabled={busy}
               />
             </div>
           )}

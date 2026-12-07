@@ -13,6 +13,17 @@ import { buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 import { FactSheet, FACT_SHEET_TABS } from "./FactSheet";
 import type { FactSheetView } from "./factSheetView";
 
+// The gag ideas panel has its own tests (FactSheetGagIdeas.test.tsx); here it
+// stands in only to report an idea save in flight, which the sheet must wait for.
+vi.mock("./FactSheetGagIdeas", () => ({
+  FactSheetGagIdeas: ({ onSavingChange }: { onSavingChange: (saving: boolean) => void }) => (
+    <div data-testid="sheet-gag-ideas">
+      <button data-testid="stub-idea-saving" onClick={() => onSavingChange(true)}>saving</button>
+      <button data-testid="stub-idea-saved" onClick={() => onSavingChange(false)}>saved</button>
+    </div>
+  ),
+}));
+
 const SHEET: FactSheetView = {
   id: 42,
   text: "{NAME} once out-stared the sun.",
@@ -306,6 +317,32 @@ describe("FactSheet", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/api/admin/facts/42/publish"))).toBe(true);
     expect(screen.getByTestId("sheet-action-done").textContent).toContain("Published");
+  });
+
+  it("an idea being saved into the draft holds Publish, Discard and an open confirm until it lands", async () => {
+    const removed = {
+      id: 7, slot: 1, ordinal: 1, state: "approved", availableToUsers: true, isDefault: true,
+      approvedContent: null, approvedExamples: { male: null, female: null, pet: null }, grandfathered: false, approvedAt: null,
+      pendingContent: null, pendingExamples: { male: null, female: null, pet: null }, draftRemoved: true, prefilledUntouched: false,
+      roles: { male: { live: null, approvedNext: null, working: null }, female: { live: null, approvedNext: null, working: null }, pet: { live: null, approvedNext: null, working: null } },
+    };
+    stub({ ...SHEET, hasUnpublishedChanges: true }, { gags: gagsView({ gags: [removed] }) });
+    open();
+    await screen.findByTestId("sheet-unpublished");
+    fireEvent.click(screen.getByTestId("sheet-tab-gags"));
+    const disabled = (id: string) => (screen.getByTestId(id) as HTMLButtonElement).disabled;
+    await waitFor(() => expect(disabled("publish-changes-button")).toBe(false));
+    fireEvent.click(await screen.findByTestId("stub-idea-saving"));
+    expect(disabled("publish-changes-button")).toBe(true);
+    expect(disabled("discard-changes-button")).toBe(true);
+    fireEvent.click(screen.getByTestId("stub-idea-saved"));
+    expect(disabled("publish-changes-button")).toBe(false);
+    // A confirm already open when the save starts waits for it too.
+    fireEvent.click(screen.getByTestId("discard-changes-button"));
+    fireEvent.click(screen.getByTestId("stub-idea-saving"));
+    expect(disabled("discard-changes-confirm")).toBe(true);
+    fireEvent.click(screen.getByTestId("stub-idea-saved"));
+    expect(disabled("discard-changes-confirm")).toBe(false);
   });
 
   it("Discard changes asks first, then discards", async () => {
