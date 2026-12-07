@@ -358,8 +358,8 @@ When a quarantine owes a report (`quarantine.ts`, `ncmec.ts`): the case row
 is written with the evidence, carrying "report owed", the uploader snapshot
 and the request context; then one `ncmec_reports` row is inserted with
 `submission_status = 'pending'`, linked to the case; then a case alert goes
-to `legal@overhype.me`, the `ncmec_safety_alert_email` setting when it holds
-an address, and every reachable admin with notifications on. The alert
+to `legal@overhype.me`, the extra address in code
+(`CODE_SETTINGS.ncmecSafetyAlertEmail`, empty today) when it holds one, and every reachable admin with notifications on. The alert
 names case numbers and their age and links the Safety screen; it carries no
 evidence path and no uploader details. **No network call to NCMEC is made.**
 

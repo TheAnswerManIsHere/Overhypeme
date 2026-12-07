@@ -37,6 +37,15 @@
 --   transaction. Re-running finds nothing left to move and changes nothing.
 --   The NOTICE line reports the counts.
 --
+-- The previous release on this database: every deleted setting falls back
+-- to a code default equal to the value archived (checked key by key), but
+-- its grid reader finds no rows and denies every feature, so during a
+-- publish's rollout an old instance withholds paying members' features
+-- (once its 60-second grid cache expires) for as long as it keeps serving,
+-- and a rollback to it needs the restore below first. Accepted under the pre-Seed latitude.
+-- Old instances that boot again re-seed some moved rows (seed.ts); nothing
+-- reads them, and a later migration may sweep them.
+--
 -- Recovery: artifacts/api-server/scripts/restore-retired-settings.ts
 -- re-creates the deleted rows from the archive (the previous release then
 -- reads them as it did).
