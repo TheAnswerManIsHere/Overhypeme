@@ -106,6 +106,8 @@ function SupportViewingLock({ view, leaving, onExit }: { view: SupportViewingSna
         return;
       }
       if (e.type === "click" && isExit(e.target)) { e.preventDefault(); onExit(); return; }
+      // A tap's click is touchend's default action: on Exit it is kept, so the click branch above runs Exit.
+      if (e.type === "touchend" && isExit(e.target)) return;
       if (e.type !== "pointerdown" && e.type !== "mousedown" && e.type !== "touchstart") e.preventDefault();
     };
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true });

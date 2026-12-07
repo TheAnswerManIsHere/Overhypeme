@@ -117,3 +117,24 @@ test("an open dialog: nothing beneath answers, and Exit by pointer still works o
   await page.waitForURL("**/admin/users**", { waitUntil: "commit" });
   expect(state.exits).toBe(1);
 });
+
+test("on a touch screen, with the dialog open, a tap beneath does nothing and a tap on Exit leaves", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await context.newPage();
+  const state = await viewingTab(phone);
+  await phone.goto(`/facts/${FACT}?share=1`);
+  const dialog = phone.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+
+  await endIt(phone, state);
+  const before = phone.url();
+  await phone.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); // a tap on the dialog beneath
+  await expect(dialog).toBeVisible();
+  expect(phone.url()).toBe(before);
+  expect(state.exits).toBe(0);
+  await phone.getByTestId("support-viewing-lock-exit").tap();
+  await phone.waitForURL("**/admin/users**", { waitUntil: "commit" });
+  expect(state.exits).toBe(1);
+  await context.close();
+});
