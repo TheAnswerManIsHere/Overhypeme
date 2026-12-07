@@ -6,7 +6,6 @@ import { and, eq, lt, notExists, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 
-export const PROVENANCE_RETENTION_KEY = "image_provenance.retention_days";
 
 interface ProvenancePurgeResult {
   retentionDays: number;

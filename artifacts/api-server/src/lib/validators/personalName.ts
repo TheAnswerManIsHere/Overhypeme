@@ -22,7 +22,7 @@ import { checkPersonalName, splitCustomPronounSet } from "@workspace/api-zod";
 import { logger } from "../logger";
 import { CODE_SETTINGS } from "../codeSettings";
 
-export const NAME_VALIDATION_DEFAULT_MAX_CHARS_PER_WORD = 20;
+export const NAME_VALIDATION_DEFAULT_MAX_CHARS_PER_WORD = CODE_SETTINGS.nameValidationMaxCharsPerWord;
 
 /** Strip control chars and zero-width / formatting code points. */
 function stripInvisibles(input: string): string {

@@ -11,8 +11,6 @@
  * never reads.
  */
 
-
-
 // ---------------------------------------------------------------------------
 // Constants — passed to the SDK and to the apply loop. Not operator-tunable:
 // they are the inputs the lease minimum is DERIVED from, so making them editable
@@ -193,7 +191,6 @@ export function minimumLeaseTtlSeconds(): number {
   const totalMs = retrievalBudgetMs() + applyBudgetMs();
   return Math.ceil(Math.ceil(totalMs / 1000) * LEASE_BUDGET_MARGIN);
 }
-
 
 // ---------------------------------------------------------------------------
 // Config keys, defaults, and the relational rules over them.

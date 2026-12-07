@@ -31,7 +31,7 @@ import { currentPauseRefusal, isAiPaused } from "../costLedger/pause";
 import { CODE_SETTINGS } from "../codeSettings";
 
 export const DEFAULT_NSFW_ENDPOINT = "fal-ai/imageutils/nsfw";
-export const DEFAULT_NSFW_THRESHOLD = 0.85;
+export const DEFAULT_NSFW_THRESHOLD = CODE_SETTINGS.nsfwClassifierThreshold;
 
 /**
  * How long fal keeps the member's photo it is given to classify (launch

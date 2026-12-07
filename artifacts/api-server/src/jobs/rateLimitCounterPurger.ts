@@ -56,8 +56,6 @@ import { getConfigInt } from "../lib/adminConfig";
 import { logger } from "../lib/logger";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 
-export const DEFAULT_BATCH_SIZE = 5_000;
-export const DEFAULT_MAX_BATCHES = 20;
 
 /**
  * Grace margin subtracted from "now" before it becomes the deletion cutoff.

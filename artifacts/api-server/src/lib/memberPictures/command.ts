@@ -154,7 +154,6 @@ export interface MemberPictureHandle {
 }
 
 /** The most pictures one account may have drawing at once (`admin_config`). */
-const DEFAULT_MAX_IN_PROGRESS = 3;
 /** The photo check's cost per call, for the gate: a vision call, a fraction of a cent. */
 const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimatedCostUsdPerCall: 0.002 };
 

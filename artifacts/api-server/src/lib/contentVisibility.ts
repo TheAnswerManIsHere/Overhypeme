@@ -89,13 +89,9 @@ export function aiImageIsOwnersOwn(table: typeof userAiImagesTable = userAiImage
   )`.mapWith(Boolean);
 }
 
-const RESTORE_WINDOW_CONFIG_KEY = "content.restore_window_days";
-const DEFAULT_RESTORE_WINDOW_DAYS = 30;
-
-/** How long deleted content stays restorable, in days (`admin_config`, default 30). */
+/** How long deleted content stays restorable, in days (in code since launch Phase 13, increment 6). */
 export async function restoreWindowDays(): Promise<number> {
-  const days = CODE_SETTINGS.contentRestoreWindowDays;
-  return days >= 1 ? days : DEFAULT_RESTORE_WINDOW_DAYS;
+  return CODE_SETTINGS.contentRestoreWindowDays;
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

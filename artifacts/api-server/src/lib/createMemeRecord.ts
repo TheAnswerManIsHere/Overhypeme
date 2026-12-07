@@ -40,8 +40,6 @@ import { liveContent } from "./contentVisibility";
 import { effectiveTierExpr } from "./membershipState";
 import { CODE_SETTINGS } from "./codeSettings";
 
-const FREE_TIER_DAILY_SAVE_CAP_DEFAULT = 30;
-const LEGENDARY_TIER_DAILY_SAVE_CAP_DEFAULT = 200;
 
 const IDEM_WINDOW_MS = 60_000;
 interface IdemEntry {

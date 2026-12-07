@@ -66,8 +66,6 @@ function isNoFaceError(err: unknown): boolean {
 // authenticated user (timestamps-over-aggregates principle — no denormalised
 // counter to drift). Caps come from admin_config so they can be tuned without
 // a deploy.
-const FREE_TIER_DAILY_SAVE_CAP_DEFAULT = 30;
-const LEGENDARY_TIER_DAILY_SAVE_CAP_DEFAULT = 200;
 
 /**
  * Idempotency map for /api/memes POSTs. Protects against double-clicks and
