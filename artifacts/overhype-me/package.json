@@ -72,7 +72,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "@vitest/coverage-v8": "^4.1.4",
+    "@vitest/coverage-v8": "^4.1.12",
     "@workspace/api-client-react": "workspace:*",
     "@workspace/api-zod": "workspace:*",
     "@workspace/replit-auth-web": "workspace:*",
@@ -107,7 +107,7 @@
     "unist-util-visit": "^5.1.0",
     "vaul": "^1.1.2",
     "vite": "catalog:",
-    "vitest": "^4.1.4",
+    "vitest": "^4.1.12",
     "wouter": "^3.3.5",
     "zod": "catalog:"
   },
