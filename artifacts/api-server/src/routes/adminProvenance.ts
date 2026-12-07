@@ -12,6 +12,7 @@ import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { db, imageProvenanceTable } from "@workspace/db";
 import { requireAdmin } from "./admin";
+import { bounded, intId, text } from "../lib/adminInputBounds";
 import { traceIdOrLink, traceImageFile } from "../lib/provenance/trace";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
@@ -23,7 +24,10 @@ import type { AuthenticatedRequest } from "../middlewares/authMiddleware";
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
 
-router.get("/admin/provenance/trace", requireAdmin, async (req: Request, res: Response) => {
+/** The picture arrives as raw bytes after this check, so nothing is parsed into the body yet: no params, query or body. */
+const traceImageBounds = bounded();
+
+router.get("/admin/provenance/trace", requireAdmin, bounded({ query: z.strictObject({ q: text(2000).optional() }) }), async (req: Request, res: Response) => {
   const q = String(req.query["q"] ?? "").trim();
   if (!q || q.length > 2000) { res.status(400).json({ error: "Give an id or a link." }); return; }
   res.setHeader("Cache-Control", "private, no-store");
@@ -36,6 +40,7 @@ const MAX_TRACE_IMAGE_MB = 30;
 router.post(
   "/admin/provenance/trace-image",
   requireAdmin,
+  traceImageBounds,
   express.raw({ type: () => true, limit: `${MAX_TRACE_IMAGE_MB}mb` }),
   async (req: Request, res: Response) => {
     const file = Buffer.isBuffer(req.body) ? req.body : null;
@@ -50,7 +55,7 @@ router.post(
   },
 );
 
-router.get("/admin/provenance/images/:id", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/provenance/images/:id", requireAdmin, bounded({ params: z.strictObject({ id: intId }) }), async (req: Request, res: Response) => {
   const raw = String(req.params["id"] ?? "");
   const id = /^\d{1,16}$/.test(raw) ? Number(raw) : NaN;
   if (!Number.isSafeInteger(id)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -87,7 +92,7 @@ const TakedownBody = z.object({
   key: z.string().trim().min(1).max(512),
   reason: z.string().trim().min(3).max(500),
 }).strict();
-router.post("/admin/content/takedown", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/content/takedown", requireAdmin, bounded({ body: z.strictObject({ kind: z.enum(["meme", "photo", "overhype"]).optional(), key: text(512).optional(), reason: text(500).optional() }) }), async (req: Request, res: Response) => {
   const parsed = TakedownBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "kind, key and a reason are required" }); return; }
   const { kind, key, reason } = parsed.data;

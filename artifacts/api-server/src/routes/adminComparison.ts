@@ -20,7 +20,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { comparisonJudgementSchema, comparisonPickSchema, comparisonResultsQuerySchema, comparisonRunPlanSchema, comparisonSetCreateSchema, evaluationCreateSchema, evaluationSelectionSchema, COMPARISON_SET_KINDS, type ComparisonSetKind } from "@workspace/api-zod";
+import { comparisonJudgementSchema, comparisonPickSchema, comparisonResultsQuerySchema, comparisonRunPlanSchema, comparisonSetCreateSchema, evaluationCreateSchema, evaluationSelectionSchema, COMPARISON_SET_KINDS, COMPARISON_MAX_GAGS, COMPARISON_IMAGE_SIZES, type ComparisonSetKind } from "@workspace/api-zod";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { requireAdmin } from "./admin";
 import {
@@ -57,6 +57,8 @@ import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage"
 import { logger } from "../lib/logger";
 import { LookSampleRefused, setLookSample } from "../lib/lookSamples";
 import { z } from "zod";
+import { RENDER_SCENARIO_KEYS } from "@workspace/api-zod";
+import { bounded, int, intId, qSearch, text } from "../lib/adminInputBounds";
 
 type BlindImageStorage = Pick<ObjectStorageService, "getObjectEntityFile" | "downloadObject">;
 const liveBlindImageStorage = new ObjectStorageService();
@@ -67,6 +69,26 @@ export function __setBlindImageStorageForTest(impl: BlindImageStorage | null): v
 }
 
 const router: IRouter = Router();
+
+// ─── Input bounds (Phase 13, increment 6) ────────────────────────────────────
+// Size, type and allowed keys only: the handlers' own schemas still say what is valid.
+const idParams = z.strictObject({ id: intId });
+const posIds = (max: number) => z.array(int(1, 2_147_483_647)).max(max);
+const scenarioKeysBound = z.array(z.enum(RENDER_SCENARIO_KEYS)).max(RENDER_SCENARIO_KEYS.length);
+const shortIds = z.array(text(64)).max(50);
+const recipeIdsBound = z.array(int(1, 2_147_483_647).nullable()).max(4);
+const runPlanBody = z.strictObject({ kind: z.enum(["prepare", "render", "full"]).optional() });
+const selectionBody = z.strictObject({
+  kind: z.enum(COMPARISON_SET_KINDS).optional(),
+  factIds: posIds(50).optional(),
+  engineFamilies: shortIds.optional(),
+  scenarioKeys: scenarioKeysBound.optional(),
+  lookStyleIds: shortIds.optional(),
+  recipeVersionIds: recipeIdsBound.optional(),
+  gagIds: posIds(COMPARISON_MAX_GAGS).optional(),
+});
+const blindToken = text(16);
+const blindTokens = z.array(blindToken).max(12);
 
 /** A refusal (an unusable family, an unpriceable planner) is the admin's to read, with its reasons. */
 function sendRefusal(res: Response, err: unknown): void {
@@ -79,7 +101,20 @@ function idParam(req: Request): number | null {
   return Number.isFinite(id) && id > 0 ? id : null;
 }
 
-router.post("/admin/comparison/sets", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/comparison/sets", requireAdmin, bounded({
+  body: z.strictObject({
+    label: text(200).optional(),
+    round: z.number().min(1).max(3).optional(),
+    factIds: posIds(10).optional(),
+    scenarioKeys: scenarioKeysBound.optional(),
+    lookStyleIds: shortIds.optional(),
+    engineFamilies: shortIds.optional(),
+    imageSize: z.enum(COMPARISON_IMAGE_SIZES).optional(),
+    kind: z.enum(COMPARISON_SET_KINDS).optional(),
+    recipeVersionIds: recipeIdsBound.optional(),
+    gagIds: posIds(COMPARISON_MAX_GAGS).optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = comparisonSetCreateSchema.safeParse(req.body ?? {});
   if (!parsed.success) { res.status(400).json({ error: "Invalid body", details: parsed.error.flatten() }); return; }
   try {
@@ -91,11 +126,11 @@ router.post("/admin/comparison/sets", requireAdmin, async (req: AuthenticatedReq
   }
 });
 
-router.get("/admin/comparison/sets", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/comparison/sets", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json({ sets: await listComparisonSets() });
 });
 
-router.get("/admin/comparison/sets/:id", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/comparison/sets/:id", requireAdmin, bounded({ params: idParams }), async (req: Request, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const detail = await getComparisonSet(id);
@@ -103,7 +138,7 @@ router.get("/admin/comparison/sets/:id", requireAdmin, async (req: Request, res:
   res.json(detail);
 });
 
-router.post("/admin/comparison/sets/:id/plan", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/comparison/sets/:id/plan", requireAdmin, bounded({ params: idParams, body: runPlanBody }), async (req: Request, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = comparisonRunPlanSchema.safeParse(req.body ?? {});
@@ -117,7 +152,7 @@ router.post("/admin/comparison/sets/:id/plan", requireAdmin, async (req: Request
   }
 });
 
-router.post("/admin/comparison/sets/:id/runs", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/comparison/sets/:id/runs", requireAdmin, bounded({ params: idParams, body: runPlanBody }), async (req: AuthenticatedRequest, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = comparisonRunPlanSchema.safeParse(req.body ?? {});
@@ -138,7 +173,7 @@ for (const [path, key, action] of [
   ["cells/:id/rerun", "cell", rerunCell],
   ["panels/:id/reprepare", "panel", reprepareFailedPanel],
 ] as const) {
-  router.post(`/admin/comparison/${path}`, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  router.post(`/admin/comparison/${path}`, requireAdmin, bounded({ params: idParams }), async (req: AuthenticatedRequest, res: Response) => {
     const id = idParam(req);
     if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
     try {
@@ -185,12 +220,12 @@ function sendEvaluationRefusal(res: Response, err: unknown): void {
   throw err;
 }
 
-router.get("/admin/comparison/eligible-facts", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/comparison/eligible-facts", requireAdmin, bounded({ query: z.strictObject({ q: qSearch.optional() }) }), async (req: Request, res: Response) => {
   const q = typeof req.query["q"] === "string" ? req.query["q"].slice(0, 200) : "";
   res.json(await searchEligibleFacts(q));
 });
 
-router.post("/admin/comparison/evaluations/estimate", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/comparison/evaluations/estimate", requireAdmin, bounded({ body: selectionBody }), async (req: Request, res: Response) => {
   const parsed = evaluationSelectionSchema.safeParse(req.body ?? {});
   if (!parsed.success) { res.status(400).json({ error: "Invalid body", details: parsed.error.flatten() }); return; }
   try {
@@ -200,7 +235,13 @@ router.post("/admin/comparison/evaluations/estimate", requireAdmin, async (req: 
   }
 });
 
-router.post("/admin/comparison/evaluations", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/comparison/evaluations", requireAdmin, bounded({
+  body: z.strictObject({
+    requestToken: text(64).optional(),
+    description: text(200).optional(),
+    selection: selectionBody.optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = evaluationCreateSchema.safeParse(req.body ?? {});
   if (!parsed.success) { res.status(400).json({ error: "Invalid body", details: parsed.error.flatten() }); return; }
   try {
@@ -212,13 +253,13 @@ router.post("/admin/comparison/evaluations", requireAdmin, async (req: Authentic
   }
 });
 
-router.get("/admin/comparison/evaluations", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/comparison/evaluations", requireAdmin, bounded({ query: z.strictObject({ kind: z.enum(COMPARISON_SET_KINDS).optional() }) }), async (req: Request, res: Response) => {
   const asked = req.query["kind"];
   const kind = (COMPARISON_SET_KINDS as readonly unknown[]).includes(asked) ? (asked as ComparisonSetKind) : "engine";
   res.json({ evaluations: await listEvaluations(kind) });
 });
 
-router.post("/admin/comparison/evaluations/:id/resume", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/comparison/evaluations/:id/resume", requireAdmin, bounded({ params: idParams }), async (req: AuthenticatedRequest, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   try {
@@ -228,7 +269,7 @@ router.post("/admin/comparison/evaluations/:id/resume", requireAdmin, async (req
   }
 });
 
-router.post("/admin/comparison/evaluations/:id/finish", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/comparison/evaluations/:id/finish", requireAdmin, bounded({ params: idParams }), async (req: Request, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   try {
@@ -240,7 +281,7 @@ router.post("/admin/comparison/evaluations/:id/finish", requireAdmin, async (req
 
 // ─── Blind judging and results (increment 3) ─────────────────────────────────
 
-router.get("/admin/comparison/sets/:id/judging", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/comparison/sets/:id/judging", requireAdmin, bounded({ params: idParams }), async (req: Request, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const blind = await getBlindSet(id);
@@ -249,7 +290,7 @@ router.get("/admin/comparison/sets/:id/judging", requireAdmin, async (req: Reque
   res.json(blind);
 });
 
-router.get("/admin/comparison/panels/:id/images/:token", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/comparison/panels/:id/images/:token", requireAdmin, bounded({ params: z.strictObject({ id: intId, token: blindToken }) }), async (req: Request, res: Response) => {
   const id = idParam(req);
   const token = String(req.params["token"] ?? "");
   if (!id || !/^[0-9a-f]{16}$/.test(token)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -281,7 +322,24 @@ router.get("/admin/comparison/panels/:id/images/:token", requireAdmin, async (re
   }
 });
 
-router.post("/admin/comparison/panels/:id/pick", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/comparison/panels/:id/pick", requireAdmin, bounded({
+  params: idParams,
+  body: z.strictObject({
+    ratings: z.array(z.strictObject({ token: blindToken.optional(), score: int(1, 5).optional() })).max(12).optional(),
+    faceMismatchTokens: blindTokens.optional(),
+    styleCapturedTokens: blindTokens.optional(),
+    scores: z.array(z.strictObject({
+      token: blindToken.optional(),
+      visualQuality: int(1, 5).optional(),
+      gagFidelity: int(1, 5).optional(),
+      realism: int(1, 5).optional(),
+      styleInterpretation: int(1, 5).optional(),
+      likeness: int(1, 5).optional(),
+    })).max(12).optional(),
+    bestToken: blindToken.optional(),
+    brokenTokens: blindTokens.optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   try {
@@ -306,7 +364,7 @@ router.post("/admin/comparison/panels/:id/pick", requireAdmin, async (req: Authe
 // the picture "Stylize it" shows under that look. lib/lookSamples.ts refuses a
 // picture of another look or from an engine members' styled pictures do not use.
 const lookSampleBody = z.object({ token: z.string().regex(/^[0-9a-f]{16}$/) }).strict();
-router.post("/admin/comparison/panels/:id/look-sample", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/comparison/panels/:id/look-sample", requireAdmin, bounded({ params: idParams, body: z.strictObject({ token: blindToken.optional() }) }), async (req: AuthenticatedRequest, res: Response) => {
   const id = idParam(req);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = lookSampleBody.safeParse(req.body ?? {});
@@ -321,7 +379,7 @@ router.post("/admin/comparison/panels/:id/look-sample", requireAdmin, async (req
   }
 });
 
-router.get("/admin/comparison/results", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/comparison/results", requireAdmin, bounded({ query: z.strictObject({ setIds: text(120).optional() }) }), async (req: Request, res: Response) => {
   const parsed = comparisonResultsQuerySchema.safeParse(req.query ?? {});
   if (!parsed.success) { res.status(400).json({ error: "Invalid query", details: parsed.error.flatten() }); return; }
   // fal records a bill a little after a picture comes back, so missing ones are read here.

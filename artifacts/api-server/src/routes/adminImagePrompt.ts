@@ -19,7 +19,16 @@ import {
   type SourceImageAnalysis,
   type GagRenderInput,
   type IdentityPolicy,
+  SUBJECT_RENDER_MODE_VALUES,
+  SOURCE_SUBJECT_KIND_VALUES,
+  CLASSIFICATION_METHOD_VALUES,
+  CLASSIFICATION_CONFIDENCE_VALUES,
+  FALLBACK_SUBJECT_GENDER_VALUES,
+  CONTENT_MODE_VALUES,
+  NEGATIVE_SPACE_VALUES,
 } from "@workspace/api-zod";
+import { z } from "zod";
+import { bounded, int, intId, qInt, text, textId } from "../lib/adminInputBounds";
 import { requireAdmin } from "./admin";
 import { analyzeSourceImage } from "../lib/sourceImageAnalysis";
 import { DirectGagInputError } from "../lib/imagePrompt/directInput";
@@ -36,6 +45,70 @@ import { NoUsablePhotoError, resolveRenderReviewInput } from "../lib/imagePrompt
 // so existing tests importing it from this route keep working.
 
 const router: IRouter = Router();
+
+// ─── Input bounds (Phase 13, increment 6) ────────────────────────────────
+// Size, type and allowed keys only; the handlers keep the semantic checks.
+// Chosen bounds (no constant exists): object paths 1024, URLs 4096, names and
+// pronouns 200, an analysis's description 2000, its warnings 100 x 1000.
+const subjectRenderModeBound = z.enum(SUBJECT_RENDER_MODE_VALUES);
+const sourceImageAnalysisBound = z.strictObject({
+  subjectKind: z.enum(SOURCE_SUBJECT_KIND_VALUES).optional(),
+  confidence: z.enum(CLASSIFICATION_CONFIDENCE_VALUES).optional(),
+  hasUsableHumanFace: z.boolean().optional(),
+  hasUsableSubject: z.boolean().optional(),
+  subjectCount: int(0, 10_000).optional(),
+  subjectDescription: text(2000).optional(),
+  detections: z.array(z.strictObject({
+    label: text(200).optional(),
+    score: z.number().min(-1_000_000).max(1_000_000).optional(),
+    box: z.strictObject({
+      x: z.number().min(-1_000_000).max(1_000_000).optional(),
+      y: z.number().min(-1_000_000).max(1_000_000).optional(),
+      width: z.number().min(-1_000_000).max(1_000_000).optional(),
+      height: z.number().min(-1_000_000).max(1_000_000).optional(),
+    }).optional(),
+  })).max(100).optional(),
+  suggestedRenderMode: subjectRenderModeBound.optional(),
+  warnings: z.array(text(1000)).max(100).optional(),
+  classificationMethod: z.enum(CLASSIFICATION_METHOD_VALUES).optional(),
+  analyzerVersion: text(100).optional(),
+  sourceImageSha256: text(128).optional(),
+  checkFailure: z.enum(["passing", "lasting"]).optional(),
+  plainlyChild: z.boolean().optional(),
+});
+const renderControlsBound = z.strictObject({
+  aspectRatio: text(40).optional(),
+  negativeSpacePreference: z.enum(NEGATIVE_SPACE_VALUES).optional(),
+  contentMode: z.enum(CONTENT_MODE_VALUES).optional(),
+  fallbackSubjectGender: z.enum(FALLBACK_SUBJECT_GENDER_VALUES).nullable().optional(),
+});
+const identityPolicyOverridesBound = z.strictObject({
+  subjectRenderMode: subjectRenderModeBound.optional(),
+  preserveHumanFace: z.boolean().optional(),
+  preserveNonhumanSubjectIdentity: z.boolean().optional(),
+  preservePhysique: z.boolean().optional(),
+  allowBodyExaggeration: z.boolean().optional(),
+  allowCostumeTransformation: z.boolean().optional(),
+  allowAnthropomorphicTransformation: z.boolean().optional(),
+  ageAndLifeStagePolicy: z.enum(["follow_fact", "ignore"]).optional(),
+});
+const previewBodyBound = z.strictObject({
+  factId: int(1, 2_147_483_647).optional(),
+  reviewId: int(1, 2_147_483_647).optional(),
+  reviewIdForRender: int(1, 2_147_483_647).optional(),
+  subjectRenderMode: subjectRenderModeBound.optional(),
+  userSelectedSubjectRenderMode: subjectRenderModeBound.nullable().optional(),
+  sourceImageAnalysis: sourceImageAnalysisBound.optional(),
+  uploadedObjectPath: text(1024).optional(),
+  referenceImageUrl: text(4096).nullable().optional(),
+  lookStyleId: text(64).nullable().optional(),
+  renderControls: renderControlsBound.optional(),
+  identityPolicyOverrides: identityPolicyOverridesBound.optional(),
+  persist: z.boolean().optional(),
+  previewName: text(200).optional(),
+  previewPronouns: text(200).optional(),
+  gagId: int(1, 2_147_483_647).optional(),
+});
 
 // ─── POST /admin/image-prompt/preview ────────────────────────────────────
 
@@ -81,7 +154,7 @@ async function chosenGagContent(factId: number, gagId: number | undefined, fallb
   return null;
 }
 
-router.post("/admin/image-prompt/preview", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/image-prompt/preview", requireAdmin, bounded({ body: previewBodyBound }), async (req: Request, res: Response): Promise<void> => {
   const body = (req.body && typeof req.body === "object" ? req.body : {}) as PreviewBody;
   const factId = typeof body.factId === "number" ? body.factId : NaN;
   const reviewId = typeof body.reviewId === "number" ? body.reviewId : NaN;
@@ -301,7 +374,7 @@ router.post("/admin/image-prompt/preview", requireAdmin, async (req: Request, re
 
 // ─── GET /admin/image-prompt/attempts ────────────────────────────────────
 
-router.get("/admin/image-prompt/attempts", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.get("/admin/image-prompt/attempts", requireAdmin, bounded({ query: z.strictObject({ factId: intId.optional(), userId: textId.optional(), limit: qInt(1, 100).optional() }) }), async (req: Request, res: Response): Promise<void> => {
   const factId = Number(req.query["factId"]);
   const userId = typeof req.query["userId"] === "string" ? req.query["userId"] : undefined;
   const limit = Math.min(Math.max(Number(req.query["limit"]) || 20, 1), 100);
@@ -323,7 +396,7 @@ router.get("/admin/image-prompt/attempts", requireAdmin, async (req: Request, re
 
 // ─── POST /admin/source-image/analyze ────────────────────────────────────
 
-router.post("/admin/source-image/analyze", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/source-image/analyze", requireAdmin, bounded({ body: z.strictObject({ uploadedObjectPath: text(1024).optional(), imageUrl: text(4096).optional(), skipAiFallback: z.boolean().optional(), bypassCache: z.boolean().optional() }) }), async (req: Request, res: Response): Promise<void> => {
   const body = (req.body && typeof req.body === "object" ? req.body : {}) as {
     uploadedObjectPath?: string;
     imageUrl?: string;
