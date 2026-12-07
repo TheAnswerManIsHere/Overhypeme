@@ -13,6 +13,7 @@ import { STRIPE_CHECK_CADENCE_MS, STRIPE_CHECK_QUEUE } from "./run";
 import { isRepairable } from "./repair";
 import { readStripeCheckState, type StripeCheckState } from "./state";
 import { byOf } from "./history";
+import { stripeCheckLinks, type StripeCheckLink } from "./links";
 
 /** Past this since the last complete run, the panel says the check is overdue (the task's cadence plus its grace). */
 export const STRIPE_CHECK_OVERDUE_MS = STRIPE_CHECK_CADENCE_MS + 6 * 60 * 60_000;
@@ -102,6 +103,8 @@ export interface StripeCheckItemView {
   lastVerifiedAt: string;
   /** True when no run has re-read it for a day and a half. */
   notRechecked: boolean;
+  /** Where to research it in Stripe's dashboard, deepest first (Issue #1622). */
+  links: StripeCheckLink[];
 }
 
 export interface StripeCheckView {
@@ -136,7 +139,7 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
   const repairedItems = lastRun?.repairedItems ?? [];
   const userIds = [...new Set([...state.open.map((i) => i.userId), ...repairedItems.map((r) => r.userId)].filter((x): x is string => !!x))];
   const users = userIds.length
-    ? await db.select({ id: usersTable.id, displayName: usersTable.displayName, firstName: usersTable.firstName, lastName: usersTable.lastName, email: usersTable.email })
+    ? await db.select({ id: usersTable.id, displayName: usersTable.displayName, firstName: usersTable.firstName, lastName: usersTable.lastName, email: usersTable.email, stripeCustomerId: usersTable.stripeCustomerId })
       .from(usersTable).where(inArray(usersTable.id, userIds))
     : [];
   const byId = new Map(users.map((u) => [u.id, u]));
@@ -171,6 +174,7 @@ export async function readStripeCheckView(now = new Date()): Promise<StripeCheck
         firstSeenAt: i.firstSeenAt.toISOString(),
         lastVerifiedAt: i.lastVerifiedAt.toISOString(),
         notRechecked: now.getTime() - i.lastVerifiedAt.getTime() > RECHECK_STALE_MS,
+        links: stripeCheckLinks({ objectId: i.objectId, kind: i.kind, sentence: i.sentence, live: i.livemode, customerId: u?.stripeCustomerId ?? null, email: u?.email ?? null }),
       };
     }),
   };

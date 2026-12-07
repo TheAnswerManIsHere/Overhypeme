@@ -61,6 +61,7 @@ import { __setStripeCheckDepsForTest, runStripeCheck, scheduledStripeCheck, STRI
 import { JobInvocation, JobOwnershipLostError, runAsInvocation } from "../lib/jobFence.js";
 import { getVerifiedStripeClient } from "../lib/stripeClient.js";
 import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
+import { readStripeCheckView } from "../lib/stripeCheck/panel.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 
@@ -280,6 +281,13 @@ describe("Phase 10: the automatic check against Stripe, on the fake account", ()
     }
     assert.match(byObject.get(sub.subscription.id)!.sentence, /still gives this member access/);
     assert.equal(items.length, 4, JSON.stringify(items));
+    // Issue #1622: the panel never links an object Stripe does not have (its page is "not found"),
+    // nor the member's customer from the earlier account: it searches this account for the member.
+    const panel = await readStripeCheckView();
+    for (const id of [sub.subscription.id, life.paymentIntent.id]) {
+      const row = panel.items.find((i) => i.objectId === id);
+      assert.deepEqual(row?.links.map((l) => l.href), [`https://dashboard.stripe.com/test/search?query=${encodeURIComponent(`${m.userId}@test.local`)}`], JSON.stringify(row));
+    }
     // Found again the next day, the same items stay open, and nothing else is reported.
     const again = await check();
     assert.equal(again.complete, true, again.incomplete.join("; "));

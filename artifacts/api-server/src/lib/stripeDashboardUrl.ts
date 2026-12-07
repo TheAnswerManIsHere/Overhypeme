@@ -7,14 +7,17 @@ export type StripeDashboardEntity =
   | "invoices"
   | "radar_early_fraud_warnings";
 
+/** The dashboard's root for a mode: every page address in it starts here. */
+export function stripeDashboardBase(liveMode: boolean): string {
+  return liveMode ? "https://dashboard.stripe.com" : "https://dashboard.stripe.com/test";
+}
+
 export function stripeDashboardUrl(
   entity: StripeDashboardEntity,
   id: string,
   opts: { liveMode: boolean },
 ): string {
-  const base = opts.liveMode
-    ? "https://dashboard.stripe.com"
-    : "https://dashboard.stripe.com/test";
+  const base = stripeDashboardBase(opts.liveMode);
 
   if (entity === "radar_early_fraud_warnings") {
     return `${base}/radar/early-fraud-warnings/${id}`;
