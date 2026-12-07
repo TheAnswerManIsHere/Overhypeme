@@ -12,7 +12,7 @@ import { logger } from "../lib/logger";
  * The verified read operations a support request is served, whatever their
  * method (rule 2). Each was checked to answer a real member's read without
  * writing anything about the member, under the conditional-write fixtures of
- * `supportViewing.allowList.test.ts` (rule 3); a route joins this list only
+ * `supportViewing.test.ts` (rule 3); a route joins this list only
  * with that test passing for it. Matched as Express routes them
  * (case-insensitive, an optional trailing slash), relative to `/api`.
  */
@@ -39,6 +39,10 @@ export const SUPPORT_ALLOW_LIST: readonly RouteKey[] = [
   "GET /member-pictures",
   "GET /member-pictures/typical-time",
   "GET /member-pictures/:attemptId",
+  // The member's own AI pictures (their Overhypes and reference backgrounds),
+  // fetched by the Library with the credential; an ownership-checked read
+  // (PR #1671 round 2).
+  "GET /memes/ai-user/image",
   "GET /me/credits",
   "GET /activity-feed",
   // Their membership and billing, as they see it.

@@ -21,6 +21,7 @@ import {
   imagePromptAttemptsTable,
   memesTable,
   sessionsTable,
+  userAiImagesTable,
   supportAccessGrantsTable as grants,
   supportViewingsTable as viewings,
   usersTable,
@@ -115,6 +116,10 @@ async function viewingRow(credential: string) {
   return v!;
 }
 
+// One describe around the whole file, so its cleanup runs when these tests
+// finish rather than with every other file's at the end of a shared-process
+// shard, where concurrent cleanups contend (PR #1671, CI on e37bbc2).
+describe("sign in as a member", () => {
 before(async () => {
   app = createApp();
 });
@@ -132,6 +137,7 @@ after(async () => {
     await db.delete(grants).where(inArray(grants.memberId, users));
     await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, users));
     await db.delete(memesTable).where(inArray(memesTable.createdById, users));
+    await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, users));
     await db.delete(accountDeletionRequestsTable).where(inArray(accountDeletionRequestsTable.userId, users));
     await db.delete(activityFeedTable).where(inArray(activityFeedTable.userId, users));
   }
@@ -341,6 +347,8 @@ describe("rule 3: an allow-listed read writes nothing about the member", () => {
       sourceImageAnalysis: {}, identityPolicy: {}, renderControls: {}, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
       memberRequestId: randomUUID(), memberRequestFingerprint: "x",
     } as never).returning({ id: imagePromptAttemptsTable.id });
+    const aiPath = `/objects/${PREFIX}${randomUUID()}.png`;
+    await db.insert(userAiImagesTable).values({ userId: member, factId: f.id, gender: "neutral", storagePath: aiPath, imageType: "member_picture", permalinkSlug: `sva-${RUN}-${n}` } as never);
     const [{ handle } = { handle: "" }] = await db.select({ handle: usersTable.handle }).from(usersTable).where(eq(usersTable.id, member));
     const fill: Record<string, string> = {
       ":factId": String(f.id), ":slug": slug, ":handle": String(handle), ":kind": "memes", ":attemptId": String(att!.id),
@@ -351,13 +359,22 @@ describe("rule 3: an allow-listed read writes nothing about the member", () => {
     });
     const before = await snapshot();
     for (const [method, path] of paths) {
-      const url = path === "/api/search" ? `${path}?q=help` : path;
+      const url = path === "/api/search" ? `${path}?q=help`
+        : path === "/api/memes/ai-user/image" ? `${path}?storagePath=${encodeURIComponent(aiPath)}` : path;
       const res = method === "POST" ? await request(app).post(url).set(H, credential).send({ token: "no-such-token" }) : await request(app).get(url).set(H, credential);
       assert.ok(res.status < 500 && res.status !== 401 && res.status !== 403, `${method} ${url} answered ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
     }
     const after = await snapshot();
     const changed = [...after].filter(([t, d]) => before.get(t) !== d).map(([t]) => t);
     assert.deepEqual(changed, [], `tables changed by support reads: ${changed.join(", ")}`);
+    // The member's own AI picture passes the ownership check (the file itself is absent here, so 404, never 403).
+    const own = await request(app).get(`/api/memes/ai-user/image?storagePath=${encodeURIComponent(aiPath)}`).set(H, credential);
+    assert.equal(own.status, 404);
+    const stranger = await account();
+    const otherPath = `/objects/${PREFIX}${randomUUID()}.png`;
+    await db.insert(userAiImagesTable).values({ userId: stranger, factId: f.id, gender: "neutral", storagePath: otherPath, imageType: "member_picture", permalinkSlug: `svb-${RUN}-${n}` } as never);
+    const theirs = await request(app).get(`/api/memes/ai-user/image?storagePath=${encodeURIComponent(otherPath)}`).set(H, credential);
+    assert.equal(theirs.status, 403, "another member's picture is refused");
     // The member read as themselves: Library's own list names their meme.
     const memes = await request(app).get("/api/users/me/memes").set(H, credential);
     assert.ok(JSON.stringify(memes.body).includes(slug));
@@ -614,4 +631,5 @@ describe("PR #1671 round 1", () => {
     assert.equal((await confirm(credential)).status, 409);
     assert.equal((await viewingRow(credential)).endReason, "not_confirmed");
   });
+});
 });
