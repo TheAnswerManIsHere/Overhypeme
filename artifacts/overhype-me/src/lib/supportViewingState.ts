@@ -39,19 +39,18 @@ function markEnded(reason: string | null): void {
   else if (reason && !snapshot.ended.reason) update({ ended: { reason } });
 }
 
-async function refusalCode(res: Response): Promise<string | null> {
+/** A 401 saying the viewing ended or its credential is refused. Reads the body it is given. */
+async function isEndingRefusal(res: Response): Promise<boolean> {
+  if (res.status !== 401) return false;
   try {
     const body = (await res.json()) as { code?: unknown };
-    return typeof body.code === "string" ? body.code : null;
+    return typeof body.code === "string" && ENDING_CODES.has(body.code);
   } catch {
-    return null;
+    return false;
   }
 }
 
-// Refusals bump the generation; a read is shared only with callers of the
-// generation it began in, so the read after a refusal is always a fresh one.
-let generation = 0;
-let inflight: { generation: number; read: Promise<void> } | null = null;
+let inflight: Promise<void> | null = null;
 
 type Outcome = { answer: ViewingAnswer } | { ended: true } | { failed: true };
 
@@ -65,7 +64,7 @@ async function readState(): Promise<Outcome> {
   if (res.ok) {
     try { return { answer: (await res.json()) as ViewingAnswer }; } catch { return { failed: true }; }
   }
-  if (res.status === 401 && ENDING_CODES.has((await refusalCode(res)) ?? "")) return { ended: true };
+  if (await isEndingRefusal(res)) return { ended: true };
   return { failed: true };
 }
 
@@ -83,21 +82,21 @@ function apply(outcome: Outcome): void {
   }
 }
 
-/** Reads the server's state about this viewing; callers of the same generation share one read. */
+/** Reads the server's state about this viewing; concurrent callers share one read. */
 export function refreshSupportViewing(): Promise<void> {
-  if (inflight && inflight.generation === generation) return inflight.read;
-  const entry: { generation: number; read: Promise<void> } = { generation, read: Promise.resolve() };
+  if (inflight) return inflight;
   // The read is no longer shared from the moment its answer is in, before anyone hears it.
-  entry.read = readState().then((outcome) => { if (inflight === entry) inflight = null; apply(outcome); });
-  inflight = entry;
-  return entry.read;
+  const read: Promise<void> = readState().then((outcome) => { if (inflight === read) inflight = null; apply(outcome); });
+  inflight = read;
+  return read;
 }
 
 /** A request was refused because the viewing ended or its credential is refused: lock now, then learn how. */
 export function noteSupportRefusal(): void {
   if (snapshot.ended) return;
   markEnded(null);
-  generation += 1;
+  // A read begun before the refusal cannot stand in for the fresh one.
+  inflight = null;
   void refreshSupportViewing();
 }
 
@@ -111,7 +110,7 @@ function isStatePath(url: string): boolean {
  */
 export async function inspectForSupportRefusal(url: string, res: Response): Promise<void> {
   if (res.status !== 401 || isStatePath(url)) return;
-  if (ENDING_CODES.has((await refusalCode(res.clone())) ?? "")) noteSupportRefusal();
+  if (await isEndingRefusal(res.clone())) noteSupportRefusal();
 }
 
 export function subscribeSupportViewing(listener: () => void): () => void {
@@ -126,7 +125,6 @@ export function getSupportViewingSnapshot(): SupportViewingSnapshot {
 /** Tests only: forget everything. */
 export function resetSupportViewingStateForTests(): void {
   snapshot = INITIAL;
-  generation = 0;
   inflight = null;
   listeners.clear();
 }

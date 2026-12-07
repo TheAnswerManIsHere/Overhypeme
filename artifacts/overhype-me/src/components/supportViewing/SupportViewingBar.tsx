@@ -135,10 +135,11 @@ export function SupportViewingBar() {
   const view = useViewing();
   const [, tick] = useState(0);
   const [leaving, setLeaving] = useState(false);
-  const checkedAtZero = useRef<string | null>(null);
 
+  const ended = !!view.ended;
+  // Ended is final: once it is, nothing is read or counted again until Exit's page load.
   useEffect(() => {
-    if (!viewing) return;
+    if (!viewing || ended) return;
     void refreshSupportViewing();
     // A hidden tab does not poll; it reads again the moment it is shown.
     const poll = window.setInterval(() => { if (!document.hidden) void refreshSupportViewing(); }, 15_000);
@@ -146,19 +147,15 @@ export function SupportViewingBar() {
     document.addEventListener("visibilitychange", shown);
     const clock = window.setInterval(() => tick((t) => t + 1), 1_000);
     return () => { window.clearInterval(poll); window.clearInterval(clock); document.removeEventListener("visibilitychange", shown); };
-  }, [viewing]);
+  }, [viewing, ended]);
 
   const exit = useCallback(() => { setLeaving(true); void exitViewing(); }, []);
   const remaining = view.answer?.endsAt ? Date.parse(view.answer.endsAt) - (Date.now() + view.skew) : 0;
   const live = !view.ended && view.answer?.state === "live";
 
-  // The client's countdown reaching zero asks the server; it never locks by itself.
-  useEffect(() => {
-    if (!viewing || !live || remaining > 0 || !view.answer?.endsAt) return;
-    if (checkedAtZero.current === view.answer.endsAt) return;
-    checkedAtZero.current = view.answer.endsAt;
-    void refreshSupportViewing();
-  });
+  // The client's countdown reaching zero asks the server, once per end time; it never locks by itself.
+  const timeUp = viewing && live && remaining <= 0 && !!view.answer?.endsAt;
+  useEffect(() => { if (timeUp) void refreshSupportViewing(); }, [timeUp, view.answer?.endsAt]);
 
   if (!viewing) return null;
   return (

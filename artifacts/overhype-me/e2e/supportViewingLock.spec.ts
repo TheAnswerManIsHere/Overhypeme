@@ -65,10 +65,6 @@ async function endIt(page: Page, state: { ended: boolean }) {
   await expect(page.getByTestId("support-viewing-lock-exit")).toBeFocused();
 }
 
-async function pressBeneath(page: Page, x: number, y: number) {
-  await page.mouse.click(x, y);
-}
-
 const focusedTestId = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid ?? null);
 
 test("an open picture menu: nothing beneath answers, and Exit by keyboard leaves by a full page load", async ({ page }) => {
@@ -85,8 +81,8 @@ test("an open picture menu: nothing beneath answers, and Exit by keyboard leaves
 
   await endIt(page, state);
   const before = page.url();
-  await pressBeneath(page, box.x + box.width / 2, box.y + box.height / 2);     // on the menu's own item
-  await pressBeneath(page, link.x + link.width / 2, link.y + link.height / 2); // on a page link
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);     // on the menu's own item
+  await page.mouse.click(link.x + link.width / 2, link.y + link.height / 2); // on a page link
   await page.keyboard.press("Escape");
   await expect(menu).toBeVisible();                                           // the menu is still open, untouched
   expect(page.url()).toBe(before);
@@ -108,8 +104,8 @@ test("an open dialog: nothing beneath answers, and Exit by pointer still works o
 
   await endIt(page, state);
   const before = page.url();
-  await pressBeneath(page, box.x + 10, box.y + 10);   // inside the dialog
-  await pressBeneath(page, 5, box.y + box.height - 5); // on the backdrop, outside the dialog
+  await page.mouse.click(box.x + 10, box.y + 10);   // inside the dialog
+  await page.mouse.click(5, box.y + box.height - 5); // on the backdrop, outside the dialog
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();                  // still open
   expect(page.url()).toBe(before);
