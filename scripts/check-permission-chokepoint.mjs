@@ -93,6 +93,15 @@ const ALLOWLIST = [
       "same pattern through unexamined. Permanent, same as the entry above.",
   },
   {
+    file: "artifacts/api-server/src/lib/retiredSettingsRestore.ts",
+    pattern: /^\s+(`INSERT INTO tier_feature_permissions$|SELECT \(jsonb_populate_record\(NULL::tier_feature_permissions, r\.row\)\)\.\*$|WHERE r\.source = 'tier_feature_permissions'$)/,
+    reason:
+      "Recovery for migration 0222 (launch Phase 13, increment 6): re-inserts the grid rows the " +
+      "migration archived, as data, for a rollback to the release before the grid moved into code. " +
+      "Nothing here resolves a permission; since 0222 nothing in the app reads the table at all. " +
+      "Permanent until the emptied grid tables are dropped (next).",
+  },
+  {
     file: "artifacts/api-server/src/testing/legacyFixture/allowlist.ts",
     pattern: /include\(s\.tierFeaturePermissionsTable, \{/,
     reason:
