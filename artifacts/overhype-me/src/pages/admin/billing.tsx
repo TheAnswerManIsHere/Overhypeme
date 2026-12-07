@@ -4,9 +4,7 @@ import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { deriveSyncSummary } from "./syncStatusSummary";
 import { parseToggleErrorBody, type VerificationSnapshot } from "./stripeVerification";
 import { StripeVerificationStatus } from "./StripeVerificationStatus";
-import { MissedStripeEventsPanel } from "./MissedStripeEventsPanel";
-import { StripeCheckPanel } from "./StripeCheckPanel";
-import { PaymentHistoryPanel } from "./PaymentHistoryPanel";
+import { StripeRecordPanels } from "./StripeRecordPanels";
 import { Button } from "@/components/ui/Button";
 import {
   CreditCard, Zap, Star, CheckCircle, XCircle, AlertTriangle,
@@ -141,9 +139,6 @@ function CheckRow({ done, label }: { done: boolean; label: string }) {
 
 export default function AdminBilling() {
   const [liveMode, setLiveMode] = useState<boolean | null>(null);
-  /** Bumped when the check panel records something, so the Payment history re-reads (Issue #1275). */
-  const [paymentHistoryKey, setPaymentHistoryKey] = useState(0);
-  const bumpPaymentHistory = useCallback(() => setPaymentHistoryKey((k) => k + 1), []);
   const [toggleLoading, setToggleLoading] = useState(false);
   const [stripeConfig, setStripeConfig] = useState<StripeConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
@@ -618,14 +613,8 @@ export default function AdminBilling() {
         </div>
 
         {/* Stripe Connection */}
-        {/* The automatic check against Stripe — its newest run and what is waiting (launch Phase 10, increment 4) */}
-        <StripeCheckPanel onChanged={bumpPaymentHistory} />
-
-        {/* Missed Stripe events — what the payment alert counts, each replayable (Issue #1244) */}
-        <MissedStripeEventsPanel onReplayed={bumpPaymentHistory} />
-
-        {/* Every check, replay and repair from Stripe, newest first: these records belong to no fact (Issue #1275) */}
-        <PaymentHistoryPanel reloadKey={paymentHistoryKey} />
+        {/* Check against Stripe, Missed Stripe events and Payment history, each re-reading when another writes its records (Issues #1275, #1610) */}
+        <StripeRecordPanels />
 
         <CollapsibleSection
           title="Stripe Connection"
