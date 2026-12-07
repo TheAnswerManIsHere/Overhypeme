@@ -8,30 +8,29 @@
       "type": "scale",
       "min": 1,
       "max": 5,
-      "text": "Does the hero card make you want to stop and read the fact?"
+      "text": "Do the hero-size cards make you want to stop and read each fact?"
     },
     {
-      "id": "snap-feel",
+      "id": "one-per-swipe",
       "type": "choice",
       "options": [
         "feels right",
-        "unblur still too fast",
-        "unblur now too slow",
-        "goes too far",
-        "not far enough",
-        "locks in too slowly"
+        "too hard to move",
+        "too easy to move",
+        "sometimes skips or sticks"
       ],
-      "text": "Is the unblur's pace right now, and does a swipe-and-release go one or two facts and lock in the way you want?"
+      "text": "Does each swipe move exactly one card, the way you expect?"
     },
     {
-      "id": "stuck-blur",
+      "id": "smooth",
       "type": "choice",
       "options": [
-        "never",
-        "once",
-        "more than once"
+        "smooth and natural",
+        "too slow to settle",
+        "too quick",
+        "jerky at the moment I let go"
       ],
-      "text": "Did the hero ever stay blurred after you stopped scrolling?"
+      "text": "Is the snap smooth?"
     },
     {
       "id": "own-share",
@@ -46,7 +45,7 @@
       "text": "Anything else?"
     }
   ],
-  "version": 5,
+  "version": 7,
   "answered": {
     "v1": {
       "hero-stop": 5,
@@ -74,6 +73,11 @@
       "stuck-blur": "never",
       "own-share": 5,
       "anything-else": "much less momentum: a swipe and release should go one or two facts at most, slowing quickly and locking into the unblurred card"
+    },
+    "v5": {
+      "stuck-blur": "stuck once, on an iPhone (screenshot)",
+      "snap-feel": "blur still way too sensitive",
+      "decision": "scrap the blur; every card hero-size; snap one position per swipe, no momentum; the animation very smooth"
     }
   }
 }
