@@ -29,7 +29,7 @@ import { adminActionsTable, aiCostRecordsTable, asyncJobsTable, creditLedgerTabl
 
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
-import { OUT_OF_BOUNDS, arrayMax, defOf, unboundedLeaves, unwrap, type BoundedHandler } from "../lib/adminInputBounds.js";
+import { OUT_OF_BOUNDS, arrayMax, defOf, intId, qInt, qPage, unboundedLeaves, unwrap, type BoundedHandler } from "../lib/adminInputBounds.js";
 import { requireAdmin } from "../routes/admin.js";
 import { adminRoutes, type WalkedRoute } from "./helpers/adminRouteWalk.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -56,9 +56,17 @@ function outOfBounds(schema: z.ZodType): unknown {
     case "string": return "x".repeat((s.maxLength ?? 0) + 1);
     case "number": return (s.maxValue ?? 0) + 1;
     case "array": return Array.from({ length: (arrayMax(d) ?? 0) + 1 }, () => outOfBounds(d.element as z.ZodType));
+    case "pipe": {
+      // A digit string piped into a number: well-formed digits one past the numeric maximum.
+      const out = d.out as z.ZodType;
+      const max = (out as unknown as { maxValue?: number }).maxValue;
+      return defOf(out).type === "number" && max != null ? String(max + 1) : outOfBounds(d.in as z.ZodType);
+    }
     case "object": {
-      const out: Record<string, unknown> = { __not_accepted__: "x" };
-      for (const [k, v] of Object.entries(d.shape as Record<string, z.ZodType>)) out[k] = outOfBounds(v);
+      // Every field out of bounds; an object that accepts nothing gets a key it does not accept.
+      const shape = d.shape as Record<string, z.ZodType>;
+      const out: Record<string, unknown> = Object.keys(shape).length === 0 ? { __not_accepted__: "x" } : {};
+      for (const [k, v] of Object.entries(shape)) out[k] = outOfBounds(v);
       return out;
     }
     case "union": return outOfBounds((d.options as z.ZodType[])[0]!);
@@ -164,5 +172,28 @@ describe("Explicit bounds on every admin input (the router walk)", () => {
       if (![401, 403].includes(res.status)) wrong.push(`${label(r)} → ${res.status}`);
     }
     assert.deepEqual(wrong, []);
+  });
+
+  // PR #1698 round 2: a number in a path or query string is plain decimal digits,
+  // so the value the bound checks is the value every handler's parseInt reads.
+  it("a numeric path or query value is plain digits, so the handler reads the value the bound checked", () => {
+    const refused = ["1000000000e-3", "2147483647000e-3", "1e3", "0x10", "0b11", "0o17", "", "  ", " 5", "+5", "5.0", "-1", "1".repeat(16)];
+    for (const schema of [intId, qPage, qInt(0, 100)]) {
+      for (const v of refused) assert.equal(schema.safeParse(v).success, false, `${JSON.stringify(v)} must be refused`);
+    }
+    for (const [schema, v] of [[qPage, "1"], [qPage, "1000000"], [intId, "2147483647"], [qInt(0, 100), "0"], [intId, "007"]] as const) {
+      assert.equal(schema.safeParse(v).success, true, `${v} must be accepted`);
+      assert.equal(Number.parseInt(v, 10), Number(v));
+    }
+    assert.equal(qPage.safeParse("1000001").success, false);
+    assert.equal(intId.safeParse("2147483648").success, false);
+  });
+
+  it("refuses a page written to pass as in-range, through the mounted app, before any work", async () => {
+    for (const url of ["/api/admin/reviews?page=1000000000e-3", "/api/admin/reviews/2147483647000e-3", "/api/admin/reviews/0x10"]) {
+      const res = await request(server).get(url).set("authorization", `Bearer ${adminSid}`);
+      assert.equal(res.status, 400, `${url}: ${JSON.stringify(res.body)}`);
+      assert.equal(res.body.code, OUT_OF_BOUNDS, url);
+    }
   });
 });

@@ -67,8 +67,20 @@ export function bounded(spec: BoundsSpec = {}): BoundedHandler {
 
 const PG_INT_MAX = 2_147_483_647;
 
+/**
+ * A whole number written as a path or query string: plain decimal digits only
+ * (at most 15, so every reader gets the same safe integer), then the range.
+ * `Number()` alone would accept `1e3`, `0x10`, `" 5"` or `""`, which the
+ * handlers' `parseInt(s, 10)` reads differently, so a value inside the bound
+ * could reach the handler as one outside it (PR #1698 round 2). On a run of
+ * digits `Number(s) === parseInt(s, 10)`, so every handler reads what this checked.
+ */
+function digitsBetween(min: number, max: number) {
+  return z.string().max(15).regex(/^\d+$/).pipe(z.coerce.number<string>().int().min(min).max(max));
+}
+
 /** A positive Postgres integer id, as a path or query string. */
-export const intId = z.coerce.number().int().min(1).max(PG_INT_MAX);
+export const intId = digitsBetween(1, PG_INT_MAX);
 /** A positive Postgres integer id in a JSON body. */
 export const posInt = z.number().int().min(1).max(PG_INT_MAX);
 /** A positive id held as a JavaScript safe integer (bigserial columns). */
@@ -76,7 +88,7 @@ export const bigId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 /** A text id (user ids, slugs, uuids, Stripe ids). */
 export const textId = z.string().min(1).max(128);
 /** A whole number from a query string, between `min` and `max`. */
-export const qInt = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+export const qInt = (min: number, max: number) => digitsBetween(min, max);
 /** A whole number in a JSON body, between `min` and `max`. */
 export const int = (min: number, max: number) => z.number().int().min(min).max(max);
 /** A number (fractions allowed) in a JSON body, between `min` and `max`. */
@@ -108,13 +120,11 @@ export const defOf = (s: unknown): ZodDef => (s as { _zod: { def: ZodDef } })._z
 export const arrayMax = (d: ZodDef): number | undefined =>
   ((d.checks as Array<{ _zod: { def: { check?: string; maximum?: number } } }> | undefined) ?? [])
     .map((c) => c._zod.def).find((c) => c.check === "max_length" && typeof c.maximum === "number")?.maximum;
-/** The schema a wrapper (optional, nullable, default, pipe…) validates its input with, or undefined for a non-wrapper. */
+/** The schema a wrapper (optional, nullable, default…) validates its input with, or undefined for a non-wrapper. A pipe is not a wrapper: both its sides matter. */
 export function unwrap(d: ZodDef): z.ZodType | undefined {
   switch (d.type) {
     case "optional": case "nullable": case "default": case "prefault": case "readonly": case "nonoptional": case "catch":
       return d.innerType as z.ZodType;
-    case "pipe":
-      return d.in as z.ZodType;
     default:
       return undefined;
   }
@@ -128,6 +138,12 @@ export function unboundedLeaves(schema: z.ZodType, at = "$"): string[] {
   const d = defOf(schema);
   const inner = unwrap(d);
   if (inner) return unboundedLeaves(inner, at);
+  // A pipe is bounded on both sides: its input as sent, and the value it becomes
+  // (a digit string's numeric range). A transform on the way out has no shape to audit.
+  if (d.type === "pipe") {
+    const out = d.out as z.ZodType;
+    return [...unboundedLeaves(d.in as z.ZodType, at), ...(defOf(out).type === "transform" ? [] : unboundedLeaves(out, at))];
+  }
   const s = schema as unknown as { maxLength?: number | null; minValue?: number | null; maxValue?: number | null };
   switch (d.type) {
     case "string":
