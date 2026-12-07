@@ -90,67 +90,6 @@ export default function AdminFeatures() {
     void fetchMatrix();
   }, [fetchMatrix]);
 
-  async function toggle(tier: string, featureKey: string) {
-    const current = cells[tier]?.[featureKey];
-    if (!current) return;
-
-    const newEnabled = !current.enabled;
-
-    setCells((prev) => ({
-      ...prev,
-      [tier]: {
-        ...prev[tier],
-        [featureKey]: { enabled: newEnabled, saveState: "saving" },
-      },
-    }));
-
-    try {
-      const res = await fetch("/api/admin/feature-flags", {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tier, featureKey, enabled: newEnabled }),
-      });
-      if (!res.ok) throw new Error("Save failed");
-
-      setCells((prev) => ({
-        ...prev,
-        [tier]: {
-          ...prev[tier],
-          [featureKey]: { enabled: newEnabled, saveState: "saved" },
-        },
-      }));
-
-      setTimeout(() => {
-        setCells((prev) => ({
-          ...prev,
-          [tier]: {
-            ...prev[tier],
-            [featureKey]: { ...prev[tier]![featureKey]!, saveState: "idle" },
-          },
-        }));
-      }, 1500);
-    } catch {
-      setCells((prev) => ({
-        ...prev,
-        [tier]: {
-          ...prev[tier],
-          [featureKey]: { enabled: current.enabled, saveState: "error" },
-        },
-      }));
-
-      setTimeout(() => {
-        setCells((prev) => ({
-          ...prev,
-          [tier]: {
-            ...prev[tier],
-            [featureKey]: { ...prev[tier]![featureKey]!, saveState: "idle" },
-          },
-        }));
-      }, 2500);
-    }
-  }
-
   if (loading) {
     return (
       <AdminLayout title="Features">
@@ -178,18 +117,14 @@ export default function AdminFeatures() {
         <CollapsibleSection
           title="Feature Permission Grid"
           icon={<ToggleLeft className="w-4 h-4 text-primary" />}
-          description="Control which features are available to each membership tier."
+          description="Which features each kind of member gets. Set in the site's code."
           storageKey="admin_section_features_grid"
         >
           <p className="text-sm text-muted-foreground -mt-3">
-            Control which features are available to each membership tier. Changes take effect immediately without redeployment.
+            A ticked box means everyone of that kind gets the feature. An admin also gets everything in the Admin row,
+            on top of what their own membership gives them. This grid is part of the site's code: it changes only with
+            a release, so nothing here can be switched, and nothing here can lock an admin out of this console.
           </p>
-          <div className="flex justify-end">
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded">
-              <ToggleLeft className="w-3.5 h-3.5" />
-              Click a checkbox to toggle
-            </span>
-          </div>
 
           {/* Desktop matrix table — hidden on small screens */}
           <div className="hidden md:block overflow-x-auto rounded-lg border border-border">
@@ -228,37 +163,22 @@ export default function AdminFeatures() {
                     {features.map((feat) => {
                       const cell = cells[tier]?.[feat.key];
                       const enabled = cell?.enabled ?? false;
-                      const saveState = cell?.saveState ?? "idle";
 
                       return (
                         <td
                           key={feat.key}
                           className="border-b border-r border-border px-4 py-3 text-center last:border-r-0"
                         >
-                          <button
-                            onClick={() => toggle(tier, feat.key)}
-                            disabled={saveState === "saving"}
-                            title={`${enabled ? "Disable" : "Enable"} ${feat.displayName} for ${TIER_LABELS[tier] ?? tier}`}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded transition-colors hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1"
+                          <span
+                            className="inline-flex items-center justify-center w-8 h-8"
+                            title={`${feat.displayName}: ${enabled ? "included" : "not included"} for ${TIER_LABELS[tier] ?? tier}`}
                           >
-                            {saveState === "saving" ? (
-                              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-                            ) : saveState === "error" ? (
-                              <AlertCircle className="w-5 h-5 text-destructive" />
-                            ) : enabled ? (
-                              <CheckSquare
-                                className={`w-5 h-5 transition-colors ${
-                                  saveState === "saved" ? "text-green-500" : "text-primary"
-                                }`}
-                              />
+                            {enabled ? (
+                              <CheckSquare className="w-5 h-5 text-primary" aria-label="Included" />
                             ) : (
-                              <Square
-                                className={`w-5 h-5 transition-colors ${
-                                  saveState === "saved" ? "text-muted-foreground" : "text-muted-foreground/40"
-                                }`}
-                              />
+                              <Square className="w-5 h-5 text-muted-foreground/40" aria-label="Not included" />
                             )}
-                          </button>
+                          </span>
                         </td>
                       );
                     })}
@@ -280,40 +200,21 @@ export default function AdminFeatures() {
                   {features.map((feat) => {
                     const cell = cells[tier]?.[feat.key];
                     const enabled = cell?.enabled ?? false;
-                    const saveState = cell?.saveState ?? "idle";
                     return (
                       <li key={feat.key}>
-                        <button
-                          onClick={() => toggle(tier, feat.key)}
-                          disabled={saveState === "saving"}
-                          aria-pressed={enabled}
-                          title={`${enabled ? "Disable" : "Enable"} ${feat.displayName} for ${TIER_LABELS[tier] ?? tier}`}
-                          className="w-full flex items-center gap-3 min-h-[44px] px-4 py-2.5 text-left transition-colors hover:bg-muted/30 active:bg-muted/40 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:bg-muted/30"
-                        >
+                        <div className="w-full flex items-center gap-3 min-h-[44px] px-4 py-2.5">
                           <span className="inline-flex items-center justify-center w-6 h-6 shrink-0">
-                            {saveState === "saving" ? (
-                              <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-                            ) : saveState === "error" ? (
-                              <AlertCircle className="w-5 h-5 text-destructive" />
-                            ) : enabled ? (
-                              <CheckSquare
-                                className={`w-5 h-5 transition-colors ${
-                                  saveState === "saved" ? "text-green-500" : "text-primary"
-                                }`}
-                              />
+                            {enabled ? (
+                              <CheckSquare className="w-5 h-5 text-primary" aria-label="Included" />
                             ) : (
-                              <Square
-                                className={`w-5 h-5 transition-colors ${
-                                  saveState === "saved" ? "text-muted-foreground" : "text-muted-foreground/40"
-                                }`}
-                              />
+                              <Square className="w-5 h-5 text-muted-foreground/40" aria-label="Not included" />
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-foreground truncate">{feat.displayName}</span>
                             <span className="block font-mono text-[10px] text-muted-foreground truncate">{feat.key}</span>
                           </span>
-                        </button>
+                        </div>
                       </li>
                     );
                   })}
@@ -322,9 +223,6 @@ export default function AdminFeatures() {
             ))}
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            Adding a new tier or feature requires only a database record — no code changes needed.
-          </p>
         </CollapsibleSection>
       </div>
     </AdminLayout>

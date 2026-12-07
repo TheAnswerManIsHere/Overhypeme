@@ -128,9 +128,10 @@ describe("adopting production's first database with proof", () => {
     assert.ok(srcLedger.length > 100);
     assert.deepEqual(dbLedger, srcLedger);
     assert.equal(report.installed?.ledgerEntries, srcLedger.length);
-    // The rows a first boot from code has: the entitlement singleton and 0113's setting among them.
+    // The rows a first boot from code has: the entitlement singleton and a lever's setting among them
+    // (0113's NSFW setting moved into code with 0222, launch Phase 13, increment 6).
     assert.equal((await query(db, "SELECT 1 FROM entitlement_grid_revision")).length, 1);
-    assert.equal((await query(db, "SELECT 1 FROM admin_config WHERE key = 'nsfw_classifier_fail_open'")).length, 1);
+    assert.equal((await query(db, "SELECT 1 FROM admin_config WHERE key = 'upload_rate_limit_registered_per_day'")).length, 1);
     // Every populated table matches the code's build row for row.
     for (const table of Object.keys(report.installed!.tables)) {
       const h = (d: string) => query<{ h: string }>(d, `SELECT md5(to_jsonb(t)::text) AS h FROM ${table} t ORDER BY 1`);

@@ -7,7 +7,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { db } from "@workspace/db";
 import { memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 
-import { getConfigInt } from "./adminConfig";
+import { CODE_SETTINGS } from "./codeSettings";
 
 /** The three tables that hold a member's own content. */
 export type ContentTable = typeof memesTable | typeof uploadImageMetadataTable | typeof userAiImagesTable;
@@ -94,7 +94,7 @@ const DEFAULT_RESTORE_WINDOW_DAYS = 30;
 
 /** How long deleted content stays restorable, in days (`admin_config`, default 30). */
 export async function restoreWindowDays(): Promise<number> {
-  const days = await getConfigInt(RESTORE_WINDOW_CONFIG_KEY, DEFAULT_RESTORE_WINDOW_DAYS);
+  const days = CODE_SETTINGS.contentRestoreWindowDays;
   return days >= 1 ? days : DEFAULT_RESTORE_WINDOW_DAYS;
 }
 

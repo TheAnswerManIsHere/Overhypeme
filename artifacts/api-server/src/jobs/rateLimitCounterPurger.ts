@@ -54,6 +54,7 @@ import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { getConfigInt } from "../lib/adminConfig";
 import { logger } from "../lib/logger";
+import { CODE_SETTINGS } from "../lib/codeSettings";
 
 export const DEFAULT_BATCH_SIZE = 5_000;
 export const DEFAULT_MAX_BATCHES = 20;
@@ -145,12 +146,12 @@ export async function runRateLimitCounterPurger(
   opts: { batchSize?: number; maxBatches?: number } = {},
 ): Promise<RateLimitCounterPurgeResult> {
   const batchSize = clamp(
-    opts.batchSize ?? (await getConfigInt("rate_limit_counters.purge_batch_size", DEFAULT_BATCH_SIZE)),
+    opts.batchSize ?? CODE_SETTINGS.rateLimitCounterPurgeBatchSize,
     MIN_BATCH_SIZE,
     MAX_BATCH_SIZE,
   );
   const maxBatches = clamp(
-    opts.maxBatches ?? (await getConfigInt("rate_limit_counters.purge_max_batches", DEFAULT_MAX_BATCHES)),
+    opts.maxBatches ?? CODE_SETTINGS.rateLimitCounterPurgeMaxBatches,
     MIN_MAX_BATCHES,
     MAX_MAX_BATCHES,
   );

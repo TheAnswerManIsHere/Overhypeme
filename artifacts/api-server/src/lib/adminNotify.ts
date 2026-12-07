@@ -16,7 +16,7 @@ import { sendEmail, buildEmailShell, ctaButton, divider } from "./email.js";
 import { getSiteBaseUrl } from "./siteUrl.js";
 import { stripeDashboardUrl } from "./stripeDashboardUrl.js";
 import { logger } from "./logger.js";
-import { getConfigString } from "./adminConfig.js";
+import { CODE_SETTINGS } from "./codeSettings.js";
 
 /**
  * Returns true when the caller should skip sending a Stripe-sourced alert
@@ -25,8 +25,7 @@ import { getConfigString } from "./adminConfig.js";
  */
 async function shouldSuppressTestModeAlert(livemode: boolean): Promise<boolean> {
   if (livemode) return false;
-  const setting = await getConfigString("stripe_notify_test_mode_alerts", "false");
-  return setting !== "true";
+  return !CODE_SETTINGS.stripeNotifyTestModeAlerts;
 }
 
 export type AdminNotifyType = "fact_review" | "comment";

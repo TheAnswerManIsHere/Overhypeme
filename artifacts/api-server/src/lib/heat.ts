@@ -43,22 +43,23 @@ type SqlRunner = Pick<Tx, "execute">;
 /** Anything that can open a savepoint (a transaction) or a transaction (the pool). */
 type TxOpener = Pick<Tx, "transaction">;
 
-/** The four `admin_config` rows (seeded by migration 0200), and the value each falls back to if its row is absent. */
+/**
+ * The heat weights and half-life. They live in code (launch Phase 13,
+ * increment 6: settings into code), at the values production held when they
+ * moved (migration 0200 seeded them; 0222 retired the rows). A change is a
+ * deploy, and a release that changes one recomputes every fact's heat with it
+ * (`recomputeHeat(tx, "all")`).
+ */
 export const HEAT_CONFIG = {
-  reaction: { key: "heat_weight_reaction", fallback: 1 },
-  share: { key: "heat_weight_share", fallback: 3 },
-  made: { key: "heat_weight_made", fallback: 5 },
-  halfLifeDays: { key: "heat_half_life_days", fallback: 90 },
+  reaction: 1,
+  share: 3,
+  made: 5,
+  halfLifeDays: 90,
 } as const;
 
-/** Whether saving this config key changes what heat means, so every fact's value must be recomputed with it. */
-export function isHeatConfigKey(key: string): boolean {
-  return Object.values(HEAT_CONFIG).some((c) => c.key === key);
-}
-
-/** A setting as the statement reading it sees it: the stored row, or its fallback. */
-function setting(c: { key: string; fallback: number }): SQL {
-  return sql`COALESCE((SELECT NULLIF(value, '')::float8 FROM admin_config WHERE key = ${c.key}), ${c.fallback}::float8)`;
+/** A setting as the statement reading it sees it: a float8 literal. */
+function setting(value: number): SQL {
+  return sql`${value}::float8`;
 }
 
 const halfLifeSeconds = sql`(${setting(HEAT_CONFIG.halfLifeDays)} * 86400.0)`;

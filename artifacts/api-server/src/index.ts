@@ -19,7 +19,7 @@ import { runMigrations } from "@workspace/db";
 import { reportAuditBoundary } from "./lib/auditBoundaryReport";
 import { assertFingerprintFillWorked, backfillEmbeddings } from "./lib/embeddings";
 import { refreshPricingCache } from "./lib/falPricing";
-import { getConfigString, getConfigInt } from "./lib/adminConfig";
+import { CODE_SETTINGS } from "./lib/codeSettings";
 import { beginTaskMonitoring } from "./lib/recurringTasks";
 import { msUntilNextTopOfHour, scheduleRecurringTask } from "./lib/taskScheduler";
 import { factOfTheDayStep, msUntilNextSend } from "./jobs/factOfTheDay";
@@ -107,30 +107,19 @@ if (missingWebhookSecretVars.length > 0) {
 // ── fal.ai Pricing Cache ────────────────────────────────────────────────────
 //
 // The pricing cache covers every fal endpoint the platform calls. We seed it
-// from three sources, deduped:
-//   1. The `fal_active_endpoints` admin_config string (legacy override list).
-//   2. The engines table — every active engine's endpoint is automatically
-//      included so admins don't have to keep two lists in sync.
-//   3. A hardcoded baseline so the cache works even on a fresh DB.
+// from two sources, deduped:
+//   1. `CODE_SETTINGS.falActiveEndpoints` (lib/codeSettings.ts), the list that
+//      was the `fal_active_endpoints` setting until it moved into code.
+//   2. Every engine's endpoint, so nobody keeps two lists in sync.
 //
 // Runtime callers (videoPipelineRunner, etc.) read from this cache via
 // getCachedPrice(). fal is the source of truth for pricing — code-side
 // `estimatedCostUsdPerSecond` on EngineDefinition is only a fallback for
 // when the cache hasn't been populated yet (boot race, new engine just added).
 async function resolveActiveEndpoints(): Promise<string[]> {
-  const overrideJson = await getConfigString("fal_active_endpoints", "[]");
-  let overrideIds: string[] = [];
-  try {
-    overrideIds = JSON.parse(overrideJson);
-    if (!Array.isArray(overrideIds)) overrideIds = [];
-  } catch {
-    logger.warn({ overrideJson }, "fal_active_endpoints config is not valid JSON — ignoring override list");
-    overrideIds = [];
-  }
   const engineIds = ALL_ENGINES.map((e) => e.endpointId);
-  const baseline = ["fal-ai/flux-pro/v1.1"];
   // Dedupe preserving insertion order.
-  return Array.from(new Set([...overrideIds, ...engineIds, ...baseline]));
+  return Array.from(new Set([...CODE_SETTINGS.falActiveEndpoints, ...engineIds]));
 }
 
 // Every recurring task below runs on the shared scheduler (lib/taskScheduler.ts):
@@ -140,16 +129,10 @@ async function resolveActiveEndpoints(): Promise<string[]> {
 const HOURLY_MS = 60 * 60 * 1000;
 
 // The fal.ai pricing cache: warmed at boot (the first run, at once), then
-// refreshed on the configured interval (default one hour).
+// refreshed every `CODE_SETTINGS.pricingRefreshIntervalMs` (one hour).
 async function initPricingCache(): Promise<void> {
-  let intervalMs = 3_600_000;
-  try {
-    intervalMs = await getConfigInt("pricing_refresh_interval_ms", 3_600_000);
-  } catch (err) {
-    logger.warn({ err }, "fal.ai pricing refresh interval unreadable — using one hour");
-  }
   scheduleRecurringTask({
-    cadenceMs: intervalMs,
+    cadenceMs: CODE_SETTINGS.pricingRefreshIntervalMs,
     steps: [
       {
         id: "pricing_refresh",

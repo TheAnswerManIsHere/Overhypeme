@@ -50,7 +50,7 @@ import {
 
 import { __acceptForTests, __resetReadOnlyForTests } from "../lib/readOnlyMode.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
-import { _resetPersonalNameValidatorCache } from "../lib/validators/personalName.js";
+import { _resetPersonalNameValidatorCache, _setNameDenylistForTest } from "../lib/validators/personalName.js";
 
 import type {
   TokenEndpointResponse,
@@ -565,15 +565,8 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
     const email = `${USER_PREFIX}${randomUUID()}@test.local`;
-    // Upsert, not update: the row may be absent in a test database, and an
-    // update that matches nothing would leave the denylist empty.
-    const [prior] = await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, "name_denylist_patterns"));
-    const patterns = JSON.stringify(["^Forbiddenname$"]);
-    await db.insert(adminConfigTable)
-      .values({ key: "name_denylist_patterns", value: patterns, dataType: "text", label: "Name Denylist Patterns (JSON)" })
-      .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: patterns } });
-    bustConfigCache();
-    _resetPersonalNameValidatorCache();
+    // The denylist is in code (launch Phase 13, increment 6); the test sets its own.
+    _setNameDenylistForTest(["^Forbiddenname$"]);
     try {
       _setAuthCodeGrantForTest(async () => makeFakeTokens(email, true, { given: "Forbiddenname", family: "Franklin" }));
       const state = randomUUID();
@@ -585,9 +578,6 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
       assert.equal(row!.firstName, null, "a denylisted provider name is not stored");
       assert.equal(row!.lastName, "Franklin", "a name the denylist admits is kept");
     } finally {
-      if (prior) await db.update(adminConfigTable).set({ value: prior.value }).where(eq(adminConfigTable.key, "name_denylist_patterns"));
-      else await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "name_denylist_patterns"));
-      bustConfigCache();
       _resetPersonalNameValidatorCache();
       restoreEnv();
     }

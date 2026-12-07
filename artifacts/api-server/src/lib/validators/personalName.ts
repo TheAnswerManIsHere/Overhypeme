@@ -19,8 +19,8 @@
  */
 
 import { checkPersonalName, splitCustomPronounSet } from "@workspace/api-zod";
-import { getConfigInt, getConfigString } from "../adminConfig";
 import { logger } from "../logger";
+import { CODE_SETTINGS } from "../codeSettings";
 
 export const NAME_VALIDATION_DEFAULT_MAX_CHARS_PER_WORD = 20;
 
@@ -36,36 +36,35 @@ function normalizeWhitespace(input: string): string {
   return input.replace(/\s+/g, " ").trim();
 }
 
-let _denyCache: { patterns: RegExp[]; raw: string; expiresAt: number } | null = null;
-const DENY_TTL_MS = 60_000;
-
-async function loadDenyPatterns(): Promise<RegExp[]> {
-  const now = Date.now();
-  if (_denyCache && now < _denyCache.expiresAt) return _denyCache.patterns;
-  const raw = await getConfigString("name_denylist_patterns", "[]");
-  const patterns: RegExp[] = [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      for (const item of parsed) {
-        if (typeof item !== "string" || !item) continue;
-        try {
-          patterns.push(new RegExp(item, "iu"));
-        } catch (err) {
-          logger.warn({ err, pattern: item }, "[validators/personalName] invalid denylist regex skipped");
-        }
-      }
+/** Compiles denylist patterns; an invalid one is skipped and logged. */
+function compileDenylist(items: readonly string[]): RegExp[] {
+  return items.flatMap((item) => {
+    if (!item) return [];
+    try {
+      return [new RegExp(item, "iu")];
+    } catch (err) {
+      logger.warn({ err, pattern: item }, "[validators/personalName] invalid denylist regex skipped");
+      return [];
     }
-  } catch (err) {
-    logger.warn({ err }, "[validators/personalName] denylist JSON parse failed");
-  }
-  _denyCache = { patterns, raw, expiresAt: now + DENY_TTL_MS };
-  return patterns;
+  });
 }
 
-/** Reset the denylist cache. Test helper. */
+/** The denylist, in code since launch Phase 13, increment 6, compiled once. */
+const DENY_PATTERNS: readonly RegExp[] = compileDenylist(CODE_SETTINGS.nameDenylistPatterns);
+let _testDenyPatterns: readonly RegExp[] | null = null;
+
+async function loadDenyPatterns(): Promise<readonly RegExp[]> {
+  return _testDenyPatterns ?? DENY_PATTERNS;
+}
+
+/** Test seam: replace the denylist for this process; null restores the one in code. */
+export function _setNameDenylistForTest(patterns: readonly string[] | null): void {
+  _testDenyPatterns = patterns === null ? null : compileDenylist(patterns);
+}
+
+/** Restores the denylist in code. Test helper. */
 export function _resetPersonalNameValidatorCache(): void {
-  _denyCache = null;
+  _testDenyPatterns = null;
 }
 
 export type NameValidationOk = { ok: true; value: string };
@@ -170,7 +169,7 @@ function sanitizeCustomPronouns(raw: string, maxCharsPerWord: number): NameValid
  * but is required in pronouns.
  */
 export async function sanitizeAndValidatePronouns(raw: unknown): Promise<NameValidationResult> {
-  const maxCharsPerWord = await getConfigInt("name_validation_max_chars_per_word", NAME_VALIDATION_DEFAULT_MAX_CHARS_PER_WORD);
+  const maxCharsPerWord = CODE_SETTINGS.nameValidationMaxCharsPerWord;
   return sanitizePronounsWithCap(raw, maxCharsPerWord);
 }
 

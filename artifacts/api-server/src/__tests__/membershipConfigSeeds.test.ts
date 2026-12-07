@@ -24,7 +24,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  MEMBERSHIP_CONFIG_DEFAULTS,
+  MEMBERSHIP_CONFIG,
   minimumLeaseTtlSeconds,
   type MembershipConfigKey,
 } from "../lib/membershipTiming.js";
@@ -34,7 +34,7 @@ const MIGRATION = path.resolve(
   "../../../../lib/db/migrations/0095_membership_entitlements.sql",
 );
 
-const KEYS = Object.keys(MEMBERSHIP_CONFIG_DEFAULTS) as MembershipConfigKey[];
+const KEYS = Object.keys(MEMBERSHIP_CONFIG) as MembershipConfigKey[];
 
 interface SeededRow {
   key: string;
@@ -87,7 +87,7 @@ describe("membership admin_config seeds", () => {
 
   it("seeds each key at its code default, so the two cannot disagree on day one", () => {
     for (const key of KEYS) {
-      assert.equal(Number(seeds.get(key)!.value), MEMBERSHIP_CONFIG_DEFAULTS[key], key);
+      assert.equal(Number(seeds.get(key)!.value), MEMBERSHIP_CONFIG[key], key);
     }
   });
 
@@ -116,7 +116,7 @@ describe("membership admin_config seeds", () => {
   it("keeps every seeded default inside its own seeded range", () => {
     for (const key of KEYS) {
       const row = seeds.get(key)!;
-      const value = MEMBERSHIP_CONFIG_DEFAULTS[key];
+      const value = MEMBERSHIP_CONFIG[key];
       assert.ok(value >= row.minValue!, `${key} default ${value} is below its min ${row.minValue}`);
       assert.ok(value <= row.maxValue!, `${key} default ${value} is above its max ${row.maxValue}`);
     }

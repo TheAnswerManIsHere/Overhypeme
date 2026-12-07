@@ -28,7 +28,6 @@ import {
   type AsyncJobRow,
   type AsyncJobStatus,
 } from "@workspace/db/schema";
-import { getConfigInt } from "./adminConfig";
 import { logger } from "./logger";
 import { JobInvocation, LEASE_INTERVAL, ownedBy, runAsInvocation } from "./jobFence";
 import { runWithJobCostContext, storableCostContext } from "./costLedger/context";
@@ -44,6 +43,7 @@ import {
 } from "./workerHeartbeats";
 import { recordTaskCompleted } from "./recurringTasks";
 import { reportOperationalAlert } from "./operationalAlerts";
+import { CODE_SETTINGS } from "./codeSettings";
 
 // ─── Handler registry ───────────────────────────────────────────────────────
 
@@ -313,14 +313,7 @@ const RETRY_DEFAULTS_OF_QUEUE = new Map<string, { maxAttempts: number; delaysMs:
 export async function getRetryConfig(queue: string): Promise<{ maxAttempts: number; retryDelays: number[] }> {
   const fallback = RETRY_DEFAULTS_OF_QUEUE.get(queue);
   const delays = fallback?.delaysMs ?? [RETRY_DELAYS_MS[1]!, RETRY_DELAYS_MS[2]!, RETRY_DELAYS_MS[3]!, RETRY_DELAYS_MS[4]!];
-  const [maxAttempts, d1, d2, d3, d4] = await Promise.all([
-    getConfigInt(`async_job_${queue}_max_attempts`, fallback?.maxAttempts ?? 5),
-    getConfigInt(`async_job_${queue}_retry_delay_1_ms`, delays[0]),
-    getConfigInt(`async_job_${queue}_retry_delay_2_ms`, delays[1]),
-    getConfigInt(`async_job_${queue}_retry_delay_3_ms`, delays[2]),
-    getConfigInt(`async_job_${queue}_retry_delay_4_ms`, delays[3]),
-  ]);
-  return { maxAttempts, retryDelays: [0, d1, d2, d3, d4] };
+  return { maxAttempts: fallback?.maxAttempts ?? 5, retryDelays: [0, ...delays] };
 }
 
 // ─── Logging helpers ──────────────────────────────────────────────────────────
@@ -1271,7 +1264,7 @@ export async function purgeTerminalJobs(
   const overrideDays = handler?.retentionDaysOverride
     ? await handler.retentionDaysOverride()
     : undefined;
-  const retentionDays = overrideDays ?? (await getConfigInt(`async_job_${queue}_retention_days`, 30));
+  const retentionDays = overrideDays ?? CODE_SETTINGS.asyncJobRetentionDays;
   if (retentionDays <= 0) return 0;
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 3_600_000);
 

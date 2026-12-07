@@ -2,7 +2,7 @@
  * The permission chokepoint.
  * ────────────────────────────────────────────────────────────────────────────
  * This module is the ONLY code permitted to read the Feature Permission Grid
- * (`tier_feature_permissions`). Everything else asks it a question about a
+ * (`ENTITLEMENT_GRID`, in code since launch Phase 13, increment 6). Everything else asks it a question about a
  * *principal*, never about a tier string.
  *
  * WHY THE TIER-KEYED LOOKUP IS PRIVATE. `hasFeature(tier, key)` used to be
@@ -19,7 +19,7 @@
  * so an admin who also holds a paid Legendary entitlement never *loses* a
  * feature by being an admin.
  *
- * FAILS CLOSED. A missing row, an unknown feature key, or a database error
+ * FAILS CLOSED. An unknown tier, an unknown feature key, or an error
  * denies. `can()` never throws into route code.
  *
  * WHAT IS NOT HERE. Operational privileges (admin console, user management,
@@ -28,20 +28,14 @@
  * admin lockout impossible by configuration: nothing that grants console
  * access lives in the grid.
  *
- * @purpose The permission chokepoint: the only module that reads the tier feature grid, resolving a principal's features as the union of its tier and admin rows; the can and requireFeature gates fail closed, while the entitlement resolver behind the login payload throws on a database error; also the admin matrix read and write, and the grid revision.
+ * @purpose The permission chokepoint: the only module that reads the tier feature grid, resolving a principal's features as the union of its tier and admin rows; the can and requireFeature gates fail closed; the grid itself is a code constant; also the read-only matrix the Features page shows, and the code-derived grid revision.
  * @subsystem membership
  */
 
 import { type Request, type Response, type NextFunction } from "express";
 import crypto from "node:crypto";
 import { db } from "@workspace/db";
-import {
-  featureFlagsTable,
-  tierFeaturePermissionsTable,
-  tierFeaturePermissionAuditTable,
-  entitlementGridRevisionTable,
-} from "@workspace/db/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { featureFlagsTable } from "@workspace/db/schema";
 import { logger } from "./logger";
 
 // ── The feature vocabulary ───────────────────────────────────────────────────
@@ -53,10 +47,11 @@ import { logger } from "./logger";
  * gated by a hardcoded admin-only predicate. Plan 3 replaces it wholesale, and
  * partially migrating it here is explicitly out of scope.
  *
- * `beta_overlay` is deliberately absent too: launch Phase 5 (0121) puts its
- * grid rows in place, off for every tier and editable at /admin/features,
- * with nothing reading them until a beta ships. Whoever ships that beta adds
- * it here and gates on `can(principal, "beta_overlay")`.
+ * `beta_overlay` is deliberately absent too: launch Phase 5 (0121) put its
+ * rows in place, off for every tier, with nothing reading them until a beta
+ * ships; migration 0222 retired them with the rest of the stored grid. Whoever
+ * ships that beta adds it here and to `ENTITLEMENT_GRID`, and gates on
+ * `can(principal, "beta_overlay")`.
  *
  * `meme_upload_photo` is deliberately absent — a dead row no code ever read,
  * retired by this plan's migration. Its values encoded only the
@@ -184,110 +179,58 @@ export function principalFingerprint(principal: Principal, userId: string | null
     .slice(0, 32);
 }
 
-// ── The grid snapshot ────────────────────────────────────────────────────────
+// ── The grid ─────────────────────────────────────────────────────────────────
 
-const CACHE_TTL_MS = 60_000;
-
-/** Exposed so the UI can state the real window rather than claiming "immediately". */
-export const ENTITLEMENT_CACHE_TTL_MS = CACHE_TTL_MS;
+/**
+ * The Feature Permission Grid, in code (launch Phase 13, increment 6; plan
+ * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, *The entitlement grid becomes a
+ * code constant*). Each tier lists the features it grants; a feature it does
+ * not list it denies. These are the cells production's
+ * `tier_feature_permissions` held on 2026-12-07 (read-only, through the Replit
+ * connector): paying members and admins have every feature, free members and
+ * visitors none. Migration 0222 refuses to retire the table's rows if any
+ * stored cell differs from this, so no grant changes on the move.
+ *
+ * A change is a code change and a deploy; the Features page shows the grid and
+ * edits nothing.
+ */
+export const ENTITLEMENT_GRID: Readonly<Record<GridTier, readonly FeatureKey[]>> = {
+  unregistered: [],
+  registered: [],
+  legendary: [...FEATURE_KEYS],
+  admin: [...FEATURE_KEYS],
+};
 
 interface GridSnapshot {
   /** tier → featureKey → enabled */
   byTier: Map<string, Map<string, boolean>>;
   gridRevision: number;
-  fetchedAt: number;
-}
-
-let snapshot: GridSnapshot | null = null;
-let inFlight: Promise<GridSnapshot> | null = null;
-
-/**
- * Bumped on every bust. A load in flight when a bust happens captures the
- * generation it started under; if that generation has moved by the time the
- * load resolves, a write landed while it was in flight, and its result is
- * stale by construction, so it is discarded instead of being written back —
- * round 4 of PR #425's review found the load completing AFTER a bust
- * overwriting `snapshot` with pre-write data despite the bust, keeping a
- * revoked or newly-granted entitlement wrong for a full TTL in this process.
- */
-let generation = 0;
-
-/** Drops the cached snapshot in THIS process. Called by every grid write. */
-export function bustEntitlementCache(): void {
-  generation++;
-  snapshot = null;
-  inFlight = null;
 }
 
 /**
- * Loads the whole grid and the revision counter in ONE statement, so the two
- * can never come from different instants. Under READ COMMITTED each *statement*
- * gets its own snapshot; two separate selects could straddle a concurrent grid
- * write and hand back a row-set stamped with a revision that never described
- * it. The LEFT JOIN against the singleton keeps the revision present even when
- * the grid has no rows at all.
+ * The grid's version, which clients poll to know their entitlements are
+ * current: derived from the grid itself, so it changes only when a release
+ * changes the grid. 31 bits of a SHA-256, a plain JSON integer.
  */
+const GRID_REVISION = Number.parseInt(
+  crypto
+    .createHash("sha256")
+    .update(JSON.stringify(GRID_TIERS.map((tier) => [tier, [...ENTITLEMENT_GRID[tier]].sort()])))
+    .digest("hex")
+    .slice(0, 8),
+  16,
+) & 0x7fffffff;
+
+const SNAPSHOT: GridSnapshot = {
+  byTier: new Map(
+    GRID_TIERS.map((tier) => [tier, new Map(FEATURE_KEYS.map((key) => [key, ENTITLEMENT_GRID[tier].includes(key)]))]),
+  ),
+  gridRevision: GRID_REVISION,
+};
+
+/** The grid. Async so its callers did not move when it left the database. */
 async function loadSnapshot(): Promise<GridSnapshot> {
-  const cached = snapshot;
-  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) return cached;
-  if (inFlight) return inFlight;
-
-  const startedGeneration = generation;
-  const thisLoad: Promise<GridSnapshot> = (async (): Promise<GridSnapshot> => {
-    const { rows } = await db.execute<{
-      revision: string | number;
-      tier: string | null;
-      feature_key: string | null;
-      enabled: boolean | null;
-    }>(sql`
-      SELECT r.revision, p.tier, p.feature_key, p.enabled
-      FROM (SELECT revision FROM entitlement_grid_revision WHERE id = 1) r
-      LEFT JOIN tier_feature_permissions p ON true
-    `);
-
-    if (rows.length === 0) {
-      // No revision row at all — the migration has not run. Fail closed rather
-      // than serving an empty grid as if it were authoritative.
-      throw new Error("entitlement_grid_revision is missing its singleton row");
-    }
-
-    const byTier = new Map<string, Map<string, boolean>>();
-    for (const row of rows) {
-      if (row.tier == null || row.feature_key == null) continue;
-      let tierMap = byTier.get(row.tier);
-      if (!tierMap) {
-        tierMap = new Map<string, boolean>();
-        byTier.set(row.tier, tierMap);
-      }
-      tierMap.set(row.feature_key, !!row.enabled);
-    }
-
-    const loaded: GridSnapshot = {
-      byTier,
-      gridRevision: Number(rows[0].revision),
-      fetchedAt: Date.now(),
-    };
-    // Only cache if no bust happened while this query was running — a bust
-    // mid-flight means `loaded` reflects pre-write state, and writing it into
-    // `snapshot` now would resurrect exactly what the bust was trying to
-    // clear. The caller that started this load still gets `loaded` back: it
-    // asked before the write landed, same as any other read racing a write.
-    if (generation === startedGeneration) {
-      snapshot = loaded;
-    }
-    return loaded;
-  })().finally(() => {
-    // Only clear `inFlight` if it's still THIS load. A bust nulls it
-    // synchronously; if a newer load has already started by the time this one
-    // finishes, clearing here would drop the newer load's own in-flight
-    // dedup, letting a third caller kick off a redundant query.
-    if (inFlight === thisLoad) {
-      inFlight = null;
-    }
-  });
-
-  inFlight = thisLoad;
-  return thisLoad;
+  return SNAPSHOT;
 }
 
 /**
@@ -452,122 +395,30 @@ export function requireFeature(featureKey: FeatureKey, options: RequireFeatureOp
   };
 }
 
-// ── The grid editor's read/write surface ─────────────────────────────────────
-// Reads and writes for the admin console live here too, because this module is
-// the only code permitted to touch the grid tables.
+// ── The Features page ────────────────────────────────────────────────────────
 
+/** The grid as the read-only Features page shows it: every feature's label, and every cell. */
 export async function getAllTierFeatureMatrix(): Promise<{
   features: Array<{ key: string; displayName: string; description: string | null }>;
   permissions: Array<{ tier: string; featureKey: string; enabled: boolean }>;
 }> {
-  const [features, permissions] = await Promise.all([
-    db.select().from(featureFlagsTable).orderBy(featureFlagsTable.key),
-    db.select().from(tierFeaturePermissionsTable).orderBy(tierFeaturePermissionsTable.tier),
-  ]);
-
+  const labels = new Map(
+    (await db.select().from(featureFlagsTable).orderBy(featureFlagsTable.key)).map((f) => [f.key, f]),
+  );
   return {
-    features: features.map((f) => ({
-      key: f.key,
-      displayName: f.displayName,
-      description: f.description ?? null,
+    features: FEATURE_KEYS.map((key) => ({
+      key,
+      displayName: labels.get(key)?.displayName ?? key,
+      description: labels.get(key)?.description ?? null,
     })),
-    permissions: permissions.map((p) => ({
-      tier: p.tier,
-      featureKey: p.featureKey,
-      enabled: p.enabled,
-    })),
+    permissions: GRID_TIERS.flatMap((tier) =>
+      FEATURE_KEYS.map((featureKey) => ({ tier, featureKey, enabled: ENTITLEMENT_GRID[tier].includes(featureKey) })),
+    ),
   };
-}
-
-export class UnknownTierError extends Error {}
-export class UnknownFeatureError extends Error {}
-
-/**
- * The single sanctioned grid write.
- *
- * Three things happen in ONE transaction: the cell change, the audit row, and
- * the revision bump. The prior value is read under a row lock (`FOR UPDATE`)
- * before being recorded, so two concurrent edits to the same cell produce two
- * honest transitions rather than both recording the same stale "before". A
- * failed write produces no audit row.
- *
- * Validation is server-side because the API is reachable directly; a
- * client-side constraint is not a control. `setTierFeature` previously accepted
- * any string as a tier, which silently wrote rows no resolver would ever read.
- *
- * Making this the ONLY possible write path — triggers, SECURITY DEFINER
- * functions, revoked privileges, the ownership runbook — is Plan 1b's scope
- * (PR #422). Until it ships this holds by convention.
- */
-export async function setTierFeature(
-  tier: string,
-  featureKey: string,
-  enabled: boolean,
-  actorId: string | null,
-): Promise<{ enabledBefore: boolean | null; gridRevision: number }> {
-  if (!isGridTier(tier)) {
-    throw new UnknownTierError(`Unknown tier: ${tier}`);
-  }
-
-  const result = await db.transaction(async (tx) => {
-    const [feature] = await tx
-      .select({ key: featureFlagsTable.key })
-      .from(featureFlagsTable)
-      .where(eq(featureFlagsTable.key, featureKey))
-      .limit(1);
-    if (!feature) {
-      throw new UnknownFeatureError(`Unknown feature: ${featureKey}`);
-    }
-
-    // Row-locked read of the prior value — see the concurrency note above.
-    const { rows: priorRows } = await tx.execute<{ enabled: boolean }>(sql`
-      SELECT enabled FROM tier_feature_permissions
-      WHERE tier = ${tier} AND feature_key = ${featureKey}
-      FOR UPDATE
-    `);
-    const enabledBefore = priorRows.length > 0 ? !!priorRows[0].enabled : null;
-
-    await tx
-      .insert(tierFeaturePermissionsTable)
-      .values({ tier, featureKey, enabled })
-      .onConflictDoUpdate({
-        target: [tierFeaturePermissionsTable.tier, tierFeaturePermissionsTable.featureKey],
-        set: { enabled, updatedAt: new Date() },
-      });
-
-    await tx.insert(tierFeaturePermissionAuditTable).values({
-      actorId,
-      tier,
-      featureKey,
-      enabledBefore,
-      enabledAfter: enabled,
-    });
-
-    const { rows: revisionRows } = await tx.execute<{ revision: string | number }>(sql`
-      UPDATE entitlement_grid_revision SET revision = revision + 1 WHERE id = 1 RETURNING revision
-    `);
-
-    return {
-      enabledBefore,
-      gridRevision: Number(revisionRows[0]?.revision ?? 0),
-    };
-  });
-
-  // Bust in the writing process so an operator toggling a cell sees it take
-  // effect immediately here; other processes converge within the cache TTL.
-  bustEntitlementCache();
-  return result;
 }
 
 /** The current grid revision, without resolving anything. */
 export async function getGridRevision(): Promise<number> {
   const snap = await loadSnapshot();
   return snap.gridRevision;
-}
-
-// ── Test seams ───────────────────────────────────────────────────────────────
-
-/** Integration tests reach past the TTL rather than sleeping through it. */
-export function _resetEntitlementCacheForTest(): void {
-  bustEntitlementCache();
 }

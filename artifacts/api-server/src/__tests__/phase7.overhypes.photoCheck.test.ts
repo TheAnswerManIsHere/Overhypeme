@@ -42,7 +42,7 @@ import {
   PHOTO_CHECK_RECOVERY_PROTOCOL, backfillSubjectChecks, photoSubjectCheckHandler, registerPhotoSubjectCheckHandler, runPhotoSubjectCheck,
 } from "../lib/memberPictures/photoCheckJob.js";
 import { asyncJobsTick, recoverStuckProcessing } from "../lib/asyncJobs.js";
-import { __setClassifierUploadForTest } from "../lib/moderation/nsfwClassifier.js";
+import { __setClassifierUploadForTest, __setNsfwFailOpenForTest } from "../lib/moderation/nsfwClassifier.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
 import { __resetPauseCacheForTest, __setPauseReaderForTest, type AiPauseState } from "../lib/costLedger/pause.js";
 import { listUploadsPage } from "../lib/myContent.js";
@@ -425,11 +425,8 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
       const savedKey = process.env["FAL_KEY"];
       process.env["FAL_KEY"] = "test-dummy-key";
       __setClassifierUploadForTest(async () => { throw new Error("fal storage unreachable"); });
-      const failOpen = (value: string) => db.insert(adminConfigTable)
-        .values({ key: "nsfw_classifier_fail_open", value, dataType: "string", label: "NSFW classifier fail-open" })
-        .onConflictDoUpdate({ target: adminConfigTable.key, set: { value } });
-      await failOpen("true");
-      bustConfigCache();
+      // Fail-open is off in code (launch Phase 13, increment 6); forced on here.
+      __setNsfwFailOpenForTest(true);
       try {
         const userId = await member();
         pause(STOPPED);
@@ -444,8 +441,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
         assert.ok(passed, `not paused: the configured fail-open behaviour is unchanged (status ${running.status()})`);
       } finally {
         __setClassifierUploadForTest(null);
-        await failOpen("false");
-        bustConfigCache();
+        __setNsfwFailOpenForTest(null);
         if (savedKey === undefined) delete process.env["FAL_KEY"]; else process.env["FAL_KEY"] = savedKey;
       }
     });

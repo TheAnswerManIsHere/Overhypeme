@@ -26,6 +26,7 @@ import { logger } from "../logger";
 import { getSiteBaseUrl } from "../siteUrl";
 import { hasLiveSubmitJobSql, isFiledSql, isUnfiledSql as unfiledSql, readSubmissionConfig } from "./ncmecJobs";
 import { classifyWaitingState, NCMEC_WAITING_ON_A_PERSON, type NcmecWaitingState } from "./ncmecWorker";
+import { CODE_SETTINGS } from "../codeSettings";
 
 /** The retention period after filing, as a Postgres interval (Q8: one year and 30 days). */
 export const EVIDENCE_RETENTION_AFTER_FILING = "1 year 30 days";
@@ -49,8 +50,7 @@ export const SAFETY_ALERT_ADDRESS = "legal@overhype.me";
  * Configuration screen), and every reachable admin with notifications on.
  */
 export async function caseAlertRecipients(): Promise<string[]> {
-  const { getConfigString } = await import("../adminConfig");
-  const configured = (await getConfigString("ncmec_safety_alert_email", "")).trim();
+  const configured = CODE_SETTINGS.ncmecSafetyAlertEmail.trim();
   const all = [SAFETY_ALERT_ADDRESS, ...(/^[^\s@]+@[^\s@]+$/.test(configured) ? [configured] : []), ...(await adminNotificationEmails())];
   return [...new Set(all.map((e) => e.toLowerCase()))];
 }

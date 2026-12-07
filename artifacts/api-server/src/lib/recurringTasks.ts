@@ -34,7 +34,7 @@
 import { and, inArray, like, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb } from "@workspace/db";
 import { workerLaneHeartbeatsTable } from "@workspace/db/schema";
-import { getConfigInt } from "./adminConfig";
+import { CODE_SETTINGS } from "./codeSettings";
 import { logger } from "./logger";
 import { TASK_LANE_PREFIX } from "./workerHeartbeats";
 
@@ -92,7 +92,7 @@ export const RECURRING_TASKS = [
     id: "pricing_refresh",
     label: "Image engine price refresh",
     site: "index.ts",
-    cadenceMs: () => getConfigInt("pricing_refresh_interval_ms", HOUR),
+    cadenceMs: () => CODE_SETTINGS.pricingRefreshIntervalMs,
     firstRunMs: 0,
     graceMs: 30 * MINUTE,
   },

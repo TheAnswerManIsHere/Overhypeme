@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import {
   CreditCard, Zap, Star, CheckCircle, XCircle, AlertTriangle,
   ToggleLeft, ToggleRight, Loader2, RefreshCw, Send, Package,
-  Users, Lock, ShieldCheck, Link, Copy, Cpu, Circle,
+  Users, Lock, ShieldCheck, Link, Copy, Circle,
 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
@@ -162,20 +162,6 @@ export default function AdminBilling() {
   const syncPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const syncPollDeadlineRef = useRef<number>(0);
 
-  // fal.ai Active Endpoints config
-  const [falEndpoints, setFalEndpoints] = useState<string>("");
-  const [falEndpointsOriginal, setFalEndpointsOriginal] = useState<string>("");
-  const [falEndpointsSaving, setFalEndpointsSaving] = useState(false);
-  const [falEndpointsSaved, setFalEndpointsSaved] = useState(false);
-  const [falEndpointsError, setFalEndpointsError] = useState<string | null>(null);
-
-  // Pricing cache refresh interval
-  const [pricingInterval, setPricingInterval] = useState<string>("");
-  const [pricingIntervalOriginal, setPricingIntervalOriginal] = useState<string>("");
-  const [pricingIntervalSaving, setPricingIntervalSaving] = useState(false);
-  const [pricingIntervalSaved, setPricingIntervalSaved] = useState(false);
-  const [pricingIntervalError, setPricingIntervalError] = useState<string | null>(null);
-
   // One sample of the account guard's state, from the endpoint the page already
   // fetches. `useCallback` with no deps so the status component's polling effect
   // is not restarted on every render of this page.
@@ -223,15 +209,6 @@ export default function AdminBilling() {
       const rows = Array.isArray(value) ? (value as AdminConfigRow[]) : [];
       const liveModeRow = rows.find(r => r.key === "stripe_live_mode");
       setLiveMode(liveModeRow?.value === "true");
-      const falRow = rows.find(r => r.key === "fal_active_endpoints");
-      const falVal = falRow?.value ?? "";
-      setFalEndpoints(falVal);
-      setFalEndpointsOriginal(falVal);
-
-      const piRow = rows.find(r => r.key === "pricing_refresh_interval_ms");
-      const piVal = piRow?.value ?? "";
-      setPricingInterval(piVal);
-      setPricingIntervalOriginal(piVal);
     }
   }, []);
 
@@ -431,63 +408,6 @@ export default function AdminBilling() {
 
   async function fullSyncStripe() {
     await triggerSync("/api/admin/stripe/full-sync", 180_000);
-  }
-
-  async function saveFalEndpoints() {
-    if (falEndpoints === falEndpointsOriginal) return;
-    // validate JSON array
-    try {
-      const parsed = JSON.parse(falEndpoints);
-      if (!Array.isArray(parsed)) throw new Error("Must be a JSON array");
-    } catch (e) {
-      setFalEndpointsError(e instanceof Error ? e.message : "Invalid JSON");
-      return;
-    }
-    setFalEndpointsSaving(true);
-    setFalEndpointsError(null);
-    try {
-      const resp = await fetch("/api/admin/config/fal_active_endpoints", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ value: falEndpoints }),
-      });
-      if (!resp.ok) throw new Error("Failed to save");
-      setFalEndpointsOriginal(falEndpoints);
-      setFalEndpointsSaved(true);
-      setTimeout(() => setFalEndpointsSaved(false), 2500);
-    } catch (e) {
-      setFalEndpointsError(e instanceof Error ? e.message : "Save failed");
-    } finally {
-      setFalEndpointsSaving(false);
-    }
-  }
-
-  async function savePricingInterval() {
-    if (pricingInterval === pricingIntervalOriginal) return;
-    const ms = parseInt(pricingInterval, 10);
-    if (isNaN(ms) || ms < 0) {
-      setPricingIntervalError("Must be a non-negative integer (milliseconds)");
-      return;
-    }
-    setPricingIntervalSaving(true);
-    setPricingIntervalError(null);
-    try {
-      const resp = await fetch("/api/admin/config/pricing_refresh_interval_ms", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ value: String(ms) }),
-      });
-      if (!resp.ok) throw new Error("Failed to save");
-      setPricingIntervalOriginal(String(ms));
-      setPricingIntervalSaved(true);
-      setTimeout(() => setPricingIntervalSaved(false), 2500);
-    } catch (e) {
-      setPricingIntervalError(e instanceof Error ? e.message : "Save failed");
-    } finally {
-      setPricingIntervalSaving(false);
-    }
   }
 
   function copyWebhookUrl() {
@@ -1048,97 +968,6 @@ export default function AdminBilling() {
             )}
           </CollapsibleSection>
         )}
-
-        {/* fal.ai Active Endpoints */}
-        <CollapsibleSection
-          title="fal.ai Active Endpoint IDs"
-          icon={<Cpu className="w-4 h-4 text-primary" />}
-          description="JSON array of fal.ai endpoint IDs whose pricing is pre-cached at startup and refreshed hourly."
-          storageKey="admin_section_billing_fal_endpoints"
-        >
-          <p className="text-xs text-muted-foreground mb-3">
-            Enter a valid JSON array of endpoint ID strings, e.g.{" "}
-            <code className="bg-secondary px-1 rounded">["fal-ai/flux-pro/v1.1", "fal-ai/nano-banana-2"]</code>
-          </p>
-          <textarea
-            value={falEndpoints}
-            onChange={e => { setFalEndpoints(e.target.value); setFalEndpointsError(null); setFalEndpointsSaved(false); }}
-            rows={6}
-            spellCheck={false}
-            className="w-full bg-background border border-border rounded px-3 py-2 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-y"
-          />
-          {falEndpointsError && (
-            <p className="text-xs text-destructive flex items-center gap-1.5 mt-1">
-              <XCircle className="w-3.5 h-3.5 shrink-0" />{falEndpointsError}
-            </p>
-          )}
-          <div className="flex items-center gap-3 mt-2 flex-wrap">
-            <button
-              onClick={() => void saveFalEndpoints()}
-              disabled={falEndpointsSaving || falEndpoints === falEndpointsOriginal}
-              className="min-h-[44px] px-3 py-1.5 rounded text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
-            >
-              {falEndpointsSaving ? (
-                <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…</>
-              ) : falEndpointsSaved ? (
-                <><CheckCircle className="w-3.5 h-3.5" /> Saved</>
-              ) : (
-                "Save"
-              )}
-            </button>
-            {falEndpoints !== falEndpointsOriginal && (
-              <button
-                onClick={() => { setFalEndpoints(falEndpointsOriginal); setFalEndpointsError(null); }}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Discard changes
-              </button>
-            )}
-          </div>
-
-          <div className="border-t border-border mt-5 pt-5">
-            <p className="text-sm font-medium text-foreground mb-0.5">Pricing Cache Refresh Interval (ms)</p>
-            <p className="text-xs text-muted-foreground mb-3">
-              How often to re-fetch fal.ai pricing from the API. Default: 3600000 (1 hour).
-            </p>
-            <div className="flex items-center gap-3 flex-wrap">
-              <input
-                type="number"
-                min={0}
-                step={1000}
-                value={pricingInterval}
-                onChange={e => { setPricingInterval(e.target.value); setPricingIntervalError(null); setPricingIntervalSaved(false); }}
-                className="w-full sm:w-48 min-h-[44px] bg-background border border-border rounded px-3 py-1.5 text-sm font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-              <button
-                onClick={() => void savePricingInterval()}
-                disabled={pricingIntervalSaving || pricingInterval === pricingIntervalOriginal}
-                className="min-h-[44px] px-3 py-1.5 rounded text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
-              >
-                {pricingIntervalSaving ? (
-                  <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…</>
-                ) : pricingIntervalSaved ? (
-                  <><CheckCircle className="w-3.5 h-3.5" /> Saved</>
-                ) : (
-                  "Save"
-                )}
-              </button>
-              {pricingInterval !== pricingIntervalOriginal && (
-                <button
-                  onClick={() => { setPricingInterval(pricingIntervalOriginal); setPricingIntervalError(null); }}
-                  className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  Discard
-                </button>
-              )}
-            </div>
-            {pricingIntervalError && (
-              <p className="text-xs text-destructive flex items-center gap-1.5 mt-1.5">
-                <XCircle className="w-3.5 h-3.5 shrink-0" />{pricingIntervalError}
-              </p>
-            )}
-          </div>
-        </CollapsibleSection>
 
         {/* Price Reference */}
         {(monthlyPrice || annualPrice || lifetimePrice) && (

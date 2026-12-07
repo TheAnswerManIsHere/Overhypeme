@@ -166,17 +166,9 @@ export async function ensureSchema(): Promise<void> {
         updated_by_id varchar REFERENCES users(id) ON DELETE SET NULL
       )`,
     },
-    {
-      label: "admin_config seed defaults",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public) VALUES
-        ('ai_max_images_per_gender', '34', 'integer', 'AI Max Images Per Fact Per Gender',
-         'Maximum AI images stored per gender per fact (3 genders × this value ≈ total per-fact cap). Oldest images are evicted when reached.',
-         1, 500, false),
-        ('user_max_images', '1000', 'integer', 'User Max Image Storage',
-         'Total image storage limit per paid user, combining AI-generated images and uploaded photos. Oldest AI images are evicted when limit is reached.',
-         10, 10000, false)
-      ON CONFLICT (key) DO NOTHING`,
-    },
+    // The rows these steps used to seed moved into code (launch Phase 13,
+    // increment 6; lib/codeSettings.ts and lib/settingsRegistry.ts). Seeding
+    // them here would re-create, at every boot, rows migration 0222 retired.
     {
       label: "memes.deleted_at",
       ddl: `ALTER TABLE memes ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
@@ -184,14 +176,6 @@ export async function ensureSchema(): Promise<void> {
     {
       label: "memes.IDX_memes_deleted_at",
       ddl: `CREATE INDEX IF NOT EXISTS "IDX_memes_deleted_at" ON memes (deleted_at) WHERE deleted_at IS NULL`,
-    },
-    {
-      label: "admin_config seed max_memes_per_fact",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public)
-        VALUES ('max_memes_per_fact', '40', 'integer', 'Max Memes Per Fact',
-         'Maximum number of memes returned per fact in the gallery (applies to both public and personal views).',
-         1, 500, false)
-      ON CONFLICT (key) DO NOTHING`,
     },
     {
       label: "user_ai_images.add_image_type",
@@ -298,95 +282,12 @@ export async function ensureSchema(): Promise<void> {
     },
     // ── Budget / Pricing config keys ──────────────────────────────────────────
     {
-      label: "admin_config seed fal_active_endpoints",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, is_public)
-            VALUES ('fal_active_endpoints',
-                    '["fal-ai/flux-pro/v1.1"]',
-                    'string',
-                    'fal.ai Active Endpoint IDs',
-                    'JSON array of fal.ai endpoint IDs to cache pricing for at startup and refresh hourly.',
-                    false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
       label: "admin_config seed budget_per_credit_ceiling_usd",
       ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public)
             VALUES ('budget_per_credit_ceiling_usd', '0.30', 'float', 'Engine spend allowed per credit granted (USD)',
                     'The backstop on what one account can cost in AI engine charges on record (cost records are kept 13 months): this many dollars for every credit the account has ever been granted. Leaves room for a fallback and a redraw; a returned credit adds nothing.',
                     0, 100, false)
             ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed email_from_address",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, is_public)
-            VALUES ('email_from_address', 'legends@overhype.me', 'string', 'Transactional Email From Address',
-                    'The "From" address used on all outgoing transactional emails (verification, password reset, notifications). Must be a domain verified with Resend.',
-                    false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed email_reply_to",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, is_public)
-            VALUES ('email_reply_to', 'support@overhype.me', 'string', 'Transactional Email Reply-To Address',
-                    'The "Reply-To" address on all outgoing transactional emails. Users who reply to an automated email will reach this address. Leave blank to use the From address.',
-                    false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed email_max_attempts",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public)
-            VALUES ('email_max_attempts', '5', 'integer', 'Email Delivery Max Attempts',
-                    'Maximum number of delivery attempts before an outbox email is permanently abandoned. Includes the first attempt. Range: 1–20.',
-                    1, 20, false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed email_retry_delay_1_ms",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, is_public)
-            VALUES ('email_retry_delay_1_ms', '300000', 'integer', 'Email Retry Delay — Attempt 2 (ms)',
-                    'Milliseconds to wait before the 2nd delivery attempt after the 1st failure. Default: 300000 (5 minutes).',
-                    0, false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed email_retry_delay_2_ms",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, is_public)
-            VALUES ('email_retry_delay_2_ms', '1800000', 'integer', 'Email Retry Delay — Attempt 3 (ms)',
-                    'Milliseconds to wait before the 3rd delivery attempt. Default: 1800000 (30 minutes).',
-                    0, false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed email_retry_delay_3_ms",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, is_public)
-            VALUES ('email_retry_delay_3_ms', '7200000', 'integer', 'Email Retry Delay — Attempt 4 (ms)',
-                    'Milliseconds to wait before the 4th delivery attempt. Default: 7200000 (2 hours).',
-                    0, false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed email_retry_delay_4_ms",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, is_public)
-            VALUES ('email_retry_delay_4_ms', '28800000', 'integer', 'Email Retry Delay — Attempt 5 (ms)',
-                    'Milliseconds to wait before the 5th delivery attempt. Default: 28800000 (8 hours).',
-                    0, false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed pricing_refresh_interval_ms",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, is_public)
-            VALUES ('pricing_refresh_interval_ms', '3600000', 'integer', 'Pricing Cache Refresh Interval (ms)',
-                    'How often to re-fetch fal.ai pricing from the API (milliseconds). Default: 3600000 (1 hour).',
-                    false)
-            ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      label: "admin_config seed background picker display limits",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public) VALUES
-        ('bg_display_limit_upload', '20', 'integer', 'Background Picker: Upload Limit',
-         'Maximum number of uploaded images shown in the background image picker when creating a meme. Does not affect storage limits.',
-         1, 500, true)
-      ON CONFLICT (key) DO NOTHING`,
     },
     // ── Feature flags ──────────────────────────────────────────────────────
     // The `video_generation` seed steps that used to live here are GONE, and
@@ -430,34 +331,6 @@ export async function ensureSchema(): Promise<void> {
     {
       label: "membership_history.stripe_dispute_id",
       ddl: `ALTER TABLE membership_history ADD COLUMN IF NOT EXISTS stripe_dispute_id varchar`,
-    },
-    {
-      label: "admin_config seed email_outbox_retention_days",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public)
-        VALUES ('email_outbox_retention_days', '30', 'integer', 'Email Outbox Retention (days)',
-          'Number of days to keep delivered and abandoned emails in the outbox before they are automatically purged. Set to 0 to disable auto-purge.',
-          0, 3650, false)
-        ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      // Bounds mirror MIN_BATCH_SIZE/MAX_BATCH_SIZE in
-      // jobs/rateLimitCounterPurger.ts — the code clamps to those regardless,
-      // so this row's min/max only has to agree, not be load-bearing.
-      label: "admin_config seed rate_limit_counters.purge_batch_size",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public)
-        VALUES ('rate_limit_counters.purge_batch_size', '5000', 'integer', 'Rate Limit Counter Purge — Batch Size',
-          'Rows deleted per batch when purging expired rate_limit_counters rows. Bounded (see the job) so a bad value cannot recreate an unbounded DELETE.',
-          1, 50000, false)
-        ON CONFLICT (key) DO NOTHING`,
-    },
-    {
-      // Bounds mirror MIN_MAX_BATCHES/MAX_MAX_BATCHES in the same file.
-      label: "admin_config seed rate_limit_counters.purge_max_batches",
-      ddl: `INSERT INTO admin_config (key, value, data_type, label, description, min_value, max_value, is_public)
-        VALUES ('rate_limit_counters.purge_max_batches', '20', 'integer', 'Rate Limit Counter Purge — Max Batches Per Run',
-          'Batches per scheduled run before the purger stops and reschedules, so one run cannot hold locks across the whole backlog.',
-          1, 1000, false)
-        ON CONFLICT (key) DO NOTHING`,
     },
     {
       // Dead control: nothing consumed bg_display_limit_ai, so drop it. (The

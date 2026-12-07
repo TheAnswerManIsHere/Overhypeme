@@ -16,8 +16,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db as defaultDb } from "@workspace/db";
 import { workerLaneHeartbeatsTable } from "@workspace/db/schema";
-import { getConfigInt } from "./adminConfig";
 import { logger } from "./logger";
+import { CODE_SETTINGS } from "./codeSettings";
 
 /**
  * This process's identity, minted **once at module load** and held for the life
@@ -213,7 +213,7 @@ export async function stampTickCompleted(
 
 /** Resolve the departed-instance TTL, clamped so a bad config value cannot disable pruning. */
 export async function heartbeatTtlMinutes(): Promise<number> {
-  const raw = await getConfigInt("instance_heartbeat_ttl_minutes", DEFAULT_HEARTBEAT_TTL_MINUTES);
+  const raw = CODE_SETTINGS.instanceHeartbeatTtlMinutes;
   if (!Number.isFinite(raw) || raw < 1) return DEFAULT_HEARTBEAT_TTL_MINUTES;
   return Math.min(raw, 1440);
 }

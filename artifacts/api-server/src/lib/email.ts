@@ -28,7 +28,6 @@ import { Resend } from "resend";
 import { eq, sql } from "drizzle-orm";
 import { db as defaultDb } from "@workspace/db";
 import { asyncJobsTable, usersTable, type AsyncJobRow } from "@workspace/db/schema";
-import { getConfigString, getConfigInt } from "./adminConfig";
 import { getSiteBaseUrl } from "./siteUrl";
 import { logger } from "./logger";
 import {
@@ -45,6 +44,7 @@ import { fencedTransaction } from "./jobFence";
 import { emailClassOf, type EmailKind } from "./emailKinds";
 import { listDeliveryBlock, suppressionBlock, type ListSkipReason, type SUPPRESSED_SKIP_REASON } from "./emailChoices";
 import { tagEmailLinks } from "./emailLinks";
+import { CODE_SETTINGS } from "./codeSettings";
 // NOTE: Do NOT add a static import of ./adminNotify here. adminNotify imports
 // sendEmail from this file, so a static import would create a circular module
 // dependency. With ESM + top-level await anywhere in the bundled graph, esbuild
@@ -58,7 +58,7 @@ import { tagEmailLinks } from "./emailLinks";
 export const SUPPORT_ADDRESS = "support@overhype.me";
 
 async function getFromAddress(): Promise<string> {
-  return getConfigString("email_from_address", process.env.RESEND_FROM_EMAIL ?? "legends@overhype.me");
+  return CODE_SETTINGS.emailFromAddress;
 }
 
 /** A message's own reply-to wins; otherwise the configured one. */
@@ -67,8 +67,7 @@ async function resolveReplyTo(override?: string | null): Promise<string | undefi
 }
 
 async function getReplyToAddress(): Promise<string | undefined> {
-  const v = await getConfigString("email_reply_to", SUPPORT_ADDRESS);
-  return v.trim() || undefined;
+  return CODE_SETTINGS.emailReplyTo.trim() || undefined;
 }
 
 function getResendApiKey(): string | undefined {
@@ -504,8 +503,7 @@ export const emailJobHandler: JobHandler = {
     const ep = row.payload as EmailJobPayload;
     // Don't recurse — never alert about a failed admin alert email.
     if (ep.kind === "admin_abandoned_email_alert") return;
-    const alertsEnabled = await getConfigString("email_admin_abandoned_alerts_enabled", "false");
-    if (alertsEnabled !== "true") return;
+    if (!CODE_SETTINGS.emailAdminAbandonedAlertsEnabled) return;
     // Lazy dynamic import to break the email <-> adminNotify circular
     // dependency (see import-block comment at top of file).
     void import("./adminNotify").then(({ notifyAdminsOfAbandonedEmail }) =>
@@ -519,7 +517,7 @@ export const emailJobHandler: JobHandler = {
   },
 
   async retentionDaysOverride(): Promise<number | undefined> {
-    return getConfigInt("email_outbox_retention_days", 30);
+    return CODE_SETTINGS.emailOutboxRetentionDays;
   },
 };
 

@@ -151,7 +151,7 @@ export interface ConfigRow {
   minValue: number | null;
   maxValue: number | null;
   isPublic: boolean;
-  updatedAt: string;
+  updatedAt: string | null;
 }
 
 export interface FieldState {
@@ -220,14 +220,19 @@ export function useConfigCtx(): ConfigPageCtx {
 export function useConfigPageState() {
   const [rows, setRows] = useState<ConfigRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [stdEdits, setStdEdits] = useState<Record<string, FieldState>>({});
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadError(null);
     fetch("/api/admin/config", { credentials: "include" })
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`The server answered ${r.status}.`);
+        return r.json();
+      })
       .then((data: unknown) => {
-        if (!Array.isArray(data)) return;
+        if (!Array.isArray(data)) throw new Error("The server's answer was not a list of settings.");
         const fetched = data as ConfigRow[];
         setRows(fetched);
         const std: Record<string, FieldState> = {};
@@ -238,7 +243,7 @@ export function useConfigPageState() {
         }
         setStdEdits(std);
       })
-      .catch(() => {})
+      .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : "The settings could not be loaded."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -281,7 +286,7 @@ export function useConfigPageState() {
   }, [rows, stdEdits]);
 
   return {
-    rows, setRows, loading,
+    rows, setRows, loading, loadError,
     stdEdits, setStdEdits,
     saveStd, stdDirty, load,
   };
@@ -423,7 +428,11 @@ export function ConfigCard({ row, textareaRows = 4 }: { row: ConfigRow; textarea
           )}
           <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
             <Clock className="w-3 h-3" />
-            <span>Last updated {new Date(row.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+            <span>
+              {row.updatedAt
+                ? `Last changed ${new Date(row.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+                : "Never changed here: this is the value the site uses by default"}
+            </span>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">

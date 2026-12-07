@@ -33,7 +33,6 @@ import { getSiteBaseUrl } from "../lib/siteUrl";
 import { ObjectNotFoundError } from "../lib/objectStorage";
 import { isRetryableMediaError } from "../lib/mediaBackup/preserve";
 import { sanitizeAndValidatePersonalName, sanitizeAndValidatePronouns } from "../lib/validators/personalName";
-import { getConfigInt } from "../lib/adminConfig";
 import { logger } from "../lib/logger";
 import { profilePictureUrl } from "../lib/profilePicture";
 import { makeProfilePhoto, PhotoNotAvailableError, removeProfilePhoto } from "../lib/profilePhoto";
@@ -47,6 +46,7 @@ import { countMySubmissions, listMySubmissions } from "../lib/mySubmissions";
 import { listLikedPage } from "../lib/myLiked";
 import { parseFilterParam } from "../lib/textMatch";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
+import { CODE_SETTINGS } from "../lib/codeSettings";
 
 const router: IRouter = Router();
 
@@ -403,7 +403,7 @@ router.get("/users/me/uploads", async (req: Request, res: Response) => {
     return;
   }
 
-  const displayLimit = await getConfigInt("bg_display_limit_upload", 20);
+  const displayLimit = CODE_SETTINGS.bgDisplayLimitUpload;
 
   // Filters: transform = 'raw' (raw uploads only — the default) or 'all' (no
   // filter). With 'all' the caller may also pass factId to scope to one fact.
@@ -416,10 +416,8 @@ router.get("/users/me/uploads", async (req: Request, res: Response) => {
   const factId = Number.isFinite(factIdParam) ? factIdParam : null;
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
 
-  const [page, maxUploads] = await Promise.all([
-    listUploadsPage(req.user.id, { transform, factId, cursor, limit: displayLimit }),
-    getConfigInt("user_max_images", 1000),
-  ]);
+  const page = await listUploadsPage(req.user.id, { transform, factId, cursor, limit: displayLimit });
+  const maxUploads = CODE_SETTINGS.userMaxImages;
 
   // Each photo says whether it carries the member's confirmation, so a picker
   // can ask before its first new use (launch Phase 14, increment 5).
