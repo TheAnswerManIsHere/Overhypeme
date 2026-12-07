@@ -326,16 +326,27 @@ export default function AdminQueueHealth() {
             one, deleted there once its use ends. Said in words, failures included. */}
         {data.engineCleanup && (
           <section className="flex flex-col gap-1" data-testid="engine-cleanup">
-            <h2 className="text-sm font-semibold">Photos at the image engine</h2>
+            <h2 className="text-sm font-semibold">Members' photos held by our image service (fal.ai)</h2>
+            <p className="text-xs text-muted-foreground">
+              To draw an Overhype, we send a copy of the member's photo to fal.ai, the service that runs our image
+              models. fal.ai also keeps a record of each drawing request, which includes the photo and the pictures it
+              drew. We delete both at fal.ai once they are no longer needed, so no member's photo is left there. A
+              cleanup runs every 5 minutes.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              <strong>When to worry:</strong> if the "could not be deleted" numbers stay above zero for more than an
+              hour, or the "waiting to be deleted" numbers keep growing, the cleanup has stalled and needs looking at.
+            </p>
             <p className={`text-xs ${data.engineCleanup.filesFailing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
-              Copies of members' photos: {data.engineCleanup.filesInUse} in use, {data.engineCleanup.filesWaiting} waiting to be deleted,{" "}
-              {data.engineCleanup.filesCleaned} deleted
-              {data.engineCleanup.filesFailing > 0 ? `; ${data.engineCleanup.filesFailing} failed to delete and ${data.engineCleanup.filesFailing === 1 ? "is" : "are"} retried every 10 minutes` : ""}.
+              <strong>Copies of members' photos sent to fal.ai:</strong> {data.engineCleanup.filesInUse} still needed (an Overhype is still being drawn from it, or it was sent for a photo check and is kept for up to 3 days),{" "}
+              {data.engineCleanup.filesWaiting} no longer needed and waiting to be deleted, {data.engineCleanup.filesCleaned} deleted so far
+              {data.engineCleanup.filesFailing > 0 ? `; ${data.engineCleanup.filesFailing} could not be deleted yet; we try again every 10 minutes` : ""}.
             </p>
             <p className={`text-xs ${data.engineCleanup.requestsFailing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
-              Pictures' requests: {data.engineCleanup.requestsPending} still to delete, {data.engineCleanup.requestsCleaned} deleted
-              {data.engineCleanup.requestsFailing > 0 ? `; ${data.engineCleanup.requestsFailing} failed to delete and ${data.engineCleanup.requestsFailing === 1 ? "is" : "are"} retried every 10 minutes` : ""}
-              {data.engineCleanup.requestsUntraceable > 0 ? `; ${data.engineCleanup.requestsUntraceable} could not be traced and expire at the engine on its own schedule` : ""}.
+              <strong>Drawing requests kept by fal.ai</strong> (each holds the photo and the pictures drawn from it): {data.engineCleanup.requestsPending} still to be deleted (being drawn, or finished and waiting for the next cleanup),{" "}
+              {data.engineCleanup.requestsCleaned} deleted so far
+              {data.engineCleanup.requestsFailing > 0 ? `; ${data.engineCleanup.requestsFailing} could not be deleted yet; we try again every 10 minutes` : ""}
+              {data.engineCleanup.requestsUntraceable > 0 ? `; ${data.engineCleanup.requestsUntraceable} could not be traced back to fal.ai, so we can't delete them; fal.ai removes them by itself within 90 days` : ""}.
             </p>
           </section>
         )}

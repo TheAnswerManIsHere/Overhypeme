@@ -30,15 +30,16 @@ describe("AdminQueueHealth: photos at the image engine", () => {
     stubApi({ filesInUse: 2, filesWaiting: 1, filesFailing: 3, filesCleaned: 40, requestsPending: 5, requestsFailing: 4, requestsCleaned: 30, requestsUntraceable: 1 });
     render(<AdminQueueHealth />);
     const section = await screen.findByTestId("engine-cleanup");
-    expect(section.textContent).toContain("Copies of members' photos: 2 in use, 1 waiting to be deleted, 40 deleted; 3 failed to delete and are retried every 10 minutes.");
-    expect(section.textContent).toContain("Pictures' requests: 5 still to delete, 30 deleted; 4 failed to delete and are retried every 10 minutes; 1 could not be traced and expire at the engine on its own schedule.");
+    expect(section.textContent).toContain("Copies of members' photos sent to fal.ai: 2 still needed (an Overhype is still being drawn from it, or it was sent for a photo check and is kept for up to 3 days), 1 no longer needed and waiting to be deleted, 40 deleted so far; 3 could not be deleted yet; we try again every 10 minutes.");
+    expect(section.textContent).toContain("Drawing requests kept by fal.ai (each holds the photo and the pictures drawn from it): 5 still to be deleted (being drawn, or finished and waiting for the next cleanup), 30 deleted so far; 4 could not be deleted yet; we try again every 10 minutes; 1 could not be traced back to fal.ai, so we can't delete them; fal.ai removes them by itself within 90 days.");
+    expect(section.textContent).toContain("When to worry:");
   });
 
   it("says nothing about failures when there are none", async () => {
     stubApi({ filesInUse: 0, filesWaiting: 0, filesFailing: 0, filesCleaned: 0, requestsPending: 0, requestsFailing: 0, requestsCleaned: 0, requestsUntraceable: 0 });
     render(<AdminQueueHealth />);
     const section = await screen.findByTestId("engine-cleanup");
-    expect(section.textContent).not.toContain("failed");
-    expect(section.textContent).not.toContain("traced");
+    expect(section.textContent).not.toContain("we try again");
+    expect(section.textContent).not.toContain("traced back");
   });
 });
