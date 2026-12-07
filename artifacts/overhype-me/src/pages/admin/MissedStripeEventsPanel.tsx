@@ -7,7 +7,7 @@
  * as such, never as an empty list. Replay is a synchronous request; its row
  * shows it running and then its result, and the list re-reads.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle, History, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
@@ -73,8 +73,12 @@ function resultText(r: ReplayResponse): { text: string; ok: boolean } {
   return { text: `Processing failed; the event can be replayed again. ${r.reason ?? ""}`.trim(), ok: false };
 }
 
-/** `onReplayed`: a replay has written its record; the Payment history re-reads (Issue #1275). */
-export function MissedStripeEventsPanel({ onReplayed }: { onReplayed?: () => void } = {}) {
+/**
+ * `onReplayed`: a replay has written its record; the Payment history re-reads (Issue #1275).
+ * `reloadKey`: changed by the page when something outside this panel may have
+ * replayed events (a finished check run), so the list re-reads (Issue #1610).
+ */
+export function MissedStripeEventsPanel({ onReplayed, reloadKey = 0 }: { onReplayed?: () => void; reloadKey?: number } = {}) {
   const [list, setList] = useState<ListResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -82,21 +86,26 @@ export function MissedStripeEventsPanel({ onReplayed }: { onReplayed?: () => voi
   const [running, setRunning] = useState<string | null>(null);
   const [result, setResult] = useState<{ id: string; text: string; ok: boolean } | null>(null);
 
+  /** The current read; a response for an earlier one is dropped, so an older list never overwrites a newer one. */
+  const generation = useRef(0);
+
   const load = useCallback(async () => {
+    const mine = ++generation.current;
     setLoading(true);
     setLoadError(null);
     try {
       const res = await fetch("/api/admin/stripe/missed-events", { credentials: "include", cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setList((await res.json()) as ListResponse);
+      const body = (await res.json()) as ListResponse;
+      if (mine === generation.current) setList(body);
     } catch (err) {
-      setLoadError(`The missed Stripe events could not be loaded (${err instanceof Error ? err.message : String(err)}).`);
+      if (mine === generation.current) setLoadError(`The missed Stripe events could not be loaded (${err instanceof Error ? err.message : String(err)}).`);
     } finally {
-      setLoading(false);
+      if (mine === generation.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, reloadKey]);
 
   async function replay(id: string) {
     setConfirming(null);
