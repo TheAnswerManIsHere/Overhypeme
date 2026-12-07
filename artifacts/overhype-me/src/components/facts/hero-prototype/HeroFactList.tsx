@@ -112,13 +112,14 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       >
         <HeroFactCard fact={hero} showRank={ranked} picture={pictures.data?.get(hero.id)} side="right" />
       </div>
-      <div className="relative z-20 flex flex-col gap-2.5 mt-2.5">
+      {/* Over the hero, but only a visible card takes a tap: the crossed ones and the gaps let it through to the hero. */}
+      <div className="relative z-20 flex flex-col gap-2.5 mt-2.5 pointer-events-none">
         {facts.slice(1).map((fact, i) => (
           <div
             key={fact.id}
             ref={(el) => { if (el) cards.current.set(fact.id, el); else cards.current.delete(fact.id); }}
             // A fact that has crossed is the hero (or behind it): it leaves the list.
-            style={{ visibility: i + 1 <= heroIdx ? "hidden" : undefined }}
+            style={i + 1 <= heroIdx ? { visibility: "hidden" } : { pointerEvents: "auto" }}
             data-crossed={i + 1 <= heroIdx ? "true" : undefined}
           >
             <HeroCompactCard fact={fact} showRank={ranked} onPromote={() => promote(i + 1)} />

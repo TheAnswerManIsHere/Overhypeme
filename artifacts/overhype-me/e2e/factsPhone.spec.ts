@@ -136,6 +136,10 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect.poll(async () => (await heroAt(page)).id).toBe("9103");
     await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
     await page.screenshot({ path: info.outputPath("hero-after-tap.png") });
+    // The crossed facts sit over the hero, hidden; a tap on the hero's own controls still reaches them (Codex, PR #1685).
+    const actions = (await page.getByTestId("hero-fact-card").getByTestId("fact-card-actions").boundingBox())!;
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid="hero-fact-card"]') != null, [actions.x + actions.width / 2, actions.y + actions.height / 2]);
+    expect(hit).toBe(true);
     await page.getByTestId("hero-fact-card").getByRole("link", { name: /Raena phone fact 4,/ }).click();
     await expect(page).toHaveURL(/\/facts\/9103$/);
   });
