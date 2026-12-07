@@ -309,12 +309,17 @@ test.describe("Admin · permissions core", () => {
 
     // Step 2 — the Features screen shows the same grid, and edits nothing:
     // who gets what changes only with a release (launch Phase 13, increment 6).
-    await expandFeatureGrid(page);
     await page.goto("/admin/features", { waitUntil: "domcontentloaded" });
     await expect(
       page.locator(`[title="${FEATURE_LABEL}: included for Admin"]`).filter({ visible: true }),
       "the Admin column shows the feature as included",
     ).toHaveCount(1);
+    // Issue #1709: the cell above is visible with nothing clicked and no stored
+    // open state, so the grid shows open; and the tiers are its columns.
+    await expect(
+      page.locator("main thead th").filter({ visible: true }),
+      "one Feature column, then one column per tier",
+    ).toHaveText([/^Feature$/, /Unregistered/, /Registered/, /Legendary/, /Admin/]);
     await expect(page.locator("main button[title*=' for Admin']"), "no cell is a control").toHaveCount(0);
     const refused = await page.context().request.patch("/api/admin/feature-flags", {
       headers: { "X-CSRF-Token": await csrfToken(page) },
@@ -567,20 +572,4 @@ async function readAuthState(
   }, FEATURE);
 }
 
-/**
- * Makes the Feature Permission Grid render expanded on every subsequent load.
- * CollapsibleSection reads this key once in a useState initializer, so setting
- * it before the document runs is what makes the grid's state deterministic
- * rather than dependent on whatever the previous test left behind.
- */
-async function expandFeatureGrid(page: Page) {
-  await page.addInitScript(() => {
-    try {
-      localStorage.setItem("admin_section_features_grid", "1");
-    } catch {
-      // A context with storage disabled falls back to the collapsed default;
-      // the cell assertions below then fail loudly rather than silently.
-    }
-  });
-}
 

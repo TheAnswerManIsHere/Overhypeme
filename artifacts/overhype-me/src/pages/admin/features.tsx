@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
-import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { Loader2, CheckSquare, Square, AlertCircle, ToggleLeft } from "lucide-react";
 
 interface FeatureFlag {
@@ -20,13 +19,6 @@ interface MatrixState {
   permissions: Permission[];
 }
 
-type SaveState = "idle" | "saving" | "saved" | "error";
-
-interface CellState {
-  enabled: boolean;
-  saveState: SaveState;
-}
-
 const TIER_LABELS: Record<string, string> = {
   unregistered: "Unregistered",
   registered: "Registered",
@@ -36,12 +28,14 @@ const TIER_LABELS: Record<string, string> = {
 
 const TIER_ORDER = ["unregistered", "registered", "legendary", "admin"];
 
+const cellKey = (tier: string, featureKey: string) => `${tier}\u0000${featureKey}`;
+
 export default function AdminFeatures() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [features, setFeatures] = useState<FeatureFlag[]>([]);
   const [tiers, setTiers] = useState<string[]>([]);
-  const [cells, setCells] = useState<Record<string, Record<string, CellState>>>({});
+  const [included, setIncluded] = useState<ReadonlySet<string>>(new Set());
 
   const fetchMatrix = useCallback(async () => {
     setLoading(true);
@@ -65,20 +59,9 @@ export default function AdminFeatures() {
       setFeatures(data.features);
       setTiers(sortedTiers);
 
-      const cellMap: Record<string, Record<string, CellState>> = {};
-      for (const tier of sortedTiers) {
-        cellMap[tier] = {};
-        for (const feat of data.features) {
-          const perm = data.permissions.find(
-            (p) => p.tier === tier && p.featureKey === feat.key,
-          );
-          cellMap[tier]![feat.key] = {
-            enabled: perm?.enabled ?? false,
-            saveState: "idle",
-          };
-        }
-      }
-      setCells(cellMap);
+      setIncluded(
+        new Set(data.permissions.filter((p) => p.enabled).map((p) => cellKey(p.tier, p.featureKey))),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load");
     } finally {
@@ -111,120 +94,117 @@ export default function AdminFeatures() {
     );
   }
 
+  const tierLabel = (tier: string) => TIER_LABELS[tier] ?? tier;
+  const cellTitle = (feat: FeatureFlag, tier: string, enabled: boolean) =>
+    `${feat.displayName}: ${enabled ? "included" : "not included"} for ${tierLabel(tier)}`;
+  const mark = (enabled: boolean) =>
+    enabled ? (
+      <CheckSquare className="w-5 h-5 text-primary" aria-label="Included" />
+    ) : (
+      <Square className="w-5 h-5 text-muted-foreground/40" aria-label="Not included" />
+    );
+
   return (
     <AdminLayout title="Features">
-      <div className="space-y-4">
-        <CollapsibleSection
-          title="Feature Permission Grid"
-          icon={<ToggleLeft className="w-4 h-4 text-primary" />}
-          description="Which features each kind of member gets. Set in the site's code."
-          storageKey="admin_section_features_grid"
-        >
-          <p className="text-sm text-muted-foreground -mt-3">
-            A ticked box means everyone of that kind gets the feature. An admin also gets everything in the Admin row,
-            on top of what their own membership gives them. This grid is part of the site's code: it changes only with
-            a release, so nothing here can be switched, and nothing here can lock an admin out of this console.
-          </p>
-
-          {/* Desktop matrix table — hidden on small screens */}
-          <div className="hidden md:block overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-sm border-collapse">
-              <thead>
-                <tr className="bg-muted/60">
-                  <th className="sticky left-0 z-10 bg-muted/80 backdrop-blur border-b border-r border-border px-4 py-3 text-left font-semibold text-foreground whitespace-nowrap min-w-[180px]">
-                    Tier
-                  </th>
-                  {features.map((feat) => (
-                    <th
-                      key={feat.key}
-                      className="border-b border-r border-border px-4 py-3 text-center font-medium text-foreground whitespace-nowrap min-w-[160px] last:border-r-0"
-                      title={feat.description ?? feat.displayName}
-                    >
-                      <div className="space-y-0.5">
-                        <div>{feat.displayName}</div>
-                        <div className="font-mono text-[10px] text-muted-foreground font-normal">{feat.key}</div>
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {tiers.map((tier, rowIdx) => (
-                  <tr
-                    key={tier}
-                    className={rowIdx % 2 === 0 ? "bg-card" : "bg-muted/20"}
-                  >
-                    <td className="sticky left-0 z-10 backdrop-blur border-b border-r border-border px-4 py-3 font-medium text-foreground whitespace-nowrap bg-inherit">
-                      <div className="space-y-0.5">
-                        <div>{TIER_LABELS[tier] ?? tier}</div>
-                        <div className="font-mono text-[10px] text-muted-foreground">{tier}</div>
-                      </div>
-                    </td>
-                    {features.map((feat) => {
-                      const cell = cells[tier]?.[feat.key];
-                      const enabled = cell?.enabled ?? false;
-
-                      return (
-                        <td
-                          key={feat.key}
-                          className="border-b border-r border-border px-4 py-3 text-center last:border-r-0"
-                        >
-                          <span
-                            className="inline-flex items-center justify-center w-8 h-8"
-                            title={`${feat.displayName}: ${enabled ? "included" : "not included"} for ${TIER_LABELS[tier] ?? tier}`}
-                          >
-                            {enabled ? (
-                              <CheckSquare className="w-5 h-5 text-primary" aria-label="Included" />
-                            ) : (
-                              <Square className="w-5 h-5 text-muted-foreground/40" aria-label="Not included" />
-                            )}
-                          </span>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="bg-card border border-border rounded-lg p-5 space-y-5">
+        <div className="flex items-start gap-3">
+          <ToggleLeft className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <h2 className="font-semibold text-foreground">Feature Permission Grid</h2>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Which features each kind of member gets. Set in the site's code.
+            </p>
           </div>
+        </div>
 
-          {/* Mobile card stack — one card per tier, feature toggles stacked inside */}
-          <div className="md:hidden space-y-3">
-            {tiers.map((tier) => (
-              <div key={tier} className="rounded-lg border border-border bg-card overflow-hidden">
-                <div className="px-4 py-3 bg-muted/40 border-b border-border">
-                  <div className="text-sm font-semibold text-foreground">{TIER_LABELS[tier] ?? tier}</div>
-                  <div className="font-mono text-[10px] text-muted-foreground">{tier}</div>
-                </div>
-                <ul className="divide-y divide-border">
-                  {features.map((feat) => {
-                    const cell = cells[tier]?.[feat.key];
-                    const enabled = cell?.enabled ?? false;
+        <p className="text-sm text-muted-foreground">
+          A ticked box means everyone of that kind gets the feature. An admin also gets everything in the Admin column,
+          on top of what their own membership gives them. This grid is part of the site's code: it changes only with
+          a release, so nothing here can be switched, and nothing here can lock an admin out of this console.
+        </p>
+
+        {/* Desktop table: one row per feature, one column per tier — hidden on small screens */}
+        <div className="hidden md:block overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="bg-muted/60">
+                <th className="border-b border-r border-border px-4 py-3 text-left font-semibold text-foreground whitespace-nowrap min-w-[220px]">
+                  Feature
+                </th>
+                {tiers.map((tier) => (
+                  <th
+                    key={tier}
+                    className="border-b border-r border-border px-4 py-3 text-center font-medium text-foreground whitespace-nowrap last:border-r-0"
+                  >
+                    <div className="space-y-0.5">
+                      <div>{tierLabel(tier)}</div>
+                      <div className="font-mono text-[10px] text-muted-foreground font-normal">{tier}</div>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {features.map((feat, rowIdx) => (
+                <tr key={feat.key} className={rowIdx % 2 === 0 ? "bg-card" : "bg-muted/20"}>
+                  <td
+                    className="border-b border-r border-border px-4 py-3 font-medium text-foreground"
+                    title={feat.description ?? feat.displayName}
+                  >
+                    <div className="space-y-0.5">
+                      <div>{feat.displayName}</div>
+                      <div className="font-mono text-[10px] text-muted-foreground font-normal">{feat.key}</div>
+                    </div>
+                  </td>
+                  {tiers.map((tier) => {
+                    const enabled = included.has(cellKey(tier, feat.key));
                     return (
-                      <li key={feat.key}>
-                        <div className="w-full flex items-center gap-3 min-h-[44px] px-4 py-2.5">
-                          <span className="inline-flex items-center justify-center w-6 h-6 shrink-0">
-                            {enabled ? (
-                              <CheckSquare className="w-5 h-5 text-primary" aria-label="Included" />
-                            ) : (
-                              <Square className="w-5 h-5 text-muted-foreground/40" aria-label="Not included" />
-                            )}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium text-foreground truncate">{feat.displayName}</span>
-                            <span className="block font-mono text-[10px] text-muted-foreground truncate">{feat.key}</span>
-                          </span>
-                        </div>
-                      </li>
+                      <td key={tier} className="border-b border-r border-border px-4 py-3 text-center last:border-r-0">
+                        <span
+                          className="inline-flex items-center justify-center w-8 h-8"
+                          title={cellTitle(feat, tier, enabled)}
+                        >
+                          {mark(enabled)}
+                        </span>
+                      </td>
                     );
                   })}
-                </ul>
-              </div>
-            ))}
-          </div>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
-        </CollapsibleSection>
-      </div>
+        {/* Phone: one card per feature, its tiers in a row */}
+        <div className="md:hidden space-y-3">
+          {features.map((feat) => (
+            <div key={feat.key} className="rounded-lg border border-border bg-card overflow-hidden">
+              <div className="px-4 py-3 bg-muted/40 border-b border-border">
+                <div className="text-sm font-semibold text-foreground">{feat.displayName}</div>
+                <div className="font-mono text-[10px] text-muted-foreground break-all">{feat.key}</div>
+              </div>
+              <ul
+                className="grid divide-x divide-border"
+                style={{ gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))` }}
+              >
+                {tiers.map((tier) => {
+                  const enabled = included.has(cellKey(tier, feat.key));
+                  return (
+                    <li
+                      key={tier}
+                      className="flex flex-col items-center gap-1 px-1 py-2.5"
+                      title={cellTitle(feat, tier, enabled)}
+                    >
+                      <span className="text-[11px] text-muted-foreground text-center leading-tight">{tierLabel(tier)}</span>
+                      {mark(enabled)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
     </AdminLayout>
   );
 }
