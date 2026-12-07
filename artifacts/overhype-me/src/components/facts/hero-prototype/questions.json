@@ -15,31 +15,11 @@
       "type": "choice",
       "options": [
         "feels right",
-        "blur too strong",
-        "blur too weak",
-        "jarring"
+        "blur starts too late",
+        "blur starts too early",
+        "the settle fights me"
       ],
-      "text": "Does the pinned hero, with the next fact sliding over it and the blur, feel right?"
-    },
-    {
-      "id": "hero-size",
-      "type": "choice",
-      "options": [
-        "smaller",
-        "right",
-        "bigger"
-      ],
-      "text": "Is about half the screen the right size for the hero?"
-    },
-    {
-      "id": "tap-to-hero",
-      "type": "choice",
-      "options": [
-        "yes",
-        "no",
-        "sometimes"
-      ],
-      "text": "Does a tap now feel like a quick scroll into place?"
+      "text": "Does the blur now start late enough, and does letting go settle the list the way you expect?"
     },
     {
       "id": "own-share",
@@ -54,7 +34,7 @@
       "text": "Anything else?"
     }
   ],
-  "version": 2,
+  "version": 3,
   "answered": {
     "v1": {
       "hero-stop": 5,
@@ -63,6 +43,13 @@
       "tap-to-hero": "no \u2014 animate it as a quick scroll with the blur",
       "own-share": 5,
       "picture-side": "right"
+    },
+    "v2": {
+      "hero-stop": 5,
+      "snap-feel": "not quite \u2014 too sensitive; blur only once the fact has crossed, and on release settle so the hero is never left blurred",
+      "hero-size": "yes",
+      "tap-to-hero": "yes",
+      "own-share": 5
     }
   }
 }

@@ -127,6 +127,43 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect.poll(async () => (await heroAt(page)).id).toBe("9100");
   });
 
+  test("released short of halfway, the fact slides back below the hero; past halfway, it finishes crossing; the hero never rests blurred", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+    const pin = page.getByTestId("hero-pin");
+    const next = page.locator('[data-testid="hero-compact-card"][data-fact-id="9101"]');
+    const across = async () => {
+      const h = (await pin.boundingBox())!;
+      const n = (await next.boundingBox())!;
+      return (h.y + h.height - n.y) / n.height;
+    };
+    await page.mouse.move(195, 700);
+    // A small nudge: no blur at all (the dead zone), and on release it slides back below.
+    await page.mouse.wheel(0, 30);
+    await page.waitForTimeout(30);
+    expect((await heroAt(page)).blur).toBe(0);
+    await expect.poll(across, { timeout: 3000 }).toBeLessThanOrEqual(0);
+    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+    // Further, but short of halfway: blurred while it moves, back below on release.
+    const cardH = (await next.boundingBox())!.height;
+    for (let moved = 0; moved < Math.round(cardH * 0.3) + 10; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
+    const short = await across();
+    expect(short).toBeGreaterThan(0);
+    expect(short).toBeLessThan(0.5);
+    await expect.poll(across, { timeout: 3000 }).toBeLessThanOrEqual(0);
+    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
+    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+    // Past halfway: on release it finishes crossing and becomes the hero, in focus.
+    const target = Math.round(cardH * 0.7) + 10;
+    for (let moved = 0; moved < target; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
+    expect(await across()).toBeGreaterThan(0.5);
+    await expect.poll(async () => (await heroAt(page)).id, { timeout: 3000 }).toBe("9101");
+    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
+  });
+
   test("a tap scrolls a fact quickly across the hero and makes it the hero; its text then opens the fact page", async ({ page }, info) => {
     await stubPublicFacts(page, { facts: FACTS });
     await stubHeroPictures(page);
