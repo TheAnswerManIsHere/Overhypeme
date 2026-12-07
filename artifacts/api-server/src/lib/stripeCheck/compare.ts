@@ -73,6 +73,18 @@ import { BILLABLE_SUBSCRIPTION_STATUSES } from "../billableSubscriptions";
 import { STRIPE_APP_TAG } from "../stripeAppTag";
 import { logger } from "../logger";
 
+/**
+ * The words every "this Stripe account does not have it" finding carries
+ * (`Run.lookUp`, its only writer). The panel reads them to know that a link
+ * to the object itself would open Stripe's "not found" page (Issue #1622).
+ */
+export const ABSENT_FROM_ACCOUNT = "which this Stripe account does not have";
+
+/** Whether a stored finding says Stripe does not have its object (see `ABSENT_FROM_ACCOUNT`). */
+export function namesAbsentObject(kind: StripeCheckKind, sentence: string): boolean {
+  return kind === "unverifiable" && sentence.includes(ABSENT_FROM_ACCOUNT);
+}
+
 /** What each kind of finding takes to put right (plan E, *Findings*). */
 const ACTION_OF: Record<StripeCheckKind, StripeCheckAction> = {
   access_kept: "repair",
@@ -231,7 +243,7 @@ class Run {
     this.examined.add(objectId);
     const access = gives === undefined ? "" : gives ? " Our record still gives this member access." : " Our record gives no access from it.";
     this.add("unverifiable", objectId, userId,
-      `Our record names ${what} ${objectId}, which this Stripe account does not have: it may come from an earlier Stripe account, or have been deleted.${access} Look it up in Stripe's dashboard and decide what the record should say.`);
+      `Our record names ${what} ${objectId}, ${ABSENT_FROM_ACCOUNT}: it may come from an earlier Stripe account, or have been deleted.${access} Look it up in Stripe's dashboard and decide what the record should say.`);
     return "absent";
   }
 
