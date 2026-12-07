@@ -16,8 +16,9 @@ const TAP_SCROLL_MS = 420;
  * Version 3 (David, 2026-12-07: "too sensitive"): how far across the hero's
  * bottom edge the next fact must be, as a share of its height, before the
  * hero starts to blur; it is fully blurred when the fact is wholly across.
+ * Version 6 ("still way too sensitive … much further"): 0.6, was 0.35.
  */
-const BLUR_DEAD_ZONE = 0.35;
+const BLUR_DEAD_ZONE = 0.6;
 /** On release, a fact at least this far across finishes crossing; less, it slides back below the hero (version 4: "a bit further", was 0.5). */
 const SNAP_FORWARD_AT = 0.7;
 /**

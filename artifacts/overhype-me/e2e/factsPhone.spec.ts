@@ -149,10 +149,11 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
     // Further, but short of halfway: blurred while it moves, back below on release.
     const cardH = (await next.boundingBox())!.height;
-    for (let moved = 0; moved < Math.round(cardH * 0.55) + 10; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
+    for (let moved = 0; moved < Math.round(cardH * 0.65) + 10; moved += 5) { await page.mouse.wheel(0, 5); await page.waitForTimeout(15); }
     const short = await across();
-    expect(short).toBeGreaterThan(0);
-    expect(short).toBeLessThan(0.7);
+    expect(short).toBeGreaterThan(0.6); // past the blur's start (version 6: 60% across)…
+    expect(short).toBeLessThan(0.7); // …and short of the swap point
+    expect((await heroAt(page)).blur).toBeGreaterThan(0);
     // After release the blur only ever falls: no lag carries it on (version 4: the "flash").
     const blurs = await page.evaluate(() => new Promise<number[]>((done) => {
       const pin = document.querySelector('[data-testid="hero-pin"]') as HTMLElement;
