@@ -1,5 +1,5 @@
 /**
- * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md; version 2 on David's feedback, 2026-12-07): the Facts page's list on a phone as a pinned hero. The hero card never scrolls: it is pinned just below the sticky tabs and filter, and the facts after it scroll up over it. As the next fact crosses the hero's bottom edge the hero blurs, fully blurred when that fact has wholly crossed; the hero then becomes that fact and comes back into focus, and the crossed fact leaves the list. Scrolling back down reverses it. Tapping a fact scrolls it there quickly, through the same blur. Version 3 (David, 2026-12-07): the blur starts only once the next fact is a third of the way across, and on release the list settles so the hero is never left blurred — a fact past halfway finishes crossing, any less slides back below. Version 4 (David, 2026-12-07): the new hero arrives blurred and clears; the blur follows the scroll with no lag (the lag kept blurring after release, which read as a flash); a release completes the swap only from 70% across; a missed release is settled after 0.7 s. Version 5 (David, 2026-12-07): the unblur takes 0.5 s, and a swipe over the list is followed by the finger alone — no native momentum — and on release moves one fact (two on a hard flick) and glides into place, slowing quickly. The order is always the server's.
+ * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md; version 2 on David's feedback, 2026-12-07): the Facts page's list on a phone as a pinned hero. The hero card never scrolls: it is pinned just below the sticky tabs and filter, and the facts after it scroll up over it. As the next fact crosses the hero's bottom edge the hero blurs, fully blurred when that fact has wholly crossed; the hero then becomes that fact and comes back into focus, and the crossed fact leaves the list. Scrolling back down reverses it. Tapping a fact scrolls it there quickly, through the same blur. Version 3 (David, 2026-12-07): the blur starts only once the next fact is a third of the way across, and on release the list settles so the hero is never left blurred — a fact past halfway finishes crossing, any less slides back below. Version 4 (David, 2026-12-07): the new hero arrives blurred and clears; the blur follows the scroll with no lag (the lag kept blurring after release, which read as a flash); a release completes the swap only from 70% across; a missed release is settled after 0.7 s. Version 6 (David's screenshot, 2026-12-07): the arrival unblur is driven frame by frame, never a CSS transition, and the hero's filter is always a blur() on its own layer, after Safari left one stuck. Version 5 (David, 2026-12-07): the unblur takes 0.5 s, and a swipe over the list is followed by the finger alone — no native momentum — and on release moves one fact (two on a hard flick) and glides into place, slowing quickly. The order is always the server's.
  * @subsystem public-site
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -88,7 +88,10 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   const anim = useRef<number | null>(null);
   const touching = useRef(false);
   const lastIdx = useRef(0);
-  const unblurUntil = useRef(0);
+  /** When the current hero arrived (its unblur runs from here), and the scroll's own blur (0–1) last worked out. */
+  const arrivedAt = useRef(-Infinity);
+  const scrollBlur = useRef(0);
+  const unblurFrame = useRef(0);
   /** Set below: what to do when a scroll animation ends (look again, in case it ended short). */
   const onAnimEnd = useRef<() => void>(() => {});
 
@@ -140,6 +143,23 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     anim.current = requestAnimationFrame(step);
   }, []);
 
+  /**
+   * Paint the hero's blur: the larger of the scroll's and what is left of the
+   * arrival unblur. It is always a `blur()` — never `none` — and the pin keeps
+   * `will-change: filter`, so Safari keeps it on its own layer and repaints it
+   * when it clears (version 6, the stuck blur).
+   */
+  const paintBlur = useCallback(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    const t = (performance.now() - arrivedAt.current) / UNBLUR_MS;
+    const arrival = t >= 1 ? 0 : 1 - easeOut(Math.max(0, t));
+    const blur = Math.max(scrollBlur.current, arrival);
+    hero.style.filter = `blur(${(blur * MAX_BLUR_PX).toFixed(2)}px)`;
+    hero.dataset.blur = scrollBlur.current.toFixed(2);
+    hero.dataset.paintedBlur = blur.toFixed(2);
+  }, []);
+
   // Which fact is the hero, and how blurred, follow from where the cards are.
   const update = useCallback(() => {
     const hero = heroRef.current;
@@ -148,24 +168,23 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     if (h.height === 0) return; // not laid out (tests, hidden)
     const edge = h.bottom;
     const { idx, across } = crossing(edge);
-    const blur = Math.max(0, (across - BLUR_DEAD_ZONE) / (1 - BLUR_DEAD_ZONE));
-    const now = performance.now();
+    scrollBlur.current = Math.max(0, (across - BLUR_DEAD_ZONE) / (1 - BLUR_DEAD_ZONE));
     if (idx !== lastIdx.current) {
-      // A new hero: it arrives fully blurred and clears (version 4).
+      // A new hero arrives fully blurred and clears (version 4), driven frame by frame
+      // here rather than by a CSS transition, which Safari left stuck (version 6).
       lastIdx.current = idx;
-      unblurUntil.current = now + UNBLUR_MS;
-      hero.style.transition = "none";
-      hero.style.filter = `blur(${MAX_BLUR_PX}px)`;
-      void hero.offsetWidth; // commit the blurred start before the transition
-      hero.style.transition = `filter ${UNBLUR_MS}ms ease-out`;
-    } else if (now >= unblurUntil.current) {
-      // Otherwise the blur follows the scroll exactly, with no lag that could carry on after release.
-      hero.style.transition = "none";
+      arrivedAt.current = performance.now();
+      cancelAnimationFrame(unblurFrame.current);
+      const tick = () => {
+        paintBlur();
+        if (performance.now() - arrivedAt.current < UNBLUR_MS) unblurFrame.current = requestAnimationFrame(tick);
+      };
+      tick();
+    } else {
+      paintBlur();
     }
-    hero.style.filter = blur > 0 ? `blur(${(blur * MAX_BLUR_PX).toFixed(1)}px)` : "";
-    hero.dataset.blur = blur.toFixed(2);
     setHeroIdx(idx);
-  }, [facts]);
+  }, [facts, paintBlur]);
 
   // On release, never rest blurred: a fact past halfway finishes crossing, any less slides back below the hero.
   const settle = useCallback(() => {
@@ -225,7 +244,13 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       idle = window.setTimeout(settle, SCROLL_IDLE_MS);
       // The safety net: still blurred well after scrolling stopped means a release was missed.
       window.clearTimeout(stuck);
-      stuck = window.setTimeout(() => { touching.current = false; settle(); }, STUCK_BLUR_MS);
+      stuck = window.setTimeout(() => {
+        touching.current = false;
+        settle();
+        // Whatever happened, repaint from where the cards are now: a hero at rest is never left blurred.
+        update();
+        paintBlur();
+      }, STUCK_BLUR_MS);
     };
     // The swipe, driven by the finger alone over the list (version 5). A swipe that
     // starts elsewhere — the tabs, the hashtag rail, the top bar — is the browser's.
@@ -286,7 +311,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       window.clearTimeout(idle);
       window.clearTimeout(stuck);
     };
-  }, [update, settle, release]);
+  }, [update, settle, release, paintBlur]);
 
   // A tap scrolls the fact quickly to where it has just wholly crossed the hero.
   const promote = useCallback((idx: number) => {
@@ -307,7 +332,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     <div ref={listRef} data-testid="hero-fact-list">
       <div
         ref={heroRef}
-        className="sticky z-10"
+        className="sticky z-10 [will-change:filter]"
         style={{ top: pinTop + PIN_GAP }}
         data-testid="hero-pin"
       >

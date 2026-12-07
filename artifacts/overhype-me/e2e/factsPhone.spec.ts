@@ -191,6 +191,8 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 4,/ }).click();
     expect(await arrival).toBeGreaterThan(5);
     await expect.poll(async () => (await heroAt(page)).id).toBe("9103");
+    // …and clears completely: what is painted, not only what the scroll works out (version 6, the stuck blur).
+    await expect.poll(() => page.getByTestId("hero-pin").evaluate((e) => Number(/blur\(([\d.]+)px\)/.exec(getComputedStyle(e).filter)?.[1] ?? 0)), { timeout: 2000 }).toBeLessThan(0.05);
     await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
     await page.screenshot({ path: info.outputPath("hero-after-tap.png") });
     // The crossed facts sit over the hero, hidden; a tap on the hero's own controls still reaches them (Codex, PR #1685).
@@ -238,6 +240,7 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     /** At rest: the hero is in focus and the fact below it is wholly beneath its edge. */
     async function expectAtRest(page: Page) {
       await expect.poll(async () => (await heroAt(page)).blur, { timeout: 3000 }).toBe(0);
+      await expect.poll(() => page.getByTestId("hero-pin").evaluate((e) => Number(/blur\(([\d.]+)px\)/.exec(getComputedStyle(e).filter)?.[1] ?? 0)), { timeout: 3000 }).toBeLessThan(0.05);
       await expect.poll(async () => page.evaluate(() => {
         const pin = document.querySelector('[data-testid="hero-pin"]')!.getBoundingClientRect();
         const next = [...document.querySelectorAll('[data-testid="hero-compact-card"]')]
