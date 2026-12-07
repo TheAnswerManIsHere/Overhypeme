@@ -114,14 +114,14 @@ modes*.
 prototype gets the full loop — the one declaration that fails toward *more*
 ceremony, never less.
 
-**No feature of Overhype.me is in prototype phase.** Every feature is in
-production phase and takes the full ceremony. David declares a phase in words,
-and the declaration is recorded here by its own one-line registry PR before the
-first version's planning loop opens, as one row:
+Every feature not listed below is in production phase and takes the full
+ceremony. David declares a phase in words, and the declaration is recorded here
+by its own one-line registry PR before the first version's planning loop
+opens, as one row:
 
 | Feature | Phase | Last changed | Regime / branch | Prototype directory |
 | --- | --- | --- | --- | --- |
-| *(none)* | | | | |
+| Facts page on a phone: the hero card (#1673) | prototype | 2026-12-06 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero-prototype/` |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a
 prototype declared after launch takes the **branch regime** —
