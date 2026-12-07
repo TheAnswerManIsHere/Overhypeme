@@ -41,6 +41,10 @@ describe("migration 0196: the share log names three kinds of item", () => {
       // Put the table back as the previous release had it.
       await client.query(`ALTER TABLE share_intents DROP CONSTRAINT IF EXISTS share_intents_target_check`);
       await client.query(`ALTER TABLE share_intents DROP CONSTRAINT IF EXISTS share_intents_platform_check`);
+      // Another file in the same test process may have logged an Overhype or a
+      // fact share (no meme) and not removed it yet; the previous release had
+      // none, so they go too — inside this transaction, which is rolled back.
+      await client.query(`DELETE FROM share_intents WHERE meme_id IS NULL`);
       await client.query(`ALTER TABLE share_intents DROP COLUMN IF EXISTS item_kind`);
       await client.query(`ALTER TABLE share_intents DROP COLUMN IF EXISTS overhype_id`);
       await client.query(`ALTER TABLE share_intents DROP COLUMN IF EXISTS fact_id`);

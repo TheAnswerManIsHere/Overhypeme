@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import express, { type Express } from "express";
 import request from "supertest";
 
-import { db, pool } from "@workspace/db";
+import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import { factHashtagsTable, factsTable, hashtagsTable } from "@workspace/db/schema";
@@ -69,7 +69,7 @@ before(async () => {
   tagged = await fact(`{NAME} wins ${K} again`);
   await tag(`tsfmninja${RUN}`, [tagged]);
 });
-after(async () => { await cleanup(); await pool.end(); });
+after(async () => { await cleanup(); });
 
 describe("the matching rule on the fact list", () => {
   it("needs every word, in any order", async () => {

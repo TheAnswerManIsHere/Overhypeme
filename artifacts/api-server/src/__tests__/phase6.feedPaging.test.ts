@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import express, { type Express } from "express";
 import request from "supertest";
 
-import { db, pool } from "@workspace/db";
+import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import { factHashtagsTable, factsTable, hashtagsTable } from "@workspace/db/schema";
@@ -66,7 +66,7 @@ async function cleanup() {
   await db.delete(hashtagsTable).where(like(hashtagsTable.name, `tpg%${RUN}`));
 }
 before(cleanup);
-after(async () => { await cleanup(); await pool.end(); });
+after(async () => { await cleanup(); });
 
 describe("Load more: paging by offset", () => {
   it("reaches every fact exactly once in newest, top, trending and discover, with ties on the sort key", async () => {
