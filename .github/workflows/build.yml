@@ -221,6 +221,11 @@ jobs:
       - name: Check the share-preview check's logic
         run: node --test scripts/__tests__/check-share-previews.test.mjs
 
+      # The live-site script check's judgements (Issue #1134). The check itself
+      # runs daily against the live site, live-site-check.yml.
+      - name: Check the live-site script check's logic
+        run: node --test scripts/__tests__/check-live-scripts.test.mjs
+
       # Every setup-node step must survive package.json's pnpm packageManager pin:
       # it installs pnpm first in its job or turns its package cache off. On
       # 2026-11-30 the review gate failed this way on every PR, and no PR's own CI
