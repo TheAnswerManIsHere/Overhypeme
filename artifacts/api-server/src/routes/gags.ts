@@ -97,6 +97,8 @@ const proseList = (max: number) => z.array(text(PROSE_MAX)).max(max);
 /** A gag's content as `validateGagContent` reads it: every key of the visual-strategy override, bounded. */
 const gagContentBounds = z.strictObject({
   version: z.literal(1).optional(),
+  // A legacy switch older stored overrides still carry (the e2e fixture's too); the override schema drops it.
+  enabled: z.boolean().optional(),
   moderatorIntent: text(PROSE_MAX).optional(),
   coreSceneOverride: text(SCENE_RAW_MAX_CHARS).optional(),
   subjectRealizationOverride: z.strictObject({
