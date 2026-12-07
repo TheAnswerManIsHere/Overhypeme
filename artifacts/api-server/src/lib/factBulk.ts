@@ -43,6 +43,7 @@ import {
   type FactBulkRunStatus,
   type FactBulkSkipReason,
   type GagExampleKind,
+  gagName,
 } from "@workspace/api-zod";
 import { RESUMES_FROM_CHECKPOINTS, enqueueJob, registerJobHandler, terminalFailure, type HandlerResult, type JobHandler } from "./asyncJobs";
 import { recordAdminAction } from "./adminActions";
@@ -60,7 +61,7 @@ import { codeEngineDefinition } from "./engineInterpreter";
 import { perCallBoundUsd, type PriceModel } from "./engines";
 import { UNPRICED_CALL_BOUND_USD } from "./memberPictures/spend";
 import { logger } from "./logger";
-import { gagName, ordinalsForFacts } from "./gags/ordinals";
+import { ordinalsForFacts } from "./gags/ordinals";
 
 export const FACT_BULK_QUEUE = "fact_bulk";
 
@@ -300,12 +301,13 @@ const STATE_OF_STATUS: Record<string, FactBulkItemState> = {
   failed: "failed",
 };
 
-/** A gag as a redraw failure stores it: by id, so its name can follow the list when read. */
-const STORED_GAG_REF = /\bgag (\d+):/;
+/** A gag as a redraw failure stores it: by id, so its name can follow the list when read. Writer and reader share these two. */
+const storedGagRef = (gagId: number) => `gag ${gagId}:`;
+const STORED_GAG_REF = /\bgag (\d+):/g;
 
 /** "gag 412: …" → "Gag 2: …", or "a removed gag: …" when it is no longer in its fact's list. */
 export function nameStoredGagRefs(text: string, ordinals: Map<number, number>): string {
-  return text.replace(new RegExp(STORED_GAG_REF.source, "g"), (_m, id: string) => `${gagName(ordinals.get(Number(id)))}:`);
+  return text.replace(STORED_GAG_REF, (_m, id: string) => `${gagName(ordinals.get(Number(id)))}:`);
 }
 
 /** How long a run can be read back: the recent-runs list's window too. A run's ids are fresh, so the window also bounds the scan. */
@@ -362,7 +364,7 @@ export async function bulkRunStatus(batchId: string): Promise<FactBulkRunStatus 
   });
   // A redraw failure stores each gag by id ("gag 412: …", runRedrawJob); it is
   // named here, when read, by the gag's place in its fact's list now (#1669).
-  const withGag = items.filter((i) => i.error != null && STORED_GAG_REF.test(i.error));
+  const withGag = items.filter((i) => i.error?.match(STORED_GAG_REF));
   if (withGag.length) {
     const ordinals = await ordinalsForFacts(withGag.map((i) => i.factId));
     for (const i of withGag) i.error = nameStoredGagRefs(i.error!, ordinals);
@@ -462,11 +464,11 @@ async function runRedrawJob(p: BulkJobPayload): Promise<HandlerResult> {
     try {
       await assertCanRunGagRenders(p.factId, gagId, { adminId: p.adminId, reviewId: null });
       const result = await drawGagKinds(gagId, kinds, { adminUserId: p.adminId, batchId: p.batchId, reuseOnlyCurrent: true });
-      if ("error" in result) { errors.push(`gag ${gagId}: ${result.error}`); continue; }
+      if ("error" in result) { errors.push(`${storedGagRef(gagId)} ${result.error}`); continue; }
       renders += result.enqueued.length;
       await recordAdminAction({ factId: p.factId }, p.adminId, "gag_renders_requested", { gagId, kinds, redraw: false, bulkRunId: p.batchId });
     } catch (err) {
-      errors.push(`gag ${gagId}: ${err instanceof Error ? err.message : String(err)}`);
+      errors.push(`${storedGagRef(gagId)} ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   if (errors.length) {

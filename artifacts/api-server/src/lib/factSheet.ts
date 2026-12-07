@@ -30,7 +30,7 @@ import { FACT_HASHTAG_LIMIT, attachHashtags, detachHashtags, factHashtagNames } 
 import { readingView } from "./readingJobs";
 import { recordAdminAction } from "./adminActions";
 import { lockFactRow } from "./reviewLocks";
-import { ordinalsForFacts } from "./gags/ordinals";
+import { ordinalsForFacts, ordinalsOf } from "./gags/ordinals";
 import { sanitizeHashtagsForPersistence } from "./hashtags";
 
 export { FACT_HASHTAG_LIMIT };
@@ -57,15 +57,16 @@ export interface FactSheetGagPictures {
 
 /** Per published gag, which example kinds are published. */
 async function gagPictures(factId: number): Promise<FactSheetGagPictures[]> {
-  const gags = await db
-    .select({ id: factGagsTable.id, slot: factGagsTable.slot })
+  const all = await db
+    .select({ id: factGagsTable.id, slot: factGagsTable.slot, published: isNotNull(factGagsTable.approvedContent) })
     .from(factGagsTable)
-    .where(and(eq(factGagsTable.factId, factId), isNull(factGagsTable.removedAt), isNotNull(factGagsTable.approvedContent)))
+    .where(and(eq(factGagsTable.factId, factId), isNull(factGagsTable.removedAt)))
     .orderBy(asc(factGagsTable.slot));
-  if (gags.length === 0) return [];
   // Only the published gags show here, each named by its place in the whole
   // current list, so it matches the Gags tab (#1669).
-  const ordinals = await ordinalsForFacts([factId]);
+  const ordinals = ordinalsOf(all);
+  const gags = all.filter((g) => g.published);
+  if (gags.length === 0) return [];
   const examples = await db
     .select({ gagId: factGagExamplesTable.gagId, kind: factGagExamplesTable.subjectKind })
     .from(factGagExamplesTable)

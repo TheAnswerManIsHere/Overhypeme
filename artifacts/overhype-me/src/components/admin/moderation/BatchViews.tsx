@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Rocket, XCircle } from "lucide-react";
-import { APPROVE_BATCH_MAX, KIND_LABEL, PUBLISH_BATCH_MAX, type GagExampleKind } from "@workspace/api-zod";
+import { APPROVE_BATCH_MAX, KIND_LABEL, gagName, PUBLISH_BATCH_MAX, type GagExampleKind } from "@workspace/api-zod";
 import { request } from "../gags/gagApi";
 
 interface RenderToReview {
@@ -123,7 +123,7 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
       const row = sent.get(x.attemptId);
       return { key: x.attemptId, // The gag is named as the server names it after the batch, the same list
       // the screen reloads beside this result; never as it was when selected (#1669).
-      label: row ? `${row.factText} · ${x.ordinal != null ? `Gag ${x.ordinal}` : "a removed gag"} · ${KIND_LABEL[row.kind]}` : `Render ${x.attemptId}`, outcome: x };
+      label: row ? `${row.factText} · ${gagName(x.ordinal)} · ${KIND_LABEL[row.kind]}` : `Render ${x.attemptId}`, outcome: x };
     }));
     setSummary(aggregate(r.data.results, "approved"));
     // An approved render leaves the list; a refused one stays, selectable.

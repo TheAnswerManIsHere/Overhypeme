@@ -42,7 +42,7 @@ import { FactCharactersContext } from "@/components/admin/FactCharactersContext"
 import { VisualConceptCard } from "@/components/admin/VisualConceptCard";
 import { BubbleEditor } from "@/components/admin/BubbleEditor";
 import { castIsCurrent, draftingWords, gagApi, prepareGag, readCast, tokenizeGag, type GagResult } from "./gagApi";
-import type { GagDescriptionView } from "@workspace/api-zod";
+import { gagName, type GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
 import { GagVersions } from "./GagVersions";
 import { Kbd } from "@/components/admin/moderation/keyboard";
@@ -160,7 +160,7 @@ function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadK
   // The unsaved gags by name, in list order, the new gag last.
   const ordinalOf = useMemo(() => new Map((view?.gags ?? []).map((g) => [`gag-${g.id}`, g.ordinal])), [view]);
   const unsavedNames = useMemo(() => [...unsavedKeys]
-    .map((k) => (k === "new" ? { order: 99, name: "the new gag" } : { order: ordinalOf.get(k) ?? 98, name: ordinalOf.has(k) ? `Gag ${ordinalOf.get(k)}` : "a gag" }))
+    .map((k) => (k === "new" ? { order: 99, name: "the new gag" } : { order: ordinalOf.get(k) ?? 98, name: gagName(ordinalOf.get(k)) }))
     .sort((a, b) => a.order - b.order)
     .map((x) => x.name), [unsavedKeys, ordinalOf]);
   const unsavedSignature = unsavedNames.join("|");

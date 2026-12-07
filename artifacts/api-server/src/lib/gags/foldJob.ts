@@ -49,7 +49,7 @@ import { extractCast, type CastExtractionInput, type CastExtractionResult } from
 import { factCharacterLabels } from "./castPreparation";
 import { logger } from "../logger";
 import { assertJobOwnership, fencedTransaction } from "../jobFence";
-import { ordinalsOf } from "./ordinals";
+import { ordinalsOfFacts } from "./ordinals";
 
 export const GAG_FOLD_QUEUE = "gag_fold";
 
@@ -86,10 +86,7 @@ async function renderableVersions(): Promise<VersionRow[]> {
     pendingContent: factGagsTable.pendingContent,
   }).from(factGagsTable).where(isNull(factGagsTable.removedAt));
   // Every non-removed gag is read, so each fact's whole current list is here to rank (#1669).
-  const byFact = new Map<number, typeof gags>();
-  for (const g of gags) byFact.set(g.factId, [...(byFact.get(g.factId) ?? []), g]);
-  const ordinal = new Map<number, number>();
-  for (const list of byFact.values()) for (const [id, n] of ordinalsOf(list)) ordinal.set(id, n);
+  const ordinal = ordinalsOfFacts(gags);
   const out: VersionRow[] = [];
   for (const g of gags) {
     const n = ordinal.get(g.id)!;

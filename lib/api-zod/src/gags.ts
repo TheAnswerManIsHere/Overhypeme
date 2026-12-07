@@ -23,6 +23,15 @@ import type { RenderScenarioCard, RenderScenarioKey } from "./renderScenarios";
  * (plan docs/plans/PLAN_GAG_EXAMPLES.md; David, 2026-11-15, Q8). Which of them
  * a gag needs before it is offered is REQUIRED_GAG_EXAMPLE_KINDS.
  */
+/**
+ * A gag's name to an admin: "Gag 2" from its ordinal (its place in the fact's
+ * current list, computed on the server and carried as `ordinal`), or "a removed
+ * gag" when it is no longer in the list (#1669). The one wording, server and client.
+ */
+export function gagName(ordinal: number | null | undefined): string {
+  return ordinal != null ? `Gag ${ordinal}` : "a removed gag";
+}
+
 export const GAG_EXAMPLE_KINDS = ["male", "female", "pet"] as const;
 export type GagExampleKind = (typeof GAG_EXAMPLE_KINDS)[number];
 export const gagExampleKindSchema = z.enum(GAG_EXAMPLE_KINDS);

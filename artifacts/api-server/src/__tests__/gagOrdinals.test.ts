@@ -4,7 +4,8 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { gagName, ordinalsOf } from "../lib/gags/ordinals.js";
+import { gagName } from "@workspace/api-zod";
+import { ordinalsOf } from "../lib/gags/ordinals.js";
 import { describeGoLive } from "../lib/gags/goLive.js";
 import { nameStoredGagRefs } from "../lib/factBulk.js";
 
@@ -18,7 +19,6 @@ describe("gag names are places in the current list (#1669)", () => {
   it("a gag no longer in the list has no number", () => {
     assert.equal(gagName(2), "Gag 2");
     assert.equal(gagName(undefined), "a removed gag");
-    assert.equal(gagName(null, { sentenceStart: true }), "A removed gag");
   });
 
   it("Approve's lock reason names the gag by its place, not its slot", () => {

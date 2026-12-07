@@ -24,7 +24,7 @@ import { promoteRecipeVersion } from "@/components/admin/promoteRecipeVersion";
 import { Link } from "wouter";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
-import { COMPARISON_SCORE_MAX, JUDGING_CATEGORIES, type JudgingCategoryKey } from "@workspace/api-zod";
+import { COMPARISON_SCORE_MAX, gagName, JUDGING_CATEGORIES, type JudgingCategoryKey } from "@workspace/api-zod";
 
 interface JudgedRow {
   family: string;
@@ -290,8 +290,7 @@ export function fidelityDrops(byCase: Record<string, Record<string, JudgedRow[]>
 /** A gag by its place in its fact's current list, as every admin screen names it; never its id (#1669). */
 function gagLabel(gagId: number | string | null | undefined, ordinals: Record<string, number | null> | undefined): string {
   if (gagId == null || String(gagId) === "0") return "";
-  const n = ordinals?.[String(gagId)];
-  return n != null ? ` · Gag ${n}` : " · a removed gag";
+  return ` · ${gagName(ordinals?.[String(gagId)])}`;
 }
 
 /** "<factId>|<scenarioKey>|<gagId>" as a heading. */

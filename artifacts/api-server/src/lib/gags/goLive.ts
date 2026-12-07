@@ -22,7 +22,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, factGagsTable, imagePromptAttemptsTable, type FactGag } from "@workspace/db";
-import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, REQUIRED_GAG_EXAMPLE_KINDS, joinWithAnd, type GagExampleKind } from "@workspace/api-zod";
+import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, REQUIRED_GAG_EXAMPLE_KINDS, gagName, joinWithAnd, type GagExampleKind } from "@workspace/api-zod";
 import { examplesFor, loadExamples, type GagExamples } from "./examples";
 import { sameRenderedGag } from "./gagStore";
 import { missingDescriptionsForPublish } from "./descriptions";
@@ -125,7 +125,7 @@ export function describeGoLive(check: GoLiveCheck): string {
     if (g.missing.length) words.push(`needs ${joinWithAnd(g.missing)} render${g.missing.length > 1 ? "s" : ""} approved`);
     if (g.outdated.length) words.push(`has ${joinWithAnd(g.outdated)} render${g.outdated.length > 1 ? "s" : ""} of an older version of it; approve new ones`);
     if (g.needsDescription) words.push("needs its description reviewed");
-    return `Gag ${g.ordinal} ${words.join(" and ")}.`;
+    return `${gagName(g.ordinal)} ${words.join(" and ")}.`;
   });
   return parts.join(" ") || "Every visual gag needs its male render approved.";
 }

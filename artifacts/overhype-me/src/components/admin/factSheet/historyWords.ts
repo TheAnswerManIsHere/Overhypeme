@@ -9,7 +9,7 @@
  * lib/factLifecycle.ts, routes/reviews.ts, routes/gags.ts, routes/admin.ts);
  * a field missing from an older record is left out of the line, never guessed.
  */
-import type { AdminAction } from "@workspace/api-zod";
+import { gagName, type AdminAction } from "@workspace/api-zod";
 import { emailListCopy } from "@/lib/emailLists";
 
 export interface FactHistoryEntry {
@@ -228,7 +228,7 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
 
 /** What the record acted on, in words: "Gag 2 · pet picture", or "a removed gag" (Issue #1284, #1669). */
 export function historySubject(entry: Pick<FactHistoryEntry, "gag" | "picture">): string | null {
-  const gag = entry.gag ? (entry.gag.ordinal != null ? `Gag ${entry.gag.ordinal}` : "a removed gag") : null;
+  const gag = entry.gag ? gagName(entry.gag.ordinal) : null;
   const parts = [gag, entry.picture ? `${entry.picture} picture` : null];
   return parts.filter(Boolean).join(" · ") || null;
 }
