@@ -33,6 +33,7 @@ import { ReadingResearch } from "@/components/admin/ReadingStep";
 import { FactTaxonomyPanel } from "@/components/admin/FactTaxonomyPanel";
 import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
 import { GagsPanel } from "@/components/admin/gags/GagsPanel";
+import { FactSheetGagIdeas } from "./FactSheetGagIdeas";
 import { DEFAULT_SUBJECT_EXAMPLE_NAMES } from "@/components/admin/subjectExampleNames";
 import {
   ATTENTION_WORDS,
@@ -592,6 +593,13 @@ export function FactSheet({
 
   const onUnsavedGags = useCallback((names: string[]) => setUnsavedGags(names), []);
   const onNoteDirty = useCallback((dirty: boolean) => setUnsavedNote(dirty), []);
+  // Gag ideas (plan PLAN_FACT_SHEET_GAG_IDEAS.md): a used idea reloads the
+  // gags panel with the server's view, and the panel waits while one saves.
+  const [ideaSaving, setIdeaSaving] = useState(false);
+  const onIdeaApplied = useCallback((view: FactGagsView) => {
+    setGagView(view);
+    setGagsReload((k) => k + 1);
+  }, []);
 
   const unpublished = gagView ? viewHasDraftChanges(gagView) : fact?.hasUnpublishedChanges ?? false;
 
@@ -796,6 +804,19 @@ export function FactSheet({
           ) : (
             <div className="space-y-3">
               <p className="text-xs text-muted-foreground" data-testid={`sheet-${tab}-note`}>{GAG_TAB_NOTES[tab]}</p>
+              {tab === "gags" && (
+                <FactSheetGagIdeas
+                  key={fact.id}
+                  factId={fact.id}
+                  gagsView={gagView}
+                  unsavedGags={unsavedGags}
+                  disabled={busy}
+                  onApplied={onIdeaApplied}
+                  onNoteSaved={load}
+                  onNoteDirtyChange={onNoteDirty}
+                  onSavingChange={setIdeaSaving}
+                />
+              )}
               <GagsPanel
                 key={tab}
                 factId={fact.id}
@@ -805,7 +826,7 @@ export function FactSheet({
                 reloadKey={gagsReload}
                 onView={setGagView}
                 onUnsavedChange={onUnsavedGags}
-                disabled={busy}
+                disabled={busy || ideaSaving}
               />
             </div>
           )}

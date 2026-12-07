@@ -1030,24 +1030,35 @@ approved by David 2026-11-13, and `docs/plans/PLAN_THREE_GAGS.md` increment 2).*
   written under nor their own read marks them `humor_note_changed`. So
   confirming a read keeps its gags usable, and a correction asks for
   Regenerate.
-- **Draft more gags on a live fact** (`POST /admin/facts/:id/gags/ideas`, the
-  Facts editor's `LiveGagIdeas`): the same engine, prompt, validation and
-  latest-only store, run outside a review, reading the live fact. Refused while
-  a review is open (its own generation owns the fact's ideas), for a fact that
-  is not live, and while a live draft is still working. A "working" status
-  left by a closed review does not block it, and opening a review clears a
-  live draft's ideas.
+- **Gag ideas on an approved fact's sheet** (`GET`/`POST /admin/facts/:factId/gag-ideas`,
+  `FactSheetGagIdeas` on the sheet's Gags tab; plan
+  `docs/plans/PLAN_FACT_SHEET_GAG_IDEAS.md`, Issue #1684): the same engine,
+  prompt, correction call, validation and latest-only store, run outside a
+  review on the durable `fact_visual_concepts` queue with `reviewId: null`,
+  reading the fact's working gags. Using an idea saves it into the fact's
+  **draft** through the gag routes with no review named; members see it only
+  after "Publish changes". Refused (409, with a code) while a review is open,
+  for a fact never approved (404 for none), and while a fact-sheet generation
+  is still working. The gag context includes untouched pre-filled gags, since
+  on an approved fact they are its gags; a review's generation still leaves
+  them out. Ideas written in moderation read as stale here
+  (`source_mismatch`), and a fact-sheet batch may replace a closed review's
+  unused leftover ideas (David, 2026-12-07, Q2: 1).
 - **One owner per generation** (migration 0140, `lib/visualConceptOwner.ts`).
   `facts.visual_concept_owner` names the generation that may write the fact's
-  candidates and their status: `review:<id>` or `live:<id>`. Every write of
-  that state (working, ready, failed) goes through `ownedFact`, so it lands
-  only while that owner holds the fact. Opening a review (a refresh, a
-  resubmission) and enqueueing its generation take ownership and clear a live
-  draft's leftovers, so a live draft that finishes afterwards writes nothing;
-  a live draft takes ownership in one conditional write that also checks the
-  fact is live, no review is open and nothing is drafting. The migration
-  backfilled each fact with an open review to that review; a fact no
-  generation has claimed (null) is written by none.
+  candidates and their status: `review:<id>:<uuid>` or, on the fact sheet,
+  `fact:<factId>:<uuid>`. Every write of that state (working, ready, failed)
+  goes through `ownedFact`, so it lands only while that owner holds the fact.
+  Opening a review (a refresh, a resubmission) and enqueueing its generation
+  take ownership, so a fact-sheet generation that finishes afterwards writes
+  nothing; a fact-sheet generation takes ownership in one conditional write
+  that also checks the fact is approved, no review is open and no fact-sheet
+  generation is working, and enqueues its job and records the admin action in
+  the same transaction. The sheet reads status by owner: a review's leftover
+  "working" reads as not started there, so it never shows a stuck spinner. A
+  fact no generation has claimed (null) is written by none. (The 2026-11-15
+  `live:` owner and Draft more gags were cut 2026-11-21 and restored in this
+  form 2026-12-07.)
 
 AI-drafted picks to avoid blank-page authoring (`lib/api-zod/src/visualConcepts.ts`,
 Slice 2A / PRs #163, #166). The planner drafts exactly **3**

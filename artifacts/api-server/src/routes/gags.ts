@@ -21,6 +21,8 @@
  *   GET  /api/admin/facts/:factId/render-history/removed-gags  removed gags that still have renders
  *   POST /api/admin/facts/:factId/gags/:gagId/renders/:attemptId/delete  delete an old render for good
  *   GET  /api/admin/gags/:gagId/renders/:renderJobId/image     a render's image
+ *   GET  /api/admin/facts/:factId/gag-ideas                    an approved fact's gag ideas (its fact sheet)
+ *   POST /api/admin/facts/:factId/gag-ideas                    write fresh gag ideas for it (one paid batch)
  */
 import { sendStorageBody } from "../lib/sendStorageBody";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -63,6 +65,7 @@ import { drawGagKinds } from "../lib/reviewRenderScenarios";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
 import { approveRenderBatch, listRendersToReview, tallyOutcomes } from "../lib/gags/batchReview";
+import { FactSheetIdeasRefused, enqueueFactSheetVisualConcepts, factSheetVisualConcepts } from "../lib/visualConceptJobs";
 
 const router: IRouter = Router();
 // One model call per request, on a moderator's draft; the same ceiling as the tokenize route's.
@@ -321,6 +324,46 @@ router.post("/admin/gags/approve-batch", requireAdmin, async (req: Authenticated
   if (!body) return;
   const results = await approveRenderBatch(body.renders, req.user.id);
   res.json({ results, ...tallyOutcomes(results) });
+});
+
+// Gag ideas on an approved fact's sheet (plan docs/plans/PLAN_FACT_SHEET_GAG_IDEAS.md):
+// the gag writer outside a review. The ideas are read here and used on a gag
+// through the routes above, with no review named, so they change the draft.
+
+function sendIdeasRefusal(res: Response, err: FactSheetIdeasRefused): void {
+  res.status(err.code === "FACT_NOT_FOUND" ? 404 : 409).json({
+    error: err.message,
+    code: err.code,
+    ...(err.reviewId != null ? { reviewId: err.reviewId } : {}),
+  });
+}
+
+/** Answers with the fact sheet's view of the fact's ideas, or why it has none. */
+async function sendFactSheetIdeas(res: Response, factId: number, status: number): Promise<void> {
+  const ideas = await factSheetVisualConcepts(factId);
+  if (ideas instanceof FactSheetIdeasRefused) { sendIdeasRefusal(res, ideas); return; }
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(status).json(ideas);
+}
+
+router.get("/admin/facts/:factId/gag-ideas", requireAdmin, async (req: Request, res: Response) => {
+  const p = ids(req);
+  if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
+  await sendFactSheetIdeas(res, p.factId, 200);
+});
+
+// Spends money (one batch from the gag writer, with its correcting call and
+// retries as in moderation), so only ever on this explicit request.
+router.post("/admin/facts/:factId/gag-ideas", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const p = ids(req);
+  if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
+  try {
+    await enqueueFactSheetVisualConcepts(p.factId, req.user.id);
+  } catch (err) {
+    if (err instanceof FactSheetIdeasRefused) { sendIdeasRefusal(res, err); return; }
+    throw err;
+  }
+  await sendFactSheetIdeas(res, p.factId, 202);
 });
 
 export default router;

@@ -467,10 +467,11 @@ test.describe("Admin described screens", () => {
   });
 
   // Plan PLAN_FACT_LIFECYCLE_REBUILD.md, 1F and 3B (increment 3.2a): a live
-  // fact's gags are edited on the fact sheet as a draft members never see,
-  // and "Draft more gags" stays gone. The save refusal's wording and
-  // wrapping are the moderation test's above.
-  test("the fact sheet edits a live fact's gags as a draft, with no Draft more gags", async ({ page }) => {
+  // fact's gags are edited on the fact sheet as a draft members never see.
+  // Plan PLAN_FACT_SHEET_GAG_IDEAS.md: its Gags tab offers the gag ideas
+  // panel. The save refusal's wording and wrapping are the moderation test's
+  // above.
+  test("the fact sheet edits a live fact's gags as a draft, with the gag ideas panel", async ({ page }) => {
     await stubAdminFacts(page, [{
       row: adminFactRow({ id: 97201, text: "{NAME} leaps canyons." }),
       enrichment: enrichmentWithConcept("{NAME} leaps a canyon in one stride."),
@@ -481,7 +482,9 @@ test.describe("Admin described screens", () => {
     await expect(gag).toBeVisible();
     await expect(gag.getByTestId("visual-concept-textarea")).toBeEnabled();
     await expect(gag.getByTestId("gag-save")).toBeVisible();
-    await expect(panel.getByText("Draft more gags")).toHaveCount(0);
+    const ideas = panel.getByTestId("sheet-gag-ideas");
+    await expect(ideas).toBeVisible();
+    await expect(ideas.getByTestId("visual-concepts-generate")).toBeEnabled();
   });
 
   // Plan 3B (increment 3.2a): a fact with unpublished changes says so on its

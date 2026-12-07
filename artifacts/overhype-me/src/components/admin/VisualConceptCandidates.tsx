@@ -19,7 +19,7 @@
  * Optional by design: the Visual concept field works perfectly well empty, so a
  * failed/absent concept job never blocks anything.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lightbulb, Loader2, AlertTriangle, Sparkles, ChevronDown, ChevronRight, MessageCircle, Cloud, Check, Pencil, Laugh } from "lucide-react";
 import { isCandidateConceptPickable } from "@workspace/api-zod";
 import type {
@@ -37,6 +37,7 @@ export interface ConceptAction {
 
 const STALE_COPY: Record<VisualConceptStaleReason, string> = {
   review_mismatch: "These ideas were written for a different review.",
+  source_mismatch: "These ideas were written in moderation, before this fact was approved.",
   input_hash_mismatch: "The fact, its gags or the gag writer changed since these ideas were written.",
   humor_note_changed: "These ideas were written for a different reading of the joke than the humor note now says.",
 };
@@ -54,14 +55,21 @@ function HumorNoteCard({
   humorNote,
   disabled,
   onSave,
+  onDirtyChange,
 }: {
   humorNote: NonNullable<VisualConceptsResponse["humorNote"]> | null;
   disabled?: boolean;
   onSave: (text: string) => Promise<string | null>;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Typed but not saved (a save in flight is not lost by leaving): the fact
+  // sheet asks before a tab switch or close would lose it.
+  const dirty = editing != null && !saving && editing.trim() !== (humorNote?.text ?? "").trim();
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   const save = async (text: string) => {
     setSaving(true);
     setError("");
@@ -219,6 +227,7 @@ export function VisualConceptCandidates({
   actions,
   onGenerate,
   onSaveNote,
+  onNoteDirtyChange,
 }: {
   visualConcepts: VisualConceptsResponse | undefined;
   /** Disable picking / generating (e.g. while the enrichment draft is committing). */
@@ -232,6 +241,8 @@ export function VisualConceptCandidates({
   onGenerate: () => Promise<void>;
   /** PUT the fact's humor note; resolves to an error message, or null on success. */
   onSaveNote?: (text: string) => Promise<string | null>;
+  /** Whether the humor note has typed, unsaved text (the fact sheet's leave guard). */
+  onNoteDirtyChange?: (dirty: boolean) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const status = visualConcepts?.status ?? null;
@@ -303,6 +314,7 @@ export function VisualConceptCandidates({
           humorNote={visualConcepts?.humorNote ?? null}
           disabled={disabled}
           onSave={onSaveNote}
+          onDirtyChange={onNoteDirtyChange}
         />
       )}
 
