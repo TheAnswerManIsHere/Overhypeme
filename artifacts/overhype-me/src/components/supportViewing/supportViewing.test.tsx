@@ -1,5 +1,5 @@
 /**
- * @purpose Sign in as a member in the browser (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 5): the Sign-in tab asks permission, offers View only under this admin's own approval and never for an administrator or a member whose deletion is requested, and leaves the admin themselves with the reason when the viewing does not start; the bar renders from the server's answer, live with the time left or ended with how, and Exit leaves by a full page load; the Allow page approves nothing until its button is pressed, and the Stop page stops; the fetch interceptor's credential is held per tab and dropped on leaving.
+ * @purpose Sign in as a member in the browser (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 5): the Sign-in tab asks permission, offers View only under this admin's own approval and never for an administrator or a member whose deletion is requested, and leaves the admin themselves with the reason when the viewing does not start; the bar renders from the server's answer, live with the time left or ended with how, and Exit leaves by a full page load; the fetch interceptor's credential is held per tab and dropped on leaving.
  * @subsystem accounts-auth
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,12 +7,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 const auth = { user: { id: "admin-1" } as { id: string } | null };
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));
-vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 
 import { SignInTab } from "@/components/admin/memberSheet/SignInTab";
 import type { AdminMember, MemberSignIn, SupportAccessGrant } from "@/components/admin/memberSheet/memberSheetView";
 import { SupportViewingBar } from "./SupportViewingBar";
-import { SupportAccessAllow, SupportAccessStop } from "@/pages/SupportAccess";
 import { dropSupportCredential, readSupportCredential } from "@/lib/supportViewing";
 
 const member = {
@@ -32,6 +30,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 let calls: Array<{ url: string; method: string; body: unknown }>;
 let respond: (url: string, method: string) => Response;
 const assign = vi.fn();
+const reload = vi.fn();
 
 beforeEach(() => {
   calls = [];
@@ -42,8 +41,9 @@ beforeEach(() => {
     return respond(url, method);
   }));
   vi.stubGlobal("confirm", () => true);
-  Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, assign, hash: "", pathname: "/" } });
+  Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, assign, reload, hash: "", pathname: "/" } });
   assign.mockReset();
+  reload.mockReset();
   dropSupportCredential();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); dropSupportCredential(); });
@@ -92,6 +92,31 @@ describe("the Sign-in tab's view-as section", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it("a confirmation whose answer is lost keeps the credential and loads the viewing, never claiming the admin is still themselves", async () => {
+    respond = (url, method) => {
+      if (url.endsWith("/viewings")) return json({ credential: "cred-lost" });
+      if (url === "/api/support-viewing/confirm") throw new TypeError("network");
+      return method === "GET" ? json(signIn([allowedFor("admin-1")])) : json({}, 404);
+    };
+    render(<SignInTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    fireEvent.click(await screen.findByTestId("member-view-as-start"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/profile"));
+    expect(readSupportCredential()).toBe("cred-lost");
+    expect(screen.queryByTestId("member-view-as-error")).toBeNull();
+  });
+
+  it("a server error from the confirmation is an unknown outcome too: the credential is kept", async () => {
+    respond = (url, method) => {
+      if (url.endsWith("/viewings")) return json({ credential: "cred-500" });
+      if (url === "/api/support-viewing/confirm") return json({ error: "boom" }, 500);
+      return method === "GET" ? json(signIn([allowedFor("admin-1")])) : json({}, 404);
+    };
+    render(<SignInTab member={member} onMember={() => {}} onDirty={() => {}} />);
+    fireEvent.click(await screen.findByTestId("member-view-as-start"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/profile"));
+    expect(readSupportCredential()).toBe("cred-500");
+  });
+
   it("is not offered for an administrator or a member whose deletion is requested", async () => {
     respond = () => json(signIn([]));
     render(<SignInTab member={{ ...member, isAdmin: true }} onMember={() => {}} onDirty={() => {}} />);
@@ -126,49 +151,23 @@ describe("the viewing bar", () => {
     expect(calls.find((c) => c.url === "/api/support-viewing/exit")?.method).toBe("POST");
   });
 
+  it("an Exit whose answer is lost keeps the credential and reloads, so Exit can be pressed again", async () => {
+    sessionStorage.setItem("support_viewing", "cred-x");
+    respond = (url) => {
+      if (url === "/api/support-viewing/exit") throw new TypeError("network");
+      return json({ state: "live", member: { name: "Tess", handle: null }, endsAt: new Date(Date.now() + 60_000).toISOString(), endReason: null, now: new Date().toISOString() });
+    };
+    render(<SupportViewingBar />);
+    fireEvent.click(await screen.findByTestId("support-viewing-exit"));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(readSupportCredential()).toBe("cred-x");
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it("says when the viewing has ended, and how", async () => {
     sessionStorage.setItem("support_viewing", "cred-4");
     respond = () => json({ state: "ended", member: { name: "Tess", handle: null }, endsAt: null, endReason: "member_stopped", now: new Date().toISOString() });
     render(<SupportViewingBar />);
     await waitFor(() => expect(screen.getByTestId("support-viewing-bar").textContent).toContain("The member stopped your access"));
-  });
-});
-
-describe("the member's pages", () => {
-  it("Allow: opening reads only; the button approves", async () => {
-    window.location.hash = "#t=tok-1";
-    respond = (_url) => {
-      const last = calls[calls.length - 1]!;
-      return (last.body as { approve?: boolean }).approve
-        ? json({ state: "allowed", accessExpiresAt: "2026-12-07T10:00:00Z" })
-        : json({ state: "pending", adminName: "Sam", requestExpiresAt: "2026-12-13T10:00:00Z" });
-    };
-    render(<SupportAccessAllow />);
-    expect(await screen.findByText(/Sam, from the Overhype.me team/)).toBeTruthy();
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.body).toEqual({ token: "tok-1" });
-    fireEvent.click(screen.getByTestId("support-allow"));
-    expect(await screen.findByTestId("support-allowed")).toBeTruthy();
-    expect(calls[1]!.body).toEqual({ token: "tok-1", approve: true });
-  });
-
-  it("Allow: an ended link says so and offers nothing", async () => {
-    window.location.hash = "#t=tok-2";
-    respond = () => json({ state: "unavailable" });
-    render(<SupportAccessAllow />);
-    expect(await screen.findByText(/This link has ended/)).toBeTruthy();
-    expect(screen.queryByTestId("support-allow")).toBeNull();
-  });
-
-  it("Stop: stops on the button", async () => {
-    window.location.hash = "#t=tok-3";
-    respond = () => {
-      const last = calls[calls.length - 1]!;
-      return (last.body as { stop?: boolean }).stop ? json({ state: "stopped" }) : json({ state: "active", accessExpiresAt: "2026-12-07T10:00:00Z" });
-    };
-    render(<SupportAccessStop />);
-    fireEvent.click(await screen.findByTestId("support-stop"));
-    expect(await screen.findByTestId("support-stopped")).toBeTruthy();
-    expect(calls[1]!.body).toEqual({ token: "tok-3", stop: true });
   });
 });

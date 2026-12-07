@@ -13,6 +13,7 @@ import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { db } from "@workspace/db";
 import {
   accountDeletionRequestsTable,
+  asyncJobsTable,
   activityFeedTable,
   adminActionsTable,
   emailListChoicesTable,
@@ -30,6 +31,8 @@ import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "
 import { createApp } from "../app.js";
 import { createSession, revokeUserSessions, type SessionData } from "../lib/auth.js";
 import { hashToken, removeSupportAccessAtPurge } from "../lib/supportViewing.js";
+import { buildSupportAccessRequestEmail } from "../lib/supportAccessEmails.js";
+import { buildPasswordResetEmail } from "../lib/email.js";
 import { SUPPORT_ALLOW_LIST } from "../middlewares/supportGate.js";
 import { MEMBER_LISTS } from "../lib/adminMemberSupport.js";
 import { withCast } from "./helpers/gagCast.js";
@@ -39,6 +42,7 @@ const RUN = randomUUID().slice(0, 8);
 const PREFIX = `tsv-${RUN}-`;
 let n = 0;
 const factIds: number[] = [];
+const jobIds: number[] = [];
 const H = "x-support-viewing";
 
 let app: Express;
@@ -131,6 +135,7 @@ after(async () => {
     await db.delete(accountDeletionRequestsTable).where(inArray(accountDeletionRequestsTable.userId, users));
     await db.delete(activityFeedTable).where(inArray(activityFeedTable.userId, users));
   }
+  if (jobIds.length) await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.id, jobIds));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
 });
@@ -523,5 +528,90 @@ describe("History and the purge", () => {
     await db.transaction((tx) => removeSupportAccessAtPurge(tx, member));
     assert.equal((await db.select().from(grants).where(eq(grants.memberId, member))).length, 0);
     assert.equal((await db.select().from(viewings).where(eq(viewings.memberId, member))).length, 0);
+  });
+});
+
+describe("PR #1671 round 1", () => {
+  it("the admin email queue and its retry never show a credential an email's link carries; the stored message keeps it", async () => {
+    const admin = await account({ isAdmin: true });
+    const adminSid = await sidFor(admin);
+    const allowToken = `allowtok${randomUUID().replace(/-/g, "")}`;
+    const resetToken = `resettok${randomUUID().replace(/-/g, "")}`;
+    const allow = buildSupportAccessRequestEmail(`https://overhype.test/support-access/allow#t=${allowToken}`, "Sam", new Date(Date.now() + 86_400_000));
+    const reset = buildPasswordResetEmail(`https://overhype.test/reset-password?token=${resetToken}`);
+    for (const [status, content] of [["pending", allow], ["failed", reset]] as const) {
+      const [row] = await db.insert(asyncJobsTable).values({
+        queue: "email", status, attempts: 1, maxAttempts: 5, nextAttemptAt: new Date(Date.now() + 86_400_000),
+        payload: { to: `${PREFIX}x@test.local`, kind: "support_access_request", ...content, delivery: { v: 1, nonce: "n", state: "unsent", message: { to: "x", ...content } } },
+      } as never).returning({ id: asyncJobsTable.id });
+      jobIds.push(Number(row!.id));
+    }
+    const list = await request(app).get("/api/admin/email-queue?limit=200").set(bearer(adminSid));
+    assert.equal(list.status, 200);
+    const listed = JSON.stringify(list.body);
+    assert.ok(listed.includes("/support-access/allow"), "the link's address is still shown");
+    assert.ok(!listed.includes(allowToken) && !listed.includes(resetToken), "no token reaches the admin");
+    const retried = await request(app).post(`/api/admin/email-queue/${jobIds[1]}/retry`).set(bearer(adminSid));
+    assert.equal(retried.status, 200);
+    assert.ok(!JSON.stringify(retried.body).includes(resetToken));
+    const [stored] = await db.select({ payload: asyncJobsTable.payload }).from(asyncJobsTable).where(eq(asyncJobsTable.id, jobIds[0]!));
+    assert.ok(JSON.stringify(stored!.payload).includes(allowToken), "the stored message keeps its working link");
+  });
+
+  it("demoting the operator through the console destroys the parked restoration; re-promotion revives nothing", async () => {
+    const ctx = await liveViewing();
+    const other = await account({ isAdmin: true });
+    const otherSid = await sidFor(other);
+    const demote = await request(app).patch(`/api/admin/users/${ctx.admin}`).set(bearer(otherSid)).send({ isAdmin: false });
+    assert.equal(demote.status, 200, JSON.stringify(demote.body));
+    assert.equal((await viewingRow(ctx.credential)).parkedSession, null);
+    await db.update(usersTable).set({ isAdmin: true }).where(eq(usersTable.id, ctx.admin));
+    assert.equal((await whoAmI({ [H]: ctx.credential })).status, 401, "the viewing stays ended");
+    assert.equal((await request(app).post("/api/support-viewing/exit").set(H, ctx.credential).send({})).body.restored, false);
+  });
+
+  it("a demotion first seen by a request destroys the restoration too; re-promotion revives nothing", async () => {
+    const ctx = await liveViewing();
+    await db.update(usersTable).set({ isAdmin: false }).where(eq(usersTable.id, ctx.admin));
+    assert.equal((await whoAmI({ [H]: ctx.credential })).status, 401);
+    await db.update(usersTable).set({ isAdmin: true }).where(eq(usersTable.id, ctx.admin));
+    assert.equal((await request(app).post("/api/support-viewing/exit").set(H, ctx.credential).send({})).body.restored, false);
+  });
+
+  it("a viewing started near the grant's end ends at the grant's end, in History with that cause, with no further request", async () => {
+    const admin = await account({ isAdmin: true });
+    const adminSid = await sidFor(admin);
+    const member = await account({ displayName: "Near End" });
+    const { grantId, token } = await ask(adminSid, member);
+    await allow(token);
+    const grantEnd = new Date(Date.now() + 10 * 60_000);
+    await db.update(grants).set({ accessExpiresAt: grantEnd }).where(eq(grants.id, grantId));
+    const credential = (await start(adminSid, member)).body.credential as string;
+    assert.equal((await confirm(credential)).status, 200);
+    const v = await viewingRow(credential);
+    assert.equal(v.hardEndAt!.getTime(), grantEnd.getTime(), "the viewing's end is the grant's");
+    // The grant runs out and nobody calls again.
+    await db.update(grants).set({ accessExpiresAt: new Date(Date.now() - 1000) }).where(eq(grants.id, grantId));
+    await db.update(viewings).set({ hardEndAt: new Date(Date.now() - 1000) }).where(eq(viewings.id, v.id));
+    const page = await MEMBER_LISTS["history"]!(member, 0, 50) as unknown as { rows: Array<{ action: string; detail: Record<string, unknown> }> };
+    assert.equal(page.rows.find((e) => e.action === "support_viewing_ended")?.detail["how"], "access_expired");
+    // A later request writes that same cause at that same moment.
+    const later = await viewingRow(credential);
+    await whoAmI({ [H]: credential });
+    const after = await viewingRow(credential);
+    assert.equal(after.endReason, "access_expired");
+    assert.equal(after.endedAt!.getTime(), later.hardEndAt!.getTime());
+  });
+
+  it("a refused confirmation's end is written, not rolled back", async () => {
+    const admin = await account({ isAdmin: true });
+    const adminSid = await sidFor(admin);
+    const member = await account();
+    const { token } = await ask(adminSid, member);
+    await allow(token);
+    const credential = (await start(adminSid, member)).body.credential as string;
+    await db.update(viewings).set({ createdAt: new Date(Date.now() - 10 * 60_000) }).where(eq(viewings.credentialHash, hashToken(credential)));
+    assert.equal((await confirm(credential)).status, 409);
+    assert.equal((await viewingRow(credential)).endReason, "not_confirmed");
   });
 });

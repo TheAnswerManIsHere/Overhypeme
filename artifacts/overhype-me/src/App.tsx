@@ -79,8 +79,6 @@ const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const Support = lazy(() => import("@/pages/Support"));
 const Report = lazy(() => import("@/pages/Report"));
 const CounterNotice = lazy(() => import("@/pages/CounterNotice"));
-const SupportAccessAllow = lazy(() => import("@/pages/SupportAccess").then((m) => ({ default: m.SupportAccessAllow })));
-const SupportAccessStop = lazy(() => import("@/pages/SupportAccess").then((m) => ({ default: m.SupportAccessStop })));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const Invite = lazy(() => import("@/pages/Invite"));
@@ -359,8 +357,6 @@ function Router() {
         <Route path="/support" component={Support} />
         <Route path="/report" component={Report} />
         <Route path="/copyright/counter-notice" component={CounterNotice} />
-        <Route path="/support-access/allow" component={SupportAccessAllow} />
-        <Route path="/support-access/stop" component={SupportAccessStop} />
         <Route path="/reset-password" component={ResetPassword} />
         <Route path="/verify-email" component={VerifyEmail} />
         <Route path="/invite" component={Invite} />

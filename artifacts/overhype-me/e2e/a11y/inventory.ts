@@ -261,14 +261,14 @@ const customer: ScanEntry[] = [
   { id: "report", declaration: "/report", audience: "customer", url: "/report", account: "visitor", ready: h1(/report something/i) },
   { id: "counter-notice", declaration: "/copyright/counter-notice", audience: "customer", url: "/copyright/counter-notice", account: "visitor", ready: h1(/counter-notice/i) },
   {
-    id: "support-access-allow", declaration: "/support-access/allow", audience: "customer", url: "/support-access/allow#t=a11y-scan-token", account: "visitor",
+    id: "support-access-allow", declaration: "public/support-access.html", audience: "customer", url: "/support-access/allow#t=a11y-scan-token", account: "visitor",
     prepare: async (page) => { await page.route(/\/api\/support-access\/allow$/, (r) => json(r, { state: "pending", adminName: "Sam", requestExpiresAt: "2099-01-01T00:00:00Z" })); },
-    ready: async (page) => { await expect(page.getByRole("button", { name: /allow for 24 hours/i })).toBeVisible(); },
+    ready: async (page) => { await expect(page.locator("#allow")).toBeVisible(); },
   },
   {
-    id: "support-access-stop", declaration: "/support-access/stop", audience: "customer", url: "/support-access/stop#t=a11y-scan-token", account: "visitor",
+    id: "support-access-stop", declaration: "public/support-access.html", audience: "customer", url: "/support-access/stop#t=a11y-scan-token", account: "visitor",
     prepare: async (page) => { await page.route(/\/api\/support-access\/stop$/, (r) => json(r, { state: "active", accessExpiresAt: "2099-01-01T00:00:00Z" })); },
-    ready: async (page) => { await expect(page.getByRole("button", { name: /stop access now/i })).toBeVisible(); },
+    ready: async (page) => { await expect(page.locator("#stop-now")).toBeVisible(); },
   },
   {
     id: "reset-password", declaration: "/reset-password", audience: "customer", url: "/reset-password?token=a11y-scan-token", account: "visitor",

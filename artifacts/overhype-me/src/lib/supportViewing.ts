@@ -1,5 +1,5 @@
 /**
- * @purpose The support credential of sign in as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5), held per tab in sessionStorage so every request this document makes carries it (main.tsx's fetch interceptor sends it as X-Support-Viewing, and sends no Bearer beside it); entering and leaving are full page loads that discard all client state (rule 7). startViewing asks for a credential, holds it, confirms it with the server, and only then loads the page as the member; if the browser cannot hold it, the admin stays themselves and is told so. exitViewing ends the viewing, restores the admin (storing a Bearer token when that is how this browser signs in), drops the credential and loads the admin's page.
+ * @purpose The support credential of sign in as a member (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5), held per tab in sessionStorage so every request this document makes carries it (main.tsx's fetch interceptor sends it as X-Support-Viewing, and sends no Bearer beside it); entering and leaving are full page loads that discard all client state (rule 7). startViewing asks for a credential, holds it, confirms it with the server, and loads the page as the member; a definite refusal, or a browser that cannot hold it, leaves the admin themselves and says so, while an outcome nobody knows keeps the credential so the bar can read the truth and Exit. exitViewing ends the viewing, restores the admin (storing a Bearer token when that is how this browser signs in), drops the credential once the server has answered, and loads the admin's page.
  * @subsystem accounts-auth
  */
 import { readBearerToken, storeBearerToken } from "./bearerToken";
@@ -52,26 +52,39 @@ export async function startViewing(memberId: string, landing = "/profile"): Prom
   }
   // The interceptor now sends the credential; the server answers this as the member, and parks the admin's session.
   const confirmed = await fetch("/api/support-viewing/confirm", { method: "POST", credentials: "include" }).catch(() => null);
-  if (!confirmed || !confirmed.ok) {
+  if (confirmed && !confirmed.ok && confirmed.status < 500) {
+    // A definite refusal: nothing was parked, and the admin is still themselves.
     dropSupportCredential();
-    return confirmed ? errorOf(confirmed, "The viewing didn't start. Try again.") : "The viewing didn't start: the server couldn't be reached. You're still signed in as yourself.";
+    return errorOf(confirmed, "The viewing didn't start. Try again.");
   }
+  // Started, or an outcome nobody knows (no answer, or a server error after
+  // the start may have committed): the credential is kept and the page loads
+  // as the viewing. The bar then reads the server's answer, live or ended,
+  // and its Exit restores the admin either way (PR #1671 round 1).
   window.location.assign(landing);
   return null;
 }
 
-/** Ends the viewing and returns this tab to the admin, by a full page load whatever the server answers. */
+/**
+ * Ends the viewing and returns this tab to the admin, by a full page load.
+ * The credential is dropped only once the server has answered Exit (or
+ * refused the credential outright); when the answer is lost, it is kept and
+ * the page reloads as the viewing, so Exit can be pressed again and the
+ * admin's parked sign-in is never stranded without it (PR #1671 round 1).
+ */
 export async function exitViewing(returnTo = "/admin/users"): Promise<void> {
   const usedBearer = readBearerToken() !== null;
-  try {
-    const res = await fetch("/api/support-viewing/exit", {
-      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bearer: usedBearer }),
-    });
-    if (res.ok) {
-      const body = (await res.json()) as { restored?: boolean; token?: string };
-      if (body.token && usedBearer) storeBearerToken(body.token);
-    }
-  } catch { /* leave anyway: the credential is dropped and the page reloads signed in or out */ }
+  const res = await fetch("/api/support-viewing/exit", {
+    method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bearer: usedBearer }),
+  }).catch(() => null);
+  if (!res || res.status >= 500) {
+    window.location.reload();
+    return;
+  }
+  if (res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { restored?: boolean; token?: string };
+    if (body.token && usedBearer) storeBearerToken(body.token);
+  }
   dropSupportCredential();
   window.location.assign(returnTo);
 }

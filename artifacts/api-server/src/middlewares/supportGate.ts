@@ -152,12 +152,12 @@ export async function resolveSupportRequest(req: Request, _res: Response, next: 
   if (why) {
     // A viewing not yet confirmed is not ended by a stray request from the
     // page that is starting it; only its own confirmation decides it.
-    if (!v.endedAt && v.startedAt) await recordEnd(v.id, why);
+    if (!v.endedAt && v.startedAt) await recordEnd(v, why);
     return refuse(req, next, ENDED);
   }
   const row = await loadRequestUserRow(v.memberId);
   if (!row) {
-    await recordEnd(v.id, "member_gone");
+    await recordEnd(v, "member_gone");
     return refuse(req, next, ENDED);
   }
   req.user = requestUserOf(row, { asSupport: true });

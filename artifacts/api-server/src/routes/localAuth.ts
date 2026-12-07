@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db, usersTable, passwordResetTokensTable, emailVerificationTokensTable } from "@workspace/db";
 import { eq, and, or, sql, isNull, gt, getTableColumns } from "drizzle-orm";
-import { createSession, createSignInSession, SuspendedAccountError, updateSession, deleteSession, getSessionId, revokeUserSessions, type SessionData } from "../lib/auth";
+import { createSession, createSignInSession, SuspendedAccountError, updateSession, deleteSession, getSessionId, revokeUserSessions, destroyParkedSessions, type SessionData } from "../lib/auth";
 import { isDevAdminLoginEnabled } from "../lib/devAdminLogin";
 import { previewKeyAdmits, refuseDevPreview } from "../middlewares/devPreviewGate";
 import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
@@ -572,6 +572,9 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
           .update(usersTable)
           .set({ email: pendingEmail, pendingEmail: null, emailVerifiedAt: new Date() })
           .where(eq(usersTable.id, record.userId));
+        // Leaving the bootstrap address ends administrator standing: any of
+        // their sessions parked in a support viewing is destroyed with it.
+        if (removesAdminAccess) await destroyParkedSessions(tx, record.userId, "operator_not_admin");
         // The old address's unsubscribe links end with it (launch Phase 12).
         await retireMemberListTokensOnAddressChange(tx, record.userId, current?.email, pendingEmail);
       });

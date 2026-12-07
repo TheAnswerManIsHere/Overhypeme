@@ -112,7 +112,7 @@ router.get("/support-viewing", async (req: Request, res: Response) => {
   if (!v) { res.status(401).json({ error: "Not viewing as a member.", code: "SUPPORT_VIEWING_INVALID" }); return; }
   try {
     const [why, member] = await Promise.all([whyNotLive(v), memberName(v.memberId)]);
-    if (why && !v.endedAt && v.startedAt) await recordEnd(v.id, why);
+    if (why && !v.endedAt && v.startedAt) await recordEnd(v, why);
     res.json({
       state: why ? "ended" : "live",
       member,
@@ -129,7 +129,10 @@ router.post("/support-viewing/confirm", async (req: Request, res: Response) => {
   if (!raw) { res.status(401).json({ error: "This viewing isn't valid.", code: "SUPPORT_VIEWING_INVALID" }); return; }
   try {
     const { hardEndAt, memberId } = await confirmViewing(raw);
-    res.json({ state: "live", member: await memberName(memberId), endsAt: hardEndAt.toISOString() });
+    // The viewing is live once confirmViewing commits; a failure to read the
+    // name for this answer must not turn that into a refusal (PR #1671 round 1).
+    const member = await memberName(memberId).catch(() => ({ name: "this member", handle: null }));
+    res.json({ state: "live", member, endsAt: hardEndAt.toISOString() });
   } catch (err) { refusal(res, err, "viewing confirm"); }
 });
 

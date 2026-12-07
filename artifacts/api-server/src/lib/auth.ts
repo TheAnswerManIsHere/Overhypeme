@@ -294,14 +294,29 @@ export async function revokeUserSessions(
     .returning({ sid: sessionsTable.sid });
   // A session of theirs parked in a support viewing is one of their sessions
   // too (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5, "Restored only by
-  // Exit"): its restoration is destroyed and the viewing ends, in the same
-  // transaction as the revocation.
+  // Exit"): its restoration is destroyed, in the same transaction.
+  await destroyParkedSessions(executor, userId, "session_revoked");
+  return rows.length;
+}
+
+/**
+ * Destroys every restoration of an administrator's session parked in a
+ * support viewing, ended viewings' included, and ends any viewing still going
+ * (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 5: "Signing the operator out
+ * everywhere, or the operator ceasing to be an administrator, destroys the
+ * parked restoration"). In the caller's transaction, beside the change that
+ * causes it; nothing can bring a destroyed restoration back.
+ */
+export async function destroyParkedSessions(
+  executor: Pick<typeof db, "update">,
+  operatorId: string,
+  reason: "session_revoked" | "operator_not_admin",
+): Promise<void> {
   await executor.update(supportViewingsTable).set({
     parkedSession: null, parkedExpire: null,
     endedAt: sql`coalesce(${supportViewingsTable.endedAt}, now())`,
-    endReason: sql`coalesce(${supportViewingsTable.endReason}, 'session_revoked')`,
-  }).where(and(eq(supportViewingsTable.operatorId, userId), sql`${supportViewingsTable.parkedSession} IS NOT NULL`));
-  return rows.length;
+    endReason: sql`coalesce(${supportViewingsTable.endReason}, ${reason})`,
+  }).where(and(eq(supportViewingsTable.operatorId, operatorId), sql`${supportViewingsTable.parkedSession} IS NOT NULL`));
 }
 
 export async function clearSession(

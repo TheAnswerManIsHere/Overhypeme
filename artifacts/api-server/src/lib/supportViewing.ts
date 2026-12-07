@@ -10,7 +10,7 @@
 import crypto from "crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, sessionsTable, supportAccessGrantsTable as grants, supportViewingsTable as viewings, usersTable } from "@workspace/db";
-import { createSession, isAdminByEmail, isAdminById, type DbTransaction as Tx, type SessionData } from "./auth";
+import { createSession, destroyParkedSessions, isAdminByEmail, isAdminById, type DbTransaction as Tx, type SessionData } from "./auth";
 import { userLeaving } from "./contentVisibility";
 import { sendEmail } from "./email";
 import { buildSupportAccessApprovedEmail, buildSupportAccessRequestEmail } from "./supportAccessEmails";
@@ -246,15 +246,34 @@ export async function whyNotLive(v: ViewingRow, executor: Pick<typeof db, "selec
   if (v.endedAt) return (v.endReason as EndReason | null) ?? "exit";
   if (!v.startedAt || !v.hardEndAt) return "not_confirmed";
   const now = new Date();
-  if (v.hardEndAt <= now) return "time";
+  if (v.hardEndAt <= now) return deadlineReason(v, executor);
   if (!v.parkedSession || !v.parkedExpire || v.parkedExpire <= now) return "session_revoked";
   return grantOrAccountProblem(v, executor);
 }
 
-/** Writes the end a request found, once; an end already written stands. */
-export async function recordEnd(viewingId: number, reason: EndReason): Promise<void> {
-  await db.update(viewings).set({ endedAt: new Date(), endReason: reason })
-    .where(and(eq(viewings.id, viewingId), isNull(viewings.endedAt)));
+/**
+ * Which deadline a viewing's stored end is: the grant's 24 hours when they
+ * ran out first, else its own 30 minutes. A viewing's end is set at
+ * confirmation to the earlier of the two, so History and the bar both read
+ * one stored moment (PR #1671 round 1).
+ */
+async function deadlineReason(v: ViewingRow, executor: Pick<typeof db, "select">): Promise<EndReason> {
+  const [g] = await executor.select({ accessExpiresAt: grants.accessExpiresAt }).from(grants).where(eq(grants.id, v.grantId));
+  return g?.accessExpiresAt && v.hardEndAt && g.accessExpiresAt <= v.hardEndAt ? "access_expired" : "time";
+}
+
+/**
+ * Writes the end a request found, once; an end already written stands. An
+ * end by a deadline is written at that deadline, however late it is
+ * observed, so a later request changes neither its time nor its cause. An
+ * operator found no longer an administrator loses every parked restoration
+ * there and then, so a later re-promotion revives none (PR #1671 round 1).
+ */
+export async function recordEnd(v: ViewingRow, reason: EndReason): Promise<void> {
+  const at = (reason === "time" || reason === "access_expired") && v.hardEndAt ? v.hardEndAt : new Date();
+  await db.update(viewings).set({ endedAt: at, endReason: reason })
+    .where(and(eq(viewings.id, v.id), isNull(viewings.endedAt)));
+  if (reason === "operator_not_admin" && v.operatorId) await destroyParkedSessions(db, v.operatorId, "operator_not_admin");
 }
 
 /**
@@ -266,7 +285,9 @@ export async function recordEnd(viewingId: number, reason: EndReason): Promise<v
  * operator signed in as themselves, when anything has changed.
  */
 export async function confirmViewing(raw: string): Promise<{ hardEndAt: Date; memberId: string }> {
-  return db.transaction(async (tx) => {
+  // A refusal that ends the viewing is returned from the transaction and
+  // thrown after it commits, so its end is written, not rolled back with it.
+  const out = await db.transaction(async (tx): Promise<{ hardEndAt: Date; memberId: string } | SupportRefusal> => {
     const [found] = await tx.select().from(viewings).where(eq(viewings.credentialHash, hashToken(raw))).limit(1);
     if (!found) throw new SupportRefusal("This viewing isn't valid.", 401, "SUPPORT_VIEWING_INVALID");
     await lockMember(tx, found.memberId);
@@ -276,9 +297,9 @@ export async function confirmViewing(raw: string): Promise<{ hardEndAt: Date; me
       await tx.update(viewings).set({ endedAt: new Date(), endReason: reason }).where(eq(viewings.id, v.id));
       return new SupportRefusal(message, 409, "SUPPORT_VIEWING_NOT_STARTED");
     };
-    if (v.createdAt.getTime() + CONFIRM_WINDOW_MS <= Date.now()) throw await end("not_confirmed", "The viewing took too long to start. Try again.");
+    if (v.createdAt.getTime() + CONFIRM_WINDOW_MS <= Date.now()) return end("not_confirmed", "The viewing took too long to start. Try again.");
     const why = await grantOrAccountProblem(v, tx);
-    if (why) throw await end(why, "The member's permission or account changed, so the viewing didn't start.");
+    if (why) return end(why, "The member's permission or account changed, so the viewing didn't start.");
     const parked = await tx.execute<{ sess: SessionData; expire: Date }>(sql`
       DELETE FROM ${sessionsTable}
        WHERE ${sessionsTable.userId} = ${v.operatorId}
@@ -286,13 +307,18 @@ export async function confirmViewing(raw: string): Promise<{ hardEndAt: Date; me
          AND ${sessionsTable.expire} > now()
    RETURNING sess, expire`);
     const session = parked.rows[0];
-    if (!session) throw await end("session_revoked", "Your own sign-in ended, so the viewing didn't start. Sign in again.");
+    if (!session) return end("session_revoked", "Your own sign-in ended, so the viewing didn't start. Sign in again.");
     const startedAt = new Date();
-    const hardEndAt = new Date(startedAt.getTime() + VIEWING_MS);
+    // The viewing ends at its 30 minutes or the grant's end, whichever comes first.
+    const [g] = await tx.select({ accessExpiresAt: grants.accessExpiresAt }).from(grants).where(eq(grants.id, v.grantId));
+    const thirty = new Date(startedAt.getTime() + VIEWING_MS);
+    const hardEndAt = g?.accessExpiresAt && g.accessExpiresAt < thirty ? g.accessExpiresAt : thirty;
     await tx.update(viewings).set({ startedAt, hardEndAt, parkedSession: session.sess as unknown as Record<string, unknown>, parkedExpire: new Date(session.expire) })
       .where(eq(viewings.id, v.id));
     return { hardEndAt, memberId: v.memberId };
   });
+  if (out instanceof SupportRefusal) throw out;
+  return out;
 }
 
 /**

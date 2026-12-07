@@ -330,9 +330,13 @@ function historySql(userId: string) {
     SELECT 'support', 'support:started:' || v.id, 'support_viewing_started', jsonb_build_object('until', v.hard_end_at), v.operator_id, NULL, v.started_at
       FROM support_viewings v WHERE v.member_id = ${userId} AND v.started_at IS NOT NULL
     UNION ALL
-    SELECT 'support', 'support:ended:' || v.id, 'support_viewing_ended', jsonb_build_object('how', coalesce(v.end_reason, 'time')), v.operator_id, NULL,
-           coalesce(least(v.ended_at, v.hard_end_at), v.hard_end_at)
-      FROM support_viewings v WHERE v.member_id = ${userId} AND v.started_at IS NOT NULL AND (v.ended_at IS NOT NULL OR v.hard_end_at <= now())`;
+    -- A viewing's stored end is the earlier of its 30 minutes and the grant's
+    -- 24 hours; an end nobody wrote is read from it, with the deadline's cause.
+    SELECT 'support', 'support:ended:' || v.id, 'support_viewing_ended',
+           jsonb_build_object('how', coalesce(v.end_reason, CASE WHEN g.access_expires_at <= v.hard_end_at THEN 'access_expired' ELSE 'time' END)),
+           v.operator_id, NULL, coalesce(least(v.ended_at, v.hard_end_at), v.hard_end_at)
+      FROM support_viewings v LEFT JOIN support_access_grants g ON g.id = v.grant_id
+     WHERE v.member_id = ${userId} AND v.started_at IS NOT NULL AND (v.ended_at IS NOT NULL OR v.hard_end_at <= now())`;
 }
 
 /** Every admin change to the member, newest first, one entry per operator operation. */
