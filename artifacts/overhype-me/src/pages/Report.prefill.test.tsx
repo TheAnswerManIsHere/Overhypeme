@@ -1,7 +1,7 @@
 /**
  * The `/report` page's prefill from the Report control (launch Phase 9, Issue #1634).
  *
- * @purpose Proves `?link=` and `?category=` choose the item and a legal category, so the fuller form opens ready; a members-only category in the address is never pre-chosen, since a signed-out visitor could not send it.
+ * @purpose Proves `?link=` and `?category=` choose the item and a legal category, so the fuller form opens ready; a members-only category in the address is never pre-chosen, since a signed-out visitor could not send it; and a signed-in member's name and email start filled in from their account (David, UAT of PR #1648, T6), while the signature never does and a signed-out visitor's fields stay empty.
  * @subsystem community
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -13,11 +13,12 @@ vi.mock("wouter", () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
   useSearch: () => search,
 }));
-vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: null }) }));
+let authUser: Record<string, unknown> | null = null;
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: authUser }) }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/ui/Turnstile", () => ({ Turnstile: () => <div data-testid="turnstile" /> }));
 
-beforeEach(() => { search = ""; });
+beforeEach(() => { search = ""; authUser = null; });
 
 describe("Report prefill", () => {
   it("a legal category and the item's link arrive chosen, with the fuller form open", () => {
@@ -32,5 +33,28 @@ describe("Report prefill", () => {
     search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "spam" }).toString();
     render(<Report />);
     expect(screen.getAllByRole("radio").every((r) => !(r as HTMLInputElement).checked)).toBe(true);
+  });
+
+  it("a signed-in member's name and email start filled in from the account; the signature does not", () => {
+    authUser = { id: "u1", firstName: "David", lastName: "Franklin", displayName: "Dave", email: "member@example.test" };
+    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "about_me" }).toString();
+    render(<Report />);
+    expect(screen.getByDisplayValue("David Franklin")).toBeTruthy();
+    expect(screen.getByDisplayValue("member@example.test")).toBeTruthy();
+    const signature = screen.getByText(/Signature: type your full name/).parentElement!.querySelector("input")!;
+    expect(signature.value).toBe("");
+  });
+
+  it("falls back to the display name, and leaves a signed-out visitor's fields empty", () => {
+    authUser = { id: "u2", firstName: null, lastName: null, displayName: "Stacey Rivers", email: "s@example.test" };
+    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "copyright" }).toString();
+    const { unmount } = render(<Report />);
+    expect(screen.getByDisplayValue("Stacey Rivers")).toBeTruthy();
+    unmount();
+
+    authUser = null;
+    render(<Report />);
+    expect(screen.queryByDisplayValue("Stacey Rivers")).toBeNull();
+    expect(screen.queryByDisplayValue("s@example.test")).toBeNull();
   });
 });
