@@ -15,11 +15,23 @@
       "type": "choice",
       "options": [
         "feels right",
-        "blur starts too late",
-        "blur starts too early",
-        "the settle fights me"
+        "flash still there",
+        "swap too easy",
+        "swap too hard",
+        "unblur too slow",
+        "unblur too fast"
       ],
-      "text": "Does the blur now start late enough, and does letting go settle the list the way you expect?"
+      "text": "Does the new fact's unblur feel smooth, is the flash gone, and is the swap point far enough?"
+    },
+    {
+      "id": "stuck-blur",
+      "type": "choice",
+      "options": [
+        "never",
+        "once",
+        "more than once"
+      ],
+      "text": "Did the hero ever stay blurred after you stopped scrolling?"
     },
     {
       "id": "own-share",
@@ -34,7 +46,7 @@
       "text": "Anything else?"
     }
   ],
-  "version": 3,
+  "version": 4,
   "answered": {
     "v1": {
       "hero-stop": 5,
@@ -49,6 +61,11 @@
       "snap-feel": "not quite \u2014 too sensitive; blur only once the fact has crossed, and on release settle so the hero is never left blurred",
       "hero-size": "yes",
       "tap-to-hero": "yes",
+      "own-share": 5
+    },
+    "v3": {
+      "hero-stop": 5,
+      "snap-feel": "blur timing right; the new fact should arrive with an unblur; releasing short of halfway flashed the hero; swap should need more travel; a blur stuck once",
       "own-share": 5
     }
   }
