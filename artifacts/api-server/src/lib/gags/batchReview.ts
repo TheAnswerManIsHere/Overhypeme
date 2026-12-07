@@ -19,6 +19,7 @@ import { GAG_EXAMPLE_KINDS, pickSet, type FactGagsView, type GagExampleKind, typ
 
 import { buildFactGagsView } from "./gagView";
 import { approveGagRender, GagError } from "./gagStore";
+import { ordinalsForFacts } from "./ordinals";
 import { logger } from "../logger";
 import { stableStringify } from "../factRenderScenarios";
 
@@ -39,6 +40,8 @@ export interface RenderToReview {
   factText: string;
   gagId: number;
   slot: number;
+  /** Its name: place in the fact's current list (lib/gags/ordinals.ts). */
+  ordinal: number;
   kind: GagExampleKind;
   attemptId: number;
   imageUrl: string | null;
@@ -99,6 +102,7 @@ export async function listRendersToReview(): Promise<{ renders: RenderToReview[]
         factText: r.factText,
         gagId: item.gag.id,
         slot: item.gag.slot,
+        ordinal: item.gag.ordinal,
         kind: item.kind,
         attemptId: item.attemptId,
         imageUrl: item.imageUrl,
@@ -137,7 +141,7 @@ export type BatchOutcome =
  * own scope check (`resolveScope`) refuses anything else. One render's
  * refusal or failure never stops the others.
  */
-export async function approveRenderBatch(items: ApproveBatchItem[], adminId: string): Promise<Array<ApproveBatchItem & BatchOutcome>> {
+export async function approveRenderBatch(items: ApproveBatchItem[], adminId: string): Promise<Array<ApproveBatchItem & BatchOutcome & { ordinal: number | null }>> {
   const out: Array<ApproveBatchItem & BatchOutcome> = [];
   const atTestRenders = new Set(
     (await db.select({ id: pendingReviewsTable.id }).from(pendingReviewsTable)
@@ -160,7 +164,11 @@ export async function approveRenderBatch(items: ApproveBatchItem[], adminId: str
       }
     }
   }
-  return out;
+  // Each outcome is named by its gag's place in the list as it stands after
+  // the batch, the same lists the screen reloads beside it; a gag no longer in
+  // its fact's list has no number (#1669).
+  const ordinals = await ordinalsForFacts(out.map((o) => o.factId));
+  return out.map((o) => ({ ...o, ordinal: ordinals.get(o.gagId) ?? null }));
 }
 
 // ─── Batch publishing ───────────────────────────────────────────────────────
@@ -188,7 +196,7 @@ export interface ReadyToPublish {
   factText: string;
   hashtags: string[];
   revision: string;
-  gags: Array<{ gagId: number; slot: number; examples: Record<GagExampleKind, string | null> }>;
+  gags: Array<{ gagId: number; slot: number; ordinal: number; examples: Record<GagExampleKind, string | null> }>;
 }
 
 /** Facts at Test Renders whose every offered gag has its approved male example (the draft passes the go-live rule). */
@@ -208,7 +216,7 @@ export async function listReadyToPublish(): Promise<{ facts: ReadyToPublish[]; c
       revision: publishRevision(r.factText, hashtags, view),
       gags: view.gags.filter((g) => !g.draftRemoved).sort((a, b) => a.slot - b.slot).map((g) => {
         const set = pickSet(g);
-        return { gagId: g.id, slot: g.slot, examples: Object.fromEntries(GAG_EXAMPLE_KINDS.map((k) => [k, set[k]?.imageUrl ?? null])) as Record<GagExampleKind, string | null> };
+        return { gagId: g.id, slot: g.slot, ordinal: g.ordinal, examples: Object.fromEntries(GAG_EXAMPLE_KINDS.map((k) => [k, set[k]?.imageUrl ?? null])) as Record<GagExampleKind, string | null> };
       }),
     });
   });

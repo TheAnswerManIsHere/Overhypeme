@@ -43,7 +43,7 @@ export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: num
         const hero = picks.male;
         return (
           <div key={g.id} className="rounded-sm border-2 border-border bg-card p-3 space-y-2" data-testid="approved-gag" data-gag-slot={g.slot}>
-            <p className="text-sm font-bold text-foreground">Visual gag {g.slot}</p>
+            <p className="text-sm font-bold text-foreground">Gag {g.ordinal}</p>
             <p className="text-xs text-muted-foreground">{(g.pendingContent ?? g.approvedContent)?.coreSceneOverride ?? ""}</p>
             {!hero && (
               <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="approved-gag-missing">

@@ -40,7 +40,7 @@ const card = (over: Partial<RenderScenarioCard> = {}): RenderScenarioCard => ({
 
 function gag(over: Partial<GagView> = {}): GagView {
   return {
-    id: 7, slot: 1, state: "new", availableToUsers: false, isDefault: false,
+    id: 7, slot: 1, ordinal: 1, state: "new", availableToUsers: false, isDefault: false,
     approvedContent: null, approvedExamples: NONE, grandfathered: false, approvedAt: null,
     pendingContent: scene("{NAME} lifts the moon."), pendingExamples: NONE,
     draftRemoved: false, prefilledUntouched: false,

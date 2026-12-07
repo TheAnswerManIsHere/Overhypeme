@@ -839,8 +839,8 @@ describe("approval renderability gating", () => {
 
     assert.equal(res.status, 409, JSON.stringify(res.body));
     assert.equal(res.body.code, "CONCEPT_MISSING");
-    assert.equal(res.body.error, "Visual gag 1 needs male render approved and needs its description reviewed.");
-    assert.deepEqual(res.body.gaps, [{ slot: 1, missing: ["male"], outdated: [], needsDescription: true }]);
+    assert.equal(res.body.error, "Gag 1 needs male render approved and needs its description reviewed.");
+    assert.deepEqual(res.body.gaps, [{ slot: 1, ordinal: 1, missing: ["male"], outdated: [], needsDescription: true }]);
 
     const [r] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, reviewId));
     assert.equal(r.status, "pending", "a fact without an offered gag must NOT be approved; a waiver flag is ignored");
@@ -1190,7 +1190,7 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
     const blocked = await approve();
     assert.equal(blocked.status, 409, JSON.stringify(blocked.body));
     assert.equal(blocked.body.code, "CONCEPT_MISSING");
-    assert.match(blocked.body.error, /^Visual gag 2 has male render of an older version of it/);
+    assert.match(blocked.body.error, /^Gag 2 has male render of an older version of it/);
     const rows = await db.select().from(factGagsTable).where(eq(factGagsTable.factId, staging.id));
     assert.ok(rows.every((r) => r.approvedContent == null), "nothing was published");
     assert.equal((await db.select().from(factsTable).where(eq(factsTable.id, staging.id)))[0]!.isActive, false);

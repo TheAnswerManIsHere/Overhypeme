@@ -15,10 +15,10 @@ const REPORT: GagFoldReport = {
   fold: { nothing: 2, would_convert: 1, listed: 1, already_converted: 1 },
   cast: { extracted: 2, missing: 2, stale: 0, failed: 1 },
   jobs: { queued: 0, running: 0 },
-  forModerator: [{ gagId: 7, factId: 40, slot: 2, stage: "approved", fold: "listed", cast: "missing", reasons: ["violence is set to soften at mild, which changes what the picture shows"], job: null }],
+  forModerator: [{ gagId: 7, factId: 40, slot: 2, ordinal: 1, stage: "approved", fold: "listed", cast: "missing", reasons: ["violence is set to soften at mild, which changes what the picture shows"], job: null }],
   castMissing: [
-    { gagId: 7, factId: 40, slot: 2, stage: "approved", fold: "listed", cast: "missing", reasons: ["the cast has not been read yet"], job: null },
-    { gagId: 8, factId: 41, slot: 1, stage: "pending", fold: "nothing", cast: "failed", reasons: ['the scene does not show bubble speaker "nurse"'], job: { status: "done", error: null } },
+    { gagId: 7, factId: 40, slot: 2, ordinal: 1, stage: "approved", fold: "listed", cast: "missing", reasons: ["the cast has not been read yet"], job: null },
+    { gagId: 8, factId: 41, slot: 1, ordinal: 1, stage: "pending", fold: "nothing", cast: "failed", reasons: ['the scene does not show bubble speaker "nurse"'], job: { status: "done", error: null } },
   ],
 };
 
@@ -43,10 +43,10 @@ describe("GagFoldPanel", () => {
     expect(counts.textContent).toContain("Listed for a moderator 1");
     expect(counts.textContent).toContain("Cast failed 1");
     const listed = screen.getByTestId("gag-fold-for-moderator");
-    expect(within(listed).getByText(/Fact #40 · gag 2 · approved version/)).toBeTruthy();
+    expect(within(listed).getByText(/Fact #40 · Gag 1 · approved version/)).toBeTruthy();
     expect(within(listed).getByText(/violence is set to soften/)).toBeTruthy();
     const missing = screen.getByTestId("gag-fold-cast-missing");
-    expect(within(missing).getByText(/Fact #41 · gag 1 · pending change/)).toBeTruthy();
+    expect(within(missing).getByText(/Fact #41 · Gag 1 · pending change/)).toBeTruthy();
     expect(within(missing).getByText(/does not show bubble speaker "nurse"/)).toBeTruthy();
     expect(screen.getByTestId("gag-fold-run").textContent).toContain("Run on 4 versions");
   });
