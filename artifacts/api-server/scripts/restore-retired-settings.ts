@@ -14,6 +14,7 @@
  * Reads DATABASE_URL.
  */
 import { pool } from "@workspace/db";
+import { restoreRetiredSettings } from "../src/lib/retiredSettingsRestore.js";
 
 const apply = process.argv.includes("--apply");
 
@@ -21,24 +22,9 @@ async function main(): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const settings = await client.query(
-      `INSERT INTO admin_config
-         SELECT (jsonb_populate_record(NULL::admin_config, r.row)).*
-           FROM retired_settings_capture r
-          WHERE r.source = 'admin_config'
-       ON CONFLICT (key) DO NOTHING
-       RETURNING key`,
-    );
-    const cells = await client.query(
-      `INSERT INTO tier_feature_permissions
-         SELECT (jsonb_populate_record(NULL::tier_feature_permissions, r.row)).*
-           FROM retired_settings_capture r
-          WHERE r.source = 'tier_feature_permissions'
-       ON CONFLICT (tier, feature_key) DO NOTHING
-       RETURNING tier`,
-    );
+    const { settings, cells } = await restoreRetiredSettings(client);
     process.stdout.write(
-      `${apply ? "Restored" : "Would restore"} ${settings.rowCount} settings rows and ${cells.rowCount} entitlement rows.\n`,
+      `${apply ? "Restored" : "Would restore"} ${settings} settings rows and ${cells} entitlement rows.\n`,
     );
     await client.query(apply ? "COMMIT" : "ROLLBACK");
   } catch (err) {

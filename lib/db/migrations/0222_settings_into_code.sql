@@ -7,7 +7,8 @@
 -- No table is dropped: Replit's publish applies dev's schema before this
 -- runner, so a drop here could remove production's rows before the capture.
 --
--- What it does, in one transaction:
+-- What it does, in one transaction, holding EXCLUSIVE locks on the three
+-- source tables from before its first read to its commit:
 --   1. Creates `retired_settings_capture` (IF NOT EXISTS: Replit's publish may
 --      have created it already, empty).
 --   2. admin_config: every row is classified against the code registry
@@ -16,20 +17,23 @@
 --        lever or running state         -> kept, untouched
 --        moved, stored value = code     -> archived (matched), deleted
 --        moved, stored value <> code    -> REFUSES, naming every difference
---          except one known development-only value, archived as dev_value
---          and deleted: nsfw_classifier_fail_open = 'true', hand-set on the
---          Repl's dev database (0113's note); production holds 'false'
---          (read 2026-12-07), so the exception never applies there
+--          except one known development-only row, archived as dev_value
+--          and deleted: nsfw_classifier_fail_open = 'true' last updated
+--          2026-05-16 23:49:32.739497+00, hand-set on the Repl's dev database
+--          (0113's note; read 2026-12-07). Production holds 'false' (updated
+--          2026-10-30), and any other differing row, production's included,
+--          refuses
 --        retired (no reader)            -> archived (retired), deleted
 --        unknown key                    -> REFUSES, naming it
 --        absent                         -> nothing
---   3. tier_feature_permissions: every stored cell is compared with
---      ENTITLEMENT_GRID (lib/featureAccess.ts); any difference REFUSES, naming
---      each cell. A row for a feature the grid no longer names (beta_overlay)
---      must be off. A cell with no row is counted and changes nothing — the
---      plan's matrix (absent: nothing); production and dev hold all 32, read
---      2026-12-07, and a re-run finds the table empty.
---      Then every row is archived (matched) and deleted.
+--   3. tier_feature_permissions: every cell featureAccess resolved (a
+--      missing row denied) is compared with ENTITLEMENT_GRID
+--      (lib/featureAccess.ts): a stored cell that differs, or a missing cell
+--      code grants, REFUSES, naming each; a missing cell code also denies
+--      changes nothing and is counted. A row for a feature no code reads
+--      (beta_overlay; engine_experiments on dev) grants nothing either way and
+--      is archived with the rest. Production and dev hold every cell (read
+--      2026-12-07). A re-run finds the grid already archived and skips this.
 --   4. tier_feature_permission_audit: every row is copied to the archive
 --      (history) and LEFT in place; entitlement_grid_revision is left too.
 --      Both tables are dropped in a later release, once the capture is
@@ -78,6 +82,12 @@ DECLARE
   n_absent int := 0;
   n_unarchived int;
 BEGIN
+  -- No other writer may change a source row between its comparison, its
+  -- archive and its deletion: during a publish the previous release still
+  -- serves, and its settings and grid writes are not under the runner's
+  -- advisory lock. EXCLUSIVE blocks writes and lets reads through, for this
+  -- transaction (Codex, PR #1694 round 1).
+  LOCK TABLE admin_config, tier_feature_permissions, tier_feature_permission_audit IN EXCLUSIVE MODE;
   DROP TABLE IF EXISTS pg_temp._moved, pg_temp._retired, pg_temp._kept, pg_temp._grid;
   CREATE TEMP TABLE _moved (key text PRIMARY KEY, code_value text NOT NULL) ON COMMIT DROP;
   INSERT INTO _moved (key, code_value) VALUES
@@ -142,7 +152,7 @@ BEGIN
   SELECT string_agg(format('%s (stored %L, code %L)', c.key, c.value, m.code_value), '; ' ORDER BY c.key) INTO differences
     FROM admin_config c JOIN _moved m ON m.key = c.key
    WHERE c.value <> m.code_value
-     AND NOT (c.key = 'nsfw_classifier_fail_open' AND c.value = 'true');
+     AND NOT (c.key = 'nsfw_classifier_fail_open' AND c.value = 'true' AND c.updated_at = '2026-05-16 23:49:32.739497+00');
   IF differences IS NOT NULL THEN
     RAISE EXCEPTION '0222: settings differ from the values code now holds; set code to the stored value, or name the change, first: %', differences;
   END IF;
@@ -179,22 +189,28 @@ BEGIN
     ('admin', 'ads_free', true),
     ('admin', 'remove_watermark', true);
 
-  SELECT string_agg(d, '; ' ORDER BY d) INTO grid_differences FROM (
-    SELECT format('%s/%s (stored %s, code %s)', g.tier, g.feature_key, p.enabled::text, g.enabled::text) AS d
-      FROM _grid g
-      JOIN tier_feature_permissions p ON p.tier = g.tier AND p.feature_key = g.feature_key
-     WHERE p.enabled <> g.enabled
-    UNION ALL
-    SELECT format('%s/%s (stored true for a feature the grid no longer names)', p.tier, p.feature_key)
-      FROM tier_feature_permissions p
-     WHERE p.enabled
-       AND NOT EXISTS (SELECT 1 FROM _grid g WHERE g.tier = p.tier AND g.feature_key = p.feature_key)
-  ) x;
-  IF grid_differences IS NOT NULL THEN
-    RAISE EXCEPTION '0222: entitlement cells differ from ENTITLEMENT_GRID: %', grid_differences;
+  -- Compared until the grid has been moved: a re-run finds the table empty
+  -- and the archive holding it, and has nothing to compare.
+  IF NOT EXISTS (SELECT 1 FROM retired_settings_capture WHERE source = 'tier_feature_permissions') THEN
+    SELECT string_agg(d, '; ' ORDER BY d) INTO grid_differences FROM (
+      SELECT format('%s/%s (stored %s, code %s)', g.tier, g.feature_key, p.enabled::text, g.enabled::text) AS d
+        FROM _grid g
+        JOIN tier_feature_permissions p ON p.tier = g.tier AND p.feature_key = g.feature_key
+       WHERE p.enabled <> g.enabled
+      UNION ALL
+      -- A missing row denied; code granting that cell would change a grant.
+      SELECT format('%s/%s (no row, so denied; code grants it)', g.tier, g.feature_key)
+        FROM _grid g
+       WHERE g.enabled
+         AND NOT EXISTS (SELECT 1 FROM tier_feature_permissions p WHERE p.tier = g.tier AND p.feature_key = g.feature_key)
+    ) x;
+    IF grid_differences IS NOT NULL THEN
+      RAISE EXCEPTION '0222: entitlement cells differ from ENTITLEMENT_GRID: %', grid_differences;
+    END IF;
+    -- Missing cells code also denies: no change; counted.
+    SELECT count(*) INTO n_absent FROM _grid g
+     WHERE NOT EXISTS (SELECT 1 FROM tier_feature_permissions p WHERE p.tier = g.tier AND p.feature_key = g.feature_key);
   END IF;
-  SELECT count(*) INTO n_absent FROM _grid g
-   WHERE NOT EXISTS (SELECT 1 FROM tier_feature_permissions p WHERE p.tier = g.tier AND p.feature_key = g.feature_key);
 
   -- Archive, then delete only what was archived.
   INSERT INTO retired_settings_capture (source, item_key, state, stored_value, code_value, row)

@@ -727,6 +727,7 @@ async function purgeAccount(userId: string): Promise<void> {
     await tx.execute(sql`UPDATE pending_reviews SET reviewed_by_id = NULL WHERE reviewed_by_id = ${userId}`);
     // A legal report keeps the account it was made from only in its form: it goes with the account (Codex, PR #1517 round 7).
     await tx.execute(sql`UPDATE content_reports SET form = form - 'signedInAs' WHERE form->>'signedInAs' = ${userId}`);
+    await clearDeletedAccountFromArchive(tx, userId);
     await tx.execute(sql`UPDATE pending_reviews SET production_rejected_by_id = NULL WHERE production_rejected_by_id = ${userId}`);
     await tx.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId));
     await tx.delete(userAiImagesTable).where(eq(userAiImagesTable.userId, userId));
@@ -905,4 +906,16 @@ export async function runAccountDeletionWorker(opts: { userIds?: string[]; now?:
   }
   if (counts.selected > 0 || counts.failed > 0) logger.info(counts, "[account-deletion] worker run");
   return counts;
+}
+
+/**
+ * Settings and entitlement history retired into code (migration 0222,
+ * `retired_settings_capture`) keep their rows, not the person: the archived
+ * copies of `admin_config.updated_by_id` and `tier_feature_permission_audit.actor_id`
+ * have no foreign key to clear them, so the purge clears them here (launch
+ * Phase 13, increment 6; Codex, PR #1694 round 1).
+ */
+export async function clearDeletedAccountFromArchive(ex: { execute: (q: SQL) => Promise<unknown> }, userId: string): Promise<void> {
+  await ex.execute(sql`UPDATE retired_settings_capture SET row = jsonb_set(row, '{updated_by_id}', 'null') WHERE row->>'updated_by_id' = ${userId}`);
+  await ex.execute(sql`UPDATE retired_settings_capture SET row = jsonb_set(row, '{actor_id}', 'null') WHERE row->>'actor_id' = ${userId}`);
 }

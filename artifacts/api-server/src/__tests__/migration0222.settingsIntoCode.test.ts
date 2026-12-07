@@ -18,8 +18,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PoolClient } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { pool } from "@workspace/db";
 import { MOVED_SETTINGS, RETIRED_SETTING_KEYS } from "../lib/settingsRegistry.js";
+import { restoreRetiredSettings } from "../lib/retiredSettingsRestore.js";
+import { clearDeletedAccountFromArchive } from "../lib/accountDeletion.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
@@ -220,7 +223,7 @@ for (const upgradePath of ["runner", "replit"] as const) {
         });
         const before = await snapshot();
         const [notice] = await migrate(c);
-        assert.match(notice!, /settings moved into code 0 \(matched 0, development value 0\), retired 0, kept 11; entitlement cells retired 0 \(absent 28\); audit rows archived and kept 2/);
+        assert.match(notice!, /settings moved into code 0 \(matched 0, development value 0\), retired 0, kept 11; entitlement cells retired 0 \(absent 0\); audit rows archived and kept 2/);
         assert.deepEqual(await snapshot(), before);
       });
     });
@@ -228,12 +231,30 @@ for (const upgradePath of ["runner", "replit"] as const) {
 }
 
 describe("migration 0222 refuses rather than change a value", () => {
-  it("counts a grid cell with no row and changes nothing for it (the plan's matrix: absent, nothing)", async () => {
+  it("counts a missing grid cell the code also denies, and changes nothing for it", async () => {
     await inRolledBackTx(async (c) => {
       await stageProduction(c, "runner");
-      await c.query("DELETE FROM tier_feature_permissions WHERE tier = 'legendary'");
+      await c.query("DELETE FROM tier_feature_permissions WHERE tier = 'registered'");
       const [notice] = await migrate(c);
       assert.match(notice!, /entitlement cells retired 24 \(absent 7\)/);
+    });
+  });
+
+  it("refuses a missing grid cell the code grants: the previous release denied it", async () => {
+    await inRolledBackTx(async (c) => {
+      await stageProduction(c, "runner");
+      await c.query("DELETE FROM tier_feature_permissions WHERE tier = 'legendary' AND feature_key = 'ads_free'");
+      assert.match(await refusal(c), /legendary\/ads_free \(no row, so denied; code grants it\)/);
+    });
+  });
+
+  it("archives a stored cell for a feature no code reads, on or off (dev holds engine_experiments on)", async () => {
+    await inRolledBackTx(async (c) => {
+      await stageProduction(c, "runner");
+      await c.query("INSERT INTO tier_feature_permissions (tier, feature_key, enabled) VALUES ('legendary', 'engine_experiments', true), ('admin', 'engine_experiments', true)");
+      await migrate(c);
+      const rows = (await c.query("SELECT item_key, stored_value FROM retired_settings_capture WHERE item_key LIKE '%/engine_experiments' ORDER BY 1")).rows;
+      assert.deepEqual(rows, [{ item_key: "admin/engine_experiments", stored_value: "true" }, { item_key: "legendary/engine_experiments", stored_value: "true" }]);
     });
   });
 
@@ -260,22 +281,87 @@ describe("migration 0222 refuses rather than change a value", () => {
       await stageProduction(c, "runner");
       await c.query("UPDATE tier_feature_permissions SET enabled = true WHERE tier = 'registered' AND feature_key = 'ads_free'");
       await c.query("UPDATE tier_feature_permissions SET enabled = false WHERE tier = 'admin' AND feature_key = 'remove_watermark'");
-      await c.query("UPDATE tier_feature_permissions SET enabled = true WHERE tier = 'unregistered' AND feature_key = 'beta_overlay'");
       const message = await refusal(c);
       assert.match(message, /registered\/ads_free \(stored true, code false\)/);
       assert.match(message, /admin\/remove_watermark \(stored false, code true\)/);
-      assert.match(message, /unregistered\/beta_overlay \(stored true for a feature the grid no longer names\)/);
     });
   });
 
-  it("archives the development database's hand-set NSFW fail-open as a development value; production holds false", async () => {
+  it("archives dev's hand-set NSFW fail-open row, and only that exact row, as a development value", async () => {
     await inRolledBackTx(async (c) => {
       await stageProduction(c, "runner", { nsfw_classifier_fail_open: "true" });
+      await c.query("UPDATE admin_config SET updated_at = '2026-05-16 23:49:32.739497+00' WHERE key = 'nsfw_classifier_fail_open'");
       const [notice] = await migrate(c);
       assert.match(notice!, /development value 1/);
       const [row] = (await c.query("SELECT state, stored_value, code_value FROM retired_settings_capture WHERE item_key = 'nsfw_classifier_fail_open'")).rows;
       assert.deepEqual(row, { state: "dev_value", stored_value: "true", code_value: "false" });
+    });
+  });
+
+  it("refuses NSFW fail-open 'true' on any other row, production's included", async () => {
+    await inRolledBackTx(async (c) => {
+      await stageProduction(c, "runner", { nsfw_classifier_fail_open: "true" });
+      assert.match(await refusal(c), /nsfw_classifier_fail_open \(stored 'true', code 'false'\)/);
       assert.equal(PRODUCTION_CONFIG.nsfw_classifier_fail_open, "false");
+    });
+  });
+
+  it("holds the source tables against other writers until it commits", async () => {
+    const other = await pool.connect();
+    try {
+      await inRolledBackTx(async (c) => {
+        await stageProduction(c, "runner");
+        await migrate(c);
+        // The migration's transaction is still open: a competing write waits.
+        await other.query("SET lock_timeout = '300ms'");
+        for (const write of [
+          "UPDATE admin_config SET value = value WHERE key = 'stripe_live_mode'",
+          "INSERT INTO tier_feature_permissions (tier, feature_key, enabled) VALUES ('registered', 'ads_free', true)",
+          "INSERT INTO tier_feature_permission_audit (tier, feature_key, enabled_after) VALUES ('registered', 'ads_free', true)",
+        ]) {
+          await assert.rejects(other.query(write), /lock timeout/, write);
+        }
+        // Reads are not blocked.
+        await other.query("SELECT count(*) FROM admin_config");
+      });
+    } finally {
+      await other.query("RESET lock_timeout").catch(() => {});
+      other.release();
+    }
+  });
+
+  it("restores every deleted row from the archive, an updater whose account is gone as nobody", async () => {
+    await inRolledBackTx(async (c) => {
+      await stageProduction(c, "runner");
+      await c.query("INSERT INTO users (id, email) VALUES ('t0222-gone', 't0222-gone@test.local')");
+      await c.query("UPDATE admin_config SET updated_by_id = 't0222-gone' WHERE key = 'heat_weight_share'");
+      await migrate(c);
+      await c.query("DELETE FROM users WHERE id = 't0222-gone'");
+      const restored = await restoreRetiredSettings(c);
+      assert.deepEqual(restored, { settings: Object.keys(MOVED_SETTINGS).length + RETIRED_SETTING_KEYS.length, cells: 32 });
+      const [row] = (await c.query("SELECT value, updated_by_id FROM admin_config WHERE key = 'heat_weight_share'")).rows;
+      assert.deepEqual(row, { value: "3", updated_by_id: null });
+    });
+  });
+
+  it("account deletion clears the person from the archive and keeps the rows", async () => {
+    await inRolledBackTx(async (c) => {
+      await stageProduction(c, "runner");
+      await c.query("INSERT INTO users (id, email) VALUES ('t0222-admin', 't0222-admin@test.local'), ('t0222-other', 't0222-other@test.local')");
+      await c.query("UPDATE admin_config SET updated_by_id = 't0222-admin' WHERE key = 'heat_weight_share'");
+      await c.query("UPDATE admin_config SET updated_by_id = 't0222-other' WHERE key = 'heat_weight_made'");
+      await c.query("UPDATE tier_feature_permission_audit SET actor_id = 't0222-admin'");
+      await migrate(c);
+      await clearDeletedAccountFromArchive(drizzle(c), "t0222-admin");
+      const ids = (await c.query(
+        "SELECT item_key, row->>'updated_by_id' AS u, row->>'actor_id' AS a FROM retired_settings_capture WHERE item_key IN ('heat_weight_share', 'heat_weight_made') OR source = 'tier_feature_permission_audit' ORDER BY item_key",
+      )).rows;
+      assert.equal(ids.length, 4, "the rows stay");
+      for (const r of ids) {
+        assert.notEqual(r.u, "t0222-admin");
+        assert.notEqual(r.a, "t0222-admin");
+      }
+      assert.equal(ids.find((r) => r.item_key === "heat_weight_made")!.u, "t0222-other", "another person's id is untouched");
     });
   });
 
