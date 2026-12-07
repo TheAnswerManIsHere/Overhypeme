@@ -1,6 +1,6 @@
 ---
 name: overhype-design
-description: Use when building, editing, or styling any frontend for overhype.me — React components, pages, fact cards, meme layouts, modals, or navigation. Defines brand tokens (colors, typography, spacing), component patterns, and anti-patterns to avoid.
+description: Use when building, editing, or styling any frontend for overhype.me — React components, pages, fact cards, meme layouts, modals, navigation, or UI copy (admin pages included, for copy). Defines brand tokens (colors, typography, spacing), component patterns, and anti-patterns to avoid.
 ---
 
 # overhype.me Design System
@@ -49,6 +49,7 @@ LEGEND is framed as **identity acquisition**, not feature unlock. Visual treatme
 - Detect hover capability with `@media (hover: hover) and (pointer: fine)`, never viewport width. Touch devices should not get hover-only affordances.
 - Captcha appears inline at the moment of action for unauthenticated users, not as a gate before they see content.
 - Errors are short, direct, in-context. No generic "Something went wrong."
+- **Err on the side of being too clear** (David, 2026-12-07, failing a UAT step on terse admin counts). Every number, status and label says what it counts and why it exists, in plain words a reader meeting the page cold understands: use the reader's words, never an internal nickname (on an admin page, that includes naming the outside service a number is about), spell out each state ("still needed", "waiting to be deleted", "could not be deleted yet") rather than shorthand like "1 in use", and add a sentence of explanation and a "when to worry" line where a reader would otherwise have to guess whether to act. Admin pages included; brevity never wins over being understood.
 - **A new surface ships with its accessibility scan entry** (`artifacts/overhype-me/e2e/a11y/inventory.ts`) and, if it has a form or a multi-step flow, a keyboard journey (`e2e/a11yJourneys.spec.ts`); the keyboard walk (`a11yKeyboard.spec.ts`) covers its entry by itself. The guard fails a route with no entry and any finding not already in its baseline, which only shrinks (Issue #1596). Keep the focus indicator (never `outline-none` without a replacement ring), build windows on the shared dialog or `FocusedDialog` (with `onEscape`), make every clickable thing a button or link and never take a usable control out of the Tab order, give a hand-built tab list or radio group `rovingKeys` and `rovingTabIndex` (`lib/rovingFocus.ts`), let a result that replaces a form take focus (`useFocusWhenLost`), and let animation follow `prefers-reduced-motion`.
 
 ## Anti-patterns to avoid
