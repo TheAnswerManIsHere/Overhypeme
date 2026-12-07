@@ -14,7 +14,7 @@ import { buildFactSummaries } from "../lib/factSummaries";
 import { parseFilterParam } from "../lib/textMatch";
 import { requireAdmin } from "./admin";
 import { z } from "zod";
-import { bounded, textId } from "../lib/adminInputBounds";
+import { bounded, userIdParams } from "../lib/adminInputBounds";
 
 const router: IRouter = Router();
 
@@ -85,7 +85,7 @@ router.put("/users/me/handle", async (req: Request, res: Response) => {
 // POST /admin/users/:id/handle/reassign — the remedy for a handle that should
 // not stand: a system-assigned one, the old one held redirecting nowhere, the
 // admin named on the history row. Not one of the member's two changes.
-router.post("/admin/users/:id/handle/reassign", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
+router.post("/admin/users/:id/handle/reassign", requireAdmin, bounded({ params: userIdParams }), async (req: Request, res: Response) => {
   const result = await reassignHandle(String(req.params["id"] ?? ""), req.user!.id);
   if (result.outcome === "not_found") { res.status(404).json({ error: "User not found" }); return; }
   res.json(result);

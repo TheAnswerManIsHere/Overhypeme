@@ -23,7 +23,7 @@ import { clearSignInThrottle } from "../lib/signInThrottle";
 import { logger } from "../lib/logger";
 import { requestAccess, startViewing, SupportRefusal } from "../lib/supportViewing";
 import { requireAdmin } from "./admin";
-import { bounded, pageQuery, text, textId } from "../lib/adminInputBounds";
+import { bounded, pageQuery, text, textId, userIdParams } from "../lib/adminInputBounds";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -59,10 +59,10 @@ function tabRead(name: string, read: (id: string, email: string | null) => Promi
   };
 }
 
-router.get("/admin/users/:id/account", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), tabRead("the account", (id) => readMemberAccount(id)));
-router.get("/admin/users/:id/sign-in", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), tabRead("sign-in", readMemberSignIn));
-router.get("/admin/users/:id/email", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), tabRead("email and support", readMemberEmail));
-router.get("/admin/users/:id/content", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), tabRead("content and safety", (id) => readMemberContent(id)));
+router.get("/admin/users/:id/account", requireAdmin, bounded({ params: userIdParams }), tabRead("the account", (id) => readMemberAccount(id)));
+router.get("/admin/users/:id/sign-in", requireAdmin, bounded({ params: userIdParams }), tabRead("sign-in", readMemberSignIn));
+router.get("/admin/users/:id/email", requireAdmin, bounded({ params: userIdParams }), tabRead("email and support", readMemberEmail));
+router.get("/admin/users/:id/content", requireAdmin, bounded({ params: userIdParams }), tabRead("content and safety", (id) => readMemberContent(id)));
 
 const storage = new ObjectStorageService();
 
@@ -75,7 +75,7 @@ const storage = new ObjectStorageService();
  * content is a 404, as is any file child safety governs.
  */
 router.get("/admin/users/:id/content/image", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   query: z.strictObject({ kind: text(40).optional(), key: text(1000).optional() }),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
@@ -153,7 +153,7 @@ async function runTool(req: Request, res: Response, name: string, act: (tx: Tx, 
  * account. Refused while suspended: recovery is closed then, as at
  * forgot-password. An account with no password yet gets it too, as there.
  */
-router.post("/admin/users/:id/send-password-reset", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), (req, res) => runTool(req, res, "send-password-reset", async (tx, member, adminId) => {
+router.post("/admin/users/:id/send-password-reset", requireAdmin, bounded({ params: userIdParams }), (req, res) => runTool(req, res, "send-password-reset", async (tx, member, adminId) => {
   if (!member.email) throw new Refusal("They have no email address to send it to.");
   if (member.suspendedAt) throw new Refusal("They are suspended, and recovery is closed while an account is suspended. Unsuspend them first.");
   await queuePasswordResetEmail(tx, member.id, member.email);
@@ -166,7 +166,7 @@ router.post("/admin/users/:id/send-password-reset", requireAdmin, bounded({ para
  * address when there is one (it confirms the change), else to the address on
  * the account while it is unverified.
  */
-router.post("/admin/users/:id/send-verification", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), (req, res) => runTool(req, res, "send-verification", async (tx, member, adminId) => {
+router.post("/admin/users/:id/send-verification", requireAdmin, bounded({ params: userIdParams }), (req, res) => runTool(req, res, "send-verification", async (tx, member, adminId) => {
   const pending = member.pendingEmail ?? null;
   const to = pending ?? member.email;
   if (!to) throw new Refusal("They have no email address to send it to.");
@@ -177,7 +177,7 @@ router.post("/admin/users/:id/send-verification", requireAdmin, bounded({ params
 }));
 
 /** End every sign-in the member has, on every device. Not for the admin's own account: that would end this console. */
-router.post("/admin/users/:id/sign-out-everywhere", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), (req, res) => runTool(req, res, "sign-out-everywhere", async (tx, member, adminId) => {
+router.post("/admin/users/:id/sign-out-everywhere", requireAdmin, bounded({ params: userIdParams }), (req, res) => runTool(req, res, "sign-out-everywhere", async (tx, member, adminId) => {
   if (member.id === adminId) throw new Refusal("That's you. Sign yourself out from your own Profile instead.");
   const ended = await revokeUserSessions(tx, member.id);
   if (ended === 0) return "They had no live sign-ins. Nothing to end.";
@@ -186,7 +186,7 @@ router.post("/admin/users/:id/sign-out-everywhere", requireAdmin, bounded({ para
 }));
 
 /** Remove the sign-in counter for the member's address, so they can try again now. Other limits are untouched. */
-router.post("/admin/users/:id/clear-sign-in-throttle", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), (req, res) => runTool(req, res, "clear-sign-in-throttle", async (tx, member, adminId) => {
+router.post("/admin/users/:id/clear-sign-in-throttle", requireAdmin, bounded({ params: userIdParams }), (req, res) => runTool(req, res, "clear-sign-in-throttle", async (tx, member, adminId) => {
   if (!member.email) throw new Refusal("They have no email address, so no sign-in is counted against one.");
   const attempts = await clearSignInThrottle(tx, member.email);
   if (attempts === 0) return "No sign-in attempts were being counted. Nothing to clear.";
@@ -232,7 +232,7 @@ async function supportStep(req: Request, res: Response, name: string, step: (adm
  * emailed a link whose page asks them to Allow. A newer ask replaces an older
  * unanswered one. The grant row is History's record of the ask.
  */
-router.post("/admin/users/:id/support-access", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), (req, res) => supportStep(req, res, "support-access", async (adminId, memberId) => {
+router.post("/admin/users/:id/support-access", requireAdmin, bounded({ params: userIdParams }), (req, res) => supportStep(req, res, "support-access", async (adminId, memberId) => {
   const { requestExpiresAt } = await requestAccess(adminId, memberId);
   return { message: `Asked. They've been emailed a link to allow it; the request stays open until ${requestExpiresAt.toUTCString()}.` };
 }));
@@ -242,7 +242,7 @@ router.post("/admin/users/:id/support-access", requireAdmin, bounded({ params: z
  * credential once; the page holds it for itself and confirms with it, which
  * is when the viewing goes live and this admin session is parked.
  */
-router.post("/admin/users/:id/viewings", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), (req, res) => supportStep(req, res, "viewing-start", async (adminId, memberId) => {
+router.post("/admin/users/:id/viewings", requireAdmin, bounded({ params: userIdParams }), (req, res) => supportStep(req, res, "viewing-start", async (adminId, memberId) => {
   const sid = req.authSessionId;
   if (!sid) throw new SupportRefusal("Your own sign-in couldn't be read. Sign in again.", 401);
   const { credential } = await startViewing(adminId, sid, memberId);

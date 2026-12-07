@@ -7,7 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { bounded, intId, text } from "../lib/adminInputBounds";
+import { bounded, text, idParams } from "../lib/adminInputBounds";
 import { db } from "@workspace/db";
 import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, memesTable, preservationClaimsTable, uploadImageMetadataTable, userAiImagesTable, usersTable, type ContentReport, type KnownCopy, type PreservationClaim } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
@@ -245,7 +245,7 @@ router.get("/admin/reports", requireAdmin, bounded({
  * exists, else the original. Never for a report about a minor, and never for
  * material child safety governs.
  */
-router.get("/admin/reports/:id/image", requireAdmin, bounded({ params: z.strictObject({ id: intId }) }), async (req, res) => {
+router.get("/admin/reports/:id/image", requireAdmin, bounded({ params: idParams }), async (req, res) => {
   const id = idParam(req);
   if (id === null) { res.status(400).json({ error: "Invalid id" }); return; }
   const [r] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, id)).limit(1);
@@ -278,7 +278,7 @@ router.get("/admin/reports/:id/image", requireAdmin, bounded({ params: z.strictO
 /** A report action that takes an optional recorded note. */
 function noteAction(path: string, run: (id: number, adminId: string, note: string | null) => Promise<unknown>): void {
   router.post(`/admin/reports/:id/${path}`, requireAdmin, bounded({
-    params: z.strictObject({ id: intId }),
+    params: idParams,
     body: z.strictObject({ note: text(2000).optional() }),
   }), async (req, res) => {
     const id = idParam(req);
@@ -293,7 +293,7 @@ noteAction("dismiss", dismissReport);
 noteAction("child-safety", confirmChildSafety);
 noteAction("not-child-safety", notChildSafety);
 
-router.post("/admin/reports/:id/assess", requireAdmin, bounded({ params: z.strictObject({ id: intId }) }), async (req, res) => {
+router.post("/admin/reports/:id/assess", requireAdmin, bounded({ params: idParams }), async (req, res) => {
   const id = idParam(req);
   if (id === null) { res.status(400).json({ error: "Invalid request" }); return; }
   res.setHeader("Cache-Control", "private, no-store");
@@ -301,7 +301,7 @@ router.post("/admin/reports/:id/assess", requireAdmin, bounded({ params: z.stric
 });
 
 router.post("/admin/restrictions/:id/lift", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
   body: z.strictObject({ reason: text(2000).optional() }),
 }), async (req, res) => {
   const id = idParam(req);

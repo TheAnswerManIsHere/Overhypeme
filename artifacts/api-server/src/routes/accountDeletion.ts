@@ -15,7 +15,7 @@ import { FRESH_SIGN_IN_MS, getSession } from "../lib/auth";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { requireAdmin } from "./admin";
 import { z } from "zod";
-import { bounded, textId } from "../lib/adminInputBounds";
+import { bounded, userIdParams } from "../lib/adminInputBounds";
 import { unspentPaidCredits } from "../lib/credits/reversals";
 
 const router: IRouter = Router();
@@ -134,7 +134,7 @@ router.get("/admin/account-deletions", requireAdmin, bounded(), async (_req: Req
 });
 
 // POST /admin/users/:id/deletion/purge-now — the panel's Purge now.
-router.post("/admin/users/:id/deletion/purge-now", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
+router.post("/admin/users/:id/deletion/purge-now", requireAdmin, bounded({ params: userIdParams }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   try {
     assertNotSelfDemotion(req.user?.id, id);
@@ -151,7 +151,7 @@ router.post("/admin/users/:id/deletion/purge-now", requireAdmin, bounded({ param
 
 // POST /admin/users/:id/deletion/cancel — keep the account on its owner's
 // behalf (they are emailed, as when they keep it themselves).
-router.post("/admin/users/:id/deletion/cancel", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
+router.post("/admin/users/:id/deletion/cancel", requireAdmin, bounded({ params: userIdParams }), async (req: Request, res: Response) => {
   const outcome = await cancelAccountDeletion(String(req.params["id"] ?? ""), { audit: { actorId: req.user?.id ?? null } });
   if (outcome === "cancelled") { res.json({ cancelled: true }); return; }
   if (outcome === "too_late") {

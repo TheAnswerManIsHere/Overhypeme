@@ -16,7 +16,7 @@ import {
 } from "@workspace/db/schema";
 import { eq, desc, sql, and, or, ilike, count, inArray } from "drizzle-orm";
 import { requireAdmin } from "./admin";
-import { bounded, int, intId, qInt, qSearch, text } from "../lib/adminInputBounds";
+import { bounded, intId, qInt, qSearch, text, posInt, bigId, qPage } from "../lib/adminInputBounds";
 import { embedFactAsync } from "../lib/embeddings";
 import { renderCanonical } from "../lib/renderCanonical";
 import { logActivity } from "../lib/activity";
@@ -116,7 +116,6 @@ const idParam = { id: intId };
 const HASHTAG_MAX = 200;
 const NOTE_MAX = 500;
 /** An id the review screen names in a body (reading runs, attempts). */
-const bigId = int(1, Number.MAX_SAFE_INTEGER);
 const decisionBody = z.strictObject({
   adminNote: text(NOTE_MAX).optional(),
   hashtags: z.array(text(HASHTAG_MAX)).max(FACT_HASHTAG_LIMIT).optional(),
@@ -294,7 +293,7 @@ router.get("/admin/reviews/count", requireAdmin, bounded(), async (_req: Request
 router.get("/admin/reviews", requireAdmin, bounded({
   query: z.strictObject({
     status: z.enum(["pending", "approved", "rejected", "all"]).optional(),
-    page: qInt(1, 1_000_000).optional(),
+    page: qPage.optional(),
     limit: qInt(1, 100).optional(),
     q: qSearch.optional(),
     stage: text(64).optional(),
@@ -725,7 +724,7 @@ const PublishBatchBody = z.object({
 router.post("/admin/reviews/publish-batch", requireAdmin, bounded({
   body: z.strictObject({
     facts: z.array(z.strictObject({
-      reviewId: int(1, 2_147_483_647).optional(),
+      reviewId: posInt.optional(),
       revision: text(64).optional(),
     })).max(PUBLISH_BATCH_MAX).optional(),
   }),

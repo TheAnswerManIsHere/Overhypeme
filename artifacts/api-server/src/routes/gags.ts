@@ -57,7 +57,7 @@ import {
 } from "@workspace/api-zod";
 import { z } from "zod";
 import { requireAdmin } from "./admin";
-import { bounded, int, intId, text } from "../lib/adminInputBounds";
+import { bounded, int, intId, text, posInt, bigId } from "../lib/adminInputBounds";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { recordAdminAction } from "../lib/adminActions";
 import {
@@ -140,10 +140,10 @@ const gagContentBounds = z.strictObject({
   updatedAt: text(40).optional(),
 });
 
-const reviewScopeBody = z.strictObject({ reviewId: int(1, 2_147_483_647).optional() });
+const reviewScopeBody = z.strictObject({ reviewId: posInt.optional() });
 const gagBodyBounds = {
   content: gagContentBounds.optional(),
-  reviewId: int(1, 2_147_483_647).optional(),
+  reviewId: posInt.optional(),
 };
 
 // One model call per request, on a moderator's draft; the same ceiling as the tokenize route's.
@@ -273,7 +273,7 @@ router.put("/admin/facts/:factId/gags/:gagId/description", requireAdmin, bounded
   body: z.strictObject({
     contentFingerprint: text(64).optional(),
     text: text(DESCRIPTION_MAX_CHARS * 2).optional(),
-    reviewId: int(1, 2_147_483_647).optional(),
+    reviewId: posInt.optional(),
   }),
 }), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
@@ -309,7 +309,7 @@ router.post("/admin/facts/:factId/gags/:gagId/remove", requireAdmin, bounded({
 
 router.post("/admin/facts/:factId/gags/:gagId/approve", requireAdmin, bounded({
   params: z.strictObject(gagIdParam),
-  body: z.strictObject({ attemptId: int(1, Number.MAX_SAFE_INTEGER).optional(), reviewId: int(1, 2_147_483_647).optional() }),
+  body: z.strictObject({ attemptId: bigId.optional(), reviewId: posInt.optional() }),
 }), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -330,7 +330,7 @@ router.post("/admin/facts/:factId/gags/:gagId/renders", requireAdmin, bounded({
   body: z.strictObject({
     kinds: z.array(z.enum(GAG_EXAMPLE_KINDS)).max(GAG_EXAMPLE_KINDS.length).optional(),
     redraw: z.boolean().optional(),
-    reviewId: int(1, 2_147_483_647).optional(),
+    reviewId: posInt.optional(),
   }),
 }), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
@@ -436,8 +436,8 @@ const approveBatchBodySchema = z.object({
     reviewId: pgIntIdSchema,
     factId: pgIntIdSchema,
     gagId: pgIntIdSchema,
-    attemptId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    pickAttemptId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+    attemptId: bigId,
+    pickAttemptId: bigId.nullable(),
   }).strict()).min(1).max(APPROVE_BATCH_MAX, `At most ${APPROVE_BATCH_MAX} renders at once.`),
 }).strict();
 
@@ -448,11 +448,11 @@ router.get("/admin/gags/renders-to-review", requireAdmin, bounded(), async (_req
 router.post("/admin/gags/approve-batch", requireAdmin, bounded({
   body: z.strictObject({
     renders: z.array(z.strictObject({
-      reviewId: int(1, 2_147_483_647).optional(),
-      factId: int(1, 2_147_483_647).optional(),
-      gagId: int(1, 2_147_483_647).optional(),
-      attemptId: int(1, Number.MAX_SAFE_INTEGER).optional(),
-      pickAttemptId: int(1, Number.MAX_SAFE_INTEGER).nullable().optional(),
+      reviewId: posInt.optional(),
+      factId: posInt.optional(),
+      gagId: posInt.optional(),
+      attemptId: bigId.optional(),
+      pickAttemptId: bigId.nullable().optional(),
     })).max(APPROVE_BATCH_MAX).optional(),
   }),
 }), async (req: AuthenticatedRequest, res: Response) => {

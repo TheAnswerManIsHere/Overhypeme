@@ -28,7 +28,7 @@ import {
   NEGATIVE_SPACE_VALUES,
 } from "@workspace/api-zod";
 import { z } from "zod";
-import { bounded, int, intId, qInt, text, textId } from "../lib/adminInputBounds";
+import { bounded, int, intId, qInt, text, textId, posInt } from "../lib/adminInputBounds";
 import { requireAdmin } from "./admin";
 import { analyzeSourceImage } from "../lib/sourceImageAnalysis";
 import { DirectGagInputError } from "../lib/imagePrompt/directInput";
@@ -93,9 +93,9 @@ const identityPolicyOverridesBound = z.strictObject({
   ageAndLifeStagePolicy: z.enum(["follow_fact", "ignore"]).optional(),
 });
 const previewBodyBound = z.strictObject({
-  factId: int(1, 2_147_483_647).optional(),
-  reviewId: int(1, 2_147_483_647).optional(),
-  reviewIdForRender: int(1, 2_147_483_647).optional(),
+  factId: posInt.optional(),
+  reviewId: posInt.optional(),
+  reviewIdForRender: posInt.optional(),
   subjectRenderMode: subjectRenderModeBound.optional(),
   userSelectedSubjectRenderMode: subjectRenderModeBound.nullable().optional(),
   sourceImageAnalysis: sourceImageAnalysisBound.optional(),
@@ -107,7 +107,7 @@ const previewBodyBound = z.strictObject({
   persist: z.boolean().optional(),
   previewName: text(200).optional(),
   previewPronouns: text(200).optional(),
-  gagId: int(1, 2_147_483_647).optional(),
+  gagId: posInt.optional(),
 });
 
 // ─── POST /admin/image-prompt/preview ────────────────────────────────────

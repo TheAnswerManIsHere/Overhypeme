@@ -18,7 +18,7 @@ import { promptRecipePreviewSchema, promptRecipePromoteSchema, promptRecipeSaveS
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { requireAdmin } from "./admin";
 import { z } from "zod";
-import { bounded, int, text } from "../lib/adminInputBounds";
+import { bounded, text, posInt } from "../lib/adminInputBounds";
 import { RECIPE_PIECE_KEYS } from "../lib/imagePrompt/recipe";
 import { RECIPE_PIECES, recipeProblems } from "../lib/imagePrompt/recipe";
 import { draftRecipe, listRecipeFamilies, promoteRecipe, RecipeRefused, saveRecipeVersion } from "../lib/imagePrompt/recipeStore";
@@ -32,7 +32,7 @@ const router: IRouter = Router();
 // Piece wording is capped at the 4000 the shared schema already allows; a note at its 500.
 const familyParams = z.strictObject({ family: text(64) });
 const piecesBound = z.strictObject(Object.fromEntries(RECIPE_PIECE_KEYS.map((k) => [k, text(4000).optional()])));
-const versionIdBound = int(1, 2_147_483_647).nullable();
+const versionIdBound = posInt.nullable();
 
 /** How many of a fact's newest compiled attempts the preview tries before it refuses. */
 const PREVIEW_CANDIDATES = 20;
@@ -84,7 +84,7 @@ router.post("/admin/prompt-recipes/:family/preview", requireAdmin, bounded({
   body: z.strictObject({
     pieces: piecesBound.optional(),
     basedOnVersionId: versionIdBound.optional(),
-    factId: int(1, 2_147_483_647).optional(),
+    factId: posInt.optional(),
     subjectRenderMode: z.enum(["human_identity_i2i", "nonhuman_subject_i2i", "t2i_fallback"]).optional(),
   }),
 }), async (req: Request, res: Response) => {

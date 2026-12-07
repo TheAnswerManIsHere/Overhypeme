@@ -19,7 +19,7 @@ import { readCreditMode } from "../lib/credits/mode";
 import { pageParams } from "../lib/pageParams";
 import { logger } from "../lib/logger";
 import { adminLabel, requireAdmin } from "./admin";
-import { bounded, int, pageQuery, text, textId } from "../lib/adminInputBounds";
+import { bounded, int, pageQuery, text, userIdParams } from "../lib/adminInputBounds";
 
 const router: IRouter = Router();
 
@@ -35,7 +35,7 @@ const adjustmentBody = z.object({
 const CREDIT_LEDGER_ADMIN_PAGE = 50;
 
 router.get("/admin/users/:id/credits", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   query: z.strictObject(pageQuery()),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"]);
@@ -53,7 +53,7 @@ router.get("/admin/users/:id/credits", requireAdmin, bounded({
 });
 
 router.post("/admin/users/:id/credits", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   body: z.strictObject({
     credits: int(-ADMIN_ADJUSTMENT_MAX, ADMIN_ADJUSTMENT_MAX).optional(),
     note: text(ADMIN_ADJUSTMENT_NOTE_MAX).optional(),

@@ -12,11 +12,11 @@ import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { logger } from "../lib/logger";
 import { requireAdmin } from "./admin";
 import { z } from "zod";
-import { bounded, pageQuery, textId } from "../lib/adminInputBounds";
+import { bounded, pageQuery, userIdParams } from "../lib/adminInputBounds";
 
 const router: IRouter = Router();
 
-router.get("/admin/users/:id/billing", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
+router.get("/admin/users/:id/billing", requireAdmin, bounded({ params: userIdParams }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   try {
     const billing = await readMemberBilling(id);
@@ -29,7 +29,7 @@ router.get("/admin/users/:id/billing", requireAdmin, bounded({ params: z.strictO
   }
 });
 
-router.get("/admin/users/:id/billing/history", requireAdmin, bounded({ params: z.strictObject({ id: textId }), query: z.strictObject(pageQuery()) }), async (req: Request, res: Response) => {
+router.get("/admin/users/:id/billing/history", requireAdmin, bounded({ params: userIdParams, query: z.strictObject(pageQuery()) }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const { offset, limit } = pageParams(req.query, MEMBER_PAYMENT_HISTORY_PAGE);
   try {
@@ -42,7 +42,7 @@ router.get("/admin/users/:id/billing/history", requireAdmin, bounded({ params: z
 });
 
 // The Billing tab's two other paged lists: its first page of each arrives with the billing read.
-router.get("/admin/users/:id/billing/purchases", requireAdmin, bounded({ params: z.strictObject({ id: textId }), query: z.strictObject(pageQuery()) }), async (req: Request, res: Response) => {
+router.get("/admin/users/:id/billing/purchases", requireAdmin, bounded({ params: userIdParams, query: z.strictObject(pageQuery()) }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const { offset, limit } = pageParams(req.query, MEMBER_BILLING_LIST_PAGE);
   try {
@@ -54,7 +54,7 @@ router.get("/admin/users/:id/billing/purchases", requireAdmin, bounded({ params:
   }
 });
 
-router.get("/admin/users/:id/billing/check-items", requireAdmin, bounded({ params: z.strictObject({ id: textId }), query: z.strictObject(pageQuery()) }), async (req: Request, res: Response) => {
+router.get("/admin/users/:id/billing/check-items", requireAdmin, bounded({ params: userIdParams, query: z.strictObject(pageQuery()) }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const { offset, limit } = pageParams(req.query, MEMBER_BILLING_LIST_PAGE);
   try {
@@ -67,7 +67,7 @@ router.get("/admin/users/:id/billing/check-items", requireAdmin, bounded({ param
 });
 
 /** The member's newest re-check against Stripe: queued, reading, done with its result in words, or failed and why. */
-router.get("/admin/users/:id/stripe-recheck", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
+router.get("/admin/users/:id/stripe-recheck", requireAdmin, bounded({ params: userIdParams }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   try {
     res.setHeader("Cache-Control", "no-store");
@@ -83,7 +83,7 @@ router.get("/admin/users/:id/stripe-recheck", requireAdmin, bounded({ params: z.
  * it answers with that one. Each repair it applies records itself, with this
  * admin, in its own transaction (lib/stripeCheck/repair.ts).
  */
-router.post("/admin/users/:id/stripe-recheck", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
+router.post("/admin/users/:id/stripe-recheck", requireAdmin, bounded({ params: userIdParams }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const adminId = req.user!.id;
   try {

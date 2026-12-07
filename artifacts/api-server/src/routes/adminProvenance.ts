@@ -12,7 +12,7 @@ import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { db, imageProvenanceTable } from "@workspace/db";
 import { requireAdmin } from "./admin";
-import { bounded, intId, text } from "../lib/adminInputBounds";
+import { bounded, text, idParams } from "../lib/adminInputBounds";
 import { traceIdOrLink, traceImageFile } from "../lib/provenance/trace";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
@@ -55,7 +55,7 @@ router.post(
   },
 );
 
-router.get("/admin/provenance/images/:id", requireAdmin, bounded({ params: z.strictObject({ id: intId }) }), async (req: Request, res: Response) => {
+router.get("/admin/provenance/images/:id", requireAdmin, bounded({ params: idParams }), async (req: Request, res: Response) => {
   const raw = String(req.params["id"] ?? "");
   const id = /^\d{1,16}$/.test(raw) ? Number(raw) : NaN;
   if (!Number.isSafeInteger(id)) { res.status(400).json({ error: "Invalid id" }); return; }

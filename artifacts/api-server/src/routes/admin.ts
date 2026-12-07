@@ -21,7 +21,7 @@ import { storedFileDeletionHealth } from "../lib/storedFileDeletions";
 import { CODE_OWNED_AI_SETTING_REFUSAL, isCodeOwnedAiConfigKey, withoutCodeOwnedAiSettings } from "../lib/codeOwnedPrompts";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { pageParams } from "../lib/pageParams";
-import { bounded, intId, int, pageQuery, qBool, qInt, qSearch, text, textId } from "../lib/adminInputBounds";
+import { bounded, intId, int, pageQuery, qBool, qInt, qSearch, text, textId, posInt, idParams, userIdParams, qPage } from "../lib/adminInputBounds";
 import {
   checkPersonalName,
   FACT_TEXT_EDIT_CODES,
@@ -35,7 +35,7 @@ import { publishFactChanges, discardFactChanges, deactivateFact, reactivateFact,
 import { FACT_HASHTAG_LIMIT, FACT_HISTORY_LIMIT, factHistory, factSheet, saveFactHashtags, saveFactHumorNote } from "../lib/factSheet";
 import { factEnrichmentPayload } from "../lib/enrichmentJobs";
 import { bulkRunStatus, estimateBulkAction, recentBulkRuns, startBulkAction } from "../lib/factBulk";
-import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, factBulkActionOf, type FactBulkAction } from "@workspace/api-zod";
+import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, HUMOR_NOTE_MAX_CHARS, factBulkActionOf, type FactBulkAction } from "@workspace/api-zod";
 import { getAllConfig, bustConfigCache, getPublicConfig } from "../lib/adminConfig";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 import { SETTINGS_LEVERS, classifySettingKey, leverFor, validateLeverValue } from "../lib/settingsRegistry";
@@ -161,7 +161,7 @@ router.get("/admin/users", requireAdmin, bounded({
 // GET /admin/users/:id — one member, for the member modal opened by link
 // (`/admin/users?member=<id>`) and refreshed after an action.
 router.get("/admin/users/:id", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
 }), async (req: Request, res: Response) => {
   const user = await loadAdminMember(String(req.params["id"] ?? ""));
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
@@ -169,7 +169,7 @@ router.get("/admin/users/:id", requireAdmin, bounded({
 });
 
 router.patch("/admin/users/:id", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   body: z.strictObject({
     isAdmin: z.boolean().optional(),
     adminNotifications: z.boolean().optional(),
@@ -392,7 +392,7 @@ router.get("/admin/administrators", requireAdmin, bounded(), async (_req: Reques
 });
 
 router.delete("/admin/users/:id", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   query: z.strictObject({ hard: qBool.optional() }),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
@@ -430,7 +430,7 @@ router.delete("/admin/users/:id", requireAdmin, bounded({
 
 // GET /admin/users/:id/membership — full membership status for a user
 router.get("/admin/users/:id/membership", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   try {
@@ -599,7 +599,7 @@ router.get("/admin/membership/grace-sweep", requireAdmin, bounded(), async (req:
 });
 
 router.get("/admin/refunds-disputes", requireAdmin, bounded({
-  query: z.strictObject({ page: qInt(1, 1_000_000).optional(), limit: qInt(1, 100).optional(), search: qSearch.optional(), event: text(200).optional() }),
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 100).optional(), search: qSearch.optional(), event: text(200).optional() }),
 }), async (req: Request, res: Response) => {
   const REFUND_DISPUTE_EVENTS = [
     "refund",
@@ -680,7 +680,7 @@ router.get("/admin/refunds-disputes", requireAdmin, bounded({
 // are unspent, and the suggested refund (launch Phase 7, plan §5, Q7: 1). Read
 // only: the operator issues a refund in Stripe.
 router.get("/admin/credit-purchases", requireAdmin, bounded({
-  query: z.strictObject({ page: qInt(1, 1_000_000).optional(), limit: qInt(1, 100).optional(), search: qSearch.optional() }),
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 100).optional(), search: qSearch.optional() }),
 }), async (req: Request, res: Response) => {
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "25"), 10) || 25));
@@ -703,7 +703,7 @@ router.get("/admin/credit-purchases", requireAdmin, bounded({
 // `stripeCustomerId: "admin_grant"` and `amount: 0`, which is indistinguishable
 // from a real purchase in any payment audit, and then set the tier by hand.
 router.post("/admin/users/:id/grant-lifetime", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   body: z.strictObject({ reason: text(5000).optional() }),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
@@ -757,7 +757,7 @@ router.post("/admin/users/:id/grant-lifetime", requireAdmin, bounded({
 // deleted. Deleting it — which is what this replaces — destroys the record that
 // a human granted and a human took it away, and history is append-only.
 router.post("/admin/users/:id/revoke-lifetime", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   body: z.strictObject({ reason: text(5000).optional() }),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
@@ -834,7 +834,7 @@ const FACT_LIST_COLUMNS = {
 // approved facts, and each row's own reasons. A search that is a whole
 // number also matches that fact id.
 router.get("/admin/facts", requireAdmin, bounded({
-  query: z.strictObject({ page: qInt(1, 1_000_000).optional(), limit: qInt(1, 100).optional(), search: qSearch.optional(), attention: text(60).optional(), sort: text(40).optional(), visibility: text(40).optional(), inactive: text(10).optional() }),
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 100).optional(), search: qSearch.optional(), attention: text(60).optional(), sort: text(40).optional(), visibility: text(40).optional(), inactive: text(10).optional() }),
 }), async (req: Request, res: Response) => {
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "50"), 10)));
@@ -907,7 +907,7 @@ router.get("/admin/facts/ids", requireAdmin, bounded({
 /** The bulk estimate and start bodies: bounds only; the handler's own checks and messages stay (bulkBody). */
 const BULK_BODY = z.strictObject({
   action: text(40).optional(),
-  factIds: z.array(int(1, 2_147_483_647)).max(FACT_BULK_MAX_FACTS).optional(),
+  factIds: z.array(posInt).max(FACT_BULK_MAX_FACTS).optional(),
   acceptedUsd: z.number().min(-1_000_000).max(1_000_000).optional(),
 });
 
@@ -1006,16 +1006,16 @@ function lifecycleRoute(name: string, act: (factId: number, adminId: string) => 
 }
 
 router.post("/admin/facts/:id/publish", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), lifecycleRoute("publish", publishFactChanges));
 router.post("/admin/facts/:id/discard", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), lifecycleRoute("discard", discardFactChanges));
 router.post("/admin/facts/:id/deactivate", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), lifecycleRoute("deactivate", deactivateFact));
 router.post("/admin/facts/:id/reactivate", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), lifecycleRoute("reactivate", reactivateFact));
 
 /** The delete refusal in words: "Members have 2 memes and 1 comment on this fact, so it can't be deleted. Deactivating keeps it off the site." */
@@ -1034,7 +1034,7 @@ function attachedSentence(a: AttachedContent): string {
 // picture or comment is attached, the check and the delete one protected
 // operation (lib/factLifecycle.ts, deleteFact).
 router.delete("/admin/facts/:id", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), lifecycleRoute("delete", deleteFact));
 
 // PATCH /admin/facts/:id (the old side editor's counters, wording, active
@@ -1050,7 +1050,7 @@ router.delete("/admin/facts/:id", requireAdmin, bounded({
 // integer (a non-numeric segment is a 400, never a silent match against a
 // static subpath like /import).
 router.get("/admin/facts/:id", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
@@ -1087,7 +1087,7 @@ router.get("/admin/facts/:id", requireAdmin, bounded({
 // (plan PLAN_FACT_LIFECYCLE_REBUILD.md, items 19–20; lib/factSheet.ts). A
 // staging fact is a 404 here: it is the moderation screen's.
 router.get("/admin/facts/:id/sheet", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
@@ -1100,7 +1100,7 @@ router.get("/admin/facts/:id/sheet", requireAdmin, bounded({
 // with who and when (plan 3C, oracle item 22). A 404 for a fact the Facts page
 // does not list, as the sheet is.
 router.get("/admin/facts/:id/history", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
@@ -1114,7 +1114,7 @@ const FactHashtagsBody = z.object({ hashtags: z.array(z.string()).max(FACT_HASHT
 // PUT /admin/facts/:id/hashtags — replace an approved fact's hashtags, saved at
 // once and recorded (plan item 20). Sanitized as at approval; never empty.
 router.put("/admin/facts/:id/hashtags", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
   body: z.strictObject({ hashtags: z.array(text(200)).max(FACT_HASHTAG_LIMIT).optional() }),
 }), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
@@ -1131,8 +1131,8 @@ router.put("/admin/facts/:id/hashtags", requireAdmin, bounded({
 // saved at once and recorded (plan item 20). It asks for no gag ideas and
 // changes no gag; the review-scoped save on the Gags step does that.
 router.put("/admin/facts/:id/humor-note", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
-  body: z.strictObject({ text: text(5000).optional() }),
+  params: idParams,
+  body: z.strictObject({ text: text(HUMOR_NOTE_MAX_CHARS * 2).optional() }),
 }), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
@@ -1147,7 +1147,7 @@ router.put("/admin/facts/:id/humor-note", requireAdmin, bounded({
 // first (plan item 16): every classifier call, failures included, and the
 // legacy versions 0159 converted. Read-only.
 router.get("/admin/facts/:id/taxonomy-runs", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
@@ -1176,7 +1176,7 @@ router.get("/admin/facts/:id/taxonomy-runs", requireAdmin, bounded({
 // asked so the run's history row records it (plan item 16). The paid-call
 // confirmation is the client's; this endpoint just enqueues.
 router.post("/admin/facts/:id/enrich", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
@@ -1247,7 +1247,7 @@ router.get("/admin/comments/pending/count", requireAdmin, bounded(), async (_req
 
 // POST /admin/comments/:id/approve — approve a waiting comment; it counts toward its author's trust
 router.post("/admin/comments/:id/approve", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -1258,7 +1258,7 @@ router.post("/admin/comments/:id/approve", requireAdmin, bounded({
 
 // POST /admin/comments/:id/reject — hide a comment, with an optional note to its author
 router.post("/admin/comments/:id/reject", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
   body: z.strictObject({ note: text(5000).nullable().optional() }),
 }), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
@@ -1272,7 +1272,7 @@ router.post("/admin/comments/:id/reject", requireAdmin, bounded({
 
 // DELETE /admin/comments/:id — permanently delete a comment and its reactions
 router.delete("/admin/comments/:id", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -1283,7 +1283,7 @@ router.delete("/admin/comments/:id", requireAdmin, bounded({
 
 // POST /admin/users/:id/verify-email — manually mark a user's email as verified
 router.post("/admin/users/:id/verify-email", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   if (!id) { res.status(400).json({ error: "Invalid user id" }); return; }
@@ -1312,7 +1312,7 @@ router.post("/admin/users/:id/verify-email", requireAdmin, bounded({
 
 // GET /api/admin/users/:id/spend — monthly spend history for any user (computed at request time)
 router.get("/admin/users/:id/spend", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   if (!id) { res.status(400).json({ error: "Invalid user id" }); return; }
@@ -2300,7 +2300,7 @@ router.get("/admin/queue-health", requireAdmin, bounded(), async (req: Request, 
  * generic success and a generic failure.
  */
 router.get("/admin/queue-health/jobs", requireAdmin, bounded({
-  query: z.strictObject({ queue: text(100).optional(), status: text(40).optional(), page: qInt(1, 1_000_000).optional(), limit: qInt(1, 100).optional() }),
+  query: z.strictObject({ queue: text(100).optional(), status: text(40).optional(), page: qPage.optional(), limit: qInt(1, 100).optional() }),
 }), async (req: Request, res: Response) => {
   try {
     // Only fetched on-demand (a queue row expanding), but shares the endpoint's
@@ -2330,7 +2330,7 @@ router.get("/admin/queue-health/jobs", requireAdmin, bounded({
 });
 
 router.get("/admin/email-queue", requireAdmin, bounded({
-  query: z.strictObject({ page: qInt(1, 1_000_000).optional(), limit: qInt(1, 1000).optional(), status: text(40).optional() }),
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 1000).optional(), status: text(40).optional() }),
 }), async (req: Request, res: Response) => {
   const VALID_STATUSES = ["pending", "recovering", "processing", "done", "failed"] as const;
   type JobStatus = typeof VALID_STATUSES[number];
@@ -2432,7 +2432,7 @@ router.delete("/admin/email-queue", requireAdmin, bounded({
 
 // POST /admin/email-queue/:id/retry — reset a failed row for one more send (into recovery, Issue #1000)
 router.post("/admin/email-queue/:id/retry", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
 }), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) {
@@ -2500,7 +2500,7 @@ router.post("/admin/email-queue/:id/retry", requireAdmin, bounded({
 
 
 router.get("/admin/users/:id/data-export", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const payload = await exportUserData(id);

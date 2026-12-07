@@ -58,7 +58,7 @@ import { logger } from "../lib/logger";
 import { LookSampleRefused, setLookSample } from "../lib/lookSamples";
 import { z } from "zod";
 import { RENDER_SCENARIO_KEYS } from "@workspace/api-zod";
-import { bounded, int, intId, qSearch, text } from "../lib/adminInputBounds";
+import { bounded, int, intId, qSearch, text, posInt, idParams } from "../lib/adminInputBounds";
 
 type BlindImageStorage = Pick<ObjectStorageService, "getObjectEntityFile" | "downloadObject">;
 const liveBlindImageStorage = new ObjectStorageService();
@@ -72,11 +72,10 @@ const router: IRouter = Router();
 
 // ─── Input bounds (Phase 13, increment 6) ────────────────────────────────────
 // Size, type and allowed keys only: the handlers' own schemas still say what is valid.
-const idParams = z.strictObject({ id: intId });
-const posIds = (max: number) => z.array(int(1, 2_147_483_647)).max(max);
+const posIds = (max: number) => z.array(posInt).max(max);
 const scenarioKeysBound = z.array(z.enum(RENDER_SCENARIO_KEYS)).max(RENDER_SCENARIO_KEYS.length);
 const shortIds = z.array(text(64)).max(50);
-const recipeIdsBound = z.array(int(1, 2_147_483_647).nullable()).max(4);
+const recipeIdsBound = z.array(posInt.nullable()).max(4);
 const runPlanBody = z.strictObject({ kind: z.enum(["prepare", "render", "full"]).optional() });
 const selectionBody = z.strictObject({
   kind: z.enum(COMPARISON_SET_KINDS).optional(),

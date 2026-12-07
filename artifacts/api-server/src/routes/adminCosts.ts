@@ -28,7 +28,7 @@ import { runCostLedgerReads } from "../lib/costLedger/reads";
 import { recomputeOpenDays } from "../lib/costLedger/upkeep";
 import { z } from "zod";
 import { COST_CATEGORIES, VENDOR_COST_ENTRY_TYPES, VENDOR_COST_PERIODS } from "@workspace/db/schema";
-import { bounded, intId, text } from "../lib/adminInputBounds";
+import { bounded, text, idParams } from "../lib/adminInputBounds";
 import { MAX_UNPAID_LEVEL_USD, MIN_UNPAID_LEVEL_USD, readPauseStatus, resumeAi, setUnpaidLevel, stopAi } from "../lib/costLedger/pause";
 import {
   CostEntryError,
@@ -47,7 +47,6 @@ import {
 const router: IRouter = Router();
 
 // Input bounds (Phase 13, increment 6): size, type and allowed keys only; the handlers keep the semantic checks.
-const entryParams = z.strictObject({ id: intId });
 const dayBound = text(10);
 // Wider than the handler's own $1,000,000 cap, so its specific refusal still answers an amount past it.
 // A non-number is let through as short text so the handler still answers it in its own words ("The amount must be a number of dollars.").
@@ -131,7 +130,7 @@ router.post("/admin/costs/entries", requireAdmin, bounded({
   write(res, "entering a cost", () => addEntry(parseOrRefuse(newEntrySchema, req.body), actor(req))));
 
 router.patch("/admin/costs/entries/:id", requireAdmin, bounded({
-  params: entryParams,
+  params: idParams,
   body: z.strictObject({
     category: z.enum(COST_CATEGORIES).optional(),
     label: text(120).optional(),
@@ -143,10 +142,10 @@ router.patch("/admin/costs/entries/:id", requireAdmin, bounded({
 }), (req: Request, res: Response) =>
   write(res, "changing a cost", () => changeEntry(entryId(req), parseOrRefuse(changeEntrySchema, req.body), actor(req))));
 
-router.post("/admin/costs/entries/:id/end", requireAdmin, bounded({ params: entryParams, body: z.strictObject({ endDay: dayBound.optional() }) }), (req: Request, res: Response) =>
+router.post("/admin/costs/entries/:id/end", requireAdmin, bounded({ params: idParams, body: z.strictObject({ endDay: dayBound.optional() }) }), (req: Request, res: Response) =>
   write(res, "ending a cost", () => endEntry(entryId(req), parseOrRefuse(endEntrySchema, req.body).endDay, actor(req))));
 
-router.delete("/admin/costs/entries/:id", requireAdmin, bounded({ params: entryParams }), (req: Request, res: Response) =>
+router.delete("/admin/costs/entries/:id", requireAdmin, bounded({ params: idParams }), (req: Request, res: Response) =>
   write(res, "removing a cost", async () => {
     await removeEntry(entryId(req), actor(req));
     return { ok: true };

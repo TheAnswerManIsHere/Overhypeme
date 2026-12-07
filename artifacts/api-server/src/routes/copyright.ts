@@ -18,7 +18,7 @@ import { ipFromRequest } from "../lib/transientRenderLog";
 import { referenceFor } from "../lib/reports/mail";
 import { ReportActionError, insertReportAudit } from "../lib/reports/common";
 import { resolveTarget } from "../lib/reports/targets";
-import { bounded, intId, text } from "../lib/adminInputBounds";
+import { bounded, text, idParams } from "../lib/adminInputBounds";
 import { Note, act, adminId, idParam, str } from "./reportRouteHelpers";
 import { submitReport } from "../lib/reports/intake";
 import { childSafetyHoldsTargetSql } from "../lib/reports/preservation";
@@ -254,7 +254,7 @@ const EnteredCounter = z.object({
 });
 
 router.post("/admin/copyright/notices/:id/counter-notices", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
   body: z.strictObject({
     channel: z.enum(["email", "post"]).optional(),
     receivedAt: text(100).optional(),
@@ -285,7 +285,7 @@ router.post("/admin/copyright/notices/:id/counter-notices", requireAdmin, bounde
 
 function counterAction(path: string, run: (id: number, adminId: string, note: string | null) => Promise<unknown>): void {
   router.post(`/admin/copyright/counter-notices/:id/${path}`, requireAdmin, bounded({
-    params: z.strictObject({ id: intId }),
+    params: idParams,
     body: z.strictObject({ note: text(10000).optional() }),
   }), async (req, res) => {
     const id = idParam(req);
@@ -300,7 +300,7 @@ counterAction("reject", rejectCounterNotice);
 counterAction("posted", (id, admin) => recordCounterPosted(id, admin));
 
 router.post("/admin/copyright/counter-notices/:id/court-action", requireAdmin, bounded({
-  params: z.strictObject({ id: intId }),
+  params: idParams,
   body: z.strictObject({ note: text(10000).optional() }),
 }), async (req, res) => {
   const id = idParam(req);

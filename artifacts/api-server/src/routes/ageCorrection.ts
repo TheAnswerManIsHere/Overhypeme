@@ -10,7 +10,7 @@ import { ageInYears, MINIMUM_AGE } from "../lib/eligibility";
 import { logger } from "../lib/logger";
 import { requireAdmin } from "./admin";
 import { z } from "zod";
-import { bounded, text, textId } from "../lib/adminInputBounds";
+import { bounded, text, userIdParams } from "../lib/adminInputBounds";
 import { memberChanges, recordMemberAction } from "../lib/memberAudit";
 
 const router: IRouter = Router();
@@ -19,7 +19,7 @@ const router: IRouter = Router();
 // Only an adult date is a correction: a date under 18 would leave the account
 // under age by its stored date, so it is refused rather than stored.
 router.post("/admin/users/:id/correct-date-of-birth", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   body: z.strictObject({ dateOfBirth: text(40).optional() }),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");

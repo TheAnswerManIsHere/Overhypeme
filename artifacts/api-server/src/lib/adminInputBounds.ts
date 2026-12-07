@@ -22,13 +22,13 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { z } from "zod";
 
-export interface BoundsSpec {
+interface BoundsSpec {
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
 }
 
-export type BoundedHandler = RequestHandler & { readonly boundsSpec: Required<Pick<BoundsSpec, "params" | "query">> & Pick<BoundsSpec, "body"> };
+export type BoundedHandler = RequestHandler & { readonly boundsSpec: { params: z.ZodObject; query: z.ZodObject; body?: z.ZodType } };
 
 /** The `code` only this middleware sends; the walk test reads it as proof the handler never ran. */
 export const OUT_OF_BOUNDS = "admin_input_out_of_bounds";
@@ -46,8 +46,8 @@ export function bounded(spec: BoundsSpec = {}): BoundedHandler {
   const body = spec.body;
   const handler = function boundedAdminInput(req: Request, res: Response, next: NextFunction): void {
     const where: string[] = [];
-    if (!params.safeParse(req.params ?? {}).success) where.push("params");
-    if (!query.safeParse(req.query ?? {}).success) where.push("query");
+    if (!params.safeParse(req.params).success) where.push("params");
+    if (!query.safeParse(req.query).success) where.push("query");
     if (body ? !body.safeParse(req.body ?? {}).success : !isEmptyBody(req.body)) where.push("body");
     if (where.length > 0) {
       // `error` is what the console shows; `code` and `where` are for callers and tests.
@@ -69,31 +69,56 @@ const PG_INT_MAX = 2_147_483_647;
 
 /** A positive Postgres integer id, as a path or query string. */
 export const intId = z.coerce.number().int().min(1).max(PG_INT_MAX);
+/** A positive Postgres integer id in a JSON body. */
+export const posInt = z.number().int().min(1).max(PG_INT_MAX);
+/** A positive id held as a JavaScript safe integer (bigserial columns). */
+export const bigId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 /** A text id (user ids, slugs, uuids, Stripe ids). */
 export const textId = z.string().min(1).max(128);
 /** A whole number from a query string, between `min` and `max`. */
 export const qInt = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 /** A whole number in a JSON body, between `min` and `max`. */
 export const int = (min: number, max: number) => z.number().int().min(min).max(max);
+/** A number (fractions allowed) in a JSON body, between `min` and `max`. */
+export const num = (min: number, max: number) => z.number().min(min).max(max);
 /** A string up to `max` characters. */
 export const text = (max: number) => z.string().max(max);
 /** A query-string boolean as the console sends it. */
 export const qBool = z.enum(["true", "false", "1", "0"]);
-/** A page offset for list reads. */
-export const qOffset = qInt(0, 1_000_000);
+const PAGE_MAX = 1_000_000;
+/** A 1-based page number for list reads. */
+export const qPage = qInt(1, PAGE_MAX);
+const qOffset = qInt(0, PAGE_MAX);
 /** Free-text search in a list read. */
 export const qSearch = text(200);
-/** An ISO date or timestamp string. */
-export const isoDate = text(40);
 /** `offset` and `limit` as `pageParams` reads them; `max` is the cap passed to it (default 100). */
 export const pageQuery = (max = 100) => ({ offset: qOffset.optional(), limit: qInt(1, max).optional() });
 
+/** `:id` as a Postgres integer id. */
+export const idParams = z.strictObject({ id: intId });
+/** `:id` as a member (user) id. */
+export const userIdParams = z.strictObject({ id: textId });
+
 // ── The audit the walk test runs ─────────────────────────────────────────────
 
-type Def = { type: string; [k: string]: unknown };
-const defOf = (s: unknown): Def => (s as { _zod: { def: Def } })._zod.def;
-const checksOf = (d: Def): Array<{ check?: string; maximum?: number }> =>
-  ((d.checks as Array<{ _zod: { def: { check?: string; maximum?: number } } }> | undefined) ?? []).map((c) => c._zod.def);
+/** Zod 4's definition of a schema: the one place this module reads zod internals. */
+export type ZodDef = { type: string; [k: string]: unknown };
+export const defOf = (s: unknown): ZodDef => (s as { _zod: { def: ZodDef } })._zod.def;
+/** A list's maximum size, or undefined when it has none. */
+export const arrayMax = (d: ZodDef): number | undefined =>
+  ((d.checks as Array<{ _zod: { def: { check?: string; maximum?: number } } }> | undefined) ?? [])
+    .map((c) => c._zod.def).find((c) => c.check === "max_length" && typeof c.maximum === "number")?.maximum;
+/** The schema a wrapper (optional, nullable, default, pipe…) validates its input with, or undefined for a non-wrapper. */
+export function unwrap(d: ZodDef): z.ZodType | undefined {
+  switch (d.type) {
+    case "optional": case "nullable": case "default": case "prefault": case "readonly": case "nonoptional": case "catch":
+      return d.innerType as z.ZodType;
+    case "pipe":
+      return d.in as z.ZodType;
+    default:
+      return undefined;
+  }
+}
 
 /**
  * The paths inside `schema` that are not bounded, each with the reason.
@@ -101,6 +126,8 @@ const checksOf = (d: Def): Array<{ check?: string; maximum?: number }> =>
  */
 export function unboundedLeaves(schema: z.ZodType, at = "$"): string[] {
   const d = defOf(schema);
+  const inner = unwrap(d);
+  if (inner) return unboundedLeaves(inner, at);
   const s = schema as unknown as { maxLength?: number | null; minValue?: number | null; maxValue?: number | null };
   switch (d.type) {
     case "string":
@@ -109,8 +136,7 @@ export function unboundedLeaves(schema: z.ZodType, at = "$"): string[] {
       return s.minValue != null && s.maxValue != null && Number.isFinite(s.minValue) && Number.isFinite(s.maxValue)
         ? [] : [`${at}: number without a minimum and a maximum`];
     case "array": {
-      const max = checksOf(d).some((c) => c.check === "max_length" && typeof c.maximum === "number");
-      return [...(max ? [] : [`${at}: list without a maximum size`]), ...unboundedLeaves(d.element as z.ZodType, `${at}[]`)];
+      return [...(arrayMax(d) !== undefined ? [] : [`${at}: list without a maximum size`]), ...unboundedLeaves(d.element as z.ZodType, `${at}[]`)];
     }
     case "object": {
       const catchall = d.catchall ? defOf(d.catchall).type : undefined;
@@ -118,10 +144,6 @@ export function unboundedLeaves(schema: z.ZodType, at = "$"): string[] {
       for (const [k, v] of Object.entries(d.shape as Record<string, z.ZodType>)) out.push(...unboundedLeaves(v, `${at}.${k}`));
       return out;
     }
-    case "optional": case "nullable": case "default": case "prefault": case "readonly": case "nonoptional": case "catch":
-      return unboundedLeaves(d.innerType as z.ZodType, at);
-    case "pipe":
-      return unboundedLeaves(d.in as z.ZodType, at);
     case "union":
       return (d.options as z.ZodType[]).flatMap((o, i) => unboundedLeaves(o, `${at}|${i}`));
     case "intersection":

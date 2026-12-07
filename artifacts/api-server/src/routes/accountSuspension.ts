@@ -19,7 +19,7 @@ import { logger } from "../lib/logger";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { requireAdmin } from "./admin";
 import { z } from "zod";
-import { bounded, text, textId } from "../lib/adminInputBounds";
+import { bounded, text, userIdParams } from "../lib/adminInputBounds";
 
 const router: IRouter = Router();
 
@@ -67,7 +67,7 @@ async function queueNotice(
 
 // POST /admin/users/:id/suspend — body { reason, memberNote? }.
 router.post("/admin/users/:id/suspend", requireAdmin, bounded({
-  params: z.strictObject({ id: textId }),
+  params: userIdParams,
   body: z.strictObject({ reason: text(SUSPENSION_REASON_MAX).optional(), memberNote: text(SUSPENSION_MEMBER_NOTE_MAX).optional() }),
 }), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
@@ -95,7 +95,7 @@ router.post("/admin/users/:id/suspend", requireAdmin, bounded({
 });
 
 // POST /admin/users/:id/unsuspend
-router.post("/admin/users/:id/unsuspend", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
+router.post("/admin/users/:id/unsuspend", requireAdmin, bounded({ params: userIdParams }), async (req: Request, res: Response) => {
   const result = await unsuspendAccount(String(req.params["id"] ?? ""), { by: req.user?.id ?? null });
   if (result.outcome === "not_found") { res.status(404).json({ error: "User not found" }); return; }
   const notice = await queueNotice(

@@ -29,7 +29,7 @@ import { adminActionsTable, aiCostRecordsTable, asyncJobsTable, creditLedgerTabl
 
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
-import { OUT_OF_BOUNDS, unboundedLeaves, type BoundedHandler } from "../lib/adminInputBounds.js";
+import { OUT_OF_BOUNDS, arrayMax, defOf, unboundedLeaves, unwrap, type BoundedHandler } from "../lib/adminInputBounds.js";
 import { requireAdmin } from "../routes/admin.js";
 import { adminRoutes, type WalkedRoute } from "./helpers/adminRouteWalk.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
@@ -41,8 +41,6 @@ const boundsOf = (r: WalkedRoute): BoundedHandler | undefined =>
 const pathParams = (p: string): string[] => [...p.matchAll(/[:*]([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]!);
 const label = (r: WalkedRoute) => `${r.method} ${r.path}`;
 
-type Def = { type: string; [k: string]: unknown };
-const defOf = (s: unknown): Def => (s as { _zod: { def: Def } })._zod.def;
 
 /**
  * A value outside `schema`'s bounds: a string one past its maximum length, a
@@ -51,23 +49,18 @@ const defOf = (s: unknown): Def => (s as { _zod: { def: Def } })._zod.def;
  */
 function outOfBounds(schema: z.ZodType): unknown {
   const d = defOf(schema);
+  const inner = unwrap(d);
+  if (inner) return outOfBounds(inner);
   const s = schema as unknown as { maxLength?: number; maxValue?: number };
   switch (d.type) {
     case "string": return "x".repeat((s.maxLength ?? 0) + 1);
     case "number": return (s.maxValue ?? 0) + 1;
-    case "array": {
-      const max = ((d.checks as Array<{ _zod: { def: { check?: string; maximum?: number } } }>) ?? [])
-        .map((c) => c._zod.def).find((c) => c.check === "max_length")?.maximum ?? 0;
-      return Array.from({ length: max + 1 }, () => outOfBounds(d.element as z.ZodType));
-    }
+    case "array": return Array.from({ length: (arrayMax(d) ?? 0) + 1 }, () => outOfBounds(d.element as z.ZodType));
     case "object": {
       const out: Record<string, unknown> = { __not_accepted__: "x" };
       for (const [k, v] of Object.entries(d.shape as Record<string, z.ZodType>)) out[k] = outOfBounds(v);
       return out;
     }
-    case "optional": case "nullable": case "default": case "prefault": case "readonly": case "nonoptional": case "catch":
-      return outOfBounds(d.innerType as z.ZodType);
-    case "pipe": return outOfBounds(d.in as z.ZodType);
     case "union": return outOfBounds((d.options as z.ZodType[])[0]!);
     case "enum": case "literal": return "__not_an_option__";
     case "boolean": return "not-a-boolean";
@@ -90,6 +83,8 @@ function urlFor(r: WalkedRoute, spec: BoundedHandler["boundsSpec"]): string {
 describe("Explicit bounds on every admin input (the router walk)", () => {
   const app = createApp();
   const routes = adminRoutes(app);
+  // One listener for the ~450 requests below, rather than one per supertest call.
+  const server = app.listen(0);
   let adminSid = "";
   let memberSid = "";
   const ids = { admin: `t_bounds_admin_${RUN}`, member: `t_bounds_member_${RUN}` };
@@ -105,6 +100,7 @@ describe("Explicit bounds on every admin input (the router walk)", () => {
   });
 
   after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     for (const id of [ids.admin, ids.member]) {
       await db.delete(sessionsTable).where(eq(sessionsTable.userId, id));
       await db.delete(usersTable).where(eq(usersTable.id, id));
@@ -117,7 +113,7 @@ describe("Explicit bounds on every admin input (the router walk)", () => {
   });
 
   it("every admin route runs requireAdmin, then bounded(...), before anything else", () => {
-    const wrong = routes.filter((r) => r.handlers[0] !== requireAdmin || r.handlers[1] !== boundsOf(r) || !boundsOf(r)).map(label);
+    const wrong = routes.filter((r) => r.handlers[0] !== requireAdmin || r.handlers[1] !== boundsOf(r)).map(label);
     assert.deepEqual(wrong, []);
   });
 
@@ -149,7 +145,7 @@ describe("Explicit bounds on every admin input (the router walk)", () => {
       const url = urlFor(r, b.boundsSpec);
       const q = asQuery(outOfBounds(query));
       const method = r.method.toLowerCase() as "get" | "post" | "put" | "patch" | "delete";
-      let req = request(app)[method](url).query(q).set("authorization", `Bearer ${adminSid}`);
+      let req = request(server)[method](url).query(q).set("authorization", `Bearer ${adminSid}`);
       if (method !== "get") req = req.send((body ? outOfBounds(body) : { __not_accepted__: "x" }) as object);
       const res = await req;
       if (res.status !== 400 || res.body?.code !== OUT_OF_BOUNDS) notRefused.push(`${label(r)} → ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
@@ -164,7 +160,7 @@ describe("Explicit bounds on every admin input (the router walk)", () => {
       const b = boundsOf(r);
       if (!b) continue;
       const method = r.method.toLowerCase() as "get" | "post" | "put" | "patch" | "delete";
-      const res = await request(app)[method](urlFor(r, b.boundsSpec)).set("authorization", `Bearer ${memberSid}`);
+      const res = await request(server)[method](urlFor(r, b.boundsSpec)).set("authorization", `Bearer ${memberSid}`);
       if (![401, 403].includes(res.status)) wrong.push(`${label(r)} → ${res.status}`);
     }
     assert.deepEqual(wrong, []);

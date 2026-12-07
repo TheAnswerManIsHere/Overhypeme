@@ -28,13 +28,12 @@ import {
 } from "../lib/moderation/safetyFiling";
 import { z } from "zod";
 import { requireAdmin } from "./admin";
-import { bounded, intId, text as maxText } from "../lib/adminInputBounds";
+import { bounded, text as maxText, idParams } from "../lib/adminInputBounds";
 
 const router: IRouter = Router();
 
 // Input bounds (Phase 13, increment 6): size, type and allowed keys only; the handlers keep the semantic checks.
 // `reason` 5000 and report ids 200 are chosen bounds; no lib constant exists for either.
-const caseParams = z.strictObject({ id: intId });
 const reasonBody = z.strictObject({ reason: maxText(5000).optional() });
 
 function caseId(req: Request): number | null {
@@ -87,7 +86,7 @@ router.get("/admin/safety/connectivity", requireAdmin, bounded({ query: z.strict
 
 // Body: { ncmecReportId, ncmecReportIdConfirm, filedOn?: "YYYY-MM-DD", reason? (required to correct) }.
 router.post("/admin/safety/cases/:id/filing", requireAdmin, bounded({
-  params: caseParams,
+  params: idParams,
   body: z.strictObject({
     ncmecReportId: maxText(200).optional(),
     ncmecReportIdConfirm: maxText(200).optional(),
@@ -108,38 +107,38 @@ router.post("/admin/safety/cases/:id/filing", requireAdmin, bounded({
     )));
 
 // Body: { reason }.
-router.post("/admin/safety/cases/:id/hold", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/hold", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => setHold(id, true, text(req.body?.reason), actor)));
 
-router.post("/admin/safety/cases/:id/release-hold", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/release-hold", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => setHold(id, false, text(req.body?.reason), actor)));
 
 // Automated filing (7b.2). Each body carries { reason }; the rest is named per route.
-router.post("/admin/safety/cases/:id/manual-handling", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/manual-handling", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => takeManualHandling(id, text(req.body?.reason), actor)));
 
-router.post("/admin/safety/cases/:id/resume-automatic", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/resume-automatic", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => resumeAutomatic(id, text(req.body?.reason), actor)));
 
-router.post("/admin/safety/cases/:id/retry", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/retry", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => retryCase(id, text(req.body?.reason), actor)));
 
-router.post("/admin/safety/cases/:id/send-to-test", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/send-to-test", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => sendToTest(id, text(req.body?.reason), actor)));
 
-router.post("/admin/safety/cases/:id/not-reportable", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/not-reportable", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => markNotReportable(id, text(req.body?.reason), actor)));
 
-router.post("/admin/safety/cases/:id/reopen", requireAdmin, bounded({ params: caseParams, body: reasonBody }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/reopen", requireAdmin, bounded({ params: idParams, body: reasonBody }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => reopenCase(id, text(req.body?.reason), actor)));
 
 // Body: { reportId (the one the operator saw), reason }.
-router.post("/admin/safety/cases/:id/resolve-report", requireAdmin, bounded({ params: caseParams, body: z.strictObject({ reportId: maxText(200).optional(), reason: maxText(5000).optional() }) }), (req: Request, res: Response) =>
+router.post("/admin/safety/cases/:id/resolve-report", requireAdmin, bounded({ params: idParams, body: z.strictObject({ reportId: maxText(200).optional(), reason: maxText(5000).optional() }) }), (req: Request, res: Response) =>
   asAdmin(req, res, (actor, id) => resolveHeldReport(id, text(req.body?.reportId), text(req.body?.reason), actor)));
 
 // Body: { reportId, outcome: "already_filed" | "not_filed", reason, confirm: "PORTAL RESOLUTION" }.
 router.post("/admin/safety/cases/:id/resolve-report/portal", requireAdmin, bounded({
-  params: caseParams,
+  params: idParams,
   body: z.strictObject({
     reportId: maxText(200).optional(),
     outcome: z.enum(["already_filed", "not_filed"]).optional(),
@@ -157,7 +156,7 @@ router.post("/admin/safety/cases/:id/resolve-report/portal", requireAdmin, bound
 
 // Body: { outcome: "found" | "not_found", testReportId?, startedAt (the attempt the operator saw), reason }.
 router.post("/admin/safety/cases/:id/resolve-test-attempt", requireAdmin, bounded({
-  params: caseParams,
+  params: idParams,
   body: z.strictObject({
     outcome: z.enum(["found", "not_found"]).optional(),
     testReportId: maxText(200).optional(),
