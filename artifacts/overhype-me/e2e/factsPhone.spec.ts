@@ -149,17 +149,25 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
     // Further, but short of halfway: blurred while it moves, back below on release.
     const cardH = (await next.boundingBox())!.height;
-    for (let moved = 0; moved < Math.round(cardH * 0.3) + 10; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
+    for (let moved = 0; moved < Math.round(cardH * 0.55) + 10; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
     const short = await across();
     expect(short).toBeGreaterThan(0);
-    expect(short).toBeLessThan(0.5);
+    expect(short).toBeLessThan(0.7);
+    // After release the blur only ever falls: no lag carries it on (version 4: the "flash").
+    const blurs = await page.evaluate(() => new Promise<number[]>((done) => {
+      const pin = document.querySelector('[data-testid="hero-pin"]') as HTMLElement;
+      const out: number[] = []; const t0 = performance.now();
+      const tick = () => { const m = /blur\(([\d.]+)px\)/.exec(getComputedStyle(pin).filter); out.push(m ? Number(m[1]) : 0); performance.now() - t0 < 700 ? requestAnimationFrame(tick) : done(out); };
+      tick();
+    }));
+    for (let i = 1; i < blurs.length; i++) expect(blurs[i]!).toBeLessThanOrEqual(blurs[i - 1]! + 0.05);
     await expect.poll(across, { timeout: 3000 }).toBeLessThanOrEqual(0);
     await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
     await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
     // Past halfway: on release it finishes crossing and becomes the hero, in focus.
-    const target = Math.round(cardH * 0.7) + 10;
+    const target = Math.round(cardH * 0.85) + 10;
     for (let moved = 0; moved < target; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
-    expect(await across()).toBeGreaterThan(0.5);
+    expect(await across()).toBeGreaterThan(0.7);
     await expect.poll(async () => (await heroAt(page)).id, { timeout: 3000 }).toBe("9101");
     await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
   });
@@ -169,7 +177,19 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await stubHeroPictures(page);
     await page.goto("/goat");
     await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+    // The new hero arrives blurred and clears (version 4): watch the frame it changes.
+    const arrival = page.evaluate(() => new Promise<number>((done) => {
+      const pin = document.querySelector('[data-testid="hero-pin"]') as HTMLElement;
+      const card = () => document.querySelector('[data-testid="hero-fact-card"]')!.getAttribute("data-fact-id");
+      const t0 = performance.now();
+      const tick = () => {
+        if (card() === "9103") { const m = /blur\(([\d.]+)px\)/.exec(getComputedStyle(pin).filter); done(m ? Number(m[1]) : 0); return; }
+        performance.now() - t0 < 3000 ? requestAnimationFrame(tick) : done(-1);
+      };
+      tick();
+    }));
     await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 4,/ }).click();
+    expect(await arrival).toBeGreaterThan(5);
     await expect.poll(async () => (await heroAt(page)).id).toBe("9103");
     await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
     await page.screenshot({ path: info.outputPath("hero-after-tap.png") });
