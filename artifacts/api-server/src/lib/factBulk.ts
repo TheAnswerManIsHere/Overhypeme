@@ -60,6 +60,7 @@ import { codeEngineDefinition } from "./engineInterpreter";
 import { perCallBoundUsd, type PriceModel } from "./engines";
 import { UNPRICED_CALL_BOUND_USD } from "./memberPictures/spend";
 import { logger } from "./logger";
+import { gagName, ordinalsForFacts } from "./gags/ordinals";
 
 export const FACT_BULK_QUEUE = "fact_bulk";
 
@@ -299,6 +300,14 @@ const STATE_OF_STATUS: Record<string, FactBulkItemState> = {
   failed: "failed",
 };
 
+/** A gag as a redraw failure stores it: by id, so its name can follow the list when read. */
+const STORED_GAG_REF = /\bgag (\d+):/;
+
+/** "gag 412: …" → "Gag 2: …", or "a removed gag: …" when it is no longer in its fact's list. */
+export function nameStoredGagRefs(text: string, ordinals: Map<number, number>): string {
+  return text.replace(new RegExp(STORED_GAG_REF.source, "g"), (_m, id: string) => `${gagName(ordinals.get(Number(id)))}:`);
+}
+
 /** How long a run can be read back: the recent-runs list's window too. A run's ids are fresh, so the window also bounds the scan. */
 const RUN_WINDOW = sql`now() - interval '7 days'`;
 
@@ -351,6 +360,13 @@ export async function bulkRunStatus(batchId: string): Promise<FactBulkRunStatus 
     facts[state]++;
     return { factId: p.factId, state, reason: skipped, error };
   });
+  // A redraw failure stores each gag by id ("gag 412: …", runRedrawJob); it is
+  // named here, when read, by the gag's place in its fact's list now (#1669).
+  const withGag = items.filter((i) => i.error != null && STORED_GAG_REF.test(i.error));
+  if (withGag.length) {
+    const ordinals = await ordinalsForFacts(withGag.map((i) => i.factId));
+    for (const i of withGag) i.error = nameStoredGagRefs(i.error!, ordinals);
+  }
   let pictures: FactBulkRunStatus["pictures"] = null;
   if (isRedraw) {
     pictures = { drawing: 0, done: 0, failed: 0 };

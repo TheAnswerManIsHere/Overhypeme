@@ -175,7 +175,10 @@ export type PerKind<T> = Record<GagExampleKind, T>;
 
 export interface GagView {
   id: number;
+  /** Storage and order only; never shown. */
   slot: number;
+  /** Its name to an admin: Gag 1, 2, 3 by place in the fact's current list (lib/gags/ordinals.ts, #1669). */
+  ordinal: number;
   state: GagState;
   /** Whether a user could be offered this gag now: approved, on a live fact. */
   availableToUsers: boolean;
@@ -399,6 +402,8 @@ export interface GagFoldVersionReport {
   gagId: number;
   factId: number;
   slot: number;
+  /** Its name: place in the fact's current list (lib/gags/ordinals.ts). */
+  ordinal: number;
   stage: GagFoldStage;
   fold: GagFoldState;
   cast: GagCastState;

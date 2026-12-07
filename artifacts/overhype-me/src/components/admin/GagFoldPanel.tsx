@@ -146,7 +146,7 @@ function VersionList({ title, empty, help, rows, testId }: { title: string; empt
             {rows.map((r) => (
               <li key={`${r.gagId}:${r.stage}`} className="text-xs rounded-sm border border-border p-2">
                 <Link href={`/admin/facts?focus=${r.factId}`} className="text-primary hover:underline">
-                  Fact #{r.factId} · gag {r.slot} · {r.stage === "approved" ? "approved version" : "pending change"}
+                  Fact #{r.factId} · Gag {r.ordinal} · {r.stage === "approved" ? "approved version" : "pending change"}
                 </Link>
                 {r.job && (r.job.status === "pending" || r.job.status === "recovering" || r.job.status === "processing") && (
                   <span className="ml-2 text-muted-foreground">({r.job.status === "processing" ? "running" : "queued"})</span>

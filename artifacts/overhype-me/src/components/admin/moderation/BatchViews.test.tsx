@@ -39,8 +39,8 @@ describe("Renders to review", () => {
         // Both leave the list: one approved, one refused because its gag changed.
         listed = [];
         return { results: [
-          { attemptId: 10, outcome: "approved" },
-          { attemptId: 11, outcome: "refused", code: "CONTENT_CHANGED", reason: "This render was made from different content than the gag holds now." },
+          { attemptId: 10, ordinal: 1, outcome: "approved" },
+          { attemptId: 11, ordinal: 1, outcome: "refused", code: "CONTENT_CHANGED", reason: "This render was made from different content than the gag holds now." },
         ] };
       },
     });
@@ -57,7 +57,7 @@ describe("Renders to review", () => {
     expect(shown).toHaveLength(2);
     expect(within(shown[0]!).getByTestId("batch-outcome").getAttribute("data-outcome")).toBe("approved");
     expect(within(shown[1]!).getByTestId("batch-outcome").textContent).toContain("different content");
-    expect(shown[1]!.textContent).toContain("visual gag 1");
+    expect(shown[1]!.textContent).toContain("Gag 1");
   });
 
   it("says when nothing is waiting", async () => {

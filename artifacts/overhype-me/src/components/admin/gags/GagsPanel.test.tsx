@@ -61,6 +61,8 @@ function gag(over: Partial<GagView> & Pick<GagView, "id" | "slot"> & { renders?:
     prefilledUntouched: false,
     roles: { male: NO_ROLES, female: NO_ROLES, pet: NO_ROLES },
     descriptions: { published: null, draft: null },
+    // The name follows the slot unless a test sets it apart (#1669).
+    ordinal: over.ordinal ?? over.slot,
     ...rest,
   };
   if (over.roles) return g;
@@ -337,6 +339,20 @@ describe("GagsPanel", () => {
     expect(screen.queryByTestId("gag-render-rest")).toBeNull();
   });
 
+  it("names a gag by its place in the list, the same on Gags and Renders, with no count beside the heading (#1669)", async () => {
+    // The fact's only gag sits in slot 2: it is the first gag, so Gag 1, never "Visual gag 2" or "1 of 3".
+    stubFetch(view([gag({ id: 9, slot: 2, ordinal: 1, isDefault: true })]));
+    const gags = render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
+    const onGags = await screen.findByTestId("gag-card");
+    expect(onGags.textContent).toMatch(/^Gag 1/);
+    expect(screen.getByTestId("gags-panel").textContent).not.toMatch(/\bof 3\b/);
+    gags.unmount();
+    render(<GagsPanel factId={5} reviewId={null} rendersEnabled subjectNames={[]} />);
+    const onRenders = await screen.findByTestId("gag-card");
+    expect(onRenders.textContent).toMatch(/^Gag 1/);
+    expect(screen.getByTestId("gags-panel").textContent).not.toMatch(/\bof 3\b|Visual gag 2/);
+  });
+
   it("at Test Renders a gag is its three render windows and nothing else from the gag setup (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 11)", async () => {
     stubFetch(view([
       gag({ id: 1, slot: 1, isDefault: true, renders: { ...NONE, male: card("i2i_male_default") } }),
@@ -344,7 +360,7 @@ describe("GagsPanel", () => {
     ]));
     render(<GagsPanel factId={5} reviewId={77} rendersEnabled subjectNames={[]} />);
     const cards = await screen.findAllByTestId("gag-card");
-    expect(cards.map((c) => c.textContent?.startsWith(`Visual gag ${c.getAttribute("data-gag-slot")}`))).toEqual([true, true]);
+    expect(cards.map((c) => c.textContent?.startsWith(`Gag ${c.getAttribute("data-gag-slot")}`))).toEqual([true, true]);
     for (const c of cards) {
       expect(within(c).getAllByTestId("gag-render").map((t) => t.getAttribute("data-kind"))).toEqual(["male", "female", "pet"]);
     }
@@ -379,13 +395,13 @@ describe("GagsPanel", () => {
     render(<GagsPanel factId={5} reviewId={77} rendersEnabled={false} subjectNames={[]} onUnsavedChange={onUnsaved} />);
     const second = (await screen.findAllByTestId("gag-card"))[1]!;
     fireEvent.change(within(second).getByTestId("visual-concept-textarea"), { target: { value: "{NAME} an unsaved edit." } });
-    await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Visual gag 2"]));
+    await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Gag 2"]));
     fireEvent.click(within(second).getByTestId("gag-undo"));
     await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith([]));
     // A new gag with text typed in is unsaved work too.
     fireEvent.click(screen.getByTestId("gag-add"));
     fireEvent.change(within(screen.getByTestId("gag-new")).getByTestId("visual-concept-textarea"), { target: { value: "{NAME} typed, not saved." } });
-    await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["the new visual gag"]));
+    await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["the new gag"]));
   });
 
   // Issue #1282 (plan PLAN_RENDERS_MANUAL.md): no render starts by itself, so
@@ -669,7 +685,7 @@ describe("GagsPanel", () => {
       fireEvent.click(within(removed).getByTestId("removed-gags-toggle"));
       const g = within(removed).getByTestId("removed-gag-history");
       expect(g.getAttribute("data-gag-id")).toBe("41");
-      expect(g.textContent).toMatch(/Removed gag #41: 2 renders/);
+      expect(g.textContent).toMatch(/Removed gag: 2 renders/);
       fireEvent.click(within(g).getByTestId("gag-history-toggle"));
       await within(g).findByTestId("gag-history-entry");
       expect(calls.some((c) => c.url.endsWith("/gags/41/render-history"))).toBe(true);
@@ -932,7 +948,7 @@ describe("GagsPanel", () => {
         expect(gets()).toBeGreaterThan(before);
         landed = true;
         await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
-        expect((await screen.findByTestId("gag-card")).textContent).toContain("Visual gag 1");
+        expect((await screen.findByTestId("gag-card")).textContent).toContain("Gag 1");
         expect(screen.queryByTestId("gags-filling")).toBeNull();
       } finally {
         vi.useRealTimers();
@@ -956,7 +972,7 @@ describe("GagsPanel", () => {
       await act(async () => { rerender(<GagsPanel factId={5} reviewId={9} rendersEnabled={false} subjectNames={[]} reloadKey={1} onUnsavedChange={onUnsaved} />); });
       await waitFor(() => expect(JSON.parse(window.localStorage.getItem("gag-draft::5:31")!).base).toContain("the new idea"));
       expect((within(screen.getByTestId("gag-card")).getByTestId("visual-concept-textarea") as HTMLTextAreaElement).value).toBe("{NAME} my typing.");
-      await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Visual gag 1"]));
+      await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Gag 1"]));
       fireEvent.click(within(screen.getByTestId("gag-card")).getByTestId("gag-undo"));
       expect((within(screen.getByTestId("gag-card")).getByTestId("visual-concept-textarea") as HTMLTextAreaElement).value).toBe("{NAME} the new idea.");
     });
@@ -975,12 +991,12 @@ describe("GagsPanel", () => {
     });
   });
 
-  describe("the Gags step's Visual gag 1 (Issue #1018, increment 1.3b)", () => {
-    it("with no gag yet, shows an empty Visual gag 1 that cannot be cancelled, and no add button", async () => {
+  describe("the Gags step's Gag 1 (Issue #1018, increment 1.3b)", () => {
+    it("with no gag yet, shows an empty Gag 1 that cannot be cancelled, and no add button", async () => {
       stubFetch(view([], { isActive: false, review: { id: 9, stage: "gags" } }));
       render(<GagsPanel factId={5} reviewId={9} rendersEnabled={false} subjectNames={[]} startWithGag1 />);
       const card = await screen.findByTestId("gag-new");
-      expect(card.textContent).toContain("Visual gag 1");
+      expect(card.textContent).toContain("Gag 1");
       expect(within(card).queryByText("Cancel")).toBeNull();
       expect(screen.queryByTestId("gag-add")).toBeNull();
       expect(screen.queryByTestId("gags-empty")).toBeNull();
@@ -1004,9 +1020,9 @@ describe("GagsPanel", () => {
       filled = true;
       await act(async () => { rerender(<GagsPanel factId={5} reviewId={9} rendersEnabled={false} subjectNames={[]} startWithGag1 reloadKey={1} onUnsavedChange={onUnsaved} />); });
       const card = await screen.findByTestId("gag-card");
-      expect(card.textContent).toContain("Visual gag 1");
+      expect(card.textContent).toContain("Gag 1");
       expect((within(card).getByTestId("visual-concept-textarea") as HTMLTextAreaElement).value).toBe("{NAME} typed first.");
-      await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Visual gag 1"]));
+      await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Gag 1"]));
       expect(screen.queryByTestId("gag-new")).toBeNull();
     });
   });
@@ -1089,7 +1105,7 @@ describe("GagsPanel", () => {
         await waitFor(() => expect(calls.some((c) => c.method === "PUT" && !c.url.endsWith("/description"))).toBe(true));
         await waitFor(() => expect(screen.getByTestId("gag-description-status").textContent).toContain("goes live when this fact's changes are published"));
         expect((screen.getByTestId("gag-description-input") as HTMLInputElement).value).toBe("{NAME} typed this line.");
-        expect(onUnsaved).toHaveBeenLastCalledWith(["Visual gag 1"]);
+        expect(onUnsaved).toHaveBeenLastCalledWith(["Gag 1"]);
         fireEvent.click(screen.getByTestId("gag-description-approve"));
         await waitFor(() => expect(calls.some((c) => c.url.endsWith("/description"))).toBe(true));
         expect(calls.find((c) => c.url.endsWith("/description"))!.body).toMatchObject({ text: "{NAME} typed this line.", contentFingerprint: expectFp });
@@ -1130,12 +1146,12 @@ describe("GagsPanel", () => {
       render(<GagsPanel factId={5} reviewId={77} rendersEnabled={false} subjectNames={[]} onUnsavedChange={onUnsaved} />);
       const card = await screen.findByTestId("gag-card");
       fireEvent.change(within(card).getByTestId("gag-description-input"), { target: { value: "{NAME} lifts the sun." } });
-      await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Visual gag 1"]));
+      await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(["Gag 1"]));
       fireEvent.change(within(card).getByTestId("visual-concept-textarea"), { target: { value: "{NAME} an unsaved edit." } });
       fireEvent.click(within(card).getByTestId("gag-description-undo"));
       // The content edit still holds the gag.
       await new Promise((r) => setTimeout(r, 20));
-      expect(onUnsaved).toHaveBeenLastCalledWith(["Visual gag 1"]);
+      expect(onUnsaved).toHaveBeenLastCalledWith(["Gag 1"]);
       fireEvent.click(within(card).getByTestId("gag-undo"));
       await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith([]));
     });

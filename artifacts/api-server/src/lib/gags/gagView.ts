@@ -23,6 +23,7 @@ import { fillState, isUntouchedPrefill } from "./prefill";
 import { examplesFor, isGrandfathered, loadExamples, type GagExamples } from "./examples";
 import { checkGoLive, describeGoLive } from "./goLive";
 import { descriptionsForEditor } from "./descriptions";
+import { ordinalsOf } from "./ordinals";
 
 /** A live example's gag and kind: what the per-picture out-of-date line is read for. */
 type LiveOf = Map<number, { gagId: number; kind: string }>;
@@ -120,13 +121,14 @@ export async function buildFactGagsView(factId: number): Promise<FactGagsView | 
     }
   }
   const ex = await examples(exampleIds, gagIdOf, liveOf);
+  const ordinals = ordinalsOf(gags);
   const defaultId = fact.isActive ? gags.find((g) => g.approvedContent != null)?.id ?? null : null;
 
   // Each gag's render tiles are independent reads: the view is polled while
   // renders draw, so they run together.
   const [views, ready] = await Promise.all([
     descriptionsForEditor(gags).then((descriptions) =>
-      Promise.all(gags.map((g) => viewOf(g, fact.isActive, defaultId, examplesFor(byGag, g.id), ex, descriptions.get(g.id)!))) as Promise<GagView[]>),
+      Promise.all(gags.map((g) => viewOf(g, ordinals.get(g.id)!, fact.isActive, defaultId, examplesFor(byGag, g.id), ex, descriptions.get(g.id)!))) as Promise<GagView[]>),
     checkGoLive(factId, "draft", db, gags),
   ]);
   return {
@@ -151,6 +153,7 @@ function perKind(set: GagExamples["approved"], ex: Map<number, GagExample>, stag
 
 async function viewOf(
   g: FactGag,
+  ordinal: number,
   factActive: boolean,
   defaultId: number | null,
   set: GagExamples,
@@ -163,6 +166,7 @@ async function viewOf(
   return {
     id: g.id,
     slot: g.slot,
+    ordinal,
     state,
     availableToUsers: factActive && approved,
     isDefault: g.id === defaultId,

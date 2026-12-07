@@ -408,14 +408,13 @@ describe("bulk actions on the Facts page (3D)", () => {
         moreGags: [{ coreSceneOverride: "{NAME} lifts the sun (old content)." }],
       }]);
       factIds.push(f!.id);
-      const broken = f!.gags[1]!.id;
       const est = await request(app).post("/api/admin/facts/bulk/estimate").send({ action: "redraw_examples", factIds: [f!.id] });
       assert.equal(est.body.paidCalls, 2, "both gags' male examples are counted");
       const started = await start("redraw_examples", [f!.id], est.body.worstCaseUsd);
       await runBatch(started.body.batchId);
       const status = await bulkRunStatus(started.body.batchId);
       assert.equal(status!.items[0]!.state, "failed", "not reported done");
-      assert.match(status!.items[0]!.error ?? "", new RegExp(`1 picture was started; this gag could not be: gag ${broken}:`));
+      assert.match(status!.items[0]!.error ?? "", /1 picture was started; this gag could not be: Gag 2:/);
       const drawn = await db.select({ gagId: imagePromptAttemptsTable.gagId }).from(imagePromptAttemptsTable)
         .where(eq(imagePromptAttemptsTable.reviewRenderBatchId, started.body.batchId));
       assert.deepEqual(drawn.map((d) => d.gagId), [f!.gags[0]!.id], "the other gag's picture was started and is kept");

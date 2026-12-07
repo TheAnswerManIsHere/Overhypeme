@@ -17,7 +17,7 @@ export async function stubEvaluations(page: Page): Promise<{ generated: () => un
   // Every evaluation draws the gags it is given (plan PLAN_GAG_DIRECT_RENDER.md,
   // Q11: 1): the wizard loads each fact's gags and ticks its default.
   await page.route(/\/api\/admin\/facts\/11\/gags$/, (route: Route) =>
-    route.fulfill({ json: { gags: [{ id: 501, slot: 1, isDefault: true, approvedContent: { coreSceneOverride: "{NAME} lifts a mountain before breakfast.", bubbles: [] }, pendingContent: null }] } }));
+    route.fulfill({ json: { gags: [{ id: 501, slot: 1, ordinal: 1, isDefault: true, approvedContent: { coreSceneOverride: "{NAME} lifts a mountain before breakfast.", bubbles: [] }, pendingContent: null }] } }));
   await page.route(/\/api\/admin\/comparison\/evaluations\/estimate$/, (route: Route) =>
     route.fulfill({ json: { panels: 1, images: 2, totalBoundUsd: 0.6, typicalUsd: 0.25, preparationBoundUsd: 0.4, renderBoundUsd: 0.2, warning: false, refusal: null } }));
   await page.route(/\/api\/admin\/comparison\/evaluations\/9\/finish$/, (route: Route) => { finished = true; return route.fulfill({ json: { progress: evaluation() } }); });

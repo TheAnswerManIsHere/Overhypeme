@@ -26,6 +26,7 @@ import { GAG_EXAMPLE_KINDS, MAX_GAGS_PER_FACT, REQUIRED_GAG_EXAMPLE_KINDS, joinW
 import { examplesFor, loadExamples, type GagExamples } from "./examples";
 import { sameRenderedGag } from "./gagStore";
 import { missingDescriptionsForPublish } from "./descriptions";
+import { ordinalsOf } from "./ordinals";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
@@ -35,6 +36,8 @@ export type GagSet = "draft" | "published";
 /** One gag of a set that is not ready, and why. */
 export interface GagGoLiveGap {
   slot: number;
+  /** Its name in the refusal: place in the fact's current list (lib/gags/ordinals.ts). */
+  ordinal: number;
   /** Kinds with no approved render. */
   missing: GagExampleKind[];
   /** Kinds whose approved render shows other content than the gag holds. */
@@ -92,6 +95,7 @@ export async function checkGoLive(factId: number, set: GagSet, executor: Executo
     ? new Set((await missingDescriptionsForPublish(members.map((m) => m.gag), executor)).map((m) => m.gagId))
     : new Set<number>();
 
+  const ordinals = ordinalsOf(gags);
   const gaps: GagGoLiveGap[] = [];
   for (const { gag, inSet } of members) {
     const missing: GagExampleKind[] = [];
@@ -106,14 +110,14 @@ export async function checkGoLive(factId: number, set: GagSet, executor: Executo
     }
     const needsDescription = undescribed.has(gag.id);
     if (missing.length || outdated.length || needsDescription) {
-      gaps.push({ slot: gag.slot, missing, outdated, ...(needsDescription ? { needsDescription: true } : {}) });
+      gaps.push({ slot: gag.slot, ordinal: ordinals.get(gag.id)!, missing, outdated, ...(needsDescription ? { needsDescription: true } : {}) });
     }
   }
   const gagCount = members.length;
   return { ok: gagCount >= 1 && gagCount <= MAX_GAGS_PER_FACT && gaps.length === 0, gagCount, gaps };
 }
 
-/** The refusal in words: "A fact needs at least one visual gag." / "Visual gag 1 needs female and pet renders approved." */
+/** The refusal in words: "A fact needs at least one visual gag." / "Gag 1 needs its male render approved." */
 export function describeGoLive(check: GoLiveCheck): string {
   if (check.gagCount === 0) return "A fact needs at least one visual gag before it can go live.";
   const parts = check.gaps.map((g) => {
@@ -121,7 +125,7 @@ export function describeGoLive(check: GoLiveCheck): string {
     if (g.missing.length) words.push(`needs ${joinWithAnd(g.missing)} render${g.missing.length > 1 ? "s" : ""} approved`);
     if (g.outdated.length) words.push(`has ${joinWithAnd(g.outdated)} render${g.outdated.length > 1 ? "s" : ""} of an older version of it; approve new ones`);
     if (g.needsDescription) words.push("needs its description reviewed");
-    return `Visual gag ${g.slot} ${words.join(" and ")}.`;
+    return `Gag ${g.ordinal} ${words.join(" and ")}.`;
   });
   return parts.join(" ") || "Every visual gag needs its male render approved.";
 }

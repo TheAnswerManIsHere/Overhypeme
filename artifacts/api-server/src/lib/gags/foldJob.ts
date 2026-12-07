@@ -49,6 +49,7 @@ import { extractCast, type CastExtractionInput, type CastExtractionResult } from
 import { factCharacterLabels } from "./castPreparation";
 import { logger } from "../logger";
 import { assertJobOwnership, fencedTransaction } from "../jobFence";
+import { ordinalsOf } from "./ordinals";
 
 export const GAG_FOLD_QUEUE = "gag_fold";
 
@@ -71,6 +72,7 @@ interface VersionRow {
   gagId: number;
   factId: number;
   slot: number;
+  ordinal: number;
   stage: GagFoldStage;
   raw: unknown;
 }
@@ -83,10 +85,16 @@ async function renderableVersions(): Promise<VersionRow[]> {
     approvedContent: factGagsTable.approvedContent,
     pendingContent: factGagsTable.pendingContent,
   }).from(factGagsTable).where(isNull(factGagsTable.removedAt));
+  // Every non-removed gag is read, so each fact's whole current list is here to rank (#1669).
+  const byFact = new Map<number, typeof gags>();
+  for (const g of gags) byFact.set(g.factId, [...(byFact.get(g.factId) ?? []), g]);
+  const ordinal = new Map<number, number>();
+  for (const list of byFact.values()) for (const [id, n] of ordinalsOf(list)) ordinal.set(id, n);
   const out: VersionRow[] = [];
   for (const g of gags) {
-    if (g.approvedContent != null) out.push({ gagId: g.id, factId: g.factId, slot: g.slot, stage: "approved", raw: g.approvedContent });
-    if (g.pendingContent != null) out.push({ gagId: g.id, factId: g.factId, slot: g.slot, stage: "pending", raw: g.pendingContent });
+    const n = ordinal.get(g.id)!;
+    if (g.approvedContent != null) out.push({ gagId: g.id, factId: g.factId, slot: g.slot, ordinal: n, stage: "approved", raw: g.approvedContent });
+    if (g.pendingContent != null) out.push({ gagId: g.id, factId: g.factId, slot: g.slot, ordinal: n, stage: "pending", raw: g.pendingContent });
   }
   return out.sort((a, b) => a.factId - b.factId || a.slot - b.slot || a.stage.localeCompare(b.stage));
 }
@@ -163,7 +171,7 @@ export async function gagFoldReport(): Promise<GagFoldReport> {
   return report;
 }
 
-const pick = (v: VersionRow) => ({ gagId: v.gagId, factId: v.factId, slot: v.slot, stage: v.stage });
+const pick = (v: VersionRow) => ({ gagId: v.gagId, factId: v.factId, slot: v.slot, ordinal: v.ordinal, stage: v.stage });
 const unboundFromJob = (result: unknown): string[] => {
   const u = (result as { unboundSpeakers?: unknown } | null)?.unboundSpeakers;
   return Array.isArray(u) ? u.filter((s): s is string => typeof s === "string") : [];

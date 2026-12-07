@@ -30,6 +30,8 @@ interface RenderToReview {
   factText: string;
   gagId: number;
   slot: number;
+  /** Its name: place in the fact's current list (#1669). */
+  ordinal: number;
   kind: GagExampleKind;
   attemptId: number;
   imageUrl: string | null;
@@ -43,7 +45,7 @@ interface ReadyFact {
   factText: string;
   hashtags: string[];
   revision: string;
-  gags: Array<{ gagId: number; slot: number; examples: Record<GagExampleKind, string | null> }>;
+  gags: Array<{ gagId: number; slot: number; ordinal: number; examples: Record<GagExampleKind, string | null> }>;
 }
 
 type Outcome = { outcome: "approved" | "published" | "refused" | "failed"; reason?: string };
@@ -111,7 +113,7 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
 
   const approve = async () => {
     setBusy(true); setSummary(null);
-    const r = await request<{ results: Array<{ attemptId: number } & Outcome> }>("POST", "/api/admin/gags/approve-batch", {
+    const r = await request<{ results: Array<{ attemptId: number; ordinal: number | null } & Outcome> }>("POST", "/api/admin/gags/approve-batch", {
       renders: selected.map(({ reviewId, factId, gagId, attemptId, pickAttemptId }) => ({ reviewId, factId, gagId, attemptId, pickAttemptId })),
     });
     setBusy(false);
@@ -119,7 +121,9 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
     const sent = new Map(selected.map((x) => [x.attemptId, x]));
     setLastBatch(r.data.results.map((x) => {
       const row = sent.get(x.attemptId);
-      return { key: x.attemptId, label: row ? `${row.factText} · visual gag ${row.slot} · ${KIND_LABEL[row.kind]}` : `Render ${x.attemptId}`, outcome: x };
+      return { key: x.attemptId, // The gag is named as the server names it after the batch, the same list
+      // the screen reloads beside this result; never as it was when selected (#1669).
+      label: row ? `${row.factText} · ${x.ordinal != null ? `Gag ${x.ordinal}` : "a removed gag"} · ${KIND_LABEL[row.kind]}` : `Render ${x.attemptId}`, outcome: x };
     }));
     setSummary(aggregate(r.data.results, "approved"));
     // An approved render leaves the list; a refused one stays, selectable.
@@ -158,11 +162,11 @@ export function RendersToReview({ onChanged }: { onChanged?: () => void }) {
             {rows.map((r) => (
               <li key={r.attemptId} className={`rounded-sm border p-2 space-y-1.5 ${picked.has(r.attemptId) ? "border-primary" : "border-border"}`} data-testid="render-to-review">
                 <label className="flex items-start gap-2 cursor-pointer">
-                  <input type="checkbox" checked={picked.has(r.attemptId)} onChange={() => toggle(r.attemptId)} disabled={busy} className="mt-1" aria-label={`Select ${KIND_LABEL[r.kind]} render of visual gag ${r.slot}`} />
+                  <input type="checkbox" checked={picked.has(r.attemptId)} onChange={() => toggle(r.attemptId)} disabled={busy} className="mt-1" aria-label={`Select ${KIND_LABEL[r.kind]} render of Gag ${r.ordinal}`} />
                   <span className="text-xs text-foreground font-semibold">{r.factText}</span>
                 </label>
                 {r.imageUrl ? <img src={r.imageUrl} alt={`${KIND_LABEL[r.kind]} render`} className="w-full rounded-sm border border-border" /> : null}
-                <p className="text-[11px] text-muted-foreground">Visual gag {r.slot} · {KIND_LABEL[r.kind]}{r.pickAttemptId != null ? " · replaces the current pick" : ""}</p>
+                <p className="text-[11px] text-muted-foreground">Gag {r.ordinal} · {KIND_LABEL[r.kind]}{r.pickAttemptId != null ? " · replaces the current pick" : ""}</p>
                 {r.scene && <p className="text-[11px] text-foreground">{r.scene}</p>}
               </li>
             ))}
@@ -243,7 +247,7 @@ export function ReadyToPublish({ onChanged }: { onChanged?: () => void }) {
                 <div className="flex gap-2 flex-wrap">
                   {f.gags.flatMap((g) => (Object.entries(g.examples) as Array<[GagExampleKind, string | null]>)
                     .filter(([, url]) => !!url)
-                    .map(([k, url]) => <img key={`${g.gagId}-${k}`} src={url!} alt={`Visual gag ${g.slot}, ${KIND_LABEL[k]}`} title={`Visual gag ${g.slot}, ${KIND_LABEL[k]}`} className="w-20 h-20 object-cover rounded-sm border border-border" />))}
+                    .map(([k, url]) => <img key={`${g.gagId}-${k}`} src={url!} alt={`Gag ${g.ordinal}, ${KIND_LABEL[k]}`} title={`Gag ${g.ordinal}, ${KIND_LABEL[k]}`} className="w-20 h-20 object-cover rounded-sm border border-border" />))}
                 </div>
               </li>
             ))}

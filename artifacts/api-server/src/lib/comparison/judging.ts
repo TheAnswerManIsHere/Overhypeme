@@ -67,6 +67,7 @@ import { panelTakesLookSample } from "../lookSamples";
 import { blindToken } from "./blindToken";
 import { codeEngineDefinition, engineById } from "../engineInterpreter";
 import { engineFamilyOf } from "../imagePrompt/recipeStore";
+import { ordinalsForFacts } from "../gags/ordinals";
 
 /** A panel's cells in their blind order, each with its token. */
 function blindOrder(panel: ComparisonPanel, cells: ComparisonCell[]): Array<{ cell: ComparisonCell; token: string }> {
@@ -848,6 +849,12 @@ export interface JudgedResults {
     engineId: string; family: string; recipeVersionId: number | null; recipeLabel: string; renderPath: string | null; gagId: number | null;
     promptText: string | null; picked: boolean; broken: boolean; lost: boolean; scores: CategoryScores | null;
   }>;
+  /**
+   * Each gag these results name, by id, to its place in its fact's current
+   * list (null when no longer in it), read now: the results keep gag ids, the
+   * screen names gags as every other screen does (#1669).
+   */
+  gagOrdinals: Record<string, number | null>;
 }
 
 /**
@@ -953,6 +960,9 @@ export async function getJudgedResults(setIds: number[]): Promise<JudgedResults 
     return rows;
   };
 
+  const namedGags = [...new Set(panels.flatMap((p) => (p.gagId != null ? [p.gagId] : [])))];
+  const ordinals = namedGags.length ? await ordinalsForFacts(panels.map((p) => p.factId)) : new Map<number, number>();
+  const gagOrdinals = Object.fromEntries(namedGags.map((id) => [String(id), ordinals.get(id) ?? null]));
   const prompt = sets.every((s) => s.kind === "prompt") && new Set(sets.map((s) => s.engineFamilies as string[]).flat()).size === 1;
   return {
     edition: 2,
@@ -970,5 +980,6 @@ export async function getJudgedResults(setIds: number[]): Promise<JudgedResults 
     byLook: Object.fromEntries([...perLook].map(([look, accs]) => [look, toRows(accs)])),
     byCase: Object.fromEntries([...perCase].map(([c, accs]) => [c, toRows(accs)])),
     pictures,
+    gagOrdinals,
   };
 }

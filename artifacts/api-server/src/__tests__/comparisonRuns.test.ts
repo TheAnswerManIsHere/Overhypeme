@@ -782,7 +782,7 @@ describe("chosen gags", () => {
     const panels = await db.select().from(comparisonPanelsTable).where(eq(comparisonPanelsTable.setId, both.setId));
     assert.deepEqual(panels.map((p) => p.gagId).sort(), [gagA, gagB].sort());
     const refused = await chosenSet("foreign", [999_999_999]).then(() => null, (e: Error) => e);
-    assert.match(String((refused as { reasons?: string[] } | null)?.reasons ?? refused?.message), /not a live gag/);
+    assert.match(String((refused as { reasons?: string[] } | null)?.reasons ?? refused?.message), /no longer a live gag/);
   });
 
   it("freezes the chosen gag's cast and bubbles and draws the gag alone", async () => {

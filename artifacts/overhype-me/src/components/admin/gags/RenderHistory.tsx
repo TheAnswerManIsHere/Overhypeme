@@ -276,7 +276,7 @@ export function RemovedGagsHistory({ factId, reviewId, readOnly, factLive }: Pic
           {gags.map((g) => (
             <GagHistory key={g.gagId} factId={factId} gagId={g.gagId} reviewId={reviewId} readOnly={readOnly} factLive={factLive}
               onDeleted={() => void load()} testId="removed-gag-history"
-              title={`Removed gag #${g.gagId}: ${plural(g.renders, "render")}, the last ${when(g.lastRenderAt)}`} />
+              title={`Removed gag: ${plural(g.renders, "render")}, the last ${when(g.lastRenderAt)}`} />
           ))}
         </div>
       )}

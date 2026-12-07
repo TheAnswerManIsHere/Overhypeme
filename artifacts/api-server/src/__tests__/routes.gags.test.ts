@@ -168,7 +168,7 @@ describe("gag routes: every write is to the draft, from a review", () => {
     assert.equal(view.state, "new");
     assert.equal(view.availableToUsers, false);
     assert.equal(res.body.draftReady.ok, false);
-    assert.match(res.body.draftReady.reason, /Visual gag 1 needs male render approved/);
+    assert.match(res.body.draftReady.reason, /Gag 1 needs male render approved/);
     assert.equal((await gagRow(gagId)).approvedContent, null, "nothing is published");
     assert.equal(await jobsForGag(gagId), jobsBefore, "saving queues no render job (Issue #1282)");
     assert.equal(await attemptsFor(factId), attemptsBefore, "saving starts no render");
@@ -211,7 +211,7 @@ describe("gag routes: every write is to the draft, from a review", () => {
     const removed = await request(app).post(url(factId, `/${newGag.id}/remove`)).send({});
     assert.equal(removed.status, 200, JSON.stringify(removed.body));
     // A changed gag also needs its description reviewed before it can publish (Issue #1331).
-    assert.deepEqual(removed.body.draftReady, { ok: false, reason: "Visual gag 1 needs its description reviewed." });
+    assert.deepEqual(removed.body.draftReady, { ok: false, reason: "Gag 1 needs its description reviewed." });
     const described = await describeDraft(factId, gagId);
     assert.equal(described.body.draftReady.ok, true, JSON.stringify(described.body.draftReady));
     assert.equal(await hasUnpublishedChanges(factId), true);
@@ -271,7 +271,7 @@ describe("gag routes: every write is to the draft, from a review", () => {
     assert.equal(last.body.draftReady.ok, false, "gag 2 still lacks its renders");
     await describeDraft(factId, gagId, reviewId);
     const afterDescription = await request(app).get(`${url(factId)}?reviewId=${reviewId}`);
-    assert.match(afterDescription.body.draftReady.reason, /^Visual gag 2 needs/);
+    assert.match(afterDescription.body.draftReady.reason, /^Gag 2 needs/);
     await approveSet(factId, otherId, scene("{NAME} a second gag."), reviewId);
     const done = await describeDraft(factId, otherId, reviewId);
     assert.deepEqual(done.body.draftReady, { ok: true, reason: null }, "every gag has its set and its description: the draft is ready");

@@ -146,7 +146,7 @@ describe("an approved fact's lifecycle actions", () => {
       const res = await post(factId, "publish");
       assert.equal(res.status, 409);
       assert.equal(res.body.code, "GO_LIVE");
-      assert.match(res.body.error, /Visual gag 1 needs male render approved/);
+      assert.match(res.body.error, /Gag 1 needs male render approved/);
       const row = await gagRow(gagId);
       assert.equal((row.approvedContent as VisualPromptStrategyOverride).coreSceneOverride, A.coreSceneOverride);
       assert.equal((row.pendingContent as VisualPromptStrategyOverride).coreSceneOverride, B.coreSceneOverride);
@@ -251,12 +251,14 @@ describe("an approved fact's lifecycle actions", () => {
       await db.delete(pendingReviewsTable).where(eq(pendingReviewsTable.id, review!.id));
     });
 
-    // Issue #1284: each line names its gag (by slot) and, for a render, its picture,
-    // read from what the record already stores, so records written before the
-    // change are named too. A record whose gag or picture can't be found names neither.
-    it("names each record's gag by its slot and a render's picture, from the ids the record stores", async () => {
+    // Issue #1284: each line names its gag and, for a render, its picture, read
+    // from what the record already stores, so records written before the change
+    // are named too. #1669: the gag by its place in the fact's current list, never
+    // its slot; a gag no longer in the list has no number ("a removed gag").
+    it("names each record's gag by its place in the current list and a render's picture, from the ids the record stores", async () => {
       const { factId, gagId } = await completeFact();
-      const slot = (await gagRow(gagId)).slot;
+      // The fact's only gag, moved to slot 2: still the first gag, so 1.
+      await db.update(factGagsTable).set({ slot: 2 }).where(eq(factGagsTable.id, gagId));
       const petAttempt = await render(factId, gagId, A, "pet");
       await db.update(imagePromptAttemptsTable).set({ reviewReferenceIdentityType: "nonhuman_animal" }).where(eq(imagePromptAttemptsTable.id, petAttempt));
       const femaleAttempt = await render(factId, gagId, A, "female");
@@ -272,17 +274,17 @@ describe("an approved fact's lifecycle actions", () => {
       ]);
       const res = await request(app).get(`/api/admin/facts/${factId}/history`);
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      const top = (res.body.history as { action: string; gagSlot: number | null; picture: string | null }[]).slice(0, 5)
-        .map((h) => [h.action, h.gagSlot, h.picture]);
+      type H = { action: string; gag: { ordinal: number | null } | null; picture: string | null };
+      const top = (res.body.history as H[]).slice(0, 5).map((h) => [h.action, h.gag, h.picture]);
       assert.deepEqual(top, [
-        ["gag_render_approval", slot, "pet"],
-        ["test_renders_requested", slot, "female"],
-        ["gag_save", slot, null],
-        ["gag_renders_requested", slot, null],
-        ["gag_remove", null, null],
+        ["gag_render_approval", { ordinal: 1 }, "pet"],
+        ["test_renders_requested", { ordinal: 1 }, "female"],
+        ["gag_save", { ordinal: 1 }, null],
+        ["gag_renders_requested", { ordinal: 1 }, null],
+        ["gag_remove", { ordinal: null }, null],
       ]);
-      const plain = (res.body.history as { action: string; gagSlot: number | null; picture: string | null }[]).find((h) => h.action === "deactivate");
-      assert.deepEqual([plain?.gagSlot, plain?.picture], [null, null], "a record about no gag names none");
+      const plain = (res.body.history as H[]).find((h) => h.action === "deactivate");
+      assert.deepEqual([plain?.gag, plain?.picture], [null, null], "a record about no gag names none");
     });
 
     it("leaves out another fact's records", async () => {

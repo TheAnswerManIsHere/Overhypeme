@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { describeHistory, type FactHistoryEntry } from "./historyWords";
 
 const entry = (action: string, detail: Record<string, unknown>) =>
-  ({ action, detail, gagSlot: null, picture: null }) as unknown as FactHistoryEntry;
+  ({ action, detail, gag: null, picture: null }) as unknown as FactHistoryEntry;
 const replay = (detail: Record<string, unknown>) => entry("stripe_event_replayed", detail);
 
 describe("the History line of a replayed Stripe event", () => {

@@ -157,7 +157,7 @@ export async function resolveChosenGags(factIds: number[], gagIds: number[] = []
   const gagsByFact = new Map<number, number[]>();
   for (const id of gagIds) {
     const factId = live.get(id);
-    if (factId == null) reasons.push(`gag ${id} is not a live gag of one of the set's facts`);
+    if (factId == null) reasons.push("a chosen gag is no longer a live gag of one of the set's facts");
     else gagsByFact.set(factId, [...(gagsByFact.get(factId) ?? []), id]);
   }
   for (const factId of factIds) {

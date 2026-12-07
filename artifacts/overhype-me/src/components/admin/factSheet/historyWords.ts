@@ -19,8 +19,11 @@ export interface FactHistoryEntry {
   actorId: string | null;
   actorName: string | null;
   detail: Record<string, unknown>;
-  /** The slot (1–3) of the gag the record acted on, or null (Issue #1284). */
-  gagSlot?: number | null;
+  /**
+   * The gag the record acted on, or null (Issue #1284): its place in the fact's
+   * current list now, null when it is no longer in it (#1669).
+   */
+  gag?: { ordinal: number | null } | null;
   /** The picture a render record is about, or null (Issue #1284). */
   picture?: "male" | "female" | "pet" | null;
   createdAt: string;
@@ -223,9 +226,10 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
   member_email_choice_off: { title: "Email choice switched off", detail: (d) => emailListCopy(str(d["topic"]) ?? "")?.name ?? str(d["topic"]) },
 };
 
-/** What the record acted on, in words: "Gag 2 · pet picture" (Issue #1284). */
-export function historySubject(entry: Pick<FactHistoryEntry, "gagSlot" | "picture">): string | null {
-  const parts = [entry.gagSlot != null ? `Gag ${entry.gagSlot}` : null, entry.picture ? `${entry.picture} picture` : null];
+/** What the record acted on, in words: "Gag 2 · pet picture", or "a removed gag" (Issue #1284, #1669). */
+export function historySubject(entry: Pick<FactHistoryEntry, "gag" | "picture">): string | null {
+  const gag = entry.gag ? (entry.gag.ordinal != null ? `Gag ${entry.gag.ordinal}` : "a removed gag") : null;
+  const parts = [gag, entry.picture ? `${entry.picture} picture` : null];
   return parts.filter(Boolean).join(" · ") || null;
 }
 
@@ -274,7 +278,7 @@ const FIELD_LABEL: Record<string, string> = {
   redraw: "Redraw", stage: "Step", gagsDiscarded: "Gags discarded", published: "Gags published",
   reverted: "Gags put back", edited: "Edited", withDraft: "With a draft", noteChanged: "After the Humor Note changed",
   referenceIdentityType: "Picture", lookStyleId: "Look", readingId: "Reading", attemptId: "Picture id",
-  gagId: "Gag id", changed: "Changed", after: "After", factId: "Fact", kind: "Picture", drawnAt: "Drawn",
+  changed: "Changed", after: "After", factId: "Fact", kind: "Picture", drawnAt: "Drawn",
   purgedFactId: "Fact purged", rendersPurged: "Renders purged", filesPurged: "Picture files removed",
   purgeSkipped: "Not purged because",
 };
@@ -299,7 +303,8 @@ export function historyFields(entry: FactHistoryEntry): HistoryField[] {
   const d = entry.detail ?? {};
   out.push(...gagFields(d["content"]));
   for (const [key, v] of Object.entries(d)) {
-    if (key === "content") continue;
+    // The gag is named by "About", by its place in the list; its id is never shown (#1669).
+    if (key === "content" || key === "gagId") continue;
     const lines = valueLines(v);
     if (lines.length) out.push({ label: FIELD_LABEL[key] ?? key, lines });
   }

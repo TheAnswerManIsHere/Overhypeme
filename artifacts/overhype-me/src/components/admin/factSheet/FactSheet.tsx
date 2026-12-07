@@ -237,7 +237,7 @@ function OverviewTab({ fact, hashtags }: { fact: FactSheetView; hashtags: Hashta
                   ? <CheckCircle2 className="w-4 h-4 mt-0.5 text-green-600 dark:text-green-400 shrink-0" />
                   : <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-600 shrink-0" />}
                 <span>
-                  <span className="font-semibold">Gag {g.slot}:</span>{" "}
+                  <span className="font-semibold">{g.ordinal != null ? `Gag ${g.ordinal}` : "A removed gag"}:</span>{" "}
                   {g.missingKinds.length === 0
                     ? "all three examples published."
                     : `no ${joinWithAnd(g.missingKinds.map((k) => KIND_LABEL[k].toLowerCase()))} example published.`}
