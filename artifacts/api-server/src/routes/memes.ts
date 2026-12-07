@@ -17,7 +17,6 @@ import { z } from "zod";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { ownedAiImageServedPath } from "../lib/objectAccess";
 import { ownedAiPicturePath } from "../lib/uploadOwnership";
-import { getConfigInt } from "../lib/adminConfig";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { memeObjectPaths } from "../lib/storageKeys";
 import { renderStoredMeme } from "../lib/memeBake";
@@ -33,6 +32,7 @@ import { getUploadImageMetadata } from "./storage";
 import { CACHE, setPublicCache, setPublicCors, checkConditional, setNoStore } from "../lib/cacheHeaders";
 import { itemAccess, itemByteAccess, memeItem, publiclyListable } from "../lib/memeVisibility";
 import { RESTORED, deletionStamp, liveContent, publicHandleOf, restorable } from "../lib/contentVisibility";
+import { CODE_SETTINGS } from "../lib/codeSettings";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -66,8 +66,6 @@ function isNoFaceError(err: unknown): boolean {
 // authenticated user (timestamps-over-aggregates principle — no denormalised
 // counter to drift). Caps come from admin_config so they can be tuned without
 // a deploy.
-const FREE_TIER_DAILY_SAVE_CAP_DEFAULT = 30;
-const LEGENDARY_TIER_DAILY_SAVE_CAP_DEFAULT = 200;
 
 /**
  * Idempotency map for /api/memes POSTs. Protects against double-clicks and
@@ -346,7 +344,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
       ? and(factFilter, eq(memesTable.createdById, userId!), liveContent(memesTable))
       : and(factFilter, publiclyListable(memesTable));
 
-  const maxMemes = await getConfigInt("max_memes_per_fact", 40);
+  const maxMemes = CODE_SETTINGS.maxMemesPerFact;
   const orderBy = sort === "new"
     ? [desc(memesTable.createdAt)]
     : [desc(memesTable.reactionTotal), desc(memesTable.createdAt)];

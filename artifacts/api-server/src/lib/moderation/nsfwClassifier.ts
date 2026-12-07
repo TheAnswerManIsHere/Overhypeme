@@ -26,12 +26,12 @@
 
 // Through the shared facade, so the AI double and the recorder reach this call too.
 import { fal } from "../falClient";
-import { getConfigInt, getConfigString } from "../adminConfig";
 import { logger } from "../logger";
 import { currentPauseRefusal, isAiPaused } from "../costLedger/pause";
+import { CODE_SETTINGS } from "../codeSettings";
 
 export const DEFAULT_NSFW_ENDPOINT = "fal-ai/imageutils/nsfw";
-export const DEFAULT_NSFW_THRESHOLD = 0.85;
+export const DEFAULT_NSFW_THRESHOLD = CODE_SETTINGS.nsfwClassifierThreshold;
 
 /**
  * How long fal keeps the member's photo it is given to classify (launch
@@ -108,7 +108,7 @@ export async function classifyNsfwByUrl(
   // The endpoint is set in code (decisions.md 2026-11-14); the retired
   // `nsfw_classifier_endpoint` row is not read.
   const endpoint = overrides.endpoint ?? DEFAULT_NSFW_ENDPOINT;
-  const timeoutMs = overrides.timeoutMs ?? (await getConfigInt("nsfw_classifier_timeout_ms", 15_000));
+  const timeoutMs = overrides.timeoutMs ?? CODE_SETTINGS.nsfwClassifierTimeoutMs;
   const fallback: typeof fal = fal;
   const client = overrides.falImpl ?? fallback;
 
@@ -136,18 +136,19 @@ export async function classifyNsfwByUrl(
  * returning 503. Mirrors the `isArachnidFailOpen()` pattern in arachnid.ts.
  * Controlled via `admin_config` key `nsfw_classifier_fail_open`.
  */
+let _failOpenForTest: boolean | null = null;
+
+/** Test seam: force fail-open on or off; null restores the value in code. */
+export function __setNsfwFailOpenForTest(value: boolean | null): void {
+  _failOpenForTest = value;
+}
+
 export async function isNsfwClassifierFailOpen(): Promise<boolean> {
-  return (await getConfigString("nsfw_classifier_fail_open", "false")).toLowerCase() === "true";
+  return _failOpenForTest ?? CODE_SETTINGS.nsfwClassifierFailOpen;
 }
 
 export async function getNsfwThreshold(): Promise<number> {
-  const raw = await getConfigString("nsfw_classifier_threshold", String(DEFAULT_NSFW_THRESHOLD));
-  const parsed = parseFloat(raw);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
-    logger.warn({ raw }, "[nsfwClassifier] threshold misconfigured; falling back to default");
-    return DEFAULT_NSFW_THRESHOLD;
-  }
-  return parsed;
+  return CODE_SETTINGS.nsfwClassifierThreshold;
 }
 
 export type NsfwDecision =

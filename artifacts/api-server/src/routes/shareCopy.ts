@@ -5,8 +5,8 @@
  *
  * Returns the pre-filled copy and pre-built share-intent URL for one of the
  * four meme-share buttons. The frontend keeps zero copy logic — every string
- * the user sees in the share modal comes from this endpoint, so admins can
- * edit the templates in `admin_config` without a redeploy.
+ * the user sees in the share modal comes from this endpoint, so the copy
+ * changes in one place: the templates in `CODE_SETTINGS.shareCopy`.
  *
  * The `:memeId` path param accepts the meme's permalink slug (the same
  * value used in the user-facing /m/:slug URL). Internally we look up the
@@ -30,7 +30,7 @@ import { db } from "@workspace/db";
 import { memesTable, factsTable, usersTable } from "@workspace/db/schema";
 import type { ShareIntentPlatform } from "@workspace/db/schema";
 import { and, eq, getTableColumns } from "drizzle-orm";
-import { getConfigString } from "../lib/adminConfig";
+import { CODE_SETTINGS } from "../lib/codeSettings";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
@@ -74,19 +74,10 @@ export function __resetShareCopyRateLimitForTests(): void {
   buckets.clear();
 }
 
-// ── Template defaults ──────────────────────────────────────────────────────
-// Kept in sync with the seed rows in 0052_share_intents.sql. These defaults
-// apply when the admin_config row is missing (which should only happen in
-// tests where the seed migration was not run).
-const DEFAULTS = {
-  twitterTemplate:        "{fact_text}",
-  twitterHashtags:        "overhype,legendsaremadeup",
-  emailSubjectTemplate:   "A meme of {name} on overhype.me",
-  emailBodyTemplate:
-    "{name} thought you'd appreciate this:\n\n\"{fact_text}\"\n\nSee it: {permalink}\n\n— Sent from overhype.me, where legends are made up.",
-  webShareTitleTemplate:  "{name} on overhype.me",
-  webShareTextTemplate:   "{fact_text}",
-} as const;
+// ── Templates ──────────────────────────────────────────────────────────────
+// In code since launch Phase 13, increment 6 (`CODE_SETTINGS.shareCopy`);
+// until then they were admin_config rows seeded by 0052_share_intents.sql.
+const T = CODE_SETTINGS.shareCopy;
 
 // ── Twitter truncation ─────────────────────────────────────────────────────
 // Twitter caps tweets at 280 chars. The intent URL appends `&url=…` (rendered
@@ -271,14 +262,10 @@ router.get("/share-copy/o/:slug/:platform", async (req: Request, res: Response) 
   }, "overhype");
 });
 
-/**
- * The two templates that name what is shared, per kind: a meme's are the
- * admin-editable `share_copy_*` rows; an Overhype's are its own keys, read the
- * same way, so an admin can edit them too once the rows exist.
- */
+/** The two templates that name what is shared, per kind. */
 const NAMING_TEMPLATES = {
-  meme: { emailSubject: ["share_copy_email_subject_template", DEFAULTS.emailSubjectTemplate], webShareTitle: ["share_copy_web_share_title_template", DEFAULTS.webShareTitleTemplate] },
-  overhype: { emailSubject: ["share_copy_overhype_email_subject_template", "An Overhype of {name} on overhype.me"], webShareTitle: ["share_copy_overhype_web_share_title_template", "{name}, Overhyped, on overhype.me"] },
+  meme: { emailSubject: T.emailSubjectTemplate, webShareTitle: T.webShareTitleTemplate },
+  overhype: { emailSubject: T.overhypeEmailSubjectTemplate, webShareTitle: T.overhypeWebShareTitleTemplate },
 } as const;
 type CopyKind = keyof typeof NAMING_TEMPLATES;
 
@@ -292,21 +279,13 @@ async function respondShareCopy(
   const naming = NAMING_TEMPLATES[kind];
   switch (platform) {
     case "twitter": {
-      const [tpl, hashtagsRaw] = await Promise.all([
-        getConfigString("share_copy_twitter_template", DEFAULTS.twitterTemplate),
-        getConfigString("share_copy_twitter_hashtags", DEFAULTS.twitterHashtags),
-      ]);
-      const hashtags = parseHashtags(hashtagsRaw);
-      const text = truncateForTwitter(applyTemplate(tpl, vars), hashtags.length);
+      const hashtags = parseHashtags(T.twitterHashtags);
+      const text = truncateForTwitter(applyTemplate(T.twitterTemplate, vars), hashtags.length);
       res.json({ platform: "twitter", url: permalink, text, hashtags, intentUrl: buildTwitterIntentUrl(text, permalink, hashtags) });
       return;
     }
     case "web_share": {
-      const [titleTpl, textTpl] = await Promise.all([
-        getConfigString(naming.webShareTitle[0], naming.webShareTitle[1]),
-        getConfigString("share_copy_web_share_text_template", DEFAULTS.webShareTextTemplate),
-      ]);
-      res.json({ platform: "web_share", url: permalink, title: applyTemplate(titleTpl, vars), text: applyTemplate(textTpl, vars) });
+      res.json({ platform: "web_share", url: permalink, title: applyTemplate(naming.webShareTitle, vars), text: applyTemplate(T.webShareTextTemplate, vars) });
       return;
     }
     case "copy_link": {
@@ -314,12 +293,8 @@ async function respondShareCopy(
       return;
     }
     case "email": {
-      const [subjectTpl, bodyTpl] = await Promise.all([
-        getConfigString(naming.emailSubject[0], naming.emailSubject[1]),
-        getConfigString("share_copy_email_body_template", DEFAULTS.emailBodyTemplate),
-      ]);
-      const subject = applyTemplate(subjectTpl, vars);
-      const body = applyTemplate(bodyTpl, vars);
+      const subject = applyTemplate(naming.emailSubject, vars);
+      const body = applyTemplate(T.emailBodyTemplate, vars);
       res.json({ platform: "email", url: permalink, subject, body, intentUrl: buildMailtoUrl(subject, body) });
       return;
     }

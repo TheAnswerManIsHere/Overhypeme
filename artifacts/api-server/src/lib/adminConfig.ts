@@ -12,7 +12,13 @@
  * Flow:
  *   - First call (or after a write/expiry): fetches all rows from DB → stores in module-level Map
  *   - Subsequent calls within 60 s: served from the Map (zero DB round-trips)
- *   - After admin PATCH: bustConfigCache() sets _cache = null → next read re-fetches
+ *   - After admin PATCH: bustConfigCache() drops the cache and any load in
+ *     flight → the next read re-fetches, and a load that began before the
+ *     save is never stored (single-flight with a generation counter)
+ *
+ * Since launch Phase 13, increment 6 the table holds only the incident levers
+ * (lib/settingsRegistry.ts) and running state; every other setting is in code
+ * (lib/codeSettings.ts).
  */
 
 import { eq } from "drizzle-orm";
@@ -31,20 +37,40 @@ interface CacheEntry {
 }
 
 let _cache: CacheEntry | null = null;
+/** The load in flight, shared by every caller that asks while it runs. */
+let _inFlight: Promise<CacheEntry> | null = null;
+/**
+ * Bumped by every bust. A load captures the generation it started under; if a
+ * save busted the cache while it ran, its rows may predate the save, so it is
+ * returned to its own callers but never stored (launch Phase 13, increment 6;
+ * the same rule `featureAccess.ts` used for the grid).
+ */
+let _generation = 0;
 
 async function loadAll(): Promise<CacheEntry> {
   if (_cache && Date.now() < _cache.expiresAt) {
     return _cache;
   }
-  const rows = await db.select().from(adminConfigTable).orderBy(adminConfigTable.key);
-  const byKey = new Map(rows.map(r => [r.key, r]));
-  _cache = { rows, byKey, expiresAt: Date.now() + CACHE_TTL_MS };
-  return _cache;
+  if (_inFlight) return _inFlight;
+  const started = _generation;
+  const thisLoad: Promise<CacheEntry> = (async () => {
+    const rows = await db.select().from(adminConfigTable).orderBy(adminConfigTable.key);
+    const byKey = new Map(rows.map(r => [r.key, r]));
+    const entry: CacheEntry = { rows, byKey, expiresAt: Date.now() + CACHE_TTL_MS };
+    if (_generation === started) _cache = entry;
+    return entry;
+  })().finally(() => {
+    if (_inFlight === thisLoad) _inFlight = null;
+  });
+  _inFlight = thisLoad;
+  return thisLoad;
 }
 
 /** Bust the in-memory cache immediately (call after any config write). */
 export function bustConfigCache(): void {
+  _generation++;
   _cache = null;
+  _inFlight = null;
 }
 
 /**
@@ -157,16 +183,12 @@ export async function getConfigStringRaw(key: string, defaultValue: string): Pro
  *   - **It propagates.** `getConfigStringRaw` answers with its default for both
  *     "the stored value is that" and "the lookup threw", so a gate reading its
  *     precondition through it cannot tell a stored value from a failure.
- *   - **It does not touch `loadAll()`.** That cache has no in-flight tracking,
- *     so a read started before a write can complete after `bustConfigCache()`
- *     and repopulate the cache with pre-write rows for another ~60 seconds
- *     (documented at `docs/engineering/deferred-work.md:500-506`). A reader that
- *     must not act on a superseded value therefore has to go to the row.
+ *   - **It does not touch `loadAll()`.** The cache never stores a load older
+ *     than the last save in this process, but another process keeps its copy
+ *     for up to 60 seconds. A reader that must not act on a superseded value,
+ *     wherever it was written, therefore goes to the row.
  *
- * This is a targeted bypass for callers that need it, NOT a fix for the cache:
- * the single-flight repair for `loadAll()` is its own tracked work, and every
- * other reader still goes through the cache with its documented behavior. One
- * query per call, so use it where calls are bounded — not on a hot path.
+ * One query per call, so use it where calls are bounded — not on a hot path.
  *
  * Returns `undefined` when the row is absent, which is a readable answer; a
  * failed lookup throws. A caller inside a transaction passes it as `executor`,

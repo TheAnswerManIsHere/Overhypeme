@@ -233,7 +233,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     information: "Records of what our staff did",
     howLong: "Kept; a staff member's name is removed when their account is deleted",
     covers: [
-      "admin_actions", "support_access_grants", "support_viewings", "tier_feature_permission_audit", "fact_taxonomy_runs", "fact_readings", "fact_gags", "fact_gag_examples", "fact_gag_descriptions",
+      "admin_actions", "support_access_grants", "support_viewings", "tier_feature_permission_audit", "retired_settings_capture", "fact_taxonomy_runs", "fact_readings", "fact_gags", "fact_gag_examples", "fact_gag_descriptions",
       "prompt_recipe_versions", "prompt_recipe_promotions", "comparison_sets", "comparison_panels",
       "comparison_cells", "comparison_picks", "comparison_runs", "comparison_reservations",
       "vendor_cost_entries", "vendor_cost_shares", "cost_ledger_changes",

@@ -88,6 +88,18 @@ const afterCutoff = (): number => {
   return tags.length - cutoff - 1;
 };
 
+/** The paying-member and admin grid rows dev held (read 2026-12-07), for a catalog captured without rows. */
+async function seedPaidGrid(c: pg.PoolClient | pg.Client): Promise<void> {
+  const features = ["ads_free", "comment_captcha_bypass", "fact_submit_captcha_bypass", "fact_submit_rate_limit_bypass", "meme_private_visibility", "meme_rate_limit_high"];
+  await c.query("INSERT INTO feature_flags (key, display_name) SELECT unnest($1::text[]), unnest($1::text[]) ON CONFLICT DO NOTHING", [features]);
+  for (const tier of ["legendary", "admin"]) {
+    await c.query(
+      "INSERT INTO tier_feature_permissions (tier, feature_key, enabled) SELECT $1, unnest($2::text[]), true ON CONFLICT DO NOTHING",
+      [tier, features],
+    );
+  }
+}
+
 describe("schema baseline", { concurrency: false }, () => {
   let baselineFingerprint: string[];
 
@@ -142,6 +154,11 @@ describe("schema baseline", { concurrency: false }, () => {
           (tag) => !recorded.has(crypto.createHash("sha256").update(fs.readFileSync(path.join(getMigrationsFolder(), `${tag}.sql`), "utf8")).digest("hex")),
         );
         assert.ok(pending.includes("0111_normalize_legacy_names"), "the reference predates 0111");
+        // The reference is dev's catalog without its rows; dev held the whole
+        // entitlement grid, and 0222 refuses a missing cell the code grants, so
+        // the reference gets the paying-member and admin rows dev held
+        // (launch Phase 13, increment 6; read 2026-12-07).
+        await seedPaidGrid(c);
         const result = await applyMigrations(c);
         assert.equal(result.applied, pending.length, `only the migrations after the reference run: ${pending.join(", ")}`);
         assert.equal(await ledgerCount(c), ledger.length + pending.length, "the baseline was not taken");

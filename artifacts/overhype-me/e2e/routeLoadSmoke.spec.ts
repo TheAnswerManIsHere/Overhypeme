@@ -711,61 +711,47 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
     ).toBeVisible();
   });
 
-  // PR293 step 4, R1 and R2, and PR425 R7 for Configuration. Two unrelated,
-  // harmless keys are edited and saved through the page, read back after a
-  // reload, and set back to the value found — the set-back is a real write too.
-  test("Configuration lists every existing key, and saving ordinary keys persists each value", async ({ page, context }) => {
+  // PR293 step 4, R1 and R2, and PR425 R7 for Configuration, as launch Phase 13,
+  // increment 6 left it: the page lists only the incident levers; one is edited
+  // and saved through the page, read back after a reload, and set back.
+  test("Configuration lists exactly the incident levers, and saving one persists its value", async ({ page, context }) => {
     expect((await context.request.post("/api/auth/dev-admin-login")).ok()).toBe(true);
-    // Every collapsible section open, so every key the page renders is in the DOM.
-    await page.addInitScript(() => {
-      for (const k of ["budget", "limits", "email", "heat", "moderation", "ai_group", "ai_style_prompts"]) {
-        try { localStorage.setItem(`admin_section_config_${k}`, "1"); } catch { /* storage off: the key checks then fail loudly */ }
-      }
-    });
     const rowsRes = await context.request.get("/api/admin/config");
     expect(rowsRes.ok()).toBe(true);
     const rows = (await rowsRes.json()) as { key: string; value: string }[];
-    // Keys the page deliberately shows elsewhere (Billing).
-    const elsewhere = new Set(["stripe_live_mode", "fal_active_endpoints", "pricing_refresh_interval_ms"]);
-    const expected = rows.map((r) => r.key).filter((k) => !elsewhere.has(k) && !k.startsWith("style_suffix_"));
-    expect(expected.length, "the config table should hold keys for this check to mean anything").toBeGreaterThan(20);
+    expect(rows.map((r) => r.key), "the server lists the five levers").toEqual([
+      "upload_rate_limit_registered_per_day",
+      "upload_rate_limit_legendary_per_day",
+      "budget_per_credit_ceiling_usd",
+      "stripe_check_removal_brake",
+      "stripe_live_mode",
+    ]);
 
     await expectAdminScreen(page, "/admin/config");
-    await expect(page.getByText("Changes take effect within 60 seconds — no restart required."), "PR293 R1: /admin/config loads normally").toBeVisible();
-    // Debug mode is gone (launch Phase 4, removal 8): one value per setting, no toggle and no Debug column.
-    await expect(page.getByRole("button", { name: /Switch to (Debug|Standard)/ })).toHaveCount(0);
-    await expect(page.getByText("Debug", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Loading configuration…"), "PR293 R1: ...past its loading state").toHaveCount(0);
+    await expect(page.getByText("The settings you may need to change quickly when something goes wrong."), "PR293 R1: /admin/config loads normally").toBeVisible();
+    await expect(page.getByText("Loading the settings…"), "PR293 R1: ...past its loading state").toHaveCount(0);
     const shown = await page.locator("code").allInnerTexts();
-    expect(expected.filter((k) => !shown.includes(k)), "PR293 R1: every existing key should still be present on the page").toEqual([]);
+    expect(rows.map((r) => r.key).filter((k) => k !== "stripe_live_mode" && !shown.includes(k)), "PR293 R1: every lever is on the page").toEqual([]);
+    await expect(page.getByRole("link", { name: /Switch it on the Billing page/ }), "Stripe live mode points to Billing").toBeVisible();
 
-    const card = (key: string) => page.locator("div.bg-card.rounded-lg.p-5").filter({ has: page.locator("code", { hasText: new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }) });
-    const edits = [
-      { key: "share_copy_twitter_hashtags", field: (k: string) => card(k).locator("textarea").first(), next: (v: string) => `${v},e2e7b` },
-      { key: "rate_limit_counters.purge_batch_size", field: (k: string) => card(k).locator("input").first(), next: (v: string) => String(Number(v) + 1) },
-    ];
-    const original = new Map(rows.map((r) => [r.key, r.value]));
+    const key = "upload_rate_limit_registered_per_day";
+    const card = page.locator("div.bg-card.rounded-lg.p-5").filter({ has: page.locator("code", { hasText: new RegExp(`^${key}$`) }) });
+    const original = rows.find((r) => r.key === key)!.value;
+    const next = String(Number(original) === 1000 ? 999 : Number(original) + 1);
     try {
-      for (const e of edits) {
-        const field = e.field(e.key);
-        await field.fill(e.next(original.get(e.key)!));
-        const saved = page.waitForResponse((r) => r.url().endsWith(`/api/admin/config/${e.key}`) && r.request().method() === "PATCH");
-        await card(e.key).getByRole("button", { name: "Save" }).first().click();
-        expect((await saved).status(), `PR293 R2: saving ${e.key} should succeed`).toBe(200);
-        await expect(card(e.key).getByRole("button", { name: "Saved" }), `PR293 R2: ${e.key} should show Saved`).toBeVisible();
-      }
+      await card.locator("input").first().fill(next);
+      const saved = page.waitForResponse((r) => r.url().endsWith(`/api/admin/config/${key}`) && r.request().method() === "PATCH");
+      await card.getByRole("button", { name: "Save" }).first().click();
+      expect((await saved).status(), "PR293 R2: saving a lever should succeed").toBe(200);
+      await expect(card.getByRole("button", { name: "Saved" }), "PR293 R2: it should show Saved").toBeVisible();
       await page.reload({ waitUntil: "domcontentloaded" });
-      for (const e of edits) {
-        await expect(e.field(e.key), `PR293 step 4: ${e.key} should still hold the saved value after a reload`).toHaveValue(e.next(original.get(e.key)!));
-      }
+      await expect(card.locator("input").first(), "PR293 step 4: the saved value survives a reload").toHaveValue(next);
     } finally {
-      for (const e of edits) {
-        const res = await context.request.patch(`/api/admin/config/${e.key}`, {
-          headers: { "X-CSRF-Token": await csrfToken(page) },
-          data: { value: original.get(e.key) },
-        });
-        expect(res.ok(), `cleanup: restoring ${e.key} -> ${res.status()}`).toBe(true);
-      }
+      const res = await context.request.patch(`/api/admin/config/${key}`, {
+        headers: { "X-CSRF-Token": await csrfToken(page) },
+        data: { value: original },
+      });
+      expect(res.ok(), `cleanup: restoring ${key} -> ${res.status()}`).toBe(true);
     }
   });
 

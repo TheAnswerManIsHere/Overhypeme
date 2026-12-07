@@ -15,8 +15,8 @@
 import { db } from "@workspace/db";
 import { transientRendersTable } from "@workspace/db/schema";
 import { lt, sql } from "drizzle-orm";
-import { getConfigInt } from "../lib/adminConfig";
 import { logger } from "../lib/logger";
+import { CODE_SETTINGS } from "../lib/codeSettings";
 
 export const DEFAULT_RETENTION_DAYS = 30;
 
@@ -27,7 +27,7 @@ export interface PurgerResult {
 }
 
 export async function runTransientRenderPurger(): Promise<PurgerResult> {
-  const retentionDays = await getConfigInt("transient_renders.retention_days", DEFAULT_RETENTION_DAYS);
+  const retentionDays = CODE_SETTINGS.transientRenderRetentionDays;
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
 
   const result = await db

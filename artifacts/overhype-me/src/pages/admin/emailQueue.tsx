@@ -149,6 +149,8 @@ interface ApiResponse {
   page: number;
   limit: number;
   validStatuses: OutboxStatus[];
+  /** How long a finished email is kept, set in code (launch Phase 13, increment 6). */
+  retentionDays?: number;
 }
 
 const PAGE_SIZE = 50;
@@ -425,15 +427,6 @@ export default function AdminEmailQueue() {
   const [selectedRow, setSelectedRow] = useState<EmailQueueRow | null>(null);
   const [retentionDays, setRetentionDays] = useState<number | null>(null);
 
-  useEffect(() => {
-    fetch("/api/admin/config", { credentials: "include" })
-      .then((r) => r.json())
-      .then((rows: { key: string; value: string }[]) => {
-        const row = rows.find((r) => r.key === "email_outbox_retention_days");
-        if (row) setRetentionDays(parseInt(row.value, 10));
-      })
-      .catch(() => {});
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -454,6 +447,7 @@ export default function AdminEmailQueue() {
       }
       const json = (await res.json()) as ApiResponse;
       setData(json);
+      if (typeof json.retentionDays === "number") setRetentionDays(json.retentionDays);
       setSelectedRow((prev) => {
         if (!prev) return null;
         const updated = json.rows.find((r) => r.id === prev.id);
@@ -562,7 +556,7 @@ export default function AdminEmailQueue() {
           {retentionDays !== null && (
             <span
               className="flex items-center gap-1 text-xs text-muted-foreground border border-border rounded px-2 py-1"
-              title="Delivered and abandoned emails older than this are automatically purged each worker tick. Configure via Admin Config → email_outbox_retention_days."
+              title="Delivered and abandoned emails older than this are purged automatically. The period is set in code."
             >
               <Clock className="w-3 h-3 shrink-0" />
               {retentionDays > 0 ? `Auto-purge: ${retentionDays}d` : "Auto-purge: off"}

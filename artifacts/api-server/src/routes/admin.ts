@@ -36,41 +36,9 @@ import { factEnrichmentPayload } from "../lib/enrichmentJobs";
 import { bulkRunStatus, estimateBulkAction, recentBulkRuns, startBulkAction } from "../lib/factBulk";
 import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, factBulkActionOf, type FactBulkAction } from "@workspace/api-zod";
 import { getAllConfig, bustConfigCache, getPublicConfig } from "../lib/adminConfig";
-import {
-  isMembershipConfigKey,
-  lockAndLoadMembershipConfig,
-  validateMembershipConfigWrite,
-  type MembershipConfigKey,
-} from "../lib/membershipTiming";
+import { CODE_SETTINGS } from "../lib/codeSettings";
+import { SETTINGS_LEVERS, classifySettingKey, leverFor, validateLeverValue } from "../lib/settingsRegistry";
 
-/**
- * A relational-config rejection raised from inside the write transaction.
- *
- * Distinguished by type rather than by message so the catch cannot mistake a
- * genuine database failure for a validation rejection and answer it with a 400.
- */
-class RelationalConfigError extends Error {}
-
-/**
- * Parse a config value EXACTLY as the runtime resolver will.
- *
- * `adminConfig`'s `getConfigInt` uses `parseInt`, which stops at the first
- * non-digit: "1e5" is 1 at runtime but 100000 to `Number`. Validating with one
- * and running with the other lets an operator store a value the validator
- * approved and the system then violates. Non-canonical strings are refused
- * outright rather than silently reinterpreted — round-tripping the parsed number
- * back to a string is what makes "canonical" checkable.
- */
-function parseMembershipConfigValue(raw: string, dataType: string): number | null {
-  const trimmed = raw.trim();
-  if (dataType === "integer") {
-    const parsed = parseInt(trimmed, 10);
-    if (Number.isNaN(parsed)) return null;
-    return String(parsed) === trimmed ? parsed : null;
-  }
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 import { effectiveTierExpr } from "../lib/membershipState";
 import { driftedMembershipUsers } from "../lib/membershipGraceSweep";
 import { graceSweepHealth } from "../lib/membershipSchedules";
@@ -95,15 +63,12 @@ import { adminMemberColumns, adminMemberView, loadAdminMember } from "../lib/adm
 import { memberChanges, recordMemberAction } from "../lib/memberAudit";
 import {
   getAllTierFeatureMatrix,
-  setTierFeature,
-  UnknownFeatureError,
-  UnknownTierError,
 } from "../lib/featureAccess";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { exportUserData, runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/promptBudget";
 import { logger } from "../lib/logger";
-import { HEAT_ADMIN_COLUMNS, holdHeatLock, isHeatConfigKey, recomputeHeat } from "../lib/heat";
+import { HEAT_ADMIN_COLUMNS } from "../lib/heat";
 import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
 import { vendorCleanupCounts } from "../lib/vendorCleanup";
 import { stripeDriver } from "../lib/stripeDriver.js";
@@ -1342,12 +1307,33 @@ router.get("/config/public", async (_req: Request, res: Response) => {
   }
 });
 
+/**
+ * The settings page: exactly the incident levers, from the code registry
+ * (lib/settingsRegistry.ts), each with its bounds in code and its stored value
+ * (or the value its reader falls back to when the row is absent). Everything
+ * else either lives in code or is running state with its own screen.
+ */
 router.get("/admin/config", requireAdmin, async (_req: Request, res: Response) => {
   try {
-    // AI settings live in code and are not shown (decisions.md 2026-11-14).
-    // The read-only switch has its own surface and rules (Operations page,
-    // lib/readOnlyMode.ts): it is never listed or edited here.
-    res.json(withoutCodeOwnedAiSettings(await getAllConfig()).filter((r) => r.key !== READ_ONLY_CONFIG_KEY && r.key !== RENDER_APPROVAL_AUDIT_KEY));
+    const stored = new Map((await getAllConfig()).map((r) => [r.key, r]));
+    res.json(
+      SETTINGS_LEVERS.map((lever) => {
+        const row = stored.get(lever.key);
+        return {
+          key: lever.key,
+          value: row?.value ?? lever.fallback,
+          valueLabel: null,
+          dataType: lever.dataType,
+          label: lever.label,
+          description: lever.description,
+          minValue: lever.min ?? null,
+          maxValue: lever.max ?? null,
+          isPublic: false,
+          updatedAt: row?.updatedAt ?? null,
+          updatedById: row?.updatedById ?? null,
+        };
+      }),
+    );
   } catch (err) {
     res.status(500).json({ error: "Failed to load config" });
   }
@@ -1410,15 +1396,18 @@ async function refuseUnverifiedStripeModeToggle(
 
 router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Response) => {
   const key = String(req.params["key"]);
+  if (key.length > 100) {
+    res.status(400).json({ error: "Config key not found" });
+    return;
+  }
 
   // Refused BEFORE the body is inspected: a reserved key is off-limits to this
   // route regardless of what the request is trying to do with it, and a
   // 400 "value is required" for a key that could never have been written here
   // would tell the caller the wrong thing about why.
   //
-  // This route validates data type and min/max and nothing else, so an NCMEC
-  // filing switch reaching it is an activation gate with a door beside an open
-  // window. The keys are owned by the safety admin surface instead.
+  // The NCMEC filing switches are owned by the safety admin surface, which
+  // validates the resulting configuration before applying it.
   if (isNcmecReservedConfigKey(key)) {
     res.status(403).json({ error: NCMEC_RESERVED_KEY_REFUSAL });
     return;
@@ -1442,115 +1431,31 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
     return;
   }
 
-  const body = req.body as {
-    value?: unknown;
-    valueLabel?: unknown;
-  };
-
-  const hasValue = body.value !== undefined && body.value !== null && String(body.value).trim() !== "";
-
-  if (!hasValue) {
-    res.status(400).json({ error: "value is required" });
+  // Only an incident lever is written here (launch Phase 13, increment 6).
+  const lever = leverFor(key);
+  if (!lever) {
+    const kind = classifySettingKey(key);
+    if (kind === "moved" || kind === "retired") {
+      res.status(403).json({ error: "This setting lives in code now and changes with a release, not here." });
+    } else if (kind === "running_state") {
+      res.status(403).json({ error: "This switch is set on its own screen, not here." });
+    } else {
+      res.status(404).json({ error: "Config key not found" });
+    }
     return;
   }
 
-  const [existing] = await db
-    .select()
-    .from(adminConfigTable)
-    .where(eq(adminConfigTable.key, key))
-    .limit(1);
-
-  if (!existing) {
-    res.status(404).json({ error: "Config key not found" });
+  const checked = validateLeverValue(lever, (req.body as { value?: unknown } | undefined)?.value);
+  if (!checked.ok) {
+    res.status(400).json({ error: checked.error });
     return;
   }
-
-  let newValue: string | undefined;
-  let newValueLabel: string | null | undefined;
-  /**
-   * The membership-config value this request writes, checked INSIDE the write
-   * transaction against the locked config set — never against a cached read
-   * taken before it.
-   */
-  let relationalValue: number | undefined;
-
-  if (hasValue) {
-    const rawValue = String(body.value).trim();
-    if (existing.dataType === "integer") {
-      const parsed = parseInt(rawValue, 10);
-      if (isNaN(parsed)) {
-        res.status(400).json({ error: "Value must be an integer" });
-        return;
-      }
-      if (existing.minValue !== null && parsed < existing.minValue) {
-        res.status(400).json({ error: `Value must be at least ${existing.minValue}` });
-        return;
-      }
-      if (existing.maxValue !== null && parsed > existing.maxValue) {
-        res.status(400).json({ error: `Value must be at most ${existing.maxValue}` });
-        return;
-      }
-    } else if (existing.dataType === "float") {
-      const parsed = parseFloat(rawValue);
-      if (isNaN(parsed)) {
-        res.status(400).json({ error: "Value must be a number" });
-        return;
-      }
-      if (existing.minValue !== null && parsed < existing.minValue) {
-        res.status(400).json({ error: `Value must be at least ${existing.minValue}` });
-        return;
-      }
-      if (existing.maxValue !== null && parsed > existing.maxValue) {
-        res.status(400).json({ error: `Value must be at most ${existing.maxValue}` });
-        return;
-      }
-    }
-    // Some settings are only coherent against each other: the entitlement lease
-    // must outlive the bounded Stripe retrieval plus the apply, a waiter must
-    // not outlive the lease it waits for, and the sweep alert must not fire
-    // before the sweep could have run again. Every individual range can pass
-    // while the SET is broken, and a relational invariant enforced on one side
-    // only is not enforced — so this runs on a write to ANY component.
-    // A heat setting is read by SQL as a number (lib/heat.ts), so it is held to
-    // the same canonical-integer rule as the membership settings: "1e3" or
-    // "2.5" would pass the range check above as parsed by parseInt and then
-    // apply as something else (PR #1523 round 1).
-    if (isHeatConfigKey(key) && parseMembershipConfigValue(rawValue, "integer") === null) {
-      res.status(400).json({ error: "Value must be a whole number" });
-      return;
-    }
-    if (isMembershipConfigKey(key)) {
-      // Parsed the way RUNTIME parses it, not the way JavaScript would like to.
-      // `getConfigInt` uses `parseInt`, so "1e5" resolves to 1 at runtime while
-      // `Number` reads it as 100000 — the validator would approve a relationship
-      // the running system then violates, from a value stored verbatim.
-      const parsed = parseMembershipConfigValue(rawValue, existing.dataType);
-      if (parsed === null) {
-        res.status(400).json({ error: "Value must be a number" });
-        return;
-      }
-      // Deferred to the write transaction below, where the set it is checked
-      // against is locked — see `lockAndLoadMembershipConfig`.
-      relationalValue = parsed;
-    }
-
-    newValue = rawValue;
-    newValueLabel = body.valueLabel !== undefined && body.valueLabel !== null
-      ? String(body.valueLabel).trim() || null
-      : undefined;
-  }
-
-  const patch = {
-    ...(newValue !== undefined ? { value: newValue } : {}),
-    ...(newValueLabel !== undefined ? { valueLabel: newValueLabel } : {}),
-    updatedAt: new Date(),
-    updatedById: req.user?.id ?? null,
-  };
+  const newValue = checked.value;
 
   // The Stripe mode toggle verifies BEFORE it writes — see
-  // refuseUnverifiedStripeModeToggle below, and the post-write invalidate +
+  // refuseUnverifiedStripeModeToggle above, and the post-write invalidate +
   // resync for this same key further down this handler.
-  if (key === "stripe_live_mode" && newValue !== undefined) {
+  if (key === "stripe_live_mode") {
     const refusal = await refuseUnverifiedStripeModeToggle(newValue === "true");
     if (refusal) {
       res.status(refusal.status).json({ error: refusal.error });
@@ -1558,52 +1463,25 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
     }
   }
 
-  let updated: typeof adminConfigTable.$inferSelect | undefined;
-
-  const proposed = relationalValue;
-  if (isHeatConfigKey(key)) {
-    // A heat weight or the half-life changes what every fact's heat means, so
-    // saving it recomputes every fact from its events under the new setting,
-    // in the same transaction, holding the heat lock exclusively so no credit
-    // lands between the two (lib/heat.ts).
-    updated = await db.transaction(async (tx) => {
-      await holdHeatLock(tx, "exclusive");
-      const [row] = await tx.update(adminConfigTable).set(patch).where(eq(adminConfigTable.key, key)).returning();
-      const facts = await recomputeHeat(tx, "all");
-      logger.info({ key, value: newValue, facts }, "[admin] heat recomputed after a heat setting changed");
-      return row;
-    });
-  } else if (proposed === undefined) {
-    [updated] = await db
-      .update(adminConfigTable)
-      .set(patch)
-      .where(eq(adminConfigTable.key, key))
-      .returning();
-  } else {
-    // The relational check and the write it authorises share one transaction, so
-    // the set the check read cannot move before the write lands. Rejections
-    // travel out as a thrown message rather than a mid-transaction `res.json`,
-    // which would respond while the transaction was still open.
-    try {
-      updated = await db.transaction(async (tx) => {
-        const current = await lockAndLoadMembershipConfig(tx);
-        const error = validateMembershipConfigWrite(key as MembershipConfigKey, proposed, current);
-        if (error) throw new RelationalConfigError(error);
-        const [row] = await tx
-          .update(adminConfigTable)
-          .set(patch)
-          .where(eq(adminConfigTable.key, key))
-          .returning();
-        return row;
-      });
-    } catch (error) {
-      if (error instanceof RelationalConfigError) {
-        res.status(400).json({ error: error.message });
-        return;
-      }
-      throw error;
-    }
-  }
+  // An upsert, so a lever whose row was never seeded is still settable.
+  const now = new Date();
+  const updatedById = req.user?.id ?? null;
+  const [updated] = await db
+    .insert(adminConfigTable)
+    .values({
+      key,
+      value: newValue,
+      dataType: lever.dataType,
+      label: lever.label,
+      description: lever.description,
+      minValue: lever.min ?? null,
+      maxValue: lever.max ?? null,
+      isPublic: false,
+      updatedAt: now,
+      updatedById,
+    })
+    .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: newValue, updatedAt: now, updatedById } })
+    .returning();
 
   bustConfigCache();
 
@@ -2201,35 +2079,10 @@ router.get("/admin/feature-flags", requireAdmin, async (_req: Request, res: Resp
   res.json(matrix);
 });
 
-router.patch("/admin/feature-flags", requireAdmin, async (req: Request, res: Response) => {
-  const body = req.body as Record<string, unknown>;
-  const tier = typeof body["tier"] === "string" ? body["tier"].trim() : null;
-  const featureKey = typeof body["featureKey"] === "string" ? body["featureKey"].trim() : null;
-  const enabled = typeof body["enabled"] === "boolean" ? body["enabled"] : null;
-
-  if (!tier || !featureKey || enabled === null) {
-    res.status(400).json({ error: "tier, featureKey, and enabled are required" });
-    return;
-  }
-
-  // Validation lives in setTierFeature, server-side: the API is reachable
-  // directly, so a client-side constraint is not a control. The tier is checked
-  // against the real column set — it previously accepted any string, silently
-  // writing rows no resolver would ever read.
-  try {
-    const { gridRevision } = await setTierFeature(tier, featureKey, enabled, req.user?.id ?? null);
-    res.json({ tier, featureKey, enabled, gridRevision });
-  } catch (err) {
-    if (err instanceof UnknownFeatureError) {
-      res.status(404).json({ error: "Feature flag not found" });
-      return;
-    }
-    if (err instanceof UnknownTierError) {
-      res.status(400).json({ error: "Unknown tier", tier });
-      return;
-    }
-    throw err;
-  }
+// The grid lives in code (lib/featureAccess.ts, ENTITLEMENT_GRID; launch
+// Phase 13, increment 6): nothing writes it at runtime, so a write is refused.
+router.patch("/admin/feature-flags", requireAdmin, (_req: Request, res: Response) => {
+  res.status(403).json({ error: "Who gets which feature is set in code now and changes with a release, not here." });
 });
 
 router.post("/admin/_debug/sentry", requireAdmin, (req: Request, res: Response) => {
@@ -2424,7 +2277,7 @@ router.get("/admin/email-queue", requireAdmin, async (req: Request, res: Respons
       };
     });
 
-    res.json({ rows: flattened, total, page, limit, validStatuses: VALID_STATUSES });
+    res.json({ rows: flattened, total, page, limit, validStatuses: VALID_STATUSES, retentionDays: CODE_SETTINGS.emailOutboxRetentionDays });
   } catch (err) {
     logger.error({ err }, "[admin] email-queue error");
     const msg = err instanceof Error ? err.message : "Failed to load email queue";

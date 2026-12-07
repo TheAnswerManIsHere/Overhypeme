@@ -199,30 +199,6 @@ describe("heat: concurrency and the cache", () => {
     await db.transaction((tx) => recomputeHeat(tx, [f1, f2]));
     assertAgrees(await cachedAndRebuilt([f1, f2]), "baseline");
 
-    // The rows migration 0200 seeds, where this schema has none of its own.
-    const keys = [HEAT_CONFIG.share, HEAT_CONFIG.halfLifeDays];
-    const saved = await db.select().from(adminConfigTable).where(inArray(adminConfigTable.key, keys.map((k) => k.key)));
-    const planted = await db.insert(adminConfigTable)
-      .values(keys.map((k) => ({ key: k.key, value: String(k.fallback), dataType: "integer", label: k.key, minValue: 0, maxValue: 3650 })))
-      .onConflictDoNothing().returning({ key: adminConfigTable.key });
-    try {
-      await setConfig(app, admin.bearer, HEAT_CONFIG.share.key, 7);
-      assertAgrees(await cachedAndRebuilt([f1, f2]), "after a weight change");
-      // A credit after the change applies the new weight, and still agrees.
-      const late = await member();
-      await share(app, late.bearer, "fact", f2);
-      assertAgrees(await cachedAndRebuilt([f1, f2]), "after a credit at the new weight");
-
-      await setConfig(app, admin.bearer, HEAT_CONFIG.halfLifeDays.key, 10);
-      assertAgrees(await cachedAndRebuilt([f1, f2]), "after a half-life change");
-    } finally {
-      for (const r of saved) await setConfig(app, admin.bearer, r.key, Number(r.value));
-      if (planted.length) {
-        await db.delete(adminConfigTable).where(inArray(adminConfigTable.key, planted.map((r) => r.key)));
-        await db.transaction((tx) => recomputeHeat(tx, [f1, f2]));
-      }
-    }
-
     // An admin's removal deletes the person's events and recomputes their facts.
     await acceptAccountDeletion(leaving.id, { requestedBy: "admin", purgeAfter: new Date(), kick: false, takeOver: true });
     assert.equal(await advanceAccountDeletion(leaving.id), "done");
@@ -241,34 +217,20 @@ describe("heat: concurrency and the cache", () => {
 });
 
 describe("heat: settings and locks (PR #1523 round 1)", () => {
-  it("a heat setting must be a whole number in range: 1e3, 1e-7, 2.5 and -0.5 are refused and change nothing; 7 is saved", async () => {
+  it("the heat weights live in code: the settings route refuses them and recomputes nothing (launch Phase 13, increment 6)", async () => {
     const app = makeApp();
     const admin = await member({ admin: true });
     const f = await fact();
     const m = await member();
     await share(app, m.bearer, "fact", f);
-    const k = HEAT_CONFIG.share;
-    const planted = await db.insert(adminConfigTable)
-      .values({ key: k.key, value: String(k.fallback), dataType: "integer", label: k.key, minValue: 0, maxValue: 100 })
-      .onConflictDoNothing().returning({ key: adminConfigTable.key });
-    const [before] = await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, k.key));
     const heatOf = async () => (await db.select({ heat: factsTable.heat }).from(factsTable).where(eq(factsTable.id, f)))[0]!.heat;
     const heatBefore = await heatOf();
-    try {
-      for (const value of ["1e3", "1e-7", "2.5", "-0.5"]) {
-        const res = await request(app).patch(`/admin/config/${k.key}`).set("authorization", `Bearer ${admin.bearer}`).send({ value });
-        assert.equal(res.status, 400, `${value} is refused`);
-      }
-      const [after] = await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, k.key));
-      assert.equal(after!.value, before!.value, "the stored value is unchanged");
-      assert.equal(await heatOf(), heatBefore, "and no fact was recomputed");
-      await setConfig(app, admin.bearer, k.key, 7);
-      assert.equal((await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, k.key)))[0]!.value, "7");
-    } finally {
-      await setConfig(app, admin.bearer, k.key, Number(before!.value));
-      if (planted.length) await db.delete(adminConfigTable).where(eq(adminConfigTable.key, k.key));
-      await db.transaction((tx) => recomputeHeat(tx, [f]));
+    for (const key of ["heat_weight_share", "heat_weight_reaction", "heat_weight_made", "heat_half_life_days"]) {
+      const res = await request(app).patch(`/admin/config/${key}`).set("authorization", `Bearer ${admin.bearer}`).send({ value: "7" });
+      assert.equal(res.status, 403, `${key} is refused`);
     }
+    assert.equal(await heatOf(), heatBefore, "no fact was recomputed");
+    assert.deepEqual(HEAT_CONFIG, { reaction: 1, share: 3, made: 5, halfLifeDays: 90 });
   });
 
   it("a held fact lock does not stop a transaction that holds an account from inserting a row referring to the fact", async () => {

@@ -713,36 +713,8 @@ re-gather it when the work is scheduled.
 > `enrichmentVersioning.ts`, is **product** work (an unbuilt feature) and is
 > tracked in the roadmap's deferred list, not here.
 
-- **`adminConfig.loadAll()` has a cache stampede and a stale-fill race (found on PR #299's review, deferred by PR #308).**
-  - **Launch plan placement (David, 2026-10-12): not blocking — Phase 13 (admin console).** Still present on `main` (`adminConfig.ts:33-40`), but the Stripe-mode risk below no longer applies: every Stripe construction decides its mode through the strict row read, not this cache. And with no cross-instance invalidation, other instances already serve the old value for up to 60 s after a save, so the race adds no new staleness.
-  - **What.** `adminConfig.ts:32-39` checks `_cache`, awaits the query, then
-    assigns, with no in-flight promise today — concurrent callers on an empty
-    or just-expired cache each issue their own query (the stampede). Worse,
-    `bustConfigCache()` can clear the cache while an older read is in flight;
-    that read then repopulates it with pre-write rows for another ~60 seconds,
-    which affects the immediate `stripe_live_mode` cache-bust/invalidate path
-    at `routes/admin.ts:2881-2897`. **Forward-looking guardrail, not a current
-    symptom:** today's code has no stored in-flight promise at all, so there's
-    nothing to leak on a failed query — but any single-flight fix for the
-    stampede must not introduce an unlogged failure mode of its own: a stored
-    promise that rejects during a transient DB failure must be cleared, not
-    cached, or every later config reader would await that same rejection until
-    restart — every getter falling back to its default, including
-    `isLiveMode()` silently selecting **test mode** on a live deployment.
-  - **Why deferred now.** Pre-existing on `main`, not caused by PR #308's
-    rate-limiter work — surfaced as a side finding during the 16-round review
-    of the plan that became #308, deliberately kept rather than lost with the
-    code it was found in, and queued for its own `/bugfix` PR per David's
-    2026-08-04 decision.
-  - **Cost of waiting.** Redundant concurrent config queries under load today.
-    No rejection-poisoning risk exists yet (there's no single-flight to poison)
-    — that's a pitfall to avoid *when* single-flight is added, not a present
-    defect.
-  - **Revisit trigger.** Next `/bugfix` pass through this area, or if
-    stampede-driven query load is actually observed. Fix needs a single-flight
-    with a **generation counter** (so only the current generation may publish)
-    and rejection cleanup built in from the start (a rejected in-flight
-    promise must be cleared, not cached) — not added later as a patch.
+- **`adminConfig.loadAll()` had a cache stampede and a stale-fill race (found on PR #299's review, deferred by PR #308) — FIXED in launch Phase 13, increment 6 (#1507).**
+  - **The fix.** `loadAll()` is single-flight with a generation counter: concurrent misses share one query; `bustConfigCache()` bumps the generation and drops the flight, so a load that began before a save is returned to its own callers but never stored; a rejected flight is cleared in `finally`, never cached. Regression test: `adminConfig.cache.test.ts`. Other instances still serve their copy for up to 60 seconds after a save, which the settings page states beside each lever.
 
 - **`getStripeSync()` is not mode-scoped or rejection-safe (found on PR #299's review, deferred by PR #308) — FIXED by the single-flight bugfix (workstream #652).**
   - **Launch plan review (David, 2026-10-12; corrected 2026-10-13): nothing to place.** Fixed on `main` by #657. The Phase 3 connection-budget work still counts the StripeSync pool, as the autoscale entry says.

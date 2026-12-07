@@ -24,7 +24,6 @@ import { clampPronouns, PROMPT_IDENTITY_SNAPSHOT_VERSION, reducePromptName, type
 import { creditBalance } from "../credits/ledger";
 import { NoCreditError } from "../credits/pictures";
 import { CreditModeUnreadableError } from "../credits/mode";
-import { getConfigInt } from "../adminConfig";
 import { gateMemberCall, MemberSpendRefusedError } from "./spend";
 import { recordCost } from "../budgetGate";
 import { uploadMemberReference } from "./reference";
@@ -36,6 +35,7 @@ import { AI_PAUSED_MEMBER_MESSAGE, assertAiNotPaused, currentPauseRefusal, isAiP
 import { PHOTO_REFUSED, SOMEONE_ELSE_REFUSALS, isRefusedPhoto, someoneElseRefusal } from "./someoneElse";
 import { SOMEONE_TICK } from "../photoConfirmationWording";
 import { sanitizeAndValidatePersonalName } from "../validators/personalName";
+import { CODE_SETTINGS } from "../codeSettings";
 
 /**
  * Paid AI work is paused (launch Phase 11, increment 4): refused before any
@@ -154,7 +154,6 @@ export interface MemberPictureHandle {
 }
 
 /** The most pictures one account may have drawing at once (`admin_config`). */
-const DEFAULT_MAX_IN_PROGRESS = 3;
 /** The photo check's cost per call, for the gate: a vision call, a fraction of a cent. */
 const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimatedCostUsdPerCall: 0.002 };
 
@@ -350,7 +349,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       throw err;
     }
 
-    const maxInProgress = await getConfigInt("member_pictures_max_in_progress", DEFAULT_MAX_IN_PROGRESS);
+    const maxInProgress = CODE_SETTINGS.memberPicturesMaxInProgress;
     // Admission: the friend's photo must still be open, and the stamp keeps
     // cleanup from racing this request's attempt (plan PLAN_OVERHYPE_WHO.md, C3).
     if (friend) {

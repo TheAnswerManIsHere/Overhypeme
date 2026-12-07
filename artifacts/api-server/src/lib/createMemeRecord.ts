@@ -28,7 +28,6 @@ import {
 import { and, eq, gt, count } from "drizzle-orm";
 import { type ImageSource } from "./validators/memeBuilder";
 import { renderPersonalized } from "./renderCanonical";
-import { getConfigInt } from "./adminConfig";
 import { ownedAiPicturePath, userOwnsUpload } from "./uploadOwnership";
 import { can, type Principal } from "./featureAccess";
 import { getUploadImageMetadata } from "./userImageUpload";
@@ -39,9 +38,8 @@ import { logger } from "./logger";
 import { creditHeatBestEffort } from "./heat";
 import { liveContent } from "./contentVisibility";
 import { effectiveTierExpr } from "./membershipState";
+import { CODE_SETTINGS } from "./codeSettings";
 
-const FREE_TIER_DAILY_SAVE_CAP_DEFAULT = 30;
-const LEGENDARY_TIER_DAILY_SAVE_CAP_DEFAULT = 200;
 
 const IDEM_WINDOW_MS = 60_000;
 interface IdemEntry {
@@ -236,13 +234,9 @@ export async function createMemeRecord(
   if (refusal) throw new CreateMemeError(refusal.status, refusal.body);
 
   // ── Daily save cap ──────────────────────────────────────────────────
-  const dailyCapDefault = highRateLimit
-    ? LEGENDARY_TIER_DAILY_SAVE_CAP_DEFAULT
-    : FREE_TIER_DAILY_SAVE_CAP_DEFAULT;
-  const dailyCapKey = highRateLimit
-    ? "memes.legendary_tier_daily_save_cap"
-    : "memes.free_tier_daily_save_cap";
-  const dailyCap = await getConfigInt(dailyCapKey, dailyCapDefault);
+  const dailyCap = highRateLimit
+    ? CODE_SETTINGS.memeDailySaveCapLegendary
+    : CODE_SETTINGS.memeDailySaveCapFree;
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [{ count: recentCount }] = await db
     .select({ count: count() })

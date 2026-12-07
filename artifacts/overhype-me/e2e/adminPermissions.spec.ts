@@ -78,16 +78,6 @@ const FEATURE_LABEL = "CAPTCHA Bypass for Comments";
  */
 const PREVIEW_TIER = "registered";
 
-/** One grid cell as this test found it, so `afterEach` can put it back. */
-interface CapturedCell {
-  tier: string;
-  featureKey: string;
-  enabled: boolean;
-}
-
-/** Reset per test by the beforeEach below; drained by the afterEach. */
-let captured: CapturedCell[] = [];
-
 async function loginAsAdmin(page: Page) {
   const login = await page.context().request.post("/api/auth/dev-admin-login");
   expect(login.ok(), `dev-admin-login should be 200, got ${login.status()}`).toBe(true);
@@ -102,28 +92,14 @@ async function readGrid(page: Page): Promise<Map<string, boolean>> {
 }
 
 /**
- * Sets one grid cell through the same route the admin console uses, recording
- * what it found the FIRST time it touches that cell so the afterEach can put
- * exactly that back.
- *
- * Restoring to a captured value rather than to `true` is the point: `TESTING.md`
- * tells developers to run this suite against a retained stack, where a
- * permission may be off deliberately. Unconditionally re-enabling it there
- * would change a live operational permission and leave a misleading audit row.
- * (Codex, #570 round 1.)
+ * Asserts one grid cell. The grid is in code since launch Phase 13, increment 6
+ * (`ENTITLEMENT_GRID`), so a test reads it and never writes it: the premises
+ * these tests rest on hold by construction, and a cell that differs fails here,
+ * naming it, rather than letting a test prove nothing.
  */
-async function setGridCell(page: Page, tier: string, featureKey: string, enabled: boolean) {
+async function expectGridCell(page: Page, tier: string, featureKey: string, enabled: boolean) {
   const key = `${tier}:${featureKey}`;
-  if (!captured.some((c) => `${c.tier}:${c.featureKey}` === key)) {
-    const before = (await readGrid(page)).get(key);
-    expect(before, `the grid should have a ${key} row to restore`).toBeDefined();
-    captured.push({ tier, featureKey, enabled: before! });
-  }
-  const res = await page.context().request.patch("/api/admin/feature-flags", {
-    headers: { "X-CSRF-Token": await csrfToken(page) },
-    data: { tier, featureKey, enabled },
-  });
-  expect(res.ok(), `PATCH feature-flags ${key}=${enabled} -> ${res.status()}`).toBe(true);
+  expect((await readGrid(page)).get(key), `the grid in code should have ${key} ${enabled ? "on" : "off"}`).toBe(enabled);
 }
 
 /**
@@ -151,7 +127,7 @@ async function establishGridPremise(page: Page): Promise<string> {
   ).not.toBe("admin");
 
   // The account's OWN tier, which is what resolves while admin mode is on.
-  await setGridCell(page, state.membershipTier, FEATURE, false);
+  await expectGridCell(page, state.membershipTier, FEATURE, false);
 
   // AND the `registered` row, which is what resolves while PREVIEWING —
   // `principalFromUser` substitutes that tier for every previewing admin and
@@ -159,11 +135,11 @@ async function establishGridPremise(page: Page): Promise<string> {
   // legendary-tier bootstrap admin would otherwise keep the feature through the
   // untouched Registered row and fail the post-exit assertion while preview was
   // behaving correctly. A no-op second write when the stored tier IS
-  // `registered`; `setGridCell` captures each cell only on first touch.
+  // `registered`.
   // (Codex, #570 round 2 — a defect in round 1's fix to this same helper.)
-  await setGridCell(page, PREVIEW_TIER, FEATURE, false);
+  await expectGridCell(page, PREVIEW_TIER, FEATURE, false);
 
-  await setGridCell(page, "admin", FEATURE, true);
+  await expectGridCell(page, "admin", FEATURE, true);
   return state.membershipTier;
 }
 
@@ -191,7 +167,6 @@ function consoleRail(page: Page) {
 
 test.describe("Admin · permissions core", () => {
   test.beforeEach(async ({ page }) => {
-    captured = [];
     await loginAsAdmin(page);
   });
 
@@ -332,19 +307,21 @@ test.describe("Admin · permissions core", () => {
     // Step 1 — the capability is real on the gated surface.
     await expect(await commentChallenge(page), "an entitled account should not be gated").toHaveCount(0);
 
-    // Step 2 — unchecking the Admin cell actually removes the capability.
-    await toggleGridCellInUi(page, "disable");
+    // Step 2 — the Features screen shows the same grid, and edits nothing:
+    // who gets what changes only with a release (launch Phase 13, increment 6).
+    await expandFeatureGrid(page);
+    await page.goto("/admin/features", { waitUntil: "domcontentloaded" });
     await expect(
-      await commentChallenge(page),
-      "revoking the Admin row should re-gate the account — if not, the column is still decorative",
+      page.locator(`[title="${FEATURE_LABEL}: included for Admin"]`).filter({ visible: true }),
+      "the Admin column shows the feature as included",
     ).toHaveCount(1);
-    expect((await readAuthState(page)).allowed, "the resolver should now refuse").toBe(false);
-
-    // Step 3 — re-checking restores it. The restore direction matters: a screen
-    // stuck showing the gate would pass step 2 on its own.
-    await toggleGridCellInUi(page, "enable");
-    await expect(await commentChallenge(page), "restoring the Admin row should un-gate it").toHaveCount(0);
-    expect((await readAuthState(page)).allowed, "the resolver should grant again").toBe(true);
+    await expect(page.locator("main button[title*=' for Admin']"), "no cell is a control").toHaveCount(0);
+    const refused = await page.context().request.patch("/api/admin/feature-flags", {
+      headers: { "X-CSRF-Token": await csrfToken(page) },
+      data: { tier: "admin", featureKey: FEATURE, enabled: false },
+    });
+    expect(refused.status(), "a grid write is refused").toBe(403);
+    expect((await readAuthState(page)).allowed, "and the resolver still grants it").toBe(true);
   });
 
   /**
@@ -373,36 +350,7 @@ test.describe("Admin · permissions core", () => {
     ).toHaveCount(0);
   });
 
-  // Puts every cell this test touched back to the value it found, even if the
-  // test failed part-way. The grid is shared mutable state; a dirty cell would
-  // fail the NEXT run closed, which is the class of flake #563 round 7 removed.
-  test.afterEach(async ({ page }) => {
-    await restoreCapturedCells(page);
-  });
 });
-
-async function restoreCapturedCells(page: Page) {
-  // Every failure is collected rather than thrown, so one unrestorable cell
-  // cannot skip the cells after it — then the teardown fails naming exactly
-  // what was left dirty. A bare `.catch(() => {})` was not enough: an
-  // APIRequestContext rejects only on a network error, so a 403 or a 500
-  // resolved normally and left the suite green with a permission still
-  // changed. (Codex, #570 round 2.)
-  const failures: string[] = [];
-  for (const cell of captured.reverse()) {
-    try {
-      const res = await page.context().request.patch("/api/admin/feature-flags", {
-        headers: { "X-CSRF-Token": await csrfToken(page) },
-        data: { tier: cell.tier, featureKey: cell.featureKey, enabled: cell.enabled },
-      });
-      if (!res.ok()) failures.push(`${cell.tier}:${cell.featureKey} -> HTTP ${res.status()}`);
-    } catch (err) {
-      failures.push(`${cell.tier}:${cell.featureKey} -> ${(err as Error).message}`);
-    }
-  }
-  captured = [];
-  expect(failures, `grid cells left dirty by teardown: ${failures.join("; ")}`).toEqual([]);
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // #631 increment 7b: the PR425 steps the file header above lists as not
@@ -461,17 +409,13 @@ async function adminRowOnlyGrants(page: Page, feature: string): Promise<string> 
   const res = await page.context().request.get("/api/auth/user");
   const tier = String((await res.json()).user?.membershipTier);
   expect(tier, "this suite needs a bootstrap admin whose STORED tier is not itself `admin`").not.toBe("admin");
-  await setGridCell(page, tier, feature, false);
-  await setGridCell(page, PREVIEW_TIER, feature, false);
-  await setGridCell(page, "admin", feature, true);
+  await expectGridCell(page, tier, feature, false);
+  await expectGridCell(page, PREVIEW_TIER, feature, false);
+  await expectGridCell(page, "admin", feature, true);
   return tier;
 }
 
 test.describe("7b — Admin permissions on the features the steps name (PR425, PR242, PR472)", () => {
-  test.beforeEach(() => { captured = []; });
-  test.afterEach(async ({ page }) => {
-    if (captured.length > 0) await restoreCapturedCells(page);
-  });
 
   // PR425 steps 6, 10 and 12, and R8.
   test("Exit Admin hides the Admin Panel and withdraws private memes; Resume Admin on Profile restores them", async ({ page }) => {
@@ -516,14 +460,17 @@ test.describe("7b — Admin permissions on the features the steps name (PR425, P
   });
 
   // PR425 step 11 — "nothing you can toggle in Features can cost you console access".
-  test("with every Admin-row cell off, the admin still gets the console", async ({ page }) => {
+  // Since launch Phase 13, increment 6 nothing in Features can be toggled at all:
+  // a write is refused, and the console never depended on the grid.
+  test("nothing in Features can be switched, and the admin gets the console", async ({ page }) => {
     await loginAsAdmin(page);
-    const grid = await readGrid(page);
-    const adminCells = [...grid.keys()].filter((k) => k.startsWith("admin:")).map((k) => k.slice("admin:".length));
-    expect(adminCells.length, "the grid should have an Admin row").toBeGreaterThan(0);
-    for (const feature of adminCells) await setGridCell(page, "admin", feature, false);
+    const res = await page.context().request.patch("/api/admin/feature-flags", {
+      headers: { "X-CSRF-Token": await csrfToken(page) },
+      data: { tier: "admin", featureKey: FEATURE, enabled: false },
+    });
+    expect(res.status(), "PR425 step 11: a grid write is refused").toBe(403);
     await page.goto("/admin", { waitUntil: "domcontentloaded" });
-    await expect(consoleRail(page), "PR425 step 11: the console should still render with every Admin cell off").toBeVisible({ timeout: 30_000 });
+    await expect(consoleRail(page), "PR425 step 11: the console renders").toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Access Denied"), "PR425 step 11: ...and never Access Denied").toHaveCount(0);
   });
 
@@ -637,47 +584,3 @@ async function expandFeatureGrid(page: Page) {
   });
 }
 
-/**
- * Clicks one cell of the Feature Permission Grid for the Admin column.
- * `intent` is the action the cell currently offers, which is also how the grid
- * encodes its own state — so asking for "disable" both finds a cell that is
- * currently ON and turns it off.
- */
-async function toggleGridCellInUi(page: Page, intent: "enable" | "disable", featureLabel = FEATURE_LABEL) {
-  await expandFeatureGrid(page);
-  await page.goto("/admin/features", { waitUntil: "domcontentloaded" });
-
-  const label = intent === "disable" ? "Disable" : "Enable";
-  const cell = page
-    .locator(`button[title="${label} ${featureLabel} for Admin"]`)
-    .filter({ visible: true });
-
-  // Exactly one INTERACTIVE cell per feature/tier. The page renders a desktop
-  // table and a mobile card stack from the same data, so both carry the title —
-  // an unfiltered locator matches two and a `.first()` would quietly pick one.
-  await expect(cell, `exactly one visible "${label}" cell for the Admin column`).toHaveCount(1);
-
-  // `toggle()` sets the new value in React state BEFORE awaiting its PATCH
-  // (features.tsx:99), so the title flips optimistically and a title-only wait
-  // is satisfied while the write is still in flight — navigating then races or
-  // aborts it. Wait for the response itself. (Codex, #570 round 1.)
-  const patched = page.waitForResponse(
-    (r) => r.url().includes("/api/admin/feature-flags") && r.request().method() === "PATCH",
-    { timeout: 30_000 },
-  );
-  await cell.click();
-  const response = await patched;
-  expect(response.status(), `the grid write should succeed, got ${response.status()}`).toBe(200);
-
-  // And for the cell to leave its `saving` state, which is what re-enables the
-  // button — so the UI has observed the same success, not just the network.
-  const flipped = intent === "disable" ? "Enable" : "Disable";
-  const after = page
-    .locator(`button[title="${flipped} ${featureLabel} for Admin"]`)
-    .filter({ visible: true });
-  await expect(
-    after,
-    "the cell should flip to the opposite affordance once the write lands",
-  ).toHaveCount(1, { timeout: 30_000 });
-  await expect(after, "and should not still be saving").toBeEnabled({ timeout: 30_000 });
-}

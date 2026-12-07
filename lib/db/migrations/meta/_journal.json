@@ -1555,6 +1555,13 @@
       "when": 1793503500000,
       "tag": "0221_support_access_and_viewings",
       "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1793503600000,
+      "tag": "0222_settings_into_code",
+      "breakpoints": true
     }
   ]
 }

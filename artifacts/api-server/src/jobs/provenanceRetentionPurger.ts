@@ -3,10 +3,9 @@
  */
 import { db, imageGenerationRequestsTable, imageProvenanceTable } from "@workspace/db";
 import { and, eq, lt, notExists, sql } from "drizzle-orm";
-import { getConfigInt } from "../lib/adminConfig";
 import { logger } from "../lib/logger";
+import { CODE_SETTINGS } from "../lib/codeSettings";
 
-export const PROVENANCE_RETENTION_KEY = "image_provenance.retention_days";
 
 interface ProvenancePurgeResult {
   retentionDays: number;
@@ -16,7 +15,7 @@ interface ProvenancePurgeResult {
 
 /** `retentionDays` replaces the setting for one run (tests: the setting is shared by every suite). */
 export async function runProvenanceRetentionPurge(opts: { retentionDays?: number } = {}): Promise<ProvenancePurgeResult> {
-  const retentionDays = opts.retentionDays ?? await getConfigInt(PROVENANCE_RETENTION_KEY, 0);
+  const retentionDays = opts.retentionDays ?? CODE_SETTINGS.imageProvenanceRetentionDays;
   if (!(retentionDays > 0)) return { retentionDays: 0, deletedRecords: 0, deletedRequests: 0 };
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
   const records = await db.delete(imageProvenanceTable)

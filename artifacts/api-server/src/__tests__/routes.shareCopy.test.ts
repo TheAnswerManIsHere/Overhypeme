@@ -95,24 +95,18 @@ before(async () => {
   process.env.SITE_BASE_URL = "https://overhype.me";
   await cleanup();
 
-  // Seed admin_config rows in case the migration hasn't been applied to the
-  // test DB. Idempotent.
-  const seeds: Array<[string, string]> = [
-    ["share_copy_twitter_template",         "{fact_text}"],
-    ["share_copy_twitter_hashtags",         "overhype,legendsaremadeup"],
-    ["share_copy_email_subject_template",   "A meme of {name} on overhype.me"],
-    [
-      "share_copy_email_body_template",
-      "{name} thought you'd appreciate this:\n\n\"{fact_text}\"\n\nSee it: {permalink}\n\n— Sent from overhype.me, where legends are made up.",
-    ],
-    ["share_copy_web_share_title_template", "{name} on overhype.me"],
-    ["share_copy_web_share_text_template",  "{fact_text}"],
-  ];
-  for (const [key, value] of seeds) {
+  // Legacy rows holding different copy: since launch Phase 13, increment 6
+  // the templates live in code (CODE_SETTINGS.shareCopy), so every expectation
+  // below holds only if the route ignores these.
+  for (const key of [
+    "share_copy_twitter_template", "share_copy_twitter_hashtags", "share_copy_email_subject_template",
+    "share_copy_email_body_template", "share_copy_web_share_title_template", "share_copy_web_share_text_template",
+    "share_copy_overhype_email_subject_template", "share_copy_overhype_web_share_title_template",
+  ]) {
     await db
       .insert(adminConfigTable)
-      .values({ key, value, dataType: "text", label: key, isPublic: false })
-      .onConflictDoNothing();
+      .values({ key, value: "LEGACY ROW {name}", dataType: "text", label: key, isPublic: false })
+      .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: "LEGACY ROW {name}" } });
   }
 
   testerUserId = await createUser("Tester");

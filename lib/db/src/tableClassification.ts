@@ -92,9 +92,11 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   },
   tier_feature_permissions: {
     class: "config",
-    // The entitlement grid: rows seeded by migrations, `enabled` toggled by an
-    // admin (featureAccess.ts setTierFeaturePermission).
-    columns: { key: ["tier", "feature_key"], code: [], admin: ["enabled"], runtime: ["updated_at"], adminMayAddRows: true },
+    // The entitlement grid's old home: emptied by migration 0222 (launch
+    // Phase 13, increment 6) once the grid moved into code
+    // (featureAccess.ts, ENTITLEMENT_GRID); nothing reads or writes it, and
+    // the table is dropped in a later release.
+    columns: { key: ["tier", "feature_key"], code: ["enabled"], admin: [], runtime: ["updated_at"] },
   },
 
   // ── Runtime state ─────────────────────────────────────────────────────────
@@ -106,6 +108,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   stored_file_deletions: { class: "runtime" },
   reference_research_cache: { class: "runtime" },
   tier_feature_permission_audit: { class: "runtime" },
+  // Settings and grid rows retired into code, with their values (0222).
+  retired_settings_capture: { class: "runtime" },
   transient_renders: { class: "runtime" },
   worker_lane_heartbeats: { class: "runtime" },
   // The daily maintenance run's record (0185, launch Phase 14 increment 7).

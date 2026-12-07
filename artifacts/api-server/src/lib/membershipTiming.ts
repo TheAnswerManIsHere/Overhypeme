@@ -11,10 +11,6 @@
  * never reads.
  */
 
-import { sql, type SQL } from "drizzle-orm";
-
-import { getConfigFloat, getConfigInt } from "./adminConfig.js";
-
 // ---------------------------------------------------------------------------
 // Constants — passed to the SDK and to the apply loop. Not operator-tunable:
 // they are the inputs the lease minimum is DERIVED from, so making them editable
@@ -196,79 +192,30 @@ export function minimumLeaseTtlSeconds(): number {
   return Math.ceil(Math.ceil(totalMs / 1000) * LEASE_BUDGET_MARGIN);
 }
 
-
 // ---------------------------------------------------------------------------
 // Config keys, defaults, and the relational rules over them.
 // ---------------------------------------------------------------------------
 
-export const MEMBERSHIP_CONFIG_DEFAULTS = {
+/**
+ * The membership timings. They live in code (launch Phase 13, increment 6:
+ * settings into code), at the values production held when they moved; the
+ * relational rules below are checked over this set when the module loads and
+ * by `membershipTiming.settings.test.ts`, so an incoherent set cannot ship.
+ */
+export const MEMBERSHIP_CONFIG = {
   grace_sweep_interval_seconds: 3600,
   grace_sweep_alert_after_seconds: 21600,
   lease_ttl_seconds: 90,
   lease_waiter_timeout_seconds: 5,
 } as const;
 
-export type MembershipConfigKey = keyof typeof MEMBERSHIP_CONFIG_DEFAULTS;
+export type MembershipConfigKey = keyof typeof MEMBERSHIP_CONFIG;
 
-export function isMembershipConfigKey(key: string): key is MembershipConfigKey {
-  return Object.prototype.hasOwnProperty.call(MEMBERSHIP_CONFIG_DEFAULTS, key);
-}
-
-/** The current values of every membership setting, defaults filled in for absent rows. */
+/** The membership timings. Async so its callers did not move when the values left the database. */
 export async function loadMembershipConfig(): Promise<
   Record<MembershipConfigKey, number>
 > {
-  const entries = await Promise.all(
-    (Object.keys(MEMBERSHIP_CONFIG_DEFAULTS) as MembershipConfigKey[]).map(async (key) => {
-      const fallback = MEMBERSHIP_CONFIG_DEFAULTS[key];
-      const value = Number.isInteger(fallback)
-        ? await getConfigInt(key, fallback)
-        : await getConfigFloat(key, fallback);
-      return [key, value] as const;
-    }),
-  );
-  return Object.fromEntries(entries) as Record<MembershipConfigKey, number>;
-}
-
-/**
- * The membership settings, read under a row lock.
- *
- * `loadMembershipConfig` reads a process-level cache outside any transaction,
- * so two concurrent writes could each validate a safe intermediate state and
- * commit an unsafe pair: from a 90s lease and a 5s waiter, raising the waiter
- * to 60 validates against 90 while lowering the lease to 30 validates against
- * 5, and the committed 30/60 violates an invariant neither write could see. A
- * relational check is only enforced if the state it read cannot move before the
- * write lands. So the caller takes this inside the transaction that performs
- * the update, and the row locks are held until that transaction commits.
- * `ORDER BY key` makes the lock order deterministic, so two writers queue
- * rather than deadlock.
- *
- * One resolution, `value`. Until launch Phase 4 a second, debug-mode resolution
- * had to be read and validated alongside it; that column is gone
- * (docs/retired/debug-mode.md).
- */
-export async function lockAndLoadMembershipConfig(
-  tx: { execute: (query: SQL) => Promise<{ rows: Array<Record<string, unknown>> }> },
-): Promise<Record<MembershipConfigKey, number>> {
-  const keys = Object.keys(MEMBERSHIP_CONFIG_DEFAULTS) as MembershipConfigKey[];
-
-  const locked = await tx.execute(
-    sql`SELECT key, value FROM admin_config
-        WHERE key IN (${sql.join(keys.map((key) => sql`${key}`), sql`, `)})
-        ORDER BY key
-        FOR UPDATE`,
-  );
-
-  const byKey = new Map(locked.rows.map((row) => [String(row.key), row]));
-
-  return Object.fromEntries(
-    keys.map((key) => {
-      const fallback = MEMBERSHIP_CONFIG_DEFAULTS[key];
-      const parsed = Number(byKey.get(key)?.value);
-      return [key, Number.isFinite(parsed) ? parsed : fallback] as const;
-    }),
-  ) as Record<MembershipConfigKey, number>;
+  return { ...MEMBERSHIP_CONFIG };
 }
 
 /**
@@ -310,20 +257,9 @@ export function validateMembershipConfigSet(
   return null;
 }
 
-/**
- * Validate a proposed write against the OTHER settings, not just its own range.
- *
- * Enforced on write of **any** component of a relationship. Enforcing one side
- * only is not enforcing it: an operator could satisfy every individual range and
- * still leave the lease shorter than the retrieval budget, or the waiter longer
- * than the lease it waits for.
- *
- * Returns an error message, or null when the write is admissible.
- */
-export function validateMembershipConfigWrite(
-  key: MembershipConfigKey,
-  proposed: number,
-  current: Record<MembershipConfigKey, number>,
-): string | null {
-  return validateMembershipConfigSet({ ...current, [key]: proposed });
+// The set in code must satisfy its own rules; failing here stops the server at
+// boot rather than letting an incoherent set run (the test proves it in CI).
+{
+  const problem = validateMembershipConfigSet({ ...MEMBERSHIP_CONFIG });
+  if (problem) throw new Error(`MEMBERSHIP_CONFIG is incoherent: ${problem}`);
 }

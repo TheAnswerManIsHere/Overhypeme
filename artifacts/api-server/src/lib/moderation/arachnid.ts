@@ -25,7 +25,7 @@
  */
 
 import { logger } from "../logger";
-import { getConfigString } from "../adminConfig";
+import { CODE_SETTINGS } from "../codeSettings";
 
 export const ARACHNID_BASE_URL = "https://shield.projectarachnid.com/v1/media";
 
@@ -188,7 +188,7 @@ export type ScanFaceSourceOutcome =
  * `arachnid_fail_open=true`).
  */
 export async function scanFaceSource(input: ScanFaceSourceInput): Promise<ScanFaceSourceOutcome> {
-  const enabled = (await getConfigString("arachnid_shield_enabled", "true")).toLowerCase() === "true";
+  const enabled = CODE_SETTINGS.arachnidShieldEnabled;
   if (!enabled) {
     logger.warn("[arachnid] scan skipped — arachnid_shield_enabled is false");
     return { outcome: "disabled" };
@@ -240,5 +240,5 @@ export async function scanFaceSource(input: ScanFaceSourceInput): Promise<ScanFa
 
 /** Returns true when the operator explicitly opted into fail-open semantics. */
 export async function isArachnidFailOpen(): Promise<boolean> {
-  return (await getConfigString("arachnid_fail_open", "false")).toLowerCase() === "true";
+  return CODE_SETTINGS.arachnidFailOpen;
 }
