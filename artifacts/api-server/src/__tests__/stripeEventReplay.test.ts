@@ -97,10 +97,12 @@ const claims = async (id: string) =>
   (await db.select().from(stripeProcessedEventsTable).where(eq(stripeProcessedEventsTable.eventId, id))).length;
 const reminders = async () =>
   (await db.select().from(membershipHistoryTable).where(and(eq(membershipHistoryTable.userId, USER), eq(membershipHistoryTable.event, "renewal_reminder")))).length;
+// Both are asserted in the order the rows were written, so both read in id order:
+// without it Postgres returns heap order, which a reused page can reverse (Issue #1683).
 const audits = async (id: string) =>
-  db.select().from(stripeWebhookAuditTable).where(eq(stripeWebhookAuditTable.eventId, id));
+  db.select().from(stripeWebhookAuditTable).where(eq(stripeWebhookAuditTable.eventId, id)).orderBy(stripeWebhookAuditTable.id);
 const adminRows = async (id: string) =>
-  (await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.actorId, ADMIN), sql`${adminActionsTable.detail}->>'eventId' = ${id}`)))
+  (await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.actorId, ADMIN), sql`${adminActionsTable.detail}->>'eventId' = ${id}`)).orderBy(adminActionsTable.id))
     .map((r) => (r.detail as { phase: string }).phase);
 
 before(async () => {
@@ -209,6 +211,20 @@ describe("replaying a missed Stripe event", () => {
     assert.equal(await claims(e.id), 1);
     assert.deepEqual(h.mirrored, [e.id], "the second replay did not mirror");
     assert.deepEqual(await adminRows(e.id), ["attempt", "outcome", "attempt", "outcome"]);
+  });
+
+  it("reads its audit rows in the order they were written, even when Postgres stores the first one last (Issue #1683)", async () => {
+    const e = upcoming(nextId());
+    const h = harness([e]);
+    await replayStripeEvent(e.id, ADMIN, h.deps);
+    // A no-op update writes a new version of each first row after the second, so a read
+    // with no ORDER BY returns them reversed: the shape the flaky failure showed.
+    await db.update(adminActionsTable).set({ detail: sql`${adminActionsTable.detail}` })
+      .where(and(eq(adminActionsTable.actorId, ADMIN), sql`${adminActionsTable.detail}->>'eventId' = ${e.id}`, sql`${adminActionsTable.detail}->>'phase' = 'attempt'`));
+    await db.update(stripeWebhookAuditTable).set({ state: sql`${stripeWebhookAuditTable.state}` })
+      .where(and(eq(stripeWebhookAuditTable.eventId, e.id), eq(stripeWebhookAuditTable.state, "received")));
+    assert.deepEqual(await adminRows(e.id), ["attempt", "outcome"]);
+    assert.deepEqual((await audits(e.id)).map((a) => a.state), ["received", "processed"]);
   });
 
   it("an already-processed event whose downstream retrieval would fail is still reported as processed, without retrieving or mirroring", async () => {
