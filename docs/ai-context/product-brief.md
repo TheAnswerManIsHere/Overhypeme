@@ -42,7 +42,9 @@ degrading. Visually the public app is a dark theme with fire-orange accents; the
 rendered name is highlighted in orange. Keep the humor warm and the hero
 flattering. The public frontend follows the `overhype-design` skill (brand
 tokens, component patterns, anti-patterns); **internal/admin tools deliberately
-do not** — they favor speed and legibility over polish.
+do not take its brand treatment** — they favor speed and legibility over polish —
+but its rule for UI copy, err on the side of being too clear, binds admin pages
+too (David, 2026-12-07).
 
 ## User personalization model
 
