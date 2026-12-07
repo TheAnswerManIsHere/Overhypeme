@@ -88,6 +88,9 @@ describe("VisibilityToggle", () => {
     );
     expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByText(/only you/i)).toBeNull();
+    // #432: Public reads as the choice in force, so the control never shows
+    // neither pill pressed — the save that follows goes public.
+    expect(screen.getByTestId("meme-visibility-public").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("stored: a saved private item shows as private whatever the entitlement, and Private does nothing; Public still publishes (PR #1349 round 2)", () => {

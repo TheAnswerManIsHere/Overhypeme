@@ -251,7 +251,12 @@ export function Step2Image({
           name,
           pronouns,
           textOptions: memeTextOptions,
-          isPublic,
+          // A Private choice the account can no longer make (the entitlement
+          // was revoked, or a draft restored on an account without it) saves
+          // public, as the control shows, rather than a request the server
+          // refuses (#432). The stored choice is kept, so it returns if the
+          // entitlement does.
+          isPublic: isPublic || !canSetPrivate,
         } as WizardRuntimeState,
         factId: Number(factId),
         watermark,
