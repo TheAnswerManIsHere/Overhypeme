@@ -18,6 +18,7 @@ import { ipFromRequest } from "../lib/transientRenderLog";
 import { referenceFor } from "../lib/reports/mail";
 import { ReportActionError, insertReportAudit } from "../lib/reports/common";
 import { resolveTarget } from "../lib/reports/targets";
+import { bounded, text, idParams } from "../lib/adminInputBounds";
 import { Note, act, adminId, idParam, str } from "./reportRouteHelpers";
 import { submitReport } from "../lib/reports/intake";
 import { childSafetyHoldsTargetSql } from "../lib/reports/preservation";
@@ -121,7 +122,9 @@ function cursorParam(raw: unknown): NoticeCursor | null {
   return m && at && !Number.isNaN(at.getTime()) ? { receivedAt: at, id: Number(m[2]) } : null;
 }
 
-router.get("/admin/copyright", requireAdmin, async (req, res) => {
+router.get("/admin/copyright", requireAdmin, bounded({
+  query: z.strictObject({ before: text(100).optional() }),
+}), async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   const { rows, counters, strikes, next } = await listNotices(cursorParam(req.query["before"]));
   const nextBefore = next ? `${next.receivedAt.toISOString()}_${next.id}` : null;
@@ -203,7 +206,21 @@ const EnteredNotice = z.object({
   details: z.string().trim().max(4000).optional(),
 });
 
-router.post("/admin/copyright/notices", requireAdmin, async (req, res) => {
+router.post("/admin/copyright/notices", requireAdmin, bounded({
+  body: z.strictObject({
+    kind: z.enum(REPORT_TARGET_KINDS).optional(),
+    key: text(2000).optional(),
+    channel: z.enum(["email", "post"]).optional(),
+    receivedAt: text(100).optional(),
+    name: text(1000).optional(),
+    email: text(1000).optional(),
+    address: text(5000).optional(),
+    phone: text(500).optional(),
+    work: text(10000).optional(),
+    signature: text(1000).optional(),
+    details: text(20000).optional(),
+  }),
+}), async (req, res) => {
   const parsed = EnteredNotice.safeParse(req.body ?? {});
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
@@ -236,7 +253,19 @@ const EnteredCounter = z.object({
   receivedAt: ReceivedAt,
 });
 
-router.post("/admin/copyright/notices/:id/counter-notices", requireAdmin, async (req, res) => {
+router.post("/admin/copyright/notices/:id/counter-notices", requireAdmin, bounded({
+  params: idParams,
+  body: z.strictObject({
+    channel: z.enum(["email", "post"]).optional(),
+    receivedAt: text(100).optional(),
+    name: text(1000).optional(),
+    email: text(1000).optional(),
+    address: text(5000).optional(),
+    phone: text(500).optional(),
+    signature: text(1000).optional(),
+    material: text(10000).optional(),
+  }),
+}), async (req, res) => {
   const id = idParam(req);
   const parsed = EnteredCounter.safeParse(req.body ?? {});
   if (id === null || !parsed.success) {
@@ -255,7 +284,10 @@ router.post("/admin/copyright/notices/:id/counter-notices", requireAdmin, async 
 
 
 function counterAction(path: string, run: (id: number, adminId: string, note: string | null) => Promise<unknown>): void {
-  router.post(`/admin/copyright/counter-notices/:id/${path}`, requireAdmin, async (req, res) => {
+  router.post(`/admin/copyright/counter-notices/:id/${path}`, requireAdmin, bounded({
+    params: idParams,
+    body: z.strictObject({ note: text(10000).optional() }),
+  }), async (req, res) => {
     const id = idParam(req);
     const b = Note.safeParse(req.body ?? {});
     if (id === null || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
@@ -267,7 +299,10 @@ counterAction("accept", acceptCounterNotice);
 counterAction("reject", rejectCounterNotice);
 counterAction("posted", (id, admin) => recordCounterPosted(id, admin));
 
-router.post("/admin/copyright/counter-notices/:id/court-action", requireAdmin, async (req, res) => {
+router.post("/admin/copyright/counter-notices/:id/court-action", requireAdmin, bounded({
+  params: idParams,
+  body: z.strictObject({ note: text(10000).optional() }),
+}), async (req, res) => {
   const id = idParam(req);
   const b = z.object({ note: z.string().trim().min(3).max(2000) }).safeParse(req.body ?? {});
   if (id === null || !b.success) { res.status(400).json({ error: "Say what was reported: who filed, and where." }); return; }

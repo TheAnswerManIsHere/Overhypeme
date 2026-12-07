@@ -16,6 +16,7 @@ import {
 } from "@workspace/db/schema";
 import { eq, desc, sql, and, or, ilike, count, inArray } from "drizzle-orm";
 import { requireAdmin } from "./admin";
+import { bounded, intId, qInt, qSearch, text, posInt, bigId, qPage } from "../lib/adminInputBounds";
 import { embedFactAsync } from "../lib/embeddings";
 import { renderCanonical } from "../lib/renderCanonical";
 import { logActivity } from "../lib/activity";
@@ -53,6 +54,7 @@ import {
   CANDIDATE_SCENE_MAX_CHARS,
   PENDING_REVIEW_STAGES,
   type PendingReviewStage,
+  HUMOR_NOTE_MAX_CHARS,
 } from "@workspace/api-zod";
 import { sanitizeHashtagsForPersistence, resolveFinalApprovalTags } from "../lib/hashtags";
 import { FACT_HASHTAG_LIMIT, attachHashtags } from "../lib/factHashtags";
@@ -104,6 +106,22 @@ const requireFactSubmitRateLimit = createFactSubmitRateLimiter();
 const requireDuplicateCheckRateLimit = createRateLimiter("admin-duplicate-check", 60, RATE_WINDOW_MS);
 
 const router: IRouter = Router();
+
+// ─── Input bounds (launch Phase 13, increment 6) ─────────────────────────────
+// Size, type and allowed keys only; each handler still decides what is
+// acceptable and keeps its own messages.
+
+const idParam = { id: intId };
+/** A hashtag, as typed; `sanitizeHashtagsForPersistence` normalizes it. */
+const HASHTAG_MAX = 200;
+const NOTE_MAX = 500;
+/** An id the review screen names in a body (reading runs, attempts). */
+const decisionBody = z.strictObject({
+  adminNote: text(NOTE_MAX).optional(),
+  hashtags: z.array(text(HASHTAG_MAX)).max(FACT_HASHTAG_LIMIT).optional(),
+  /** A retired key an older client still sends; the handler ignores it. */
+  waiveVisualRenderIssues: z.boolean().optional(),
+});
 
 // Streams ephemeral moderation render images to admins. These objects are
 // uploaded with no ACL (and are intentionally not mirrored anywhere), so the
@@ -263,7 +281,7 @@ router.post("/facts/submit-review", requireAuth, requireFactSubmitRateLimit, asy
 // ─── Admin: count pending reviews (for badge display) ─────────────────────────
 // IMPORTANT: this must be registered before /admin/reviews/:id
 
-router.get("/admin/reviews/count", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/reviews/count", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   const [{ total }] = await db.select({ total: count() })
     .from(pendingReviewsTable)
     .where(eq(pendingReviewsTable.status, "pending"));
@@ -272,7 +290,15 @@ router.get("/admin/reviews/count", requireAdmin, async (_req: Request, res: Resp
 
 // ─── List Pending Reviews (admin) ─────────────────────────────────────────────
 
-router.get("/admin/reviews", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/reviews", requireAdmin, bounded({
+  query: z.strictObject({
+    status: z.enum(["pending", "approved", "rejected", "all"]).optional(),
+    page: qPage.optional(),
+    limit: qInt(1, 100).optional(),
+    q: qSearch.optional(),
+    stage: text(64).optional(),
+  }),
+}), async (req: Request, res: Response) => {
   const status = String(req.query["status"] ?? "pending") as "pending" | "approved" | "rejected" | "all";
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "20"), 10)));
@@ -381,13 +407,13 @@ router.get("/admin/reviews", requireAdmin, async (req: Request, res: Response) =
 // Facts at Test Renders whose every offered gag has its approved male example.
 // Registered before GET /admin/reviews/:id so the word is not read as an id.
 
-router.get("/admin/reviews/ready-to-publish", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/reviews/ready-to-publish", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json(await listReadyToPublish());
 });
 
 // ─── Get single review (admin) ────────────────────────────────────────────────
 
-router.get("/admin/reviews/:id", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/reviews/:id", requireAdmin, bounded({ params: z.strictObject(idParam) }), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -670,7 +696,7 @@ export async function approveForProduction(
   return { status: 200, body: { success: true, factId: stagingFact.id, hashtags: finalTags } };
 }
 
-router.post("/admin/reviews/:id/approve-for-production", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/approve-for-production", requireAdmin, bounded({ params: z.strictObject(idParam), body: decisionBody }), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const bodyParsed = ReviewDecisionBody.safeParse(req.body);
@@ -695,7 +721,14 @@ const PublishBatchBody = z.object({
   }).strict()).min(1).max(PUBLISH_BATCH_MAX, `At most ${PUBLISH_BATCH_MAX} facts at once.`),
 }).strict();
 
-router.post("/admin/reviews/publish-batch", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/publish-batch", requireAdmin, bounded({
+  body: z.strictObject({
+    facts: z.array(z.strictObject({
+      reviewId: posInt.optional(),
+      revision: text(64).optional(),
+    })).max(PUBLISH_BATCH_MAX).optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = PublishBatchBody.safeParse(req.body ?? {});
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues.map((i) => `${i.path.join(".") || "(body)"}: ${i.message}`).join("; ") });
@@ -719,7 +752,7 @@ router.post("/admin/reviews/publish-batch", requireAdmin, async (req: Authentica
 // Back-compat alias: the legacy "approve" now means "approve for production" and
 // can ONLY act on a fully-prepped review (Test Renders) — it can never
 // shortcut a triage review straight to active.
-router.post("/admin/reviews/:id/approve", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/approve", requireAdmin, bounded({ params: z.strictObject(idParam), body: decisionBody }), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const bodyParsed = ReviewDecisionBody.safeParse(req.body);
@@ -740,7 +773,10 @@ const ProvisionalApproveBody = z.object({
   adminNote: z.string().max(500).optional(),
 });
 
-router.post("/admin/reviews/:id/provisional-approve", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/provisional-approve", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({ adminNote: text(NOTE_MAX).optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -790,7 +826,7 @@ router.post("/admin/reviews/:id/provisional-approve", requireAdmin, async (req: 
 // POST /admin/reviews/:id/reading/retry — start another reading run. Offered
 // while the latest run failed, or when none was ever started (a review the
 // stage cutover moved into Reading). Refused while a run is in flight.
-router.post("/admin/reviews/:id/reading/retry", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/reading/retry", requireAdmin, bounded({ params: z.strictObject(idParam) }), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   try {
@@ -821,7 +857,10 @@ router.post("/admin/reviews/:id/reading/retry", requireAdmin, async (req: Authen
 // draft as soon as it existed; when the approved note differs from it, or no
 // ideas exist yet, they are written again, so Gags never offers ideas written
 // for another reading of the joke.
-router.post("/admin/reviews/:id/approve-reading", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/approve-reading", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({ text: text(HUMOR_NOTE_MAX_CHARS * 2).optional(), readingId: bigId.optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = approveReadingSchema.safeParse(req.body ?? {});
@@ -902,7 +941,10 @@ function sendWordingError(res: Response, err: unknown): boolean {
   return false;
 }
 
-router.post("/admin/reviews/:id/wording", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/wording", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({ text: text(SUBMISSION_TEXT_MAX_CHARS * 2).optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = WordingBody.safeParse(req.body);
@@ -928,7 +970,7 @@ router.post("/admin/reviews/:id/wording", requireAdmin, async (req: Authenticate
 // "unavailable"; otherwise it returns the stored verdict without spending. The
 // response carries the wording the verdict belongs to, so the screen can drop
 // a result a newer wording has superseded.
-router.post("/admin/reviews/:id/duplicate-check", requireAdmin, requireDuplicateCheckRateLimit, async (req: Request, res: Response) => {
+router.post("/admin/reviews/:id/duplicate-check", requireAdmin, bounded({ params: z.strictObject(idParam) }), requireDuplicateCheckRateLimit, async (req: Request, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const [review] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, id)).limit(1);
@@ -942,7 +984,10 @@ router.post("/admin/reviews/:id/duplicate-check", requireAdmin, requireDuplicate
 
 // ─── Reject Review (admin) ────────────────────────────────────────────────────
 
-router.post("/admin/reviews/:id/reject", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/reject", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({ adminNote: text(NOTE_MAX).optional(), rejectionReason: z.enum(REJECTION_REASON_VALUES).optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -1053,7 +1098,7 @@ router.post("/admin/reviews/:id/reject", requireAdmin, async (req: Authenticated
 // distinct code. The advance is made under the review's lock (the lock rule,
 // lib/reviewLocks.ts), so two concurrent approvals, or an approval racing a
 // Reject, produce exactly one transition; the other is told the review moved.
-router.post("/admin/reviews/:id/approve-visual-concept", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/approve-visual-concept", requireAdmin, bounded({ params: z.strictObject(idParam) }), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -1125,7 +1170,7 @@ router.post("/admin/reviews/:id/approve-visual-concept", requireAdmin, async (re
 //
 // Renders already drawn stay on the review: re-approval draws only gags whose
 // content has no render yet, and reuses the rest (plan PLAN_GAG_EXAMPLES.md).
-router.post("/admin/reviews/:id/back-to-visual-concept", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/back-to-visual-concept", requireAdmin, bounded({ params: z.strictObject(idParam) }), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   try {
@@ -1163,7 +1208,10 @@ const ReviewDraftBody = z.object({
   enrichment: z.unknown().optional(),
 });
 
-router.patch("/admin/reviews/:id", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.patch("/admin/reviews/:id", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({ note: text(NOTE_MAX).optional(), reason: z.enum([...REJECTION_REASON_VALUES, ""]).optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -1237,7 +1285,21 @@ const RenderReviewBody = z.object({
 // assembly the prompt preview uses; returns a renderJobId the admin poll route
 // tracks. Ephemeral: nothing mirrors onto the fact. The engine follows the
 // look (no look: GPT Image 2.6; a look: Nano Banana 2.1).
-router.post("/admin/reviews/:id/render", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/render", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({
+    referenceIdentityType: z.enum(REFERENCE_IDENTITY_TYPES).optional(),
+    lookStyleId: text(200).nullable().optional(),
+    renderControls: z.strictObject({
+      aspectRatio: z.enum(["landscape", "square", "portrait"]).optional(),
+      contentMode: z.enum(["sfw", "suggestive", "spicy"]).optional(),
+      negativeSpacePreference: z.enum(["top", "bottom", "left", "right", "auto", "none"]).optional(),
+    }).optional(),
+    identityPolicyOverrides: z.strictObject({ preservePhysique: z.boolean().optional() }).optional(),
+    previewName: text(120).optional(),
+    previewPronouns: text(40).optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -1347,7 +1409,7 @@ router.post("/admin/reviews/:id/render", requireAdmin, async (req: Authenticated
 // render. A review attempt is userId:null, so the public /memes/ai/renders route
 // would expose its unpublished prompt/result to anyone holding the UUID; this
 // route requires admin AND that the attempt's reviewAudit matches :id.
-router.get("/admin/reviews/:id/renders/:renderJobId", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/reviews/:id/renders/:renderJobId", requireAdmin, bounded({ params: z.strictObject({ ...idParam, renderJobId: text(128) }) }), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const renderJobId = String(req.params["renderJobId"] ?? "");
@@ -1374,7 +1436,7 @@ router.get("/admin/reviews/:id/renders/:renderJobId", requireAdmin, async (req: 
 // render's image bytes for admins. The object has no ACL (and the user-facing
 // /storage/objects route would 403 it), so we authorize via requireAdmin + the
 // attempt's reviewAudit and stream it directly. Not cached/stored.
-router.get("/admin/reviews/:id/renders/:renderJobId/image", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/reviews/:id/renders/:renderJobId/image", requireAdmin, bounded({ params: z.strictObject({ ...idParam, renderJobId: text(128) }) }), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const renderJobId = String(req.params["renderJobId"] ?? "");
@@ -1417,7 +1479,17 @@ const RegenerateVisualConceptsBody = z.object({
   bubblesDraft: z.array(z.object({ type: z.enum(["speech", "thought"]), entity: z.string().max(60), text: z.string().max(200) })).max(4).nullish(),
 });
 
-router.post("/admin/reviews/:id/visual-concepts/regenerate", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/reviews/:id/visual-concepts/regenerate", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({
+    coreSceneDraft: text(CANDIDATE_SCENE_MAX_CHARS).nullable().optional(),
+    bubblesDraft: z.array(z.strictObject({
+      type: z.enum(["speech", "thought"]).optional(),
+      entity: text(60).optional(),
+      text: text(200).optional(),
+    })).max(4).nullable().optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = RegenerateVisualConceptsBody.safeParse(req.body ?? {});
@@ -1495,7 +1567,10 @@ router.post("/admin/reviews/:id/visual-concepts/regenerate", requireAdmin, async
 // Reading step: approve-reading). Generation, the reading job and the taxonomy
 // never write it. The moderator and the time are recorded. A changed note
 // writes fresh ideas at once (plan item 7).
-router.put("/admin/reviews/:id/humor-note", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.put("/admin/reviews/:id/humor-note", requireAdmin, bounded({
+  params: z.strictObject(idParam),
+  body: z.strictObject({ text: text(HUMOR_NOTE_MAX_CHARS * 2).optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = humorNoteSaveSchema.safeParse(req.body ?? {});
@@ -1539,7 +1614,9 @@ router.put("/admin/reviews/:id/humor-note", requireAdmin, async (req: Authentica
 
 // GET frozen diagnostics for ONE attempt (the prompt/plan that produced THIS
 // image — distinct from RuntimePromptPreview's recompute-under-current-assumptions).
-router.get("/admin/reviews/:id/render-scenarios/:scenarioKey/attempts/:attemptId", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/reviews/:id/render-scenarios/:scenarioKey/attempts/:attemptId", requireAdmin, bounded({
+  params: z.strictObject({ ...idParam, scenarioKey: text(100), attemptId: intId }),
+}), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   const attemptId = parseInt(String(req.params["attemptId"] ?? ""), 10);
   if (isNaN(id) || isNaN(attemptId)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -1552,7 +1629,7 @@ router.get("/admin/reviews/:id/render-scenarios/:scenarioKey/attempts/:attemptId
 });
 
 // GET default-reference-asset readiness (which i2i scenarios can render).
-router.get("/admin/render-references/health", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/render-references/health", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json({ assets: await referenceAssetHealth() });
 });
 

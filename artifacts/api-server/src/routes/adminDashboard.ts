@@ -12,12 +12,13 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireAdmin } from "./admin";
+import { bounded } from "../lib/adminInputBounds";
 import { dashboardNumbersCached, dashboardSummaryCached, menuCounts, menuCountsOf } from "../lib/adminDashboard";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
-router.get("/admin/dashboard", requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+router.get("/admin/dashboard", requireAdmin, bounded(), async (_req: Request, res: Response): Promise<void> => {
   try {
     const summary = await dashboardSummaryCached();
     res.setHeader("Cache-Control", "no-store");
@@ -28,7 +29,7 @@ router.get("/admin/dashboard", requireAdmin, async (_req: Request, res: Response
   }
 });
 
-router.get("/admin/dashboard/numbers", requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+router.get("/admin/dashboard/numbers", requireAdmin, bounded(), async (_req: Request, res: Response): Promise<void> => {
   try {
     res.setHeader("Cache-Control", "no-store");
     res.json(await dashboardNumbersCached());
@@ -38,7 +39,7 @@ router.get("/admin/dashboard/numbers", requireAdmin, async (_req: Request, res: 
   }
 });
 
-router.get("/admin/dashboard/menu", requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+router.get("/admin/dashboard/menu", requireAdmin, bounded(), async (_req: Request, res: Response): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   res.json(await menuCounts());
 });

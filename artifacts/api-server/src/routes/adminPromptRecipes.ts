@@ -17,6 +17,9 @@ import { imagePromptAttemptsTable } from "@workspace/db/schema";
 import { promptRecipePreviewSchema, promptRecipePromoteSchema, promptRecipeSaveSchema } from "@workspace/api-zod";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { requireAdmin } from "./admin";
+import { z } from "zod";
+import { bounded, text, posInt } from "../lib/adminInputBounds";
+import { RECIPE_PIECE_KEYS } from "../lib/imagePrompt/recipe";
 import { RECIPE_PIECES, recipeProblems } from "../lib/imagePrompt/recipe";
 import { draftRecipe, listRecipeFamilies, promoteRecipe, RecipeRefused, saveRecipeVersion } from "../lib/imagePrompt/recipeStore";
 import { recipeBudgetProblems } from "../lib/imagePrompt/promptBudget";
@@ -24,6 +27,12 @@ import { markRecipe, segmentsOf } from "../lib/imagePrompt/recipeHighlight";
 import { recompileStoredAttempt } from "../lib/imagePromptJobs";
 
 const router: IRouter = Router();
+
+// Input bounds (Phase 13, increment 6): size, type and allowed keys only; the handlers keep the semantic checks.
+// Piece wording is capped at the 4000 the shared schema already allows; a note at its 500.
+const familyParams = z.strictObject({ family: text(64) });
+const piecesBound = z.strictObject(Object.fromEntries(RECIPE_PIECE_KEYS.map((k) => [k, text(4000).optional()])));
+const versionIdBound = posInt.nullable();
 
 /** How many of a fact's newest compiled attempts the preview tries before it refuses. */
 const PREVIEW_CANDIDATES = 20;
@@ -39,14 +48,14 @@ function refused(res: Response, err: unknown): boolean {
   return true;
 }
 
-router.get("/admin/prompt-recipes", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/prompt-recipes", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json({
     pieces: RECIPE_PIECES.map((p) => ({ key: p.key, label: p.label, group: p.group, when: p.when, slots: p.slots, policy: "policy" in p && !!p.policy, baseline: p.text })),
     families: await listRecipeFamilies(),
   });
 });
 
-router.post("/admin/prompt-recipes/:family/versions", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/prompt-recipes/:family/versions", requireAdmin, bounded({ params: familyParams, body: z.strictObject({ pieces: piecesBound.optional(), note: text(500).optional(), basedOnVersionId: versionIdBound.optional() }) }), async (req: AuthenticatedRequest, res: Response) => {
   const family = familyParam(req);
   if (!family) { res.status(400).json({ error: "Invalid family" }); return; }
   const parsed = promptRecipeSaveSchema.safeParse(req.body ?? {});
@@ -58,7 +67,7 @@ router.post("/admin/prompt-recipes/:family/versions", requireAdmin, async (req: 
   }
 });
 
-router.post("/admin/prompt-recipes/:family/promote", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/prompt-recipes/:family/promote", requireAdmin, bounded({ params: familyParams, body: z.strictObject({ versionId: versionIdBound.optional(), confirmPolicy: z.boolean().optional() }) }), async (req: AuthenticatedRequest, res: Response) => {
   const family = familyParam(req);
   if (!family) { res.status(400).json({ error: "Invalid family" }); return; }
   const parsed = promptRecipePromoteSchema.safeParse(req.body ?? {});
@@ -70,7 +79,15 @@ router.post("/admin/prompt-recipes/:family/promote", requireAdmin, async (req: A
   }
 });
 
-router.post("/admin/prompt-recipes/:family/preview", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/prompt-recipes/:family/preview", requireAdmin, bounded({
+  params: familyParams,
+  body: z.strictObject({
+    pieces: piecesBound.optional(),
+    basedOnVersionId: versionIdBound.optional(),
+    factId: posInt.optional(),
+    subjectRenderMode: z.enum(["human_identity_i2i", "nonhuman_subject_i2i", "t2i_fallback"]).optional(),
+  }),
+}), async (req: Request, res: Response) => {
   const family = familyParam(req);
   if (!family) { res.status(400).json({ error: "Invalid family" }); return; }
   const parsed = promptRecipePreviewSchema.safeParse(req.body ?? {});

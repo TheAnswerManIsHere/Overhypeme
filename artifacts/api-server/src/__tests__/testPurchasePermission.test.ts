@@ -269,9 +269,11 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
     assert.equal(set.body.user.mayTestPurchaseIsDefault, false);
     assert.equal((await listed()).mayTestPurchase, true);
 
-    const ignored = await request(app).patch(`/api/admin/users/${member.id}`).set("authorization", `Bearer ${admin.sid}`).send({ mayTestPurchase: "yes", displayName: "Tester Person" });
-    assert.equal(ignored.status, 200, JSON.stringify(ignored.body));
-    assert.equal(ignored.body.user.mayTestPurchase, true, "a non-boolean is ignored, as for the route's other switches");
+    // A non-boolean is outside the route's bounds (Phase 13 6b): refused before the handler, and the switch keeps its value.
+    const refusedType = await request(app).patch(`/api/admin/users/${member.id}`).set("authorization", `Bearer ${admin.sid}`).send({ mayTestPurchase: "yes", displayName: "Tester Person" });
+    assert.equal(refusedType.status, 400, JSON.stringify(refusedType.body));
+    assert.equal(refusedType.body.code, "admin_input_out_of_bounds");
+    assert.equal((await listed()).mayTestPurchase, true, "a refused request changes nothing");
   });
 
   it("every admin user response the Users page installs carries the effective switch (round 1, 4807542813)", async () => {

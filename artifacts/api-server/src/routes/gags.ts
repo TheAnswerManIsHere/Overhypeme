@@ -40,9 +40,24 @@ import {
   gagDescriptionBodySchema,
   APPROVE_BATCH_MAX,
   pgIntIdSchema,
+  BUBBLE_ENTITY_MAX_CHARS,
+  BUBBLE_TEXT_MAX_CHARS,
+  BUBBLE_TYPE_VALUES,
+  CAST_DESCRIPTION_MAX_CHARS,
+  DESCRIPTION_MAX_CHARS,
+  GAG_EXAMPLE_KINDS,
+  MAX_BUBBLES,
+  MAX_CAST,
+  MAX_GAGS_PER_FACT,
+  SCENE_RAW_MAX_CHARS,
+  SUBJECT_REALIZATION_MODE_VALUES,
+  SUPPORTING_TEXT_MODE_VALUES,
+  VIOLENCE_INTENSITY_VALUES,
+  VIOLENCE_MODE_VALUES,
 } from "@workspace/api-zod";
 import { z } from "zod";
 import { requireAdmin } from "./admin";
+import { bounded, int, intId, text, posInt, bigId } from "../lib/adminInputBounds";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { recordAdminAction } from "../lib/adminActions";
 import {
@@ -68,6 +83,71 @@ import { approveRenderBatch, listRendersToReview, tallyOutcomes } from "../lib/g
 import { FactSheetIdeasRefused, enqueueFactSheetVisualConcepts, factSheetVisualConcepts } from "../lib/visualConceptJobs";
 
 const router: IRouter = Router();
+
+// ─── Input bounds (launch Phase 13, increment 6) ─────────────────────────────
+// Size, type and allowed keys only; `validateGagContent` and the body schemas
+// below still decide what is acceptable and keep their messages.
+
+const factIdParam = { factId: intId };
+const gagIdParam = { factId: intId, gagId: intId };
+/** A moderator's free-prose field in a gag's content (stored content parses with these fields, though a value in a retired one is refused). */
+const PROSE_MAX = 5000;
+const proseList = (max: number) => z.array(text(PROSE_MAX)).max(max);
+
+/** A gag's content as `validateGagContent` reads it: every key of the visual-strategy override, bounded. */
+const gagContentBounds = z.strictObject({
+  version: z.literal(1).optional(),
+  // A legacy switch older stored overrides still carry (the e2e fixture's too); the override schema drops it.
+  enabled: z.boolean().optional(),
+  moderatorIntent: text(PROSE_MAX).optional(),
+  coreSceneOverride: text(SCENE_RAW_MAX_CHARS).optional(),
+  subjectRealizationOverride: z.strictObject({
+    mode: z.enum(SUBJECT_REALIZATION_MODE_VALUES).optional(),
+    description: text(PROSE_MAX).optional(),
+  }).optional(),
+  requiredVisualDetails: proseList(40).optional(),
+  forbiddenVisualDetails: proseList(40).optional(),
+  roleBindings: z.array(z.strictObject({
+    entity: text(60).optional(),
+    visualRole: text(300).optional(),
+  })).max(20).optional(),
+  bubbles: z.array(z.strictObject({
+    type: z.enum(BUBBLE_TYPE_VALUES).optional(),
+    entity: text(BUBBLE_ENTITY_MAX_CHARS).optional(),
+    text: text(BUBBLE_TEXT_MAX_CHARS).optional(),
+  })).max(MAX_BUBBLES).optional(),
+  compositionGuidance: proseList(20).optional(),
+  styleAgnosticPromptAdditions: proseList(20).optional(),
+  negativePromptAdditions: proseList(20).optional(),
+  supportingTextPolicyOverride: z.strictObject({
+    mode: z.enum(SUPPORTING_TEXT_MODE_VALUES).optional(),
+    guidance: text(PROSE_MAX).optional(),
+  }).optional(),
+  violencePolicyOverride: z.strictObject({
+    mode: z.enum(VIOLENCE_MODE_VALUES).optional(),
+    intensity: z.enum(VIOLENCE_INTENSITY_VALUES).optional(),
+    guidance: text(PROSE_MAX).optional(),
+  }).optional(),
+  cast: z.array(z.strictObject({
+    label: text(BUBBLE_ENTITY_MAX_CHARS).optional(),
+    description: text(CAST_DESCRIPTION_MAX_CHARS).optional(),
+  })).max(MAX_CAST).optional(),
+  castExtraction: z.strictObject({
+    promptVersion: text(40).optional(),
+    extractedAt: text(40).optional(),
+    sourceKey: text(40).optional(),
+  }).optional(),
+  notesForModerator: text(PROSE_MAX).optional(),
+  updatedBy: text(200).optional(),
+  updatedAt: text(40).optional(),
+});
+
+const reviewScopeBody = z.strictObject({ reviewId: posInt.optional() });
+const gagBodyBounds = {
+  content: gagContentBounds.optional(),
+  reviewId: posInt.optional(),
+};
+
 // One model call per request, on a moderator's draft; the same ceiling as the tokenize route's.
 const requireCastRateLimit = createRateLimiter("gag-cast");
 const renderObjectStorage = new ObjectStorageService();
@@ -107,7 +187,11 @@ async function respond(res: Response, factId: number, run: () => Promise<unknown
   }
 }
 
-router.get("/admin/facts/:factId/gags", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:factId/gags", requireAdmin, bounded({
+  params: z.strictObject(factIdParam),
+  // The review the panel was opened from; the view does not read it.
+  query: z.strictObject({ reviewId: intId.optional() }),
+}), async (req: Request, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const view = await buildFactGagsView(p.factId);
@@ -115,7 +199,10 @@ router.get("/admin/facts/:factId/gags", requireAdmin, async (req: Request, res: 
   res.json(view);
 });
 
-router.post("/admin/facts/:factId/gags", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/facts/:factId/gags", requireAdmin, bounded({
+  params: z.strictObject(factIdParam),
+  body: z.strictObject({ ...gagBodyBounds, slot: int(1, MAX_GAGS_PER_FACT).optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = parse(gagCreateBodySchema, req, res);
@@ -132,7 +219,17 @@ router.post("/admin/facts/:factId/gags", requireAdmin, async (req: Authenticated
 // Read who is in a draft's scene (plan PLAN_GAG_DIRECT_RENDER.md, F). Stores
 // nothing: the editor shows the cast and the save carries it. One utility-model
 // call, on the moderator's action only.
-router.post("/admin/facts/:factId/gags/cast", requireAdmin, requireCastRateLimit, async (req: Request, res: Response) => {
+router.post("/admin/facts/:factId/gags/cast", requireAdmin, bounded({
+  params: z.strictObject(factIdParam),
+  body: z.strictObject({
+    scene: text(SCENE_RAW_MAX_CHARS).optional(),
+    bubbles: z.array(z.strictObject({
+      type: z.enum(BUBBLE_TYPE_VALUES).optional(),
+      entity: text(BUBBLE_ENTITY_MAX_CHARS).optional(),
+      text: text(BUBBLE_TEXT_MAX_CHARS).optional(),
+    })).max(MAX_BUBBLES).optional(),
+  }),
+}), requireCastRateLimit, async (req: Request, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = parse(gagCastBodySchema, req, res);
@@ -148,7 +245,10 @@ router.post("/admin/facts/:factId/gags/cast", requireAdmin, requireCastRateLimit
   }
 });
 
-router.put("/admin/facts/:factId/gags/:gagId", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.put("/admin/facts/:factId/gags/:gagId", requireAdmin, bounded({
+  params: z.strictObject(gagIdParam),
+  body: z.strictObject(gagBodyBounds),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = parse(gagSaveBodySchema, req, res);
@@ -170,7 +270,14 @@ router.put("/admin/facts/:factId/gags/:gagId", requireAdmin, async (req: Authent
  * once and publishes nothing else (Q15: 1); one of the draft content waits for
  * the fact's publish.
  */
-router.put("/admin/facts/:factId/gags/:gagId/description", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.put("/admin/facts/:factId/gags/:gagId/description", requireAdmin, bounded({
+  params: z.strictObject(gagIdParam),
+  body: z.strictObject({
+    contentFingerprint: text(64).optional(),
+    text: text(DESCRIPTION_MAX_CHARS * 2).optional(),
+    reviewId: posInt.optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = parse(gagDescriptionBodySchema, req, res);
@@ -187,7 +294,10 @@ router.put("/admin/facts/:factId/gags/:gagId/description", requireAdmin, async (
   res.json(await buildFactGagsView(p.factId));
 });
 
-router.post("/admin/facts/:factId/gags/:gagId/remove", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/facts/:factId/gags/:gagId/remove", requireAdmin, bounded({
+  params: z.strictObject(gagIdParam),
+  body: reviewScopeBody,
+}), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = parse(gagScopeBodySchema, req, res);
@@ -199,7 +309,10 @@ router.post("/admin/facts/:factId/gags/:gagId/remove", requireAdmin, async (req:
   });
 });
 
-router.post("/admin/facts/:factId/gags/:gagId/approve", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/facts/:factId/gags/:gagId/approve", requireAdmin, bounded({
+  params: z.strictObject(gagIdParam),
+  body: z.strictObject({ attemptId: bigId.optional(), reviewId: posInt.optional() }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = parse(gagApproveBodySchema, req, res);
@@ -214,7 +327,14 @@ router.post("/admin/facts/:factId/gags/:gagId/approve", requireAdmin, async (req
 // Run a gag's test renders: the kinds the admin named, drawn or drawn again.
 // Spends money, so only ever on this explicit request; it is the only way a
 // test render starts (Issue #1282, plan PLAN_RENDERS_MANUAL.md).
-router.post("/admin/facts/:factId/gags/:gagId/renders", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/facts/:factId/gags/:gagId/renders", requireAdmin, bounded({
+  params: z.strictObject(gagIdParam),
+  body: z.strictObject({
+    kinds: z.array(z.enum(GAG_EXAMPLE_KINDS)).max(GAG_EXAMPLE_KINDS.length).optional(),
+    redraw: z.boolean().optional(),
+    reviewId: posInt.optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = parse(gagRendersBodySchema, req, res);
@@ -231,7 +351,10 @@ router.post("/admin/facts/:factId/gags/:gagId/renders", requireAdmin, async (req
 // A gag's render history (Issue #1304, plan PLAN_RENDER_HISTORY.md D4): every
 // render of this fact's gag, newest first, 50 a page; `before` reads the next
 // older page. Read only; makes no fal call (bills are stored by the hourly fill).
-router.get("/admin/facts/:factId/gags/:gagId/render-history", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:factId/gags/:gagId/render-history", requireAdmin, bounded({
+  params: z.strictObject(gagIdParam),
+  query: z.strictObject({ before: text(200).optional() }),
+}), async (req: Request, res: Response) => {
   const p = ids(req);
   if (!p || p.gagId <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
   const before = typeof req.query["before"] === "string" ? req.query["before"] : undefined;
@@ -239,7 +362,7 @@ router.get("/admin/facts/:factId/gags/:gagId/render-history", requireAdmin, asyn
 });
 
 // A fact's removed gags that still have renders, grouped by the gag's own id (D3).
-router.get("/admin/facts/:factId/render-history/removed-gags", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:factId/render-history/removed-gags", requireAdmin, bounded({ params: z.strictObject(factIdParam) }), async (req: Request, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   res.json({ gags: await removedGagHistories(p.factId) });
@@ -249,7 +372,10 @@ router.get("/admin/facts/:factId/render-history/removed-gags", requireAdmin, asy
 // file. Refused, saying why, for a pick, a render still drawing, or one
 // that is not this gag's. The file is removed after the commit; the answer
 // says when it is still on its way out.
-router.post("/admin/facts/:factId/gags/:gagId/renders/:attemptId/delete", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/facts/:factId/gags/:gagId/renders/:attemptId/delete", requireAdmin, bounded({
+  params: z.strictObject({ ...gagIdParam, attemptId: intId }),
+  body: reviewScopeBody,
+}), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   const attemptId = Number(req.params["attemptId"]);
   if (!p || p.gagId <= 0 || !Number.isInteger(attemptId) || attemptId <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -272,7 +398,9 @@ router.post("/admin/facts/:factId/gags/:gagId/renders/:attemptId/delete", requir
 // Stream a gag render's image to admins. Moderation render objects carry no ACL
 // and are never mirrored, so admins read them here, authorized by requireAdmin
 // and the attempt belonging to this gag.
-router.get("/admin/gags/:gagId/renders/:renderJobId/image", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/gags/:gagId/renders/:renderJobId/image", requireAdmin, bounded({
+  params: z.strictObject({ gagId: intId, renderJobId: text(128) }),
+}), async (req: Request, res: Response) => {
   const gagId = Number(req.params["gagId"]);
   const renderJobId = String(req.params["renderJobId"] ?? "");
   if (!Number.isInteger(gagId) || gagId <= 0 || !renderJobId) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -310,16 +438,26 @@ const approveBatchBodySchema = z.object({
     reviewId: pgIntIdSchema,
     factId: pgIntIdSchema,
     gagId: pgIntIdSchema,
-    attemptId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    pickAttemptId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+    attemptId: bigId,
+    pickAttemptId: bigId.nullable(),
   }).strict()).min(1).max(APPROVE_BATCH_MAX, `At most ${APPROVE_BATCH_MAX} renders at once.`),
 }).strict();
 
-router.get("/admin/gags/renders-to-review", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/gags/renders-to-review", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json(await listRendersToReview());
 });
 
-router.post("/admin/gags/approve-batch", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/gags/approve-batch", requireAdmin, bounded({
+  body: z.strictObject({
+    renders: z.array(z.strictObject({
+      reviewId: posInt.optional(),
+      factId: posInt.optional(),
+      gagId: posInt.optional(),
+      attemptId: bigId.optional(),
+      pickAttemptId: bigId.nullable().optional(),
+    })).max(APPROVE_BATCH_MAX).optional(),
+  }),
+}), async (req: AuthenticatedRequest, res: Response) => {
   const body = parse(approveBatchBodySchema, req, res);
   if (!body) return;
   const results = await approveRenderBatch(body.renders, req.user.id);
@@ -346,7 +484,7 @@ async function sendFactSheetIdeas(res: Response, factId: number, status: number)
   res.status(status).json(ideas);
 }
 
-router.get("/admin/facts/:factId/gag-ideas", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:factId/gag-ideas", requireAdmin, bounded({ params: z.strictObject(factIdParam) }), async (req: Request, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   await sendFactSheetIdeas(res, p.factId, 200);
@@ -354,7 +492,7 @@ router.get("/admin/facts/:factId/gag-ideas", requireAdmin, async (req: Request, 
 
 // Spends money (one batch from the gag writer, with its correcting call and
 // retries as in moderation), so only ever on this explicit request.
-router.post("/admin/facts/:factId/gag-ideas", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/facts/:factId/gag-ideas", requireAdmin, bounded({ params: z.strictObject(factIdParam) }), async (req: AuthenticatedRequest, res: Response) => {
   const p = ids(req);
   if (!p) { res.status(400).json({ error: "Invalid id" }); return; }
   try {

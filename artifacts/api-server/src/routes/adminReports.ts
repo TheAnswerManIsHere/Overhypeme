@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { bounded, text, idParams } from "../lib/adminInputBounds";
 import { db } from "@workspace/db";
 import { contentReportsTable, contentRestrictionsTable, handlingCopiesTable, memesTable, preservationClaimsTable, uploadImageMetadataTable, userAiImagesTable, usersTable, type ContentReport, type KnownCopy, type PreservationClaim } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
@@ -153,7 +154,7 @@ function queueRow(r: ContentReport, extra: { copies: CopyRow[]; restrictions: Ar
   };
 }
 
-router.get("/admin/reports/count", requireAdmin, async (_req, res) => {
+router.get("/admin/reports/count", requireAdmin, bounded(), async (_req, res) => {
   const { urgent, other } = await openReportCounts();
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ count: urgent.count + other.count, urgent: urgent.count });
@@ -168,7 +169,9 @@ function preservationState(claim: PreservationClaim | undefined): "none" | "pend
 }
 
 
-router.get("/admin/reports", requireAdmin, async (req, res) => {
+router.get("/admin/reports", requireAdmin, bounded({
+  query: z.strictObject({ status: text(20).optional(), report: text(16).optional() }),
+}), async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   const closed = req.query["status"] === "closed";
   // One report by id, whatever its status (#1635): the "copy hidden on
@@ -242,7 +245,7 @@ router.get("/admin/reports", requireAdmin, async (req, res) => {
  * exists, else the original. Never for a report about a minor, and never for
  * material child safety governs.
  */
-router.get("/admin/reports/:id/image", requireAdmin, async (req, res) => {
+router.get("/admin/reports/:id/image", requireAdmin, bounded({ params: idParams }), async (req, res) => {
   const id = idParam(req);
   if (id === null) { res.status(400).json({ error: "Invalid id" }); return; }
   const [r] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, id)).limit(1);
@@ -274,7 +277,10 @@ router.get("/admin/reports/:id/image", requireAdmin, async (req, res) => {
 
 /** A report action that takes an optional recorded note. */
 function noteAction(path: string, run: (id: number, adminId: string, note: string | null) => Promise<unknown>): void {
-  router.post(`/admin/reports/:id/${path}`, requireAdmin, async (req, res) => {
+  router.post(`/admin/reports/:id/${path}`, requireAdmin, bounded({
+    params: idParams,
+    body: z.strictObject({ note: text(2000).optional() }),
+  }), async (req, res) => {
     const id = idParam(req);
     const b = Note.safeParse(req.body ?? {});
     if (id === null || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
@@ -287,14 +293,17 @@ noteAction("dismiss", dismissReport);
 noteAction("child-safety", confirmChildSafety);
 noteAction("not-child-safety", notChildSafety);
 
-router.post("/admin/reports/:id/assess", requireAdmin, async (req, res) => {
+router.post("/admin/reports/:id/assess", requireAdmin, bounded({ params: idParams }), async (req, res) => {
   const id = idParam(req);
   if (id === null) { res.status(400).json({ error: "Invalid request" }); return; }
   res.setHeader("Cache-Control", "private, no-store");
   await act(res, async () => ({ material: await assessMinorReport(id, adminId(req)) }));
 });
 
-router.post("/admin/restrictions/:id/lift", requireAdmin, async (req, res) => {
+router.post("/admin/restrictions/:id/lift", requireAdmin, bounded({
+  params: idParams,
+  body: z.strictObject({ reason: text(2000).optional() }),
+}), async (req, res) => {
   const id = idParam(req);
   const b = z.object({ reason: z.string().trim().min(3).max(2000) }).safeParse(req.body ?? {});
   if (id === null || !b.success) { res.status(400).json({ error: "Say why you are lifting it." }); return; }

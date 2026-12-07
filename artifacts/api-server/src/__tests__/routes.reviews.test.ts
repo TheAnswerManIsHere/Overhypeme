@@ -973,7 +973,7 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
     assert.equal((fact.enrichmentAiDerived as FactEnrichment).visualComplexity, "high");
   });
 
-  it("ignores a legacy client enrichment body — the staging fact's stored blob is authoritative", async () => {
+  it("refuses a legacy client enrichment body (an unbounded input, Phase 13 6b) and changes nothing", async () => {
     const { reviewId, stagingFactId } = await seedProductionReview();
     const adminId = await createTestUser({ isAdmin: true });
     const sid = await bearerForUser(adminId, { isAdmin: true });
@@ -984,14 +984,12 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
       .post(`/admin/reviews/${reviewId}/approve-for-production`)
       .set("authorization", `Bearer ${sid}`)
       .send({ enrichment: { ...VALID_APPROVAL_ENRICHMENT, visualComplexity: "high" } });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.status, 400, JSON.stringify(res.body));
+    assert.equal(res.body.code, "admin_input_out_of_bounds");
 
     const [fact] = await db.select().from(factsTable).where(eq(factsTable.id, stagingFactId));
-    assert.equal(fact.isActive, true);
+    assert.equal(fact.isActive, false, "a refused approval publishes nothing");
     assert.equal((fact.enrichment as FactEnrichment).visualComplexity, "medium", "the body blob must not overwrite the staging fact");
-    // The review-row snapshot records what actually shipped (the stored blob).
-    const [r] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, reviewId));
-    assert.equal((r.enrichment as FactEnrichment).visualComplexity, "medium");
   });
 
   for (const taxonomy of [{ label: "absent", enrichment: null, enrichmentStatus: null }, { label: "failed", enrichment: null, enrichmentStatus: "failed" }] as const) {
@@ -1207,7 +1205,7 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
 });
 
 describe("PATCH /admin/reviews/:id (draft autosave)", () => {
-  it("saves note/reason but ignores a legacy enrichment field (staging fact untouched)", async () => {
+  it("refuses a legacy enrichment field (an unbounded input, Phase 13 6b): nothing saved, staging fact untouched", async () => {
     const submitterId = await createTestUser();
     const [staging] = await db.insert(factsTable).values({
       text: "{NAME} does a thing", submittedById: submitterId, isActive: false, enrichment: VALID_APPROVAL_ENRICHMENT,
@@ -1224,12 +1222,13 @@ describe("PATCH /admin/reviews/:id (draft autosave)", () => {
       .patch(`/admin/reviews/${review.id}`)
       .set("authorization", `Bearer ${sid}`)
       .send({ note: "looks good", reason: "lame", enrichment: { ...VALID_APPROVAL_ENRICHMENT, visualComplexity: "high" } });
-    assert.equal(res.status, 200);
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, "admin_input_out_of_bounds");
 
     const [r] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, review.id));
-    assert.equal(r.adminNote, "looks good");
-    assert.equal(r.reason, "lame");
-    // The legacy enrichment draft is ignored — never written to the review row…
+    assert.equal(r.adminNote, null);
+    assert.equal(r.reason, null);
+    // The legacy enrichment draft is never written to the review row…
     assert.equal((r.enrichment as FactEnrichment).visualComplexity, "medium");
     // …and the staging fact (the only enrichment truth) is untouched.
     const [fact] = await db.select().from(factsTable).where(eq(factsTable.id, staging.id));
