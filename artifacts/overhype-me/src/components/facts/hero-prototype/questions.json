@@ -15,13 +15,13 @@
       "type": "choice",
       "options": [
         "feels right",
-        "flash still there",
-        "swap too easy",
-        "swap too hard",
-        "unblur too slow",
-        "unblur too fast"
+        "unblur still too fast",
+        "unblur now too slow",
+        "goes too far",
+        "not far enough",
+        "locks in too slowly"
       ],
-      "text": "Does the new fact's unblur feel smooth, is the flash gone, and is the swap point far enough?"
+      "text": "Is the unblur's pace right now, and does a swipe-and-release go one or two facts and lock in the way you want?"
     },
     {
       "id": "stuck-blur",
@@ -46,7 +46,7 @@
       "text": "Anything else?"
     }
   ],
-  "version": 4,
+  "version": 5,
   "answered": {
     "v1": {
       "hero-stop": 5,
@@ -67,6 +67,13 @@
       "hero-stop": 5,
       "snap-feel": "blur timing right; the new fact should arrive with an unblur; releasing short of halfway flashed the hero; swap should need more travel; a blur stuck once",
       "own-share": 5
+    },
+    "v4": {
+      "hero-stop": 5,
+      "snap-feel": "unblur a bit too fast",
+      "stuck-blur": "never",
+      "own-share": 5,
+      "anything-else": "much less momentum: a swipe and release should go one or two facts at most, slowing quickly and locking into the unblurred card"
     }
   }
 }
