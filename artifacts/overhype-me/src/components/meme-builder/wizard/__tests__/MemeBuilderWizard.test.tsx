@@ -254,6 +254,34 @@ describe("MemeBuilderWizard", () => {
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
     });
 
+    // #432: a private choice the account can no longer make (the entitlement
+    // was revoked while the builder was open) must not leave a save the
+    // server refuses. The control shows Public, and the save sends Public.
+    it("a Private choice made before the entitlement was revoked shows Public and saves public", async () => {
+      const { rerender, onComplete } = openStep2WithPhoto("legendary", true);
+      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      fireEvent.click(screen.getByTestId("meme-visibility-private"));
+      expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("true");
+
+      rerender(
+        <MemeBuilderWizard
+          factId="fact-42"
+          factText="{NAME} can teach a fish to fly."
+          viewerContext={{ ...VIEWER, tier: "registered", entitlements: { meme_private_visibility: { allowed: false, limit: null } } }}
+          entryFlow="fact-detail"
+          onComplete={onComplete}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByTestId("meme-visibility-public").getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+
+      await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
+      expect(memeBodies[0]!.isPublic).toBe(true);
+      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+    });
+
     it("saving with the control left on Public posts isPublic true to /api/memes and navigates to the returned permalink", async () => {
       const { onComplete } = openStep2WithPhoto("registered", false);
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
