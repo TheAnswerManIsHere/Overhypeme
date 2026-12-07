@@ -134,26 +134,24 @@ async function pinRestoredSnapshot(databaseUrl: string): Promise<Record<string, 
 }
 
 /**
- * The render-failure control's one setting: a single picture attempt. A
- * retryable render failure reads "rendering" while the queue retries it and
- * "failed" only when the queue gives up (PLAN_NB_FALLBACK.md), and the default
- * schedule gives up after about ten and a half hours. One attempt makes the
- * recorded vendor error reach the failed state through the queue's own give-up
- * path (`onAbandon`) within the journey's wait. Reported, so a run shows it.
+ * A negative control's settings, passed to the acceptance launcher (since
+ * launch Phase 13, increment 6 they live in code, not admin_config):
+ *  - render-failure: a single picture attempt. A retryable render failure
+ *    reads "rendering" while the queue retries it and "failed" only when the
+ *    queue gives up, and the default schedule gives up after about ten and a
+ *    half hours; one attempt reaches the failed state within the journey's wait.
+ *  - upload-failure, and every run on the legacy fixture (whose admin_config
+ *    held fail-open on): the classifier fails open, so journey 7 completes on
+ *    that path while the evaluator marks the photo's upload and classification
+ *    missing.
+ * Reported, so a run shows it.
  */
-async function pinOneRenderAttempt(databaseUrl: string): Promise<Record<string, unknown>> {
-  const client = new pg.Client({ connectionString: databaseUrl });
-  await client.connect();
-  try {
-    await client.query(
-      `INSERT INTO admin_config (key, value, data_type, label)
-       VALUES ('async_job_image_generation_max_attempts', '1', 'integer', 'Image generation: max attempts (render-failure control)')
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-    );
-    return { imageGenerationMaxAttempts: 1 };
-  } finally {
-    await client.end();
-  }
+function controlSettings(cfg: InnerConfig): Record<string, unknown> | undefined {
+  // The legacy fixture's admin_config held fail-open on (dev's hand-set row);
+  // a fixture run keeps that behaviour now the setting lives in code.
+  const failOpen = cfg.control === "upload-failure" || cfg.variant === "fixture" ? { nsfwFailOpen: true } : {};
+  const pins = { ...failOpen, ...(cfg.control === "render-failure" ? { maxAttempts: { image_generation: 1 } } : {}) };
+  return Object.keys(pins).length > 0 ? pins : undefined;
 }
 
 function storageEnv(work: string) {
@@ -193,7 +191,8 @@ async function journeys(cfg: InnerConfig): Promise<Record<string, unknown>> {
     run("scripts/load-legacy-fixture.ts", { ...base, ...storage }, "loading the legacy fixture");
   }
   if (cfg.restoredSnapshot) out.snapshotPins = await pinRestoredSnapshot(cfg.databaseUrl);
-  if (cfg.control === "render-failure") out.controlPins = await pinOneRenderAttempt(cfg.databaseUrl);
+  const pins = controlSettings(cfg);
+  if (pins) out.controlPins = pins;
   run("scripts/seed-e2e-test-accounts.ts", { ...base, BCRYPT_SALT_ROUNDS: "4" }, "seeding the test accounts");
 
   const port = cfg.serve?.port ?? (await freePort());
@@ -237,6 +236,7 @@ async function journeys(cfg: InnerConfig): Promise<Record<string, unknown>> {
       AI_DOUBLE_CALL_LOG: cfg.callRecord,
       AI_DOUBLE_FAIL: cfg.aiDoubleFail,
       ...(cfg.serve ? { ALLOWED_ORIGINS: cfg.serve.origin } : {}),
+      ...(pins ? { ACCEPTANCE_TEST_SETTINGS: JSON.stringify(pins) } : {}),
     });
     env = constructEnvironment(ACCEPTANCE_ENV_ALLOWLIST, values);
     entry = "src/testing/acceptanceLauncher.ts";

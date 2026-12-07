@@ -14,6 +14,8 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireAdmin } from "./admin";
+import { z } from "zod";
+import { bounded } from "../lib/adminInputBounds";
 import { laneHealth } from "../lib/queueHealth";
 import { operationalHealthCached, type OperationalHealth } from "../lib/operationalHealth";
 import { DRILL_ALERT_WHEN_HELD_MS, DRILL_HOLD_MS, startOperationsDrill } from "../lib/operationsDrill";
@@ -174,7 +176,7 @@ async function withinLimit(req: Request, endpoint: string, limit: number): Promi
   }
 }
 
-router.get("/admin/operations", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.get("/admin/operations", requireAdmin, bounded(), async (req: Request, res: Response): Promise<void> => {
   if (!(await withinLimit(req, "admin.operations.read", 60))) { res.status(429).json({ error: "Too many requests" }); return; }
 
   // Each part is read independently: one failing must not hide another.
@@ -216,7 +218,7 @@ router.get("/admin/operations", requireAdmin, async (req: Request, res: Response
  * already admitted finishes. Who changed it and when is kept on the row and
  * shown on the page, and each change is logged.
  */
-router.put("/admin/operations/someone-else", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.put("/admin/operations/someone-else", requireAdmin, bounded({ body: z.strictObject({ on: z.boolean().optional() }) }), async (req: Request, res: Response): Promise<void> => {
   if (!(await withinLimit(req, "admin.operations.someone-else", 20))) { res.status(429).json({ error: "Too many requests" }); return; }
   const on = (req.body as { on?: unknown } | undefined)?.on;
   if (typeof on !== "boolean") { res.status(400).json({ error: "on must be true or false" }); return; }
@@ -240,7 +242,7 @@ router.put("/admin/operations/someone-else", requireAdmin, async (req: Request, 
  * answering server enforces the new value at once; every other server picks
  * it up within its refresh interval.
  */
-router.put("/admin/operations/read-only", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.put("/admin/operations/read-only", requireAdmin, bounded({ body: z.strictObject({ on: z.boolean().optional() }) }), async (req: Request, res: Response): Promise<void> => {
   if (!(await withinLimit(req, "admin.operations.read-only", 20))) { res.status(429).json({ error: "Too many requests" }); return; }
   const on = (req.body as { on?: unknown } | undefined)?.on;
   if (typeof on !== "boolean") { res.status(400).json({ error: "on must be true or false" }); return; }
@@ -255,7 +257,7 @@ router.put("/admin/operations/read-only", requireAdmin, async (req: Request, res
   res.json({ readOnly: await readOnlyEnforcement() });
 });
 
-router.post("/admin/operations/test-alert", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/operations/test-alert", requireAdmin, bounded(), async (req: Request, res: Response): Promise<void> => {
   if (!(await withinLimit(req, "admin.operations.test-alert", 5))) { res.status(429).json({ error: "Too many requests" }); return; }
   if (!alertRouteConnected()) {
     res.json({ sent: false, reason: "not_connected" });
@@ -270,7 +272,7 @@ router.post("/admin/operations/test-alert", requireAdmin, async (req: Request, r
  * ten minutes and spends nothing. The combined alert address reads it as
  * wedged after two, so the uptime check fails and the phone rings.
  */
-router.post("/admin/operations/drill", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/operations/drill", requireAdmin, bounded(), async (req: Request, res: Response): Promise<void> => {
   if (!(await withinLimit(req, "admin.operations.drill", 5))) { res.status(429).json({ error: "Too many requests" }); return; }
   try {
     const { jobId, alreadyRunning } = await startOperationsDrill();
@@ -303,7 +305,7 @@ let scheduleCrash: (err: Error) => void = throwOutsideRequest;
 /** Tests replace the crash with a recorder; `null` restores the real one. */
 export function __setCrashSchedulerForTest(fn: ((err: Error) => void) | null): void { scheduleCrash = fn ?? throwOutsideRequest; }
 
-router.post("/admin/operations/crash-drill", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/operations/crash-drill", requireAdmin, bounded({ body: z.strictObject({ confirm: z.string().max(20).optional() }) }), async (req: Request, res: Response): Promise<void> => {
   if (!(await withinLimit(req, "admin.operations.crash-drill", 3))) { res.status(429).json({ error: "Too many requests" }); return; }
   if ((req.body as { confirm?: unknown } | undefined)?.confirm !== "crash") {
     res.status(400).json({ error: "Send { confirm: \"crash\" } to end this server process." });

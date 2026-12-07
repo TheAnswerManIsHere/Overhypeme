@@ -15,7 +15,7 @@
  * own running, repaired, nothing-to-change, refused and failed states.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle, ExternalLink, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 interface RunSummary {
@@ -56,6 +56,8 @@ export interface CheckItem {
   firstSeenAt: string;
   lastVerifiedAt: string;
   notRechecked: boolean;
+  /** Where to research it in Stripe's dashboard, deepest first (Issue #1622). */
+  links: Array<{ label: string; href: string }>;
 }
 
 export interface CheckView {
@@ -308,6 +310,16 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
                   </p>
                   <p className="text-xs text-muted-foreground"><span className="font-medium">Why it was not fixed:</span> {item.why}</p>
                   <p className="text-xs text-foreground"><span className="font-medium">What to do:</span> {item.todo}</p>
+                  {item.links.length > 0 && (
+                    <p className="text-xs flex flex-wrap gap-x-4 gap-y-1" data-testid="stripe-check-links">
+                      {item.links.map((l) => (
+                        <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                          {l.label}
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+                      ))}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     First found {when(item.firstSeenAt)}
                     {item.notRechecked ? ` · not rechecked since ${when(item.lastVerifiedAt)}` : ` · last checked ${when(item.lastVerifiedAt)}`}

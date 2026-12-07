@@ -625,47 +625,12 @@ describe("PATCH /admin/config/:key", () => {
     assert.equal(res.body.error, NCMEC_RESERVED_KEY_REFUSAL);
   });
 
-  it("still writes ncmec_safety_alert_email, which is deliberately not reserved", async () => {
-    // It cannot cause a filing, and reserving it would make a routine
-    // operational edit need a bespoke endpoint. It is guarded by the activation
-    // gate instead — production is refused unless a recipient resolves.
-    //
-    // Seeded here rather than assumed present: the sharded test runner clones
-    // each worker database from a `pg_dump --schema-only` template, so 0097's
-    // seed INSERTs from the shared "pretest" migrate run never reach a worker's
-    // admin_config — only the schema does. Seeding it (idempotently, matching
-    // 0097's own row shape) makes this test self-contained regardless of which
-    // database state it runs against.
-    const [existing] = await db
-      .select({ value: adminConfigTable.value })
-      .from(adminConfigTable)
-      .where(eq(adminConfigTable.key, "ncmec_safety_alert_email"));
-    if (!existing) {
-      await db.insert(adminConfigTable).values({
-        key: "ncmec_safety_alert_email",
-        value: "",
-        dataType: "text",
-        label: "NCMEC Safety Alert Email",
-        isPublic: false,
-      }).onConflictDoNothing();
-    }
-    const originalValue = existing?.value ?? "";
-    try {
-      const res = await request(makeApp())
-        .patch("/admin/config/ncmec_safety_alert_email")
-        .set("authorization", `Bearer ${adminSid}`)
-        .send({ value: "safety@example.test" });
-      assert.equal(res.status, 200);
-    } finally {
-      if (existing) {
-        await db
-          .update(adminConfigTable)
-          .set({ value: originalValue })
-          .where(eq(adminConfigTable.key, "ncmec_safety_alert_email"));
-      } else {
-        await db.delete(adminConfigTable).where(eq(adminConfigTable.key, "ncmec_safety_alert_email"));
-      }
-    }
+  it("refuses ncmec_safety_alert_email: it lives in code now (launch Phase 13, increment 6)", async () => {
+    const res = await request(makeApp())
+      .patch("/admin/config/ncmec_safety_alert_email")
+      .set("authorization", `Bearer ${adminSid}`)
+      .send({ value: "safety@example.test" });
+    assert.equal(res.status, 403);
   });
 });
 
@@ -923,34 +888,15 @@ describe("PATCH /admin/config/:key — NCMEC key values", () => {
   const rowOf = async (key: string) =>
     (await db.select().from(adminConfigTable).where(eq(adminConfigTable.key, key)))[0];
 
-  it("writes and stores the new value of each of the three unreserved NCMEC keys", async () => {
+  it("refuses each of the three unreserved NCMEC keys, which moved into code, and leaves any stored row unchanged", async () => {
     for (const seed of UNRESERVED) {
-      const existing = await rowOf(seed.key);
-      if (!existing) {
-        await db.insert(adminConfigTable).values({
-          key: seed.key,
-          value: seed.value,
-          dataType: seed.dataType,
-          label: seed.label,
-          minValue: seed.minValue ?? null,
-          maxValue: seed.maxValue ?? null,
-          isPublic: false,
-        }).onConflictDoNothing();
-      }
-      try {
-        const res = await request(makeApp())
-          .patch(`/admin/config/${seed.key}`)
-          .set("authorization", `Bearer ${adminSid}`)
-          .send({ value: seed.newValue });
-        assert.equal(res.status, 200, `${seed.key} was refused: ${JSON.stringify(res.body)}`);
-        assert.equal((await rowOf(seed.key))?.value, seed.newValue, `${seed.key}: a 200 must mean the value is stored`);
-      } finally {
-        if (existing) {
-          await db.update(adminConfigTable).set({ value: existing.value }).where(eq(adminConfigTable.key, seed.key));
-        } else {
-          await db.delete(adminConfigTable).where(eq(adminConfigTable.key, seed.key));
-        }
-      }
+      const before = await rowOf(seed.key);
+      const res = await request(makeApp())
+        .patch(`/admin/config/${seed.key}`)
+        .set("authorization", `Bearer ${adminSid}`)
+        .send({ value: seed.newValue });
+      assert.equal(res.status, 403, `${seed.key} was not refused`);
+      assert.deepEqual(await rowOf(seed.key), before, `${seed.key}: a refused save changes nothing`);
     }
   });
 

@@ -19,6 +19,7 @@ const ITEM = {
   todo: "Confirm in Stripe's dashboard that this member's access or credits should go, then press Repair from Stripe.",
   repairable: true, heldByBrake: true,
   member: { id: "u1", label: "Pat" }, firstSeenAt: "2026-12-03T10:01:00Z", lastVerifiedAt: "2026-12-03T10:01:00Z", notRechecked: false,
+  links: [] as Array<{ label: string; href: string }>,
 };
 const view = (over: Partial<CheckView>): CheckView => ({ mode: "test", declared: true, lastRun: RUN, lastCompleteRunAt: RUN.finishedAt, running: null, overdue: false, items: [], repaired: [], ...over });
 
@@ -35,6 +36,21 @@ function stub(views: CheckView[], run: { status: number; body: unknown } = { sta
 }
 
 describe("StripeCheckPanel", () => {
+  it("links each waiting item into Stripe's dashboard, opening in a new tab (Issue #1622)", async () => {
+    const links = [
+      { label: "Open this subscription in Stripe", href: "https://dashboard.stripe.com/test/subscriptions/sub_123" },
+      { label: "Open this member's customer in Stripe", href: "https://dashboard.stripe.com/test/customers/cus_9" },
+    ];
+    stub([view({ items: [{ ...ITEM, links }] })]);
+    render(<StripeCheckPanel />);
+    for (const l of links) {
+      const a = await screen.findByRole("link", { name: l.label });
+      expect(a.getAttribute("href")).toBe(l.href);
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")).toContain("noopener");
+    }
+  });
+
   it("names the mode and says nothing is wrong after a complete run with nothing open", async () => {
     stub([view({})]);
     render(<StripeCheckPanel />);

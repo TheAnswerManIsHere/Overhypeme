@@ -65,6 +65,7 @@ export const ACCEPTANCE_ENV_ALLOWLIST: readonly string[] = [
   "AI_DOUBLE_CALL_LOG",
   "AI_DOUBLE_FAIL",
   "ALLOWED_ORIGINS",
+  "ACCEPTANCE_TEST_SETTINGS",
 ];
 
 /** Journey 1's production-mode launcher (`productionModeLauncher.ts`). */

@@ -15,11 +15,23 @@
       "type": "choice",
       "options": [
         "feels right",
-        "blur starts too late",
-        "blur starts too early",
-        "the settle fights me"
+        "unblur still too fast",
+        "unblur now too slow",
+        "goes too far",
+        "not far enough",
+        "locks in too slowly"
       ],
-      "text": "Does the blur now start late enough, and does letting go settle the list the way you expect?"
+      "text": "Is the unblur's pace right now, and does a swipe-and-release go one or two facts and lock in the way you want?"
+    },
+    {
+      "id": "stuck-blur",
+      "type": "choice",
+      "options": [
+        "never",
+        "once",
+        "more than once"
+      ],
+      "text": "Did the hero ever stay blurred after you stopped scrolling?"
     },
     {
       "id": "own-share",
@@ -34,7 +46,7 @@
       "text": "Anything else?"
     }
   ],
-  "version": 3,
+  "version": 5,
   "answered": {
     "v1": {
       "hero-stop": 5,
@@ -50,6 +62,18 @@
       "hero-size": "yes",
       "tap-to-hero": "yes",
       "own-share": 5
+    },
+    "v3": {
+      "hero-stop": 5,
+      "snap-feel": "blur timing right; the new fact should arrive with an unblur; releasing short of halfway flashed the hero; swap should need more travel; a blur stuck once",
+      "own-share": 5
+    },
+    "v4": {
+      "hero-stop": 5,
+      "snap-feel": "unblur a bit too fast",
+      "stuck-blur": "never",
+      "own-share": 5,
+      "anything-else": "much less momentum: a swipe and release should go one or two facts at most, slowing quickly and locking into the unblurred card"
     }
   }
 }

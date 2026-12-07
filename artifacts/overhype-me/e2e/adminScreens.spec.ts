@@ -176,7 +176,7 @@ test.describe("Admin described screens", () => {
       title: "Configuration",
       nav: "Configuration",
       content: async (page) => {
-        await expect(page.getByText("Changes take effect within 60 seconds — no restart required.")).toBeVisible();
+        await expect(page.getByText("The settings you may need to change quickly when something goes wrong.")).toBeVisible();
       },
     },
   ];

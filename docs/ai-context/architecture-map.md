@@ -517,12 +517,11 @@ deliberately excludes them and points here instead.
   application or UI read path** — nothing displays it (the only reader is
   migration 0097's linkage trigger, which validates and backfills
   `quarantine_id` on report inserts; schema work must not miss that
-  dependency). **No dedicated
-  `/admin/safety` surface exists yet** — the seeded NCMEC keys are visible
-  and editable today only through the generic `/admin/config` cards (the
-  five filing-capable ones reject writes with a 403 per phase 1's
-  reserved-key guard; `ncmec_safety_alert_email` and the two retry keys stay
-  plain editable cards). The narrative half lives in
+  dependency). The NCMEC filing switches are set on the Safety screen
+  (`/admin/safety`), never through `/admin/config`, which refuses them; the
+  alert address and the filing job's retries are in code since launch
+  Phase 13, increment 6 (`lib/codeSettings.ts`, `moderation/ncmecJobs.ts`).
+  The narrative half lives in
   [`3-moderation.md`](../manual/3-moderation.md)'s legal/safety section.
 
 ## Test structure

@@ -14,7 +14,9 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
+import { z } from "zod";
 import { requireAdmin } from "./admin";
+import { bounded, text } from "../lib/adminInputBounds";
 import {
   researchCulturalReference,
   ReferenceResearchError,
@@ -23,6 +25,19 @@ import { logger } from "../lib/logger";
 import { withCostKind } from "../lib/costLedger/context";
 
 const router: IRouter = Router();
+
+// Input bounds (Phase 13, increment 6): the handler trims each field to its own cap, so every
+// field is bounded here at 5000 (a chosen bound; no constant), above every cap the handler applies.
+const researchBody = z.strictObject({
+  factText: text(5000).optional(),
+  sourcePhrase: text(5000).optional(),
+  referenceType: text(5000).optional(),
+  canonicalReference: text(5000).optional(),
+  existingExplanation: text(5000).optional(),
+  existingVisualImplication: text(5000).optional(),
+  adminNotes: text(5000).optional(),
+  forceRefresh: z.boolean().optional(),
+});
 
 interface ResearchReferenceBody {
   factText?: unknown;
@@ -41,7 +56,7 @@ function asStr(v: unknown, max: number): string {
   return s.length > max ? s.slice(0, max) : s;
 }
 
-router.post("/admin/references/research", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/references/research", requireAdmin, bounded({ body: researchBody }), async (req: Request, res: Response): Promise<void> => {
   const body = (req.body && typeof req.body === "object" ? req.body : {}) as ResearchReferenceBody;
 
   const factText = asStr(body.factText, 2000);

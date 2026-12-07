@@ -120,17 +120,13 @@ describe("AI settings are set in code and have no admin surface", () => {
   it("the admin API lists no AI setting, even when stale rows exist, and removes the reset and provenance routes", async () => {
     await db.delete(adminConfigTable).where(inArray(adminConfigTable.key, ALL_AI_KEYS));
     await db.insert(adminConfigTable).values(ALL_AI_KEYS.map((key) => ({ key, value: "stale stored value", dataType: "text", label: key })));
-    // A non-AI setting of the test's own, so the check does not depend on which
-    // settings the migrations happen to seed.
-    const NON_AI = "t_code_owned_non_ai_setting";
-    await db.insert(adminConfigTable).values({ key: NON_AI, value: "1", dataType: "integer", label: NON_AI }).onConflictDoNothing();
     bustConfigCache();
     const app = createApp();
     const res = await request(app).get("/api/admin/config").set("Authorization", `Bearer ${adminSid}`);
-    await db.delete(adminConfigTable).where(eq(adminConfigTable.key, NON_AI));
     assert.equal(res.status, 200);
     const listed = (res.body as Array<{ key: string }>).map((r) => r.key);
-    assert.ok(listed.includes(NON_AI), "the list still carries the non-AI settings");
+    // Since launch Phase 13, increment 6 the list is exactly the incident levers.
+    assert.ok(listed.includes("stripe_live_mode"), "the list still carries the levers");
     for (const key of ALL_AI_KEYS) assert.ok(!listed.includes(key), key);
     const reset = await request(app).post("/api/admin/config/fact-enrichment-system/reset-to-default").set("Authorization", `Bearer ${adminSid}`);
     assert.equal(reset.status, 404);

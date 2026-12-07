@@ -15,7 +15,9 @@
  * and who revoked.
  */
 import { Router, type IRouter, type Request, type Response } from "express";
+import { z } from "zod";
 import { requireAdmin } from "./admin";
+import { bounded, text } from "../lib/adminInputBounds";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { isReadOnly } from "../lib/readOnlyMode";
 import { logger } from "../lib/logger";
@@ -57,17 +59,19 @@ function inviteId(req: Request, res: Response): number | null {
   return id;
 }
 
-router.get("/admin/invites", requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+router.get("/admin/invites", requireAdmin, bounded(), async (_req: Request, res: Response): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ invites: await listSeedInvites() });
 });
 
-router.get("/admin/invites/summary", requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+router.get("/admin/invites/summary", requireAdmin, bounded(), async (_req: Request, res: Response): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   res.json(await seedInviteSummary());
 });
 
-router.post("/admin/invites", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/invites", requireAdmin, bounded({
+  body: z.strictObject({ addresses: text(ADDRESSES_MAX_CHARS).optional() }),
+}), async (req: Request, res: Response): Promise<void> => {
   const adminId = req.user!.id;
   const raw = (req.body as { addresses?: unknown } | null)?.addresses;
   if (typeof raw !== "string" || raw.length > ADDRESSES_MAX_CHARS) {
@@ -100,7 +104,7 @@ router.post("/admin/invites", requireAdmin, async (req: Request, res: Response):
   res.json({ results });
 });
 
-router.post("/admin/invites/:id/resend", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/invites/:id/resend", requireAdmin, bounded({ params: z.strictObject({ id: text(20) }) }), async (req: Request, res: Response): Promise<void> => {
   const id = inviteId(req, res);
   if (id == null) return;
   const adminId = req.user!.id;
@@ -111,7 +115,7 @@ router.post("/admin/invites/:id/resend", requireAdmin, async (req: Request, res:
   res.json({ resent: true });
 });
 
-router.post("/admin/invites/:id/revoke", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post("/admin/invites/:id/revoke", requireAdmin, bounded({ params: z.strictObject({ id: text(20) }) }), async (req: Request, res: Response): Promise<void> => {
   const id = inviteId(req, res);
   if (id == null) return;
   const adminId = req.user!.id;

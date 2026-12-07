@@ -21,6 +21,7 @@ import { storedFileDeletionHealth } from "../lib/storedFileDeletions";
 import { CODE_OWNED_AI_SETTING_REFUSAL, isCodeOwnedAiConfigKey, withoutCodeOwnedAiSettings } from "../lib/codeOwnedPrompts";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { pageParams } from "../lib/pageParams";
+import { bounded, intId, int, pageQuery, qBool, qInt, qSearch, text, textId, posInt, idParams, userIdParams, qPage } from "../lib/adminInputBounds";
 import {
   checkPersonalName,
   FACT_TEXT_EDIT_CODES,
@@ -34,43 +35,11 @@ import { publishFactChanges, discardFactChanges, deactivateFact, reactivateFact,
 import { FACT_HASHTAG_LIMIT, FACT_HISTORY_LIMIT, factHistory, factSheet, saveFactHashtags, saveFactHumorNote } from "../lib/factSheet";
 import { factEnrichmentPayload } from "../lib/enrichmentJobs";
 import { bulkRunStatus, estimateBulkAction, recentBulkRuns, startBulkAction } from "../lib/factBulk";
-import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, factBulkActionOf, type FactBulkAction } from "@workspace/api-zod";
+import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, HUMOR_NOTE_MAX_CHARS, factBulkActionOf, type FactBulkAction } from "@workspace/api-zod";
 import { getAllConfig, bustConfigCache, getPublicConfig } from "../lib/adminConfig";
-import {
-  isMembershipConfigKey,
-  lockAndLoadMembershipConfig,
-  validateMembershipConfigWrite,
-  type MembershipConfigKey,
-} from "../lib/membershipTiming";
+import { CODE_SETTINGS } from "../lib/codeSettings";
+import { SETTINGS_LEVERS, classifySettingKey, leverFor, validateLeverValue } from "../lib/settingsRegistry";
 
-/**
- * A relational-config rejection raised from inside the write transaction.
- *
- * Distinguished by type rather than by message so the catch cannot mistake a
- * genuine database failure for a validation rejection and answer it with a 400.
- */
-class RelationalConfigError extends Error {}
-
-/**
- * Parse a config value EXACTLY as the runtime resolver will.
- *
- * `adminConfig`'s `getConfigInt` uses `parseInt`, which stops at the first
- * non-digit: "1e5" is 1 at runtime but 100000 to `Number`. Validating with one
- * and running with the other lets an operator store a value the validator
- * approved and the system then violates. Non-canonical strings are refused
- * outright rather than silently reinterpreted — round-tripping the parsed number
- * back to a string is what makes "canonical" checkable.
- */
-function parseMembershipConfigValue(raw: string, dataType: string): number | null {
-  const trimmed = raw.trim();
-  if (dataType === "integer") {
-    const parsed = parseInt(trimmed, 10);
-    if (Number.isNaN(parsed)) return null;
-    return String(parsed) === trimmed ? parsed : null;
-  }
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 import { effectiveTierExpr } from "../lib/membershipState";
 import { driftedMembershipUsers } from "../lib/membershipGraceSweep";
 import { graceSweepHealth } from "../lib/membershipSchedules";
@@ -95,15 +64,12 @@ import { adminMemberColumns, adminMemberView, loadAdminMember } from "../lib/adm
 import { memberChanges, recordMemberAction } from "../lib/memberAudit";
 import {
   getAllTierFeatureMatrix,
-  setTierFeature,
-  UnknownFeatureError,
-  UnknownTierError,
 } from "../lib/featureAccess";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { exportUserData, runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { validateVisualStrategyOverridePersistence } from "../lib/imagePrompt/promptBudget";
 import { logger } from "../lib/logger";
-import { HEAT_ADMIN_COLUMNS, holdHeatLock, isHeatConfigKey, recomputeHeat } from "../lib/heat";
+import { HEAT_ADMIN_COLUMNS } from "../lib/heat";
 import { friendPhotoCounts } from "../lib/memberPictures/friendPhoto";
 import { vendorCleanupCounts } from "../lib/vendorCleanup";
 import { stripeDriver } from "../lib/stripeDriver.js";
@@ -132,7 +98,7 @@ const router: IRouter = Router();
  */
 export const requireAdmin = requireRole("admin");
 
-router.get("/admin/stats", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/stats", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   const [[{ totalFacts }], [{ totalUsers }]] = await Promise.all([
     db.select({ totalFacts: count() }).from(factsTable).where(eq(factsTable.isActive, true)),
     db.select({ totalUsers: count() }).from(usersTable).where(eq(usersTable.isActive, true)),
@@ -155,7 +121,9 @@ function containsPattern(q: string): string {
 // handle (with or without its @), the user id and the Stripe customer id.
 // Every account is searched, a purge-reserved one included, and comes back
 // tagged by its own fields. Newest first, `limit` at a time from `offset`.
-router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/users", requireAdmin, bounded({
+  query: z.strictObject({ ...pageQuery(), search: qSearch.optional() }),
+}), async (req: Request, res: Response) => {
   const { offset, limit } = pageParams(req.query, MEMBER_SEARCH_PAGE);
   const search = String(req.query["search"] ?? "").trim();
   if (!search) {
@@ -192,13 +160,32 @@ router.get("/admin/users", requireAdmin, async (req: Request, res: Response) => 
 
 // GET /admin/users/:id — one member, for the member modal opened by link
 // (`/admin/users?member=<id>`) and refreshed after an action.
-router.get("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/users/:id", requireAdmin, bounded({
+  params: userIdParams,
+}), async (req: Request, res: Response) => {
   const user = await loadAdminMember(String(req.params["id"] ?? ""));
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
   res.json({ user });
 });
 
-router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
+router.patch("/admin/users/:id", requireAdmin, bounded({
+  params: userIdParams,
+  body: z.strictObject({
+    isAdmin: z.boolean().optional(),
+    adminNotifications: z.boolean().optional(),
+    disputeNotifications: z.boolean().optional(),
+    mayTestPurchase: z.boolean().optional(),
+    // Ignored by the handler when sent (withdrawn edit); still accepted so a stale client is not refused.
+    isActive: z.boolean().optional(),
+    membershipTier: text(40).optional(),
+    displayName: text(200).nullable().optional(),
+    firstName: text(200).nullable().optional(),
+    lastName: text(200).nullable().optional(),
+    email: text(320).nullable().optional(),
+    pronouns: text(200).optional(),
+    monthlyGenerationLimitOverrideUsd: z.union([z.number().min(-1_000_000_000).max(1_000_000_000), text(40)]).nullable().optional(),
+  }),
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const body = req.body as Record<string, unknown>;
 
@@ -384,7 +371,7 @@ router.patch("/admin/users/:id", requireAdmin, async (req: Request, res: Respons
   res.json({ success: true, user: await loadAdminMember(id) });
 });
 
-router.get("/admin/administrators", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/administrators", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   const admins = await db
     .select({
       id: usersTable.id,
@@ -404,7 +391,10 @@ router.get("/admin/administrators", requireAdmin, async (_req: Request, res: Res
   res.json({ administrators: admins });
 });
 
-router.delete("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
+router.delete("/admin/users/:id", requireAdmin, bounded({
+  params: userIdParams,
+  query: z.strictObject({ hard: qBool.optional() }),
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   if (!id) { res.status(400).json({ error: "Invalid user id" }); return; }
 
@@ -439,7 +429,9 @@ router.delete("/admin/users/:id", requireAdmin, async (req: Request, res: Respon
 });
 
 // GET /admin/users/:id/membership — full membership status for a user
-router.get("/admin/users/:id/membership", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/users/:id/membership", requireAdmin, bounded({
+  params: userIdParams,
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   try {
     const [lifetimeRows, subRows, historyRows] = await Promise.all([
@@ -579,7 +571,7 @@ router.get("/admin/users/:id/membership", requireAdmin, async (req: Request, res
  * session could otherwise re-run `driftedMembershipUsers()`'s full active-user
  * scan on every request. Same family/shape as `admin.queue-health`.
  */
-router.get("/admin/membership/grace-sweep", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/membership/grace-sweep", requireAdmin, bounded(), async (req: Request, res: Response) => {
   try {
     const rateLimit = await checkSharedRateLimit(
       { endpoint: "admin.membership.grace-sweep", ip: req.ip ?? null, userId: req.user?.id ?? null },
@@ -606,7 +598,9 @@ router.get("/admin/membership/grace-sweep", requireAdmin, async (req: Request, r
   }
 });
 
-router.get("/admin/refunds-disputes", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/refunds-disputes", requireAdmin, bounded({
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 100).optional(), search: qSearch.optional(), event: text(200).optional() }),
+}), async (req: Request, res: Response) => {
   const REFUND_DISPUTE_EVENTS = [
     "refund",
     // A partial refund is a real refund event with its own durable history row
@@ -685,7 +679,9 @@ router.get("/admin/refunds-disputes", requireAdmin, async (req: Request, res: Re
 // membership invoice that granted them) with the credits it granted, how many
 // are unspent, and the suggested refund (launch Phase 7, plan §5, Q7: 1). Read
 // only: the operator issues a refund in Stripe.
-router.get("/admin/credit-purchases", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/credit-purchases", requireAdmin, bounded({
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 100).optional(), search: qSearch.optional() }),
+}), async (req: Request, res: Response) => {
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "25"), 10) || 25));
   const search = String(req.query["search"] ?? "").trim();
@@ -706,7 +702,10 @@ router.get("/admin/credit-purchases", requireAdmin, async (req: Request, res: Re
 // with a synthesized payment-intent id (`admin_grant_<timestamp>_<random>`),
 // `stripeCustomerId: "admin_grant"` and `amount: 0`, which is indistinguishable
 // from a real purchase in any payment audit, and then set the tier by hand.
-router.post("/admin/users/:id/grant-lifetime", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/grant-lifetime", requireAdmin, bounded({
+  params: userIdParams,
+  body: z.strictObject({ reason: text(5000).optional() }),
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   try {
     const [userRows] = await Promise.all([
@@ -757,7 +756,10 @@ router.post("/admin/users/:id/grant-lifetime", requireAdmin, async (req: Request
 // W1b's revocation clause: the grant is marked revoked WITH provenance, never
 // deleted. Deleting it — which is what this replaces — destroys the record that
 // a human granted and a human took it away, and history is append-only.
-router.post("/admin/users/:id/revoke-lifetime", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/revoke-lifetime", requireAdmin, bounded({
+  params: userIdParams,
+  body: z.strictObject({ reason: text(5000).optional() }),
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   try {
     const actor = req.user!;
@@ -831,7 +833,9 @@ const FACT_LIST_COLUMNS = {
 // same predicates the filter uses (lib/factAttention.ts) over the same
 // approved facts, and each row's own reasons. A search that is a whole
 // number also matches that fact id.
-router.get("/admin/facts", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts", requireAdmin, bounded({
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 100).optional(), search: qSearch.optional(), attention: text(60).optional(), sort: text(40).optional(), visibility: text(40).optional(), inactive: text(10).optional() }),
+}), async (req: Request, res: Response) => {
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query["limit"] ?? "50"), 10)));
   const offset = (page - 1) * limit;
@@ -890,12 +894,21 @@ const FACT_IDS_CAP = 5000;
 // GET /admin/facts/ids — every fact id the list's filters match, in the list's
 // order (newest or hottest first): "select all matching" and the fact sheet's next and
 // previous step through these (plan 3D). Declared before /admin/facts/:id.
-router.get("/admin/facts/ids", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/ids", requireAdmin, bounded({
+  query: z.strictObject({ search: qSearch.optional(), attention: text(60).optional(), sort: text(40).optional(), visibility: text(40).optional(), inactive: text(10).optional() }),
+}), async (req: Request, res: Response) => {
   const filter = factListQuery(req.query);
   if ("error" in filter) { res.status(400).json({ error: filter.error }); return; }
   const rows = await db.select({ id: factsTable.id }).from(factsTable).where(filter.where)
     .orderBy(...filter.order).limit(FACT_IDS_CAP + 1);
   res.json({ ids: rows.slice(0, FACT_IDS_CAP).map((r) => r.id), truncated: rows.length > FACT_IDS_CAP });
+});
+
+/** The bulk estimate and start bodies: bounds only; the handler's own checks and messages stay (bulkBody). */
+const BULK_BODY = z.strictObject({
+  action: text(40).optional(),
+  factIds: z.array(posInt).max(FACT_BULK_MAX_FACTS).optional(),
+  acceptedUsd: z.number().min(-1_000_000).max(1_000_000).optional(),
 });
 
 /** A bulk request's action, fact ids and the cost it accepts (NaN when not sent), or an error. */
@@ -913,7 +926,9 @@ function bulkBody(body: unknown): { action: FactBulkAction; factIds: number[]; a
 // POST /admin/facts/bulk/estimate — what a bulk action would do over the
 // selection and the most it could cost, stated before it starts (plan 3D).
 // Reads only.
-router.post("/admin/facts/bulk/estimate", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/facts/bulk/estimate", requireAdmin, bounded({
+  body: BULK_BODY,
+}), async (req: Request, res: Response) => {
   const body = bulkBody(req.body);
   if ("error" in body) { res.status(400).json({ error: body.error }); return; }
   res.json(await estimateBulkAction(body.action, body.factIds));
@@ -922,7 +937,9 @@ router.post("/admin/facts/bulk/estimate", requireAdmin, async (req: Request, res
 // POST /admin/facts/bulk — start a bulk run (plan 3D): one tracked job per
 // fact. `acceptedUsd` is the cost the admin was shown; the run is refused when
 // the cost worked out now is higher. Each fact's record is written by its job.
-router.post("/admin/facts/bulk", requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+router.post("/admin/facts/bulk", requireAdmin, bounded({
+  body: BULK_BODY,
+}), async (req: AuthenticatedRequest, res: Response) => {
   const body = bulkBody(req.body);
   if ("error" in body) { res.status(400).json({ error: body.error }); return; }
   if (!Number.isFinite(body.acceptedUsd) || body.acceptedUsd < 0) { res.status(400).json({ error: "acceptedUsd must be the cost you were shown" }); return; }
@@ -942,13 +959,15 @@ router.post("/admin/facts/bulk", requireAdmin, async (req: AuthenticatedRequest,
 });
 
 // GET /admin/facts/bulk — the latest run of each bulk action from the last week.
-router.get("/admin/facts/bulk", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/facts/bulk", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json({ runs: await recentBulkRuns() });
 });
 
 // GET /admin/facts/bulk/:batchId — one run as it stands: queued, running, done,
 // failed and skipped counts, each fact's state, and a redraw's pictures.
-router.get("/admin/facts/bulk/:batchId", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/bulk/:batchId", requireAdmin, bounded({
+  params: z.strictObject({ batchId: text(64) }),
+}), async (req: Request, res: Response) => {
   const batchId = String(req.params["batchId"] ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(batchId)) { res.status(400).json({ error: "Invalid run id" }); return; }
   const run = await bulkRunStatus(batchId);
@@ -986,10 +1005,18 @@ function lifecycleRoute(name: string, act: (factId: number, adminId: string) => 
   };
 }
 
-router.post("/admin/facts/:id/publish", requireAdmin, lifecycleRoute("publish", publishFactChanges));
-router.post("/admin/facts/:id/discard", requireAdmin, lifecycleRoute("discard", discardFactChanges));
-router.post("/admin/facts/:id/deactivate", requireAdmin, lifecycleRoute("deactivate", deactivateFact));
-router.post("/admin/facts/:id/reactivate", requireAdmin, lifecycleRoute("reactivate", reactivateFact));
+router.post("/admin/facts/:id/publish", requireAdmin, bounded({
+  params: idParams,
+}), lifecycleRoute("publish", publishFactChanges));
+router.post("/admin/facts/:id/discard", requireAdmin, bounded({
+  params: idParams,
+}), lifecycleRoute("discard", discardFactChanges));
+router.post("/admin/facts/:id/deactivate", requireAdmin, bounded({
+  params: idParams,
+}), lifecycleRoute("deactivate", deactivateFact));
+router.post("/admin/facts/:id/reactivate", requireAdmin, bounded({
+  params: idParams,
+}), lifecycleRoute("reactivate", reactivateFact));
 
 /** The delete refusal in words: "Members have 2 memes and 1 comment on this fact, so it can't be deleted. Deactivating keeps it off the site." */
 function attachedSentence(a: AttachedContent): string {
@@ -1006,7 +1033,9 @@ function attachedSentence(a: AttachedContent): string {
 // item 21): a deactivated fact only, refused while any member's meme, AI
 // picture or comment is attached, the check and the delete one protected
 // operation (lib/factLifecycle.ts, deleteFact).
-router.delete("/admin/facts/:id", requireAdmin, lifecycleRoute("delete", deleteFact));
+router.delete("/admin/facts/:id", requireAdmin, bounded({
+  params: idParams,
+}), lifecycleRoute("delete", deleteFact));
 
 // PATCH /admin/facts/:id (the old side editor's counters, wording, active
 // toggle and submitter) and GET /admin/facts/:id/text-edit-history are
@@ -1020,7 +1049,9 @@ router.delete("/admin/facts/:id", requireAdmin, lifecycleRoute("delete", deleteF
 // blob (aiMemeImages) the editor never touches. `:id` must be a positive
 // integer (a non-numeric segment is a 400, never a silent match against a
 // static subpath like /import).
-router.get("/admin/facts/:id", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:id", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
 
@@ -1055,7 +1086,9 @@ router.get("/admin/facts/:id", requireAdmin, async (req: Request, res: Response)
 // GET /admin/facts/:id/sheet — one approved fact as the fact sheet shows it
 // (plan PLAN_FACT_LIFECYCLE_REBUILD.md, items 19–20; lib/factSheet.ts). A
 // staging fact is a 404 here: it is the moderation screen's.
-router.get("/admin/facts/:id/sheet", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:id/sheet", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
   const sheet = await factSheet(id);
@@ -1066,7 +1099,9 @@ router.get("/admin/facts/:id/sheet", requireAdmin, async (req: Request, res: Res
 // GET /admin/facts/:id/history — every admin action on the fact, newest first,
 // with who and when (plan 3C, oracle item 22). A 404 for a fact the Facts page
 // does not list, as the sheet is.
-router.get("/admin/facts/:id/history", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:id/history", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
   const history = await factHistory(id);
@@ -1078,7 +1113,10 @@ const FactHashtagsBody = z.object({ hashtags: z.array(z.string()).max(FACT_HASHT
 
 // PUT /admin/facts/:id/hashtags — replace an approved fact's hashtags, saved at
 // once and recorded (plan item 20). Sanitized as at approval; never empty.
-router.put("/admin/facts/:id/hashtags", requireAdmin, async (req: Request, res: Response) => {
+router.put("/admin/facts/:id/hashtags", requireAdmin, bounded({
+  params: idParams,
+  body: z.strictObject({ hashtags: z.array(text(200)).max(FACT_HASHTAG_LIMIT).optional() }),
+}), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
   const parsed = FactHashtagsBody.safeParse(req.body ?? {});
@@ -1092,7 +1130,10 @@ router.put("/admin/facts/:id/hashtags", requireAdmin, async (req: Request, res: 
 // PUT /admin/facts/:id/humor-note — correct an approved fact's Humor Note,
 // saved at once and recorded (plan item 20). It asks for no gag ideas and
 // changes no gag; the review-scoped save on the Gags step does that.
-router.put("/admin/facts/:id/humor-note", requireAdmin, async (req: Request, res: Response) => {
+router.put("/admin/facts/:id/humor-note", requireAdmin, bounded({
+  params: idParams,
+  body: z.strictObject({ text: text(HUMOR_NOTE_MAX_CHARS * 2).optional() }),
+}), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
   const parsed = humorNoteSaveSchema.safeParse(req.body ?? {});
@@ -1105,7 +1146,9 @@ router.put("/admin/facts/:id/humor-note", requireAdmin, async (req: Request, res
 // GET /admin/facts/:id/taxonomy-runs — the fact's taxonomy run history, newest
 // first (plan item 16): every classifier call, failures included, and the
 // legacy versions 0159 converted. Read-only.
-router.get("/admin/facts/:id/taxonomy-runs", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/facts/:id/taxonomy-runs", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
   const [fact] = await db.select({ id: factsTable.id }).from(factsTable).where(eq(factsTable.id, id)).limit(1);
@@ -1132,7 +1175,9 @@ router.get("/admin/facts/:id/taxonomy-runs", requireAdmin, async (req: Request, 
 // Marks enrichmentStatus "pending" and enqueues the enrichment job, carrying who
 // asked so the run's history row records it (plan item 16). The paid-call
 // confirmation is the client's; this endpoint just enqueues.
-router.post("/admin/facts/:id/enrich", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/facts/:id/enrich", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = Number(req.params["id"]);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid fact id" }); return; }
 
@@ -1151,7 +1196,7 @@ router.post("/admin/facts/:id/enrich", requireAdmin, async (req: Request, res: R
 });
 
 // GET /admin/comments/pending — comments awaiting first moderation
-router.get("/admin/comments/pending", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/comments/pending", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   const rows = await db
     .select({
       id: commentsTable.id,
@@ -1192,7 +1237,7 @@ router.get("/admin/comments/pending", requireAdmin, async (_req: Request, res: R
 });
 
 // GET /admin/comments/pending/count — badge count for nav
-router.get("/admin/comments/pending/count", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/comments/pending/count", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(commentsTable)
@@ -1201,7 +1246,9 @@ router.get("/admin/comments/pending/count", requireAdmin, async (_req: Request, 
 });
 
 // POST /admin/comments/:id/approve — approve a waiting comment; it counts toward its author's trust
-router.post("/admin/comments/:id/approve", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/comments/:id/approve", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const result = await approveComment(id, (req as AuthenticatedRequest).user.id);
@@ -1210,7 +1257,10 @@ router.post("/admin/comments/:id/approve", requireAdmin, async (req: Request, re
 });
 
 // POST /admin/comments/:id/reject — hide a comment, with an optional note to its author
-router.post("/admin/comments/:id/reject", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/comments/:id/reject", requireAdmin, bounded({
+  params: idParams,
+  body: z.strictObject({ note: text(5000).nullable().optional() }),
+}), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = req.body as Record<string, unknown>;
@@ -1221,7 +1271,9 @@ router.post("/admin/comments/:id/reject", requireAdmin, async (req: Request, res
 });
 
 // DELETE /admin/comments/:id — permanently delete a comment and its reactions
-router.delete("/admin/comments/:id", requireAdmin, async (req: Request, res: Response) => {
+router.delete("/admin/comments/:id", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id ?? "0"), 10);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const result = await deleteComment(id, { admin: true });
@@ -1230,7 +1282,9 @@ router.delete("/admin/comments/:id", requireAdmin, async (req: Request, res: Res
 });
 
 // POST /admin/users/:id/verify-email — manually mark a user's email as verified
-router.post("/admin/users/:id/verify-email", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/verify-email", requireAdmin, bounded({
+  params: userIdParams,
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   if (!id) { res.status(400).json({ error: "Invalid user id" }); return; }
 
@@ -1257,7 +1311,9 @@ router.post("/admin/users/:id/verify-email", requireAdmin, async (req: Request, 
 });
 
 // GET /api/admin/users/:id/spend — monthly spend history for any user (computed at request time)
-router.get("/admin/users/:id/spend", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/users/:id/spend", requireAdmin, bounded({
+  params: userIdParams,
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   if (!id) { res.status(400).json({ error: "Invalid user id" }); return; }
 
@@ -1309,7 +1365,7 @@ router.get("/admin/users/:id/spend", requireAdmin, async (req: Request, res: Res
 // PLAN_ADMIN_USERS_SUPPORT.md): no admin surface chooses a member's password.
 // A member who cannot sign in is sent a reset email.
 
-router.post("/admin/users/enable-notifications", requireAdmin, async (_req: Request, res: Response) => {
+router.post("/admin/users/enable-notifications", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   // The canonical reachable-admin predicate, not the raw is_admin column —
   // an env- or bootstrap-only admin was silently skipped by this bulk
   // opt-in. Round 2 of PR #425's review caught this.
@@ -1321,7 +1377,7 @@ router.post("/admin/users/enable-notifications", requireAdmin, async (_req: Requ
   res.json({ success: true, updated });
 });
 
-router.post("/admin/facts/backfill-embeddings", requireAdmin, async (_req: Request, res: Response) => {
+router.post("/admin/facts/backfill-embeddings", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     const result = await backfillEmbeddings();
     res.json({ success: true, ...result });
@@ -1342,12 +1398,33 @@ router.get("/config/public", async (_req: Request, res: Response) => {
   }
 });
 
-router.get("/admin/config", requireAdmin, async (_req: Request, res: Response) => {
+/**
+ * The settings page: exactly the incident levers, from the code registry
+ * (lib/settingsRegistry.ts), each with its bounds in code and its stored value
+ * (or the value its reader falls back to when the row is absent). Everything
+ * else either lives in code or is running state with its own screen.
+ */
+router.get("/admin/config", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
-    // AI settings live in code and are not shown (decisions.md 2026-11-14).
-    // The read-only switch has its own surface and rules (Operations page,
-    // lib/readOnlyMode.ts): it is never listed or edited here.
-    res.json(withoutCodeOwnedAiSettings(await getAllConfig()).filter((r) => r.key !== READ_ONLY_CONFIG_KEY && r.key !== RENDER_APPROVAL_AUDIT_KEY));
+    const stored = new Map((await getAllConfig()).map((r) => [r.key, r]));
+    res.json(
+      SETTINGS_LEVERS.map((lever) => {
+        const row = stored.get(lever.key);
+        return {
+          key: lever.key,
+          value: row?.value ?? lever.fallback,
+          valueLabel: null,
+          dataType: lever.dataType,
+          label: lever.label,
+          description: lever.description,
+          minValue: lever.min ?? null,
+          maxValue: lever.max ?? null,
+          isPublic: false,
+          updatedAt: row?.updatedAt ?? null,
+          updatedById: row?.updatedById ?? null,
+        };
+      }),
+    );
   } catch (err) {
     res.status(500).json({ error: "Failed to load config" });
   }
@@ -1408,17 +1485,26 @@ async function refuseUnverifiedStripeModeToggle(
   }
 }
 
-router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Response) => {
+router.patch("/admin/config/:key", requireAdmin, bounded({
+  params: z.strictObject({ key: textId }),
+  body: z.strictObject({
+    value: z.union([text(200), z.number().min(-1e12).max(1e12), z.boolean()]).optional(),
+    valueLabel: text(200).nullable().optional(),
+  }),
+}), async (req: Request, res: Response) => {
   const key = String(req.params["key"]);
+  if (key.length > 100) {
+    res.status(400).json({ error: "Config key not found" });
+    return;
+  }
 
   // Refused BEFORE the body is inspected: a reserved key is off-limits to this
   // route regardless of what the request is trying to do with it, and a
   // 400 "value is required" for a key that could never have been written here
   // would tell the caller the wrong thing about why.
   //
-  // This route validates data type and min/max and nothing else, so an NCMEC
-  // filing switch reaching it is an activation gate with a door beside an open
-  // window. The keys are owned by the safety admin surface instead.
+  // The NCMEC filing switches are owned by the safety admin surface, which
+  // validates the resulting configuration before applying it.
   if (isNcmecReservedConfigKey(key)) {
     res.status(403).json({ error: NCMEC_RESERVED_KEY_REFUSAL });
     return;
@@ -1442,115 +1528,31 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
     return;
   }
 
-  const body = req.body as {
-    value?: unknown;
-    valueLabel?: unknown;
-  };
-
-  const hasValue = body.value !== undefined && body.value !== null && String(body.value).trim() !== "";
-
-  if (!hasValue) {
-    res.status(400).json({ error: "value is required" });
+  // Only an incident lever is written here (launch Phase 13, increment 6).
+  const lever = leverFor(key);
+  if (!lever) {
+    const kind = classifySettingKey(key);
+    if (kind === "moved" || kind === "retired") {
+      res.status(403).json({ error: "This setting lives in code now and changes with a release, not here." });
+    } else if (kind === "running_state") {
+      res.status(403).json({ error: "This switch is set on its own screen, not here." });
+    } else {
+      res.status(404).json({ error: "Config key not found" });
+    }
     return;
   }
 
-  const [existing] = await db
-    .select()
-    .from(adminConfigTable)
-    .where(eq(adminConfigTable.key, key))
-    .limit(1);
-
-  if (!existing) {
-    res.status(404).json({ error: "Config key not found" });
+  const checked = validateLeverValue(lever, (req.body as { value?: unknown } | undefined)?.value);
+  if (!checked.ok) {
+    res.status(400).json({ error: checked.error });
     return;
   }
-
-  let newValue: string | undefined;
-  let newValueLabel: string | null | undefined;
-  /**
-   * The membership-config value this request writes, checked INSIDE the write
-   * transaction against the locked config set — never against a cached read
-   * taken before it.
-   */
-  let relationalValue: number | undefined;
-
-  if (hasValue) {
-    const rawValue = String(body.value).trim();
-    if (existing.dataType === "integer") {
-      const parsed = parseInt(rawValue, 10);
-      if (isNaN(parsed)) {
-        res.status(400).json({ error: "Value must be an integer" });
-        return;
-      }
-      if (existing.minValue !== null && parsed < existing.minValue) {
-        res.status(400).json({ error: `Value must be at least ${existing.minValue}` });
-        return;
-      }
-      if (existing.maxValue !== null && parsed > existing.maxValue) {
-        res.status(400).json({ error: `Value must be at most ${existing.maxValue}` });
-        return;
-      }
-    } else if (existing.dataType === "float") {
-      const parsed = parseFloat(rawValue);
-      if (isNaN(parsed)) {
-        res.status(400).json({ error: "Value must be a number" });
-        return;
-      }
-      if (existing.minValue !== null && parsed < existing.minValue) {
-        res.status(400).json({ error: `Value must be at least ${existing.minValue}` });
-        return;
-      }
-      if (existing.maxValue !== null && parsed > existing.maxValue) {
-        res.status(400).json({ error: `Value must be at most ${existing.maxValue}` });
-        return;
-      }
-    }
-    // Some settings are only coherent against each other: the entitlement lease
-    // must outlive the bounded Stripe retrieval plus the apply, a waiter must
-    // not outlive the lease it waits for, and the sweep alert must not fire
-    // before the sweep could have run again. Every individual range can pass
-    // while the SET is broken, and a relational invariant enforced on one side
-    // only is not enforced — so this runs on a write to ANY component.
-    // A heat setting is read by SQL as a number (lib/heat.ts), so it is held to
-    // the same canonical-integer rule as the membership settings: "1e3" or
-    // "2.5" would pass the range check above as parsed by parseInt and then
-    // apply as something else (PR #1523 round 1).
-    if (isHeatConfigKey(key) && parseMembershipConfigValue(rawValue, "integer") === null) {
-      res.status(400).json({ error: "Value must be a whole number" });
-      return;
-    }
-    if (isMembershipConfigKey(key)) {
-      // Parsed the way RUNTIME parses it, not the way JavaScript would like to.
-      // `getConfigInt` uses `parseInt`, so "1e5" resolves to 1 at runtime while
-      // `Number` reads it as 100000 — the validator would approve a relationship
-      // the running system then violates, from a value stored verbatim.
-      const parsed = parseMembershipConfigValue(rawValue, existing.dataType);
-      if (parsed === null) {
-        res.status(400).json({ error: "Value must be a number" });
-        return;
-      }
-      // Deferred to the write transaction below, where the set it is checked
-      // against is locked — see `lockAndLoadMembershipConfig`.
-      relationalValue = parsed;
-    }
-
-    newValue = rawValue;
-    newValueLabel = body.valueLabel !== undefined && body.valueLabel !== null
-      ? String(body.valueLabel).trim() || null
-      : undefined;
-  }
-
-  const patch = {
-    ...(newValue !== undefined ? { value: newValue } : {}),
-    ...(newValueLabel !== undefined ? { valueLabel: newValueLabel } : {}),
-    updatedAt: new Date(),
-    updatedById: req.user?.id ?? null,
-  };
+  const newValue = checked.value;
 
   // The Stripe mode toggle verifies BEFORE it writes — see
-  // refuseUnverifiedStripeModeToggle below, and the post-write invalidate +
+  // refuseUnverifiedStripeModeToggle above, and the post-write invalidate +
   // resync for this same key further down this handler.
-  if (key === "stripe_live_mode" && newValue !== undefined) {
+  if (key === "stripe_live_mode") {
     const refusal = await refuseUnverifiedStripeModeToggle(newValue === "true");
     if (refusal) {
       res.status(refusal.status).json({ error: refusal.error });
@@ -1558,52 +1560,25 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
     }
   }
 
-  let updated: typeof adminConfigTable.$inferSelect | undefined;
-
-  const proposed = relationalValue;
-  if (isHeatConfigKey(key)) {
-    // A heat weight or the half-life changes what every fact's heat means, so
-    // saving it recomputes every fact from its events under the new setting,
-    // in the same transaction, holding the heat lock exclusively so no credit
-    // lands between the two (lib/heat.ts).
-    updated = await db.transaction(async (tx) => {
-      await holdHeatLock(tx, "exclusive");
-      const [row] = await tx.update(adminConfigTable).set(patch).where(eq(adminConfigTable.key, key)).returning();
-      const facts = await recomputeHeat(tx, "all");
-      logger.info({ key, value: newValue, facts }, "[admin] heat recomputed after a heat setting changed");
-      return row;
-    });
-  } else if (proposed === undefined) {
-    [updated] = await db
-      .update(adminConfigTable)
-      .set(patch)
-      .where(eq(adminConfigTable.key, key))
-      .returning();
-  } else {
-    // The relational check and the write it authorises share one transaction, so
-    // the set the check read cannot move before the write lands. Rejections
-    // travel out as a thrown message rather than a mid-transaction `res.json`,
-    // which would respond while the transaction was still open.
-    try {
-      updated = await db.transaction(async (tx) => {
-        const current = await lockAndLoadMembershipConfig(tx);
-        const error = validateMembershipConfigWrite(key as MembershipConfigKey, proposed, current);
-        if (error) throw new RelationalConfigError(error);
-        const [row] = await tx
-          .update(adminConfigTable)
-          .set(patch)
-          .where(eq(adminConfigTable.key, key))
-          .returning();
-        return row;
-      });
-    } catch (error) {
-      if (error instanceof RelationalConfigError) {
-        res.status(400).json({ error: error.message });
-        return;
-      }
-      throw error;
-    }
-  }
+  // An upsert, so a lever whose row was never seeded is still settable.
+  const now = new Date();
+  const updatedById = req.user?.id ?? null;
+  const [updated] = await db
+    .insert(adminConfigTable)
+    .values({
+      key,
+      value: newValue,
+      dataType: lever.dataType,
+      label: lever.label,
+      description: lever.description,
+      minValue: lever.min ?? null,
+      maxValue: lever.max ?? null,
+      isPublic: false,
+      updatedAt: now,
+      updatedById,
+    })
+    .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: newValue, updatedAt: now, updatedById } })
+    .returning();
 
   bustConfigCache();
 
@@ -1651,7 +1626,7 @@ router.patch("/admin/config/:key", requireAdmin, async (req: Request, res: Respo
 
 // ─── Admin Stripe Endpoints ───────────────────────────────────────────────────
 
-router.get("/admin/stripe/summary", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/stripe/summary", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     // Active legendary subscribers = users with legendary tier and an active subscription
     // Registered members = users with registered tier (no payment)
@@ -1753,7 +1728,7 @@ router.get("/admin/stripe/summary", requireAdmin, async (_req: Request, res: Res
 //
 // This is the same backfill that runs automatically after a live/test mode
 // toggle, exposed here so admins can run it on demand without toggling modes.
-router.post("/admin/stripe/full-sync", requireAdmin, async (_req: Request, res: Response) => {
+router.post("/admin/stripe/full-sync", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     const { getStripeSync } = await import("../lib/stripeClient");
     const { runFullSync } = await import("../lib/stripeSyncRunner");
@@ -1788,7 +1763,7 @@ router.post("/admin/stripe/full-sync", requireAdmin, async (_req: Request, res: 
 //
 // If a sync is already running, this returns HTTP 409 + alreadyRunning:true
 // rather than starting a duplicate concurrent sync.
-router.post("/admin/stripe/sync", requireAdmin, async (_req: Request, res: Response) => {
+router.post("/admin/stripe/sync", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     const { getStripeSync } = await import("../lib/stripeClient");
     const { runScopedSync } = await import("../lib/stripeSyncRunner");
@@ -1820,7 +1795,9 @@ router.post("/admin/stripe/sync", requireAdmin, async (_req: Request, res: Respo
 //
 // Disabled in production (returns 404) and gated behind requireAdmin like the
 // real sync routes.
-router.post("/admin/stripe/sync/_test/simulate", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/stripe/sync/_test/simulate", requireAdmin, bounded({
+  body: z.strictObject({ failResource: text(40).optional(), delayMs: z.number().min(-1_000_000).max(600_000).optional() }),
+}), async (req: Request, res: Response) => {
   if (process.env.NODE_ENV === "production") {
     res.status(404).end();
     return;
@@ -1906,7 +1883,7 @@ router.post("/admin/stripe/sync/_test/simulate", requireAdmin, async (req: Reque
 });
 
 // GET /admin/stripe/sync/status — read per-resource sync state for the UI poller.
-router.get("/admin/stripe/sync/status", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/stripe/sync/status", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     const { getStripeSync } = await import("../lib/stripeClient");
     const { readSyncStatus } = await import("../lib/stripeSyncRunner");
@@ -1927,7 +1904,7 @@ router.get("/admin/stripe/sync/status", requireAdmin, async (_req: Request, res:
 // reads the event from Stripe with the verified client and processes it as a
 // delivery would (lib/stripeEventReplay.ts). Only an id comes from the client.
 
-router.get("/admin/stripe/missed-events", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/stripe/missed-events", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     const { compareStripeEvents } = await import("../lib/operationalHealth");
     const { readStripeLiveModeStrict } = await import("../lib/stripeModeRead");
@@ -1959,7 +1936,9 @@ const REPLAY_STATUS: Record<string, number> = {
   audit_unavailable: 503,
 };
 
-router.post("/admin/stripe/missed-events/:eventId/replay", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/stripe/missed-events/:eventId/replay", requireAdmin, bounded({
+  params: z.strictObject({ eventId: textId }),
+}), async (req: Request, res: Response) => {
   try {
     const { replayStripeEvent } = await import("../lib/stripeEventReplay");
     const result = await replayStripeEvent(String(req.params.eventId ?? ""), req.user!.id);
@@ -1982,7 +1961,7 @@ router.post("/admin/stripe/missed-events/:eventId/replay", requireAdmin, async (
 /** How soon after a run finishes another may be started by hand. */
 const STRIPE_CHECK_MANUAL_GAP_MS = 5 * 60_000;
 
-router.get("/admin/stripe/check", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/stripe/check", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {
     const { readStripeCheckView } = await import("../lib/stripeCheck/panel");
     res.json(await readStripeCheckView());
@@ -1992,7 +1971,7 @@ router.get("/admin/stripe/check", requireAdmin, async (_req: Request, res: Respo
   }
 });
 
-router.post("/admin/stripe/check/run", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/stripe/check/run", requireAdmin, bounded(), async (req: Request, res: Response) => {
   try {
     const { readStripeCheckView } = await import("../lib/stripeCheck/panel");
     const { enqueueStripeCheck } = await import("../lib/stripeCheck/run");
@@ -2019,7 +1998,9 @@ router.post("/admin/stripe/check/run", requireAdmin, async (req: Request, res: R
  * `nextBefore`. These actions belong to no fact, so this is the only screen
  * that reads them.
  */
-router.get("/admin/stripe/history", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/stripe/history", requireAdmin, bounded({
+  query: z.strictObject({ before: qInt(0, Number.MAX_SAFE_INTEGER).optional(), limit: qInt(1, 1000).optional() }),
+}), async (req: Request, res: Response) => {
   const raw = (k: string): number | null => {
     const v = req.query[k];
     if (typeof v !== "string" || !/^\d{1,15}$/.test(v)) return null;
@@ -2043,7 +2024,9 @@ router.get("/admin/stripe/history", requireAdmin, async (req: Request, res: Resp
  */
 const STRIPE_REPAIR_PER_MINUTE = 20;
 const stripeRepairsByAdmin = new Map<string, number[]>();
-router.post("/admin/stripe/check/items/:itemId/repair", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/stripe/check/items/:itemId/repair", requireAdmin, bounded({
+  params: z.strictObject({ itemId: intId }),
+}), async (req: Request, res: Response) => {
   const itemId = Number(req.params["itemId"]);
   if (!Number.isSafeInteger(itemId) || itemId <= 0) { res.status(400).json({ error: "That is not an item of the check." }); return; }
   const adminId = req.user!.id;
@@ -2066,7 +2049,9 @@ router.post("/admin/stripe/check/items/:itemId/repair", requireAdmin, async (req
   }
 });
 
-router.post("/admin/stripe/test-event", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/stripe/test-event", requireAdmin, bounded({
+  body: z.strictObject({ userId: textId.optional() }),
+}), async (req: Request, res: Response) => {
   try {
     // The gate and the client come from ONE operation, deliberately.
     //
@@ -2196,43 +2181,21 @@ router.post("/admin/stripe/test-event", requireAdmin, async (req: Request, res: 
 
 // ── Feature Flag Admin Endpoints ──────────────────────────────────────────────
 
-router.get("/admin/feature-flags", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/feature-flags", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   const matrix = await getAllTierFeatureMatrix();
   res.json(matrix);
 });
 
-router.patch("/admin/feature-flags", requireAdmin, async (req: Request, res: Response) => {
-  const body = req.body as Record<string, unknown>;
-  const tier = typeof body["tier"] === "string" ? body["tier"].trim() : null;
-  const featureKey = typeof body["featureKey"] === "string" ? body["featureKey"].trim() : null;
-  const enabled = typeof body["enabled"] === "boolean" ? body["enabled"] : null;
-
-  if (!tier || !featureKey || enabled === null) {
-    res.status(400).json({ error: "tier, featureKey, and enabled are required" });
-    return;
-  }
-
-  // Validation lives in setTierFeature, server-side: the API is reachable
-  // directly, so a client-side constraint is not a control. The tier is checked
-  // against the real column set — it previously accepted any string, silently
-  // writing rows no resolver would ever read.
-  try {
-    const { gridRevision } = await setTierFeature(tier, featureKey, enabled, req.user?.id ?? null);
-    res.json({ tier, featureKey, enabled, gridRevision });
-  } catch (err) {
-    if (err instanceof UnknownFeatureError) {
-      res.status(404).json({ error: "Feature flag not found" });
-      return;
-    }
-    if (err instanceof UnknownTierError) {
-      res.status(400).json({ error: "Unknown tier", tier });
-      return;
-    }
-    throw err;
-  }
+// The grid lives in code (lib/featureAccess.ts, ENTITLEMENT_GRID; launch
+// Phase 13, increment 6): nothing writes it at runtime, so a write is refused.
+// The refused old grid edit: its three keys stay accepted so a stale client still gets the 403.
+router.patch("/admin/feature-flags", requireAdmin, bounded({
+  body: z.strictObject({ tier: text(40).optional(), featureKey: text(100).optional(), enabled: z.boolean().optional() }),
+}), (_req: Request, res: Response) => {
+  res.status(403).json({ error: "Who gets which feature is set in code now and changes with a release, not here." });
 });
 
-router.post("/admin/_debug/sentry", requireAdmin, (req: Request, res: Response) => {
+router.post("/admin/_debug/sentry", requireAdmin, bounded(), (req: Request, res: Response) => {
   const userId = req.user?.id ?? "unknown";
   Sentry.getIsolationScope().setTag("debug", "sentry-test");
   Sentry.getIsolationScope().setUser({ id: userId });
@@ -2243,7 +2206,7 @@ router.post("/admin/_debug/sentry", requireAdmin, (req: Request, res: Response) 
 // environment / release. Used by the admin "Sentry diagnostics" card.
 // The DSN value itself is never returned — only a boolean — so this is
 // safe to expose behind requireAdmin.
-router.get("/admin/sentry-status", requireAdmin, (_req: Request, res: Response) => {
+router.get("/admin/sentry-status", requireAdmin, bounded(), (_req: Request, res: Response) => {
   const dsnConfigured = Boolean(process.env.SENTRY_DSN_BACKEND);
   const environment = process.env.NODE_ENV === "production" ? "production" : "development";
   const release =
@@ -2279,7 +2242,7 @@ router.get("/admin/sentry-status", requireAdmin, (_req: Request, res: Response) 
  * as "no alerts" on the very page whose job is to reveal problems, when the
  * truth is "alerting does not exist yet". Phase 2 adds it alongside the table.
  */
-router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/queue-health", requireAdmin, bounded(), async (req: Request, res: Response) => {
   try {
     // The page polls this every 5s (see the UAT doc); 60/60s per (ip, admin
     // user) comfortably covers one client's steady polling plus several open
@@ -2336,7 +2299,9 @@ router.get("/admin/queue-health", requireAdmin, async (req: Request, res: Respon
  * "never retried" are reachable by the page rather than being collapsed into a
  * generic success and a generic failure.
  */
-router.get("/admin/queue-health/jobs", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/queue-health/jobs", requireAdmin, bounded({
+  query: z.strictObject({ queue: text(100).optional(), status: text(40).optional(), page: qPage.optional(), limit: qInt(1, 100).optional() }),
+}), async (req: Request, res: Response) => {
   try {
     // Only fetched on-demand (a queue row expanding), but shares the endpoint's
     // rate-limit family so a runaway client can't dump the table via repeated
@@ -2364,7 +2329,9 @@ router.get("/admin/queue-health/jobs", requireAdmin, async (req: Request, res: R
   }
 });
 
-router.get("/admin/email-queue", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/email-queue", requireAdmin, bounded({
+  query: z.strictObject({ page: qPage.optional(), limit: qInt(1, 1000).optional(), status: text(40).optional() }),
+}), async (req: Request, res: Response) => {
   const VALID_STATUSES = ["pending", "recovering", "processing", "done", "failed"] as const;
   type JobStatus = typeof VALID_STATUSES[number];
 
@@ -2424,7 +2391,7 @@ router.get("/admin/email-queue", requireAdmin, async (req: Request, res: Respons
       };
     });
 
-    res.json({ rows: flattened, total, page, limit, validStatuses: VALID_STATUSES });
+    res.json({ rows: flattened, total, page, limit, validStatuses: VALID_STATUSES, retentionDays: CODE_SETTINGS.emailOutboxRetentionDays });
   } catch (err) {
     logger.error({ err }, "[admin] email-queue error");
     const msg = err instanceof Error ? err.message : "Failed to load email queue";
@@ -2433,7 +2400,9 @@ router.get("/admin/email-queue", requireAdmin, async (req: Request, res: Respons
 });
 
 // DELETE /admin/email-queue?status=done|failed|pending — bulk-delete email-queue rows with the given status
-router.delete("/admin/email-queue", requireAdmin, async (req: Request, res: Response) => {
+router.delete("/admin/email-queue", requireAdmin, bounded({
+  query: z.strictObject({ status: text(40).optional() }),
+}), async (req: Request, res: Response) => {
   const CLEARABLE_STATUSES = ["done", "failed", "pending"] as const;
   type ClearableStatus = typeof CLEARABLE_STATUSES[number];
 
@@ -2462,7 +2431,9 @@ router.delete("/admin/email-queue", requireAdmin, async (req: Request, res: Resp
 });
 
 // POST /admin/email-queue/:id/retry — reset a failed row for one more send (into recovery, Issue #1000)
-router.post("/admin/email-queue/:id/retry", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/email-queue/:id/retry", requireAdmin, bounded({
+  params: idParams,
+}), async (req: Request, res: Response) => {
   const id = parseInt(String(req.params["id"] ?? ""), 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid email outbox id" });
@@ -2528,13 +2499,15 @@ router.post("/admin/email-queue/:id/retry", requireAdmin, async (req: Request, r
 });
 
 
-router.get("/admin/users/:id/data-export", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/users/:id/data-export", requireAdmin, bounded({
+  params: userIdParams,
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const payload = await exportUserData(id);
   res.json({ success: true, ...payload });
 });
 
-router.post("/admin/retention/run", requireAdmin, async (_req: Request, res: Response) => {
+router.post("/admin/retention/run", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   const result = await runRetentionWindowJobs();
   res.json({ success: true, result });
 });

@@ -9,11 +9,12 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireAdmin } from "./admin";
+import { bounded } from "../lib/adminInputBounds";
 import { aiSettingsView } from "../lib/aiSettingsView";
 
 const router: IRouter = Router();
 
-router.get("/admin/ai-settings", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/ai-settings", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.json(await aiSettingsView());
 });
 

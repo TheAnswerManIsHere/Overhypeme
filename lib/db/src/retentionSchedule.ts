@@ -496,6 +496,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   // ── Admin records (an admin's account id, cleared at that account's deletion) ─
   admin_actions: adminRecord(null, "the record of moderation decisions"),
   tier_feature_permission_audit: adminRecord(null, "the record of entitlement changes"),
+  retired_settings_capture: adminRecord(null, "the settings and entitlement cells retired into code, kept to restore them"),
   fact_taxonomy_runs: adminRecord("facts", "a fact's taxonomy run history"),
   fact_readings: adminRecord("facts", "a fact's readings: the research and draft humor note of each run"),
   fact_gags: adminRecord("facts", "a fact's gags"),

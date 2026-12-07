@@ -1,28 +1,23 @@
 /**
  * Integration tests for lib/featureAccess.ts — the permission chokepoint.
  *
- * These talk to the real test DB and mutate real grid rows, so every test that
- * changes a cell restores it in a `finally`. They deliberately operate on the
- * canonical feature keys rather than synthetic ones: the resolver's map is
- * total over `FEATURE_KEYS`, so a made-up key would never be resolved and a
- * test using one would prove nothing about the real surface.
+ * Since launch Phase 13, increment 6 the grid is a code constant
+ * (`ENTITLEMENT_GRID`), so nothing here writes a cell: the union, monotonicity,
+ * completeness and fail-closed properties are proven over the grid in code,
+ * and `settingsRegistry.test.ts` and `migration0222.settingsIntoCode.test.ts`
+ * prove it equals the grid production held.
  *
  * Covers plan tests 1 (union), 2 (own-tier monotonicity / the PR #402
- * regression), 3 (no orphans, no unreachable keys), 4 (fail-closed), 10
- * (row-set completeness), 11 (grid-editor safety + audit), and 20 (migration
- * observability).
+ * regression), 3 (no orphans, no unreachable keys), 4 (fail-closed) and 10
+ * (row-set completeness).
  */
 
-import { describe, it, before, after, beforeEach } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { db } from "@workspace/db";
-import {
-  featureFlagsTable,
-  tierFeaturePermissionsTable,
-  tierFeaturePermissionAuditTable,
-} from "@workspace/db/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { featureFlagsTable, tierFeaturePermissionsTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
 
 import {
   FEATURE_KEYS,
@@ -34,70 +29,10 @@ import {
   principalFromUser,
   principalFingerprint,
   resolveEntitlements,
-  setTierFeature,
   toWireEntitlements,
-  UnknownFeatureError,
-  UnknownTierError,
-  _resetEntitlementCacheForTest,
-  type FeatureKey,
+  ENTITLEMENT_GRID,
   type Principal,
 } from "../lib/featureAccess.js";
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-/** Reads a cell straight from the table, bypassing the resolver and its cache. */
-async function readCell(tier: string, featureKey: string): Promise<boolean | null> {
-  const rows = await db
-    .select({ enabled: tierFeaturePermissionsTable.enabled })
-    .from(tierFeaturePermissionsTable)
-    .where(
-      and(
-        eq(tierFeaturePermissionsTable.tier, tier),
-        eq(tierFeaturePermissionsTable.featureKey, featureKey),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0 ? rows[0]!.enabled : null;
-}
-
-/** Writes a cell directly, without audit/revision, for test setup only. */
-async function writeCellRaw(tier: string, featureKey: string, enabled: boolean | null): Promise<void> {
-  if (enabled === null) {
-    await db
-      .delete(tierFeaturePermissionsTable)
-      .where(
-        and(
-          eq(tierFeaturePermissionsTable.tier, tier),
-          eq(tierFeaturePermissionsTable.featureKey, featureKey),
-        ),
-      );
-  } else {
-    await db
-      .insert(tierFeaturePermissionsTable)
-      .values({ tier, featureKey, enabled })
-      .onConflictDoUpdate({
-        target: [tierFeaturePermissionsTable.tier, tierFeaturePermissionsTable.featureKey],
-        set: { enabled },
-      });
-  }
-  _resetEntitlementCacheForTest();
-}
-
-/** Runs `fn` with a cell forced to `enabled`, then restores whatever was there. */
-async function withCell(
-  tier: string,
-  featureKey: string,
-  enabled: boolean | null,
-  fn: () => Promise<void>,
-): Promise<void> {
-  const original = await readCell(tier, featureKey);
-  await writeCellRaw(tier, featureKey, enabled);
-  try {
-    await fn();
-  } finally {
-    await writeCellRaw(tier, featureKey, original);
-  }
-}
 
 const registered: Principal = { tier: "registered", isAdmin: false };
 const legendary: Principal = { tier: "legendary", isAdmin: false };
@@ -106,9 +41,6 @@ const registeredAdmin: Principal = { tier: "registered", isAdmin: true };
 /** An admin who also holds a paid entitlement. */
 const legendaryAdmin: Principal = { tier: "legendary", isAdmin: true };
 
-before(() => { _resetEntitlementCacheForTest(); });
-after(() => { _resetEntitlementCacheForTest(); });
-beforeEach(() => { _resetEntitlementCacheForTest(); });
 
 // ── Test 1 — union semantics ─────────────────────────────────────────────────
 
@@ -134,16 +66,6 @@ describe("union semantics", () => {
     // registered admin gets it purely from the overlay.
     assert.equal(await can(registered, "meme_private_visibility"), false);
     assert.equal(await can(registeredAdmin, "meme_private_visibility"), true);
-  });
-
-  it("turning the admin row off does not remove what the account's own tier grants", async () => {
-    await withCell("admin", "meme_private_visibility", false, async () => {
-      // The overlay is off, but legendary still grants it on its own.
-      assert.equal(await can(legendaryAdmin, "meme_private_visibility"), true);
-      // A registered admin has nothing else granting it, so it is now denied —
-      // the union working correctly, not a bug.
-      assert.equal(await can(registeredAdmin, "meme_private_visibility"), false);
-    });
   });
 });
 
@@ -189,7 +111,7 @@ describe("grid completeness", () => {
   it("no grid key is unreachable — every feature except the declared exception is consulted", async () => {
     // This is the test that would have caught `meme_upload_photo`, and it now
     // fails if a future migration reintroduces an unread row.
-    const { features } = await getAllTierFeatureMatrix();
+    const features = await db.select({ key: featureFlagsTable.key }).from(featureFlagsTable);
     const consulted = new Set<string>(FEATURE_KEYS);
     // `engine_experiments` is the Plan-3-owned exception; `beta_overlay` is
     // launch Phase 5's dormant row, read by nothing until a beta ships (0121).
@@ -247,20 +169,12 @@ describe("fails closed", () => {
     assert.equal(await can(legendaryAdmin, "no_such_feature"), false);
   });
 
-  it("a missing row denies rather than throwing", async () => {
-    await withCell("legendary", "ads_free", null, async () => {
-      assert.equal(await can(legendary, "ads_free"), false);
-    });
-  });
-
-  it("the resolved map is total over FEATURE_KEYS even with rows missing", async () => {
-    await withCell("registered", "ads_free", null, async () => {
-      const { entitlements } = await resolveEntitlements(registered);
-      for (const key of FEATURE_KEYS) {
-        assert.ok(entitlements.has(key), `${key} missing from a resolved map`);
-      }
-      assert.equal(entitlements.get("ads_free")!.allowed, false);
-    });
+  it("an unknown tier denies every feature rather than throwing", async () => {
+    const { entitlements } = await resolveEntitlements({ tier: "no_such_tier", isAdmin: false });
+    for (const key of FEATURE_KEYS) {
+      assert.ok(entitlements.has(key), `${key} missing from a resolved map`);
+      assert.equal(entitlements.get(key)!.allowed, false, `${key} is denied`);
+    }
   });
 
   it("anonymous callers resolve the unregistered row-set, not a crash", async () => {
@@ -316,99 +230,35 @@ describe("principal normalization", () => {
   });
 });
 
-// ── Test 11 — grid-editor safety and the audit trail ─────────────────────────
+// ── The grid lives in code ───────────────────────────────────────────────────
 
-describe("grid writes", () => {
-  it("rejects an unknown tier and writes nothing", async () => {
-    const before = await getGridRevision();
-    await assert.rejects(
-      () => setTierFeature("not_a_tier", "ads_free", true, null),
-      UnknownTierError,
-    );
-    _resetEntitlementCacheForTest();
-    assert.equal(await getGridRevision(), before, "a rejected write must not bump the revision");
-  });
-
-  it("rejects an unknown feature and writes nothing", async () => {
-    const before = await getGridRevision();
-    await assert.rejects(
-      () => setTierFeature("registered", "no_such_feature", true, null),
-      UnknownFeatureError,
-    );
-    _resetEntitlementCacheForTest();
-    assert.equal(await getGridRevision(), before, "a rejected write must not bump the revision");
-
-    const audit = await db
-      .select({ id: tierFeaturePermissionAuditTable.id })
-      .from(tierFeaturePermissionAuditTable)
-      .where(eq(tierFeaturePermissionAuditTable.featureKey, "no_such_feature"));
-    assert.equal(audit.length, 0, "a rejected write must not write an audit row");
-  });
-
-  it("a successful change is attributed, records the true prior value, and bumps the revision", async () => {
-    const original = await readCell("registered", "ads_free");
-    const revisionBefore = await getGridRevision();
-    try {
-      const result = await setTierFeature("registered", "ads_free", true, null);
-
-      assert.equal(result.enabledBefore, original);
-      assert.ok(result.gridRevision > revisionBefore, "the revision must advance");
-
-      const [audit] = await db
-        .select()
-        .from(tierFeaturePermissionAuditTable)
-        .where(
-          and(
-            eq(tierFeaturePermissionAuditTable.tier, "registered"),
-            eq(tierFeaturePermissionAuditTable.featureKey, "ads_free"),
-          ),
-        )
-        .orderBy(sql`id DESC`)
-        .limit(1);
-
-      assert.ok(audit, "a successful write must produce an audit row");
-      assert.equal(audit.enabledBefore, original);
-      assert.equal(audit.enabledAfter, true);
-
-      // The write busts the cache in this process, so the change is visible now.
-      assert.equal(await can(registered, "ads_free"), true);
-    } finally {
-      await writeCellRaw("registered", "ads_free", original);
-      await db
-        .delete(tierFeaturePermissionAuditTable)
-        .where(eq(tierFeaturePermissionAuditTable.featureKey, "ads_free"));
+describe("the grid in code", () => {
+  it("grants paying members and admins every feature, and free members and visitors none (production, 2026-12-07)", async () => {
+    assert.deepEqual(ENTITLEMENT_GRID.unregistered, []);
+    assert.deepEqual(ENTITLEMENT_GRID.registered, []);
+    assert.deepEqual([...ENTITLEMENT_GRID.legendary].sort(), [...FEATURE_KEYS].sort());
+    assert.deepEqual([...ENTITLEMENT_GRID.admin].sort(), [...FEATURE_KEYS].sort());
+    for (const key of FEATURE_KEYS) {
+      assert.equal(await can(legendary, key), true, `legendary/${key}`);
+      assert.equal(await can(registered, key), false, `registered/${key}`);
+      assert.equal(await can(registeredAdmin, key), true, `a registered admin gets ${key} from the overlay`);
     }
   });
 
-  it("two sequential edits to the same cell record two honest transitions", async () => {
-    const original = await readCell("registered", "ads_free");
-    try {
-      await setTierFeature("registered", "ads_free", true, null);
-      const second = await setTierFeature("registered", "ads_free", false, null);
-      assert.equal(second.enabledBefore, true, "the second edit must see the first's value");
-
-      const rows = await db
-        .select({
-          before: tierFeaturePermissionAuditTable.enabledBefore,
-          after: tierFeaturePermissionAuditTable.enabledAfter,
-        })
-        .from(tierFeaturePermissionAuditTable)
-        .where(eq(tierFeaturePermissionAuditTable.featureKey, "ads_free"))
-        .orderBy(tierFeaturePermissionAuditTable.id);
-
-      assert.equal(rows.length, 2);
-      assert.equal(rows[1]!.before, true);
-      assert.equal(rows[1]!.after, false);
-    } finally {
-      await writeCellRaw("registered", "ads_free", original);
-      await db
-        .delete(tierFeaturePermissionAuditTable)
-        .where(eq(tierFeaturePermissionAuditTable.featureKey, "ads_free"));
+  it("the Features page shows the grid in code, labelled from feature_flags", async () => {
+    const { features, permissions } = await getAllTierFeatureMatrix();
+    assert.deepEqual(features.map((f) => f.key), [...FEATURE_KEYS]);
+    assert.equal(permissions.length, GRID_TIERS.length * FEATURE_KEYS.length);
+    for (const p of permissions) {
+      assert.equal(p.enabled, (ENTITLEMENT_GRID as Record<string, readonly string[]>)[p.tier]!.includes(p.featureKey));
     }
+  });
+
+  it("the revision is stable for the life of a release", async () => {
+    assert.equal(await getGridRevision(), await getGridRevision());
+    assert.equal((await resolveEntitlements(legendary)).gridRevision, await getGridRevision());
   });
 });
-
-// ── The wire format ──────────────────────────────────────────────────────────
 
 describe("wire format", () => {
   it("serializes to a plain object — a native Map would go out as {}", async () => {
@@ -420,62 +270,6 @@ describe("wire format", () => {
       assert.ok(key in parsed, `${key} missing from the wire payload`);
       assert.equal(typeof parsed[key]!.allowed, "boolean");
       assert.equal(parsed[key]!.limit, null, "every feature in this plan is boolean");
-    }
-  });
-});
-
-// ── Test 20 — migration observability ────────────────────────────────────────
-
-describe("migration observability", () => {
-  it("the backfill is idempotent and honours the engine_experiments exception", async () => {
-    // Invokes the backfill DIRECTLY, twice — which the hash-tracking migration
-    // runner never does on a normal deploy, so idempotency is otherwise
-    // unproven. Deliberately does NOT assert on the migration's own log row:
-    // test worker databases are cloned structure-plus-reference-data, so run
-    // history from the source database is legitimately absent there, and
-    // asserting it would test the harness rather than the backfill.
-    const runBackfill = async (name: string) => {
-      const { rows } = await db.execute<{
-        inserted_count: number;
-        already_complete_count: number;
-        engine_experiments_skipped_count: number;
-      }>(sql`SELECT * FROM backfill_feature_permissions(${name})`);
-      return rows[0]!;
-    };
-
-    try {
-      const first = await runBackfill("test-idempotency-1");
-      const second = await runBackfill("test-idempotency-2");
-
-      assert.equal(
-        Number(second.inserted_count),
-        0,
-        "a second run must insert nothing — the first run closed every gap",
-      );
-      assert.equal(
-        Number(second.engine_experiments_skipped_count),
-        Number(first.engine_experiments_skipped_count),
-        "the deliberate exception must be honoured identically on a re-run",
-      );
-      assert.ok(
-        Number(second.already_complete_count) >= Number(first.already_complete_count),
-        "already_complete_count RISES on a re-run — the features the first run " +
-          "repaired are, by definition, complete on the second. Asserting it " +
-          "unchanged would be wrong.",
-      );
-
-      // All three counts are recorded durably, because the migration runner
-      // discards statement result rows and skips by hash on a re-run.
-      const { rows: logged } = await db.execute<{ n: string | number }>(sql`
-        SELECT count(*) AS n FROM feature_permissions_migration_log
-        WHERE migration_name IN ('test-idempotency-1', 'test-idempotency-2')
-      `);
-      assert.equal(Number(logged[0]!.n), 2, "each invocation logs its own row");
-    } finally {
-      await db.execute(sql`
-        DELETE FROM feature_permissions_migration_log
-        WHERE migration_name IN ('test-idempotency-1', 'test-idempotency-2')
-      `);
     }
   });
 });

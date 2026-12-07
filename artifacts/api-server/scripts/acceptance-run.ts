@@ -113,7 +113,6 @@ if (control === "forbidden-request" && mode !== "acceptance" && mode !== "probe"
 if ((control === "render-failure" || control === "upload-failure" || control === "corrupt-source") && mode !== "acceptance" && mode !== "replay") {
   refusals.push(`the ${control} control runs over the recordings: --mode acceptance or replay`);
 }
-if (control === "upload-failure" && variantArg !== "fixture") refusals.push("the upload-failure control needs the fixture's fail-open classifier: --variant fixture");
 if (control && variants.length > 1) refusals.push("a control runs one variant: pass --variant");
 const sourceDump = arg("source-dump");
 if (sourceDump && (variantArg !== "fresh" || control)) refusals.push("--source-dump runs the fresh variant alone, with no control: pass --variant fresh");

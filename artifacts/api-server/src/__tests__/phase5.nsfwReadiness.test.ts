@@ -119,16 +119,20 @@ describe("0121: audience, adult verification and the beta overlay, all dormant",
     assert.equal(rows[0]?.data_type, "timestamp with time zone");
   });
 
-  it("the beta overlay is in the grid, off for every tier, and a second run changes nothing", async () => {
-    const before = await db.execute<{ revision: string }>(sql`SELECT revision FROM entitlement_grid_revision WHERE id = 1`);
+  it("the beta overlay rows are off for every tier, and the grid in code grants it to nobody", async () => {
+    // 0222 (launch Phase 13, increment 6) retired the stored grid, so a re-run
+    // of 0121 on this database writes its dormant rows again; nothing reads the
+    // stored grid or its revision any more, so only the rows' values matter.
     await db.execute(sql.raw(fs.readFileSync(MIGRATION, "utf8")));
-    const after = await db.execute<{ revision: string }>(sql`SELECT revision FROM entitlement_grid_revision WHERE id = 1`);
-    assert.equal(String(after.rows[0]!.revision), String(before.rows[0]!.revision), "a re-run does not bump the grid");
 
-    const { features, permissions } = await getAllTierFeatureMatrix();
-    assert.equal(features.filter((f) => f.key === "beta_overlay").length, 1);
-    const rows = permissions.filter((p) => p.featureKey === "beta_overlay");
-    assert.deepEqual(rows.map((r) => r.tier).sort(), [...GRID_TIERS].sort());
-    assert.ok(rows.every((r) => r.enabled === false), "off for every tier");
+    // The rows 0121 writes are off for every tier; since launch Phase 13,
+    // increment 6 the grid is in code, which does not name beta_overlay, so
+    // nobody gets it until a beta ships and adds it there.
+    const stored = await db.execute<{ tier: string; enabled: boolean }>(sql`SELECT tier, enabled FROM tier_feature_permissions WHERE feature_key = 'beta_overlay'`);
+    assert.deepEqual(stored.rows.map((r) => r.tier).sort(), [...GRID_TIERS].sort());
+    assert.ok(stored.rows.every((r) => r.enabled === false), "off for every tier");
+    const { permissions } = await getAllTierFeatureMatrix();
+    assert.equal(permissions.filter((p) => p.featureKey === "beta_overlay").length, 0, "the grid in code grants it to nobody");
+    await db.execute(sql`DELETE FROM tier_feature_permissions WHERE feature_key = 'beta_overlay'`);
   });
 });

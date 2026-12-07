@@ -174,17 +174,14 @@ describe("asyncJobs worker", () => {
     assert.equal(second.inserted, true);
   });
 
-  it("uses the queue-level max-attempts config when no per-job override is set", async () => {
+  it("uses the queue's own max attempts (set in code since launch Phase 13, increment 6) when no per-job override is set", async () => {
     const queue = `${QUEUE_PREFIX}${randomUUID()}`;
-    const configKey = `async_job_${queue}_max_attempts`;
-    configKeys.push(configKey);
-    await setConfigInt(configKey, 2);
 
     registerJobHandler(queue, {
       async run() {
         return { ok: false, error: "simulated failure" };
       },
-    });
+    }, { retryDefaults: { maxAttempts: 2, delaysMs: [1, 1, 1, 1] } });
 
     await enqueueJob({ queue, payload: {} });
     const [inserted] = await db

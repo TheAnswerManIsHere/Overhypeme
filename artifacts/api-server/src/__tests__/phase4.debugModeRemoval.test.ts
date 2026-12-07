@@ -185,8 +185,9 @@ describe("after Debug mode, a setting has one value", () => {
     const res = await request(createApp()).get("/api/admin/config").set("Authorization", `Bearer ${adminSid}`);
     assert.equal(res.status, 200);
     const rows = res.body as Array<Record<string, unknown>>;
-    const row = rows.find((r) => r.key === OVERRIDDEN);
-    assert.ok(row, "the setting is listed");
+    // Since launch Phase 13, increment 6 the list is the incident levers.
+    const row = rows.find((r) => r.key === "upload_rate_limit_registered_per_day");
+    assert.ok(row, "a lever is listed");
     assert.equal("debugValue" in row, false);
     assert.equal("debugValueLabel" in row, false);
     assert.equal(rows.some((r) => r.key === "debug_mode_active"), false);

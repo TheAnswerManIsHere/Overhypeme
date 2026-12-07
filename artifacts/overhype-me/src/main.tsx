@@ -9,6 +9,7 @@ import { startTelemetry } from "./lib/telemetry";
 import { inspectForReadOnly } from "./lib/readOnlyNotice";
 import { readBearerToken } from "./lib/bearerToken";
 import { readSupportCredential, SUPPORT_VIEWING_HEADER } from "./lib/supportViewing";
+import { inspectForSupportRefusal } from "./lib/supportViewingState";
 import { startMonitoring } from "./lib/sentry";
 import { recordLastSignIn } from "./lib/lastSignIn";
 import { createRoot } from "react-dom/client";
@@ -83,8 +84,11 @@ window.fetch = function (input, init) {
 
     // Read-only mode (launch Phase 16, increment 4): a refused write raises
     // the site-wide notice; the caller still reads the response as before.
+    // Sign in as a member: a request refused because the viewing ended locks
+    // the page at once (SupportViewingBar); the caller still reads the response.
     return _originalFetch(input, init).then((response) => {
       void inspectForReadOnly(response);
+      if (support) void inspectForSupportRefusal(url, response);
       return response;
     });
   }

@@ -11,31 +11,30 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  MEMBERSHIP_CONFIG_DEFAULTS,
+  MEMBERSHIP_CONFIG,
   RETRIEVAL_PHASE_BUDGET_MS,
   RetrievalBudgetExceededError,
   applyBudgetMs,
   backoffSumMs,
-  isMembershipConfigKey,
   minimumLeaseTtlSeconds,
   retrievalBudgetMs,
   singleRequestBudgetMs,
   startRetrievalDeadline,
-  validateMembershipConfigWrite,
+  validateMembershipConfigSet,
   type MembershipConfigKey,
 } from "../lib/membershipTiming.js";
 
-const DEFAULTS = { ...MEMBERSHIP_CONFIG_DEFAULTS } as Record<MembershipConfigKey, number>;
+const DEFAULTS = { ...MEMBERSHIP_CONFIG } as Record<MembershipConfigKey, number>;
 
 /** Assert a write is admissible. */
 function accepts(key: MembershipConfigKey, value: number, base = DEFAULTS) {
-  const error = validateMembershipConfigWrite(key, value, base);
+  const error = validateMembershipConfigSet({ ...base, [key]: value });
   assert.equal(error, null, `expected ${key}=${value} to be accepted, got: ${error}`);
 }
 
 /** Assert a write is rejected, and that the message names the setting. */
 function rejects(key: MembershipConfigKey, value: number, base = DEFAULTS) {
-  const error = validateMembershipConfigWrite(key, value, base);
+  const error = validateMembershipConfigSet({ ...base, [key]: value });
   assert.ok(error, `expected ${key}=${value} to be rejected`);
   return error;
 }
@@ -117,7 +116,7 @@ describe("the retrieval deadline — what makes the phase budget true rather tha
 
 });
 
-describe("validateMembershipConfigWrite — the lease must outlive the request", () => {
+describe("validateMembershipConfigSet — the lease must outlive the request", () => {
   it("accepts the shipped defaults", () => {
     for (const key of Object.keys(DEFAULTS) as MembershipConfigKey[]) {
       accepts(key, DEFAULTS[key]);
@@ -140,20 +139,9 @@ describe("validateMembershipConfigWrite — the lease must outlive the request",
 });
 
 
-describe("validateMembershipConfigWrite — sweep cadence vs alert", () => {
+describe("validateMembershipConfigSet — sweep cadence vs alert", () => {
   it("rejects an alert that fires before the sweep could have run again", () => {
     rejects("grace_sweep_alert_after_seconds", DEFAULTS.grace_sweep_interval_seconds - 1);
     accepts("grace_sweep_alert_after_seconds", DEFAULTS.grace_sweep_interval_seconds);
   });
 });
-
-describe("isMembershipConfigKey", () => {
-  it("recognises every seeded key and nothing else", () => {
-    for (const key of Object.keys(DEFAULTS)) assert.ok(isMembershipConfigKey(key), key);
-    assert.equal(isMembershipConfigKey("email_outbox_retention_days"), false);
-    // Not fooled by inherited Object properties.
-    assert.equal(isMembershipConfigKey("toString"), false);
-    assert.equal(isMembershipConfigKey("constructor"), false);
-  });
-});
-

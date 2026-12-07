@@ -62,6 +62,9 @@ export function VisibilityToggle({
   const storedPrivate = stored && !isPublic;
   const privateLocked = !canSetPrivate && !storedPrivate;
   const privateSelected = !isPublic && (storedPrivate || !privateLocked);
+  // Exactly one pill is pressed. A builder's Private choice the account can no
+  // longer make reads as Public, which is what its save sends (#432).
+  const publicSelected = !privateSelected;
 
   const pill = (selected: boolean) =>
     [
@@ -82,10 +85,10 @@ export function VisibilityToggle({
       >
         <button
           type="button"
-          aria-pressed={isPublic}
+          aria-pressed={publicSelected}
           onClick={() => onChange(true)}
           data-testid="meme-visibility-public"
-          className={pill(isPublic)}
+          className={pill(publicSelected)}
         >
           <Globe className="h-3.5 w-3.5" aria-hidden />
           {VISIBILITY_COPY.public}

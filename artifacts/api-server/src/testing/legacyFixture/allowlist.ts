@@ -672,6 +672,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.promptRecipeVersionsTable, "not-catalogue", "the prompt tuner's wording versions, an admin evaluation lane"),
   exclude(s.promptRecipePromotionsTable, "not-catalogue", "the prompt tuner's promotions, an admin evaluation lane"),
   exclude(s.tierFeaturePermissionAuditTable, "not-catalogue", "admin audit history"),
+  exclude(s.retiredSettingsCaptureTable, "not-catalogue", "settings and grid rows retired into code (launch Phase 13, increment 6, migration 0222); the fixture predates it"),
   exclude(s.featurePermissionsMigrationLogTable, "not-catalogue", "one-off migration bookkeeping"),
   exclude(s.imageProvenanceTable, "telemetry", "image tracing records: who made each picture, with their email at the time"),
   exclude(s.imageGenerationRequestsTable, "telemetry", "image tracing: each engine request and who started it"),

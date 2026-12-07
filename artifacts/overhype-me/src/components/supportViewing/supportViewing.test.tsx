@@ -12,6 +12,7 @@ import { SignInTab } from "@/components/admin/memberSheet/SignInTab";
 import type { AdminMember, MemberSignIn, SupportAccessGrant } from "@/components/admin/memberSheet/memberSheetView";
 import { SupportViewingBar } from "./SupportViewingBar";
 import { dropSupportCredential, readSupportCredential } from "@/lib/supportViewing";
+import { resetSupportViewingStateForTests } from "@/lib/supportViewingState";
 
 const member = {
   id: "u-1", email: "tess@test.local", displayName: "Tess", isAdmin: false, isActive: true, suspendedAt: null, hasPassword: true,
@@ -45,6 +46,7 @@ beforeEach(() => {
   assign.mockReset();
   reload.mockReset();
   dropSupportCredential();
+  resetSupportViewingStateForTests();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); dropSupportCredential(); });
 
