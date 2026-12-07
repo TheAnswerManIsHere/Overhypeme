@@ -257,6 +257,9 @@ export async function stubAdminFacts(
         return json(route, factSheetOf(row, enrichment, gag));
       case "/history":
         return json(route, { history: [], limit: 500 });
+      case "/gag-ideas":
+        // No ideas written yet (plan PLAN_FACT_SHEET_GAG_IDEAS.md): the panel offers Generate.
+        return json(route, { status: null, candidates: [], current: false, humorNote: null });
       default:
         return route.continue();
     }

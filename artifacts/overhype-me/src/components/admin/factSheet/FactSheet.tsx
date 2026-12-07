@@ -33,6 +33,7 @@ import { ReadingResearch } from "@/components/admin/ReadingStep";
 import { FactTaxonomyPanel } from "@/components/admin/FactTaxonomyPanel";
 import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
 import { GagsPanel } from "@/components/admin/gags/GagsPanel";
+import { FactSheetGagIdeas } from "./FactSheetGagIdeas";
 import { DEFAULT_SUBJECT_EXAMPLE_NAMES } from "@/components/admin/subjectExampleNames";
 import {
   ATTENTION_WORDS,
@@ -445,7 +446,7 @@ function ConfirmPanel({ testId, confirmTestId, text, label, icon: Icon, busy, ac
     <div className="space-y-2" data-testid={`sheet-${testId}-confirm`}>
       <p className="text-sm text-muted-foreground">{text}</p>
       <div className="flex gap-2">
-        <Button size="sm" onClick={onConfirm} isLoading={acting} data-testid={confirmTestId}>
+        <Button size="sm" onClick={onConfirm} isLoading={acting} disabled={busy} data-testid={confirmTestId}>
           <Icon className="w-4 h-4" /> {label}
         </Button>
         <Button size="sm" variant="outline" onClick={onCancel} disabled={busy}>Cancel</Button>
@@ -592,6 +593,13 @@ export function FactSheet({
 
   const onUnsavedGags = useCallback((names: string[]) => setUnsavedGags(names), []);
   const onNoteDirty = useCallback((dirty: boolean) => setUnsavedNote(dirty), []);
+  // Gag ideas (plan PLAN_FACT_SHEET_GAG_IDEAS.md): a used idea reloads the
+  // gags panel with the server's view, and the panel waits while one saves.
+  const [ideaSaving, setIdeaSaving] = useState(false);
+  const onIdeaApplied = useCallback((view: FactGagsView) => {
+    setGagView(view);
+    setGagsReload((k) => k + 1);
+  }, []);
 
   const unpublished = gagView ? viewHasDraftChanges(gagView) : fact?.hasUnpublishedChanges ?? false;
 
@@ -670,7 +678,9 @@ export function FactSheet({
   };
 
   const reasons = knownReasons(fact?.attention);
-  const busy = acting != null;
+  // An idea being saved into the draft holds every lifecycle action too: a
+  // Publish or Discard taken meanwhile would act on the draft before it lands.
+  const busy = acting != null || ideaSaving;
   const attached = fact ? attachedWords(fact) : null;
 
   return (
@@ -796,6 +806,19 @@ export function FactSheet({
           ) : (
             <div className="space-y-3">
               <p className="text-xs text-muted-foreground" data-testid={`sheet-${tab}-note`}>{GAG_TAB_NOTES[tab]}</p>
+              {tab === "gags" && (
+                <FactSheetGagIdeas
+                  key={fact.id}
+                  factId={fact.id}
+                  gagsView={gagView}
+                  unsavedGags={unsavedGags}
+                  disabled={busy}
+                  onApplied={onIdeaApplied}
+                  onNoteSaved={load}
+                  onNoteDirtyChange={onNoteDirty}
+                  onSavingChange={setIdeaSaving}
+                />
+              )}
               <GagsPanel
                 key={tab}
                 factId={fact.id}

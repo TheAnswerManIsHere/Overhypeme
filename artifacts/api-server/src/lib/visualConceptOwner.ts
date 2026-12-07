@@ -7,9 +7,10 @@
  * written by the gag writer for a review cycle ('review:<id>:<generation>').
  * Each generation carries its owner, and every write of the fact's candidate
  * state (pending, ok, failed) goes through `ownedFact`, so it lands only while
- * that owner still holds the fact. (Draft more gags on a live fact, the
- * 'live:<id>' owner, was removed with live gag editing: plan
- * PLAN_FACT_LIFECYCLE_REBUILD.md, increment 1.3; migration 0157.)
+ * that owner still holds the fact. An approved fact's sheet runs its own
+ * generations ('fact:<factId>:<generation>', plan
+ * docs/plans/PLAN_FACT_SHEET_GAG_IDEAS.md). (The older 'live:<id>' owner of
+ * Draft more gags went with live gag editing: migration 0157.)
  *
  * A leaf module on purpose: moderationStaging and enrichmentJobs call it, and none may import visualConceptJobs (an import
  * cycle).
@@ -27,6 +28,17 @@ export type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[
  */
 export const reviewConceptOwner = (reviewId: number, generation?: string): string =>
   generation ? `review:${reviewId}:${generation}` : `review:${reviewId}`;
+
+/** How every fact-sheet generation's owner starts. */
+export const FACT_SHEET_OWNER_PREFIX = "fact:";
+
+/** A fact-sheet generation's owner: its own, never shared with an earlier one. */
+export const factSheetConceptOwner = (factId: number, generation: string): string =>
+  `${FACT_SHEET_OWNER_PREFIX}${factId}:${generation}`;
+
+/** Whether an owner is a fact-sheet generation's. */
+export const isFactSheetConceptOwner = (owner: string | null | undefined): boolean =>
+  owner != null && owner.startsWith(FACT_SHEET_OWNER_PREFIX);
 
 /** The WHERE for a write to one fact's candidate state: only while `owner` holds it. */
 export function ownedFact(factId: number, owner: string): SQL {

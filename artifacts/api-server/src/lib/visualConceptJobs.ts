@@ -51,6 +51,9 @@ import { lockFactRow } from "./reviewLocks";
 import { loadGags, normaliseGagContent, openReviewForFact, primaryWorkingGag, type GagContent } from "./gags/resolver";
 import { type Executor,
   claimConceptsForReview,
+  FACT_SHEET_OWNER_PREFIX,
+  factSheetConceptOwner,
+  isFactSheetConceptOwner,
   ownedFact,
   reviewConceptOwner,
 } from "./visualConceptOwner";
@@ -70,12 +73,13 @@ import { logger } from "./logger";
 import { applyHouseStyle } from "./templateGrammar";
 import { assertJobOwnership, fencedTransaction } from "./jobFence";
 import { enqueueGagPrefill, isUntouchedPrefill } from "./gags/prefill";
+import { recordAdminAction } from "./adminActions";
 
 export const FACT_VISUAL_CONCEPTS_QUEUE = "fact_visual_concepts";
 
 export interface FactVisualConceptsJobPayload {
-  /** The review cycle. */
-  reviewId: number;
+  /** The review cycle; null for a fact-sheet generation (its owner says which fact). */
+  reviewId: number | null;
   factId: number;
   /**
    * The generation's owner ('review:<id>:<generation>', migration 0140). A
@@ -130,11 +134,95 @@ export async function enqueueVisualConceptsForReview(args: {
   }, executor);
 }
 
+// ─── Fact-sheet generations (plan docs/plans/PLAN_FACT_SHEET_GAG_IDEAS.md) ───
+
+export type FactSheetIdeasRefusalCode = "FACT_NOT_FOUND" | "FACT_NOT_APPROVED" | "REVIEW_OPEN" | "IDEAS_PENDING";
+
+/** Why a fact-sheet request for gag ideas is refused. */
+export class FactSheetIdeasRefused extends Error {
+  constructor(readonly code: FactSheetIdeasRefusalCode, message: string, readonly reviewId?: number) {
+    super(message);
+    this.name = "FactSheetIdeasRefused";
+  }
+}
+
+/**
+ * Gag ideas for an approved fact, from its fact sheet: the same gag writer,
+ * engine, prompt, validation and retries as a review's, run outside one.
+ * The request takes the fact's idea slot in one conditional write: the fact
+ * is approved, no review is open, and no fact-sheet generation is still
+ * working (a review's leftover "pending" blocks nothing: no review is open to
+ * finish it). The claim and its job commit together, so a claim never stands
+ * without the job that ends it; the job's key is this generation's own, so
+ * its insert never meets the queue's dedupe conflict.
+ */
+export async function enqueueFactSheetVisualConcepts(factId: number, adminId: string): Promise<EnqueueJobResult> {
+  const owner = factSheetConceptOwner(factId, randomUUID());
+  const job = await db.transaction(async (tx) => {
+    const [claimed] = await tx
+      .update(factsTable)
+      .set({ visualConceptOwner: owner, visualConceptStatus: "pending" })
+      .where(and(
+        eq(factsTable.id, factId),
+        sql`${factsTable.approvedAt} IS NOT NULL`,
+        sql`(${factsTable.visualConceptStatus} IS DISTINCT FROM 'pending' OR ${factsTable.visualConceptOwner} IS NULL OR ${factsTable.visualConceptOwner} NOT LIKE ${FACT_SHEET_OWNER_PREFIX + "%"})`,
+        sql`NOT EXISTS (SELECT 1 FROM ${pendingReviewsTable} WHERE ${pendingReviewsTable.stagingFactId} = ${factsTable.id} AND ${pendingReviewsTable.status} = 'pending')`,
+      ))
+      .returning({ id: factsTable.id });
+    if (!claimed) return null;
+    const enqueued = await enqueueJob({
+      queue: FACT_VISUAL_CONCEPTS_QUEUE,
+      payload: { reviewId: null, factId, owner, moderatorDraftScene: null, moderatorDraftBubbles: null },
+      dedupeKey: visualConceptsDedupeKey(owner),
+    }, tx);
+    await recordAdminAction({ factId }, adminId, "gag_ideas_requested", { from: "fact_sheet" }, tx);
+    return enqueued;
+  });
+  if (!job) {
+    throw (await factSheetIdeasBlocker(factId))
+      ?? new FactSheetIdeasRefused("IDEAS_PENDING", "Gag ideas are already being written for this fact. Wait for them to finish.");
+  }
+  return job;
+}
+
+/** Why the fact sheet may not read or write this fact's ideas at all; null when it may. */
+async function factSheetIdeasBlocker(factId: number): Promise<FactSheetIdeasRefused | null> {
+  const [fact] = await db
+    .select({ approvedAt: factsTable.approvedAt })
+    .from(factsTable)
+    .where(eq(factsTable.id, factId))
+    .limit(1);
+  if (!fact) return new FactSheetIdeasRefused("FACT_NOT_FOUND", "Fact not found.");
+  const open = await openReviewForFact(factId);
+  if (open) return new FactSheetIdeasRefused("REVIEW_OPEN", "This fact is in moderation. Its gag ideas are written in its review.", open.id);
+  if (fact.approvedAt == null) return new FactSheetIdeasRefused("FACT_NOT_APPROVED", "This fact was never approved, so its gags can't be changed.");
+  return null;
+}
+
+/** An approved fact with no review open, read for a fact-sheet generation. Pure read. */
+export async function resolveFactSheetConceptCycle(factId: number): Promise<ConceptCycleResult> {
+  const [fact] = await db
+    .select({ id: factsTable.id, text: factsTable.text, approvedAt: factsTable.approvedAt })
+    .from(factsTable)
+    .where(eq(factsTable.id, factId))
+    .limit(1);
+  if (!fact) return { ok: false, reason: "fact_not_found" };
+  if (fact.approvedAt == null) return { ok: false, reason: "fact_not_approved" };
+  if (await openReviewForFact(factId)) return { ok: false, reason: "review_open" };
+  const primary = await primaryWorkingGag(factId);
+  return {
+    ok: true,
+    cycle: { reviewId: null, stage: null, stagingFactId: factId, factText: fact.text, source: "fact_sheet", primaryGag: primary?.content ?? null },
+  };
+}
+
 // ─── Review-cycle resolution (shared by handler + endpoint staleness) ────────
 
 export interface ResolvedConceptCycle {
-  reviewId: number;
-  stage: ReviewWorkflowStage;
+  /** Null for a fact-sheet generation. */
+  reviewId: number | null;
+  /** Null for a fact-sheet generation. */
+  stage: ReviewWorkflowStage | null;
   stagingFactId: number;
   factText: string;
   source: VisualConceptSource;
@@ -201,15 +289,19 @@ export async function humorNoteFor(factId: number, executor: Executor = db): Pro
  * (its pending change, else its approved version). The request and its input hash use one call's result, so they
  * describe the same frozen list.
  *
- * A gag still exactly the idea it was pre-filled from is left out (Issue
- * #1018, increment 1.3b): it is one of the ideas, not the moderator's, so it
- * neither marks those ideas out of date nor steers the next ones away from
- * itself; a changed note replaces it (lib/gags/prefill.ts).
+ * In a review, a gag still exactly the idea it was pre-filled from is left
+ * out (Issue #1018, increment 1.3b): it is one of the ideas, not the
+ * moderator's, so it neither marks those ideas out of date nor steers the
+ * next ones away from itself; a changed note replaces it
+ * (lib/gags/prefill.ts). On the fact sheet (`source` "fact_sheet") it is one
+ * of the fact's gags, published or about to be, so it is listed like any
+ * other and the writer does not repeat it (plan PLAN_FACT_SHEET_GAG_IDEAS.md).
  */
-export async function contextGagsFor(factId: number): Promise<ContextGag[]> {
+export async function contextGagsFor(factId: number, source: VisualConceptSource = "staging_fact"): Promise<ContextGag[]> {
   const out: ContextGag[] = [];
   for (const g of await loadGags(factId)) {
-    if (g.draftRemoved || isUntouchedPrefill(g)) continue;
+    if (g.draftRemoved) continue;
+    if (source === "staging_fact" && isUntouchedPrefill(g)) continue;
     const content = normaliseGagContent(g.pendingContent ?? g.approvedContent);
     const scene = content?.coreSceneOverride?.trim() ?? "";
     if (!scene) continue;
@@ -244,7 +336,7 @@ export async function computeCurrentInputHash(cycle: ResolvedConceptCycle, gags?
     engineId: settings.provenance.engineId,
     model: settings.provenance.model,
     reasoningEffort: settings.provenance.reasoningEffort,
-    gags: gags ?? (await contextGagsFor(cycle.stagingFactId)),
+    gags: gags ?? (await contextGagsFor(cycle.stagingFactId, cycle.source)),
   });
 }
 
@@ -265,14 +357,24 @@ export async function runVisualConceptsJob(
 ): Promise<HandlerResult> {
   const { reviewId, factId } = payload;
   const owner = jobOwner(payload);
-  if (typeof factId !== "number" || typeof reviewId !== "number" || owner == null) {
-    return { ok: false, error: "fact_visual_concepts payload missing its review, fact or owner" };
+  if (typeof factId !== "number" || owner == null) {
+    return { ok: false, error: "fact_visual_concepts payload missing its fact or owner" };
+  }
+  // A fact-sheet generation carries no review (plan PLAN_FACT_SHEET_GAG_IDEAS.md).
+  const factSheet = reviewId == null;
+  if (factSheet && !isFactSheetConceptOwner(owner)) {
+    return { ok: false, error: "fact_visual_concepts payload missing its review" };
   }
 
-  const resolved = await resolveVisualConceptCycle(reviewId);
+  const resolved = factSheet ? await resolveFactSheetConceptCycle(factId) : await resolveVisualConceptCycle(reviewId);
   if (!resolved.ok) {
-    // COST GUARD / no-op: review resolved or gone. Write nothing and retire
-    // the job successfully (mirrors enrichment).
+    // COST GUARD / no-op: review resolved or gone, or the fact sheet's fact
+    // out of reach. Write nothing and retire the job successfully (mirrors
+    // enrichment). A fact-sheet generation clears its own "pending", if it
+    // still owns the fact, so nothing reads as working with no job behind it.
+    if (factSheet) {
+      await fencedTransaction(db, (tx) => tx.update(factsTable).set({ visualConceptStatus: null }).where(ownedFact(factId, owner)));
+    }
     logger.info({ reviewId, factId, reason: resolved.reason }, "[fact_visual_concepts] no-op (unresolvable cycle)");
     return { ok: true };
   }
@@ -281,7 +383,7 @@ export async function runVisualConceptsJob(
   // COST GUARD: only draft while the review is still unresolved (Reading, Gags
   // or Test Renders). Once approved/rejected, concepts are useless — no-op.
   // Gags is where these Visual Ideas actually gate.
-  if (!isUnresolvedSubmissionStage(cycle.stage)) {
+  if (cycle.stage != null && !isUnresolvedSubmissionStage(cycle.stage)) {
     logger.info({ reviewId, factId, stage: cycle.stage }, "[fact_visual_concepts] no-op (review resolved)");
     return { ok: true };
   }
@@ -292,7 +394,7 @@ export async function runVisualConceptsJob(
   // The humor note (approved, else the reading's draft); the request lists
   // every gag the fact already has (plan PLAN_THREE_GAGS.md, increment 2). One
   // read, used for both the request and the input hash.
-  const existingGags = await contextGagsFor(cycle.stagingFactId);
+  const existingGags = await contextGagsFor(cycle.stagingFactId, cycle.source);
   const humorNote = await humorNoteFor(cycle.stagingFactId);
 
   // COST GUARD: a later request for this review's ideas is its own generation
@@ -357,8 +459,9 @@ export async function runVisualConceptsJob(
       .returning({ id: factsTable.id });
     if (rows.length === 0) return "not_owner" as const;
     // Gag 1 from the first idea, or untouched pre-filled gags replaced after a
-    // changed note (lib/gags/prefill.ts); a no-op off the Gags step.
-    await enqueueGagPrefill({ reviewId, factId }, tx);
+    // changed note (lib/gags/prefill.ts); a no-op off the Gags step. Never on
+    // the fact sheet: there an idea becomes a gag only when a moderator uses it.
+    if (reviewId != null) await enqueueGagPrefill({ reviewId, factId }, tx);
     return "written" as const;
   });
   if (outcome === "note_changed") {
@@ -371,7 +474,7 @@ export async function runVisualConceptsJob(
   return { ok: true };
 }
 
-/** A job's owner: its own, or, for one queued before owners existed, its review's. */
+/** A job's owner: its own, or, for one queued before owners existed, its review's (a fact-sheet job always carries one). */
 function jobOwner(payload: FactVisualConceptsJobPayload): string | null {
   if (payload.owner) return payload.owner;
   return typeof payload.reviewId === "number" ? reviewConceptOwner(payload.reviewId) : null;
@@ -474,6 +577,46 @@ export async function buildVisualConceptsResponse(review: ConceptsRow & { id: nu
   return assembleConceptsResponse(review, async (blob) => {
     if (blob.reviewId !== review.id) return "review_mismatch";
     const resolved = await resolveVisualConceptCycle(review.id);
+    if (!resolved.ok) return "input_hash_mismatch";
+    const cycle = { ...resolved.cycle, factText: factTextForFreshness(resolved.cycle.factText, blob.factTextUsed) };
+    if (blob.inputHash !== (await computeCurrentInputHash(cycle))) return "input_hash_mismatch";
+    return undefined;
+  });
+}
+
+/**
+ * The `visualConcepts` block for an approved fact's sheet (plan
+ * PLAN_FACT_SHEET_GAG_IDEAS.md), or why the sheet may not show it (a fact in
+ * moderation, never approved, or missing). The ideas are current only when a
+ * fact-sheet generation wrote them and their inputs (the fact, every gag not
+ * removed from the draft, the engine) are unchanged; a review's leftover ideas
+ * read as `source_mismatch`. Status is read by owner: "pending" only while a
+ * fact-sheet generation holds the fact, since a review's job that started
+ * after its approval retires without clearing its own "pending". The read
+ * writes nothing.
+ */
+export async function factSheetVisualConcepts(factId: number): Promise<VisualConceptsResponse | FactSheetIdeasRefused> {
+  const refused = await factSheetIdeasBlocker(factId);
+  if (refused) return refused;
+  const [row] = await db
+    .select({
+      visualConceptStatus: factsTable.visualConceptStatus,
+      visualConceptOwner: factsTable.visualConceptOwner,
+      visualConceptCandidates: factsTable.visualConceptCandidates,
+      humorNote: factsTable.humorNote,
+      humorNoteApprovedBy: factsTable.humorNoteApprovedBy,
+      humorNoteApprovedAt: factsTable.humorNoteApprovedAt,
+    })
+    .from(factsTable)
+    .where(eq(factsTable.id, factId))
+    .limit(1);
+  if (!row) return new FactSheetIdeasRefused("FACT_NOT_FOUND", "Fact not found.");
+  const status = row.visualConceptStatus === "pending" && !isFactSheetConceptOwner(row.visualConceptOwner)
+    ? null
+    : row.visualConceptStatus;
+  return assembleConceptsResponse({ ...row, visualConceptStatus: status }, async (blob) => {
+    if (blob.source !== "fact_sheet") return "source_mismatch";
+    const resolved = await resolveFactSheetConceptCycle(factId);
     if (!resolved.ok) return "input_hash_mismatch";
     const cycle = { ...resolved.cycle, factText: factTextForFreshness(resolved.cycle.factText, blob.factTextUsed) };
     if (blob.inputHash !== (await computeCurrentInputHash(cycle))) return "input_hash_mismatch";

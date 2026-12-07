@@ -4,7 +4,7 @@
  * an additional gag, or in place of a named one. Each saves the idea at once
  * as that gag's change, which reaches users only once a test render of it is
  * approved as the gag's example. Shared by the moderation review's Gags step
- * and the Facts editor's Draft more gags, so the two offer the same actions.
+ * and the fact sheet's gag ideas, so the two offer the same actions.
  */
 import { useCallback, useMemo, useState } from "react";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, withCandidateConceptDraft, type FactGagsView, type VisualPromptStrategyOverride } from "@workspace/api-zod";

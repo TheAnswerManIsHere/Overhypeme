@@ -336,17 +336,17 @@ export const visualConceptProvenanceSchema = z.object({
 });
 export type VisualConceptProvenance = z.infer<typeof visualConceptProvenanceSchema>;
 
-/** Where a generation read its fact: a review's staging fact (the only
- *  source since Draft more gags on a live fact was removed; migration 0157). */
-export const VISUAL_CONCEPT_SOURCE_VALUES = ["staging_fact"] as const;
+/** Where a generation read its fact: a review's staging fact, or an approved
+ *  fact from its fact sheet (plan docs/plans/PLAN_FACT_SHEET_GAG_IDEAS.md). */
+export const VISUAL_CONCEPT_SOURCE_VALUES = ["staging_fact", "fact_sheet"] as const;
 export type VisualConceptSource = (typeof VISUAL_CONCEPT_SOURCE_VALUES)[number];
 
 export const visualConceptCandidatesBlobSchema = z.object({
   candidates: z.array(storedCandidateConceptSchema),
   generatedAt: z.string(),
   provenance: visualConceptProvenanceSchema,
-  /** The review cycle these candidates were drafted for. */
-  reviewId: z.number(),
+  /** The review cycle these candidates were drafted for; null for a fact-sheet generation. */
+  reviewId: z.number().nullable(),
   source: z.enum(VISUAL_CONCEPT_SOURCE_VALUES),
   /** Hash over the render-affecting inputs — see buildVisualConceptInputHash. */
   inputHash: z.string(),
@@ -374,6 +374,8 @@ export type VisualConceptStatus = "pending" | "ok" | "failed";
 
 export type VisualConceptStaleReason =
   | "review_mismatch"
+  /** Read on the fact sheet: these ideas were written in moderation. */
+  | "source_mismatch"
   | "input_hash_mismatch"
   /** A saved humor note differs from the one these gags were written under. */
   | "humor_note_changed";

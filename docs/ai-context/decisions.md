@@ -13,6 +13,12 @@
 
 ---
 
+### 2026-12-07 · AI gag ideas return on an approved fact's sheet, writing only to its draft (Issue #1684, Q1: 1, Q2: 1)
+- **Decision:** the moderation screen's gag ideas panel (Generate, three ideas, "Use as another gag" / "Replace Gag N", the humor note) is on the Gags tab of an approved fact's sheet. Using an idea changes only the fact's draft; members see nothing until "Publish changes". Generation is refused while a review is open. The moderation screen is unchanged. It keeps moderation's correction call and retries, so one Generate can cost more than one paid call (Q1: 1), and a fact-sheet batch may replace a closed review's unused leftover ideas (Q2: 1). This restores, in a new form, the Draft more gags the 2026-11-21 entry removed (that part of it is superseded): the owner is `fact:<factId>:<uuid>` and the source `fact_sheet`; live editing outside the draft stays retired.
+- **Why:** David, 2026-12-07: adding gags after approval is otherwise blank-page authoring. The draft-and-publish model the 2026-11-21 entry built is what makes this safe now: an idea can no longer reach members unreviewed.
+- **Reference:** Issue #1684; `docs/plans/PLAN_FACT_SHEET_GAG_IDEAS.md`; `visual-pipeline.md`, *Gag ideas on an approved fact's sheet*.
+- **Revisit if:** fact-sheet generations need their own budget or rate limit apart from moderation's.
+
 ### 2026-12-05 · The per-pass dependency sweep runs only for an unparked High or Critical production advisory (`/maintenance`, Q2: 1)
 - **Decision:** David, 2026-12-05, answered Q2 with 1. A `/maintenance` pass runs `pnpm audit --prod` every time, and runs a grouped in-range sweep only when that audit shows a High or Critical production row that is not parked elsewhere in `deferred-work.md`. Moderate and low rows are left to Dependabot.
 - **Supersedes:** "the `/maintenance` sweep stays" (David, 2026-10-13, `deferred-work.md`, *~40 lower-severity Dependabot alerts*) and that entry's trigger "At each `/maintenance` pass, run a sweep".
