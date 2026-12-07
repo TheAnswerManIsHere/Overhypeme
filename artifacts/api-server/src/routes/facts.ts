@@ -26,6 +26,8 @@ import {
   ListCommentsParams, ListCommentsQueryParams, AddCommentParams, AddCommentBody,
 } from "@workspace/api-zod";
 import { factMatches } from "../lib/textMatch";
+import { heroPictures } from "../lib/heroPictures";
+import { z } from "zod";
 
 const router: IRouter = Router();
 
@@ -100,6 +102,18 @@ router.get("/facts/opening-tab", async (_req: Request, res: Response) => {
 });
 
 // GET /facts/:factId
+// The Facts page hero card's pictures (Issue #1673, prototype): for the facts
+// on screen, the member's own Overhype of themselves, else the gag example.
+// Registered before `/facts/:factId`, which would read the path as an id.
+const heroPicturesQuery = z.object({ ids: z.string().regex(/^\d+(,\d+){0,49}$/) });
+router.get("/facts/hero-pictures", async (req: Request, res: Response) => {
+  const q = heroPicturesQuery.safeParse(req.query);
+  if (!q.success) { res.status(400).json({ error: "ids: up to 50 fact ids, comma-separated" }); return; }
+  const ids = [...new Set(q.data.ids.split(",").map(Number))];
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ pictures: await heroPictures(ids, req.user?.id ?? null) });
+});
+
 router.get("/facts/:factId", async (req: Request, res: Response) => {
   const parsed = GetFactParams.safeParse(req.params);
   if (!parsed.success) { res.status(400).json({ error: "Invalid params" }); return; }
