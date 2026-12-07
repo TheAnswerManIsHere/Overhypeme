@@ -19,6 +19,7 @@ import { readCreditMode } from "../lib/credits/mode";
 import { pageParams } from "../lib/pageParams";
 import { logger } from "../lib/logger";
 import { adminLabel, requireAdmin } from "./admin";
+import { bounded, int, pageQuery, text, textId } from "../lib/adminInputBounds";
 
 const router: IRouter = Router();
 
@@ -33,7 +34,10 @@ const adjustmentBody = z.object({
 /** One page of a member's ledger (Admin → Users, the Credits tab pages it with Show more). */
 const CREDIT_LEDGER_ADMIN_PAGE = 50;
 
-router.get("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/users/:id/credits", requireAdmin, bounded({
+  params: z.strictObject({ id: textId }),
+  query: z.strictObject(pageQuery()),
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"]);
   const { offset, limit } = pageParams(req.query, CREDIT_LEDGER_ADMIN_PAGE);
   // The Stripe mode is read once, so the balance, the page and the total describe the same mode.
@@ -48,7 +52,14 @@ router.get("/admin/users/:id/credits", requireAdmin, async (req: Request, res: R
   res.json({ balance, entries, total, offset, limit });
 });
 
-router.post("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/credits", requireAdmin, bounded({
+  params: z.strictObject({ id: textId }),
+  body: z.strictObject({
+    credits: int(-ADMIN_ADJUSTMENT_MAX, ADMIN_ADJUSTMENT_MAX).optional(),
+    note: text(ADMIN_ADJUSTMENT_NOTE_MAX).optional(),
+    requestId: text(36).optional(),
+  }),
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"]);
   const parsed = adjustmentBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid adjustment" }); return; }
