@@ -73,6 +73,7 @@ async function insertMeme(opts: {
   isPublic?: boolean;
   deletedAt?: Date | null;
   reactionTotal?: number;
+  reactionPeople?: number;
   createdAt?: Date;
 }): Promise<{ id: number; permalinkSlug: string }> {
   const [row] = await db
@@ -86,6 +87,7 @@ async function insertMeme(opts: {
       isPublic: opts.isPublic ?? true,
       deletedAt: opts.deletedAt ?? null,
       ...(opts.reactionTotal !== undefined ? { reactionTotal: opts.reactionTotal } : {}),
+      ...(opts.reactionPeople !== undefined ? { reactionPeople: opts.reactionPeople } : {}),
       ...(opts.createdAt !== undefined ? { createdAt: opts.createdAt } : {}),
     })
     .returning();
@@ -214,19 +216,20 @@ describe("GET /facts/:factId/memes", () => {
     assert.ok(!ids.includes(privateMeme.id), "the private meme is omitted");
   });
 
-  it("defaults to top sort: orders memes by reactionTotal desc, createdAt desc tiebreak", async () => {
+  it("defaults to top sort: orders memes by the people who reacted (reactionPeople) desc, createdAt desc tiebreak", async () => {
     const userId = await createTestUser();
     const factId = await insertFact("seed", { submittedById: userId });
     const oldDate = new Date("2025-01-01T00:00:00Z");
     const newDate = new Date("2025-06-01T00:00:00Z");
-    const a = await insertMeme({ factId, reactionTotal: 1, createdAt: oldDate });
-    const b = await insertMeme({ factId, reactionTotal: 5, createdAt: oldDate });
-    const c = await insertMeme({ factId, reactionTotal: 5, createdAt: newDate });
+    // a has the most emotions but the fewest people: people rank (Issue #1625).
+    const a = await insertMeme({ factId, reactionTotal: 9, reactionPeople: 1, createdAt: oldDate });
+    const b = await insertMeme({ factId, reactionTotal: 5, reactionPeople: 5, createdAt: oldDate });
+    const c = await insertMeme({ factId, reactionTotal: 5, reactionPeople: 5, createdAt: newDate });
 
     const res = await request(makeApp()).get(`/facts/${factId}/memes`);
     assert.equal(res.status, 200);
     const ids = res.body.memes.map((m: { id: number }) => m.id);
-    // c (5 hearts, newer) → b (5 hearts, older) → a (1 heart)
+    // c (5 people, newer) → b (5 people, older) → a (1 person)
     assert.deepEqual(ids, [c.id, b.id, a.id]);
   });
 

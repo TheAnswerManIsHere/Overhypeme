@@ -258,9 +258,9 @@ describe("comments and restrictions", () => {
     const list = await request(app).get(`/api/facts/${factId}/comments`);
     assert.ok(!(list.body.comments as Array<{ id: number }>).some((c) => c.id === commentId), "not listed");
     const reactions = buildTestApp({ kind: "authenticated", userId: author }, express.Router().use(reactionsRouter));
-    assert.equal((await request(reactions).put(`/api/reactions/comment/${commentId}`).send({ reaction: "love" })).status, 404, "no reaction on a hidden comment");
+    assert.equal((await request(reactions).put(`/api/reactions/comment/${commentId}`).send({ reaction: "love", on: true })).status, 404, "no reaction on a hidden comment");
     const r2 = await placeRestriction(db, { kind: "fact", key: f.id, cause: "report" });
-    assert.equal((await request(reactions).put(`/api/reactions/fact/${f.id}`).send({ reaction: "like" })).status, 404, "no reaction on a hidden fact");
+    assert.equal((await request(reactions).put(`/api/reactions/fact/${f.id}`).send({ reaction: "like", on: true })).status, 404, "no reaction on a hidden fact");
     await liftRestrictions(db, { id: r2 }, { liftedBy: admin, reason: "test" });
   });
 
@@ -268,8 +268,8 @@ describe("comments and restrictions", () => {
     const author = await user();
     const hearter = await user();
     const commentId = await visibleComment(author);
-    const { setReaction } = await import("../lib/reactions.js");
-    const results = await Promise.allSettled([setReaction(hearter, "comment", commentId, "love"), deleteComment(commentId, { admin: true })]);
+    const { toggleReaction } = await import("../lib/reactions.js");
+    const results = await Promise.allSettled([toggleReaction(hearter, "comment", commentId, "love", true), deleteComment(commentId, { admin: true })]);
     for (const r of results) {
       if (r.status === "rejected") assert.doesNotMatch(String(r.reason), /deadlock/i, "no deadlock");
     }

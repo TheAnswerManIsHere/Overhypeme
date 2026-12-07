@@ -1028,10 +1028,13 @@ the tag `pre-cut/merch`.
 One of 👍 🔥 😂 ❤️ 🤯, shown with its count, or the small 👎, which is never
 counted or shown to anyone but admins. Every fact, meme, Overhype and comment
 takes the row, and any content a person can have an opinion about will. A
-verified member holds one reaction per item: tapping another switches it,
-tapping their own clears it. For a fact's all-time standing (Wilson, which
-drives the [Facts page](#facts-page)'s G.O.A.T tab and a fact's rank) any of the five counts as up
-and 👎 as down. Search does **not** factor reactions in. Replaced the fact
+verified member may hold several of the five on one item, each turned on and
+off by tapping it; 👎 is held alone (choosing it clears the five, and choosing
+any of the five clears it; Issue #1625). An emoji's count is the people who
+chose it, and every number shown adds those counts (emotions); anything that
+ranks counts a person once. For a fact's all-time standing (Wilson, which
+drives the [Facts page](#facts-page)'s G.O.A.T tab and a fact's rank) a person holding any of the five counts as up
+and a person holding 👎 as down. Search does **not** factor reactions in. Replaced the fact
 **rating** (up or down) and the meme and comment **heart** in launch Phase 6
 (migration 0199: an up became 👍, a heart ❤️, a down 👎).
 → [community-and-engagement](./community-and-engagement.md)

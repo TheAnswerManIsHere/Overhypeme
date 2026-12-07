@@ -263,7 +263,7 @@ describe("the privacy rule holds on every meme surface", () => {
           if (want !== "viewable") assert.equal(intent.status, want === "removed" ? 410 : 404, `share intent: ${who}`);
         }
 
-        const reaction = await request(a).put(`/api/reactions/meme/${m.id}`).send({ reaction: "fire" });
+        const reaction = await request(a).put(`/api/reactions/meme/${m.id}`).send({ reaction: "fire", on: true });
         assert.equal(reaction.status, want === "viewable" ? 200 : 404, `reaction: ${who}`);
       }
 
@@ -335,7 +335,7 @@ describe("the privacy rule holds on every Overhype surface", () => {
           if (restricted) assert.equal(own.status, 403, `owner byte route refuses a restricted Overhype: ${who}`);
           else assert.notEqual(own.status, 403, `owner byte route serves an unrestricted Overhype: ${who} got ${own.status}`);
         }
-        const reaction = await request(a).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "mindblown" });
+        const reaction = await request(a).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "mindblown", on: true });
         assert.equal(reaction.status, want === "viewable" ? 200 : 404, `reaction: ${who}`);
       }
     });
@@ -355,7 +355,7 @@ describe("the privacy rule holds on every Overhype surface", () => {
     for (const v of VIEWERS) {
       assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}`)).status, 404, v);
       assert.equal((await request(app(v)).get(`/api/overhypes/${o.slug}/image`)).status, 404, v);
-      if (v !== "anon") assert.equal((await request(app(v)).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "like" })).status, 404, `reaction: ${v}`);
+      if (v !== "anon") assert.equal((await request(app(v)).put(`/api/reactions/overhype/${o.id}`).send({ reaction: "like", on: true })).status, 404, `reaction: ${v}`);
     }
   });
 });

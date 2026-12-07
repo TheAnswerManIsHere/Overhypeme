@@ -304,7 +304,7 @@ router.get("/facts/:factId/comments", async (req: Request, res: Response) => {
 
   const orderBy = sort === "new"
     ? [desc(commentsTable.createdAt)]
-    : [desc(commentsTable.reactionTotal), desc(commentsTable.createdAt)];
+    : [desc(commentsTable.reactionPeople), desc(commentsTable.createdAt)];
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
 
   // The viewer's own comments still waiting for review are shown to them, and

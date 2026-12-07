@@ -49,8 +49,9 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
     db.select(tally(sql`${userAiImagesTable.reactionTotal}`)).from(userAiImagesTable)
       .innerJoin(factsTable, eq(factsTable.id, userAiImagesTable.factId))
       .where(and(eq(userAiImagesTable.userId, userId), overhypeListable())),
-    // A fact's upvotes are the sum of its five counted reactions (0199); downvotes are the 👎.
-    db.select(tally(sql`${factsTable.upvotes}`)).from(factsTable)
+    // Reactions received count emotions, as everywhere they are shown: the sum
+    // of a fact's five counts. Its upvotes count people (Issue #1625).
+    db.select(tally(sql`(SELECT coalesce(sum(v::int), 0) FROM jsonb_each_text(${factsTable.reactionCounts}) AS c(k, v))`)).from(factsTable)
       .where(and(eq(factsTable.submittedById, userId), factPublic())),
   ]);
   if (!u) return null;

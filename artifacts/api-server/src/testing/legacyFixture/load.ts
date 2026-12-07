@@ -185,6 +185,9 @@ export async function loadFixtureRows(
     // (up, heart, down); they convert, and every target's stored counts are
     // derived from them, as on a migrated database.
     await client.query(migrationSql("0199_reactions_row"));
+    // 0223 again, whole: each converted reaction becomes a one-element set,
+    // and every target's stored numbers are derived from the sets.
+    await client.query(migrationSql("0223_reactions_set"));
     // 0203 again, whole: every onboarded account gets the handle a migrated
     // database would hold, derived from its synthetic display name.
     await client.query(migrationSql("0203_handles"));
