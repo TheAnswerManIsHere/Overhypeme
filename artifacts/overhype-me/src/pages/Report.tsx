@@ -2,7 +2,7 @@
  * @purpose Report something (launch Phase 9, increments 2 and 3; a copyright notice asks for the postal address and telephone the published policy lists): one page for every report, reachable from the footer by anyone. A signed-in member can report spam, harassment or hate, sexual or violent content, or something else; anyone, signed in or not, can report something involving a minor, a picture of themselves (or about them) without permission, or copyright, each with the statements the law and our published policy require. The item is named by its link; `?link=` prefills it, and `?category=` the category (the Report control on each item sends its legal reports here, Issue #1634).
  * @subsystem community
  */
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { Link, useSearch } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -36,6 +36,16 @@ export default function Report() {
   const [intimate, setIntimate] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  // A signed-in member's name and email start filled in from their account, still
+  // editable (David, UAT of PR #1648, step T6). Only an empty field is filled, so
+  // nothing typed is overwritten when the account arrives after the page. The
+  // signature is never filled: it is typed, as the statement it signs.
+  useEffect(() => {
+    if (!user) return;
+    const accountName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.displayName?.trim() || "";
+    setName((n) => n || accountName);
+    setEmail((e) => e || user.email?.trim() || "");
+  }, [user]);
   const [onBehalfOf, setOnBehalfOf] = useState("");
   const [work, setWork] = useState("");
   const [address, setAddress] = useState("");
