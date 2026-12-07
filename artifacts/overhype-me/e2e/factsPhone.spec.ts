@@ -222,6 +222,68 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect(page.getByTestId("hero-placeholder")).toBeVisible();
   });
 
+  test.describe("a swipe on a touch screen (version 5: little momentum, one or two facts)", () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    /** A real touch swipe on the list from y0 to y1, as fast as the browser takes it, then lifted at once. */
+    async function swipe(page: Page, y0: number, y1: number) {
+      const cdp = await page.context().newCDPSession(page);
+      const point = (y: number) => [{ x: 195, y, id: 1 }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(y0) });
+      for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y0 + ((y1 - y0) * i) / 6) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    }
+
+    /** At rest: the hero is in focus and the fact below it is wholly beneath its edge. */
+    async function expectAtRest(page: Page) {
+      await expect.poll(async () => (await heroAt(page)).blur, { timeout: 3000 }).toBe(0);
+      await expect.poll(async () => page.evaluate(() => {
+        const pin = document.querySelector('[data-testid="hero-pin"]')!.getBoundingClientRect();
+        const next = [...document.querySelectorAll('[data-testid="hero-compact-card"]')]
+          .map((c) => c.getBoundingClientRect()).find((r) => r.bottom > pin.bottom + 2);
+        return next ? next.top >= pin.bottom - 1 : true;
+      }), { timeout: 3000 }).toBe(true);
+    }
+
+    // The one-or-two-facts rule itself is releaseTarget.test.ts; this proves the swipe drives it, with no native momentum.
+    test("a quick swipe up lands one or two facts on, a swipe down comes back, and each ends at rest, in focus", async ({ page }) => {
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.goto("/goat");
+      await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+      const id = async () => Number((await heroAt(page)).id) - 9100;
+      await swipe(page, 770, 630);
+      await expectAtRest(page);
+      const up = await id();
+      expect(up).toBeGreaterThanOrEqual(1);
+      expect(up).toBeLessThanOrEqual(2);
+      await expect(page.getByTestId("hero-fact-list")).toHaveAttribute("data-release-from", "0");
+      // Nothing keeps moving after the glide: no native momentum.
+      const y = await page.evaluate(() => scrollY);
+      await page.waitForTimeout(600);
+      expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(4);
+      await swipe(page, 600, 740);
+      await expectAtRest(page);
+      expect(await id()).toBeLessThan(up);
+    });
+
+    test("a drag that stops before lifting settles where it is, with no fling", async ({ page }) => {
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.goto("/goat");
+      const cdp = await page.context().newCDPSession(page);
+      const point = (y: number) => [{ x: 195, y, id: 1 }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(780) });
+      for (let y = 780; y >= 740; y -= 10) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y) }); await page.waitForTimeout(16); }
+      await page.waitForTimeout(250); // held still
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+      await expectAtRest(page);
+      await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+    });
+  });
+
   for (const path of ["/hot", "/goat", "/fresh", "/discover"]) {
     test(`the hero list loads on ${path}`, async ({ page }) => {
       await stubPublicFacts(page, { facts: FACTS });
