@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { contentReportsTable } from "@workspace/db/schema";
 import { requireAdmin } from "./admin";
+import { bounded, text, textId } from "../lib/adminInputBounds";
 import { referenceFor } from "../lib/reports/mail";
 import { accountRestrictionOf, lastRestoreOf, restoreSomeoneElse } from "../lib/reports/someoneElse";
 import { adminId } from "./reportRouteHelpers";
@@ -33,7 +34,7 @@ export interface SomeoneElseAbuseView {
 }
 
 // GET /admin/users/:id/someone-else — the abuse indication.
-router.get("/admin/users/:id/someone-else", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/users/:id/someone-else", requireAdmin, bounded({ params: z.strictObject({ id: textId }) }), async (req: Request, res: Response) => {
   const userId = String(req.params["id"] ?? "");
   const current = await accountRestrictionOf(userId, db);
   let report: NonNullable<SomeoneElseAbuseView["restricted"]>["report"] = null;
@@ -54,7 +55,10 @@ router.get("/admin/users/:id/someone-else", requireAdmin, async (req: Request, r
 const Restore = z.object({ reason: z.string().trim().min(1).max(500) });
 
 // POST /admin/users/:id/someone-else/restore — body { reason }. Switches Someone Else back on for this account, and nothing else.
-router.post("/admin/users/:id/someone-else/restore", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/someone-else/restore", requireAdmin, bounded({
+  params: z.strictObject({ id: textId }),
+  body: z.strictObject({ reason: text(500).optional() }),
+}), async (req: Request, res: Response) => {
   const parsed = Restore.safeParse(req.body ?? {});
   if (!parsed.success) { res.status(400).json({ error: "Say why Someone Else is restored. Only admins see it." }); return; }
   const userId = String(req.params["id"] ?? "");

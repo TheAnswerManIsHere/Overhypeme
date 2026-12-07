@@ -10,6 +10,7 @@ import type { EmailSuppressionReason } from "@workspace/db/schema";
 import { logger } from "../lib/logger";
 import { readEmailCounts } from "../lib/emailCounts";
 import { requireAdmin } from "./admin";
+import { bounded } from "../lib/adminInputBounds";
 
 const router: IRouter = Router();
 
@@ -66,7 +67,7 @@ router.put("/users/me/email-choices", async (req: Request, res: Response) => {
 });
 
 // GET /admin/email-counts — the admin dashboard's email panel (launch Phase 12, increment 5): counts only.
-router.get("/admin/email-counts", requireAdmin, async (_req: Request, res: Response) => {
+router.get("/admin/email-counts", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   res.set("cache-control", "no-store");
   try {
     // The sign-up records are filed first (Issue #1535): a sign-up the

@@ -9,6 +9,8 @@ import { eq } from "drizzle-orm";
 import { ageInYears, MINIMUM_AGE } from "../lib/eligibility";
 import { logger } from "../lib/logger";
 import { requireAdmin } from "./admin";
+import { z } from "zod";
+import { bounded, text, textId } from "../lib/adminInputBounds";
 import { memberChanges, recordMemberAction } from "../lib/memberAudit";
 
 const router: IRouter = Router();
@@ -16,7 +18,10 @@ const router: IRouter = Router();
 // POST /admin/users/:id/correct-date-of-birth — body { dateOfBirth: "YYYY-MM-DD" }.
 // Only an adult date is a correction: a date under 18 would leave the account
 // under age by its stored date, so it is refused rather than stored.
-router.post("/admin/users/:id/correct-date-of-birth", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/correct-date-of-birth", requireAdmin, bounded({
+  params: z.strictObject({ id: textId }),
+  body: z.strictObject({ dateOfBirth: text(40).optional() }),
+}), async (req: Request, res: Response) => {
   const id = String(req.params["id"] ?? "");
   const dateOfBirth = typeof req.body?.dateOfBirth === "string" ? req.body.dateOfBirth.trim() : "";
   const age = ageInYears(dateOfBirth);
