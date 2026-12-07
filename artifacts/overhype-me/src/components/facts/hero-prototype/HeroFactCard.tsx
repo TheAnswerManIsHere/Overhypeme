@@ -1,10 +1,10 @@
 /**
- * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md §2): the Facts page's hero card on a phone — about half the screen, the picture down one side running most of the card's height (David, 2026-12-07), the fact in the visitor's name, its rank, hashtags and the usual action row; comments open below with the shared draft kept. Settles in with a short scale-and-fade, skipped under reduced motion.
+ * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md §2): the Facts page's hero card on a phone — about half the screen, the picture down one side running most of the card's height (David, 2026-12-07), the fact in the visitor's name, its rank, hashtags and the usual action row; comments open below with the shared draft kept. The list pins and blurs it (HeroFactList).
  * @subsystem public-site
  */
 import { useRef } from "react";
 import { Link } from "wouter";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import type { FactSummary } from "@workspace/api-client-react";
 import { cn } from "@/components/ui/Button";
 import { useRenderIdentity } from "@/hooks/use-identity-gate";
@@ -32,7 +32,6 @@ export function HeroFactCard({ fact, showRank, picture, side }: {
   side: PictureSide;
 }) {
   const { name, pronouns } = useRenderIdentity();
-  const reduce = useReducedMotion();
   const textRef = useRef<HTMLHeadingElement>(null);
   useRecordDisplay(textRef, fact.id);
   const expansion = useFactExpansion();
@@ -41,10 +40,7 @@ export function HeroFactCard({ fact, showRank, picture, side }: {
   const src = picture?.imageUrl ? pictureSrc(picture.imageUrl) : null;
 
   return (
-    <motion.div
-      initial={reduce ? false : { scale: 0.96, opacity: 0.6 }}
-      animate={{ scale: 1, opacity: 1 }}
-      transition={{ duration: 0.25, ease: "easeOut" }}
+    <div
       className="bg-card rounded-[20px] border border-primary/30 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
       data-testid="hero-fact-card"
       data-fact-id={fact.id}
@@ -87,6 +83,6 @@ export function HeroFactCard({ fact, showRank, picture, side }: {
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </div>
   );
 }

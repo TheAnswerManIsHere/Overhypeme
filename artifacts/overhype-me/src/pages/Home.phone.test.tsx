@@ -3,10 +3,8 @@
  * docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md, Testing Plan, "Compact cards" and
  * "Strip eligibility"):
  *   - the hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md):
- *     the first fact is the hero, the rest compact with a slim line (rank on
- *     a ranked tab, reaction total); a tap makes a compact fact the hero; a
- *     comment draft survives a hero change; the picture side switch is
- *     remembered;
+ *     the first fact is the hero, picture on the right, the rest compact
+ *     with a slim line (rank on a ranked tab, reaction total);
  *   - at desktop width the full cards show, as before;
  *   - the returning-visitor strip shows for a named visitor whose previous
  *     visit is a week or more old, once per session, never excluding less
@@ -112,13 +110,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the hero list on a phone (Issue #1673)", () => {
-  it("draws the first fact as the hero and the rest compact, with the rank and reaction total", async () => {
+  // Layout-driven behaviour (the pinned hero, the blur, a crossing or a tap
+  // replacing the hero) is the browser test's: e2e/factsPhone.spec.ts.
+  it("draws the first fact as the hero, picture on the right, and the rest compact, with the rank and reaction total", async () => {
     setPhone(true);
     renderAt("/goat");
     await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryAllByTestId("fact-card")).toHaveLength(0);
     expect(heroId()).toBe(8);
-    expect(compact()).toHaveLength(7);
+    expect(hero().getAttribute("data-picture-side")).toBe("right");
+    expect(compact().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([7, 6, 5, 4, 3, 2, 1]);
     const first = compact()[0]!;
     expect(first.textContent).toContain("fact 7");
     expect(first.textContent).toContain("#21");
@@ -126,42 +127,11 @@ describe("the hero list on a phone (Issue #1673)", () => {
     expect(screen.getByRole("link", { name: "fact 8" }).getAttribute("href")).toBe("/facts/8");
   });
 
-  it("makes a tapped compact fact the hero, and the old hero compact, in the server's order", async () => {
-    setPhone(true);
-    renderAt("/goat");
-    await waitFor(() => expect(listed()).toHaveLength(8));
-    fireEvent.click(screen.getByRole("button", { name: /fact 5/ }));
-    expect(heroId()).toBe(5);
-    const order = screen.getByTestId("hero-fact-list").querySelectorAll("[data-fact-id]");
-    expect([...order].map((e) => Number(e.getAttribute("data-fact-id")))).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
-    expect(compact().map((c) => Number(c.getAttribute("data-fact-id")))).toContain(8);
-  });
-
   it("draws no rank on an unranked tab", async () => {
     setPhone(true);
     renderAt("/fresh");
     await waitFor(() => expect(listed()).toHaveLength(8));
     expect(compact()[0]!.textContent).not.toContain("#");
-  });
-
-  it("keeps a comment draft when another fact becomes the hero and back", async () => {
-    setPhone(true);
-    renderAt("/goat");
-    await waitFor(() => expect(listed()).toHaveLength(8));
-    fireEvent.change(screen.getByLabelText("draft 8"), { target: { value: "half a thought" } });
-    fireEvent.click(screen.getByRole("button", { name: /fact 7/ }));
-    fireEvent.click(screen.getByRole("button", { name: /fact 8/ }));
-    expect((screen.getByLabelText("draft 8") as HTMLTextAreaElement).value).toBe("half a thought");
-  });
-
-  it("puts the picture on the right by default and remembers the switch", async () => {
-    setPhone(true);
-    renderAt("/goat");
-    await waitFor(() => expect(listed()).toHaveLength(8));
-    expect(hero().getAttribute("data-picture-side")).toBe("right");
-    fireEvent.click(screen.getByRole("button", { name: "left" }));
-    expect(hero().getAttribute("data-picture-side")).toBe("left");
-    expect(localStorage.getItem("overhype.heroPictureSide")).toBe("left");
   });
 
   it("are full cards at desktop width", async () => {

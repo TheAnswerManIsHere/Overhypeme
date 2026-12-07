@@ -1,8 +1,7 @@
 /**
- * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md): the hero card's pictures for the facts on screen, from `GET /api/facts/hero-pictures` (the server chooses: the member's own Overhype of themselves, else the gag example, else none — the card then draws the placeholder, Q18), and the picture side the visitor picked on the switch (remembered in this browser).
+ * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md): the hero card's pictures for the facts on screen, from `GET /api/facts/hero-pictures` (the server chooses: the member's own Overhype of themselves, else the gag example, else none — the card then draws the placeholder, Q18). The picture sits on the right (David, 2026-12-07, version 1's answers).
  * @subsystem public-site
  */
-import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 export type HeroPicture = { factId: number; imageUrl: string | null; source: "own" | "example" | null };
@@ -30,12 +29,3 @@ export function pictureSrc(url: string): string {
 }
 
 export type PictureSide = "left" | "right";
-const SIDE_KEY = "overhype.heroPictureSide";
-
-export function usePictureSide(): [PictureSide, (s: PictureSide) => void] {
-  const [side, setSide] = useState<PictureSide>(() => {
-    try { return localStorage.getItem(SIDE_KEY) === "left" ? "left" : "right"; } catch { return "right"; }
-  });
-  useEffect(() => { try { localStorage.setItem(SIDE_KEY, side); } catch { /* private mode */ } }, [side]);
-  return [side, setSide];
-}
