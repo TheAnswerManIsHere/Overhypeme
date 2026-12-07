@@ -95,7 +95,8 @@ describe("StripeCheckPanel", () => {
     await screen.findByTestId("stripe-check-running");
     expect(onChanged).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId("stripe-check-running")).toBeNull(), { timeout: 5_000 });
-    expect(onChanged).toHaveBeenCalledTimes(1);
+    // The callback runs in a passive effect after the commit that removed the line, so it is awaited, not read at once.
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByTestId("stripe-check-repair"));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
   });
