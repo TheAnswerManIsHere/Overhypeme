@@ -563,6 +563,17 @@ break the SPA's inline scripts. Deliberate, env/route-aware choices:
   policy) via `e2e/servers/builtSite.mjs`, runs the journeys there, proves a
   disallowed script is blocked (`enforcedWebCsp.spec.ts`), and fails on any
   report the browser files (`assertNoCspReports.mjs`).
+- **What the platform and the edge add is checked on the live site, daily**
+  (Issue #1134). The shard above sees only our build; Replit's publish pane
+  and Cloudflare's edge once each added a script to every production page
+  that no test could see (Issue #1124). `scripts/check-live-scripts.mjs`, run
+  by `.github/workflows/live-site-check.yml` daily and on demand, loads public
+  pages of https://overhype.me in Chromium and fails when a page contacts a
+  host outside the providers it allows (Google Analytics, PostHog, Sentry,
+  Cloudflare), when the live Privacy page stops naming one of those, when
+  `/unavailable` has any script or contacts anything outside, or when the
+  policy blocked something put in a page. A new provider is added there in
+  the change that discloses it.
 - **`report-uri` only, never `report-to`**, on both servers: Chromium ignores
   `report-uri` whenever `report-to` is present, and measured on 2026-11-25 in
   headless Chromium the `report-to` path delivered nothing in 75 seconds while

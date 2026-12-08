@@ -32,6 +32,7 @@ export const TEST_PURCHASE_REFUSAL_MESSAGE = "Buying is open to testers only rig
 export interface TestPurchaseSubject {
   id: string;
   email: string | null;
+  emailVerifiedAt: Date | string | null;
   isAdmin: boolean | null;
   mayTestPurchase: boolean | null;
 }

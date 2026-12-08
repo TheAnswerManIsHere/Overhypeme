@@ -5,12 +5,12 @@
  *   - First fact visible: at 390×844 a named visitor sees the open tab's first
  *     card whole without scrolling, with and without the returning strip;
  *   - The hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md §3
- *     `scripted` lane): the hero fills about half the screen with a compact
- *     fact visible below it, with and without the strip; version 2 (David,
- *     2026-12-07): the hero stays pinned, the next fact scrolls over it and
- *     blurs it, and replaces it once wholly across; a tap does the same
- *     quickly; the three picture cases, on the right; the hero's text opens
- *     the fact page; desktop keeps its two columns;
+ *     `scripted` lane): the first card fills about half the screen with the next
+ *     card visible below it, with and without the strip; version 7 (David,
+ *     2026-12-07): every fact a hero-size card; each swipe moves exactly one
+ *     card and snaps it below the bar on a smooth glide, with no momentum; a
+ *     wheel snaps to the nearest; the three picture cases, on the right; a
+ *     card's text opens the fact page; desktop keeps its two columns;
  *   - Name editing: signed out, the name changes from the top bar on a phone,
  *     on the Facts page and on a fact page, and the name row is gone;
  *   - Seen list: a fact shown on a fact page counts as seen in this browser;
@@ -34,16 +34,16 @@ async function seen(page: Page): Promise<number[]> {
   return page.evaluate(() => JSON.parse(localStorage.getItem("overhype_seen_facts") ?? "[]") as number[]);
 }
 
-/** The hero sits whole below the sticky bars, takes about half the screen, and a compact fact shows below it. */
+/** The first card sits whole below the sticky bars, takes about half the screen, and the next card shows below it. */
 async function expectFirstCardWhole(page: Page) {
-  const card = page.getByTestId("hero-fact-card");
+  const card = page.getByTestId("hero-fact-card").first();
   await expect(card).toBeVisible();
   const box = (await card.boundingBox())!;
   const tabs = (await page.getByTestId("fact-tabs").boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
   expect(box.y + box.height).toBeLessThanOrEqual(PHONE.height);
   expect(box.height).toBeGreaterThan(PHONE.height * 0.4);
-  const next = (await page.getByTestId("hero-compact-card").first().boundingBox())!;
+  const next = (await page.getByTestId("hero-fact-card").nth(1).boundingBox())!;
   expect(next.y).toBeLessThan(PHONE.height - 24);
 }
 
@@ -63,11 +63,25 @@ async function stubHeroPictures(page: Page) {
   await page.route(/\/api\/(memes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
 }
 
-/** The hero's vertical place on screen, and which fact it is. */
-async function heroAt(page: Page) {
-  const pin = page.getByTestId("hero-pin");
-  const box = (await pin.boundingBox())!;
-  return { y: Math.round(box.y), id: await page.getByTestId("hero-fact-card").getAttribute("data-fact-id"), blur: Number(await pin.getAttribute("data-blur") ?? "0") };
+
+/** The card resting just below the sticky bar (within a few pixels), or null while none is. */
+async function restingCard(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const bar = document.querySelector('[data-testid="fact-tabs"]')!.closest(".sticky")!.getBoundingClientRect();
+    const c = [...document.querySelectorAll('[data-testid="hero-fact-card"]')].find((e) => Math.abs(e.getBoundingClientRect().top - (bar.bottom + 12)) < 3);
+    return c?.getAttribute("data-fact-id") ?? null;
+  });
+}
+
+/** A real touch swipe on the list from y0 to y1, as fast as the browser takes it (`hold` ms still before lifting), then lifted. */
+async function swipe(page: Page, y0: number, y1: number, hold = 0) {
+  const cdp = await page.context().newCDPSession(page);
+  const point = (y: number) => [{ x: 195, y, id: 1 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(y0) });
+  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y0 + ((y1 - y0) * i) / 6) });
+  if (hold) await page.waitForTimeout(hold);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
 }
 
 test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
@@ -95,194 +109,79 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expectFirstCardWhole(page);
   });
 
-  test("the hero stays pinned; the next fact scrolls over it, blurs it, and replaces it once wholly across", async ({ page }, info) => {
-    await stubPublicFacts(page, { facts: FACTS });
-    await stubHeroPictures(page);
-    await page.goto("/goat");
-    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
-    await page.mouse.move(195, 700);
-    await page.mouse.wheel(0, 40);
-    await expect.poll(async () => (await heroAt(page)).y).toBeGreaterThan(0);
-    const pinned = (await heroAt(page)).y;
-    // Step the next fact up across the hero's bottom edge.
-    let sawBlur = false;
-    for (let i = 0; i < 40; i++) {
-      await page.mouse.wheel(0, 12);
-      await page.waitForTimeout(40);
-      const h = await heroAt(page);
-      expect(Math.abs(h.y - pinned)).toBeLessThan(2);
-      if (h.id === "9100" && h.blur > 0.3 && !sawBlur) {
-        sawBlur = true;
-        expect(await page.getByTestId("hero-pin").evaluate((e) => getComputedStyle(e).filter)).toContain("blur");
-        await page.screenshot({ path: info.outputPath("hero-crossing.png") });
-      }
-      if (h.id === "9101") break;
-    }
-    expect(sawBlur).toBe(true);
-    await expect.poll(async () => (await heroAt(page)).id).toBe("9101");
-    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
-    await expect(page.locator('[data-crossed="true"]')).toHaveCount(1);
-    // Scrolling back brings the first fact back.
-    await page.mouse.wheel(0, -600);
-    await expect.poll(async () => (await heroAt(page)).id).toBe("9100");
-  });
-
-  test("released short of halfway, the fact slides back below the hero; past halfway, it finishes crossing; the hero never rests blurred", async ({ page }) => {
-    await stubPublicFacts(page, { facts: FACTS });
-    await stubHeroPictures(page);
-    await page.goto("/goat");
-    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
-    const pin = page.getByTestId("hero-pin");
-    const next = page.locator('[data-testid="hero-compact-card"][data-fact-id="9101"]');
-    const across = async () => {
-      const h = (await pin.boundingBox())!;
-      const n = (await next.boundingBox())!;
-      return (h.y + h.height - n.y) / n.height;
-    };
-    await page.mouse.move(195, 700);
-    // A small nudge: no blur at all (the dead zone), and on release it slides back below.
-    await page.mouse.wheel(0, 30);
-    await page.waitForTimeout(30);
-    expect((await heroAt(page)).blur).toBe(0);
-    await expect.poll(across, { timeout: 3000 }).toBeLessThanOrEqual(0);
-    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
-    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
-    // Further, but short of halfway: blurred while it moves, back below on release.
-    const cardH = (await next.boundingBox())!.height;
-    for (let moved = 0; moved < Math.round(cardH * 0.55) + 10; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
-    const short = await across();
-    expect(short).toBeGreaterThan(0);
-    expect(short).toBeLessThan(0.7);
-    // After release the blur only ever falls: no lag carries it on (version 4: the "flash").
-    const blurs = await page.evaluate(() => new Promise<number[]>((done) => {
-      const pin = document.querySelector('[data-testid="hero-pin"]') as HTMLElement;
-      const out: number[] = []; const t0 = performance.now();
-      const tick = () => { const m = /blur\(([\d.]+)px\)/.exec(getComputedStyle(pin).filter); out.push(m ? Number(m[1]) : 0); performance.now() - t0 < 700 ? requestAnimationFrame(tick) : done(out); };
-      tick();
-    }));
-    for (let i = 1; i < blurs.length; i++) expect(blurs[i]!).toBeLessThanOrEqual(blurs[i - 1]! + 0.05);
-    await expect.poll(across, { timeout: 3000 }).toBeLessThanOrEqual(0);
-    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
-    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
-    // Past halfway: on release it finishes crossing and becomes the hero, in focus.
-    const target = Math.round(cardH * 0.85) + 10;
-    for (let moved = 0; moved < target; moved += 10) { await page.mouse.wheel(0, 10); await page.waitForTimeout(20); }
-    expect(await across()).toBeGreaterThan(0.7);
-    await expect.poll(async () => (await heroAt(page)).id, { timeout: 3000 }).toBe("9101");
-    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
-  });
-
-  test("a tap scrolls a fact quickly across the hero and makes it the hero; its text then opens the fact page", async ({ page }, info) => {
-    await stubPublicFacts(page, { facts: FACTS });
-    await stubHeroPictures(page);
-    await page.goto("/goat");
-    await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
-    // The new hero arrives blurred and clears (version 4): watch the frame it changes.
-    const arrival = page.evaluate(() => new Promise<number>((done) => {
-      const pin = document.querySelector('[data-testid="hero-pin"]') as HTMLElement;
-      const card = () => document.querySelector('[data-testid="hero-fact-card"]')!.getAttribute("data-fact-id");
-      const t0 = performance.now();
-      const tick = () => {
-        if (card() === "9103") { const m = /blur\(([\d.]+)px\)/.exec(getComputedStyle(pin).filter); done(m ? Number(m[1]) : 0); return; }
-        performance.now() - t0 < 3000 ? requestAnimationFrame(tick) : done(-1);
-      };
-      tick();
-    }));
-    await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 4,/ }).click();
-    expect(await arrival).toBeGreaterThan(5);
-    await expect.poll(async () => (await heroAt(page)).id).toBe("9103");
-    await expect.poll(async () => (await heroAt(page)).blur).toBe(0);
-    await page.screenshot({ path: info.outputPath("hero-after-tap.png") });
-    // The crossed facts sit over the hero, hidden; a tap on the hero's own controls still reaches them (Codex, PR #1685).
-    const actions = (await page.getByTestId("hero-fact-card").getByTestId("fact-card-actions").boundingBox())!;
-    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid="hero-fact-card"]') != null, [actions.x + actions.width / 2, actions.y + actions.height / 2]);
-    expect(hit).toBe(true);
-    await page.getByTestId("hero-fact-card").getByRole("link", { name: /Raena phone fact 4,/ }).click();
-    await expect(page).toHaveURL(/\/facts\/9103$/);
-  });
-
-  test("the picture: the member's own, else the example, else the placeholder, on the right", async ({ page }, info) => {
-    await stubPublicFacts(page, { facts: FACTS });
-    await stubHeroPictures(page);
-    await page.goto("/goat");
-    const hero = page.getByTestId("hero-fact-card");
-    await expect(hero).toHaveAttribute("data-picture-source", "own");
-    await expect(hero).toHaveAttribute("data-picture-side", "right");
-    const pic = (await hero.getByTestId("hero-picture").boundingBox())!;
-    const card = (await hero.boundingBox())!;
-    expect(pic.x).toBeGreaterThan(card.x + card.width / 2 - 1);
-    expect(pic.height).toBeGreaterThan(card.height * 0.6);
-    await page.screenshot({ path: info.outputPath("hero-own.png") });
-    await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 2,/ }).click();
-    await expect(hero).toHaveAttribute("data-fact-id", "9101");
-    await expect(hero).toHaveAttribute("data-picture-source", "example");
-    await page.getByTestId("hero-compact-card").filter({ hasText: /phone fact 3,/ }).click();
-    await expect(hero).toHaveAttribute("data-fact-id", "9102");
-    await expect(hero).toHaveAttribute("data-picture-source", "placeholder");
-    await expect(page.getByTestId("hero-placeholder")).toBeVisible();
-  });
-
-  test.describe("a swipe on a touch screen (version 5: little momentum, one or two facts)", () => {
+  test.describe("a swipe on a touch screen (version 7: one card per swipe, no momentum)", () => {
     test.use({ hasTouch: true, isMobile: true });
 
-    /** A real touch swipe on the list from y0 to y1, as fast as the browser takes it, then lifted at once. */
-    async function swipe(page: Page, y0: number, y1: number) {
-      const cdp = await page.context().newCDPSession(page);
-      const point = (y: number) => [{ x: 195, y, id: 1 }];
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(y0) });
-      for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y0 + ((y1 - y0) * i) / 6) });
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await cdp.detach();
-    }
-
-    /** At rest: the hero is in focus and the fact below it is wholly beneath its edge. */
-    async function expectAtRest(page: Page) {
-      await expect.poll(async () => (await heroAt(page)).blur, { timeout: 3000 }).toBe(0);
-      await expect.poll(async () => page.evaluate(() => {
-        const pin = document.querySelector('[data-testid="hero-pin"]')!.getBoundingClientRect();
-        const next = [...document.querySelectorAll('[data-testid="hero-compact-card"]')]
-          .map((c) => c.getBoundingClientRect()).find((r) => r.bottom > pin.bottom + 2);
-        return next ? next.top >= pin.bottom - 1 : true;
-      }), { timeout: 3000 }).toBe(true);
-    }
-
-    // The one-or-two-facts rule itself is releaseTarget.test.ts; this proves the swipe drives it, with no native momentum.
-    test("a quick swipe up lands one or two facts on, a swipe down comes back, and each ends at rest, in focus", async ({ page }) => {
+    test("each swipe moves exactly one card and snaps it just below the bar; a short slow drag snaps back; nothing drifts after", async ({ page }, info) => {
       await stubPublicFacts(page, { facts: FACTS });
       await stubHeroPictures(page);
       await page.goto("/goat");
-      await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
-      const id = async () => Number((await heroAt(page)).id) - 9100;
-      await swipe(page, 770, 630);
-      await expectAtRest(page);
-      const up = await id();
-      expect(up).toBeGreaterThanOrEqual(1);
-      expect(up).toBeLessThanOrEqual(2);
-      await expect(page.getByTestId("hero-fact-list")).toHaveAttribute("data-release-from", "0");
-      // Nothing keeps moving after the glide: no native momentum.
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      // Up, a modest swipe: one card on.
+      await swipe(page, 700, 560);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+      // Up, a long hard flick that native momentum would carry many cards: still one.
+      await swipe(page, 760, 260);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+      await page.screenshot({ path: info.outputPath("hero-v7-rest.png") });
+      // Nothing keeps moving after the snap.
       const y = await page.evaluate(() => scrollY);
       await page.waitForTimeout(600);
-      expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(4);
-      await swipe(page, 600, 740);
-      await expectAtRest(page);
-      expect(await id()).toBeLessThan(up);
+      expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(2);
+      // Down: one card back.
+      await swipe(page, 500, 640);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+      // A short drag held still before lifting: back where it was.
+      await swipe(page, 600, 580, 250);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
     });
 
-    test("a drag that stops before lifting settles where it is, with no fling", async ({ page }) => {
+    test("the glide is smooth: from release to rest the list moves one way only, never overshoots, and slows into place", async ({ page }) => {
       await stubPublicFacts(page, { facts: FACTS });
       await stubHeroPictures(page);
       await page.goto("/goat");
-      const cdp = await page.context().newCDPSession(page);
-      const point = (y: number) => [{ x: 195, y, id: 1 }];
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(780) });
-      for (let y = 780; y >= 740; y -= 10) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y) }); await page.waitForTimeout(16); }
-      await page.waitForTimeout(250); // held still
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await cdp.detach();
-      await expectAtRest(page);
-      await expect(page.getByTestId("hero-fact-card")).toHaveAttribute("data-fact-id", "9100");
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      const track = page.evaluate(() => new Promise<number[]>((done) => {
+        const ys: number[] = []; const t0 = performance.now();
+        const tick = () => { ys.push(scrollY); performance.now() - t0 < 1200 ? requestAnimationFrame(tick) : done(ys); };
+        requestAnimationFrame(tick);
+      }));
+      await swipe(page, 700, 600);
+      const ys = (await track).filter((y, i, a) => i === 0 || y !== a[i - 1]);
+      expect(ys.length).toBeGreaterThan(5);
+      for (let i = 1; i < ys.length; i++) expect(ys[i]!).toBeGreaterThanOrEqual(ys[i - 1]! - 0.5); // one way, no overshoot back
+      const steps = ys.slice(1).map((y, i) => y - ys[i]!);
+      expect(steps[steps.length - 1]!).toBeLessThan(steps.reduce((a, b) => Math.max(a, b), 0)); // slows into place
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
     });
   });
+
+  test("with a mouse wheel, scrolling snaps to the nearest card once it stops", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await page.mouse.move(195, 600);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).not.toBeNull();
+  });
+
+  test("each card's picture: the member's own, else the example, else the placeholder, on the right; its text opens the fact page", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    const card = (id: number) => page.locator(`[data-testid="hero-fact-card"][data-fact-id="${id}"]`);
+    await expect(card(9100)).toHaveAttribute("data-picture-source", "own");
+    await expect(card(9101)).toHaveAttribute("data-picture-source", "example");
+    await expect(card(9102)).toHaveAttribute("data-picture-source", "placeholder");
+    const pic = (await card(9100).getByTestId("hero-picture").boundingBox())!;
+    const box = (await card(9100).boundingBox())!;
+    expect(pic.x).toBeGreaterThan(box.x + box.width / 2 - 1);
+    expect(pic.height).toBeGreaterThan(box.height * 0.6);
+    await card(9100).getByRole("link", { name: /Raena phone fact 1,/ }).click();
+    await expect(page).toHaveURL(/\/facts\/9100$/);
+  });
+
 
   for (const path of ["/hot", "/goat", "/fresh", "/discover"]) {
     test(`the hero list loads on ${path}`, async ({ page }) => {
@@ -290,8 +189,8 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
       await stubHeroPictures(page);
       await page.route(/\/api\/facts\?.*sort=trending/, (route) => json(route, { facts: FACTS.map((f, i) => ({ ...f, rank: i + 1, hashtags: [] })), total: FACTS.length }));
       await page.goto(path);
-      await expect(page.getByTestId("hero-fact-card")).toBeVisible();
-      await expect(page.getByTestId("hero-compact-card").first()).toBeVisible();
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      await expect(page.getByTestId("hero-fact-card").nth(1)).toBeVisible();
     });
   }
 

@@ -10,7 +10,7 @@
 import crypto from "crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, sessionsTable, supportAccessGrantsTable as grants, supportViewingsTable as viewings, usersTable } from "@workspace/db";
-import { createSession, destroyParkedSessions, isAdminByEmail, isAdminById, type DbTransaction as Tx, type SessionData } from "./auth";
+import { createSession, destroyParkedSessions, isAdminById, isBootstrapAdmin, type DbTransaction as Tx, type SessionData } from "./auth";
 import { userLeaving } from "./contentVisibility";
 import { sendEmail } from "./email";
 import { buildSupportAccessApprovedEmail, buildSupportAccessRequestEmail } from "./supportAccessEmails";
@@ -43,7 +43,7 @@ function newToken(): { raw: string; hash: string } {
 }
 
 /** An account's columns for the three-way administrator check and its state. */
-const ACCOUNT_COLS = { id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive };
+const ACCOUNT_COLS = { id: usersTable.id, email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt, isAdmin: usersTable.isAdmin, isActive: usersTable.isActive };
 
 /** The admin's name as a member reads it: their display name, else their first name. */
 async function adminName(executor: Pick<typeof db, "select">, adminId: string | null): Promise<string | null> {
@@ -54,8 +54,8 @@ async function adminName(executor: Pick<typeof db, "select">, adminId: string | 
 }
 
 /** An administrator by any of the three ways one is recognised (rule 5). */
-export function isAdministrator(row: { id: string; email: string | null; isAdmin: boolean | null }): boolean {
-  return !!row.isAdmin || isAdminById(row.id) || isAdminByEmail(row.email);
+export function isAdministrator(row: { id: string; email: string | null; emailVerifiedAt: Date | string | null; isAdmin: boolean | null }): boolean {
+  return !!row.isAdmin || isAdminById(row.id) || isBootstrapAdmin(row.email, row.emailVerifiedAt);
 }
 
 /** The member row, locked FOR UPDATE: the lock suspension and deletion take (rule 4). */
@@ -64,7 +64,7 @@ async function lockMember(tx: Tx, memberId: string) {
   return row;
 }
 
-type MemberState = { id: string; email: string | null; isAdmin: boolean | null; isActive: boolean | null; leaving: boolean } | undefined;
+type MemberState = { id: string; email: string | null; emailVerifiedAt: Date | string | null; isAdmin: boolean | null; isActive: boolean | null; leaving: boolean } | undefined;
 
 /** Why this member can't be viewed as them, or null when they can (rule 5, a deletion request, an absent account). The one statement of it. */
 function notViewable(member: MemberState): EndReason | null {

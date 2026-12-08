@@ -1,243 +1,121 @@
 /**
- * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md; version 2 on David's feedback, 2026-12-07): the Facts page's list on a phone as a pinned hero. The hero card never scrolls: it is pinned just below the sticky tabs and filter, and the facts after it scroll up over it. As the next fact crosses the hero's bottom edge the hero blurs, fully blurred when that fact has wholly crossed; the hero then becomes that fact and comes back into focus, and the crossed fact leaves the list. Scrolling back down reverses it. Tapping a fact scrolls it there quickly, through the same blur. Version 3 (David, 2026-12-07): the blur starts only once the next fact is a third of the way across, and on release the list settles so the hero is never left blurred — a fact past halfway finishes crossing, any less slides back below. Version 4 (David, 2026-12-07): the new hero arrives blurred and clears; the blur follows the scroll with no lag (the lag kept blurring after release, which read as a flash); a release completes the swap only from 70% across; a missed release is settled after 0.7 s. Version 5 (David, 2026-12-07): the unblur takes 0.5 s, and a swipe over the list is followed by the finger alone — no native momentum — and on release moves one fact (two on a hard flick) and glides into place, slowing quickly. The order is always the server's.
+ * @purpose PROTOTYPE (Issue #1673; plan PLAN_FACTS_HERO_CARD.md; version 7 on David's direction, 2026-12-07: "Let's scrap the blurring … make all cards the same size as the hero card … snap the cards into position as a user swipes and releases with no momentum so that each swipe is really a movement of one position up or down", and "The animation should be very smooth"). The Facts page's list on a phone: every fact is a hero-size card. A swipe on the list is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed, so the drag and the glide are one smooth motion. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops. The order is always the server's.
  * @subsystem public-site
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { FactSummary } from "@workspace/api-client-react";
 import { HeroFactCard } from "./HeroFactCard";
-import { HeroCompactCard } from "./HeroCompactCard";
 import { useHeroPictures } from "./heroPictures";
 
-/** The hero's blur when the next fact has wholly crossed its bottom edge. */
-const MAX_BLUR_PX = 14;
-/** How long a tap's quick scroll takes. */
-const TAP_SCROLL_MS = 420;
-/**
- * Version 3 (David, 2026-12-07: "too sensitive"): how far across the hero's
- * bottom edge the next fact must be, as a share of its height, before the
- * hero starts to blur; it is fully blurred when the fact is wholly across.
- */
-const BLUR_DEAD_ZONE = 0.35;
-/** On release, a fact at least this far across finishes crossing; less, it slides back below the hero (version 4: "a bit further", was 0.5). */
-const SNAP_FORWARD_AT = 0.7;
-/**
- * A fact whose bottom is within this of the hero's edge counts as across, so a
- * fraction of a pixel on a phone screen never flips the hero back and forth.
- */
-const CROSS_TOLERANCE = 2;
-/** At rest, the fact below the hero sits this far beneath its edge. */
-const REST_GAP = 8;
-/** The new hero arrives blurred and clears over this long (version 4: "pop in with an un-blur"; version 5: "a bit too fast", was 280). */
-const UNBLUR_MS = 500;
-/**
- * Version 5 (David, 2026-12-07: "much less momentum … no more than one or two
- * facts"): a swipe on the list is followed by the finger alone, with no native
- * momentum, and on release it moves to the next fact (or back one), or two on a
- * hard flick, then slows quickly into place. Speeds are in pixels per millisecond.
- */
-const FLICK_MIN_SPEED = 0.3;
-const FLICK_TWO_SPEED = 1.4;
-/** The release glide: a base, plus a little per fact it travels. */
-const GLIDE_MS = 260;
-const GLIDE_PER_FACT_MS = 90;
+/** A swipe moves one card once the finger has travelled this far … */
+const SWIPE_MIN_PX = 40;
+/** … or lifted at this speed (px/ms), however short. */
+const SWIPE_MIN_SPEED = 0.3;
 /** Only the finger's last stretch of movement counts toward its speed. */
 const VELOCITY_WINDOW_MS = 90;
-/** If the hero is still blurred this long after scrolling stops, settle regardless (the rare stuck blur). */
-const STUCK_BLUR_MS = 700;
-/** Scrolling is over (finger lifted, momentum spent) once it has been still this long. */
-const SCROLL_IDLE_MS = 120;
-/** How long the release's settle takes. */
-const SETTLE_MS = 240;
-/** The hero pins this far below the sticky bar: the list's own top padding, so the hero does not move to pin. */
-const PIN_GAP = 16;
-/** The pictures are asked for in windows of facts around the hero. */
-const PICTURE_WINDOW = 10;
+/** The spring's natural frequency (rad/s): critically damped, it settles in about a third of a second. */
+const SPRING_OMEGA = 13;
+/** A card at rest sits this far below the sticky bar. */
+const SLOT_GAP = 12;
+/** Scrolling that is not a swipe snaps once it has been still this long. */
+const SCROLL_IDLE_MS = 140;
 
-const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 /**
- * Where a release ends (version 5): `v` is the finger's speed at release in
- * px/ms, positive swiping up (toward later facts); `idx` the hero and `across`
- * how far the next fact is over it at release; `startIdx` the hero the swipe
- * began on; `count` how many facts are loaded. Too slow is `null`: settle where
- * it is. Otherwise one fact on from where the swipe began, two on a hard flick,
- * never behind the nearest rest to where the finger let go.
+ * Where a swipe ends (version 7): one card on (`dy` > 0, swiping up) or back,
+ * once the finger has moved `SWIPE_MIN_PX` or lifted at `SWIPE_MIN_SPEED`; else
+ * where it began. Never more than one, however fast. `v` is px/ms, positive up.
  */
-export function releaseTarget({ v, idx, across, startIdx, count }: { v: number; idx: number; across: number; startIdx: number; count: number }): number | null {
-  if (Math.abs(v) < FLICK_MIN_SPEED) return null;
-  const steps = Math.abs(v) >= FLICK_TWO_SPEED ? 2 : 1;
-  const here = across >= 0.5 ? idx + 1 : idx;
-  return v > 0
-    ? Math.min(count - 1, Math.max(here, startIdx + steps))
-    : Math.max(0, Math.min(here, startIdx - steps));
+export function swipeTarget({ dy, v, startIdx, count }: { dy: number; v: number; startIdx: number; count: number }): number {
+  const dir = Math.abs(v) >= SWIPE_MIN_SPEED ? Math.sign(v) : Math.abs(dy) >= SWIPE_MIN_PX ? Math.sign(dy) : 0;
+  return Math.min(count - 1, Math.max(0, startIdx + dir));
 }
-
-/** Fast at first, slowing quickly: the release glide. */
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 export function HeroFactList({ facts, ranked, slotRef }: {
   facts: FactSummary[];
   ranked: boolean;
-  /** The sticky tabs-and-filter bar; the hero is pinned just below it. */
+  /** The sticky tabs-and-filter bar; a card at rest sits just below it. */
   slotRef: RefObject<HTMLElement | null>;
 }) {
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [pinTop, setPinTop] = useState(0);
-  const heroRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const cards = useRef(new Map<number, HTMLElement>());
   const anim = useRef<number | null>(null);
-  const touching = useRef(false);
-  const lastIdx = useRef(0);
-  const unblurUntil = useRef(0);
-  /** Set below: what to do when a scroll animation ends (look again, in case it ended short). */
-  const onAnimEnd = useRef<() => void>(() => {});
+  const current = useRef(0);
 
   // A new list (tab or filter change) starts from its first fact.
   const firstId = facts[0]?.id;
-  useEffect(() => { setHeroIdx(0); }, [firstId]);
+  useEffect(() => { current.current = 0; }, [firstId]);
 
-  // The hero pins at the bottom edge of the sticky bar, wherever that is.
-  useLayoutEffect(() => {
-    const bar = slotRef.current;
-    if (!bar) return;
-    const measure = () => {
-      const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--mobile-header-h")) || 56;
-      setPinTop(headerH + bar.getBoundingClientRect().height);
-    };
-    measure();
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    ro?.observe(bar);
-    window.addEventListener("resize", measure);
-    return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };
-  }, [slotRef]);
+  const slotBottom = useCallback(() => slotRef.current?.getBoundingClientRect().bottom ?? 0, [slotRef]);
 
-  /** The last fact wholly across the hero's edge, and how far across (0–1) the next one is, with its box. */
-  const crossing = useCallback((edge: number) => {
-    let idx = 0;
-    for (let i = 1; i < facts.length; i++) {
-      const el = cards.current.get(facts[i]!.id);
-      if (!el) break;
-      const r = el.getBoundingClientRect();
-      if (r.bottom <= edge + CROSS_TOLERANCE) { idx = i; continue; }
-      return { idx, across: Math.min(1, Math.max(0, (edge - r.top) / r.height)), next: r };
-    }
-    return { idx, across: 0, next: null as DOMRect | null };
-  }, [facts]);
+  /** The scroll position at which card `idx` rests just below the sticky bar. */
+  const restFor = useCallback((idx: number): number | null => {
+    const el = cards.current.get(facts[idx]?.id ?? -1);
+    if (!el) return null;
+    return Math.max(0, window.scrollY + el.getBoundingClientRect().top - slotBottom() - SLOT_GAP);
+  }, [facts, slotBottom]);
 
-  /** Scroll the window to `to` over `ms`, cancelling any scroll animation already running. */
-  const animateTo = useCallback((to: number, ms: number, ease: (t: number) => number = easeInOut) => {
-    if (anim.current != null) cancelAnimationFrame(anim.current);
-    const from = window.scrollY;
-    if (Math.abs(to - from) < 1) return;
-    const start = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / ms);
-      window.scrollTo(0, from + (to - from) * ease(t));
-      if (t < 1) { anim.current = requestAnimationFrame(step); return; }
-      anim.current = null;
-      onAnimEnd.current();
-    };
-    anim.current = requestAnimationFrame(step);
-  }, []);
+  /** The card nearest to resting position now. */
+  const nearest = useCallback((): number => {
+    const slot = slotBottom() + SLOT_GAP;
+    let best = 0, bestD = Infinity;
+    facts.forEach((f, i) => {
+      const el = cards.current.get(f.id);
+      if (!el) return;
+      const d = Math.abs(el.getBoundingClientRect().top - slot);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    return best;
+  }, [facts, slotBottom]);
 
-  // Which fact is the hero, and how blurred, follow from where the cards are.
-  const update = useCallback(() => {
-    const hero = heroRef.current;
-    if (!hero) return;
-    const h = hero.getBoundingClientRect();
-    if (h.height === 0) return; // not laid out (tests, hidden)
-    const edge = h.bottom;
-    const { idx, across } = crossing(edge);
-    const blur = Math.max(0, (across - BLUR_DEAD_ZONE) / (1 - BLUR_DEAD_ZONE));
-    const now = performance.now();
-    if (idx !== lastIdx.current) {
-      // A new hero: it arrives fully blurred and clears (version 4).
-      lastIdx.current = idx;
-      unblurUntil.current = now + UNBLUR_MS;
-      hero.style.transition = "none";
-      hero.style.filter = `blur(${MAX_BLUR_PX}px)`;
-      void hero.offsetWidth; // commit the blurred start before the transition
-      hero.style.transition = `filter ${UNBLUR_MS}ms ease-out`;
-    } else if (now >= unblurUntil.current) {
-      // Otherwise the blur follows the scroll exactly, with no lag that could carry on after release.
-      hero.style.transition = "none";
-    }
-    hero.style.filter = blur > 0 ? `blur(${(blur * MAX_BLUR_PX).toFixed(1)}px)` : "";
-    hero.dataset.blur = blur.toFixed(2);
-    setHeroIdx(idx);
-  }, [facts]);
-
-  // On release, never rest blurred: a fact past halfway finishes crossing, any less slides back below the hero.
-  const settle = useCallback(() => {
-    const hero = heroRef.current;
-    if (!hero || touching.current || anim.current != null) return;
-    const h = hero.getBoundingClientRect();
-    if (h.height === 0) return;
-    const { across, next } = crossing(h.bottom);
-    if (!next || across <= 0 || across >= 1) return;
-    const to = across >= SNAP_FORWARD_AT
-      ? window.scrollY + (next.bottom - h.bottom)
-      : window.scrollY + (next.top - (h.bottom + REST_GAP));
-    animateTo(to, SETTLE_MS);
-  }, [crossing, animateTo]);
-  onAnimEnd.current = () => { window.setTimeout(settle, 30); };
-
-  /** Where to scroll so `idx` is the hero at rest: its card just across the edge, or, for the first fact, the second just below it. */
-  const restScrollFor = useCallback((idx: number): number | null => {
-    const hero = heroRef.current;
-    if (!hero) return null;
-    const edge = hero.getBoundingClientRect().bottom;
-    if (idx <= 0) {
-      const first = cards.current.get(facts[1]?.id ?? -1);
-      return first ? window.scrollY + (first.getBoundingClientRect().top - (edge + REST_GAP)) : null;
-    }
-    const el = cards.current.get(facts[idx]!.id);
-    return el ? window.scrollY + (el.getBoundingClientRect().bottom - edge) : null;
-  }, [facts]);
+  const stop = () => { if (anim.current != null) { cancelAnimationFrame(anim.current); anim.current = null; } };
 
   /**
-   * A release with speed `v` (positive = swiping up, toward later facts): one
-   * fact from where the swipe began, two on a hard flick — counted from the
-   * hero the swipe started on, so the drag and the glide together never go
-   * further — or, too slow to count, settle where it is.
+   * Glide to card `idx` on a critically damped spring that starts at `v0`
+   * (scroll px/ms), so a release carries the finger's speed straight into the
+   * glide: x(t) = (x0 + (v0 + ωx0)t)e^(−ωt), with x the distance from rest.
    */
-  const release = useCallback((v: number, startIdx: number) => {
-    const hero = heroRef.current;
-    if (!hero) return;
-    const { idx, across } = crossing(hero.getBoundingClientRect().bottom);
-    const target = releaseTarget({ v, idx, across, startIdx, count: facts.length });
-    if (listRef.current) Object.assign(listRef.current.dataset, { releaseFrom: String(startIdx), releaseTo: String(target ?? "settle") });
-    if (target == null) { settle(); return; }
-    if (v > 0 && idx >= facts.length - 1) return; // past the last fact: free scrolling down to Load more
-    const to = restScrollFor(target);
-    if (to == null) { settle(); return; }
-    animateTo(Math.max(0, to), GLIDE_MS + GLIDE_PER_FACT_MS * Math.abs(target - idx), easeOut);
-  }, [crossing, facts.length, restScrollFor, animateTo, settle]);
+  const glideTo = useCallback((idx: number, v0 = 0) => {
+    const to = restFor(idx);
+    stop();
+    if (to == null) return;
+    current.current = idx;
+    if (listRef.current) listRef.current.dataset.current = String(facts[idx]?.id ?? "");
+    const x0 = window.scrollY - to;
+    const w = SPRING_OMEGA / 1000; // per ms
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = now - start;
+      const e = Math.exp(-w * t);
+      const x = (x0 + (v0 + w * x0) * t) * e;
+      const v = (v0 - w * (x0 + (v0 + w * x0) * t)) * e;
+      if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to); anim.current = null; return; }
+      window.scrollTo(0, to + x);
+      anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  }, [facts, restFor]);
 
   useEffect(() => {
-    let frame = 0;
-    let idle: number | undefined;
-    let stuck: number | undefined;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(update);
-      window.clearTimeout(idle);
-      idle = window.setTimeout(settle, SCROLL_IDLE_MS);
-      // The safety net: still blurred well after scrolling stopped means a release was missed.
-      window.clearTimeout(stuck);
-      stuck = window.setTimeout(() => { touching.current = false; settle(); }, STUCK_BLUR_MS);
+    // Below the last card (Load more and the foot of the list), scrolling is free.
+    const pastEnd = () => {
+      const last = restFor(facts.length - 1);
+      return last != null && window.scrollY > last + 4;
     };
-    // The swipe, driven by the finger alone over the list (version 5). A swipe that
-    // starts elsewhere — the tabs, the hashtag rail, the top bar — is the browser's.
+    let idle: number | undefined;
     let gesture: { y0: number; x0: number; scroll0: number; startIdx: number; vertical: boolean | null; samples: { t: number; y: number }[] } | null = null;
+
+    const onScroll = () => {
+      window.clearTimeout(idle);
+      if (gesture || anim.current != null) return;
+      // A wheel, a keyboard or a swipe that began off the list: snap once it stops.
+      idle = window.setTimeout(() => { if (!pastEnd()) glideTo(nearest()); }, SCROLL_IDLE_MS);
+    };
     const down = (e: TouchEvent) => {
-      touching.current = true;
-      if (anim.current != null) { cancelAnimationFrame(anim.current); anim.current = null; }
       const t = e.touches[0];
       const inList = e.target instanceof Node && listRef.current?.contains(e.target);
-      gesture = t && inList && e.touches.length === 1
-        ? { y0: t.clientY, x0: t.clientX, scroll0: window.scrollY, startIdx: lastIdx.current, vertical: null, samples: [{ t: e.timeStamp, y: t.clientY }] }
-        : null;
+      if (!t || !inList || e.touches.length !== 1) { gesture = null; return; }
+      stop(); // a finger catches the glide
+      gesture = { y0: t.clientY, x0: t.clientX, scroll0: window.scrollY, startIdx: nearest(), vertical: null, samples: [{ t: e.timeStamp, y: t.clientY }] };
     };
     const move = (e: TouchEvent) => {
       const t = e.touches[0];
@@ -254,81 +132,45 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       if (gesture.samples.length > 20) gesture.samples.shift();
     };
     const up = (e: TouchEvent) => {
-      touching.current = false;
       const g = gesture;
       gesture = null;
-      if (g?.vertical) {
-        const last = g.samples[g.samples.length - 1]!;
-        const first = g.samples.find((s) => last.t - s.t <= VELOCITY_WINDOW_MS) ?? last;
-        // A finger held still before lifting has no speed left.
-        const stale = e.timeStamp - last.t > VELOCITY_WINDOW_MS;
-        const v = stale || last.t === first.t ? 0 : (first.y - last.y) / (last.t - first.t);
-        window.clearTimeout(idle);
-        release(v, g.startIdx);
-        return;
-      }
-      window.clearTimeout(idle);
-      idle = window.setTimeout(settle, SCROLL_IDLE_MS);
+      if (!g?.vertical) return;
+      const last = g.samples[g.samples.length - 1]!;
+      const first = g.samples.find((s) => last.t - s.t <= VELOCITY_WINDOW_MS) ?? last;
+      const stale = e.timeStamp - last.t > VELOCITY_WINDOW_MS; // held still before lifting
+      const v = stale || last.t === first.t ? 0 : (first.y - last.y) / (last.t - first.t);
+      if (pastEnd() && v >= 0) return;
+      const target = swipeTarget({ dy: g.y0 - last.y, v, startIdx: g.startIdx, count: facts.length });
+      if (listRef.current) Object.assign(listRef.current.dataset, { swipeFrom: String(g.startIdx), swipeTo: String(target) });
+      glideTo(target, v);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("touchstart", down, { passive: true });
     window.addEventListener("touchmove", move, { passive: false });
     window.addEventListener("touchend", up, { passive: true });
     window.addEventListener("touchcancel", up, { passive: true });
-    update();
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("touchstart", down);
       window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", up);
       window.removeEventListener("touchcancel", up);
-      cancelAnimationFrame(frame);
       window.clearTimeout(idle);
-      window.clearTimeout(stuck);
+      stop();
     };
-  }, [update, settle, release]);
+  }, [facts, glideTo, nearest, restFor]);
 
-  // A tap scrolls the fact quickly to where it has just wholly crossed the hero.
-  const promote = useCallback((idx: number) => {
-    const el = cards.current.get(facts[idx]!.id);
-    const hero = heroRef.current;
-    if (!el || !hero) return;
-    // Where the hero's bottom edge will be once pinned (it may not be pinned yet, below the returning strip).
-    const pinnedBottom = pinTop + PIN_GAP + hero.getBoundingClientRect().height;
-    animateTo(window.scrollY + (el.getBoundingClientRect().bottom - pinnedBottom), TAP_SCROLL_MS);
-  }, [facts, pinTop, animateTo]);
-
-  const hero = facts[heroIdx] ?? facts[0];
-  const windowStart = Math.floor(heroIdx / PICTURE_WINDOW) * PICTURE_WINDOW;
-  const pictures = useHeroPictures(facts.slice(windowStart, windowStart + PICTURE_WINDOW + 2).map((f) => f.id));
-  if (!hero) return null;
+  const pictures = useHeroPictures(facts.map((f) => f.id));
 
   return (
-    <div ref={listRef} data-testid="hero-fact-list">
-      <div
-        ref={heroRef}
-        className="sticky z-10"
-        style={{ top: pinTop + PIN_GAP }}
-        data-testid="hero-pin"
-      >
-        <HeroFactCard fact={hero} showRank={ranked} picture={pictures.data?.get(hero.id)} side="right" />
-      </div>
-      {/* Over the hero, but only a visible card takes a tap: the crossed ones and the gaps let it through to the hero. */}
-      <div className="relative z-20 flex flex-col gap-2.5 mt-2.5 pointer-events-none">
-        {facts.slice(1).map((fact, i) => (
-          <div
-            key={fact.id}
-            ref={(el) => { if (el) cards.current.set(fact.id, el); else cards.current.delete(fact.id); }}
-            // A fact that has crossed is the hero (or behind it): it leaves the list.
-            style={i + 1 <= heroIdx ? { visibility: "hidden" } : { pointerEvents: "auto" }}
-            data-crossed={i + 1 <= heroIdx ? "true" : undefined}
-          >
-            <HeroCompactCard fact={fact} showRank={ranked} onPromote={() => promote(i + 1)} />
-          </div>
-        ))}
-      </div>
-      {/* Room for the last fact to cross the hero. */}
-      <div aria-hidden style={{ height: "45svh" }} />
+    <div ref={listRef} className="flex flex-col gap-3" data-testid="hero-fact-list">
+      {facts.map((fact) => (
+        <div key={fact.id} ref={(el) => { if (el) cards.current.set(fact.id, el); else cards.current.delete(fact.id); }}>
+          <HeroFactCard fact={fact} showRank={ranked} picture={pictures.get(fact.id)} side="right" />
+        </div>
+      ))}
+      {/* Room for the last card to rest just below the bar. */}
+      <div aria-hidden style={{ height: "35svh" }} />
     </div>
   );
 }

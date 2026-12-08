@@ -1,0 +1,47 @@
+# The live site sends visitors' browsers only where the Privacy page says
+# (Issue #1134). Replit's publish pane and Cloudflare's edge can each add a
+# script to every page without any change in this repository — both did once
+# (Issue #1124) — so the check runs daily in a real browser against
+# https://overhype.me: every outside host a page contacts must belong to a
+# provider the live Privacy page names, and /unavailable must load no script.
+# A failure is a red scheduled run, which GitHub reports to the repository's
+# owner; "Run workflow" on the Actions tab runs it after a publish. It reads
+# only what anyone on the internet sees and holds no credential.
+name: Live-site check
+
+on:
+  schedule:
+    - cron: '43 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Disclosed scripts only, from outside
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        # No version here: the action reads package.json's packageManager pin (#1376).
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Only the web app's packages: the check needs its @playwright/test.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @workspace/overhype-me...
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @workspace/overhype-me exec playwright install --with-deps chromium
+
+      - name: Check the live site's scripts
+        run: node scripts/check-live-scripts.mjs

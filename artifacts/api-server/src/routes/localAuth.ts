@@ -553,7 +553,7 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
         await acquireAdminPopulationLock(tx);
 
         const [current] = await tx
-          .select({ id: usersTable.id, email: usersTable.email, isAdmin: usersTable.isAdmin })
+          .select({ id: usersTable.id, email: usersTable.email, emailVerifiedAt: usersTable.emailVerifiedAt, isAdmin: usersTable.isAdmin })
           .from(usersTable)
           .where(eq(usersTable.id, record.userId))
           .limit(1);
@@ -562,7 +562,7 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
           !!current &&
           crossesBootstrapBoundary(current.email, pendingEmail) &&
           isRealAdminRow(current) &&
-          !isRealAdminRow({ id: current.id, email: pendingEmail, isAdmin: current.isAdmin });
+          !isRealAdminRow({ id: current.id, email: pendingEmail, emailVerifiedAt: new Date(), isAdmin: current.isAdmin });
 
         if (removesAdminAccess) {
           await assertAdminPopulationSurvives(tx, record.userId);

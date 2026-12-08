@@ -35,7 +35,14 @@ import { deletionStamp } from "../lib/contentVisibility.js";
 import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
 
 const USER_PREFIX = "t_sfml_";
-const RUN = randomUUID().replace(/-/g, "").slice(0, 8);
+/**
+ * Eight random letters, never a digit: every word this file gives an item
+ * carries RUN, and the words are matched as substrings, so a digit in RUN
+ * could spell an item's numeric id and make "never by its id" match the item
+ * by its words (#1693). Each hex digit 0–9 maps to a letter g–p, keeping
+ * sixteen symbols per character.
+ */
+const RUN = randomUUID().replace(/-/g, "").slice(0, 8).replace(/[0-9]/g, (d) => "ghijklmnop"[Number(d)]!);
 /** A word no other test's data carries. */
 const K = `sfml${RUN}`;
 const factIds: number[] = [];
