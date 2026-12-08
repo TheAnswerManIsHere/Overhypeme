@@ -30,14 +30,21 @@ at its own address, all reading `GET /facts` with a different `sort`:
   zero (`HOT_NOW_OPENING_THRESHOLD`, counted by `factHot()`, the predicate Hot
   Now lists with), else `/goat`; a failed answer opens `/goat`. A named tab
   is never moved, and a filter never moves the visitor.
-- **Rank is the fact's** (`artifacts/api-server/src/lib/factTabs.ts`, `ranksOf`): on Hot Now and
-  G.O.A.T each returned fact carries `rank`, SQL `rank()` over the tab's key
-  across the **unfiltered** public catalogue — one plus the number of facts
-  strictly ahead, ties sharing — so a filter or a page never changes it. The
-  key is Wilson on G.O.A.T (equal to the fact page's rank, which counts
-  Wilson strictly greater) and decayed heat then Wilson on Hot Now; the id
-  only keeps paging stable. Unrated facts share the last-place number and
-  show it (Q11: 2). Decayed heat orders the same at any moment, since every
+- **Rank is the fact's** (`artifacts/api-server/src/lib/factTabs.ts`, `numbered`): on Hot Now and
+  G.O.A.T each returned fact carries `rank`, SQL `row_number()` over the
+  tab's complete order across the **unfiltered** public catalogue, so a
+  filter or a page never changes it and **no two facts share a number**
+  (Issue #1646, Q13: 2). The order is the tab's key — Wilson on G.O.A.T,
+  decayed heat then Wilson on Hot Now — then the **older fact first**
+  (`created_at`, Freshly Minted's time), then the lower id (Q21: 1). An
+  unfiltered list orders by the same number, so it counts 1, 2, 3 … with no
+  gap or repeat; only a filter makes the numbers skip. Unrated facts (Wilson
+  0, 👎-only ones too) number on at the bottom of G.O.A.T (Q22: 1, replacing
+  Q11: 2). A list page and its numbers are one statement, so one response
+  describes one state; a list left open while facts move can skip a number
+  after "Load more" until refreshed (accepted, Q24: 1). The fact page reads
+  the public fact with its G.O.A.T number in one statement and shows the
+  badge (Q23: 1). Decayed heat orders the same at any moment, since every
   fact decays by the same factor between two reads.
 - **Discover's order** is `md5(id || ':' || seed)`, then id: a pure function
   of fact and seed, so one seed pages through every matching fact exactly

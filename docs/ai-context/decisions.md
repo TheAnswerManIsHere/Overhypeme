@@ -13,6 +13,13 @@
 
 ---
 
+### 2026-12-08 · Facts page ranks never repeat a number; ties go older first; unrated facts number on; the fact page shows its rank (Issue #1646, Q13: 2, Q21: 1, Q22: 1, Q23: 1, Q24: 1)
+- **Decision:** a Hot Now or G.O.A.T fact's number is its place in the tab's complete order over the unfiltered public catalogue: the tab's key, then the older fact (`created_at`), then the lower id. No two facts share a number, an unfiltered list counts 1, 2, 3 … with no gap, and only a filter makes the numbers skip. Unrated facts number on at the bottom of G.O.A.T. A fact's own page shows its G.O.A.T number. A list left open while facts move may skip a number after "Load more" until refreshed.
+- **Why:** David, Q13: 2 (2026-12-05, UAT of PR #1640, T5: "The numbers duplicate"); restated 2026-12-07: *"Hot Now is numbering sequentially properly, GOAT is not. The only time there should be non-sequential numbers is when the list is filtered."* Q21: 1, Q22: 1, Q23: 1 and Q24: 1 answered 2026-12-08. "Older" is the creation time Freshly Minted uses; nothing records when a fact reached its score.
+- **Supersedes:** `PLAN_FACTS_PAGE_FOUR_TABS.md`'s Settled Decision "Rank ties follow the fact page's rule … equal facts share a number … Unrated facts therefore share one last-place number (Q11: 2)" and its invariant "tied facts share a rank". The plan file is not edited.
+- **Reference:** `docs/plans/PLAN_FACTS_RANK_SEQUENTIAL.md`; `artifacts/api-server/src/lib/factTabs.ts` (`numbered`).
+- **Revisit if:** a stored "reached its score" time is wanted for ties, or open lists must stay gapless while facts move (Q24: 2).
+
 ### 2026-12-07 · The Mythos lane runs as an early pass, ahead of the freeze; the freeze review and the delta review still run (Issue #1306)
 - **Decision:** the Mythos lane of launch Phase 15, increment 7, ran on 2026-12-07 on `main` at `7baca8389013fa6498ed99e7e9e8d9f0016da2af`, before the freeze, on `claude-mythos-5-2`. Nothing else in Block B moves: at the freeze, `/security-review` still runs on the Seed-candidate head, everything merged after `7baca83` gets the plan’s delta review, and rotation (increment 6) stays late. Readiness row 5 goes green only on the freeze record, not on this pass.
 - **Why:** David, 2026-12-07, in the session "Get to Launch inventory and next steps": *"I think we’re close enough to done that we can start the Mythos security review."* An early pass finds what needs fixing while there is still time to fix it through the ordinary loop, rather than under the freeze rule.

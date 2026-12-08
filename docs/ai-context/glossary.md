@@ -889,9 +889,9 @@ for the visit by a seed the browser sends, the same pool for everyone). The
 bare address opens Hot Now once ten facts are hot, G.O.A.T until then; a
 named tab or a filter never moves the visitor. One filter box and the
 hashtags narrow whichever tab is open. Hot Now and G.O.A.T cards carry the
-fact's **real rank**: one plus the number of public facts ahead of it in the
-whole catalogue, the same under any filter, ties sharing a number, and on
-G.O.A.T the number the fact's own page shows. Issue #1616, increment 2. On a
+fact's **real rank**: its place in the tab's whole public catalogue, the same
+under any filter, never shared (equal facts go older first, Issue #1646), and
+on G.O.A.T the number the fact's own page shows. Issue #1616, increment 2. On a
 phone the list shows [compact cards](#compact-card) and, for a visitor back
 after a week, the [returning-visitor strip](#returning-visitor-strip)
 (increment 3).
