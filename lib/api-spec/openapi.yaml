@@ -648,6 +648,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many email change requests for this account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /users/me/notifications:
     patch:
@@ -1787,6 +1793,9 @@ components:
           maxLength: 80
         email:
           type: string
+        password:
+          type: string
+          description: The account's password, asked only with `email` and only for an account that has one (Issue #1717). An account without a password proves itself with a sign-in in the last 10 minutes instead.
 
     UpdateProfileResponse:
       type: object
