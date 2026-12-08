@@ -66,12 +66,30 @@ a rolling 24 h cap counted against the `memes` table (see
 `admin_config`). Edge limits cannot read the user's tier and would also fail
 to respect soft-deleted rows.
 
-## IP source — why `CF-Connecting-IP`
+## IP source — `CF-Connecting-IP`, only from Cloudflare
 
-Cloudflare's rate limiting counts by the connecting IP automatically,
-but the application also reads the same value (via `CF-Connecting-IP`) in
-`lib/transientRenderLog.ts` for hashed audit logging. **Do not** consult the
-`X-Forwarded-For` header at the origin: that chain can be appended to by a
-client bypassing Cloudflare, which would corrupt the abuse-detection signal.
-The app falls back to `req.ip` when running outside Cloudflare (dev/test).
+Cloudflare's rate limiting counts by the connecting IP automatically, and the
+application's own per-address limits and hashed audit rows read the visitor's
+address through one function, `ipFromRequest()` (`lib/transientRenderLog.ts`,
+delegating to `lib/clientAddress.ts`). **The header is believed only when the
+request came through a Cloudflare address** (Issue #1715): the API also answers
+on Replit's own address with no Cloudflare in front (`cloudflare-configuration.md`,
+*The origin's exposure*), where a caller writes the header themselves.
+
+- **The connecting peer** is the right-most `X-Forwarded-For` entry that is not
+  one of the platform's internal hops (private, loopback, link-local, CGNAT,
+  unique-local IPv6, Google's front-end proxy ranges). A caller can only add
+  entries to the left of it, so the left-hand entries are never read.
+- **Peer in Cloudflare's published ranges** (the list in `clientAddress.ts`,
+  read from `api.cloudflare.com/client/v4/ips` with its date): the header is
+  the address. Otherwise the peer is. A direct local request (no forwarding
+  header, loopback socket: tests, a local server) also believes the header.
+- **When the header is ignored**, a throttled warning is logged, naming neither
+  address: `[clientAddress] CF-Connecting-IP ignored`. Seen on ordinary traffic
+  through `overhype.me`, it means Cloudflare's ranges changed (update the list)
+  or the platform's forwarding changed shape.
+- **What it does not close:** a request through another Cloudflare customer's
+  Worker reaches the origin from a Cloudflare address, but Cloudflare sets that
+  subrequest's `CF-Connecting-IP` itself, so it cannot be varied per request.
+  Sealing the origin (the deferred secret header, S-e) is Phase 20's.
 
