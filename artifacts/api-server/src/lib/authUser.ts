@@ -5,7 +5,7 @@
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { and, eq } from "drizzle-orm";
-import { isAdminByEmail, isAdminById } from "./auth";
+import { isAdminById, isBootstrapAdmin } from "./auth";
 import { deriveUserRole } from "./userRole";
 import { effectiveTierExpr } from "./membershipState";
 import { identityFieldsOf } from "./eligibility";
@@ -52,7 +52,7 @@ type AuthRow = NonNullable<Awaited<ReturnType<typeof loadRequestUserRow>>>;
  * standing of any kind, whatever the row says.
  */
 export function requestUserOf(dbUser: AuthRow, opts: { adminModeDisabled?: boolean; asSupport?: boolean }): Express.User {
-  const isRealAdmin = !opts.asSupport && !!(dbUser.isAdmin || isAdminById(dbUser.id) || isAdminByEmail(dbUser.email));
+  const isRealAdmin = !opts.asSupport && !!(dbUser.isAdmin || isAdminById(dbUser.id) || isBootstrapAdmin(dbUser.email, dbUser.emailVerifiedAt));
   const isAdmin = isRealAdmin && !opts.adminModeDisabled;
   return {
     id: dbUser.id,

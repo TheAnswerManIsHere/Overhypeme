@@ -320,13 +320,14 @@ describe("test-card purchases are for allowed accounts only (Issue #1604)", () =
 });
 
 describe("effectiveMayTestPurchase (Issue #1604)", () => {
-  const row = (over: Partial<{ id: string; email: string | null; isAdmin: boolean | null; mayTestPurchase: boolean | null }>) =>
-    ({ id: "u-x", email: "x@test.local", isAdmin: false, mayTestPurchase: null, ...over });
+  const row = (over: Partial<{ id: string; email: string | null; emailVerifiedAt: Date | null; isAdmin: boolean | null; mayTestPurchase: boolean | null }>) =>
+    ({ id: "u-x", email: "x@test.local", emailVerifiedAt: new Date() as Date | null, isAdmin: false, mayTestPurchase: null, ...over });
 
   it("null follows real-admin status; an explicit choice wins", () => {
     assert.equal(effectiveMayTestPurchase(row({})), false);
     assert.equal(effectiveMayTestPurchase(row({ isAdmin: true })), true);
     assert.equal(effectiveMayTestPurchase(row({ email: BOOTSTRAP_ADMIN_EMAIL.toUpperCase() })), true);
+    assert.equal(effectiveMayTestPurchase(row({ email: BOOTSTRAP_ADMIN_EMAIL, emailVerifiedAt: null })), false);
     assert.equal(effectiveMayTestPurchase(row({ isAdmin: true, mayTestPurchase: false })), false);
     assert.equal(effectiveMayTestPurchase(row({ mayTestPurchase: true })), true);
   });
