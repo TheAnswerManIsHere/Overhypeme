@@ -14,7 +14,8 @@
  *     nearest; the three picture cases; portrait and square on the right, a
  *     landscape picture whole under the fact, its card whole with the next
  *     peeking, on two phone sizes, with and without the strip; reduced motion
- *     places the card; a downward swipe at the first card is the browser's;
+ *     places the card; a downward swipe at the first card is the browser's,
+ *     and without the strip reaches the top and stays (#1730);
  *     pictures arriving late never move a swipe's landing; no build label; a
  *     card's text opens the fact page; desktop keeps its two columns;
  *   - Name editing: signed out, the name changes from the top bar on a phone,
@@ -360,6 +361,63 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
       expect(after).toBeLessThan(atRest - 20); // the browser scrolled toward the top …
       await page.waitForTimeout(400);
       expect(Math.abs((await page.evaluate(() => scrollY)) - after)).toBeLessThan(2); // … and nothing snaps it back
+    });
+
+    // Issue #1730: without the strip, the first card rests a few pixels below
+    // the top of the page, so a pull down reaches the top within a few pixels
+    // — and the top must stay free (the browser's pull-to-refresh lives
+    // there), not be snapped back to the first card.
+    test("without the strip, a pull down from the first card reaches the top of the page and stays there (Issue #1730)", async ({ page }) => {
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.goto("/goat");
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      await expect(page.getByTestId("returning-strip")).toHaveCount(0);
+      await swipe(page, 700, 560);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+      await swipe(page, 500, 640);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
+      await page.waitForTimeout(300);
+      await swipe(page, 400, 700);
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => scrollY)).toBe(0); // at the top …
+      await page.waitForTimeout(700);
+      expect(await page.evaluate(() => scrollY)).toBe(0); // … and nothing snaps it back to the first card
+    });
+
+    // Issue #1730: on an iPhone a pull down from the first card scrolled a few
+    // pixels and was snapped back, fighting the finger. A real finger is slow
+    // and rests on the glass mid-pull, as here, with no strip above the list.
+    test("a slow pull down from the first card, the finger resting on the glass, is never pulled back (Issue #1730)", async ({ page }) => {
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.goto("/goat");
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      await swipe(page, 700, 560);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+      await swipe(page, 500, 640);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
+      await page.waitForTimeout(300);
+      const track = page.evaluate(() => new Promise<number[]>((done) => {
+        const ys: number[] = []; const t0 = performance.now();
+        const tick = () => { ys.push(scrollY); performance.now() - t0 < 2200 ? requestAnimationFrame(tick) : done(ys); };
+        requestAnimationFrame(tick);
+      }));
+      const cdp = await page.context().newCDPSession(page);
+      const at = (y: number) => [{ x: 195, y, id: 1 }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(400) });
+      // A few pixels, then the finger rests on the glass …
+      for (let y = 403; y <= 412; y += 3) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(y) }); await page.waitForTimeout(16); }
+      await page.waitForTimeout(400);
+      // … then pulls on, slowly, and rests again before lifting.
+      for (let y = 420; y <= 520; y += 10) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(y) }); await page.waitForTimeout(16); }
+      await page.waitForTimeout(400);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+      const ys = await track;
+      // The page only ever moves toward the top: nothing pulls it back toward the card.
+      for (let i = 1; i < ys.length; i++) expect(ys[i]!).toBeLessThanOrEqual(ys[i - 1]! + 0.5);
+      expect(ys[ys.length - 1]!).toBe(0);
     });
 
     for (const when of ["mid-glide", "after settling"] as const) {
