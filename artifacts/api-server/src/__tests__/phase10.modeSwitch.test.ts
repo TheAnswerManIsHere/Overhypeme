@@ -59,6 +59,7 @@ import {
 } from "../lib/stripeClient.js";
 import { __resetStripeInitForTests } from "../lib/stripeInit.js";
 import { checkBudget } from "../lib/budgetGate.js";
+import { CODE_SETTINGS } from "../lib/codeSettings.js";
 import { clearStripeEnv, setStoredMode, stubAccountRetriever, withEnv } from "./helpers/stripeGuardHarness.js";
 
 const RUN = randomUUID().slice(0, 6);
@@ -319,9 +320,7 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
       await buy(u, 40, TEST, TEST);
       await spend(u, 40);
       // Every dollar the test credits allowed, recorded: the per-account backstop is not split by mode (2026-11-25).
-      const [row] = (await db.execute<{ ceiling: string | null }>(sql`
-        SELECT value AS ceiling FROM admin_config WHERE key = 'budget_per_credit_ceiling_usd'`)).rows as Array<{ ceiling: string | null }>;
-      const perCredit = Number(row?.ceiling ?? "0.30") || 0.30; // the setting, or the gate's own default
+      const perCredit = CODE_SETTINGS.budgetPerCreditCeilingUsd; // set in code (Issue #1707)
       await db.insert(userGenerationCostsTable).values({
         userId: u, jobType: "image", endpointId: "fal-ai/test/phase10", unitPriceAtCreation: "0.01", billingUnits: "1",
         computedCostUsd: String(40 * perCredit), pricingFetchedAt: new Date(),

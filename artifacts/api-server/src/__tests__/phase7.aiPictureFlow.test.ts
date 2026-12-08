@@ -24,7 +24,7 @@ import request from "supertest";
 
 import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable, factGagDescriptionsTable } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
-import { imagePromptAttemptsTable, asyncJobsTable, userGenerationCostsTable, adminConfigTable } from "@workspace/db/schema";
+import { imagePromptAttemptsTable, asyncJobsTable, userGenerationCostsTable } from "@workspace/db/schema";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment, type VisualPromptStrategyOverride } from "@workspace/api-zod";
 
 import { requestMemberPicture } from "../lib/memberPictures/command.js";
@@ -97,8 +97,6 @@ const descriptionOf = async (factId: number) => (await availableGags(factId)).ma
 before(async () => {
   photos.setUp();
   process.env["FAL_AI_API_KEY"] ??= "test-fal-key";
-  await db.insert(adminConfigTable).values({ key: "budget_per_credit_ceiling_usd", value: "0.30", dataType: "float", label: "t", description: "t" })
-    .onConflictDoUpdate({ target: adminConfigTable.key, set: { value: "0.30" } });
   adminId = `t-apf-admin-${RUN}`;
   userIds.push(adminId);
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });

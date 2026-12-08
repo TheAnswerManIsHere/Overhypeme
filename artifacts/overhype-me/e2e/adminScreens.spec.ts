@@ -26,7 +26,7 @@ const DESKTOP = { width: 1280, height: 900 };
 /** The menu in its groups' order (Review, People, Money, System, Reference; launch Phase 13, increment 1). */
 const SIDEBAR = [
   "Dashboard", "Moderation", "Safety", "Reports", "Facts", "Users", "Invites", "Billing", "Costs", "Refunds & Disputes",
-  "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Configuration", "Help",
+  "Operations", "Queue Health", "Email Queue", "Trace an image", "Eval", "AI Settings", "Features", "Help",
 ];
 /** Each entry's text: its label, then the count it carries when it has one. */
 const SIDEBAR_TEXT = SIDEBAR.map((label) => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\d*$`));
@@ -169,14 +169,6 @@ test.describe("Admin described screens", () => {
         await expect(page.getByTestId("ai-settings-steps")).toBeVisible();
         await expect(page.getByText("Gag writer (visual gags and joke read)")).toBeVisible();
         await expect(page.getByRole("textbox")).toHaveCount(0);
-      },
-    },
-    {
-      path: "/admin/config",
-      title: "Configuration",
-      nav: "Configuration",
-      content: async (page) => {
-        await expect(page.getByText("The settings you may need to change quickly when something goes wrong.")).toBeVisible();
       },
     },
   ];

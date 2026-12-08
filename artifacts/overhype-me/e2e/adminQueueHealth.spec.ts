@@ -90,7 +90,6 @@ const SIDEBAR: [string, string][] = [
   ["Eval", "/admin/eval"],
   ["AI Settings", "/admin/ai"],
   ["Features", "/admin/features"],
-  ["Configuration", "/admin/config"],
   ["Help", "/admin/help"],
 ];
 

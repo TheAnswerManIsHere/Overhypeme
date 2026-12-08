@@ -9,6 +9,7 @@
 import { useCallback, useState } from "react";
 import { MissedStripeEventsPanel } from "./MissedStripeEventsPanel";
 import { StripeCheckPanel } from "./StripeCheckPanel";
+import { StripeCheckBrake } from "./StripeCheckBrake";
 import { PaymentHistoryPanel } from "./PaymentHistoryPanel";
 
 export function StripeRecordPanels() {
@@ -24,6 +25,9 @@ export function StripeRecordPanels() {
     <>
       {/* The automatic check against Stripe — its newest run and what is waiting (launch Phase 10, increment 4) */}
       <StripeCheckPanel onChanged={checkChanged} />
+
+      {/* The check's brake: how many members one run may remove before it holds them all (Issue #1707) */}
+      <StripeCheckBrake />
 
       {/* Missed Stripe events — what the payment alert counts, each replayable (Issue #1244) */}
       <MissedStripeEventsPanel reloadKey={missedEventsKey} onReplayed={bumpPaymentHistory} />

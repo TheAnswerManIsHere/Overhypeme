@@ -15,6 +15,10 @@ const RUN = {
   passedOverDeleted: 0, replayed: 1,
 };
 const view = (over: Partial<CheckView>): CheckView => ({ mode: "test", declared: true, lastRun: RUN, lastCompleteRunAt: RUN.finishedAt, running: null, overdue: false, items: [], repaired: [], ...over });
+const BRAKE_ROW = {
+  key: "stripe_check_removal_brake", value: "5", valueLabel: null, dataType: "integer", label: "Payment check: members one run may remove",
+  description: "d", minValue: 0, maxValue: 1000, isPublic: false, updatedAt: null,
+};
 const EVENT = { id: "evt_1UejZRBoYd2wqzWnwrUPw27K", type: "invoice.paid", created: "2026-12-04T23:02:37.000Z" };
 
 describe("StripeRecordPanels", () => {
@@ -31,6 +35,7 @@ describe("StripeRecordPanels", () => {
       if (url === "/api/admin/stripe/check") return { ok: true, status: 200, json: async () => checks[Math.min(checkCall++, checks.length - 1)] } as Response;
       if (url === "/api/admin/stripe/missed-events") return { ok: true, status: 200, json: async () => lists[Math.min(listCall++, lists.length - 1)] } as Response;
       if (url.startsWith("/api/admin/stripe/history")) { historyCalls++; return { ok: true, status: 200, json: async () => ({ entries: [], nextBefore: null }) } as Response; }
+      if (url === "/api/admin/config") return { ok: true, status: 200, json: async () => [BRAKE_ROW] } as Response;
       throw new Error(`unexpected ${url}`);
     }));
 

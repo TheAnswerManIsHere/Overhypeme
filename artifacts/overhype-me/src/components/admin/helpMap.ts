@@ -28,8 +28,9 @@ export interface HelpTarget {
 /**
  * Keyed by the admin route in `AdminLayout`'s `NAV_GROUPS`.
  *
- * The three redirect routes (`/admin/comments`, `/admin/reviews` → moderation;
- * `/admin/ai` → config) need no entry: they redirect before `AdminLayout`
+ * The redirect routes (`/admin/comments`, `/admin/reviews` → moderation;
+ * `/admin/config` → billing, since the Configuration page went, Issue #1707)
+ * need no entry: they redirect before `AdminLayout`
  * renders, so the `?` reads the destination's location, not theirs.
  */
 export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
@@ -47,8 +48,6 @@ export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
   // /maintenance); the payments chapter's admin section is the nearest.
   "/admin/costs": { chapter: "10-payments-and-membership", anchor: "for-the-admin" },
   "/admin/refunds-disputes": { chapter: "10-payments-and-membership", anchor: "for-the-admin" },
-  // Features and Configuration genuinely share one section — that is
-  // what the Manual currently covers them under, not a mapping shortcut.
   // No chapter covers image tracing yet (its Manual harvest is the batched
   // Type 2 pass); chapter 5 is the nearest neighbour, since the records start
   // in the visual pipeline.
@@ -64,7 +63,6 @@ export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
   "/admin/reports": { chapter: "3-moderation", anchor: "the-other-moderation-system-legal-and-safety" },
   "/admin/queue-health": { chapter: "12-background-work", anchor: "worker-liveness-and-the-queue-health-surface" },
   "/admin/features": { chapter: "11-admin-console", anchor: "tuning-how-the-product-behaves" },
-  "/admin/config": { chapter: "11-admin-console", anchor: "tuning-how-the-product-behaves" },
   "/admin/ai": { chapter: "11-admin-console", anchor: "tuning-how-the-product-behaves" },
 };
 

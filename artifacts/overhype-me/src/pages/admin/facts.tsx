@@ -107,7 +107,7 @@ function FactListRow({ fact, onOpen, selected, onSelect }: { fact: FactRow; onOp
             <span className="font-mono">W {(fact.wilsonScore ?? 0).toFixed(3)}</span>
             <span
               data-testid={`fact-row-${fact.id}-heat`}
-              title="Heat now, and the credited events behind it: each verified member's first reaction, share, and meme or Overhype made. The weights and half-life are under Configuration › Heat."
+              title="Heat now, and the credited events behind it: each verified member's first reaction, share, and meme or Overhype made. The weights and half-life are set in the site's code."
             >
               <span className="font-mono">🔥 {fact.heat.toFixed(1)}</span>
               {" · "}{plural(fact.heatReactions, "reaction")}

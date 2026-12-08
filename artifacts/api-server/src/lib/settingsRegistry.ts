@@ -5,19 +5,22 @@
  *
  * Every key the table has ever held is in exactly one of four lists:
  *
- *  - **Levers** — what an admin changes during an incident. The settings page
- *    lists exactly these, from this registry, with the bounds written here; a
+ *  - **Levers** — what an admin changes during an incident, each on the
+ *    Billing page beside what it governs, with the bounds written here; a
  *    stored row's own `min_value`/`max_value` no longer decides anything.
+ *    There is no settings page (David, 2026-12-07, Issue #1707).
  *  - **Running state** — switches the product writes through its own guarded
  *    routes (Costs, Operations, Safety, member pictures, a release marker).
- *    They stay rows, are never listed on the settings page, and the generic
- *    route refuses them.
+ *    They stay rows, are never listed as levers, and the generic route
+ *    refuses them.
  *  - **Moved into code** — each key's value as production held it on
  *    2026-12-07 (read-only, through the Replit connector). The readers now use
  *    the code value; migration 0222 archives each row in
  *    `retired_settings_capture` and deletes it only when the stored value
  *    equals the value here, refusing otherwise. `settingsRegistry.test.ts`
- *    holds the migration's list equal to this one.
+ *    holds the migration's list equal to this one. Three more followed when
+ *    the Configuration page was removed (`MOVED_SETTINGS_0224`, migration
+ *    0224).
  *  - **Retired** — keys nothing reads. Archived and deleted without a
  *    comparison, since no value of theirs reaches anything.
  *
@@ -52,39 +55,12 @@ export interface SettingsLever {
 }
 
 /**
- * The incident levers, in the order the settings page shows them. Bounds are
- * those the rows carried when they moved here (2026-12-07), so no value that
- * was writable becomes unwritable.
+ * The incident levers. Bounds are those the rows carried when they moved here
+ * (2026-12-07), so no value that was writable becomes unwritable. The brake is
+ * set under the check on Billing; Stripe live mode by Billing's mode switch,
+ * which verifies the target account first.
  */
 export const SETTINGS_LEVERS: readonly SettingsLever[] = [
-  {
-    key: "upload_rate_limit_registered_per_day",
-    dataType: "integer",
-    min: 1,
-    max: 1000,
-    fallback: "20",
-    label: "Daily photo uploads — free members",
-    description: "How many photos a free member may upload in a day. Lower it to slow an upload flood.",
-  },
-  {
-    key: "upload_rate_limit_legendary_per_day",
-    dataType: "integer",
-    min: 1,
-    max: 10000,
-    fallback: "200",
-    label: "Daily photo uploads — paying members",
-    description: "How many photos a paying member may upload in a day. Lower it to slow an upload flood.",
-  },
-  {
-    key: "budget_per_credit_ceiling_usd",
-    dataType: "float",
-    min: 0,
-    max: 100,
-    fallback: "0.30",
-    label: "AI spend allowed per credit (USD)",
-    description:
-      "The backstop on what one account can cost in AI charges: this many dollars for every credit the account has ever been granted. Lower it to stop runaway spend by one account.",
-  },
   {
     key: STRIPE_CHECK_BRAKE_KEY,
     dataType: "integer",
@@ -145,8 +121,7 @@ export function validateLeverValue(
 
 /**
  * Rows the product writes through its own guarded routes. They stay in the
- * table, are not listed on the settings page and are refused by the generic
- * route. Two NCMEC keys whose readers are gone stay here too, untouched: the
+ * table, are not levers and are refused by the generic route. Two NCMEC keys whose readers are gone stay here too, untouched: the
  * legal-safety review decides whether they are deleted, in a later release.
  */
 export const RUNNING_STATE_KEYS: readonly string[] = [
@@ -213,6 +188,22 @@ export const MOVED_SETTINGS: Readonly<Record<string, string>> = {
   heat_half_life_days: String(HEAT_CONFIG.halfLifeDays),
 };
 
+/**
+ * The three levers the Configuration page held until David removed it
+ * (2026-12-07, Issue #1707): a setting earns a place only if it must change
+ * mid-incident faster than a release and nothing else covers that incident;
+ * read-only mode, suspension and the AI pause cover these. Each is at the value
+ * production held that day (read-only, through the Replit connector); readers
+ * use `CODE_SETTINGS`. Migration 0224 archives and deletes each row only when
+ * it equals the value here. Kept apart from `MOVED_SETTINGS`, which is
+ * migration 0222's list and is held equal to it.
+ */
+export const MOVED_SETTINGS_0224: Readonly<Record<string, string>> = {
+  upload_rate_limit_registered_per_day: String(CODE_SETTINGS.uploadDailyLimitFree),
+  upload_rate_limit_legendary_per_day: String(CODE_SETTINGS.uploadDailyLimitPaying),
+  budget_per_credit_ceiling_usd: CODE_SETTINGS.budgetPerCreditCeilingUsd.toFixed(2),
+};
+
 // ── Retired ──────────────────────────────────────────────────────────────────
 
 /** Keys no code reads; archived and deleted without a comparison. */
@@ -232,6 +223,7 @@ export function classifySettingKey(key: string): "lever" | "running_state" | "mo
   if (LEVERS_BY_KEY.has(key)) return "lever";
   if (RUNNING_STATE_KEYS.includes(key)) return "running_state";
   if (Object.prototype.hasOwnProperty.call(MOVED_SETTINGS, key)) return "moved";
+  if (Object.prototype.hasOwnProperty.call(MOVED_SETTINGS_0224, key)) return "moved";
   if (RETIRED_SETTING_KEYS.includes(key)) return "retired";
   return "unknown";
 }
