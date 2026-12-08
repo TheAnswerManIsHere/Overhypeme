@@ -302,6 +302,48 @@ export interface FactsOpeningTabResponse {
 }
 
 /**
+ * @nullable
+ */
+export type FactHeroPictureSource =
+  | (typeof FactHeroPictureSource)[keyof typeof FactHeroPictureSource]
+  | null;
+
+export const FactHeroPictureSource = {
+  own: "own",
+  example: "example",
+} as const;
+
+/**
+ * @nullable
+ */
+export type FactHeroPictureShape =
+  | (typeof FactHeroPictureShape)[keyof typeof FactHeroPictureShape]
+  | null;
+
+export const FactHeroPictureShape = {
+  portrait: "portrait",
+  square: "square",
+  landscape: "landscape",
+} as const;
+
+export interface FactHeroPicture {
+  factId: number;
+  /**
+   * An API path to the picture; null when the fact has none.
+   * @nullable
+   */
+  imageUrl: string | null;
+  /** @nullable */
+  source: FactHeroPictureSource;
+  /** @nullable */
+  shape: FactHeroPictureShape;
+}
+
+export interface FactHeroPicturesResponse {
+  pictures: FactHeroPicture[];
+}
+
+/**
  * On the create response only.
  */
 export type CommentStatus = (typeof CommentStatus)[keyof typeof CommentStatus];
@@ -765,6 +807,14 @@ export const ListFactsSort = {
   trending: "trending",
   discover: "discover",
 } as const;
+
+export type GetFactHeroPicturesParams = {
+  /**
+   * One to fifty fact ids, comma-separated.
+   * @pattern ^[0-9]+(,[0-9]+){0,49}$
+   */
+  ids: string;
+};
 
 export type ListRelatedFactsParams = {
   /**

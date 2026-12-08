@@ -229,6 +229,40 @@ paths:
               schema:
                 $ref: "#/components/schemas/FactsOpeningTabResponse"
 
+  /facts/hero-pictures:
+    get:
+      operationId: getFactHeroPictures
+      tags: [facts]
+      summary: The picture each listed fact's phone card shows
+      description: |
+        For each listed fact, the picture its hero card on the phone Facts page shows
+        (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md): the signed-in member's own newest
+        finished, live Overhype of themselves (never one of a friend or a pet), else the
+        first offered gag's approved male example, else none (the card draws a placeholder).
+        `shape` is the picture's aspect, from the attempt that drew it; null exactly when
+        there is no picture. Duplicate ids answer once. Member-specific: never cached.
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: "One to fifty fact ids, comma-separated."
+          schema:
+            type: string
+            pattern: "^[0-9]+(,[0-9]+){0,49}$"
+      responses:
+        "200":
+          description: One picture per distinct listed fact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactHeroPicturesResponse"
+        "400":
+          description: Not a list of one to fifty fact ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /fact-views:
     post:
       operationId: recordFactViews
@@ -1381,6 +1415,34 @@ components:
           type: integer
           minimum: 0
           description: How many public facts have stored heat above zero.
+
+    FactHeroPicture:
+      type: object
+      required: [factId, imageUrl, source, shape]
+      properties:
+        factId:
+          type: integer
+        imageUrl:
+          type: string
+          nullable: true
+          description: An API path to the picture; null when the fact has none.
+        source:
+          type: string
+          nullable: true
+          enum: [own, example, null]
+        shape:
+          type: string
+          nullable: true
+          enum: [portrait, square, landscape, null]
+
+    FactHeroPicturesResponse:
+      type: object
+      required: [pictures]
+      properties:
+        pictures:
+          type: array
+          items:
+            $ref: "#/components/schemas/FactHeroPicture"
 
     Comment:
       type: object

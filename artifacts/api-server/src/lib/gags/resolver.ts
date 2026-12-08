@@ -18,6 +18,7 @@ import {
   db,
   factGagsTable,
   factsTable,
+  imagePromptAttemptsTable,
   pendingReviewsTable,
   type FactGag,
 } from "@workspace/db";
@@ -154,20 +155,31 @@ export async function availableGags(factId: number): Promise<AvailableGag[]> {
   return db.transaction((tx) => readPublishedGags(factId, tx), { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
-/** The two reads behind `availableGags`; only ever called inside its snapshot. */
-async function readPublishedGags(factId: number, executor: Executor): Promise<AvailableGag[]> {
+/**
+ * The offered gags of the listed facts, in fact then slot order: a public
+ * fact's non-removed gags with published content, the stand-in left out. The
+ * one statement of that rule, read by `availableGags` and
+ * `offeredExamplePictures` alike; only ever called inside a snapshot.
+ */
+async function readOfferedGagRows(factIds: number[], executor: Executor): Promise<FactGag[]> {
+  if (factIds.length === 0) return [];
   const rows = await executor
     .select({ gag: factGagsTable })
     .from(factGagsTable)
     .innerJoin(factsTable, eq(factsTable.id, factGagsTable.factId))
     .where(and(
-      eq(factGagsTable.factId, factId),
+      inArray(factGagsTable.factId, factIds),
       factPublic(),
       isNull(factGagsTable.removedAt),
       sql`${factGagsTable.approvedContent} IS NOT NULL`,
     ))
-    .orderBy(asc(factGagsTable.slot))
-    .then((found) => found.filter(({ gag }) => !isStandIn(gag.approvedContent)));
+    .orderBy(asc(factGagsTable.factId), asc(factGagsTable.slot));
+  return rows.map(({ gag }) => gag).filter((gag) => !isStandIn(gag.approvedContent));
+}
+
+/** The two reads behind `availableGags`; only ever called inside its snapshot. */
+async function readPublishedGags(factId: number, executor: Executor): Promise<AvailableGag[]> {
+  const rows = (await readOfferedGagRows([factId], executor)).map((gag) => ({ gag }));
   const [examples, descriptions] = await Promise.all([
     loadExamples(rows.map(({ gag }) => gag.id), executor),
     publishedDescriptions(rows.map(({ gag }) => ({ gagId: gag.id, approvedContent: gag.approvedContent })), executor),
@@ -182,6 +194,41 @@ async function readPublishedGags(factId: number, executor: Executor): Promise<Av
       description: descriptions.get(gag.id) ?? null,
     };
   });
+}
+
+/** An offered example's picture for a fact: the approved example attempt and the shape it was drawn in. */
+export interface OfferedExamplePicture { attemptId: number; renderControls: unknown }
+
+/**
+ * For each listed fact, the example its phone card shows (Issue #1673; plan
+ * PLAN_FACTS_HERO_HARDENING.md): the approved male example of the first
+ * offered gag that has one — the example the fact page shows first, since it
+ * lists only offered gags with a male example. Facts without one are absent.
+ *
+ * The same rule and snapshot as `availableGags` (`readOfferedGagRows`), for a
+ * whole batch in three statements however many facts it holds.
+ */
+export async function offeredExamplePictures(factIds: number[]): Promise<Map<number, OfferedExamplePicture>> {
+  const out = new Map<number, OfferedExamplePicture>();
+  if (factIds.length === 0) return out;
+  return db.transaction(async (tx) => {
+    const gags = await readOfferedGagRows(factIds, tx);
+    const examples = await loadExamples(gags.map((g) => g.id), tx);
+    const chosen = new Map<number, number>();
+    for (const g of gags) {
+      if (chosen.has(g.factId)) continue;
+      const male = examplesFor(examples, g.id).approved.male?.attemptId;
+      if (male != null) chosen.set(g.factId, male);
+    }
+    if (chosen.size === 0) return out;
+    const attempts = await tx
+      .select({ id: imagePromptAttemptsTable.id, renderControls: imagePromptAttemptsTable.renderControls })
+      .from(imagePromptAttemptsTable)
+      .where(inArray(imagePromptAttemptsTable.id, [...chosen.values()]));
+    const controls = new Map(attempts.map((a) => [a.id, a.renderControls]));
+    for (const [factId, attemptId] of chosen) out.set(factId, { attemptId, renderControls: controls.get(attemptId) ?? null });
+    return out;
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
 /**

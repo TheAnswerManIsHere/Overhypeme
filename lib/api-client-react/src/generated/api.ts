@@ -33,9 +33,11 @@ import type {
   EntitlementVersion,
   ErrorEnvelope,
   FactDetail,
+  FactHeroPicturesResponse,
   FactListResponse,
   FactViewsLastVisitResponse,
   FactsOpeningTabResponse,
+  GetFactHeroPicturesParams,
   GetMySubmissionCountsParams,
   HandleBrowserLoginCallbackParams,
   HashtagListResponse,
@@ -1372,6 +1374,196 @@ export function useGetFactsOpeningTab<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getGetFactsOpeningTabQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetFactHeroPicturesUrl = (
+  params: GetFactHeroPicturesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/facts/hero-pictures?${stringifiedParams}`
+    : `/api/facts/hero-pictures`;
+};
+
+/**
+ * For each listed fact, the picture its hero card on the phone Facts page shows
+ * (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md): the signed-in member's own newest
+ * finished, live Overhype of themselves (never one of a friend or a pet), else the
+ * first offered gag's approved male example, else none (the card draws a placeholder).
+ * `shape` is the picture's aspect, from the attempt that drew it; null exactly when
+ * there is no picture. Duplicate ids answer once. Member-specific: never cached.
+ * @summary The picture each listed fact's phone card shows
+ */
+export const getFactHeroPictures = async (
+  params: GetFactHeroPicturesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<FactHeroPicturesResponse> => {
+  return customFetch<FactHeroPicturesResponse>(
+    getGetFactHeroPicturesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetFactHeroPicturesQueryKey = (
+  params?: GetFactHeroPicturesParams,
+) => {
+  return [`/api/facts/hero-pictures`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetFactHeroPicturesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFactHeroPictures>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(
+  params: GetFactHeroPicturesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactHeroPictures>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetFactHeroPicturesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFactHeroPictures>>
+  > = ({ signal }) =>
+    getFactHeroPictures(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFactHeroPictures>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetFactHeroPicturesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFactHeroPictures>>
+>;
+export type GetFactHeroPicturesQueryError = ErrorType<ErrorEnvelope>;
+
+export function useGetFactHeroPictures<
+  TData = Awaited<ReturnType<typeof getFactHeroPictures>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(
+  params: GetFactHeroPicturesParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactHeroPictures>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFactHeroPictures>>,
+          TError,
+          Awaited<ReturnType<typeof getFactHeroPictures>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFactHeroPictures<
+  TData = Awaited<ReturnType<typeof getFactHeroPictures>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(
+  params: GetFactHeroPicturesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactHeroPictures>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFactHeroPictures>>,
+          TError,
+          Awaited<ReturnType<typeof getFactHeroPictures>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFactHeroPictures<
+  TData = Awaited<ReturnType<typeof getFactHeroPictures>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(
+  params: GetFactHeroPicturesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactHeroPictures>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary The picture each listed fact's phone card shows
+ */
+
+export function useGetFactHeroPictures<
+  TData = Awaited<ReturnType<typeof getFactHeroPictures>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(
+  params: GetFactHeroPicturesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getFactHeroPictures>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetFactHeroPicturesQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
