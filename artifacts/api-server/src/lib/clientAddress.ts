@@ -11,14 +11,20 @@
  * peer that reached the platform is a Cloudflare address; otherwise the peer
  * itself is the caller's address.
  *
- * **The peer** is read off `X-Forwarded-For` from the right: the platform's
- * front end appends the address it accepted the connection from, and a caller
- * can only add entries to the left of it. Entries the platform's own hops add
- * are internal (private, loopback, link-local, shared CGNAT space, unique-local
- * IPv6) or Google's front-end proxy ranges, and are skipped, so the reading
- * does not depend on how many hops the platform puts in between. The first
- * remaining entry is the peer; with no forwarding header at all, the socket's
- * own address is.
+ * **The peer** is read off `X-Forwarded-For` from the right. The deployment
+ * sits behind Google's load balancer, which appends two entries — the address
+ * that connected to it, then its own forwarding-rule address — and any hops
+ * behind it append theirs after those (Google's *X-Forwarded-For header*
+ * documentation: `EXISTING_VALUE, CLIENT_IP, LOAD_BALANCER_IP, GFE_IP,
+ * BACKEND_IP`). A caller can only add entries to the left of `CLIENT_IP`. So
+ * the walk steps over internal entries (private, loopback, link-local, shared
+ * CGNAT space, unique-local IPv6), Google's front-end proxy ranges, and the
+ * load balancer's own forwarding-rule addresses (an exact list below, never a
+ * range: a caller on Google Cloud connects from a Google address too), and the
+ * first remaining entry is the peer. Nothing is skipped by position, so a
+ * chain shorter than expected is read as the platform's own address — one
+ * shared count, never a caller's text. With no forwarding header at all, the
+ * socket's own address is the peer.
  *
  * **A direct local request** — no forwarding header, the socket on loopback —
  * is a process on the same machine (tests, a local dev server). It has no
@@ -65,8 +71,8 @@ export const CLOUDFLARE_IPV6 = [
 const INTERNAL_IPV4 = [
   "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8",
   "169.254.0.0/16", "100.64.0.0/10", "0.0.0.0/8",
-  "35.191.0.0/16", "130.211.0.0/22",
 ] as const;
+const GOOGLE_FRONT_END_IPV4 = ["35.191.0.0/16", "130.211.0.0/22"] as const;
 const INTERNAL_IPV6 = ["::1/128", "fc00::/7", "fe80::/10", "::/128"] as const;
 
 function blockList(v4: readonly string[], v6: readonly string[]): BlockList {
@@ -84,6 +90,30 @@ function blockList(v4: readonly string[], v6: readonly string[]): BlockList {
 
 const cloudflare = blockList(CLOUDFLARE_IPV4, CLOUDFLARE_IPV6);
 const internal = blockList(INTERNAL_IPV4, INTERNAL_IPV6);
+const googleFrontEnd = blockList(GOOGLE_FRONT_END_IPV4, []);
+
+/**
+ * The load balancer's own forwarding-rule addresses, the `LOAD_BALANCER_IP`
+ * Google appends after the connecting address: `34.111.179.208` is
+ * `overhype.me`'s origin (`docs/cloudflare-configuration.md`, the A record),
+ * and `34.117.33.233` is `overhypeme.replit.app` (resolved 2026-12-08; it has
+ * no IPv6 address). Exact addresses, read 2026-12-08. If Replit moves either,
+ * every visitor through it reads as that one address until this list is
+ * updated, and the throttled warning below names the entry's class as
+ * "public" right where "forwarding-rule" should be.
+ */
+export const FORWARDING_RULE_ADDRESSES: ReadonlySet<string> = new Set(["34.111.179.208", "34.117.33.233"]);
+
+type EntryClass = "internal" | "google-front-end" | "forwarding-rule" | "cloudflare" | "public" | "malformed";
+
+function classOf(entry: string | null): EntryClass {
+  if (entry === null) return "malformed";
+  if (inList(internal, entry)) return "internal";
+  if (inList(googleFrontEnd, entry)) return "google-front-end";
+  if (FORWARDING_RULE_ADDRESSES.has(entry)) return "forwarding-rule";
+  if (inList(cloudflare, entry)) return "cloudflare";
+  return "public";
+}
 
 /**
  * An address in plain form, or null when it is not one: IPv4-mapped IPv6
@@ -121,7 +151,8 @@ export function connectingPeer(req: Request): string | null {
     // An entry that is not an address cannot have been written by the
     // platform, so everything from here leftwards is the caller's own text.
     if (entry === null) break;
-    if (!inList(internal, entry)) return entry;
+    const cls = classOf(entry);
+    if (cls !== "internal" && cls !== "google-front-end" && cls !== "forwarding-rule") return entry;
   }
   return socket;
 }
@@ -155,7 +186,13 @@ export function clientAddress(req: Request): string {
     const now = Date.now();
     if (now - lastIgnoredLogAt >= IGNORED_LOG_INTERVAL_MS) {
       lastIgnoredLogAt = now;
+      const forwarded = headerValue(req, "x-forwarded-for");
+      // Each entry's class, left to right, never an address: enough to tell
+      // a caller going around Cloudflare (…, public, forwarding-rule, …) from
+      // a chain this module misreads (…, cloudflare, public, …).
+      const chain = forwarded === undefined ? [] : forwarded.split(",").map((e) => classOf(normalise(e)));
       logger.warn(
+        { chain },
         "[clientAddress] CF-Connecting-IP ignored: the request did not come through a Cloudflare address, so it is counted by its connecting address",
       );
     }

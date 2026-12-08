@@ -76,18 +76,29 @@ request came through a Cloudflare address** (Issue #1715): the API also answers
 on Replit's own address with no Cloudflare in front (`cloudflare-configuration.md`,
 *The origin's exposure*), where a caller writes the header themselves.
 
-- **The connecting peer** is the right-most `X-Forwarded-For` entry that is not
-  one of the platform's internal hops (private, loopback, link-local, CGNAT,
-  unique-local IPv6, Google's front-end proxy ranges). A caller can only add
-  entries to the left of it, so the left-hand entries are never read.
+- **The connecting peer** is read off `X-Forwarded-For` from the right. Google's
+  load balancer, which the deployment sits behind, appends the connecting
+  address and then its own forwarding-rule address, and hops behind it append
+  theirs (Google's *X-Forwarded-For header* documentation). The walk steps over
+  internal entries (private, loopback, link-local, CGNAT, unique-local IPv6),
+  Google's front-end proxy ranges, and the forwarding-rule addresses — an exact,
+  dated list in `clientAddress.ts` (`34.111.179.208` for `overhype.me`'s origin,
+  `34.117.33.233` for `overhypeme.replit.app`), never a range, since a caller on
+  Google Cloud has a Google address too. The first entry left is the peer. A
+  caller can only add entries to the left of it, so those are never read.
 - **Peer in Cloudflare's published ranges** (the list in `clientAddress.ts`,
   read from `api.cloudflare.com/client/v4/ips` with its date): the header is
   the address. Otherwise the peer is. A direct local request (no forwarding
   header, loopback socket: tests, a local server) also believes the header.
-- **When the header is ignored**, a throttled warning is logged, naming neither
-  address: `[clientAddress] CF-Connecting-IP ignored`. Seen on ordinary traffic
-  through `overhype.me`, it means Cloudflare's ranges changed (update the list)
-  or the platform's forwarding changed shape.
+- **If Replit moves a forwarding-rule address**, every visitor through it reads
+  as that one address (one shared count) until the list is updated.
+- **When the header is ignored**, a throttled warning is logged with each
+  forwarding entry's class and no address: `[clientAddress] CF-Connecting-IP
+  ignored`, `chain: [...]` of `internal`, `google-front-end`,
+  `forwarding-rule`, `cloudflare`, `public`. A caller going around Cloudflare
+  reads `…, public, forwarding-rule, …`; ordinary traffic through `overhype.me`
+  logging it (`…, cloudflare, public, …`) means a forwarding-rule address or
+  Cloudflare's ranges changed: update the list.
 - **What it does not close:** a request through another Cloudflare customer's
   Worker reaches the origin from a Cloudflare address, but Cloudflare sets that
   subrequest's `CF-Connecting-IP` itself, so it cannot be varied per request.

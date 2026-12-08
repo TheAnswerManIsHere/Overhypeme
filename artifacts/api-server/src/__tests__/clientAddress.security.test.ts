@@ -32,6 +32,42 @@ describe("clientAddress (Issue #1715)", () => {
     assert.equal(clientAddress(r), "192.0.2.10");
   });
 
+  // Google's load balancer appends CLIENT_IP, then its own forwarding-rule
+  // address, then any front-end and backend hops (PR #1740, round 1).
+  it("through Cloudflare on Google's documented chain, steps over the forwarding rule and counts the visitor", () => {
+    for (const lb of ["34.111.179.208", "34.117.33.233"]) {
+      for (const tail of ["", ", 35.191.4.4, 10.0.0.9"]) {
+        const r = req({ "x-forwarded-for": `198.51.100.9, 173.245.48.5, ${lb}${tail}`, "cf-connecting-ip": "198.51.100.9" });
+        assert.equal(connectingPeer(r), "173.245.48.5", `${lb}${tail}`);
+        assert.equal(clientAddress(r), "198.51.100.9", `${lb}${tail}`);
+      }
+    }
+  });
+
+  it("two visitors through Cloudflare on that chain are counted apart", () => {
+    const a = clientAddress(req({ "x-forwarded-for": "173.245.48.5, 34.111.179.208, 35.191.4.4", "cf-connecting-ip": "198.51.100.10" }));
+    const b = clientAddress(req({ "x-forwarded-for": "173.245.48.5, 34.111.179.208, 35.191.4.4", "cf-connecting-ip": "198.51.100.11" }));
+    assert.notEqual(a, b);
+  });
+
+  it("around Cloudflare on that chain, the caller's connecting address is counted, whatever they write", () => {
+    for (const tail of ["", ", 35.191.4.4, 10.0.0.9"]) {
+      const r = req({ "x-forwarded-for": `173.245.48.5, 192.0.2.10, 34.117.33.233${tail}`, "cf-connecting-ip": "198.51.100.1" });
+      assert.equal(clientAddress(r), "192.0.2.10", tail);
+    }
+  });
+
+  it("a public non-Cloudflare caller is never stepped over, even one on Google's address space", () => {
+    // 34.117.33.234 is next to a forwarding rule but is not one: the list is exact.
+    const r = req({ "x-forwarded-for": "173.245.48.5, 34.117.33.234, 34.117.33.233", "cf-connecting-ip": "198.51.100.1" });
+    assert.equal(clientAddress(r), "34.117.33.234");
+  });
+
+  it("a chain shorter than Google's reads as the platform's address, never as the caller's text", () => {
+    // No client entry before the forwarding rule: nothing to the left is trusted.
+    assert.equal(connectingPeer(req({ "x-forwarded-for": "34.111.179.208, 10.0.0.9" }, "10.0.0.2")), "10.0.0.2");
+  });
+
   it("a Cloudflare address the caller wrote to the left of their own is not the peer", () => {
     assert.equal(clientAddress(req({ "x-forwarded-for": "173.245.48.5, 192.0.2.10", "cf-connecting-ip": "198.51.100.1" })), "192.0.2.10");
   });

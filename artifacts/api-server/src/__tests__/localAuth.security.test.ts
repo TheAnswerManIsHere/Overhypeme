@@ -161,7 +161,7 @@ describe("Issue #1715: per-address limits hold around Cloudflare", () => {
     for (let i = 0; i < 13; i++) {
       const res = await request(app)
         .post("/auth/local-login")
-        .set("X-Forwarded-For", AROUND)
+        .set("X-Forwarded-For", `${AROUND}, 34.117.33.233, 35.191.4.4`)
         .set("CF-Connecting-IP", `198.51.100.${100 + i}`)
         .send({ email: `${PREFIX}around${i}@nope.test`, password: "long-enough-pw" });
       statuses.push(res.status);
@@ -189,7 +189,7 @@ describe("Issue #1715: per-address limits hold around Cloudflare", () => {
     for (let i = 0; i < 13; i++) {
       const res = await request(app)
         .post("/auth/local-login")
-        .set("X-Forwarded-For", `10.1.2.3, ${CLOUDFLARE_PEER}, 10.0.0.9`)
+        .set("X-Forwarded-For", `10.1.2.3, ${CLOUDFLARE_PEER}, 34.111.179.208, 35.191.4.4, 10.0.0.9`)
         .set("CF-Connecting-IP", `198.51.100.${200 + i}`)
         .send({ email: `${PREFIX}viacf${i}@nope.test`, password: "long-enough-pw" });
       assert.equal(res.status, 401, `visitor ${i + 1} through Cloudflare is not throttled by the others`);
