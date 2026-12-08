@@ -14,8 +14,8 @@
 --   1. A row whose stored value differs from code REFUSES, naming each, so no
 --      value changes on the move. An absent row is nothing to move.
 --   2. Each present row is archived in retired_settings_capture (created by
---      0222) as `matched`, and deleted only once its archive row exists,
---      checked in this transaction.
+--      0222) as `matched`, and deleted only once an archive row holding its
+--      value exists, checked in this transaction.
 --   Re-running finds nothing left to move and changes nothing. Every other
 --   admin_config key is left alone: 0222 classified them, and later rows are
 --   not this migration's.
@@ -56,9 +56,13 @@ BEGIN
     FROM admin_config c JOIN _moved_0224 m ON m.key = c.key
   ON CONFLICT (source, item_key) DO NOTHING;
 
+  -- Archived means archived with this value: an older archive row for the
+  -- same key, holding something else, would not let the row be restored as
+  -- it is now.
   SELECT count(*) INTO n_unarchived FROM admin_config c
    WHERE c.key IN (SELECT key FROM _moved_0224)
-     AND NOT EXISTS (SELECT 1 FROM retired_settings_capture r WHERE r.source = 'admin_config' AND r.item_key = c.key);
+     AND NOT EXISTS (SELECT 1 FROM retired_settings_capture r
+                      WHERE r.source = 'admin_config' AND r.item_key = c.key AND r.stored_value = c.value);
   IF n_unarchived > 0 THEN
     RAISE EXCEPTION '0224: % settings rows were not archived; nothing deleted', n_unarchived;
   END IF;

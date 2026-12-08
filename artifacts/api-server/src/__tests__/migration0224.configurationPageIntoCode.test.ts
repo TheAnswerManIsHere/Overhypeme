@@ -126,6 +126,17 @@ describe("migration 0224: the Configuration page's three settings move into code
     });
   });
 
+  it("refuses to delete a row whose value an older archive row does not hold", async () => {
+    await inRolledBackTx(async (c) => {
+      await stage(c);
+      await c.query(`INSERT INTO retired_settings_capture (source, item_key, state, stored_value, code_value, row)
+        VALUES ('admin_config', 'budget_per_credit_ceiling_usd', 'matched', '0.25', '0.25', '{}'::jsonb)`);
+      const message = await refusal(c);
+      assert.match(message, /0224: 1 settings rows were not archived; nothing deleted/);
+      assert.equal((await c.query("SELECT 1 FROM admin_config WHERE key = 'budget_per_credit_ceiling_usd'")).rowCount, 1);
+    });
+  });
+
   it("moves nothing for an absent row, and the rest as usual", async () => {
     await inRolledBackTx(async (c) => {
       await stage(c, { budget_per_credit_ceiling_usd: null });
