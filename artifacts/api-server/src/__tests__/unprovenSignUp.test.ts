@@ -26,6 +26,7 @@ import {
   userSignInIdentitiesTable,
   pendingSignInIdentitiesTable,
   emailVerificationTokensTable,
+  passwordResetTokensTable,
   rateLimitCountersTable,
 } from "@workspace/db/schema";
 import { and, eq, isNull, like, sql } from "drizzle-orm";
@@ -150,6 +151,7 @@ const identitiesOf = (userId: string) =>
 const sessionsOf = (userId: string) => db.select().from(sessionsTable).where(eq(sessionsTable.userId, userId));
 
 async function cleanup(): Promise<void> {
+  await db.delete(passwordResetTokensTable).where(sql`${passwordResetTokensTable.userId} in (select id from users where email like ${`${PREFIX}%`})`);
   await db.delete(emailVerificationTokensTable).where(sql`${emailVerificationTokensTable.userId} in (select id from users where email like ${`${PREFIX}%`})`);
   await db.delete(usersTable).where(like(usersTable.email, `${PREFIX}%`));
   await db.delete(pendingSignInIdentitiesTable).where(like(pendingSignInIdentitiesTable.subject, `${PREFIX}%`));
@@ -293,5 +295,58 @@ describe("Issue #1714: the verification link", () => {
     assert.equal(res.status, 200, res.text);
     assert.equal((await userRow(attacker.id)).emailVerifiedAt?.getTime(), verifiedAt.getTime(), "the date the owner proved it stays");
     assert.equal((await userRow(attacker.id)).passwordHash, null);
+  });
+});
+
+describe("Issue #1714: the password reset, the way back for an owner who did not make the account", () => {
+  it("on an address never verified, a reset also ends an identity the account's holder connected", async () => {
+    fakeGoogle();
+    const victim = address();
+    const holderSub = subject();
+    const step = await googleCallback(tokens(holderSub, victim, false));
+    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${BINDING}; ${pendingCookieOf(step)}`).send({});
+    assert.equal(created.status, 200, created.text);
+    const holderSid = sidOf(created)!;
+    const [account] = await db.select().from(usersTable).where(eq(usersTable.email, victim));
+
+    const raw = randomBytes(32).toString("hex");
+    await db.insert(passwordResetTokensTable).values({
+      userId: account!.id,
+      tokenHash: createHash("sha256").update(raw).digest("hex"),
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+    });
+    const reset = await request(makeApp()).post("/api/auth/reset-password").send({ token: raw, newPassword: "the owner's new password" });
+    assert.equal(reset.status, 200, reset.text);
+
+    assert.equal((await identitiesOf(account!.id)).length, 0, "the holder's identity is disconnected");
+    assert.equal(await whoIs(holderSid), null, "the holder's session is ended");
+    const again = await googleCallback(tokens(holderSub, "anything@test.local", true));
+    assert.equal(sidOf(again), undefined, "the holder's identity no longer signs in");
+    const login = await passwordSignIn(victim, "the owner's new password");
+    assert.equal(login.status, 200, login.text);
+    // Signed in, the owner's own link now verifies the address.
+    const link = await followLink(await linkFor(account!.id), `sid=${sidOf(login)}`);
+    assert.equal(link.status, 200, link.text);
+    assert.ok((await userRow(account!.id)).emailVerifiedAt);
+  });
+
+  it("must not change: a reset on a verified account keeps its connected identities", async () => {
+    fakeGoogle();
+    const email = address();
+    const ownerSub = subject();
+    const first = await googleCallback(tokens(ownerSub, email, true));
+    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${BINDING}; ${pendingCookieOf(first)}`).send({});
+    assert.equal(created.status, 200, created.text);
+    const [account] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+    assert.ok(account!.emailVerifiedAt);
+    const raw = randomBytes(32).toString("hex");
+    await db.insert(passwordResetTokensTable).values({
+      userId: account!.id,
+      tokenHash: createHash("sha256").update(raw).digest("hex"),
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+    });
+    const reset = await request(makeApp()).post("/api/auth/reset-password").send({ token: raw, newPassword: "a new password here" });
+    assert.equal(reset.status, 200, reset.text);
+    assert.deepEqual((await identitiesOf(account!.id)).map((i) => i.subject), [ownerSub]);
   });
 });

@@ -512,7 +512,10 @@ describe("POST /auth/forgot-password", () => {
 describe("POST /auth/forgot-password — an account with no password yet (#800)", () => {
   it("sends a reset link, and the link sets a first password that signs in", async () => {
     const email = uniqueEmail();
-    const [user] = await db.insert(usersTable).values({ email, googleLinked: true }).returning({ id: usersTable.id });
+    // A Google account's address is verified (S7); a reset of an address never
+    // verified ends the identities its holder connected (Issue #1714,
+    // unprovenSignUp.test.ts).
+    const [user] = await db.insert(usersTable).values({ email, googleLinked: true, emailVerifiedAt: new Date() }).returning({ id: usersTable.id });
     const app = makeApp();
     const res = await request(app).post("/auth/forgot-password").set("CF-Connecting-IP", "198.51.100.80").send({ email });
     assert.equal(res.status, 200);

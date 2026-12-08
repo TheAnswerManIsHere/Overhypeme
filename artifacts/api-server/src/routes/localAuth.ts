@@ -29,6 +29,7 @@ import {
 } from "../lib/adminLockoutGuard";
 import { isRealAdminRow } from "../lib/adminIdentity";
 import { SUSPENDED_MESSAGE } from "../lib/eligibility";
+import { endUnprovenWaysIn } from "../lib/signInIdentities";
 
 const router: IRouter = Router();
 
@@ -470,6 +471,12 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
       ))
       .returning({ userId: passwordResetTokensTable.userId });
     if (!claimed) return null;
+    // An address never verified: the reset link's holder proves the inbox, and
+    // whoever set the account up never did, so an identity they connected ends
+    // with their password and sessions (Issue #1714).
+    const [owner] = await tx.select({ emailVerifiedAt: usersTable.emailVerifiedAt }).from(usersTable)
+      .where(eq(usersTable.id, claimed.userId)).for("update");
+    if (owner && !owner.emailVerifiedAt) await endUnprovenWaysIn(tx, claimed.userId);
     await tx.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, claimed.userId));
     await revokeUserSessions(tx, claimed.userId);
     return claimed.userId;
