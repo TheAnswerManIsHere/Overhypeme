@@ -1,12 +1,12 @@
 /**
- * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. The cold visitor's teaser sits above the tabs. On a phone the list is the hero-card prototype (Issue #1673, components/facts/hero-prototype/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3).
+ * @purpose The Facts page (Issue #1616, increments 2 and 3; plan docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md): the public catalogue four ways — Hot Now, G.O.A.T, Freshly Minted, Discover — each at its own address, with one filter box and the hashtags narrowing whichever tab is open, Load more on every tab, and each Hot Now and G.O.A.T card carrying the fact's real rank. The bare address opens Hot Now once ten facts are hot, G.O.A.T until then. The cold visitor's teaser sits above the tabs. On a phone the list is hero-size cards that snap one per swipe (Issue #1673, components/facts/hero/), and a visitor back after a week meets the returning-visitor strip above the list (increment 3).
  * @subsystem public-site
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useListHashtags, getListHashtagsQueryKey, useGetFactsOpeningTab, getGetFactsOpeningTabQueryKey, type ListFactsSort } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
-import { HeroFactList, HeroFooter } from "@/components/facts/hero-prototype/HeroFactList";
+import { HeroFactList } from "@/components/facts/hero/HeroFactList";
 import { ReturningStrip } from "@/components/facts/ReturningStrip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
@@ -201,8 +201,8 @@ export default function Home() {
   const { facts, isLoading, error } = pages;
   const filtered = !!filter || selectedTags.length > 0;
 
-  // On a phone the list is the hero-card prototype (Issue #1673): the fact
-  // in the top slot below the sticky bar is drawn large, the rest compact.
+  // On a phone the list is hero-size cards that snap one per swipe, each
+  // resting just below the sticky bar (Issue #1673).
   const isPhone = useIsMobile();
   const stickyRef = useRef<HTMLDivElement>(null);
 
@@ -304,7 +304,6 @@ export default function Home() {
                 </div>
               )}
               <LoadMore hasMore={pages.hasMore} loading={pages.loadingMore} failed={pages.loadMoreFailed} onMore={pages.loadMore} endText="That's every fact here." />
-              {isPhone && <HeroFooter />}
             </>
           ) : (
             <p className="text-muted-foreground text-center py-12 text-lg" data-testid="fact-list-empty">{emptyText(tab, filtered)}</p>

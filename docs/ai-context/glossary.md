@@ -892,18 +892,21 @@ hashtags narrow whichever tab is open. Hot Now and G.O.A.T cards carry the
 fact's **real rank**: one plus the number of public facts ahead of it in the
 whole catalogue, the same under any filter, ties sharing a number, and on
 G.O.A.T the number the fact's own page shows. Issue #1616, increment 2. On a
-phone the list shows [compact cards](#compact-card) and, for a visitor back
+phone the list shows [hero cards](#hero-card) and, for a visitor back
 after a week, the [returning-visitor strip](#returning-visitor-strip)
 (increment 3).
 → [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
 
-### Compact card
+### Hero card
 
-The Facts page's phone presentation of a fact: its text and one slim line
-(rank on Hot Now and G.O.A.T, reaction total, "More"); a tap expands it in
-place to the full [fact card](#fact-card), one open at a time. Only the Facts
-page shows it; every other screen shows the fact card unchanged. Issue #1616,
-increment 3 (Q9: 1).
+The Facts page's phone presentation of a fact (Issue #1673): a card about
+half the screen with the fact in the visitor's name, its rank and hashtags,
+a picture (the member's own Overhype of themselves, else the gag example,
+else a placeholder) down the right — or, when landscape, whole under the
+fact — and the action row at its foot. The list snaps one hero card per
+swipe, with no momentum. Only the Facts page on a phone shows it; desktop
+and every other screen show the [fact card](#fact-card). It replaced the
+compact card, which expanded in place.
 → [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)
 
 ### Seen list

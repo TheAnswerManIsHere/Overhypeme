@@ -1,4 +1,3 @@
-import { execSync } from "node:child_process";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -16,13 +15,6 @@ const sentryRelease =
   "dev";
 // Inject into Vite's env so import.meta.env.VITE_SENTRY_RELEASE picks it up at build time.
 process.env.VITE_SENTRY_RELEASE = sentryRelease;
-// The Facts hero-card prototype shows the build it is (Issue #1673): the
-// commit the dev server or the build started from.
-if (!process.env.VITE_BUILD_SHA) {
-  try {
-    process.env.VITE_BUILD_SHA = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-  } catch { /* no git: the page says "dev" */ }
-}
 
 // PORT and BASE_PATH are only required for the dev server, not during `vite build`.
 const isBuild = process.argv.includes("build");

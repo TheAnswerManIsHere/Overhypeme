@@ -2,9 +2,8 @@
  * The Facts page on a phone (Issue #1616, increment 3; plan
  * docs/plans/PLAN_FACTS_PAGE_FOUR_TABS.md, Testing Plan, "Compact cards" and
  * "Strip eligibility"):
- *   - the hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md):
- *     version 7: every fact a hero card, in the server's order, picture on
- *     the right, rank on a ranked tab;
+ *   - the hero cards (Issue #1673, plans PLAN_FACTS_HERO_CARD.md and PLAN_FACTS_HERO_HARDENING.md):
+ *     every fact a hero card, in the server's order, rank on a ranked tab;
  *   - at desktop width the full cards show, as before;
  *   - the returning-visitor strip shows for a named visitor whose previous
  *     visit is a week or more old, once per session, never excluding less
@@ -35,12 +34,12 @@ vi.mock("@/components/facts/FactCard", () => ({
   },
 }));
 // The hero card, reduced to what these tests read: which fact it is, its
-// picture side, and a comment draft kept where the real card keeps it.
-vi.mock("@/components/facts/hero-prototype/HeroFactCard", () => ({
-  HeroFactCard: ({ fact, side, showRank }: { fact: { id: number; text: string; rank?: number }; side: string; showRank: boolean }) => {
+// rank, and a comment draft kept where the real card keeps it.
+vi.mock("@/components/facts/hero/HeroFactCard", () => ({
+  HeroFactCard: ({ fact, showRank }: { fact: { id: number; text: string; rank?: number }; showRank: boolean }) => {
     const exp = useFactExpansion();
     return (
-      <div data-testid="hero-fact-card" data-fact-id={fact.id} data-picture-side={side}>
+      <div data-testid="hero-fact-card" data-fact-id={fact.id}>
         <a href={`/facts/${fact.id}`}>{fact.text}</a>{showRank && fact.rank != null && <span>#{fact.rank}</span>}
         <textarea aria-label={`draft ${fact.id}`} defaultValue={exp.getDraft(fact.id)} onChange={(e) => exp.setDraft(fact.id, e.target.value)} />
       </div>
@@ -108,13 +107,12 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the hero list on a phone (Issue #1673)", () => {
   // The swipe and the snap are the browser test's: e2e/factsPhone.spec.ts.
-  it("draws every fact as a hero card, in the server's order, picture on the right, with its rank", async () => {
+  it("draws every fact as a hero card, in the server's order, with its rank", async () => {
     setPhone(true);
     renderAt("/goat");
     await waitFor(() => expect(listed()).toHaveLength(8));
     expect(screen.queryAllByTestId("fact-card")).toHaveLength(0);
     expect(listed().map((c) => Number(c.getAttribute("data-fact-id")))).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
-    expect(listed().every((c) => c.getAttribute("data-picture-side") === "right")).toBe(true);
     expect(listed()[1]!.textContent).toContain("#21");
     expect(screen.getByRole("link", { name: "fact 8" }).getAttribute("href")).toBe("/facts/8");
   });

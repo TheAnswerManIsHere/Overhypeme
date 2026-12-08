@@ -4,12 +4,16 @@
  * Plan):
  *   - First fact visible: at 390×844 a named visitor sees the open tab's first
  *     card whole without scrolling, with and without the returning strip;
- *   - The hero-card prototype (Issue #1673, plan PLAN_FACTS_HERO_CARD.md §3
- *     `scripted` lane): the first card fills about half the screen with the next
- *     card visible below it, with and without the strip; version 7 (David,
- *     2026-12-07): every fact a hero-size card; each swipe moves exactly one
- *     card and snaps it below the bar on a smooth glide, with no momentum; a
- *     wheel snaps to the nearest; the three picture cases, on the right; a
+ *   - The hero cards (Issue #1673, plans PLAN_FACTS_HERO_CARD.md and
+ *     PLAN_FACTS_HERO_HARDENING.md): the first card fills about half the screen
+ *     with the next card visible below it, with and without the strip; every
+ *     fact a hero-size card; each swipe moves exactly one card and snaps it
+ *     below the bar on a smooth glide, with no momentum; a wheel snaps to the
+ *     nearest; the three picture cases; portrait and square on the right, a
+ *     landscape picture whole under the fact, its card whole with the next
+ *     peeking, on two phone sizes, with and without the strip; reduced motion
+ *     places the card; a downward swipe at the first card is the browser's;
+ *     pictures arriving late never move a swipe's landing; no build label; a
  *     card's text opens the fact page; desktop keeps its two columns;
  *   - Name editing: signed out, the name changes from the top bar on a phone,
  *     on the Facts page and on a fact page, and the name row is gone;
@@ -47,15 +51,22 @@ async function expectFirstCardWhole(page: Page) {
   expect(next.y).toBeLessThan(PHONE.height - 24);
 }
 
-/** The picture each fact gets: the first the member's own, the second an example, the rest none. */
-async function stubHeroPictures(page: Page) {
-  await page.route(/\/api\/facts\/hero-pictures\?/, (route) => {
+type Shape = "portrait" | "square" | "landscape";
+/**
+ * The picture each fact gets: the first the member's own, the second an
+ * example, the rest none; each own or example picture in the shape `shapes`
+ * names (portrait otherwise), answered after `delayMs` and once `gate` opens.
+ */
+async function stubHeroPictures(page: Page, opts: { shapes?: Record<number, Shape>; delayMs?: number; gate?: Promise<void> } = {}) {
+  await page.route(/\/api\/facts\/hero-pictures\?/, async (route) => {
     const ids = (new URL(route.request().url()).searchParams.get("ids") ?? "").split(",").map(Number);
+    if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
+    if (opts.gate) await opts.gate;
     return json(route, { pictures: ids.map((id) => ({
       factId: id,
-      ...(id === 9100 ? { imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own" }
-        : id === 9101 ? { imageUrl: "/api/member-pictures/examples/1/image", source: "example" }
-        : { imageUrl: null, source: null }),
+      ...(id === 9100 ? { imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: opts.shapes?.[id] ?? "portrait" }
+        : id === 9101 ? { imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape: opts.shapes?.[id] ?? "portrait" }
+        : { imageUrl: null, source: null, shape: null }),
     })) });
   });
   // A small orange square stands in for both pictures.
@@ -166,7 +177,7 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect.poll(() => restingCard(page), { timeout: 3000 }).not.toBeNull();
   });
 
-  test("each card's picture: the member's own, else the example, else the placeholder, on the right; its text opens the fact page", async ({ page }) => {
+  test("each card's picture: the member's own, else the example, else the placeholder, a portrait one on the right; its text opens the fact page", async ({ page }) => {
     await stubPublicFacts(page, { facts: FACTS });
     await stubHeroPictures(page);
     await page.goto("/goat");
@@ -182,6 +193,145 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
     await expect(page).toHaveURL(/\/facts\/9100$/);
   });
 
+
+  test("no build label at the foot of the list", async ({ page }) => {
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    await expect(page.getByTestId("hero-build")).toHaveCount(0);
+    await expect(page.getByTestId("hero-footer")).toHaveCount(0);
+  });
+
+  for (const size of [{ width: 375, height: 667 }, PHONE]) {
+    for (const withStrip of [false, true]) {
+      test.describe(`picture shapes at ${size.width}×${size.height}${withStrip ? ", with the strip" : ""}`, () => {
+        test.use({ hasTouch: true, isMobile: true, viewport: size });
+
+        test("a landscape picture runs whole under the fact, above the actions; a square one stays on the right; each card rests whole with the next peeking", async ({ page }, info) => {
+          await page.setViewportSize(size); // the suite's beforeEach sets 390×844
+          if (withStrip) {
+            await page.addInitScript((at) => localStorage.setItem("overhype_last_display_at", String(at)), Date.now() - 8 * DAY);
+            await page.route(/\/api\/fact-views\/returning-pick$/, (route) => json(route, { fact: factDetail({ id: 9200, text: "{NAME} is the fact you missed while away." }) }));
+          }
+          await stubPublicFacts(page, { facts: FACTS });
+          await stubHeroPictures(page, { shapes: { 9100: "square", 9101: "landscape" } });
+          await page.goto("/goat");
+          const card = (id: number) => page.locator(`[data-testid="hero-fact-card"][data-fact-id="${id}"]`);
+          await expect(card(9101)).toHaveAttribute("data-picture-side", "bottom");
+          await expect(card(9100)).toHaveAttribute("data-picture-side", "right");
+          // Square: on the right, most of the card's height.
+          const sq = (await card(9100).getByTestId("hero-picture").boundingBox())!;
+          const sqBox = (await card(9100).boundingBox())!;
+          expect(sq.x).toBeGreaterThan(sqBox.x + sqBox.width / 2 - 1);
+          expect(sq.height).toBeGreaterThan(sqBox.height * 0.6);
+          // Landscape: full width, under the fact, above the action row, 16:9.
+          // With the strip, the first swipe brings the first card to rest.
+          if (withStrip) {
+            await swipe(page, size.height - 120, size.height - 260);
+            await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
+          }
+          await swipe(page, size.height - 120, size.height - 260);
+          await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+          const pic = (await card(9101).getByTestId("hero-picture").boundingBox())!;
+          const box = (await card(9101).boundingBox())!;
+          const text = (await card(9101).getByRole("heading").boundingBox())!;
+          const actions = (await card(9101).getByRole("button").first().boundingBox())!;
+          expect(pic.width).toBeGreaterThan(box.width - 4);
+          // 16:9 where the screen has the room; on a short phone, shorter and
+          // letterboxed -- never cropped.
+          if (size.height >= 800) expect(Math.abs(pic.width / pic.height - 16 / 9)).toBeLessThan(0.05);
+          else expect(pic.height).toBeLessThanOrEqual((pic.width * 9) / 16 + 1);
+          expect(await card(9101).getByTestId("hero-picture").locator("img").evaluate((e) => getComputedStyle(e).objectFit)).toBe("contain");
+          expect(pic.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+          expect(actions.y).toBeGreaterThanOrEqual(pic.y + pic.height - 1);
+          // At rest: the whole card above the fixed bottom navigation, about
+          // three fifths of the screen, and the next card peeking below it.
+          const navTop = await page.evaluate(() => Math.min(...[...document.querySelectorAll("nav")]
+            .filter((n) => getComputedStyle(n).position === "fixed").map((n) => n.getBoundingClientRect().top), innerHeight));
+          expect(box.y + box.height).toBeLessThanOrEqual(navTop);
+          expect(box.height).toBeLessThan(size.height * 0.75);
+          const next = (await card(9102).boundingBox())!;
+          expect(next.y).toBeLessThan(navTop - 8);
+          await page.screenshot({ path: info.outputPath(`landscape-${size.width}${withStrip ? "-strip" : ""}.png`) });
+        });
+      });
+    }
+  }
+
+  test.describe("the list's edges, motion and late pictures", () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test("with reduced motion, a swipe places the next card at once, with no glide", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.goto("/goat");
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      const frames = page.evaluate(() => new Promise<number[]>((done) => {
+        const ys: number[] = [];
+        window.addEventListener("touchend", () => {
+          const t0 = performance.now();
+          const tick = () => { ys.push(scrollY); performance.now() - t0 < 500 ? requestAnimationFrame(tick) : done(ys); };
+          requestAnimationFrame(tick);
+        }, { once: true });
+      }));
+      await swipe(page, 700, 560);
+      const ys = await frames;
+      expect(new Set(ys).size).toBe(1); // already at rest on the first frame after release
+      expect(await restingCard(page)).toBe("9101");
+    });
+
+    test("a downward swipe at the first card is the browser's: nothing cancels it, and no snap pulls the page back", async ({ page }) => {
+      await page.addInitScript((at) => localStorage.setItem("overhype_last_display_at", String(at)), Date.now() - 8 * DAY);
+      await page.route(/\/api\/fact-views\/returning-pick$/, (route) => json(route, { fact: factDetail({ id: 9200, text: "{NAME} is the fact you missed while away." }) }));
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.goto("/goat");
+      await expect(page.getByTestId("returning-strip")).toBeVisible();
+      // The first card at rest, the strip scrolled away above it.
+      await swipe(page, 700, 560);
+      await swipe(page, 500, 640);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
+      const atRest = await page.evaluate(() => scrollY);
+      expect(atRest).toBeGreaterThan(20);
+      await page.evaluate(() => {
+        (window as unknown as { cancelled: number }).cancelled = 0;
+        window.addEventListener("touchmove", (e) => { if (e.defaultPrevented) (window as unknown as { cancelled: number }).cancelled++; });
+      });
+      await swipe(page, 400, 700);
+      expect(await page.evaluate(() => (window as unknown as { cancelled: number }).cancelled)).toBe(0);
+      await page.waitForTimeout(600);
+      const after = await page.evaluate(() => scrollY);
+      expect(after).toBeLessThan(atRest - 20); // the browser scrolled toward the top …
+      await page.waitForTimeout(400);
+      expect(Math.abs((await page.evaluate(() => scrollY)) - after)).toBeLessThan(2); // … and nothing snaps it back
+    });
+
+    for (const when of ["mid-glide", "after settling"] as const) {
+      test(`pictures arriving ${when}, a card above growing, never move the swipe's landing`, async ({ page }) => {
+        let open!: () => void;
+        const gate = new Promise<void>((r) => { open = r; });
+        await stubPublicFacts(page, { facts: FACTS });
+        await stubHeroPictures(page, { shapes: { 9100: "landscape", 9101: "landscape" }, gate });
+        await page.goto("/goat");
+        await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+        await swipe(page, 700, 560);
+        await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+        await swipe(page, 700, 560);
+        if (when === "after settling") await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+        else expect(await restingCard(page)).not.toBe("9102"); // still gliding
+        open(); // both cards above the landing grow
+        await expect.poll(() => page.locator('[data-fact-id="9100"]').getAttribute("data-picture-side"), { timeout: 5000 }).toBe("bottom");
+        await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9102");
+        await page.waitForTimeout(600); // the spring's tail (ω 13) is under a pixel by now
+        const y = await page.evaluate(() => scrollY);
+        await page.waitForTimeout(500);
+        expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(2);
+        expect(await restingCard(page)).toBe("9102");
+      });
+    }
+  });
 
   for (const path of ["/hot", "/goat", "/fresh", "/discover"]) {
     test(`the hero list loads on ${path}`, async ({ page }) => {
