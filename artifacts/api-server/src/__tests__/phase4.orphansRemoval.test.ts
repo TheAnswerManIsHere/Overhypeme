@@ -55,6 +55,7 @@ let adminSid: string;
 let factId: number;
 
 async function dropRecreated() {
+  await db.execute(sql`ALTER TABLE reactions DROP COLUMN IF EXISTS reaction_type`);
   await db.execute(sql`DROP TABLE IF EXISTS ratings`);
   await db.execute(sql`DROP TABLE IF EXISTS hero_examples`);
   await db.execute(sql`DROP TABLE IF EXISTS affiliate_clicks`);
@@ -134,7 +135,9 @@ describe("the orphan routes are gone", () => {
 
 describe("migration 0110 captures, then drops the orphans", () => {
   it("captures the hero rows, the uncopied rating and the non-empty engine values, then drops everything", async () => {
-    // The pre-0110 schema, as the Repl's dev database still has it.
+    // The pre-0110 schema, as the Repl's dev database still has it. 0110 reads
+    // the single reaction_type, which 0225 dropped: it comes back for the test.
+    await db.execute(sql`ALTER TABLE reactions ADD COLUMN IF NOT EXISTS reaction_type varchar(16)`);
     await db.execute(sql`
       CREATE TABLE ratings (
         fact_id integer NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
@@ -167,7 +170,7 @@ describe("migration 0110 captures, then drops the orphans", () => {
       { id: lost, email: `${lost}@test.local` },
     ]);
     await db.execute(sql`INSERT INTO ratings (fact_id, user_id, rating) VALUES (${factId}, ${copier}, 'up'), (${factId}, ${lost}, 'down')`);
-    await db.insert(reactionsTable).values({ userId: copier, targetType: "fact", targetId: factId, reactionType: "up" });
+    await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_type) VALUES (${copier}, 'fact', ${factId}, 'up')`);
     // Hero examples: an admin-curated image row.
     await db.execute(sql`INSERT INTO hero_examples (artifact_type, asset_url, caption_label) VALUES ('image', 'https://cdn.test/hero.jpg', 'Curated')`);
     // Telemetry: counted, not captured.

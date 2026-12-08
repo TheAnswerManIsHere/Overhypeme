@@ -149,8 +149,8 @@ describe("migration 0142: variants are retired", () => {
     ids.meme = meme.id;
     await db.execute(sql`INSERT INTO share_intents (meme_id, user_id, platform) VALUES (${meme.id}, ${userId}, 'twitter')`);
     ids.comment = (await one<{ id: number }>(sql`INSERT INTO comments (fact_id, author_id, text) VALUES (${vActive}, ${userId}, 'nice') RETURNING id`)).id;
-    await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_type) VALUES
-      (${userId}, 'fact', ${vActive}, 'up'), (${userId}, 'meme', ${meme.id}, 'heart'), (${userId}, 'comment', ${ids.comment}, 'heart')`);
+    await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_types) VALUES
+      (${userId}, 'fact', ${vActive}, '{like}'), (${userId}, 'meme', ${meme.id}, '{love}'), (${userId}, 'comment', ${ids.comment}, '{love}')`);
 
     // A standalone fact whose id equals the variant's meme id keeps its reaction.
     const taken = await rows(sql`SELECT id, parent_id FROM facts WHERE id = ${meme.id}`);
@@ -161,7 +161,7 @@ describe("migration 0142: variants are retired", () => {
       assert.equal(taken[0]!.parent_id, null, "the colliding fact must be standalone");
     }
     ids.collision = meme.id;
-    await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_type) VALUES (${userId}, 'fact', ${meme.id}, 'heart')`);
+    await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_types) VALUES (${userId}, 'fact', ${meme.id}, '{love}')`);
 
     // Hashtag shared by the root, the bystander and one variant.
     const tag = (P.toLowerCase().replace(/[^a-z0-9_]/g, "") + "tag").slice(0, 60);
