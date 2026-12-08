@@ -144,6 +144,11 @@ export function retireRows(table: string, rows: Row[], r: FixtureRetirement, now
         }
         return out;
       });
+    case "reactions":
+      // A row from before 0223 carries reaction_type and no set: it loads with
+      // the empty set 0223 converts (load.ts's era column); a current export's
+      // set is kept.
+      return rows.map((row) => (row["reaction_types"] === undefined ? { ...row, reaction_types: [] } : row));
     default:
       return rows;
   }

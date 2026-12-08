@@ -48,15 +48,12 @@ const CONFIG_TABLES = new Set([
 const CHUNK = 200;
 
 /**
- * Columns a migration dropped that a committed fixture may still carry, keyed
- * by table: the loader adds each back for the load, inserts the fixture's
- * values into it, and the replayed migrations below convert them and drop it
- * again. reactions.reaction_type: the single reaction before 0223, dropped by
- * 0225 (Issue #1625, increment 2).
+ * The single reaction before 0223, which 0225 dropped (Issue #1625, increment
+ * 2) and the committed fixture still carries: the loader adds it back for the
+ * load, inserts the fixture's values into it, and the replays of 0199, 0223
+ * and 0225 below convert them to sets and drop it again.
  */
-const ERA_COLUMNS: Record<string, { column: string; ddl: string }[]> = {
-  reactions: [{ column: "reaction_type", ddl: "varchar(16)" }],
-};
+const ERA_REACTION_TYPE = "reaction_type";
 
 export interface LoadReport {
   rowCounts: Record<string, number>;
@@ -132,9 +129,7 @@ export async function loadFixtureRows(
     // rule off, and the two migrations run over them below, as a migrated
     // database's history did. Re-running 0157 re-creates its trigger, on.
     await client.query("ALTER TABLE fact_gags DISABLE TRIGGER fact_gags_published_needs_approved_fact");
-    for (const [table, cols] of Object.entries(ERA_COLUMNS)) {
-      for (const { column, ddl } of cols) await client.query(`ALTER TABLE public.${quoteIdent(table)} ADD COLUMN IF NOT EXISTS ${quoteIdent(column)} ${ddl}`);
-    }
+    await client.query(`ALTER TABLE public.reactions ADD COLUMN ${quoteIdent(ERA_REACTION_TYPE)} varchar(16)`);
     for (const entry of includedTables()) {
       const table = sqlName(entry.table);
       // A setting a migration retired is not restored over its deletion (0149),
@@ -142,17 +137,11 @@ export async function loadFixtureRows(
       const allRows = retireRows(table, rowsOf(table), retirement, retiredAt);
       const rows = table === "admin_config"
         ? allRows.filter((r) => !RETIRED_ADMIN_CONFIG_KEYS.includes(String((r as Record<string, unknown>)["key"])))
-        : table === "reactions"
-          // A row from before 0223 carries reaction_type and no set: it loads
-          // with the empty set 0223 converts; a current export's set is kept.
-          ? allRows.map((r) => ((r as Record<string, unknown>)["reaction_types"] === undefined ? { ...r, reaction_types: [] } : r))
-          : allRows;
+        : allRows;
       rowCounts[table] = rows.length;
       if (rows.length === 0) continue;
-      const columns = [
-        ...sqlColumnRules(entry).filter((c) => c.rule !== "drop").map((c) => c.column),
-        ...(ERA_COLUMNS[table] ?? []).map((c) => c.column),
-      ];
+      const columns = sqlColumnRules(entry).filter((c) => c.rule !== "drop").map((c) => c.column);
+      if (table === "reactions") columns.push(ERA_REACTION_TYPE);
       const colList = columns.map(quoteIdent).join(", ");
       const pk = primaryKey(table);
       for (let i = 0; i < rows.length; i += CHUNK) {
