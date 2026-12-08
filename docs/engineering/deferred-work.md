@@ -1140,11 +1140,13 @@ re-gather it when the work is scheduled.
     unopened. 139 more PRs merged in this pass's window (2026-11-30 06:34 →
     2026-12-05), about 120 of them product features and fixes. Nothing was
     harvested; the Seed pass still starts its window on 2026-10-12.
-  - **Checked 2026-12-07 `/maintenance`: not fired.** Seed's phase is now
-    open as #1705, but in discovery (its pre-plan conversation is running),
-    so the launch has not reached Seed. 39 more PRs merged in this pass's
-    window (2026-12-05 20:40 → 2026-12-07 23:00), 29 of them in the standard
-    review loop. Nothing was harvested; the Seed pass still starts its window
+  - **Checked 2026-12-07 `/maintenance`: not fired.** Seed's phase, #1705,
+    has an approved plan and is in coding, waiting for the freeze, but the
+    launch has not reached Seed: the invite gate that opens it is not yet
+    enforced (`artifacts/api-server/src/lib/seedInvites.ts`: "Until launch
+    Phase 18 a sign-up without an invite still succeeds"). 39 more PRs merged
+    in this pass's window (2026-12-05 20:40 → 2026-12-07 23:00), 28 of them in
+    the standard review loop. Nothing was harvested; the Seed pass still starts its window
     on 2026-10-12.
 
 ---
