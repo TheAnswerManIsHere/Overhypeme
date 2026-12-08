@@ -299,13 +299,15 @@ export default function FactDetail() {
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
 
         {/* Main Fact Card — same FactCard primitive used on the Facts
-            page, with size="detail" for h1/larger padding/no Link wrap.
+            page, with size="detail" for h1/larger padding/no Link wrap, and
+            its G.O.A.T rank badge (Issue #1646, Q23: 1).
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
         <div className="mb-4">
           <FactCard
             fact={fact}
             size="detail"
+            showRank
             onCommentClick={() => {
               setBelowFoldMounted(true);
               requestAnimationFrame(() => {
