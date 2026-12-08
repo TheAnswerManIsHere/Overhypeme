@@ -7,6 +7,7 @@ import { useLocation } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 import { CheckCircle, XCircle, Loader2, Mail } from "lucide-react";
 import { resendVerification } from "@/lib/resendVerification";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -141,7 +142,7 @@ export default function VerifyEmail() {
                 />
                 <div className="flex flex-col gap-3">
                   <Button type="submit" variant="primary" className="w-full" data-testid="verify-password-submit" disabled={submitting || !password}>
-                    {submitting ? "Verifying…" : "Verify My Email"}
+                    {submitting ? <BusyLabel>Verifying…</BusyLabel> : "Verify My Email"}
                   </Button>
                   <Button type="button" variant="outline" className="w-full" onClick={() => setLocation("/forgot-password")}>
                     Forgot Password
