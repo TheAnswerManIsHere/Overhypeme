@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { FactSummary } from "@workspace/api-client-react";
 import { HeroFactCard } from "./HeroFactCard";
 import { useHeroPictures } from "./heroPictures";
+import { scrollBehavior } from "@/lib/motion";
 
 /** A swipe moves one card once the finger has travelled this far … */
 const SWIPE_MIN_PX = 40;
@@ -21,6 +22,9 @@ const SLOT_GAP = 12;
 const SCROLL_IDLE_MS = 140;
 /** How far from a resting place still counts as at it. */
 const AT_REST_PX = 4;
+/** The gap between cards (the list's gap-3), and how much of the next card shows below one at rest. */
+const LIST_GAP = 12;
+const PEEK_PX = 16;
 
 /**
  * Where a swipe ends: one card on (`dy` > 0, swiping up) or back, once the
@@ -45,8 +49,6 @@ export function swipeIsBrowsers({ atOrAboveFirst, fingerDown }: { atOrAboveFirst
   return atOrAboveFirst && fingerDown;
 }
 
-const reducedMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 export function HeroFactList({ facts, ranked, slotRef }: {
   facts: FactSummary[];
   ranked: boolean;
@@ -58,8 +60,6 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   const anim = useRef<number | null>(null);
   /** The fact at rest, or being glided to; null above the first card or before any swipe. */
   const currentId = useRef<number | null>(null);
-  /** Whether a finger is on the list (its drag owns the scroll). */
-  const dragging = useRef(false);
 
   // A new list (tab or filter change) starts from its first fact.
   const firstId = facts[0]?.id;
@@ -103,8 +103,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     let to = restOf(factId);
     if (to == null) return;
     currentId.current = factId;
-    if (listRef.current) listRef.current.dataset.current = String(factId);
-    if (reducedMotion()) { window.scrollTo(0, to); return; }
+    if (scrollBehavior() === "auto") { window.scrollTo(0, to); return; } // less motion asked for
     const w = SPRING_OMEGA / 1000; // per ms
     let x0 = window.scrollY - to, v = v0, start = performance.now();
     const step = (now: number) => {
@@ -166,7 +165,6 @@ export function HeroFactList({ facts, ranked, slotRef }: {
         atOrAboveFirst: first != null && window.scrollY <= first + AT_REST_PX,
         vertical: null, samples: [{ t: e.timeStamp, y: t.clientY }],
       };
-      dragging.current = true;
     };
     const move = (e: TouchEvent) => {
       const t = e.touches[0];
@@ -178,7 +176,6 @@ export function HeroFactList({ facts, ranked, slotRef }: {
         // The page going down from the first card is the browser's, start to finish.
         if (gesture.vertical && swipeIsBrowsers({ atOrAboveFirst: gesture.atOrAboveFirst, fingerDown: t.clientY > gesture.y0 })) {
           gesture = null;
-          dragging.current = false;
           currentId.current = null;
           return;
         }
@@ -195,7 +192,6 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     const up = (e: TouchEvent) => {
       const g = gesture;
       gesture = null;
-      dragging.current = false;
       if (!g?.vertical) return;
       const last = g.samples[g.samples.length - 1]!;
       const first = g.samples.find((s) => last.t - s.t <= VELOCITY_WINDOW_MS) ?? last;
@@ -203,7 +199,6 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       const v = stale || last.t === first.t ? 0 : (first.y - last.y) / (last.t - first.t);
       if (pastEnd() && v >= 0) return;
       const target = swipeTarget({ dy: g.y0 - last.y, v, startIdx: g.startIdx, count: facts.length });
-      if (listRef.current) Object.assign(listRef.current.dataset, { swipeFrom: String(g.startIdx), swipeTo: String(target ?? "free") });
       const f = target == null ? undefined : facts[target];
       if (f) glideTo(f.id, v);
     };
@@ -213,7 +208,7 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     // target itself, and a drag follows its anchor.
     // (Absent only outside a browser, as in the unit tests' DOM.)
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
-      if (dragging.current || anim.current != null || currentId.current == null) return;
+      if (gesture || anim.current != null || currentId.current == null) return;
       const to = restOf(currentId.current);
       if (to != null && Math.abs(window.scrollY - to) > 1 && Math.abs(window.scrollY - to) < window.innerHeight) window.scrollTo(0, to);
     });
@@ -235,6 +230,26 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       stop();
     };
   }, [facts, glideTo, nearest, restOf]);
+
+  // The room a card at rest has: from the sticky bar's foot (as it sits when
+  // stuck) to the fixed bottom navigation's top (its safe-area inset
+  // included), less the gaps and the next card's peek. Published as
+  // --hero-room for a card to size itself by (a landscape picture's cap).
+  useEffect(() => {
+    const list = listRef.current, slot = slotRef.current;
+    if (!list || !slot) return;
+    const measure = () => {
+      const stuckBottom = (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight;
+      const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+      const navTop = nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : window.innerHeight;
+      list.style.setProperty("--hero-room", `${Math.max(0, navTop - stuckBottom - SLOT_GAP - LIST_GAP - PEEK_PX)}px`);
+    };
+    measure();
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    resized?.observe(slot);
+    window.addEventListener("resize", measure);
+    return () => { resized?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [slotRef]);
 
   const pictures = useHeroPictures(facts.map((f) => f.id));
 

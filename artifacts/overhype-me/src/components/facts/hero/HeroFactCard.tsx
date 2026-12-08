@@ -73,13 +73,16 @@ export function HeroFactCard({ fact, showRank, picture }: {
           {/* The fact keeps the room a portrait card gives it (55% of the width
               by 44svh is about 24svh at full width); the picture follows whole,
               16:9 at full width. On a short phone that would push the card past
-              the bottom navigation, so its height is capped at what is left:
-              the screen, less the sticky bar (164 px), the fixed navigation
-              (58), the gaps above and below (24), a 16 px peek of the next card,
-              the action row (94) and the text (24svh) -- 76svh - 356px. Capped,
-              the picture is letterboxed, never cropped. */}
+              the bottom navigation, so its height is capped at the room the
+              list measures for a card (--hero-room), less this card's own text
+              box and action row (96 px with its border). Capped, the picture
+              is letterboxed, never cropped. */}
           <div className="h-[24svh] min-h-[165px] flex flex-col p-3.5">{text}</div>
-          <div className="w-full aspect-[16/9] max-h-[calc(76svh-356px)] bg-secondary" data-testid="hero-picture">
+          <div
+            className="w-full aspect-[16/9] bg-secondary"
+            style={{ maxHeight: "calc(var(--hero-room, 100svh) - max(24svh, 165px) - 96px)" }}
+            data-testid="hero-picture"
+          >
             <img src={src ?? undefined} alt="" className="w-full h-full object-contain" />
           </div>
         </>

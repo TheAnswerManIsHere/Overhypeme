@@ -13,8 +13,11 @@ export type HeroPicture =
   | { factId: number; imageUrl: string; source: "own" | "example"; shape: OverhypeShape }
   | { factId: number; imageUrl: null; source: null; shape: null };
 
+/** A picture's address and its shape. */
+type Picture = { imageUrl: string; shape: OverhypeShape };
+
 /** The member's own picture of themselves per fact, newest first; at most one per fact. */
-export async function ownHeroPictures(userId: string, factIds: number[]): Promise<Map<number, { imageUrl: string; shape: OverhypeShape }>> {
+export async function ownHeroPictures(userId: string, factIds: number[]): Promise<Map<number, Picture>> {
   if (factIds.length === 0) return new Map();
   const a = imagePromptAttemptsTable;
   const rows = await db
@@ -31,7 +34,7 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
       ),
     ))
     .orderBy(desc(a.id));
-  const out = new Map<number, { imageUrl: string; shape: OverhypeShape }>();
+  const out = new Map<number, Picture>();
   for (const r of rows) {
     if (r.factId == null || out.has(r.factId) || !r.isLive || r.restricted) continue;
     out.set(r.factId, { imageUrl: `/api/memes/ai-user/image?storagePath=${encodeURIComponent(r.storagePath)}`, shape: shapeOf(r.renderControls) });
@@ -41,7 +44,7 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
 
 /** One picture per listed fact, in the order given; the example read is one batch for every fact without its own picture. */
 export async function heroPictures(factIds: number[], userId: string | null): Promise<HeroPicture[]> {
-  const own = userId ? await ownHeroPictures(userId, factIds) : new Map<number, { imageUrl: string; shape: OverhypeShape }>();
+  const own = userId ? await ownHeroPictures(userId, factIds) : new Map<number, Picture>();
   const examples = await offeredExamplePictures(factIds.filter((id) => !own.has(id)));
   return factIds.map((factId): HeroPicture => {
     const mine = own.get(factId);

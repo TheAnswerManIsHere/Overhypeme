@@ -179,12 +179,12 @@ async function readOfferedGagRows(factIds: number[], executor: Executor): Promis
 
 /** The two reads behind `availableGags`; only ever called inside its snapshot. */
 async function readPublishedGags(factId: number, executor: Executor): Promise<AvailableGag[]> {
-  const rows = (await readOfferedGagRows([factId], executor)).map((gag) => ({ gag }));
+  const gags = await readOfferedGagRows([factId], executor);
   const [examples, descriptions] = await Promise.all([
-    loadExamples(rows.map(({ gag }) => gag.id), executor),
-    publishedDescriptions(rows.map(({ gag }) => ({ gagId: gag.id, approvedContent: gag.approvedContent })), executor),
+    loadExamples(gags.map((gag) => gag.id), executor),
+    publishedDescriptions(gags.map((gag) => ({ gagId: gag.id, approvedContent: gag.approvedContent })), executor),
   ]);
-  return rows.map(({ gag }) => {
+  return gags.map((gag) => {
     const set = examplesFor(examples, gag.id).approved;
     return {
       gagId: gag.id,
