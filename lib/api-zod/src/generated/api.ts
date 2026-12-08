@@ -277,7 +277,7 @@ export const ListFactsResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
   ),
@@ -463,7 +463,7 @@ export const GetReturningFactPickResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
     zod.null(),
@@ -535,7 +535,7 @@ export const GetFactResponse = zod
       .min(1)
       .optional()
       .describe(
-        "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+        "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
       ),
   })
   .and(
@@ -678,7 +678,7 @@ export const ListRelatedFactsResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
   ),
@@ -1048,7 +1048,7 @@ export const GetMyProfileResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
   ),
@@ -1295,7 +1295,7 @@ export const ListMySubmissionsResponse = zod.object({
                 .min(1)
                 .optional()
                 .describe(
-                  "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+                  "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
                 ),
             }),
             zod.null(),

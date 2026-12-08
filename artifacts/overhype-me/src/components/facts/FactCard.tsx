@@ -148,8 +148,10 @@ export function FactCard({
 
       <div className={cn(
         "relative z-10",
-        isDetail ? "p-6 md:p-8" : "p-5 sm:p-6",
-        showRank && rank != null && "pt-14 sm:pt-14",
+        // A rank badge takes the top corner, so the text starts below it at every width.
+        isDetail
+          ? (showRank && rank != null ? "px-6 pb-6 pt-14 md:px-8 md:pb-8" : "p-6 md:p-8")
+          : (showRank && rank != null ? "px-5 pb-5 pt-14 sm:px-6 sm:pb-6" : "p-5 sm:p-6"),
       )}>
         {/* Fact text — a feed card links to the detail page; on the
             detail page itself we're already there, so we render plain text. */}

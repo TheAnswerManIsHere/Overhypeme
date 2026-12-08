@@ -13,7 +13,7 @@ import {
   pendingReviewsTable,
 } from "@workspace/db/schema";
 import { getViewerReactions, reactionFields } from "../lib/reactions";
-import { isRanked, openingTab, ranksOf, tabCatalogue, tabOrder } from "../lib/factTabs";
+import { isRanked, numbered, openingTab, publicFactWithRank, tabCatalogue, tabOrder, type FactSort, type RankedSort } from "../lib/factTabs";
 import { stripeStorage } from "../lib/stripeStorage";
 import { commentVisible } from "../lib/comments/visibility";
 import { postComment, deleteComment } from "../lib/comments/lifecycle";
@@ -80,19 +80,21 @@ router.get("/facts", async (req: Request, res: Response) => {
 
   // The Facts page's tabs (Issue #1616): Hot Now (`trending`), G.O.A.T
   // (`top`), Freshly Minted (`newest`) and Discover, each ordered by
-  // lib/factTabs.ts.
-  const order = tabOrder(sort, seed);
+  // lib/factTabs.ts. Hot Now and G.O.A.T read their page and each fact's number
+  // in the unfiltered catalogue in one statement, ordered by that number, so the
+  // numbers never depend on this response and describe one state (Issue #1646).
+  const n = isRanked(sort) ? numbered(sort) : null;
   const [[{ count }], rows] = await Promise.all([
     db.select({ count: sql<number>`count(*)::int` }).from(factsTable).where(where),
-    db.select().from(factsTable).where(where).orderBy(...order).limit(limit).offset(offset),
+    n
+      ? db.select({ fact: factsTable, rank: n.rank }).from(factsTable).innerJoin(n, eq(n.id, factsTable.id))
+        .where(where).orderBy(asc(n.rank)).limit(limit).offset(offset)
+      : db.select({ fact: factsTable }).from(factsTable).where(where)
+        .orderBy(...tabOrder(sort as Exclude<FactSort, RankedSort>, seed)).limit(limit).offset(offset),
   ]);
-  // Hot Now and G.O.A.T carry each fact's rank in the unfiltered catalogue,
-  // never its place in this response.
-  const [summaries, ranks] = await Promise.all([
-    buildFactSummaries(rows, req.user?.id),
-    isRanked(sort) ? ranksOf(sort, rows.map((r) => r.id)) : null,
-  ]);
-  res.json({ facts: ranks ? summaries.map((s) => ({ ...s, rank: ranks.get(s.id) })) : summaries, total: count });
+  const ranks = new Map(rows.map((r) => [r.fact.id, "rank" in r ? Number(r.rank) : undefined]));
+  const summaries = await buildFactSummaries(rows.map((r) => r.fact), req.user?.id);
+  res.json({ facts: n ? summaries.map((s) => ({ ...s, rank: ranks.get(s.id) })) : summaries, total: count });
 });
 
 // GET /facts/opening-tab — where the bare Facts address goes: Hot Now once
@@ -118,9 +120,10 @@ router.get("/facts/hero-pictures", async (req: Request, res: Response) => {
 router.get("/facts/:factId", async (req: Request, res: Response) => {
   const parsed = GetFactParams.safeParse(req.params);
   if (!parsed.success) { res.status(400).json({ error: "Invalid params" }); return; }
-  const [fact] = await db.select().from(factsTable).where(and(eq(factsTable.id, parsed.data.factId), factPublic())).limit(1);
-  if (!fact) { res.status(404).json({ error: "Fact not found" }); return; }
-  const [{ rank }] = await db.select({ rank: sql<number>`(count(*) + 1)::int` }).from(factsTable).where(and(sql`${factsTable.wilsonScore} > ${fact.wilsonScore}`, factPublic()));
+  // The public fact and its G.O.A.T number, read together (Issue #1646).
+  const found = await publicFactWithRank(parsed.data.factId);
+  if (!found) { res.status(404).json({ error: "Fact not found" }); return; }
+  const { fact, rank } = found;
   const [summary] = await buildFactSummaries([fact], req.user?.id);
 
   // Whether "Overhype me" leads anywhere: the same offered-gag rule the

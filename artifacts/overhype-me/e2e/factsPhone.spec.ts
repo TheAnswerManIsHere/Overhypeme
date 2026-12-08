@@ -392,6 +392,19 @@ for (const width of [320, 360, 390]) {
   });
 }
 
+test.describe("A fact's own page shows its rank (Issue #1646, Q23: 1)", () => {
+  for (const size of [PHONE, DESKTOP]) {
+    test(`the badge carries the number the server gives the fact, at ${size.width}px wide`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await seedIdentity(page, "Raena", "she/her");
+      await stubPublicFacts(page, { facts: [factDetail({ id: 9200, text: "{NAME} ranked fact, with a badge on its own page.", rank: 7 })] });
+      await page.goto("/facts/9200");
+      await expect(page.getByText("Raena ranked fact", { exact: false }).first()).toBeVisible();
+      await expect(page.getByText("#7", { exact: true })).toBeVisible();
+    });
+  }
+});
+
 test.describe("The seen list in this browser (Issue #1616, increment 3)", () => {
   test("a fact shown on its page counts as seen; a card mounted below the fold does not until it is scrolled to", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
