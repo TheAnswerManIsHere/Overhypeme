@@ -7,8 +7,12 @@
  * Replit connector, 2026-12-07), or, for a key production never stored, the
  * default its reader already used — so nothing changes value on the move.
  * Changing one is a code change and a deploy. An incident is handled by the
- * levers (`settingsRegistry.ts`), the AI pause or read-only mode, never by
- * loosening a child-safety value.
+ * levers (`settingsRegistry.ts`), the AI pause, read-only mode or suspension,
+ * never by loosening a child-safety value.
+ *
+ * The daily photo-upload caps and the AI spend allowed per credit joined these
+ * when the Configuration page was removed (David, 2026-12-07, Issue #1707;
+ * migration 0224), at production's values read that day.
  *
  * The heat weights and the membership timings live beside their own logic
  * (`heat.ts`, `membershipTiming.ts`); the NCMEC filing job's retries in
@@ -69,6 +73,15 @@ export const CODE_SETTINGS = {
   memberPicturesMaxInProgress: 3,
   memeDailySaveCapFree: 30,
   memeDailySaveCapLegendary: 200,
+  /** Photos a free or signed-out member may upload in a day. */
+  uploadDailyLimitFree: 20,
+  /** Photos a paying (Legendary) member may upload in a day. */
+  uploadDailyLimitPaying: 200,
+  /**
+   * The backstop on what one account can cost in AI engine charges on record:
+   * this many dollars for every credit the account has ever been granted.
+   */
+  budgetPerCreditCeilingUsd: 0.3,
 
   // ── Admin alert switches ──────────────────────────────────────────────────
   emailAdminAbandonedAlertsEnabled: false,

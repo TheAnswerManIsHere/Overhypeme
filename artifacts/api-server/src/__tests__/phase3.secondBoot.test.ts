@@ -41,10 +41,10 @@ describe("a second boot on a built database", () => {
       const [setting] = await db
         .select({ key: adminConfigTable.key, value: adminConfigTable.value })
         .from(adminConfigTable)
-        .where(eq(adminConfigTable.key, "budget_per_credit_ceiling_usd"));
-      assert.ok(setting, "the first boot seeds budget_per_credit_ceiling_usd (an incident lever)");
+        .where(eq(adminConfigTable.key, "stripe_live_mode"));
+      assert.ok(setting, "the first boot seeds stripe_live_mode (an incident lever)");
       restore = setting;
-      const operatorValue = String(Number(setting.value) + 7);
+      const operatorValue = setting.value === "true" ? "false" : "true";
       await db.update(adminConfigTable).set({ value: operatorValue }).where(eq(adminConfigTable.key, setting.key));
 
       const before = await catalogFingerprint(client, schema);

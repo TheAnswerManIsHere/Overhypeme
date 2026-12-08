@@ -322,7 +322,7 @@ const ADMIN: Array<[string, string, string, RegExp]> = [
   ["admin-eval", "/admin/eval", "/admin/eval", /^eval$/i],
   ["admin-comments", "/admin/comments", "/admin/comments", /^moderation$/i],
   ["admin-reviews", "/admin/reviews", "/admin/reviews", /^moderation$/i],
-  ["admin-config", "/admin/config", "/admin/config", /configuration/i],
+  ["admin-config", "/admin/config", "/admin/config", /^billing$/i],
   ["admin-trace", "/admin/trace", "/admin/trace", /trace an image/i],
   ["admin-ai", "/admin/ai", "/admin/ai", /ai settings/i],
   ["admin-features", "/admin/features", "/admin/features", /^features$/i],

@@ -3,9 +3,9 @@
  *
  * Pre-generation budget check and post-generation cost ledger recording.
  * The limit is a backstop that follows the credits an account has been
- * granted (`budget_per_credit_ceiling_usd` per credit, against the spend on
+ * granted (`CODE_SETTINGS.budgetPerCreditCeilingUsd` per credit, against the spend on
  * record, kept 13 months; launch Phase 7), the same rule for every account; an admin is exempt and a per-user
- * override replaces it. Its figure comes from admin_config.
+ * override replaces it. Its figure is set in code.
  *
  * `checkBudget` FAILS CLOSED: if the check itself cannot complete, it throws
  * `BudgetGateError` rather than granting the generation. It previously
@@ -17,7 +17,7 @@
 import { db } from "@workspace/db";
 import { creditLedgerTable, userGenerationCostsTable, usersTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
-import { getConfigStringWithSource } from "./adminConfig";
+import { CODE_SETTINGS } from "./codeSettings";
 import { logger } from "./logger";
 import { isRealAdminRow } from "./adminIdentity";
 
@@ -84,28 +84,11 @@ export interface RecordCostParams {
   isEstimated: boolean;
 }
 
-/**
- * Resolve a numeric budget limit via `getConfigStringWithSource`, throwing
- * when the read itself failed rather than silently substituting the code
- * default. Private to this module — not a new export, per the round-3
- * finding that `getConfigFloatWithSource` was itself a Tier C new-abstraction
- * trigger despite mirroring an existing pattern.
- *
- * A non-numeric stored value degrades to `defaultValue` exactly as
- * `getConfigFloat` always has — that is a corrupted row, not a failed read,
- * and preserving that existing behavior is deliberate, not an omission.
- */
-async function resolveBudgetFloat(
-  key: string,
-  defaultValue: number,
-  userId: string,
-): Promise<number> {
-  const res = await getConfigStringWithSource(key, String(defaultValue));
-  if (res.source === "fallback_default") {
-    throw new Error(`admin_config read failed while resolving ${key} for user ${userId}`);
-  }
-  const parsed = parseFloat(res.value);
-  return isNaN(parsed) ? defaultValue : parsed;
+let perCreditCeilingForTest: number | null = null;
+
+/** Test seam: replaces the per-credit ceiling from code until reset with `null`. */
+export function __setPerCreditCeilingForTest(value: number | null): void {
+  perCreditCeilingForTest = value;
 }
 
 /**
@@ -170,11 +153,11 @@ export async function checkBudget(
     // a per-credit ceiling. A fixed per-tier monthly figure would stop someone
     // using credits they bought (credits never expire), and make membership
     // the gate again. A returned credit adds no allowance (only grant rows
-    // count), so a picture that keeps failing cannot keep spending. The value
-    // comes from a real read or a real intentional default, never silently
-    // from the emergency code default (#409 round 1).
-    const [perCreditCeiling, [{ granted }], [{ total }]] = await Promise.all([
-      resolveBudgetFloat("budget_per_credit_ceiling_usd", 0.30, userId),
+    // count), so a picture that keeps failing cannot keep spending. The
+    // per-credit ceiling is set in code (Issue #1707: the Configuration page
+    // is gone, and suspension and the AI pause cover a runaway account).
+    const perCreditCeiling = perCreditCeilingForTest ?? CODE_SETTINGS.budgetPerCreditCeilingUsd;
+    const [[{ granted }], [{ total }]] = await Promise.all([
       db
         .select({ granted: sql<string>`COALESCE(SUM(${creditLedgerTable.credits}), 0)` })
         .from(creditLedgerTable)

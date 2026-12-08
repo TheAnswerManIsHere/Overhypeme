@@ -270,7 +270,7 @@ export function StripeCheckPanel({ onChanged }: { onChanged?: () => void } = {})
             <p className="text-sm text-destructive" data-testid="stripe-check-brake">
               Removals held: the last check would have removed access or credits from {brake.members} members, more than
               its limit of {brake.limit} a run, so it removed none. Each is listed below; confirm it in Stripe and press
-              Repair from Stripe. The limit is the "Payment check" setting on the Settings page.
+              Repair from Stripe. The limit is set below, under the check.
             </p>
           )}
           {view.lastRun?.complete && ((view.lastRun.replayed ?? 0) > 0 || (view.lastRun.replayFailed ?? 0) > 0) && (

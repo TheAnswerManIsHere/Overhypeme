@@ -60,7 +60,6 @@ const AdminReports = lazy(() => import("@/pages/admin/reports"));
 const AdminEvalDashboard = lazy(() => import("@/pages/admin/evalDashboard"));
 const AdminComparisonJudging = lazy(() => import("@/pages/admin/comparisonJudging"));
 const AdminComparisonResults = lazy(() => import("@/pages/admin/comparisonResults"));
-const AdminConfig = lazy(() => import("@/pages/admin/config"));
 const AdminTrace = lazy(() => import("@/pages/admin/trace"));
 const AdminFeatures = lazy(() => import("@/pages/admin/features"));
 const AdminAiSettings = lazy(() => import("@/pages/admin/aiSettings"));
@@ -330,7 +329,8 @@ function Router() {
         <Route path="/admin/eval" component={AdminEvalDashboard} />
         <Route path="/admin/comments"><AdminModerationRedirect /></Route>
         <Route path="/admin/reviews"><AdminModerationRedirect /></Route>
-        <Route path="/admin/config" component={AdminConfig} />
+        {/* The Configuration page is gone (Issue #1707); its one remaining lever, the payment check's brake, is on Billing. */}
+        <Route path="/admin/config"><Redirect to="/admin/billing" replace /></Route>
         <Route path="/admin/trace" component={AdminTrace} />
         <Route path="/admin/ai" component={AdminAiSettings} />
         <Route path="/admin/features" component={AdminFeatures} />

@@ -186,7 +186,7 @@ describe("after Debug mode, a setting has one value", () => {
     assert.equal(res.status, 200);
     const rows = res.body as Array<Record<string, unknown>>;
     // Since launch Phase 13, increment 6 the list is the incident levers.
-    const row = rows.find((r) => r.key === "upload_rate_limit_registered_per_day");
+    const row = rows.find((r) => r.key === "stripe_check_removal_brake");
     assert.ok(row, "a lever is listed");
     assert.equal("debugValue" in row, false);
     assert.equal("debugValueLabel" in row, false);

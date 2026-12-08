@@ -1399,10 +1399,11 @@ router.get("/config/public", async (_req: Request, res: Response) => {
 });
 
 /**
- * The settings page: exactly the incident levers, from the code registry
- * (lib/settingsRegistry.ts), each with its bounds in code and its stored value
- * (or the value its reader falls back to when the row is absent). Everything
- * else either lives in code or is running state with its own screen.
+ * The incident levers Billing shows and writes (the Stripe check's brake and
+ * Stripe live mode), from the code registry (lib/settingsRegistry.ts), each
+ * with its bounds in code and its stored value (or the value its reader falls
+ * back to when the row is absent). Everything else either lives in code or is
+ * running state with its own screen; there is no settings page (Issue #1707).
  */
 router.get("/admin/config", requireAdmin, bounded(), async (_req: Request, res: Response) => {
   try {

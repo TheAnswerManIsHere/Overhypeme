@@ -248,7 +248,7 @@ interface RepairStep {
   summary: Pick<StripeCheckRunSummary, "repaired" | "repairedItems" | "notRepaired" | "brake" | "replayed" | "replayFailed" | "replayWithheld">;
 }
 
-/** The limit on members one run may remove access or credits from; a setting an admin changes on the Settings page. */
+/** The limit on members one run may remove access or credits from; a setting an admin changes on the Billing page, under the check. */
 export async function brakeLimit(): Promise<number> {
   const n = await getConfigInt(STRIPE_CHECK_BRAKE_KEY, STRIPE_CHECK_BRAKE_DEFAULT);
   return Number.isInteger(n) && n >= 0 ? n : STRIPE_CHECK_BRAKE_DEFAULT;

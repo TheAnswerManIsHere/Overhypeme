@@ -8,9 +8,9 @@
  * accidentally match other test files' rows during parallel runs. See
  * authMiddleware.test.ts for the full convention.
  *
- * The admin_config row that drives the limit (budget_per_credit_ceiling_usd:
- * dollars per credit ever granted, launch Phase 7) is snapshotted in `before`
- * and restored in `after` so tests can override it safely. A test user's
+ * The figure that drives the limit (dollars per credit ever granted, launch
+ * Phase 7) lives in code (CODE_SETTINGS.budgetPerCreditCeilingUsd, Issue
+ * #1707); tests replace it through the gate's seam and reset it in `after`. A test user's
  * credits go with it (the ledger cascades from the account).
  */
 
@@ -33,8 +33,10 @@ import {
   checkBudget,
   noteLedgerWriteFailure,
   recordCost,
+  __setPerCreditCeilingForTest,
 } from "../lib/budgetGate.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
+import { CODE_SETTINGS } from "../lib/codeSettings.js";
 
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -94,80 +96,13 @@ async function cleanupTestRows(): Promise<void> {
     .where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
-interface ConfigSnapshot {
-  key: string;
-  value: string | null;
-  dataType: string | null;
-  label: string | null;
-}
-
-const SNAPSHOTTED_KEYS = [
-  "budget_per_credit_ceiling_usd",
-];
-
-const snapshot: Map<string, ConfigSnapshot | null> = new Map();
-
-async function snapshotConfig(): Promise<void> {
-  for (const key of SNAPSHOTTED_KEYS) {
-    const [row] = await db
-      .select()
-      .from(adminConfigTable)
-      .where(eq(adminConfigTable.key, key))
-      .limit(1);
-    snapshot.set(
-      key,
-      row
-        ? { key, value: row.value, dataType: row.dataType, label: row.label }
-        : null,
-    );
-  }
-}
-
-async function restoreConfig(): Promise<void> {
-  for (const key of SNAPSHOTTED_KEYS) {
-    const original = snapshot.get(key);
-    if (original === null || original === undefined) {
-      await db.delete(adminConfigTable).where(eq(adminConfigTable.key, key));
-    } else {
-      await db
-        .insert(adminConfigTable)
-        .values({
-          key: original.key,
-          value: original.value ?? "",
-          dataType: original.dataType ?? "string",
-          label: original.label ?? key,
-        })
-        .onConflictDoUpdate({
-          target: adminConfigTable.key,
-          set: {
-            value: original.value ?? "",
-            dataType: original.dataType ?? "string",
-            label: original.label ?? key,
-          },
-        });
-    }
-  }
-  bustConfigCache();
-}
-
-async function setConfig(
-  key: string,
-  value: string,
-  dataType: string,
-): Promise<void> {
-  await db
-    .insert(adminConfigTable)
-    .values({ key, value, dataType, label: key })
-    .onConflictDoUpdate({
-      target: adminConfigTable.key,
-      set: { value, dataType },
-    });
-  bustConfigCache();
-}
-
-/** The backstop's one setting: dollars of engine spend per credit ever granted (launch Phase 7). */
+/**
+ * The backstop's one figure: dollars of engine spend per credit ever granted
+ * (launch Phase 7). It lives in code (Issue #1707); tests replace it through
+ * the gate's seam so their arithmetic stays readable, and `after` resets it.
+ */
 async function setStandardLimits(opts: { perCreditUsd?: number } = {}): Promise<void> {
-  await setConfig("budget_per_credit_ceiling_usd", String(opts.perCreditUsd ?? 0.25), "float");
+  __setPerCreditCeilingForTest(opts.perCreditUsd ?? 0.25);
 }
 
 /** Grant `n` credits as one admin lot (an unverified test user has no free credit). */
@@ -180,13 +115,9 @@ async function grantCredits(userId: string, n: number): Promise<number> {
 
 // ── Lifecycle ──────────────────────────────────────────────────────────────────
 
-before(async () => {
-  await snapshotConfig();
-});
-
 after(async () => {
   await cleanupTestRows();
-  await restoreConfig();
+  __setPerCreditCeilingForTest(null);
 });
 
 beforeEach(async () => {
@@ -195,6 +126,10 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await cleanupTestRows();
+  // Per test, not only in `after`: with --test-isolation=none a top-level
+  // `after` runs once the whole process ends, so the seam would reach the
+  // next file's tests.
+  __setPerCreditCeilingForTest(null);
 });
 
 // ── Tests: checkBudget ─────────────────────────────────────────────────────────
@@ -547,86 +482,35 @@ describe("checkBudget — fails closed on internal error (#409)", () => {
   });
 });
 
-// Round 1 of #409's own review found a second fail-open path: `checkBudget`'s
-// outer catch only fires for errors that escape its try block, but
-// `getConfigString`/`getConfigFloat` swallow their own read failures and
-// return the code default instead of throwing — so a transient failure while
-// reading the operator's configured limits never reached the new catch at
-// all, and checkBudget would silently price the request against the $0.50/
-// $10 code defaults instead of genuinely refusing. Fixed by reading the
-// three budget configs via their `WithSource` variants and treating a
-// `fallback_default` source (read failed) as a gate failure.
-describe("checkBudget — a config-READ failure also fails closed (#409 round 1)", () => {
-  it("throws BudgetGateError when admin_config itself is unreadable, not just the ledger", async () => {
-    await setStandardLimits({ perCreditUsd: 0.25 });
-    const userId = await createTestUser({ credits: 2 });
-
+// Round 1 of #409's own review found a second fail-open path: a failed read
+// of the stored per-credit ceiling fell back silently to the code default. The
+// ceiling now IS the code value (Issue #1707), so no settings read sits on this
+// path: an unreadable settings table changes nothing, and an admin is exempt.
+describe("checkBudget — the settings table is not on the path (Issue #1707)", () => {
+  async function withSettingsTableGone<T>(fn: () => Promise<T>): Promise<T> {
     await db.execute(sql`ALTER TABLE admin_config RENAME TO admin_config_409tmp`);
-    // Cleared after the rename, not only before it: the settings cache is
-    // module-wide, and any test sharing this process can reload it between an
-    // earlier clear and the rename, so checkBudget would read the cached
-    // settings instead of failing (Build on 4fa6dfb).
     bustConfigCache();
     try {
-      await assert.rejects(
-        () => checkBudget(userId, 0.01),
-        (err: unknown) => {
-          assert.ok(
-            err instanceof BudgetGateError,
-            `expected BudgetGateError, got ${String(err)}`,
-          );
-          return true;
-        },
-      );
+      return await fn();
     } finally {
       await db.execute(sql`ALTER TABLE admin_config_409tmp RENAME TO admin_config`);
       bustConfigCache();
     }
-  });
+  }
 
-  it("does not silently substitute the code defaults for the operator's real limit", async () => {
-    // Same failure, asserted the other way: no allowed/denied answer at all
-    // should come out of a config-read failure, computed against the wrong
-    // limit or otherwise. A resolved status here — of either polarity —
-    // means the failure was silently absorbed rather than denied.
-    await setStandardLimits({ perCreditUsd: 0.25 });
+  it("prices a request against the ceiling in code even when admin_config is unreadable", async () => {
+    __setPerCreditCeilingForTest(null);
     const userId = await createTestUser({ credits: 2 });
-
-    await db.execute(sql`ALTER TABLE admin_config RENAME TO admin_config_409tmp`);
-    // Cleared after the rename, not only before it: the settings cache is
-    // module-wide, and any test sharing this process can reload it between an
-    // earlier clear and the rename, so checkBudget would read the cached
-    // settings instead of failing (Build on 4fa6dfb).
-    bustConfigCache();
-    try {
-      const outcome = await checkBudget(userId, 0.01).then(
-        (status) => ({ resolved: true as const, status }),
-        () => ({ resolved: false as const }),
-      );
-      assert.equal(outcome.resolved, false, "checkBudget must not resolve when its config read fails");
-    } finally {
-      await db.execute(sql`ALTER TABLE admin_config_409tmp RENAME TO admin_config`);
-      bustConfigCache();
-    }
+    const status = await withSettingsTableGone(() => checkBudget(userId, 0.01));
+    assert.equal(status.limit, 2 * CODE_SETTINGS.budgetPerCreditCeilingUsd);
+    assert.equal(status.allowed, true);
   });
 
-  it("admins stay exempt even when the config read fails — they never need the limit", async () => {
+  it("admins stay exempt", async () => {
     const userId = await createTestUser({ isAdmin: true });
-
-    await db.execute(sql`ALTER TABLE admin_config RENAME TO admin_config_409tmp`);
-    // Cleared after the rename, not only before it: the settings cache is
-    // module-wide, and any test sharing this process can reload it between an
-    // earlier clear and the rename, so checkBudget would read the cached
-    // settings instead of failing (Build on 4fa6dfb).
-    bustConfigCache();
-    try {
-      const status = await checkBudget(userId, 99999);
-      assert.equal(status.allowed, true);
-      assert.equal(status.limit, Infinity);
-    } finally {
-      await db.execute(sql`ALTER TABLE admin_config_409tmp RENAME TO admin_config`);
-      bustConfigCache();
-    }
+    const status = await withSettingsTableGone(() => checkBudget(userId, 99999));
+    assert.equal(status.allowed, true);
+    assert.equal(status.limit, Infinity);
   });
 });
 
