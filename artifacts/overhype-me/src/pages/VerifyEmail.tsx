@@ -1,5 +1,5 @@
 /**
- * @purpose Email-verification landing page: sends the URL token to /api/auth/verify-email, then hard-navigates to onboarding on success (which forwards to the profile once set up) so the new session is picked up, or shows already-verified or the error.
+ * @purpose Email-verification landing page: sends the URL token to /api/auth/verify-email, then hard-navigates to onboarding on success (which forwards to the profile once set up) so the new session is picked up, or shows already-verified, the ask to sign in first (a new account's address is verified only for someone signed in to it, Issue #1714), or the error.
  * @subsystem accounts-auth
  */
 import { useEffect, useState } from "react";
@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/Button";
 import { CheckCircle, XCircle, Loader2, Mail } from "lucide-react";
 import { resendVerification } from "@/lib/resendVerification";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { onboardAfterVerify } from "@/lib/safe-return-to";
+import { onboardAfterVerify, SIGN_IN_PATH } from "@/lib/safe-return-to";
 
-type Status = "loading" | "success" | "already" | "error";
+type Status = "loading" | "success" | "already" | "signIn" | "error";
 
 export default function VerifyEmail() {
   const [, setLocation] = useLocation();
@@ -32,7 +32,7 @@ export default function VerifyEmail() {
       credentials: "include",
     })
       .then(async (res) => {
-        const data = (await res.json()) as { success?: boolean; message?: string; error?: string; returnTo?: string | null };
+        const data = (await res.json()) as { success?: boolean; message?: string; error?: string; code?: string; returnTo?: string | null };
         if (res.ok) {
           if (data.message === "Email already verified.") {
             setStatus("already");
@@ -43,6 +43,9 @@ export default function VerifyEmail() {
             window.location.assign(onboardAfterVerify(data.returnTo));
             return;
           }
+        } else if (data.code === "SIGN_IN_TO_VERIFY") {
+          setStatus("signIn");
+          setMessage(data.error ?? "Sign in to your account on this device, then open the link in your email again.");
         } else {
           setStatus("error");
           setMessage(data.error ?? "Verification failed. Please try again.");
@@ -86,6 +89,22 @@ export default function VerifyEmail() {
                 <Button variant="primary" className="w-full" onClick={() => setLocation("/")}>
                   Go to Home
                 </Button>
+              </>
+            )}
+
+            {status === "signIn" && (
+              <>
+                <Mail className="w-14 h-14 text-primary mx-auto mb-5" />
+                <h1 className="font-display text-2xl font-bold tracking-wider mb-2">Sign In to Verify</h1>
+                <p className="text-muted-foreground text-sm mb-6">{message}</p>
+                <div className="flex flex-col gap-3">
+                  <Button variant="primary" className="w-full" data-testid="verify-sign-in" onClick={() => setLocation(SIGN_IN_PATH)}>
+                    Sign In
+                  </Button>
+                  <Button variant="outline" className="w-full" onClick={() => setLocation("/")}>
+                    Go to Home
+                  </Button>
+                </div>
               </>
             )}
 

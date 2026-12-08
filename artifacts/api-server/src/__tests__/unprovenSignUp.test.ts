@@ -1,0 +1,297 @@
+/**
+ * Issue #1714: an unproven sign-up keeps no way in once the address's real
+ * owner proves the address. Someone can sign up with another person's address
+ * and a password of their own; when the owner later signs in with Google (or
+ * Apple) carrying that address, or follows the verification link, the sign-up's
+ * password, sessions and any identity it connected must not still reach the
+ * account the owner then sets up. Runs the real routes behind the real auth
+ * middleware, eligibility gate and read-only gate against the test database;
+ * only the provider is faked (the same seams as linkedSignIn.test.ts).
+ *
+ * Prefix convention: "t-unproven-".
+ */
+import { describe, it, before, after, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
+
+import express, { type Express } from "express";
+import cookieParser from "cookie-parser";
+import request from "supertest";
+import bcrypt from "bcryptjs";
+
+import { db } from "@workspace/db";
+import {
+  usersTable,
+  sessionsTable,
+  userSignInIdentitiesTable,
+  pendingSignInIdentitiesTable,
+  emailVerificationTokensTable,
+  rateLimitCountersTable,
+} from "@workspace/db/schema";
+import { and, eq, isNull, like, sql } from "drizzle-orm";
+
+import authRouter, {
+  OAUTH_BINDING_COOKIE,
+  PENDING_IDENTITY_COOKIE,
+  TEST_OAUTH_BINDING,
+  _storePendingStateForTest,
+  _setAuthCodeGrantForTest,
+  _resetAuthCodeGrantForTest,
+} from "../routes/auth.js";
+import localAuthRouter from "../routes/localAuth.js";
+import {
+  _setClientDiscoveryForTest,
+  _resetClientDiscoveryForTest,
+  _resetGoogleConfigCacheForTest,
+  createSession,
+  type SessionData,
+} from "../lib/auth.js";
+import { authMiddleware } from "../middlewares/authMiddleware.js";
+import { requireEligibleActor } from "../middlewares/requireEligibleActor.js";
+import { readOnlyGate } from "../middlewares/readOnlyGate.js";
+import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+
+import type { TokenEndpointResponse, TokenEndpointResponseHelpers, Configuration } from "openid-client";
+
+process.env.RESEND_API_KEY = process.env.RESEND_API_KEY ?? "re_test_dummy";
+
+const PREFIX = "t-unproven-";
+const ATTACKER_PASSWORD = "the sign-up's own password";
+const BINDING = `${OAUTH_BINDING_COOKIE}=${TEST_OAUTH_BINDING}`;
+
+let ipCounter = 0;
+function makeApp(): Express {
+  const app = express();
+  // Sign-up and password sign-in are rate limited per IP; give each request its own.
+  app.use((req, _res, next) => {
+    ipCounter += 1;
+    req.headers["cf-connecting-ip"] = `172.31.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
+    next();
+  });
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use(authMiddleware);
+  app.use(requireEligibleActor);
+  app.use(readOnlyGate);
+  app.use("/api", authRouter, localAuthRouter);
+  return app;
+}
+
+const address = () => `${PREFIX}${randomUUID()}@test.local`;
+const subject = () => `${PREFIX}${randomUUID()}`;
+
+function tokens(sub: string, addr: string, verified: boolean = true): TokenEndpointResponse & TokenEndpointResponseHelpers {
+  return {
+    access_token: "fake",
+    token_type: "bearer",
+    claims: () => ({ sub, email: addr, email_verified: verified, given_name: "Own", family_name: "Er", picture: null }),
+  } as unknown as TokenEndpointResponse & TokenEndpointResponseHelpers;
+}
+
+const restoreEnv: Array<() => void> = [];
+function fakeGoogle(): void {
+  const prev = { GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET };
+  process.env.GOOGLE_CLIENT_ID = "fake-google-client-id";
+  process.env.GOOGLE_CLIENT_SECRET = "fake-google-client-secret";
+  restoreEnv.push(() => Object.assign(process.env, prev));
+  _setClientDiscoveryForTest((async () => ({}) as Configuration) as never);
+}
+
+async function googleCallback(t: TokenEndpointResponse & TokenEndpointResponseHelpers, cookie: string = BINDING) {
+  _setAuthCodeGrantForTest(async () => t);
+  const state = randomUUID();
+  await _storePendingStateForTest(state, { codeVerifier: "v", nonce: "n", returnTo: "/library", isPopup: false, connectPending: false });
+  return request(makeApp()).get("/api/callback/google").query({ code: "c", state }).set("Cookie", cookie);
+}
+
+const cookiesOf = (res: request.Response): string[] => [res.headers["set-cookie"] ?? []].flat() as string[];
+const sidOf = (res: request.Response): string | undefined =>
+  cookiesOf(res).find((c) => c.startsWith("sid="))?.split(";")[0]?.slice("sid=".length);
+const pendingCookieOf = (res: request.Response): string | undefined =>
+  cookiesOf(res).find((c) => c.startsWith(`${PENDING_IDENTITY_COOKIE}=`) && !c.startsWith(`${PENDING_IDENTITY_COOKIE}=;`))?.split(";")[0];
+
+/** Who a session is signed in as, through the real `/auth/user`, or null. */
+async function whoIs(sid: string): Promise<string | null> {
+  const res = await request(makeApp()).get("/api/auth/user").set("Cookie", `sid=${sid}`);
+  assert.equal(res.status, 200, res.text);
+  return (res.body?.user?.id as string | undefined) ?? null;
+}
+
+const passwordSignIn = (email: string, password: string) =>
+  request(makeApp()).post("/api/auth/local-login").send({ email, password });
+
+/** The attacker's step 1: a sign-up with someone else's address, through the real route. */
+async function signUpAs(email: string): Promise<{ id: string; sid: string }> {
+  const res = await request(makeApp()).post("/api/auth/register")
+    .send({ email, password: ATTACKER_PASSWORD, displayName: "Squatter", firstName: "Squat", lastName: "Ter" });
+  assert.equal(res.status, 201, res.text);
+  const sid = sidOf(res);
+  assert.ok(sid, "the sign-up is signed in");
+  return { id: res.body.user.id as string, sid };
+}
+
+async function linkFor(userId: string): Promise<string> {
+  const raw = randomBytes(32).toString("hex");
+  await db.insert(emailVerificationTokensTable).values({
+    userId,
+    tokenHash: createHash("sha256").update(raw).digest("hex"),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
+  });
+  return raw;
+}
+const followLink = (raw: string, cookie?: string) => {
+  const req = request(makeApp()).get("/api/auth/verify-email").query({ token: raw });
+  return cookie ? req.set("Cookie", cookie) : req;
+};
+
+const userRow = async (id: string) => (await db.select().from(usersTable).where(eq(usersTable.id, id)))[0]!;
+const identitiesOf = (userId: string) =>
+  db.select().from(userSignInIdentitiesTable).where(and(eq(userSignInIdentitiesTable.userId, userId), isNull(userSignInIdentitiesTable.disconnectedAt)));
+const sessionsOf = (userId: string) => db.select().from(sessionsTable).where(eq(sessionsTable.userId, userId));
+
+async function cleanup(): Promise<void> {
+  await db.delete(emailVerificationTokensTable).where(sql`${emailVerificationTokensTable.userId} in (select id from users where email like ${`${PREFIX}%`})`);
+  await db.delete(usersTable).where(like(usersTable.email, `${PREFIX}%`));
+  await db.delete(pendingSignInIdentitiesTable).where(like(pendingSignInIdentitiesTable.subject, `${PREFIX}%`));
+  await db.delete(rateLimitCountersTable).where(sql`${rateLimitCountersTable.keyRaw} LIKE 'rl|auth.%|172.31.%'`);
+}
+
+before(cleanup);
+after(cleanup);
+afterEach(() => {
+  _resetAuthCodeGrantForTest();
+  _resetClientDiscoveryForTest();
+  _resetGoogleConfigCacheForTest();
+  while (restoreEnv.length) restoreEnv.pop()!();
+});
+
+describe("Issue #1714: the address's owner signs in with Google after someone else signed up with it", () => {
+  it("the owner gets the account, and the sign-up's password and session no longer reach it", async () => {
+    fakeGoogle();
+    const victim = address();
+    const attacker = await signUpAs(victim);
+    assert.equal(await whoIs(attacker.sid), attacker.id);
+
+    const ownerSub = subject();
+    const res = await googleCallback(tokens(ownerSub, victim, true));
+    assert.equal(res.headers["location"], "/library", res.text);
+    const ownerSid = sidOf(res);
+    assert.ok(ownerSid);
+    assert.equal(await whoIs(ownerSid), attacker.id, "the owner is signed in to the account the address names (S7)");
+
+    const row = await userRow(attacker.id);
+    assert.ok(row.emailVerifiedAt, "the owner's sign-in verifies the address (S7)");
+    assert.equal(row.passwordHash, null, "the sign-up's password is gone");
+    assert.equal(await whoIs(attacker.sid), null, "the sign-up's session is ended");
+    const login = await passwordSignIn(victim, ATTACKER_PASSWORD);
+    assert.equal(login.status, 401, "the sign-up's password no longer signs in");
+    assert.equal(sidOf(login), undefined);
+    assert.deepEqual((await identitiesOf(attacker.id)).map((i) => i.subject), [ownerSub], "the owner's identity is the only way in");
+    assert.deepEqual((await sessionsOf(attacker.id)).map((s) => s.sid), [ownerSid]);
+  });
+
+  it("an identity the unproven holder connected is disconnected too, and never reattaches by email", async () => {
+    fakeGoogle();
+    const victim = address();
+    // The holder made the account through "Create a new account" with a
+    // provider that did not vouch for the address.
+    const holderSub = subject();
+    const step = await googleCallback(tokens(holderSub, victim, false));
+    const pending = pendingCookieOf(step);
+    assert.ok(pending, "an unseen identity waits on the step");
+    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${BINDING}; ${pending}`).send({});
+    assert.equal(created.status, 200, created.text);
+    const holderSid = sidOf(created);
+    assert.ok(holderSid);
+    const [account] = await db.select().from(usersTable).where(eq(usersTable.email, victim));
+    assert.equal(account!.emailVerifiedAt, null, "an unvouched address is not verified");
+
+    const ownerSub = subject();
+    const owner = await googleCallback(tokens(ownerSub, victim, true));
+    assert.ok(sidOf(owner));
+    assert.deepEqual((await identitiesOf(account!.id)).map((i) => i.subject), [ownerSub]);
+    assert.equal(await whoIs(holderSid), null, "the holder's session is ended");
+
+    const again = await googleCallback(tokens(holderSub, "anything@test.local", true));
+    assert.equal(sidOf(again), undefined, "the holder's identity no longer signs in to the account");
+    assert.equal(await whoIs(sidOf(owner)!), account!.id);
+  });
+
+  it("must not change: a verified account's first Google sign-in by email keeps its password and sessions", async () => {
+    fakeGoogle();
+    const id = `${PREFIX}${randomUUID()}`;
+    const email = address();
+    await db.insert(usersTable).values({
+      id, email, displayName: "Owner", emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
+      dateOfBirth: "1990-01-01", passwordHash: await bcrypt.hash(ATTACKER_PASSWORD, 4),
+    });
+    await acceptCurrentLegal(id);
+    const earlier = await createSession({ user: { id } as unknown as SessionData["user"], access_token: "t" }, id);
+
+    const res = await googleCallback(tokens(subject(), email, true));
+    assert.equal(await whoIs(sidOf(res)!), id);
+    assert.ok((await userRow(id)).passwordHash, "the password stays");
+    assert.equal(await whoIs(earlier), id, "the earlier session stays");
+    assert.equal((await passwordSignIn(email, ATTACKER_PASSWORD)).status, 200);
+  });
+
+  it("must not change: a suspended unverified account changes nothing at sign-in", async () => {
+    fakeGoogle();
+    const victim = address();
+    const attacker = await signUpAs(victim);
+    await db.update(usersTable).set({ suspendedAt: new Date() }).where(eq(usersTable.id, attacker.id));
+    const res = await googleCallback(tokens(subject(), victim, true));
+    assert.equal(sidOf(res), undefined);
+    const row = await userRow(attacker.id);
+    assert.ok(row.passwordHash, "nothing is cleared");
+    assert.equal(row.emailVerifiedAt, null);
+    assert.equal((await identitiesOf(attacker.id)).length, 0);
+  });
+});
+
+describe("Issue #1714: the verification link", () => {
+  it("followed without the account's session, it verifies nothing and signs nobody in; the link stays usable", async () => {
+    const victim = address();
+    const attacker = await signUpAs(victim);
+    const raw = await linkFor(attacker.id);
+
+    const res = await followLink(raw);
+    assert.equal(res.status, 401, res.text);
+    assert.equal(res.body.code, "SIGN_IN_TO_VERIFY");
+    assert.equal(sidOf(res), undefined, "no session for the person who followed it");
+    assert.equal((await userRow(attacker.id)).emailVerifiedAt, null, "the address is not verified for the sign-up");
+    const [token] = await db.select().from(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.userId, attacker.id));
+    assert.equal(token!.usedAt, null, "the link is not spent");
+  });
+
+  it("followed while signed in to a different account, it verifies nothing", async () => {
+    const attacker = await signUpAs(address());
+    const other = await signUpAs(address());
+    const res = await followLink(await linkFor(attacker.id), `sid=${other.sid}`);
+    assert.equal(res.status, 401, res.text);
+    assert.equal((await userRow(attacker.id)).emailVerifiedAt, null);
+  });
+
+  it("must not change: the person who signed up, signed in on this device, verifies and keeps their password", async () => {
+    const email = address();
+    const owner = await signUpAs(email);
+    const res = await followLink(await linkFor(owner.id), `sid=${owner.sid}`);
+    assert.equal(res.status, 200, res.text);
+    assert.ok((await userRow(owner.id)).emailVerifiedAt);
+    assert.equal((await passwordSignIn(email, ATTACKER_PASSWORD)).status, 200, "their password still signs in");
+  });
+
+  it("a link to an address already verified another way needs no session and changes nothing", async () => {
+    fakeGoogle();
+    const victim = address();
+    const attacker = await signUpAs(victim);
+    const raw = await linkFor(attacker.id);
+    await googleCallback(tokens(subject(), victim, true));
+    const verifiedAt = (await userRow(attacker.id)).emailVerifiedAt;
+    assert.ok(verifiedAt);
+    const res = await followLink(raw);
+    assert.equal(res.status, 200, res.text);
+    assert.equal((await userRow(attacker.id)).emailVerifiedAt?.getTime(), verifiedAt.getTime(), "the date the owner proved it stays");
+    assert.equal((await userRow(attacker.id)).passwordHash, null);
+  });
+});

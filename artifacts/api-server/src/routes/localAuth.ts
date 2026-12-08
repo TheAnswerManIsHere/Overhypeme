@@ -586,18 +586,36 @@ router.get("/auth/verify-email", async (req: Request, res: Response) => {
     // New account email verification. The page they signed up from is read
     // and cleared in the same transaction (Issue #1203): it is handed back
     // once, and an email change never reads it.
-    signupReturnTo = await db.transaction(async (tx) => {
+    //
+    // Issue #1714: anyone can sign up with any address, so the link proves
+    // only the inbox, not that its holder made the account's password. An
+    // address not yet verified is verified only for someone signed in to this
+    // account on this browser: the account's holder who also holds the inbox.
+    // Anyone else is asked to sign in first, and the link stays unused. The
+    // address's owner who did not make the account gets in by resetting the
+    // password instead, which ends every session.
+    const signedInHere = req.isAuthenticated() && req.user.id === record.userId;
+    const verified = await db.transaction(async (tx) => {
       const [row] = await tx
-        .select({ signupReturnTo: usersTable.signupReturnTo })
+        .select({ signupReturnTo: usersTable.signupReturnTo, emailVerifiedAt: usersTable.emailVerifiedAt })
         .from(usersTable)
         .where(eq(usersTable.id, record.userId))
         .for("update");
+      if (row && !row.emailVerifiedAt && !signedInHere) return null;
       await tx
         .update(usersTable)
-        .set({ emailVerifiedAt: new Date(), signupReturnTo: null })
+        .set({ emailVerifiedAt: row?.emailVerifiedAt ?? new Date(), signupReturnTo: null })
         .where(eq(usersTable.id, record.userId));
-      return getSafeSignupReturnTo(row?.signupReturnTo);
+      return { returnTo: getSafeSignupReturnTo(row?.signupReturnTo) };
     });
+    if (!verified) {
+      res.status(401).json({
+        error: "Sign in to your account on this device, then open the link in your email again.",
+        code: "SIGN_IN_TO_VERIFY",
+      });
+      return;
+    }
+    signupReturnTo = verified.returnTo;
   }
 
   await db
