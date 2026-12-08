@@ -340,6 +340,41 @@ export const GetFactHeroPicturesResponse = zod.object({
           zod.literal(null),
         ])
         .nullable(),
+      faceMask: zod
+        .union([
+          zod
+            .object({
+              oval: zod.object({
+                x: zod.number(),
+                y: zod.number(),
+                w: zod.number(),
+                h: zod.number(),
+              }),
+              label: zod.union([
+                zod.object({
+                  x: zod.number(),
+                  y: zod.number(),
+                  w: zod.number(),
+                  h: zod.number(),
+                }),
+                zod.null(),
+              ]),
+              bend: zod
+                .object({
+                  x: zod.number(),
+                  y: zod.number(),
+                })
+                .nullable(),
+            })
+            .describe(
+              "A face cut-out placement, every value a fraction of the picture (0..1).",
+            ),
+          zod.null(),
+        ])
+        .optional()
+        .describe(
+          'For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue',
+        ),
     }),
   ),
 });
@@ -573,6 +608,41 @@ export const GetFactResponse = zod
               .string()
               .describe(
                 "The public, cacheable address of the gag's approved male example.",
+              ),
+            faceMask: zod
+              .union([
+                zod
+                  .object({
+                    oval: zod.object({
+                      x: zod.number(),
+                      y: zod.number(),
+                      w: zod.number(),
+                      h: zod.number(),
+                    }),
+                    label: zod.union([
+                      zod.object({
+                        x: zod.number(),
+                        y: zod.number(),
+                        w: zod.number(),
+                        h: zod.number(),
+                      }),
+                      zod.null(),
+                    ]),
+                    bend: zod
+                      .object({
+                        x: zod.number(),
+                        y: zod.number(),
+                      })
+                      .nullable(),
+                  })
+                  .describe(
+                    "A face cut-out placement, every value a fraction of the picture (0..1).",
+                  ),
+                zod.null(),
+              ])
+              .optional()
+              .describe(
+                'Where a moderator placed the "your face here" cut-out on this example (prototype, Issue',
               ),
           }),
         )
