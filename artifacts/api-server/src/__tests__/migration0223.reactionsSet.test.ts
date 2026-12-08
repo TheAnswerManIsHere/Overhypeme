@@ -33,6 +33,8 @@ describe("migration 0223: a person's reactions become a set", () => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      // The previous release's shape: the single reaction_type, which 0225 dropped.
+      await client.query(`ALTER TABLE reactions ADD COLUMN reaction_type varchar(16)`);
       const tag = `m0223-${randomUUID().slice(0, 8)}`;
       const a = `${tag}-a`, b = `${tag}-b`, c = `${tag}-c`;
       for (const u of [a, b, c]) await client.query(`INSERT INTO users (id, email) VALUES ($1, $2)`, [u, `${u}@example.test`]);

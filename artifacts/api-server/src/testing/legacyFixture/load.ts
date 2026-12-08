@@ -47,6 +47,17 @@ const CONFIG_TABLES = new Set([
 
 const CHUNK = 200;
 
+/**
+ * Columns a migration dropped that a committed fixture may still carry, keyed
+ * by table: the loader adds each back for the load, inserts the fixture's
+ * values into it, and the replayed migrations below convert them and drop it
+ * again. reactions.reaction_type: the single reaction before 0223, dropped by
+ * 0225 (Issue #1625, increment 2).
+ */
+const ERA_COLUMNS: Record<string, { column: string; ddl: string }[]> = {
+  reactions: [{ column: "reaction_type", ddl: "varchar(16)" }],
+};
+
 export interface LoadReport {
   rowCounts: Record<string, number>;
   placeholdersWritten: number;
@@ -121,6 +132,9 @@ export async function loadFixtureRows(
     // rule off, and the two migrations run over them below, as a migrated
     // database's history did. Re-running 0157 re-creates its trigger, on.
     await client.query("ALTER TABLE fact_gags DISABLE TRIGGER fact_gags_published_needs_approved_fact");
+    for (const [table, cols] of Object.entries(ERA_COLUMNS)) {
+      for (const { column, ddl } of cols) await client.query(`ALTER TABLE public.${quoteIdent(table)} ADD COLUMN IF NOT EXISTS ${quoteIdent(column)} ${ddl}`);
+    }
     for (const entry of includedTables()) {
       const table = sqlName(entry.table);
       // A setting a migration retired is not restored over its deletion (0149),
@@ -128,10 +142,17 @@ export async function loadFixtureRows(
       const allRows = retireRows(table, rowsOf(table), retirement, retiredAt);
       const rows = table === "admin_config"
         ? allRows.filter((r) => !RETIRED_ADMIN_CONFIG_KEYS.includes(String((r as Record<string, unknown>)["key"])))
-        : allRows;
+        : table === "reactions"
+          // A row from before 0223 carries reaction_type and no set: it loads
+          // with the empty set 0223 converts; a current export's set is kept.
+          ? allRows.map((r) => ((r as Record<string, unknown>)["reaction_types"] === undefined ? { ...r, reaction_types: [] } : r))
+          : allRows;
       rowCounts[table] = rows.length;
       if (rows.length === 0) continue;
-      const columns = sqlColumnRules(entry).filter((c) => c.rule !== "drop").map((c) => c.column);
+      const columns = [
+        ...sqlColumnRules(entry).filter((c) => c.rule !== "drop").map((c) => c.column),
+        ...(ERA_COLUMNS[table] ?? []).map((c) => c.column),
+      ];
       const colList = columns.map(quoteIdent).join(", ");
       const pk = primaryKey(table);
       for (let i = 0; i < rows.length; i += CHUNK) {
@@ -188,6 +209,9 @@ export async function loadFixtureRows(
     // 0223 again, whole: each converted reaction becomes a one-element set,
     // and every target's stored numbers are derived from the sets.
     await client.query(migrationSql("0223_reactions_set"));
+    // 0225 again, whole: the era column added above is dropped, as on a
+    // migrated database.
+    await client.query(migrationSql("0225_reactions_drop_reaction_type"));
     // 0203 again, whole: every onboarded account gets the handle a migrated
     // database would hold, derived from its synthetic display name.
     await client.query(migrationSql("0203_handles"));
