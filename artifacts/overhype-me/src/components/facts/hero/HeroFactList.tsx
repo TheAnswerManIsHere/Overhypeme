@@ -157,8 +157,12 @@ export function HeroFactList({ facts, ranked, slotRef }: {
       window.clearTimeout(idle);
       if (gesture || anim.current != null) return;
       // A wheel, a keyboard or a swipe that began off the list: snap once it stops.
+      // Never off the very top of the page, however near the first card's
+      // resting place is: without the strip that place is a few pixels down,
+      // closer than AT_REST_PX, and the top is where a pull down lands and the
+      // browser's pull-to-refresh lives (Issue #1730).
       idle = window.setTimeout(() => {
-        if (pastEnd() || aboveStart()) return;
+        if (pastEnd() || aboveStart() || window.scrollY <= 0) return;
         const f = facts[nearest()];
         if (f) glideTo(f.id);
       }, SCROLL_IDLE_MS);
