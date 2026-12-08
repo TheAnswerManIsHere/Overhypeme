@@ -21,7 +21,7 @@ vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => <div d
 
 const owned = {
   slug: "rex01", factId: 42, factText: "Rex lifts cars.", imageUrl: "/api/overhypes/rex01/image", aspectRatio: "landscape",
-  id: 77, isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReaction: null, isOwner: true, aiImageId: 77,
+  id: 77, isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReactions: [], isOwner: true, aiImageId: 77,
   drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false,
 };
 

@@ -210,8 +210,8 @@ function OverviewTab({ fact, hashtags }: { fact: FactSheetView; hashtags: Hashta
 
       <Group title="Scoring" testId="sheet-group-scoring">
         <Fields>
-          <Field label="Upvotes" mono>{fact.upvotes}</Field>
-          <Field label="Downvotes" mono>{fact.downvotes}</Field>
+          <Field label="People reacting (up)" mono>{fact.upvotes}</Field>
+          <Field label="People 👎 (down)" mono>{fact.downvotes}</Field>
           <Field label="Score" mono>{fact.score}</Field>
           <Field label="Wilson score" mono>{(fact.wilsonScore ?? 0).toFixed(3)}</Field>
         </Fields>

@@ -604,6 +604,12 @@ re-gather it when the work is scheduled.
 
 ## Code-level tech debt
 
+- **The legacy `reactions.reaction_type` column (Issue #1625, increment 2 of `docs/plans/PLAN_REACTIONS_MULTI.md`).**
+  - **What.** Migration 0223 moved a person's reaction into the set `reaction_types` and left `reaction_type` nullable, unread and unwritten. The contract migration removes it from the Drizzle declaration and drops the column.
+  - **Why deferred now.** Replit's publish applies the schema diff before the runner backfills, so dropping the column in the release that adds the set would discard production's reactions at publish.
+  - **Cost of waiting.** None to behaviour: the column is unread. It is one more column a reader might mistake for the truth; the schema comment says it is not.
+  - **Revisit trigger.** Production has booted a release containing 0223 (read from its migration ledger through the Replit connector), or production has been reset — and **before Seed**. If it would land after Seed, the release sequence is re-planned under the migration policy (`migrations-and-backfills.md`, *Expand, then contract*), since 0223's release still declares the column.
+
 - **~~Async-queue enqueue-side status write isn't transactional with `enqueueJob` (PR #256).~~ — CLOSED, overtaken by PR #971 (closed at the 2026-11-20 `/maintenance` pass).**
   - **Closed.** Both producers this entry names are gone. Phase 4 deleted the Pexels enqueue, and PR #971 (Compiler review, Phase 2) retired the `fact_ai_meme_backfill` queue and deleted `enqueueFactAiMemeBackfill` with its separate `"pending"` write. `aiMemeBackfillJobs.ts` now only drains leftover jobs ("nothing enqueues here any more"), and `POST /admin/facts/backfill-ai-memes` answers 410. Separately, PR #1009 made `enqueueJob` run its insert under a savepoint inside a caller's transaction (`asyncJobs.ts:412-414`), which is the capability *Why deferred now* below says is missing. That is shared queue hardening, not a repair of this race; the race closed because its producers were removed. The text below is the original entry, kept for its history.
   - **Launch plan placement (on my recommendation, David delegated 2026-10-13): not blocking.** The Pexels half was deleted with Pexels in Phase 4, removal 6, so one enqueue path remains; the AI-meme half rides Phase 11's async-jobs work if it fits, otherwise it waits to be seen in Seed. Only a status label can go stale.

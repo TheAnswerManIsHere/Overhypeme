@@ -230,7 +230,7 @@ export function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & 
               <Field label="Submissions rejected">{c.counts.submissionsRejected}</Field>
               <Field label="Facts">{c.counts.facts}</Field>
               <Field label="Comments">{c.counts.comments}</Field>
-              <Field label="Reactions">{c.counts.reactions}</Field>
+              <Field label="Items reacted to">{c.counts.reactions}</Field>
               <Field label="Shares">{c.counts.shares}</Field>
               <Field label="Someone Else permissions">{c.counts.someonePermissions}</Field>
             </Fields>

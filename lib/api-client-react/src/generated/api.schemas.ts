@@ -166,14 +166,11 @@ export interface ReactionCounts {
 }
 
 /**
- * The caller's own reaction, or null.
- * @nullable
+ * 👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.
  */
-export type ViewerReaction =
-  | (typeof ViewerReaction)[keyof typeof ViewerReaction]
-  | null;
+export type ReactionType = (typeof ReactionType)[keyof typeof ReactionType];
 
-export const ViewerReaction = {
+export const ReactionType = {
   like: "like",
   fire: "fire",
   laugh: "laugh",
@@ -182,13 +179,18 @@ export const ViewerReaction = {
   dislike: "dislike",
 } as const;
 
+/**
+ * The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.
+ */
+export type ViewerReactions = ReactionType[];
+
 export interface FactSummary {
   id: number;
   text: string;
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
   commentCount: number;
   /** @minimum 0 */
   shareCount: number;
@@ -345,7 +347,7 @@ export interface Comment {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
   /** On the create response only. */
   status?: CommentStatus;
   /** The viewer's own comment, waiting for review (shown only to its author). */
@@ -367,50 +369,17 @@ export const ReactionTargetType = {
   comment: "comment",
 } as const;
 
-/**
- * 👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.
- */
-export type ReactionType = (typeof ReactionType)[keyof typeof ReactionType];
-
-export const ReactionType = {
-  like: "like",
-  fire: "fire",
-  laugh: "laugh",
-  love: "love",
-  mindblown: "mindblown",
-  dislike: "dislike",
-} as const;
-
-/**
- * The reaction to hold, or null to clear it.
- * @nullable
- */
-export type SetReactionRequestReaction =
-  | (typeof SetReactionRequestReaction)[keyof typeof SetReactionRequestReaction]
-  | null;
-
-export const SetReactionRequestReaction = {
-  like: "like",
-  fire: "fire",
-  laugh: "laugh",
-  love: "love",
-  mindblown: "mindblown",
-  dislike: "dislike",
-} as const;
-
 export interface SetReactionRequest {
-  /**
-   * The reaction to hold, or null to clear it.
-   * @nullable
-   */
-  reaction: SetReactionRequestReaction;
+  reaction: ReactionType;
+  /** Turn the reaction on or off. Turning on 👎 removes the five; turning on any of the five removes 👎. Repeating a request changes nothing. */
+  on: boolean;
 }
 
 export interface ReactionState {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
 }
 
 export interface CommentListResponse {
@@ -683,7 +652,7 @@ export interface MemeRecord {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
 }
 
 export interface MemeDetail {
@@ -704,7 +673,7 @@ export interface MemeDetail {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
 }
 
 export interface MemeListResponse {

@@ -7,7 +7,7 @@
  * share, so an Overhype that finishes in one place is re-read in the others.
  */
 import type { AspectRatio } from "@/components/meme-builder/types";
-import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
+import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 
 export interface GagOption {
@@ -212,7 +212,7 @@ export interface OverhypeView {
   createdAt: string;
   reactionCounts: ReactionCounts;
   reactionTotal: number;
-  viewerReaction: ViewerReaction;
+  viewerReactions: ViewerReactions;
   isOwner: boolean;
   /** Drawn of someone else: the page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
   noIndex?: boolean;

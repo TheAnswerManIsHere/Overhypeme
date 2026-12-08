@@ -359,18 +359,18 @@ describe("GET /facts/:factId/comments", () => {
     assert.deepEqual(texts, ["approved-2", "approved-1"]);
   });
 
-  it("orders by reaction_total desc with createdAt tiebreak when sort=top (default)", async () => {
+  it("orders by the people who reacted (reaction_people) desc with createdAt tiebreak when sort=top (default)", async () => {
     const userId = await createTestUser();
     const factId = await insertFact("comment-sort-top", { submittedById: userId });
     const oldDate = new Date("2025-01-01T00:00:00Z");
     const newDate = new Date("2025-06-01T00:00:00Z");
     const [popular] = await db.insert(commentsTable).values({
       factId, authorId: userId, text: "popular", status: "approved",
-      createdAt: oldDate, reactionTotal: 5,
+      createdAt: oldDate, reactionTotal: 5, reactionPeople: 3,
     }).returning();
     const [unloved] = await db.insert(commentsTable).values({
       factId, authorId: userId, text: "unloved", status: "approved",
-      createdAt: newDate, reactionTotal: 0,
+      createdAt: newDate, reactionTotal: 0, reactionPeople: 0,
     }).returning();
 
     const res = await request(makeApp()).get(`/facts/${factId}/comments`);

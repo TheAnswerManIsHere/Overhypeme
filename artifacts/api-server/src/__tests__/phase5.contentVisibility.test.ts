@@ -194,7 +194,7 @@ describe("content visibility (T4)", () => {
     assert.ok(!(await mine()).includes(slug), "gone from My content");
     assert.equal((await request(app(null)).get(`/og/m/${slug}`)).status, 410, "the link preview is the removed card");
     assert.equal((await request(app(owner)).post("/api/share-intents").send({ memeId: slug, platform: "copy_link" })).status, 410, "it cannot be shared");
-    assert.equal((await request(app(other)).put(`/api/reactions/meme/${await memeId(slug)}`).send({ reaction: "love" })).status, 404, "nor reacted to");
+    assert.equal((await request(app(other)).put(`/api/reactions/meme/${await memeId(slug)}`).send({ reaction: "love", on: true })).status, 404, "nor reacted to");
     assert.ok(await userOwnsUpload(uploadKey, owner), "its photo is untouched (S14)");
 
     assert.equal((await request(app(other)).post(`/api/memes/${slug}/restore`)).status, 404, "only its creator restores it");

@@ -4554,7 +4554,7 @@ export const getSetReactionUrl = (
 };
 
 /**
- * @summary Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
  */
 export const setReaction = async (
   targetType: ReactionTargetType,
@@ -4646,7 +4646,7 @@ export type SetReactionMutationVariables = {
 };
 
 /**
- * @summary Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
  */
 export const useSetReaction = <
   TError = ErrorType<ErrorEnvelope>,

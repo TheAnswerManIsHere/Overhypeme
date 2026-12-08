@@ -319,14 +319,13 @@ export function FactComments({
           {isPending && (
             <p className="text-[10px] text-muted-foreground/70 mt-0.5 italic">Waiting for review · only you can see this</p>
           )}
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-1 flex flex-wrap items-center gap-2">
             {!isPending && "reactionCounts" in c && (
               <ReactionRow
-                compact
                 targetType="comment"
                 targetId={c.id}
                 initialCounts={c.reactionCounts}
-                initialViewerReaction={c.viewerReaction}
+                initialViewerReactions={c.viewerReactions}
               />
             )}
             {"authorId" in c && isOwn(c) ? renderDelete(c.id, "sm") : !isPending && renderReport(c.id, "sm")}
@@ -381,14 +380,13 @@ export function FactComments({
             <Clock className="w-3 h-3" /> Waiting for review · only you can see this
           </p>
         )}
-        <div className="mt-3 flex items-center gap-4">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {!waiting && (
             <ReactionRow
-              compact
               targetType="comment"
               targetId={c.id}
               initialCounts={c.reactionCounts}
-              initialViewerReaction={c.viewerReaction}
+              initialViewerReactions={c.viewerReactions}
             />
           )}
           {isOwn(c) ? renderDelete(c.id, "md") : !waiting && renderReport(c.id, "md")}
