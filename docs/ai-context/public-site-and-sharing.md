@@ -67,7 +67,7 @@ at its own address, all reading `GET /facts` with a different `sort`:
   `PLAN_FACTS_HERO_HARDENING.md`), about half the screen: the fact in the
   visitor's name, its rank and hashtags, its picture, and the action row full
   width at the foot; the next card peeks below. The picture is chosen on the
-  server (`GET /api/facts/hero-pictures`, `lib/heroPictures.ts`): the
+  server (`GET /api/facts/hero-pictures`, `artifacts/api-server/src/lib/heroPictures.ts`): the
   member's own newest finished, live Overhype of themselves, else the first
   offered gag's approved male example (`offeredExamplePictures`, the rule of
   `availableGags`), else a placeholder. A portrait or square picture runs down
