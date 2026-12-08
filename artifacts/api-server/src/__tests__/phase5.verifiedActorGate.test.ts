@@ -36,6 +36,8 @@ const RECOVERY = [
   "POST /auth/forgot-password",
   "POST /auth/reset-password",
   "POST /auth/resend-verification",
+  // Issue #1714 (David Q2: 2): the verification link with the account's password.
+  "POST /auth/verify-email",
   "POST /auth/logout",
   "POST /callback/apple",
   "POST /auth/dev-admin-login",
