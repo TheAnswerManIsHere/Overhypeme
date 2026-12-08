@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db, usersTable, passwordResetTokensTable, emailVerificationTokensTable } from "@workspace/db";
 import { eq, and, or, sql, isNull, gt, getTableColumns } from "drizzle-orm";
-import { createSession, createSignInSession, SuspendedAccountError, updateSession, deleteSession, getSessionId, revokeUserSessions, destroyParkedSessions, type SessionData } from "../lib/auth";
+import { createSession, createSignInSession, SuspendedAccountError, StaleSignInCredentialError, updateSession, deleteSession, getSessionId, revokeUserSessions, destroyParkedSessions, type SessionData } from "../lib/auth";
 import { isDevAdminLoginEnabled } from "../lib/devAdminLogin";
 import { previewKeyAdmits, refuseDevPreview } from "../middlewares/devPreviewGate";
 import { getSafeSignupReturnTo } from "../lib/safeReturnTo";
@@ -334,13 +334,24 @@ router.post("/auth/local-login", async (req: Request, res: Response) => {
   // timestamp back with the session.
   let sid: string;
   try {
+    // The hash compared above was read with no lock: under the row lock, it
+    // must still be the account's, or a reset or an unproven sign-up's
+    // clean-up landed in between and this password no longer signs in (#1714).
+    const comparedHash = user.passwordHash;
     sid = await db.transaction(async (tx) => {
       await tx.update(usersTable).set({ lastPasswordSignInAt: new Date(), updatedAt: sql`${usersTable.updatedAt}` }).where(eq(usersTable.id, user.id));
-      return createSignInSession(sessionData, user.id, tx);
+      return createSignInSession(sessionData, user.id, tx, async (locked) => {
+        const [current] = await locked.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, user.id));
+        return current?.passwordHash === comparedHash;
+      });
     });
   } catch (err) {
     if (err instanceof SuspendedAccountError) {
       res.status(403).json({ error: SUSPENDED_MESSAGE, code: "ACCOUNT_SUSPENDED" });
+      return;
+    }
+    if (err instanceof StaleSignInCredentialError) {
+      res.status(401).json({ error: "Invalid email or password" });
       return;
     }
     throw err;

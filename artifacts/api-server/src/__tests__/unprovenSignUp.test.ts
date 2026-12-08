@@ -14,8 +14,7 @@ import { describe, it, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 
-import express, { type Express } from "express";
-import cookieParser from "cookie-parser";
+import type { Express } from "express";
 import request from "supertest";
 import bcrypt from "bcryptjs";
 
@@ -31,7 +30,7 @@ import {
 } from "@workspace/db/schema";
 import { and, eq, isNull, like, sql } from "drizzle-orm";
 
-import authRouter, {
+import {
   OAUTH_BINDING_COOKIE,
   PENDING_IDENTITY_COOKIE,
   TEST_OAUTH_BINDING,
@@ -39,7 +38,7 @@ import authRouter, {
   _setAuthCodeGrantForTest,
   _resetAuthCodeGrantForTest,
 } from "../routes/auth.js";
-import localAuthRouter from "../routes/localAuth.js";
+import { createApp } from "../app.js";
 import {
   _setClientDiscoveryForTest,
   _resetClientDiscoveryForTest,
@@ -47,10 +46,9 @@ import {
   createSession,
   type SessionData,
 } from "../lib/auth.js";
-import { authMiddleware } from "../middlewares/authMiddleware.js";
-import { requireEligibleActor } from "../middlewares/requireEligibleActor.js";
-import { readOnlyGate } from "../middlewares/readOnlyGate.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { connectIdentity, endUnprovenWaysIn } from "../lib/signInIdentities.js";
+import type { DbTransaction } from "../lib/auth.js";
 
 import type { TokenEndpointResponse, TokenEndpointResponseHelpers, Configuration } from "openid-client";
 
@@ -60,22 +58,21 @@ const PREFIX = "t-unproven-";
 const ATTACKER_PASSWORD = "the sign-up's own password";
 const BINDING = `${OAUTH_BINDING_COOKIE}=${TEST_OAUTH_BINDING}`;
 
+// The real app (Origin check and double-submit CSRF included), as
+// passwordHardening.test.ts drives it: a bare cookie-parsing test app trips
+// CodeQL's missing-CSRF rule (.agents/memory/codeql-test-file-triggers.md).
+const CSRF = "unproven-csrf";
+let app: Express | undefined;
 let ipCounter = 0;
-function makeApp(): Express {
-  const app = express();
-  // Sign-up and password sign-in are rate limited per IP; give each request its own.
-  app.use((req, _res, next) => {
-    ipCounter += 1;
-    req.headers["cf-connecting-ip"] = `172.31.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
-    next();
-  });
-  app.use(express.json());
-  app.use(cookieParser());
-  app.use(authMiddleware);
-  app.use(requireEligibleActor);
-  app.use(readOnlyGate);
-  app.use("/api", authRouter, localAuthRouter);
-  return app;
+type Method = "get" | "post";
+/** One request to the real app, with its own IP (sign-up and sign-in are rate limited per IP) and the CSRF pair. */
+function call(method: Method, path: string, cookie: string = "") {
+  app ??= createApp();
+  ipCounter += 1;
+  return request(app)[method](path)
+    .set("CF-Connecting-IP", `172.31.${(ipCounter >> 8) & 255}.${ipCounter & 255}`)
+    .set("Cookie", [cookie, `csrf_token=${CSRF}`].filter(Boolean).join("; "))
+    .set("X-CSRF-Token", CSRF);
 }
 
 const address = () => `${PREFIX}${randomUUID()}@test.local`;
@@ -102,7 +99,7 @@ async function googleCallback(t: TokenEndpointResponse & TokenEndpointResponseHe
   _setAuthCodeGrantForTest(async () => t);
   const state = randomUUID();
   await _storePendingStateForTest(state, { codeVerifier: "v", nonce: "n", returnTo: "/library", isPopup: false, connectPending: false });
-  return request(makeApp()).get("/api/callback/google").query({ code: "c", state }).set("Cookie", cookie);
+  return call("get", "/api/callback/google", cookie).query({ code: "c", state });
 }
 
 const cookiesOf = (res: request.Response): string[] => [res.headers["set-cookie"] ?? []].flat() as string[];
@@ -113,17 +110,17 @@ const pendingCookieOf = (res: request.Response): string | undefined =>
 
 /** Who a session is signed in as, through the real `/auth/user`, or null. */
 async function whoIs(sid: string): Promise<string | null> {
-  const res = await request(makeApp()).get("/api/auth/user").set("Cookie", `sid=${sid}`);
+  const res = await call("get", "/api/auth/user", `sid=${sid}`);
   assert.equal(res.status, 200, res.text);
   return (res.body?.user?.id as string | undefined) ?? null;
 }
 
 const passwordSignIn = (email: string, password: string) =>
-  request(makeApp()).post("/api/auth/local-login").send({ email, password });
+  call("post", "/api/auth/local-login").send({ email, password });
 
 /** The attacker's step 1: a sign-up with someone else's address, through the real route. */
 async function signUpAs(email: string): Promise<{ id: string; sid: string }> {
-  const res = await request(makeApp()).post("/api/auth/register")
+  const res = await call("post", "/api/auth/register")
     .send({ email, password: ATTACKER_PASSWORD, displayName: "Squatter", firstName: "Squat", lastName: "Ter" });
   assert.equal(res.status, 201, res.text);
   const sid = sidOf(res);
@@ -141,8 +138,7 @@ async function linkFor(userId: string): Promise<string> {
   return raw;
 }
 const followLink = (raw: string, cookie?: string) => {
-  const req = request(makeApp()).get("/api/auth/verify-email").query({ token: raw });
-  return cookie ? req.set("Cookie", cookie) : req;
+  return call("get", "/api/auth/verify-email", cookie).query({ token: raw });
 };
 
 const userRow = async (id: string) => (await db.select().from(usersTable).where(eq(usersTable.id, id)))[0]!;
@@ -201,7 +197,7 @@ describe("Issue #1714: the address's owner signs in with Google after someone el
     const step = await googleCallback(tokens(holderSub, victim, false));
     const pending = pendingCookieOf(step);
     assert.ok(pending, "an unseen identity waits on the step");
-    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${BINDING}; ${pending}`).send({});
+    const created = await call("post", "/api/auth/pending-identity/create", `${BINDING}; ${pending}`).send({});
     assert.equal(created.status, 200, created.text);
     const holderSid = sidOf(created);
     assert.ok(holderSid);
@@ -304,7 +300,7 @@ describe("Issue #1714: the password reset, the way back for an owner who did not
     const victim = address();
     const holderSub = subject();
     const step = await googleCallback(tokens(holderSub, victim, false));
-    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${BINDING}; ${pendingCookieOf(step)}`).send({});
+    const created = await call("post", "/api/auth/pending-identity/create", `${BINDING}; ${pendingCookieOf(step)}`).send({});
     assert.equal(created.status, 200, created.text);
     const holderSid = sidOf(created)!;
     const [account] = await db.select().from(usersTable).where(eq(usersTable.email, victim));
@@ -315,7 +311,7 @@ describe("Issue #1714: the password reset, the way back for an owner who did not
       tokenHash: createHash("sha256").update(raw).digest("hex"),
       expiresAt: new Date(Date.now() + 60 * 60_000),
     });
-    const reset = await request(makeApp()).post("/api/auth/reset-password").send({ token: raw, newPassword: "the owner's new password" });
+    const reset = await call("post", "/api/auth/reset-password").send({ token: raw, newPassword: "the owner's new password" });
     assert.equal(reset.status, 200, reset.text);
 
     assert.equal((await identitiesOf(account!.id)).length, 0, "the holder's identity is disconnected");
@@ -335,7 +331,7 @@ describe("Issue #1714: the password reset, the way back for an owner who did not
     const email = address();
     const ownerSub = subject();
     const first = await googleCallback(tokens(ownerSub, email, true));
-    const created = await request(makeApp()).post("/api/auth/pending-identity/create").set("Cookie", `${BINDING}; ${pendingCookieOf(first)}`).send({});
+    const created = await call("post", "/api/auth/pending-identity/create", `${BINDING}; ${pendingCookieOf(first)}`).send({});
     assert.equal(created.status, 200, created.text);
     const [account] = await db.select().from(usersTable).where(eq(usersTable.email, email));
     assert.ok(account!.emailVerifiedAt);
@@ -345,8 +341,92 @@ describe("Issue #1714: the password reset, the way back for an owner who did not
       tokenHash: createHash("sha256").update(raw).digest("hex"),
       expiresAt: new Date(Date.now() + 60 * 60_000),
     });
-    const reset = await request(makeApp()).post("/api/auth/reset-password").send({ token: raw, newPassword: "a new password here" });
+    const reset = await call("post", "/api/auth/reset-password").send({ token: raw, newPassword: "a new password here" });
     assert.equal(reset.status, 200, reset.text);
     assert.deepEqual((await identitiesOf(account!.id)).map((i) => i.subject), [ownerSub]);
+  });
+});
+
+/**
+ * The account's row held FOR UPDATE by the test, as the real clean-up holds it;
+ * `signIn` is started, and once it is waiting on that lock (it accepted its
+ * credential before the lock and is about to make its session), `cleanUp` runs
+ * in the holding transaction and commits. Order-controlled, not timed.
+ */
+async function signInAcrossCleanUp(userId: string, signIn: () => PromiseLike<request.Response>, cleanUp: (tx: DbTransaction) => Promise<void>): Promise<request.Response> {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  let locked!: () => void;
+  const holding = new Promise<void>((r) => { locked = r; });
+  const held = db.transaction(async (tx) => {
+    await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+    locked();
+    await gate;
+    await cleanUp(tx);
+  });
+  await holding;
+  const response = Promise.resolve(signIn());
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    const [row] = await db.execute<{ n: number }>(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).then((r) => (r as unknown as { rows: Array<{ n: number }> }).rows ?? (r as unknown as Array<{ n: number }>));
+    if ((row?.n ?? 0) > 0) break;
+    if (Date.now() > deadline) { release(); await held; throw new Error("the sign-in never reached the account's lock"); }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  release();
+  await held;
+  return response;
+}
+
+describe("Issue #1714 (PR #1722 round 1): a sign-in in flight across the clean-up gets no session", () => {
+  it("a password sign-in that checked the password before the owner's attach is refused after it", async () => {
+    const victim = address();
+    const attacker = await signUpAs(victim);
+    const ownerSub = subject();
+    const res = await signInAcrossCleanUp(attacker.id, () => passwordSignIn(victim, ATTACKER_PASSWORD), async (tx) => {
+      // What the owner's first Google sign-in commits (resolution step 3).
+      await connectIdentity(tx, attacker.id, "google", ownerSub, victim);
+      await endUnprovenWaysIn(tx, attacker.id, { provider: "google", subject: ownerSub });
+      await tx.update(usersTable).set({ emailVerifiedAt: new Date() }).where(eq(usersTable.id, attacker.id));
+    });
+    assert.equal(res.status, 401, res.text);
+    assert.equal(sidOf(res), undefined);
+    assert.deepEqual(await sessionsOf(attacker.id), [], "no session survives the clean-up");
+  });
+
+  it("a password sign-in that checked the old password before a reset is refused after it", async () => {
+    const email = address();
+    const holder = await signUpAs(email);
+    const res = await signInAcrossCleanUp(holder.id, () => passwordSignIn(email, ATTACKER_PASSWORD), async (tx) => {
+      await tx.update(usersTable).set({ passwordHash: await bcrypt.hash("a different password", 4) }).where(eq(usersTable.id, holder.id));
+    });
+    assert.equal(res.status, 401, res.text);
+    assert.equal(sidOf(res), undefined);
+  });
+
+  it("a Google sign-in through an identity resolved before the owner's attach disconnected it gets no session", async () => {
+    fakeGoogle();
+    const victim = address();
+    const holderSub = subject();
+    const step = await googleCallback(tokens(holderSub, victim, false));
+    const created = await call("post", "/api/auth/pending-identity/create", `${BINDING}; ${pendingCookieOf(step)}`).send({});
+    assert.equal(created.status, 200, created.text);
+    const [account] = await db.select().from(usersTable).where(eq(usersTable.email, victim));
+    await db.delete(sessionsTable).where(eq(sessionsTable.userId, account!.id));
+
+    const ownerSub = subject();
+    const res = await signInAcrossCleanUp(account!.id, () => googleCallback(tokens(holderSub, victim, false)), async (tx) => {
+      await connectIdentity(tx, account!.id, "google", ownerSub, victim);
+      await endUnprovenWaysIn(tx, account!.id, { provider: "google", subject: ownerSub });
+    });
+    assert.equal(sidOf(res), undefined, `no session: ${res.headers["location"]}`);
+    assert.deepEqual(await sessionsOf(account!.id), [], "no session survives the clean-up");
+  });
+
+  it("must not change: a sign-in with nothing changed under the lock still signs in", async () => {
+    const email = address();
+    const holder = await signUpAs(email);
+    const res = await signInAcrossCleanUp(holder.id, () => passwordSignIn(email, ATTACKER_PASSWORD), async () => {});
+    assert.equal(res.status, 200, res.text);
   });
 });

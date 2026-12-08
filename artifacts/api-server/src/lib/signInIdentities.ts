@@ -142,6 +142,26 @@ export async function endUnprovenWaysIn(
     .returning();
 }
 
+/**
+ * Whether this provider identity is still connected to this account: the
+ * provider door's re-check under the account's row lock, between resolution
+ * and its session (Issue #1714). An identity disconnected in between, by an
+ * unproven sign-up's clean-up or by Profile, signs nobody in.
+ */
+export async function identityStillConnected(tx: Executor, userId: string, provider: OAuthProvider, subject: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: userSignInIdentitiesTable.id })
+    .from(userSignInIdentitiesTable)
+    .where(and(
+      eq(userSignInIdentitiesTable.userId, userId),
+      eq(userSignInIdentitiesTable.provider, provider),
+      eq(userSignInIdentitiesTable.subject, subject),
+      isNull(userSignInIdentitiesTable.disconnectedAt),
+    ))
+    .limit(1);
+  return !!row;
+}
+
 /** An identity row, as resolution reads it. */
 interface IdentityRow {
   id: number;
