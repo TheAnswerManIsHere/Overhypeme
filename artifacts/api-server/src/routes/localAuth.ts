@@ -195,23 +195,27 @@ router.post("/auth/register", async (req: Request, res: Response) => {
       })
       .returning();
     await consumeSeedInvite(tx, inviteTokenFrom(req), user!.id);
-    return user!;
+    // The session commits with the account (Issue #1714, PR #1722 round 4):
+    // made after it, the account would already be visible to its address's
+    // owner signing in with Google or Apple, whose clean-up could end the
+    // sign-up's ways in before this session existed to be ended.
+    const sessionData: SessionData = {
+      user: {
+        id: user!.id,
+        email: user!.email,
+        profileImageUrl: user!.profileImageUrl,
+        membershipTier: effectiveTierForRow(user!),
+      },
+      access_token: "",
+      isAdmin: user!.isAdmin || isAdminById(user!.id),
+    };
+    const sid = await createSignInSession(sessionData, user!.id, tx);
+    return { user: user!, sid };
+  }).then(({ user, sid }) => {
+    clearInviteCookie(res);
+    setSessionCookie(res, sid);
+    return user;
   });
-  clearInviteCookie(res);
-
-  const sessionData: SessionData = {
-    user: {
-      id: user.id,
-      email: user.email,
-      profileImageUrl: user.profileImageUrl,
-      membershipTier: effectiveTierForRow(user),
-    },
-    access_token: "",
-    isAdmin: user.isAdmin || isAdminById(user.id),
-  };
-
-  const sid = await createSession(sessionData, user.id);
-  setSessionCookie(res, sid);
 
   // Fire verification email asynchronously — don't block registration
   if (emailNormalized) {
@@ -658,7 +662,17 @@ async function verifyEmail(req: Request, res: Response, token: unknown, password
         res.status(429).json({ error: GENERIC_THROTTLE_MESSAGE });
         return;
       }
-      if (account.passwordHash && (await bcrypt.compare(password, account.passwordHash))) comparedHash = account.passwordHash;
+      if (account.passwordHash && (await bcrypt.compare(password, account.passwordHash))) {
+        comparedHash = account.passwordHash;
+        // A right password is not a failed sign-in: its per-IP hit is given
+        // back, as the password sign-in does (Q5, Issue #1043). The refund is
+        // bookkeeping; if it cannot be saved, the hit simply counts.
+        try {
+          await refundSharedRateLimit({ endpoint: "auth.local-login", ip: ipFromRequest(req) }, ipLimit.resetAt);
+        } catch (err) {
+          logger.warn({ err }, "[localAuth] verification's per-IP refund could not be saved; continuing");
+        }
+      }
     }
     const verified = await db.transaction(async (tx) => {
       const [row] = await tx

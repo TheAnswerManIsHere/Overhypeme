@@ -313,7 +313,7 @@ which ends every session and, on an address never verified, every identity the
 holder connected too; signed in, their own link then verifies. A link to an
 address already verified another way needs no session. An email-change link is unchanged.
 
-**A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in (and the link's password) re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`).
+**A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in (and the link's password) re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`). Registration's first session commits in the same transaction as its account (round 4), so the owner's attach can never see an account whose session is still to come; and a correct password given with the link refunds its per-IP hit, as the password sign-in does (Q5, Issue #1043).
 
 Token: raw 32-byte random value, only its SHA-256 hash stored
 (`emailVerificationTokensTable`, `lib/db/src/schema/auth.ts:72-84`), a fixed

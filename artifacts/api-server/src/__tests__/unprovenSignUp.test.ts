@@ -152,6 +152,7 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.email, `${PREFIX}%`));
   await db.delete(pendingSignInIdentitiesTable).where(like(pendingSignInIdentitiesTable.subject, `${PREFIX}%`));
   await db.delete(rateLimitCountersTable).where(sql`${rateLimitCountersTable.keyRaw} LIKE 'rl|auth.%|172.31.%'`);
+  await db.delete(rateLimitCountersTable).where(sql`${rateLimitCountersTable.keyRaw} LIKE 'rl|auth.%198.51.100.177%'`);
 }
 
 before(cleanup);
@@ -415,6 +416,78 @@ async function signInAcrossCleanUp(userId: string, signIn: () => PromiseLike<req
   await held;
   return response;
 }
+
+/**
+ * The same order control for a request that has no account row to wait on yet
+ * (registration): the test holds the sessions table, so the request waits at
+ * its session insert, and `cleanUp` runs and commits in the holding transaction.
+ */
+async function requestAcrossSessionsLock(send: () => PromiseLike<request.Response>, cleanUp: (tx: DbTransaction) => Promise<void>): Promise<request.Response> {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  let locked!: () => void;
+  const holding = new Promise<void>((r) => { locked = r; });
+  const held = db.transaction(async (tx) => {
+    await tx.execute(sql`lock table sessions in share row exclusive mode`);
+    locked();
+    await gate;
+    await cleanUp(tx);
+  });
+  await holding;
+  const response = Promise.resolve(send());
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    const [row] = await db.execute<{ n: number }>(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).then((r) => (r as unknown as { rows: Array<{ n: number }> }).rows ?? (r as unknown as Array<{ n: number }>));
+    if ((row?.n ?? 0) > 0) break;
+    if (Date.now() > deadline) { release(); await held; throw new Error("the request never reached the sessions lock"); }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  release();
+  await held;
+  return response;
+}
+
+describe("Issue #1714 (PR #1722 round 4): a sign-up in flight across the owner's attach keeps no session", () => {
+  it("a registration whose account the owner's attach cleared before its session was made is not signed in", async () => {
+    const victim = address();
+    const ownerSub = subject();
+    let attached = false;
+    const res = await requestAcrossSessionsLock(
+      () => call("post", "/api/auth/register").send({ email: victim, password: ATTACKER_PASSWORD, displayName: "Squatter", firstName: "Squat", lastName: "Ter" }),
+      async (tx) => {
+        // What the owner's first Google sign-in commits, if it can see the account.
+        const [account] = await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, victim));
+        if (!account) return;
+        attached = true;
+        await connectIdentity(tx, account.id, "google", ownerSub, victim);
+        await endUnprovenWaysIn(tx, account.id, { provider: "google", subject: ownerSub });
+        await tx.update(usersTable).set({ emailVerifiedAt: new Date() }).where(eq(usersTable.id, account.id));
+      },
+    );
+    const sid = sidOf(res);
+    // Either the owner's attach could not see the account yet (it would find
+    // nothing to attach to), or it ended everything the sign-up made.
+    if (attached) assert.ok(!sid || (await whoIs(sid)) === null, `the sign-up's session survived the attach (status ${res.status})`);
+    else assert.equal(res.status, 201, res.text);
+  });
+});
+
+describe("Issue #1714 (PR #1722 round 4): the link's password step keeps the sign-in's failed-only limit", () => {
+  it("more than ten correct verifications from one address leave password sign-in open there", async () => {
+    const ip = "198.51.100.177";
+    const owners: Array<{ email: string; id: string }> = [];
+    for (let i = 0; i < 11; i++) {
+      const email = address();
+      owners.push({ email, id: (await signUpAs(email)).id });
+    }
+    for (const o of owners) {
+      const res = await call("post", "/api/auth/verify-email").set("CF-Connecting-IP", ip).send({ token: await linkFor(o.id), password: ATTACKER_PASSWORD });
+      assert.equal(res.status, 200, res.text);
+    }
+    const login = await call("post", "/api/auth/local-login").set("CF-Connecting-IP", ip).send({ email: owners[0]!.email, password: ATTACKER_PASSWORD });
+    assert.equal(login.status, 200, login.text);
+  });
+});
 
 describe("Issue #1714 (PR #1722 round 1): a sign-in in flight across the clean-up gets no session", () => {
   it("a password sign-in that checked the password before the owner's attach is refused after it", async () => {
