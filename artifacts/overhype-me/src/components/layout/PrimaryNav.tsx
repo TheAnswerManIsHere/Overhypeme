@@ -62,6 +62,7 @@ export function PrimaryNav() {
       {/* Mobile fixed bottom tab bar */}
       <nav
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur border-t border-border flex items-stretch"
+        data-bottom-nav
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         {DESTINATIONS.map(({ href, label, Icon }) => {

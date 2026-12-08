@@ -1,0 +1,267 @@
+/**
+ * @purpose The phone Facts page's list (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). Every fact is a hero-size card. A swipe on the list is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down — or, too short to count, back — and the card glides into place just below the sticky tabs and filter on a critically damped spring that starts at the finger's own speed. Scrolling that does not start on the list (a mouse wheel, the tabs) snaps to the nearest card once it stops. Above the first card and below the last, scrolling is free, so a downward swipe at the first card belongs to the browser (its pull-to-refresh, the strip above). Under reduced motion a card is placed, not glided. A card that changes height (a late landscape picture) never moves a swipe's landing: the target is a fact, and its resting place is re-read. The order is always the server's.
+ * @subsystem public-site
+ */
+import { useCallback, useEffect, useRef, type RefObject } from "react";
+import type { FactSummary } from "@workspace/api-client-react";
+import { HeroFactCard } from "./HeroFactCard";
+import { useHeroPictures } from "./heroPictures";
+import { scrollBehavior } from "@/lib/motion";
+
+/** A swipe moves one card once the finger has travelled this far … */
+const SWIPE_MIN_PX = 40;
+/** … or lifted at this speed (px/ms), however short. */
+const SWIPE_MIN_SPEED = 0.3;
+/** Only the finger's last stretch of movement counts toward its speed. */
+const VELOCITY_WINDOW_MS = 90;
+/** The spring's natural frequency (rad/s): critically damped, it settles in about a third of a second. */
+const SPRING_OMEGA = 13;
+/** A card at rest sits this far below the sticky bar. */
+const SLOT_GAP = 12;
+/** Scrolling that is not a swipe snaps once it has been still this long. */
+const SCROLL_IDLE_MS = 140;
+/** How far from a resting place still counts as at it. */
+const AT_REST_PX = 4;
+/** The gap between cards (the list's gap-3), and how much of the next card shows below one at rest. */
+const LIST_GAP = 12;
+const PEEK_PX = 16;
+
+/**
+ * Where a swipe ends: one card on (`dy` > 0, swiping up) or back, once the
+ * finger has moved `SWIPE_MIN_PX` or lifted at `SWIPE_MIN_SPEED`; else where
+ * it began. Never more than one, however fast. `v` is px/ms, positive up. A
+ * swipe that began above the first card's resting place (`startIdx` -1) moves
+ * to the first card, or — too short to count — stays free (null).
+ */
+export function swipeTarget({ dy, v, startIdx, count }: { dy: number; v: number; startIdx: number; count: number }): number | null {
+  const dir = Math.abs(v) >= SWIPE_MIN_SPEED ? Math.sign(v) : Math.abs(dy) >= SWIPE_MIN_PX ? Math.sign(dy) : 0;
+  if (startIdx < 0) return dir > 0 ? 0 : null;
+  return Math.min(count - 1, Math.max(0, startIdx + dir));
+}
+
+/**
+ * Whether a vertical swipe is the browser's rather than the list's: one moving
+ * the page down (the finger going down, `fingerDown`) from the first card at or
+ * above its resting place — so the browser's pull-to-refresh and the content
+ * above the list are reached as on any page.
+ */
+export function swipeIsBrowsers({ atOrAboveFirst, fingerDown }: { atOrAboveFirst: boolean; fingerDown: boolean }): boolean {
+  return atOrAboveFirst && fingerDown;
+}
+
+export function HeroFactList({ facts, ranked, slotRef }: {
+  facts: FactSummary[];
+  ranked: boolean;
+  /** The sticky tabs-and-filter bar; a card at rest sits just below it. */
+  slotRef: RefObject<HTMLElement | null>;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const cards = useRef(new Map<number, HTMLElement>());
+  const anim = useRef<number | null>(null);
+  /** The fact at rest, or being glided to; null above the first card or before any swipe. */
+  const currentId = useRef<number | null>(null);
+
+  // A new list (tab or filter change) starts from its first fact.
+  const firstId = facts[0]?.id;
+  useEffect(() => { currentId.current = null; }, [firstId]);
+
+  const slotBottom = useCallback(() => slotRef.current?.getBoundingClientRect().bottom ?? 0, [slotRef]);
+
+  /** The scroll position at which a fact's card rests just below the sticky bar, as the page is laid out now. */
+  const restOf = useCallback((factId: number | undefined): number | null => {
+    const el = cards.current.get(factId ?? -1);
+    if (!el) return null;
+    return Math.max(0, window.scrollY + el.getBoundingClientRect().top - slotBottom() - SLOT_GAP);
+  }, [slotBottom]);
+
+  /** The card nearest to resting position now. */
+  const nearest = useCallback((): number => {
+    const slot = slotBottom() + SLOT_GAP;
+    let best = 0, bestD = Infinity;
+    facts.forEach((f, i) => {
+      const el = cards.current.get(f.id);
+      if (!el) return;
+      const d = Math.abs(el.getBoundingClientRect().top - slot);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    return best;
+  }, [facts, slotBottom]);
+
+  const stop = () => { if (anim.current != null) { cancelAnimationFrame(anim.current); anim.current = null; } };
+
+  /**
+   * Glide to a fact's card on a critically damped spring that starts at `v0`
+   * (scroll px/ms), so a release carries the finger's speed straight into the
+   * glide: x(t) = (x0 + (v0 + ωx0)t)e^(−ωt), with x the distance from rest.
+   * The resting place is re-read every frame; if the card moved (a picture
+   * above it changed its height), the spring restarts from where the page is,
+   * at the speed it had, toward the new place — so the landing never moves.
+   * Under reduced motion the card is placed at once.
+   */
+  const glideTo = useCallback((factId: number, v0 = 0) => {
+    stop();
+    let to = restOf(factId);
+    if (to == null) return;
+    currentId.current = factId;
+    if (scrollBehavior() === "auto") { window.scrollTo(0, to); return; } // less motion asked for
+    const w = SPRING_OMEGA / 1000; // per ms
+    let x0 = window.scrollY - to, v = v0, start = performance.now();
+    const step = (now: number) => {
+      const fresh = restOf(factId);
+      if (fresh != null && Math.abs(fresh - to!) > 0.5) { to = fresh; x0 = window.scrollY - to; v0 = v; start = now; }
+      const t = now - start;
+      const e = Math.exp(-w * t);
+      const x = (x0 + (v0 + w * x0) * t) * e;
+      v = (v0 - w * (x0 + (v0 + w * x0) * t)) * e;
+      if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); anim.current = null; return; }
+      window.scrollTo(0, to! + x);
+      anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  }, [restOf]);
+
+  useEffect(() => {
+    const firstRest = () => restOf(facts[0]?.id);
+    // Below the last card (Load more and the foot of the list), scrolling is free …
+    const pastEnd = () => {
+      const last = restOf(facts[facts.length - 1]?.id);
+      return last != null && window.scrollY > last + AT_REST_PX;
+    };
+    // … and above the first (the strip, the top of the page).
+    const aboveStart = () => {
+      const first = firstRest();
+      return first != null && window.scrollY < first - AT_REST_PX;
+    };
+    let idle: number | undefined;
+    let gesture: {
+      y0: number; x0: number; scroll0: number; startIdx: number;
+      /** The card the drag is anchored to, and where it sat in the document when the finger went down. */
+      anchorId: number; anchorTop0: number;
+      atOrAboveFirst: boolean; vertical: boolean | null; samples: { t: number; y: number }[];
+    } | null = null;
+    const docTop = (id: number) => (cards.current.get(id)?.getBoundingClientRect().top ?? 0) + window.scrollY;
+
+    const onScroll = () => {
+      window.clearTimeout(idle);
+      if (gesture || anim.current != null) return;
+      // A wheel, a keyboard or a swipe that began off the list: snap once it stops.
+      idle = window.setTimeout(() => {
+        if (pastEnd() || aboveStart()) return;
+        const f = facts[nearest()];
+        if (f) glideTo(f.id);
+      }, SCROLL_IDLE_MS);
+    };
+    const down = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const inList = e.target instanceof Node && listRef.current?.contains(e.target);
+      if (!t || !inList || e.touches.length !== 1) { gesture = null; return; }
+      stop(); // a finger catches the glide
+      const above = aboveStart();
+      const startIdx = above ? -1 : nearest();
+      const anchorId = facts[Math.max(0, startIdx)]?.id ?? -1;
+      const first = firstRest();
+      gesture = {
+        y0: t.clientY, x0: t.clientX, scroll0: window.scrollY, startIdx, anchorId, anchorTop0: docTop(anchorId),
+        atOrAboveFirst: first != null && window.scrollY <= first + AT_REST_PX,
+        vertical: null, samples: [{ t: e.timeStamp, y: t.clientY }],
+      };
+    };
+    const move = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!gesture || !t) return;
+      if (gesture.vertical == null) {
+        const dx = Math.abs(t.clientX - gesture.x0), dy = Math.abs(t.clientY - gesture.y0);
+        if (dx < 4 && dy < 4) return;
+        gesture.vertical = dy >= dx;
+        // The page going down from the first card is the browser's, start to finish.
+        if (gesture.vertical && swipeIsBrowsers({ atOrAboveFirst: gesture.atOrAboveFirst, fingerDown: t.clientY > gesture.y0 })) {
+          gesture = null;
+          currentId.current = null;
+          return;
+        }
+      }
+      if (!gesture.vertical) return;
+      e.preventDefault(); // no native scrolling, so no native momentum
+      // Follow the finger relative to the card it started on, so a card above
+      // changing height mid-drag does not jump the page.
+      const shift = docTop(gesture.anchorId) - gesture.anchorTop0;
+      window.scrollTo(0, gesture.scroll0 + shift + (gesture.y0 - t.clientY));
+      gesture.samples.push({ t: e.timeStamp, y: t.clientY });
+      if (gesture.samples.length > 20) gesture.samples.shift();
+    };
+    const up = (e: TouchEvent) => {
+      const g = gesture;
+      gesture = null;
+      if (!g?.vertical) return;
+      const last = g.samples[g.samples.length - 1]!;
+      const first = g.samples.find((s) => last.t - s.t <= VELOCITY_WINDOW_MS) ?? last;
+      const stale = e.timeStamp - last.t > VELOCITY_WINDOW_MS; // held still before lifting
+      const v = stale || last.t === first.t ? 0 : (first.y - last.y) / (last.t - first.t);
+      if (pastEnd() && v >= 0) return;
+      const target = swipeTarget({ dy: g.y0 - last.y, v, startIdx: g.startIdx, count: facts.length });
+      const f = target == null ? undefined : facts[target];
+      if (f) glideTo(f.id, v);
+    };
+
+    // A card that changes height while the list is at rest (a late picture
+    // above it) leaves the card at rest where it was; a glide re-reads its
+    // target itself, and a drag follows its anchor.
+    // (Absent only outside a browser, as in the unit tests' DOM.)
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (gesture || anim.current != null || currentId.current == null) return;
+      const to = restOf(currentId.current);
+      if (to != null && Math.abs(window.scrollY - to) > 1 && Math.abs(window.scrollY - to) < window.innerHeight) window.scrollTo(0, to);
+    });
+    cards.current.forEach((el) => resized?.observe(el));
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("touchstart", down, { passive: true });
+    window.addEventListener("touchmove", move, { passive: false });
+    window.addEventListener("touchend", up, { passive: true });
+    window.addEventListener("touchcancel", up, { passive: true });
+    return () => {
+      resized?.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchstart", down);
+      window.removeEventListener("touchmove", move);
+      window.removeEventListener("touchend", up);
+      window.removeEventListener("touchcancel", up);
+      window.clearTimeout(idle);
+      stop();
+    };
+  }, [facts, glideTo, nearest, restOf]);
+
+  // The room a card at rest has: from the sticky bar's foot (as it sits when
+  // stuck) to the fixed bottom navigation's top (its safe-area inset
+  // included), less the gaps and the next card's peek. Published as
+  // --hero-room for a card to size itself by (a landscape picture's cap).
+  useEffect(() => {
+    const list = listRef.current, slot = slotRef.current;
+    if (!list || !slot) return;
+    const measure = () => {
+      const stuckBottom = (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight;
+      const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+      const navTop = nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : window.innerHeight;
+      list.style.setProperty("--hero-room", `${Math.max(0, navTop - stuckBottom - SLOT_GAP - LIST_GAP - PEEK_PX)}px`);
+    };
+    measure();
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    resized?.observe(slot);
+    window.addEventListener("resize", measure);
+    return () => { resized?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [slotRef]);
+
+  const pictures = useHeroPictures(facts.map((f) => f.id));
+
+  return (
+    <div ref={listRef} className="flex flex-col gap-3" data-testid="hero-fact-list">
+      {facts.map((fact) => (
+        <div key={fact.id} ref={(el) => { if (el) cards.current.set(fact.id, el); else cards.current.delete(fact.id); }}>
+          <HeroFactCard fact={fact} showRank={ranked} picture={pictures.get(fact.id)} />
+        </div>
+      ))}
+      {/* Room for the last card to rest just below the bar. */}
+      <div aria-hidden style={{ height: "35svh" }} />
+    </div>
+  );
+}

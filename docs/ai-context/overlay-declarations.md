@@ -121,7 +121,7 @@ opens, as one row:
 
 | Feature | Phase | Last changed | Regime / branch | Prototype directory |
 | --- | --- | --- | --- | --- |
-| Facts page on a phone: the hero card (#1673) | production | 2026-12-07 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero-prototype/` |
+| Facts page on a phone: the hero card (#1673) | production | 2026-12-07 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACTS_HERO_HARDENING.md`) |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a
 prototype declared after launch takes the **branch regime** —

@@ -302,6 +302,49 @@ export const GetFactsOpeningTabResponse = zod.object({
 });
 
 /**
+ * For each listed fact, the picture its hero card on the phone Facts page shows
+ * (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md): the signed-in member's own newest
+ * finished, live Overhype of themselves (never one of a friend or a pet), else the
+ * first offered gag's approved male example, else none (the card draws a placeholder).
+ * `shape` is the picture's aspect, from the attempt that drew it; null exactly when
+ * there is no picture. Duplicate ids answer once. Member-specific: never cached.
+ * @summary The picture each listed fact's phone card shows
+ */
+export const getFactHeroPicturesQueryIdsRegExp = new RegExp(
+  "^[0-9]+(,[0-9]+){0,49}$",
+);
+
+export const GetFactHeroPicturesQueryParams = zod.object({
+  ids: zod.coerce
+    .string()
+    .regex(getFactHeroPicturesQueryIdsRegExp)
+    .describe("One to fifty fact ids, comma-separated."),
+});
+
+export const GetFactHeroPicturesResponse = zod.object({
+  pictures: zod.array(
+    zod.object({
+      factId: zod.int(),
+      imageUrl: zod
+        .string()
+        .nullable()
+        .describe("An API path to the picture; null when the fact has none."),
+      source: zod
+        .union([zod.literal("own"), zod.literal("example"), zod.literal(null)])
+        .nullable(),
+      shape: zod
+        .union([
+          zod.literal("portrait"),
+          zod.literal("square"),
+          zod.literal("landscape"),
+          zod.literal(null),
+        ])
+        .nullable(),
+    }),
+  ),
+});
+
+/**
  * Records, for an eligible member (signed in, verified, onboarded, not suspended), that
  * these facts' text was shown to them in a public fact card (Issue #1616, increment 3;
  * Q10: 2). Signed out is a 401; a signed-in account that may not act is refused by the
