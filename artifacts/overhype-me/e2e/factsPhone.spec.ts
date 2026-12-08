@@ -8,7 +8,9 @@
  *     PLAN_FACTS_HERO_HARDENING.md): the first card fills about half the screen
  *     with the next card visible below it, with and without the strip; every
  *     fact a hero-size card; each swipe moves exactly one card and snaps it
- *     below the bar on a smooth glide, with no momentum; a wheel snaps to the
+ *     below the bar on a smooth glide, with no momentum, even where the
+ *     sticky bar's reported place lags the scroll as on iOS Safari (#1728);
+ *     a wheel snaps to the
  *     nearest; the three picture cases; portrait and square on the right, a
  *     landscape picture whole under the fact, its card whole with the next
  *     peeking, on two phone sizes, with and without the strip; reduced motion
@@ -164,6 +166,58 @@ test.describe("The Facts page on a phone (Issue #1616, increment 3)", () => {
       const steps = ys.slice(1).map((y, i) => y - ys[i]!);
       expect(steps[steps.length - 1]!).toBeLessThan(steps.reduce((a, b) => Math.max(a, b), 0)); // slows into place
       await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9101");
+    });
+
+    // Issue #1728: on an iPhone the glide bounced 7 or 8 times before
+    // settling. Safari positions sticky and fixed elements against a layout
+    // viewport the browser updates after a scrollTo, not with it, so for a
+    // while after the page is moved the sticky bar still reports where it sat
+    // before. Desktop Chromium has no such lag, so this models it: a sticky
+    // or fixed element's box is reported as of the scroll position `LAG_MS`
+    // ago. The glide must still go one way, without overshooting, and rest.
+    test("the glide stays smooth where the sticky bar's reported place lags the scroll, as on iOS Safari (Issue #1728)", async ({ page }) => {
+      await page.addInitScript(() => {
+        const LAG_MS = 120;
+        const hist: [number, number][] = [];
+        const note = () => hist.push([performance.now(), scrollY]);
+        const scrollTo = window.scrollTo.bind(window) as (x: number, y: number) => void;
+        window.scrollTo = ((x: number, y: number) => { scrollTo(x, y); note(); }) as typeof window.scrollTo;
+        window.addEventListener("scroll", note, { passive: true });
+        const lagged = () => {
+          const at = performance.now() - LAG_MS;
+          let y = hist[0]?.[1] ?? scrollY;
+          for (const [t, v] of hist) { if (t <= at) y = v; else break; }
+          return y;
+        };
+        const rect = Element.prototype.getBoundingClientRect;
+        Element.prototype.getBoundingClientRect = function (this: Element) {
+          const r = rect.call(this);
+          const cs = getComputedStyle(this);
+          const stuck = cs.position === "sticky" && Math.abs(r.top - (parseFloat(cs.top) || 0)) < 0.5;
+          if (!stuck && cs.position !== "fixed") return r;
+          return new DOMRect(r.x, r.y - (scrollY - lagged()), r.width, r.height);
+        };
+      });
+      await stubPublicFacts(page, { facts: FACTS });
+      await stubHeroPictures(page);
+      await page.goto("/goat");
+      await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+      for (const [y0, y1, rest] of [[700, 600, "9101"], [700, 560, "9102"], [560, 680, "9101"]] as const) {
+        await page.waitForTimeout(400); // past the lag, so each swipe starts from a settled page
+        const track = page.evaluate(() => new Promise<number[]>((done) => {
+          const ys: number[] = []; const t0 = performance.now();
+          const tick = () => { ys.push(scrollY); performance.now() - t0 < 1500 ? requestAnimationFrame(tick) : done(ys); };
+          window.addEventListener("touchend", () => requestAnimationFrame(tick), { once: true });
+        }));
+        await swipe(page, y0, y1);
+        const ys = (await track).filter((y, i, a) => i === 0 || y !== a[i - 1]);
+        const dir = Math.sign(ys[ys.length - 1]! - ys[0]!);
+        expect(dir).not.toBe(0);
+        // One way only from release to rest: no bounce back past the card.
+        for (let i = 1; i < ys.length; i++) expect(dir * (ys[i]! - ys[i - 1]!)).toBeGreaterThanOrEqual(-0.5);
+        await page.waitForTimeout(400);
+        expect(await restingCard(page)).toBe(rest);
+      }
     });
   });
 

@@ -65,7 +65,19 @@ export function HeroFactList({ facts, ranked, slotRef }: {
   const firstId = facts[0]?.id;
   useEffect(() => { currentId.current = null; }, [firstId]);
 
-  const slotBottom = useCallback(() => slotRef.current?.getBoundingClientRect().bottom ?? 0, [slotRef]);
+  /**
+   * Where the sticky bar's foot sits on screen once it is stuck, read from
+   * layout (its sticky top and its height), never from its box on screen.
+   * iOS Safari places sticky and fixed elements against a layout viewport it
+   * updates after a scrollTo rather than with it, so mid-glide the bar's box
+   * still reports where it sat a moment ago; a resting place read from it then
+   * leads the page in the direction it is moving, and the spring chasing it
+   * overshoots, back and forth (Issue #1728).
+   */
+  const slotBottom = useCallback(() => {
+    const slot = slotRef.current;
+    return slot ? (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight : 0;
+  }, [slotRef]);
 
   /** The scroll position at which a fact's card rests just below the sticky bar, as the page is laid out now. */
   const restOf = useCallback((factId: number | undefined): number | null => {
@@ -240,8 +252,10 @@ export function HeroFactList({ facts, ranked, slotRef }: {
     if (!list || !slot) return;
     const measure = () => {
       const stuckBottom = (parseFloat(getComputedStyle(slot).top) || 0) + slot.offsetHeight;
+      // The navigation is fixed to the foot of the screen: its top read from
+      // layout, as the bar's foot is (a fixed element's box lags on iOS too).
       const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
-      const navTop = nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : window.innerHeight;
+      const navTop = window.innerHeight - (nav && getComputedStyle(nav).display !== "none" ? nav.offsetHeight : 0);
       list.style.setProperty("--hero-room", `${Math.max(0, navTop - stuckBottom - SLOT_GAP - LIST_GAP - PEEK_PX)}px`);
     };
     measure();
