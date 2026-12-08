@@ -3,7 +3,7 @@
  * @subsystem public-site
  *
  * Plan docs/plans/PLAN_EXAMPLE_MASK.md. A placement is keyed by the example's
- * render attempt (migration 0225), so it belongs to the picture.
+ * render attempt (migration 0226), so it belongs to the picture.
  */
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, exampleFaceMasksTable, type StoredExampleFaceMask } from "@workspace/db";

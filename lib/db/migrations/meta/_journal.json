@@ -1581,7 +1581,14 @@
       "idx": 225,
       "version": "7",
       "when": 1793503900000,
-      "tag": "0225_example_face_masks",
+      "tag": "0225_reactions_drop_reaction_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1793504000000,
+      "tag": "0226_example_face_masks",
       "breakpoints": true
     }
   ]

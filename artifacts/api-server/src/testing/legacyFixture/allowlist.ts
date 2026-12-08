@@ -524,7 +524,10 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   }),
   include(
     s.reactionsTable,
-    { id: "keep", userId: "map-user", targetType: "keep", targetId: "keep", reactionType: "keep", reactionTypes: "drop", createdAt: "keep" },
+    // The set (0223) travels as it is. The committed fixture predates it and
+    // carries the single reaction_type instead, which the loader takes through
+    // an era column and converts by replaying 0199, 0223 and 0225 (load.ts).
+    { id: "keep", userId: "map-user", targetType: "keep", targetId: "keep", reactionTypes: "keep", createdAt: "keep" },
     {
       rowFilter:
         "(t.target_type <> 'meme' OR EXISTS (SELECT 1 FROM public.memes m WHERE m.id = t.target_id AND m.status <> 'quarantined' AND m.artifact_type <> 'video'))",

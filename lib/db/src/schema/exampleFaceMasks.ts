@@ -1,5 +1,5 @@
 /**
- * @purpose Where a moderator placed the "your face here" cut-out on one example picture: the oval's box, the label's box and the arrow's bend, relative to the picture (prototype, Issue #1733; migration 0225).
+ * @purpose Where a moderator placed the "your face here" cut-out on one example picture: the oval's box, the label's box and the arrow's bend, relative to the picture (prototype, Issue #1733; migration 0226).
  * @subsystem public-site
  *
  * Plan docs/plans/PLAN_EXAMPLE_MASK.md (prototype phase). Keyed by the render

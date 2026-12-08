@@ -47,6 +47,14 @@ const CONFIG_TABLES = new Set([
 
 const CHUNK = 200;
 
+/**
+ * The single reaction before 0223, which 0225 dropped (Issue #1625, increment
+ * 2) and the committed fixture still carries: the loader adds it back for the
+ * load, inserts the fixture's values into it, and the replays of 0199, 0223
+ * and 0225 below convert them to sets and drop it again.
+ */
+const ERA_REACTION_TYPE = "reaction_type";
+
 export interface LoadReport {
   rowCounts: Record<string, number>;
   placeholdersWritten: number;
@@ -121,6 +129,7 @@ export async function loadFixtureRows(
     // rule off, and the two migrations run over them below, as a migrated
     // database's history did. Re-running 0157 re-creates its trigger, on.
     await client.query("ALTER TABLE fact_gags DISABLE TRIGGER fact_gags_published_needs_approved_fact");
+    await client.query(`ALTER TABLE public.reactions ADD COLUMN ${quoteIdent(ERA_REACTION_TYPE)} varchar(16)`);
     for (const entry of includedTables()) {
       const table = sqlName(entry.table);
       // A setting a migration retired is not restored over its deletion (0149),
@@ -132,6 +141,7 @@ export async function loadFixtureRows(
       rowCounts[table] = rows.length;
       if (rows.length === 0) continue;
       const columns = sqlColumnRules(entry).filter((c) => c.rule !== "drop").map((c) => c.column);
+      if (table === "reactions") columns.push(ERA_REACTION_TYPE);
       const colList = columns.map(quoteIdent).join(", ");
       const pk = primaryKey(table);
       for (let i = 0; i < rows.length; i += CHUNK) {
@@ -188,6 +198,9 @@ export async function loadFixtureRows(
     // 0223 again, whole: each converted reaction becomes a one-element set,
     // and every target's stored numbers are derived from the sets.
     await client.query(migrationSql("0223_reactions_set"));
+    // 0225 again, whole: the era column added above is dropped, as on a
+    // migrated database.
+    await client.query(migrationSql("0225_reactions_drop_reaction_type"));
     // 0203 again, whole: every onboarded account gets the handle a migrated
     // database would hold, derived from its synthetic display name.
     await client.query(migrationSql("0203_handles"));

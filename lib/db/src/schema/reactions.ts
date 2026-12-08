@@ -4,9 +4,9 @@ import { usersTable } from "./auth";
 
 /**
  * The reaction row (launch Phase 6, increment 4; migration 0199; several per
- * person since 0223, Issue #1625): one row per person per item, on a fact, a
- * meme, an Overhype or a comment, holding the set of reactions that person
- * chose. Any of the five counted reactions may be held together; 👎 is held
+ * person since 0223, Issue #1625, whose single reaction_type 0225 dropped):
+ * one row per person per item, on a fact, a meme, an Overhype or a comment,
+ * holding the set of reactions that person chose. Any of the five counted reactions may be held together; 👎 is held
  * alone (a CHECK). A row whose set empties is deleted. Each target stores the
  * counts derived from these rows (lib/reactions.ts): an emoji's count is the
  * rows holding it, and a person is the row.
@@ -20,9 +20,6 @@ export const reactionsTable = pgTable(
     userId: varchar("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
     targetType: varchar("target_type", { length: 16 }).notNull(),
     targetId: integer("target_id").notNull(),
-    // The single reaction before 0223: nullable, unread and unwritten, dropped
-    // before Seed (plan PLAN_REACTIONS_MULTI.md, increment 2).
-    reactionType: varchar("reaction_type", { length: 16 }),
     reactionTypes: varchar("reaction_types", { length: 16 }).array().notNull().default(sql`'{}'::varchar(16)[]`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

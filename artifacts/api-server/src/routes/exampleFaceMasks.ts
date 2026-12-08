@@ -3,7 +3,7 @@
  * @subsystem public-site
  *
  * Plan docs/plans/PLAN_EXAMPLE_MASK.md. Admin only. The picture must be a gag
- * example (any stage); the placement belongs to the picture (migration 0225).
+ * example (any stage); the placement belongs to the picture (migration 0226).
  *
  *   GET    /api/admin/example-face-masks/:attemptId   the placement, or null
  *   PUT    /api/admin/example-face-masks/:attemptId   save it
