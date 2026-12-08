@@ -185,7 +185,7 @@ describe("PUT /reactions/meme/:id — private-meme owner-only enforcement", () =
   const idOf = async (slug: string) =>
     (await db.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.permalinkSlug, [slug])))[0]!.id;
   const heart = (id: number, auth: Parameters<typeof buildTestApp>[0]) =>
-    request(buildTestApp(auth, reactionsRouter)).put(`/api/reactions/meme/${id}`).send({ reaction: "love" });
+    request(buildTestApp(auth, reactionsRouter)).put(`/api/reactions/meme/${id}`).send({ reaction: "love", on: true });
 
   it("a different user gets 404 for a private meme, as if it did not exist", async () => {
     const res = await heart(await idOf(PRIV_SLUG), { kind: "authenticated", userId: otherId });

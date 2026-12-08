@@ -447,8 +447,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       bakedAt: "null",
       aspectRatio: "keep",
       renderedFactText: "rendered:meme",
-      // 0199: derived from the reaction rows, by 0199's replay at load.
-      reactionTotal: "drop", reactionCounts: "drop",
+      // 0199, 0223: derived from the reaction rows, by their replay at load.
+      reactionTotal: "drop", reactionPeople: "drop", reactionCounts: "drop",
       status: "keep",
       quarantineReason: "drop",
       nsfwClassifierScore: "keep",
@@ -516,7 +516,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   }),
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep",
-    flagReason: "prose", reactionTotal: "drop", reactionCounts: "drop", authorDeletedAt: "keep", createdAt: "keep",
+    flagReason: "prose", reactionTotal: "drop", reactionPeople: "drop", reactionCounts: "drop", authorDeletedAt: "keep", createdAt: "keep",
     // 0197: how a comment became visible, why it waits, the screen's suggestion;
     // the fixture predates them (its approvals are unattributed).
     approval: "drop", approvedBy: "map-user", approvedAt: "drop", holdReason: "drop",
@@ -524,7 +524,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   }),
   include(
     s.reactionsTable,
-    { id: "keep", userId: "map-user", targetType: "keep", targetId: "keep", reactionType: "keep", createdAt: "keep" },
+    { id: "keep", userId: "map-user", targetType: "keep", targetId: "keep", reactionType: "keep", reactionTypes: "drop", createdAt: "keep" },
     {
       rowFilter:
         "(t.target_type <> 'meme' OR EXISTS (SELECT 1 FROM public.memes m WHERE m.id = t.target_id AND m.status <> 'quarantined' AND m.artifact_type <> 'video'))",

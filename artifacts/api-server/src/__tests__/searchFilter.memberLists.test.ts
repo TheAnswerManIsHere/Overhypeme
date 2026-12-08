@@ -139,12 +139,16 @@ describe("Library: Liked has its own paged, ordered, filtered read", () => {
     const me = await createUser("Liker");
     const other = await createUser("Other");
     const target = await fact(`{NAME} juggles ${K} comets`);
-    await db.insert(reactionsTable).values({ userId: me.id, targetType: "fact", targetId: target, reactionType: "like" });
+    // Several emotions on one fact are one person's one row: listed once, counted once (Issue #1625).
+    await db.insert(reactionsTable).values({ userId: me.id, targetType: "fact", targetId: target, reactionTypes: ["like", "fire", "love"] });
+    // A fact the member only 👎'd is not liked.
+    const disliked = await fact(`{NAME} juggles ${K} moons`);
+    await db.insert(reactionsTable).values({ userId: me.id, targetType: "fact", targetId: disliked, reactionTypes: ["dislike"] });
     const fillers: number[] = [];
     for (let i = 0; i < 25; i++) fillers.push(await fact(`{NAME} filler ${K} ${i}`));
-    await db.insert(reactionsTable).values(fillers.map((targetId) => ({ userId: me.id, targetType: "fact", targetId, reactionType: "fire" })));
+    await db.insert(reactionsTable).values(fillers.map((targetId) => ({ userId: me.id, targetType: "fact", targetId, reactionTypes: ["fire"] })));
     const otherOnly = await fact(`{NAME} juggles ${K} planets`);
-    await db.insert(reactionsTable).values({ userId: other.id, targetType: "fact", targetId: otherOnly, reactionType: "like" });
+    await db.insert(reactionsTable).values({ userId: other.id, targetType: "fact", targetId: otherOnly, reactionTypes: ["like"] });
 
     const first = await get(app, me.bearer, "/users/me/liked");
     assert.equal(first.facts.length, 24);
@@ -153,7 +157,7 @@ describe("Library: Liked has its own paged, ordered, filtered read", () => {
     assert.equal(first.matches, null, "no filter, no count");
 
     const filtered = await get(app, me.bearer, "/users/me/liked", { q: `juggles ${K}` });
-    assert.deepEqual(filtered.facts.map((f: { id: number }) => f.id), [target], "the oldest like is found, and the other member's is not");
+    assert.deepEqual(filtered.facts.map((f: { id: number }) => f.id), [target], "the oldest like is found once, and neither the other member's nor a 👎 is");
     assert.equal(filtered.matches, 1);
 
     await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, [target]));

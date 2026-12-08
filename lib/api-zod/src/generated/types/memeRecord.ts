@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReactionCounts } from "./reactionCounts";
-import type { ViewerReaction } from "./viewerReaction";
+import type { ViewerReactions } from "./viewerReactions";
 
 export interface MemeRecord {
   id: number;
@@ -18,5 +18,5 @@ export interface MemeRecord {
   reactionCounts: ReactionCounts;
   /** @minimum 0 */
   reactionTotal: number;
-  viewerReaction: ViewerReaction | null;
+  viewerReactions: ViewerReactions;
 }

@@ -66,8 +66,8 @@ async function meme(factId: number, ownerId: string): Promise<{ id: number; slug
   return { id: m!.id, slug };
 }
 
-const react = (app: Express, bearer: string, type: string, id: number, reaction: unknown) =>
-  request(app).put(`/reactions/${type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction });
+const react = (app: Express, bearer: string, type: string, id: number, reaction: string, on = true) =>
+  request(app).put(`/reactions/${type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
 const share = (app: Express, bearer: string, kind: string, id: string | number, platform = "copy_link") =>
   request(app).post("/share-intents").set("authorization", `Bearer ${bearer}`).send({ kind, id: String(id), platform });
 
@@ -111,12 +111,13 @@ before(cleanup);
 after(cleanup);
 
 describe("heat: credit once per person, item and kind", () => {
-  it("a first counted reaction credits the fact once; switching, clearing, re-reacting and 👎 add nothing", async () => {
+  it("a first counted reaction credits the fact once; more emotions, turning them off, re-reacting and 👎 add nothing", async () => {
     const app = makeApp();
     const m = await member();
     const f = await fact();
-    for (const r of ["dislike", "like", "fire", null, "love", "dislike", "laugh"]) {
-      assert.equal((await react(app, m.bearer, "fact", f, r)).status, 200);
+    const steps: [string, boolean][] = [["dislike", true], ["like", true], ["fire", true], ["like", false], ["fire", false], ["love", true], ["mindblown", true], ["dislike", true], ["laugh", true]];
+    for (const [r, on] of steps) {
+      assert.equal((await react(app, m.bearer, "fact", f, r, on)).status, 200);
     }
     const events = await eventsOf(f);
     assert.equal(events.length, 1, "one reaction event");

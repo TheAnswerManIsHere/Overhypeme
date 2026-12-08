@@ -16,6 +16,8 @@ export const commentsTable = pgTable("comments", {
   flagReason: text("flag_reason"),
   /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0199). */
   reactionTotal: integer("reaction_total").notNull().default(0),
+  // People holding any of the five counted reactions (0223): what the "top" sort ranks by.
+  reactionPeople: integer("reaction_people").notNull().default(0),
   /** The five counted reactions' counts (0199). */
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
   /** When the author deleted their account (0119): the comment stays, credited to a former member. */
@@ -43,6 +45,6 @@ export const commentsTable = pgTable("comments", {
   index("idx_comments_author_pending").on(t.authorId, t.factId).where(sql`status = 'pending'`),
 ]);
 
-export const insertCommentSchema = createInsertSchema(commentsTable).omit({ id: true, status: true, flagReason: true, reactionTotal: true, reactionCounts: true, authorDeletedAt: true, approval: true, approvedBy: true, approvedAt: true, holdReason: true, aiSuggestion: true, aiReason: true, aiAssessedAt: true, createdAt: true });
+export const insertCommentSchema = createInsertSchema(commentsTable).omit({ id: true, status: true, flagReason: true, reactionTotal: true, reactionPeople: true, reactionCounts: true, authorDeletedAt: true, approval: true, approvedBy: true, approvedAt: true, holdReason: true, aiSuggestion: true, aiReason: true, aiAssessedAt: true, createdAt: true });
 export type InsertComment = z.infer<typeof insertCommentSchema>;
 export type Comment = typeof commentsTable.$inferSelect;

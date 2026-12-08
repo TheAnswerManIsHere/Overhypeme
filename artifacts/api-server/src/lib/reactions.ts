@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row's one write path and its reads: sets, switches or clears a person's one reaction on a fact, meme, Overhype or comment, holding the target's row so no two writers on one target interleave, and derives the target's stored counts (and, on a fact, Wilson's up and down by Q8) from the reaction rows in the same transaction, and credits a first counted reaction to the fact's heat (lib/heat.ts); bulk-reads a viewer's reactions for list responses.
+ * @purpose The reaction row's one write path and its reads: turns one reaction on or off in a person's set on a fact, meme, Overhype or comment (any of the five together, 👎 alone; Issue #1625), holding the target's row so no two writers on one target interleave, and derives the target's stored numbers from the rows in the same transaction — each emoji's count and their sum (what is shown), and the people holding any of the five (what ranks: Wilson's up on a fact, the top sort's key on a meme or comment) — and credits a counted reaction to the fact's heat once per person per item (lib/heat.ts); bulk-reads a viewer's sets for list responses.
  * @subsystem community
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -18,7 +18,8 @@ import { creditHeat, factOfItem, holdHeatFact } from "./heat";
 /**
  * Wilson score lower bound (95%) for `up` successes in `up + down` trials:
  * the all-time ranking's one definition (the Facts page's G.O.A.T, a fact's rank, related
- * facts). Up is any of the five counted reactions and down is 👎 (Q8).
+ * facts). Up is a person holding any of the five counted reactions and down a
+ * person holding 👎 (Q8 of Phase 6; a person counts once since #1625).
  */
 export function computeWilsonScore(upvotes: number, downvotes: number): number {
   const n = upvotes + downvotes;
@@ -41,6 +42,23 @@ const TARGET_TABLE: Record<ReactionTargetType, string> = {
 
 function isReactionType(v: unknown): v is ReactionType {
   return typeof v === "string" && (REACTION_TYPES as readonly string[]).includes(v);
+}
+
+/** A stored set, as the six in the row's order; anything else is dropped. */
+export function normalizeSet(stored: readonly unknown[] | null | undefined): ReactionType[] {
+  const held = new Set((stored ?? []).filter(isReactionType));
+  return REACTION_TYPES.filter((r) => held.has(r));
+}
+
+/**
+ * The set after turning `reaction` on or off (Q8, Q9 of #1625): any of the
+ * five may be held together; turning on 👎 leaves only 👎, and turning on any
+ * of the five removes 👎. Repeating a request changes nothing.
+ */
+export function nextSet(current: readonly ReactionType[], reaction: ReactionType, on: boolean): ReactionType[] {
+  if (!on) return current.filter((r) => r !== reaction);
+  if (reaction === "dislike") return ["dislike"];
+  return normalizeSet([...current.filter((r) => r !== "dislike"), reaction]);
 }
 
 /**
@@ -75,33 +93,47 @@ export function fullCounts(stored: ReactionCounts | null | undefined): Required<
   return out;
 }
 
+const COUNTED_ARRAY = sql.raw(`ARRAY[${COUNTED_REACTIONS.map((r) => `'${r}'`).join(", ")}]::varchar(16)[]`);
+
+/** A reaction row whose set holds any of the five counted reactions: the person "liked" the item. */
+export const holdsCounted = () => sql<boolean>`${reactionsTable.reactionTypes} && ${COUNTED_ARRAY}`;
+
 /**
- * Recompute and persist a target's stored counts from its reaction rows. It
+ * Recompute and persist a target's stored numbers from its reaction rows. It
  * holds the target first (a row lock is re-entrant within a transaction, so a
  * caller that already holds it pays nothing), and counts in a later statement.
  * A caller recounting several targets holds them all first, in
- * `lockReactionTargets`'s order. On a fact it also writes Wilson's inputs: up is the sum of
- * the five, down is 👎 (Q8). The 👎 count is stored for Wilson only.
+ * `lockReactionTargets`'s order. A row is one person (a departed member's
+ * nameless row included), counted once for each reaction in its set:
+ *   - each emoji's count and their sum, the total, are what is shown;
+ *   - the people holding any of the five are what ranks: a fact's upvotes
+ *     (Wilson's up), a meme's or comment's reaction_people (its top sort);
+ *   - the people holding 👎 are a fact's downvotes, stored for Wilson only.
+ * Migration 0223 applies the same definition.
  */
 export async function refreshTargetCounts(tx: Tx, targetType: ReactionTargetType, targetId: number): Promise<{ counts: Required<ReactionCounts>; total: number }> {
   await lockReactionTarget(tx, targetType, targetId);
-  const rows = await tx
-    .select({ type: reactionsTable.reactionType, n: sql<number>`count(*)::int` })
-    .from(reactionsTable)
-    .where(and(eq(reactionsTable.targetType, targetType), eq(reactionsTable.targetId, targetId)))
-    .groupBy(reactionsTable.reactionType);
-  const counts = fullCounts(Object.fromEntries(rows.filter((r) => r.type !== "dislike").map((r) => [r.type, r.n])) as ReactionCounts);
+  const rows = await tx.select({ types: reactionsTable.reactionTypes }).from(reactionsTable)
+    .where(and(eq(reactionsTable.targetType, targetType), eq(reactionsTable.targetId, targetId)));
+  const counts = fullCounts(null);
+  let up = 0, down = 0;
+  for (const { types } of rows) {
+    const set = normalizeSet(types);
+    for (const r of set) if (r !== "dislike") counts[r]++;
+    if (set.some((r) => r !== "dislike")) up++;
+    if (set.includes("dislike")) down++;
+  }
   const total = sumCounts(counts);
-  const dislikes = rows.find((r) => r.type === "dislike")?.n ?? 0;
-  const table = sql.identifier(TARGET_TABLE[targetType]);
   const json = JSON.stringify(counts);
   if (targetType === "fact") {
     await tx.execute(sql`
-      UPDATE facts SET reaction_counts = ${json}::jsonb, upvotes = ${total}, downvotes = ${dislikes},
-             score = ${total - dislikes}, wilson_score = ${computeWilsonScore(total, dislikes)}
+      UPDATE facts SET reaction_counts = ${json}::jsonb, upvotes = ${up}, downvotes = ${down},
+             score = ${up - down}, wilson_score = ${computeWilsonScore(up, down)}
        WHERE id = ${targetId}`);
   } else {
-    await tx.execute(sql`UPDATE ${table} SET reaction_counts = ${json}::jsonb, reaction_total = ${total} WHERE id = ${targetId}`);
+    // An Overhype is not ranked, so it stores no people count.
+    const people = targetType === "overhype" ? sql`` : sql`, reaction_people = ${up}`;
+    await tx.execute(sql`UPDATE ${sql.identifier(TARGET_TABLE[targetType])} SET reaction_counts = ${json}::jsonb, reaction_total = ${total}${people} WHERE id = ${targetId}`);
   }
   return { counts, total };
 }
@@ -109,84 +141,89 @@ export async function refreshTargetCounts(tx: Tx, targetType: ReactionTargetType
 export interface ReactionState {
   counts: Required<ReactionCounts>;
   total: number;
-  viewerReaction: ReactionType | null;
+  viewerReactions: ReactionType[];
 }
 
 /**
- * Set, switch or clear `userId`'s one reaction on a target. The target must
- * exist (the caller has already decided the person may view it); returns null
- * when it vanished meanwhile. Switching replaces the row, so a count moves
- * rather than adds; clearing deletes it. A first counted reaction on a fact,
- * meme or Overhype credits the fact's heat in the same transaction; a switch,
- * a clear and a re-reaction credit nothing more (one event per person per item).
+ * Turn one reaction on or off in `userId`'s set on a target (`nextSet`). The
+ * target must exist (the caller has already decided the person may view it);
+ * returns null when it vanished meanwhile. The row is the person, so it keeps
+ * its id while its set changes (the Liked list's place) and is deleted when
+ * the set empties. Turning on a counted reaction on a fact, meme or Overhype
+ * credits the fact's heat in the same transaction; heat_events' unique index
+ * keeps that to one credit per person per item, whatever else they turn on.
+ * Returns the person's whole resulting set, so any write corrects a stale client.
  */
-export async function setReaction(
+export async function toggleReaction(
   userId: string,
   targetType: ReactionTargetType,
   targetId: number,
-  reaction: ReactionType | null,
+  reaction: ReactionType,
+  on: boolean,
 ): Promise<ReactionState | null> {
   return db.transaction(async (tx) => {
-    // A first counted reaction to a fact, a meme or an Overhype heats the fact
+    // A counted reaction to a fact, a meme or an Overhype heats the fact
     // (lib/heat.ts); a 👎 and a comment reaction heat nothing (Q11, Q12). The
     // heat lock and the fact's row are taken before the target's, the order
     // every holder of both keeps.
-    const heated = reaction !== null && reaction !== "dislike" && targetType !== "comment";
+    const heated = on && reaction !== "dislike" && targetType !== "comment";
     const factId = heated ? await factOfItem(tx, targetType, targetId) : null;
     if (factId !== null) await holdHeatFact(tx, factId);
     if (!(await lockReactionTarget(tx, targetType, targetId))) return null;
-    if (reaction === null) {
-      await tx.delete(reactionsTable).where(and(
-        eq(reactionsTable.userId, userId),
-        eq(reactionsTable.targetType, targetType),
-        eq(reactionsTable.targetId, targetId),
-      ));
+    const mine = and(
+      eq(reactionsTable.userId, userId),
+      eq(reactionsTable.targetType, targetType),
+      eq(reactionsTable.targetId, targetId),
+    );
+    const [row] = await tx.select({ types: reactionsTable.reactionTypes }).from(reactionsTable).where(mine).limit(1);
+    const next = nextSet(normalizeSet(row?.types), reaction, on);
+    if (next.length === 0) {
+      if (row) await tx.delete(reactionsTable).where(mine);
+    } else if (row) {
+      await tx.update(reactionsTable).set({ reactionTypes: next }).where(mine);
     } else {
-      await tx
-        .insert(reactionsTable)
-        .values({ userId, targetType, targetId, reactionType: reaction })
-        .onConflictDoUpdate({
-          target: [reactionsTable.userId, reactionsTable.targetType, reactionsTable.targetId],
-          set: { reactionType: reaction, createdAt: new Date() },
-        });
+      await tx.insert(reactionsTable).values({ userId, targetType, targetId, reactionTypes: next });
     }
     if (factId !== null) {
       await creditHeat(tx, { userId, factId, kind: "reaction", itemKind: targetType as HeatItemKind, itemId: targetId });
     }
     const { counts, total } = await refreshTargetCounts(tx, targetType, targetId);
-    return { counts, total, viewerReaction: reaction };
+    return { counts, total, viewerReactions: next };
   });
 }
 
 /**
- * Bulk lookup: the viewer's reaction on each of the given targets, for list
- * responses without N+1 queries.
+ * Bulk lookup: the viewer's set on each of the given targets, for list
+ * responses without N+1 queries. A target they hold nothing on is absent.
  */
 export async function getViewerReactions(
   userId: string | undefined,
   targetType: ReactionTargetType,
   targetIds: number[],
-): Promise<Map<number, ReactionType>> {
-  const map = new Map<number, ReactionType>();
+): Promise<Map<number, ReactionType[]>> {
+  const map = new Map<number, ReactionType[]>();
   if (!userId || !targetIds.length) return map;
   const rows = await db
-    .select({ targetId: reactionsTable.targetId, reactionType: reactionsTable.reactionType })
+    .select({ targetId: reactionsTable.targetId, types: reactionsTable.reactionTypes })
     .from(reactionsTable)
     .where(and(
       eq(reactionsTable.userId, userId),
       eq(reactionsTable.targetType, targetType),
       inArray(reactionsTable.targetId, targetIds),
     ));
-  for (const r of rows) if (isReactionType(r.reactionType)) map.set(r.targetId, r.reactionType);
+  for (const r of rows) {
+    const set = normalizeSet(r.types);
+    if (set.length) map.set(r.targetId, set);
+  }
   return map;
 }
 
-/** The reaction fields every item response carries: the five counts, their total, and the viewer's own. The 👎 count is never among them. */
-export function reactionFields(stored: ReactionCounts | null | undefined, viewerReaction: ReactionType | null | undefined) {
+/** The reaction fields every item response carries: the five counts, their total, and the viewer's own set. The 👎 count is never among them. */
+export function reactionFields(stored: ReactionCounts | null | undefined, viewerReactions: readonly ReactionType[] | null | undefined) {
   const reactionCounts = fullCounts(stored);
   return {
     reactionCounts,
     reactionTotal: sumCounts(reactionCounts),
-    viewerReaction: viewerReaction ?? null,
+    viewerReactions: [...(viewerReactions ?? [])],
   };
 }
