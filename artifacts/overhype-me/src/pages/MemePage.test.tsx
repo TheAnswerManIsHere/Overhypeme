@@ -98,6 +98,10 @@ describe("MemePage — Make your own (#851; launch Phase 6, increment 3)", () =>
     const location = renderAt("/m/abc");
     const [button] = await screen.findAllByTestId("make-your-own");
     fireEvent.click(button);
+    // A nameless visitor is asked for the name first, then goes on (Issue #1731).
+    expect(location.history.at(-1)).toBe("/m/abc");
+    fireEvent.change(await screen.findByTestId("name-prompt-input"), { target: { value: "Amanda" } });
+    fireEvent.click(screen.getByTestId("name-prompt-save"));
     expect(location.history.at(-1)).toBe(`/signup?from=${encodeURIComponent("/facts/42/meme")}`);
   });
 });
