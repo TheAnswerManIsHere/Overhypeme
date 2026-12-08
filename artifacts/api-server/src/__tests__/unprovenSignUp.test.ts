@@ -255,11 +255,49 @@ describe("Issue #1714: the verification link", () => {
 
     const res = await followLink(raw);
     assert.equal(res.status, 401, res.text);
-    assert.equal(res.body.code, "SIGN_IN_TO_VERIFY");
+    assert.equal(res.body.code, "PASSWORD_TO_VERIFY");
+    assert.equal(res.body.hasPassword, true, "the page asks for the account's password");
     assert.equal(sidOf(res), undefined, "no session for the person who followed it");
     assert.equal((await userRow(attacker.id)).emailVerifiedAt, null, "the address is not verified for the sign-up");
     const [token] = await db.select().from(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.userId, attacker.id));
     assert.equal(token!.usedAt, null, "the link is not spent");
+  });
+
+  it("David Q2: 2 — with the account's password, the link verifies in a fresh browser, signs in, and the password still works", async () => {
+    const email = address();
+    const owner = await signUpAs(email);
+    const raw = await linkFor(owner.id);
+    const res = await call("post", "/api/auth/verify-email").send({ token: raw, password: ATTACKER_PASSWORD });
+    assert.equal(res.status, 200, res.text);
+    assert.ok((await userRow(owner.id)).emailVerifiedAt);
+    assert.equal(await whoIs(sidOf(res)!), owner.id, "signed in by the link and the password");
+    assert.equal((await passwordSignIn(email, ATTACKER_PASSWORD)).status, 200, "the password still signs in");
+  });
+
+  it("with a wrong password, the link verifies nothing, signs nobody in and stays usable", async () => {
+    const victim = address();
+    const attacker = await signUpAs(victim);
+    const raw = await linkFor(attacker.id);
+    const res = await call("post", "/api/auth/verify-email").send({ token: raw, password: "the owner's guess" });
+    assert.equal(res.status, 401, res.text);
+    assert.equal(res.body.code, "PASSWORD_TO_VERIFY");
+    assert.equal(sidOf(res), undefined);
+    assert.equal((await userRow(attacker.id)).emailVerifiedAt, null);
+    const [token] = await db.select().from(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.userId, attacker.id));
+    assert.equal(token!.usedAt, null, "the link is not spent");
+  });
+
+  it("an account with no password is told to sign in first", async () => {
+    fakeGoogle();
+    const email = address();
+    const step = await googleCallback(tokens(subject(), email, false));
+    const created = await call("post", "/api/auth/pending-identity/create", `${BINDING}; ${pendingCookieOf(step)}`).send({});
+    assert.equal(created.status, 200, created.text);
+    const [account] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+    const res = await followLink(await linkFor(account!.id));
+    assert.equal(res.status, 401, res.text);
+    assert.equal(res.body.code, "PASSWORD_TO_VERIFY");
+    assert.equal(res.body.hasPassword, false);
   });
 
   it("followed while signed in to a different account, it verifies nothing", async () => {
@@ -421,6 +459,17 @@ describe("Issue #1714 (PR #1722 round 1): a sign-in in flight across the clean-u
     });
     assert.equal(sidOf(res), undefined, `no session: ${res.headers["location"]}`);
     assert.deepEqual(await sessionsOf(account!.id), [], "no session survives the clean-up");
+  });
+
+  it("a password given with the link before a reset changed it verifies nothing after", async () => {
+    const email = address();
+    const holder = await signUpAs(email);
+    const raw = await linkFor(holder.id);
+    const res = await signInAcrossCleanUp(holder.id, () => call("post", "/api/auth/verify-email").send({ token: raw, password: ATTACKER_PASSWORD }), async (tx) => {
+      await tx.update(usersTable).set({ passwordHash: await bcrypt.hash("a different password", 4) }).where(eq(usersTable.id, holder.id));
+    });
+    assert.equal(res.status, 401, res.text);
+    assert.equal((await userRow(holder.id)).emailVerifiedAt, null);
   });
 
   it("must not change: a sign-in with nothing changed under the lock still signs in", async () => {

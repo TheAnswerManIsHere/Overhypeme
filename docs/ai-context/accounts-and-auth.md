@@ -296,18 +296,24 @@ link — first, resent, after an expired one, or the "Check your email" screen's
 `ifNoneOut` send — returns there, in any browser the account is signed in
 on. Roll back by restoring the code and keeping the column.
 
-**A new address is verified only for someone signed in to the account**
-(Issue #1714). Anyone can sign up with any address, so following the link
-proves the inbox, not that the follower made the account's password. A
-registration link whose address is not yet verified, followed without a
-session of that account, verifies nothing, mints no session and stays unused:
-`401 SIGN_IN_TO_VERIFY`, and `VerifyEmail.tsx` asks them to sign in and open
-the link again. The address's owner who did not make the account gets in with
-Google or Apple (resolution step 3, which ends the sign-up's ways in) or a
-password reset, which ends every session and, on an address never verified,
-every identity the holder connected too; signed in, their own link then
-verifies. A link to an address already
-verified another way needs no session. An email-change link is unchanged.
+**A new address is verified only for the person who made the account**
+(Issue #1714; David, Q1: 1 and Q2: 2). Anyone can sign up with any address, so
+following the link proves the inbox, not that the follower made the account's
+password. A registration link whose address is not yet verified verifies only
+for a request signed in to that account, or one that gives the account's
+password with the token (`POST /auth/verify-email {token, password}`, under the
+password sign-in's own per-IP and per-address limits, the hash re-checked under
+the account's row lock). Anyone else gets `401 PASSWORD_TO_VERIFY` with
+`hasPassword`: nothing is verified, no session is minted, the link stays
+unused. `VerifyEmail.tsx` shows a password field ("One Last Step"), or, for an
+account with no password, asks them to sign in and open the link again. The
+address's owner who did not make the account gets in with Google or Apple
+(resolution step 3, which ends the sign-up's ways in) or a password reset,
+which ends every session and, on an address never verified, every identity the
+holder connected too; signed in, their own link then verifies. A link to an
+address already verified another way needs no session. An email-change link is unchanged.
+
+**A sign-in in flight across that clean-up gets no session** (PR #1722 round 1). `createSignInSession` takes an optional re-check run under its share lock on the account row: password sign-in (and the link's password) re-checks the stored hash is still the one compared; a Google/Apple sign-in re-checks its identity is still connected. A stale one is a failed sign-in (`StaleSignInCredentialError`).
 
 Token: raw 32-byte random value, only its SHA-256 hash stored
 (`emailVerificationTokensTable`, `lib/db/src/schema/auth.ts:72-84`), a fixed

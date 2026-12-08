@@ -15,7 +15,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { currentUser, signInThroughForm, submitLoginForm } from "./helpers/testAccounts";
+import { currentUser, submitLoginForm } from "./helpers/testAccounts";
 import { mailSinkDir, waitForEmailLink } from "./helpers/mailSink";
 
 const FIRST_PASSWORD = "journey-first-password-1";
@@ -202,18 +202,17 @@ test("an email sign-up from a page returns there after confirming in a fresh bro
   await expect(page.getByRole("heading", { name: "CHECK YOUR EMAIL" })).toBeVisible();
 
   // The link is opened in a different browser: no cookie, no history. A new
-  // address is verified only for someone signed in to the account (Issue
-  // #1714), so that browser signs in first and opens the link again.
+  // address is verified only for the person who made the account (Issue
+  // #1714), so that browser gives the account's password with the link
+  // (David, Q2: 2) and goes straight on.
   const verifyLink = await waitForEmailLink({ to: email, linkPath: "/verify-email", since: registeredAt });
   const phone = await browser.newContext();
   try {
     const other = await phone.newPage();
     await other.goto(verifyLink);
-    await expect(other.getByRole("heading", { name: /sign in to verify/i })).toBeVisible({ timeout: 30_000 });
-    await other.getByTestId("verify-sign-in").click();
-    await other.waitForURL((url) => url.pathname === "/login");
-    await signInThroughForm(other, email, FIRST_PASSWORD);
-    await other.goto(verifyLink);
+    await expect(other.getByRole("heading", { name: /one last step/i })).toBeVisible({ timeout: 30_000 });
+    await other.getByTestId("verify-password").fill(FIRST_PASSWORD);
+    await other.getByTestId("verify-password-submit").click();
     await expect(other.getByRole("heading", { name: /one quick set-up/i })).toBeVisible({ timeout: 30_000 });
     await other.getByRole("button", { name: "they/them" }).click();
     await other.getByLabel("Month", { exact: true }).fill("6");
