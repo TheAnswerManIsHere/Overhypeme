@@ -50,7 +50,7 @@ import { FactActionCluster } from "@/components/facts/FactActionCluster";
 import { ReactionRow, EMPTY_COUNTS } from "@/components/reactions/ReactionRow";
 import { ImageCard } from "@/components/ui/ImageCard";
 
-const fact = { id: 7, text: "{NAME} wins.", reactionCounts: { like: 1, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 1, viewerReaction: null, commentCount: 0, shareCount: 0 } as never;
+const fact = { id: 7, text: "{NAME} wins.", reactionCounts: { like: 1, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 1, viewerReactions: [], commentCount: 0, shareCount: 0 } as never;
 
 beforeEach(() => {
   resetIdentityGateForTest();
@@ -136,7 +136,7 @@ describe("the fact card's actions", () => {
 
 describe("a meme's reaction row", () => {
   it("a signed-out reaction goes straight to sign-up (a device with no sign-in history, Issue #1541) without asking (P3-1)", () => {
-    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReaction={null} />);
+    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/signup(\?from=|$)/));
     expect(takePendingActionForTest()).toBeNull();
@@ -146,11 +146,11 @@ describe("a meme's reaction row", () => {
   it("a signed-in reaction goes through askBefore", () => {
     isAuthenticated = true;
     mustWait(true);
-    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReaction={null} />);
+    render(<ReactionRow targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     expect(reactMutate).not.toHaveBeenCalled();
     runWaiting();
-    expect(reactMutate).toHaveBeenCalledWith({ targetType: "meme", targetId: 3, data: { reaction: "fire" } }, expect.anything());
+    expect(reactMutate).toHaveBeenCalledWith({ targetType: "meme", targetId: 3, data: { reaction: "fire", on: true } }, expect.anything());
   });
 });
 

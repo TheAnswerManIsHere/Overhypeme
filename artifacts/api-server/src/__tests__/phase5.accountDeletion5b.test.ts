@@ -206,7 +206,7 @@ describe("account deletion, increment 5b", () => {
     const other = await createUser({ onboarded: true });
     const [othersComment] = await db.insert(commentsTable)
       .values({ factId: leaving.factId, authorId: other, text: `${PREFIX}other`, status: "approved", reactionTotal: 1 } as never).returning();
-    await db.insert(reactionsTable).values({ userId: leaving.userId, targetType: "comment", targetId: othersComment!.id, reactionType: "love" });
+    await db.insert(reactionsTable).values({ userId: leaving.userId, targetType: "comment", targetId: othersComment!.id, reactionTypes: ["love"] });
     await db.update(accountDeletionRequestsTable).set({ stage: "notified", purgeAfter: new Date(Date.now() - 60_000) })
       .where(eq(accountDeletionRequestsTable.userId, leaving.userId));
 

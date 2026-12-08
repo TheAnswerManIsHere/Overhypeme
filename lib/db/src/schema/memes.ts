@@ -64,6 +64,8 @@ export const memesTable = pgTable("memes", {
   renderedFactText: text("rendered_fact_text"),
   /** The sum of the five counted reactions (👎 excluded), kept by lib/reactions.ts in the write's transaction (0199). */
   reactionTotal: integer("reaction_total").notNull().default(0),
+  // People holding any of the five counted reactions (0223): what the "top" sort ranks by.
+  reactionPeople: integer("reaction_people").notNull().default(0),
   /** The five counted reactions' counts, `{ like, fire, laugh, love, mindblown }`, absent keys zero (0199). */
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
   /** Moderation lifecycle: `live` (visible), `quarantined` (held back by automated checks), `rejected` (creation blocked). */
@@ -92,6 +94,7 @@ export const memesTable = pgTable("memes", {
 }, (table) => [
   index("IDX_memes_deleted_at").on(table.deletedAt).where(isNull(table.deletedAt)),
   index("IDX_memes_reaction_total").on(table.reactionTotal),
+  index("IDX_memes_reaction_people").on(table.reactionPeople),
   index("IDX_memes_status").on(table.status),
   // A creator page's memes, newest first (0203, launch Phase 6 increment 5).
   index("IDX_memes_created_by_id_id").on(table.createdById, table.id.desc()),

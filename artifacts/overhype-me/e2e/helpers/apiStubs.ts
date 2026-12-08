@@ -46,7 +46,7 @@ export interface MemeListItem {
   uploadFileSizeBytes: number | null;
   reactionCounts: { like: number; fire: number; laugh: number; love: number; mindblown: number };
   reactionTotal: number;
-  viewerReaction: string | null;
+  viewerReactions: string[];
 }
 
 /** GET /api/memes/:slug, field for field as `routes/memes.ts` serializes it. */
@@ -65,14 +65,14 @@ const CREATED = "2026-10-01T12:00:00.000Z";
 export const NO_REACTIONS = {
   reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
   reactionTotal: 0,
-  viewerReaction: null,
+  viewerReactions: [],
 } as const;
 
 export function factSummary(overrides: Partial<FactSummary> & Pick<FactSummary, "id" | "text">): FactSummary {
   return {
     reactionCounts: { like: 12, fire: 0, laugh: 0, love: 0, mindblown: 0 },
     reactionTotal: 12,
-    viewerReaction: null,
+    viewerReactions: [],
     commentCount: 0,
     shareCount: 0,
     hashtags: ["legend"],
@@ -106,7 +106,7 @@ export function memeItem(overrides: Partial<MemeListItem> & Pick<MemeListItem, "
     uploadFileSizeBytes: null,
     reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
     reactionTotal: 0,
-    viewerReaction: null,
+    viewerReactions: [],
     ...overrides,
   };
 }

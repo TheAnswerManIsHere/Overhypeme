@@ -970,7 +970,7 @@ paths:
     put:
       operationId: setReaction
       tags: [reactions]
-      summary: Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+      summary: Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
       parameters:
         - name: targetType
           in: path
@@ -990,7 +990,7 @@ paths:
               $ref: "#/components/schemas/SetReactionRequest"
       responses:
         "200":
-          description: The item's counts and the caller's reaction after the change
+          description: The item's counts and the caller's whole set after the change
           content:
             application/json:
               schema:
@@ -1218,7 +1218,7 @@ components:
 
     FactSummary:
       type: object
-      required: [id, text, reactionCounts, reactionTotal, viewerReaction, commentCount, shareCount, hashtags, createdAt]
+      required: [id, text, reactionCounts, reactionTotal, viewerReactions, commentCount, shareCount, hashtags, createdAt]
       properties:
         id:
           type: integer
@@ -1229,8 +1229,8 @@ components:
         reactionTotal:
           type: integer
           minimum: 0
-        viewerReaction:
-          $ref: "#/components/schemas/ViewerReaction"
+        viewerReactions:
+          $ref: "#/components/schemas/ViewerReactions"
         commentCount:
           type: integer
         shareCount:
@@ -1257,10 +1257,11 @@ components:
           type: integer
           minimum: 1
           description: |
-            The fact's real rank, never its position in a response: one plus the number of public
-            facts strictly ahead of it, so equal facts share a number. On a fact's own page, by
-            Wilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed
-            heat, then Wilson), counted over the unfiltered catalogue; absent on other orders.
+            The fact's real rank, never its position in a response: its place in the tab's
+            complete order over the unfiltered public catalogue, so no two facts share a number.
+            Equal keys go older first (created_at), then lower id. On a fact's own page, its
+            G.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`
+            (by decayed heat, then Wilson); absent on other orders.
 
     FactDetail:
       allOf:
@@ -1384,7 +1385,7 @@ components:
 
     Comment:
       type: object
-      required: [id, factId, text, createdAt, reactionCounts, reactionTotal, viewerReaction]
+      required: [id, factId, text, createdAt, reactionCounts, reactionTotal, viewerReactions]
       properties:
         id:
           type: integer
@@ -1413,8 +1414,8 @@ components:
         reactionTotal:
           type: integer
           minimum: 0
-        viewerReaction:
-          $ref: "#/components/schemas/ViewerReaction"
+        viewerReactions:
+          $ref: "#/components/schemas/ViewerReactions"
         status:
           type: string
           enum: [published, held]
@@ -1437,11 +1438,11 @@ components:
       description: 👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.
       enum: [like, fire, laugh, love, mindblown, dislike]
 
-    ViewerReaction:
-      type: string
-      enum: [like, fire, laugh, love, mindblown, dislike]
-      nullable: true
-      description: The caller's own reaction, or null.
+    ViewerReactions:
+      type: array
+      description: The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.
+      items:
+        $ref: "#/components/schemas/ReactionType"
 
     ReactionCounts:
       type: object
@@ -1466,25 +1467,25 @@ components:
 
     SetReactionRequest:
       type: object
-      required: [reaction]
+      required: [reaction, on]
       properties:
         reaction:
-          type: string
-          enum: [like, fire, laugh, love, mindblown, dislike]
-          nullable: true
-          description: The reaction to hold, or null to clear it.
+          $ref: "#/components/schemas/ReactionType"
+        on:
+          type: boolean
+          description: Turn the reaction on or off. Turning on 👎 removes the five; turning on any of the five removes 👎. Repeating a request changes nothing.
 
     ReactionState:
       type: object
-      required: [reactionCounts, reactionTotal, viewerReaction]
+      required: [reactionCounts, reactionTotal, viewerReactions]
       properties:
         reactionCounts:
           $ref: "#/components/schemas/ReactionCounts"
         reactionTotal:
           type: integer
           minimum: 0
-        viewerReaction:
-          $ref: "#/components/schemas/ViewerReaction"
+        viewerReactions:
+          $ref: "#/components/schemas/ViewerReactions"
 
     CommentListResponse:
       type: object
@@ -1825,7 +1826,7 @@ components:
 
     MemeRecord:
       type: object
-      required: [id, factId, templateId, imageUrl, permalinkSlug, createdAt, reactionCounts, reactionTotal, viewerReaction]
+      required: [id, factId, templateId, imageUrl, permalinkSlug, createdAt, reactionCounts, reactionTotal, viewerReactions]
       properties:
         id:
           type: integer
@@ -1845,12 +1846,12 @@ components:
         reactionTotal:
           type: integer
           minimum: 0
-        viewerReaction:
-          $ref: "#/components/schemas/ViewerReaction"
+        viewerReactions:
+          $ref: "#/components/schemas/ViewerReactions"
 
     MemeDetail:
       type: object
-      required: [id, factId, templateId, imageUrl, permalinkSlug, factText, createdAt, reactionCounts, reactionTotal, viewerReaction]
+      required: [id, factId, templateId, imageUrl, permalinkSlug, factText, createdAt, reactionCounts, reactionTotal, viewerReactions]
       properties:
         id:
           type: integer
@@ -1879,8 +1880,8 @@ components:
         reactionTotal:
           type: integer
           minimum: 0
-        viewerReaction:
-          $ref: "#/components/schemas/ViewerReaction"
+        viewerReactions:
+          $ref: "#/components/schemas/ViewerReactions"
 
     MemeListResponse:
       type: object

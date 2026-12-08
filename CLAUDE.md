@@ -114,3 +114,9 @@ re-accept (David, 2026-11-28; `decisions.md`).
   pricing are free to read, and a generation is a paid AI run under the
   fleet budget. Details and gotchas:
   [`fal-mcp-connector.md`](.agents/memory/fal-mcp-connector.md).
+- **Sentry's organization slug is `overhypeme`** (David, 2026-12-08, Q1 of
+  that day's `/maintenance` pass). The `maintenance` skill's issue read uses
+  it with the session's `SENTRY_AUTH_TOKEN`; the token cannot list
+  organizations, so the slug is never discovered, only read here. Filter on
+  `environment=production` for what members hit: dev noise is most of a week's
+  list.

@@ -119,6 +119,7 @@ export async function checkBudget(
       .select({
         id: usersTable.id,
         email: usersTable.email,
+        emailVerifiedAt: usersTable.emailVerifiedAt,
         isAdmin: usersTable.isAdmin,
         monthlyGenerationLimitOverrideUsd: usersTable.monthlyGenerationLimitOverrideUsd,
       })

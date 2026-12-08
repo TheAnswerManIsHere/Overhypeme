@@ -314,6 +314,7 @@ router.patch("/admin/users/:id", requireAdmin, bounded({
         const willBeAdmin = isRealAdminRow({
           id: current.id,
           email: updates.email as string | null,
+          emailVerifiedAt: current.emailVerifiedAt,
           isAdmin: nextIsAdmin,
         });
         emailCrossesBootstrap = wasAdmin && !willBeAdmin;

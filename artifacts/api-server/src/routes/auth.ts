@@ -27,6 +27,7 @@ import {
   FRESH_SIGN_IN_MS,
   type SignInMethod,
   SuspendedAccountError,
+  StaleSignInCredentialError,
   updateSession,
   deleteSession,
   presentedSessionIds,
@@ -54,6 +55,7 @@ import {
   providerEmailVerified,
   randomToken,
   resolveProviderSignIn,
+  identityStillConnected,
   sha256Hex,
   signInMethodsOf,
   type OAuthProvider,
@@ -500,11 +502,19 @@ async function handleOAuthCallback(
 
   let sid: string;
   try {
-    sid = await createSignInSession(sessionData, dbUser.id);
+    // Resolution committed on its own: under the account's lock, the identity
+    // must still be connected to it, or a disconnect landed in between and it
+    // signs nobody in (Issue #1714).
+    sid = await createSignInSession(sessionData, dbUser.id, undefined,
+      (tx) => identityStillConnected(tx, dbUser.id, provider, claims.subject));
   } catch (err) {
     // Suspended: refused before a session exists, under the share lock.
     if (err instanceof SuspendedAccountError) {
       res.redirect(pending.connectPending ? connectStepUrl("account_suspended") : `${basePath}/login?error=account_suspended`);
+      return;
+    }
+    if (err instanceof StaleSignInCredentialError) {
+      res.redirect(pending.connectPending ? connectStepUrl("not_recognised") : `${basePath}/login?error=auth_failed`);
       return;
     }
     throw err;

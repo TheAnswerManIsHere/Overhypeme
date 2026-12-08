@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row's one write route: a verified member sets, switches or clears their one reaction (👍 🔥 😂 ❤️ 🤯, or the small uncounted 👎) on a fact, meme, Overhype or comment they may view; anything they may not view answers exactly like a missing item.
+ * @purpose The reaction row's one write route: a verified member turns one reaction on or off (👍 🔥 😂 ❤️ 🤯 together, or the small uncounted 👎 alone; Issue #1625) on a fact, meme, Overhype or comment they may view, and gets back the counts and their whole set; anything they may not view answers exactly like a missing item.
  * @subsystem community
  */
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -9,7 +9,7 @@ import { commentsTable, factsTable, memesTable, userAiImagesTable } from "@works
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import type { ReactionTargetType } from "@workspace/db/schema";
 import { SetReactionParams, SetReactionBody } from "@workspace/api-zod";
-import { setReaction, reactionFields } from "../lib/reactions";
+import { toggleReaction, reactionFields } from "../lib/reactions";
 import { itemAccess, memeItem, overhypeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { commentVisible } from "../lib/comments/visibility";
@@ -44,7 +44,7 @@ async function canReactTo(targetType: ReactionTargetType, id: number, req: Reque
   return !!o?.slug && itemAccess(overhypeItem(o), req) === "viewable";
 }
 
-// PUT /reactions/:targetType/:targetId — body { reaction: "like" | "fire" | "laugh" | "love" | "mindblown" | "dislike" | null }
+// PUT /reactions/:targetType/:targetId — body { reaction: "like" | "fire" | "laugh" | "love" | "mindblown" | "dislike", on: boolean }
 router.put("/reactions/:targetType/:targetId", async (req: AuthenticatedRequest, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const params = SetReactionParams.safeParse(req.params);
@@ -52,14 +52,14 @@ router.put("/reactions/:targetType/:targetId", async (req: AuthenticatedRequest,
   const body = SetReactionBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Invalid reaction" }); return; }
   const { targetType, targetId } = params.data;
-  const { reaction } = body.data;
+  const { reaction, on } = body.data;
 
   // Only a viewable item takes a reaction; anything else answers exactly like a
   // missing one, so an id guess learns nothing (lib/memeVisibility.ts).
   if (!(await canReactTo(targetType, targetId, req))) { res.status(404).json({ error: "Not found" }); return; }
-  const state = await setReaction(req.user.id, targetType, targetId, reaction);
+  const state = await toggleReaction(req.user.id, targetType, targetId, reaction, on);
   if (!state) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(reactionFields(state.counts, state.viewerReaction));
+  res.json(reactionFields(state.counts, state.viewerReactions));
 });
 
 export default router;

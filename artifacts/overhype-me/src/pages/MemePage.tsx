@@ -4,7 +4,7 @@ import { CreatorName } from "@/components/creators/CreatorName";
 import { useLocation, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetFact, getGetFactQueryKey } from "@workspace/api-client-react";
-import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
+import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
@@ -56,7 +56,7 @@ interface MemeData {
   uploadFileSizeBytes: number | null;
   reactionCounts: ReactionCounts;
   reactionTotal: number;
-  viewerReaction: ViewerReaction;
+  viewerReactions: ViewerReactions;
   isNsfw: boolean;
   imageTransform: string | null;
   imageSource: StoredImageSource | null;
@@ -259,7 +259,7 @@ export default function MemePage() {
             targetType="meme"
             targetId={meme.id}
             initialCounts={meme.reactionCounts}
-            initialViewerReaction={meme.viewerReaction}
+            initialViewerReactions={meme.viewerReactions}
             size="md"
           />
         }

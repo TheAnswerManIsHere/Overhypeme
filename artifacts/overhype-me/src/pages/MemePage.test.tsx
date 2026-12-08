@@ -41,7 +41,7 @@ const meme = {
   createdById: "creator-9",
   reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
   reactionTotal: 0,
-  viewerReaction: null,
+  viewerReactions: [],
   originalWidth: 1080,
   originalHeight: 1080,
   createdAt: "2026-11-20T12:00:00.000Z",

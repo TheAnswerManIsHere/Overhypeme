@@ -72,7 +72,7 @@ on every shared meme page**; share by every modality including email (#374
 fixed: *"Sharing by email is critical. Any modality for sharing should be
 supported because growth is what will make the site valuable"*); working Open
 Graph previews for meme pages (#592) and fact pages; public creator pages;
-reactions (🔥 😂 ❤️ 🤯, one per person per item) with a time-decayed "heat"
+reactions (👍 🔥 😂 ❤️ 🤯, several per person per item since #1625, 👎 alone) with a time-decayed "heat"
 driving Trending and the hero pick, while the Wilson score on thumbs stays the
 all-time ranking (the heat weighting is David's sign-off in the loop phase's
 decision batch, #628 Phase 6 — not yet decided); "load more" on the feed if launching with more than ~50

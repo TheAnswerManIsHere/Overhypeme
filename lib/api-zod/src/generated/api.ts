@@ -249,18 +249,17 @@ export const ListFactsResponse = zod.object({
           "The five counted reactions' counts. The 👎 count is never sent.",
         ),
       reactionTotal: zod.int().min(listFactsResponseFactsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod.int().min(listFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
@@ -278,7 +277,7 @@ export const ListFactsResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
   ),
@@ -391,18 +390,17 @@ export const GetReturningFactPickResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(getReturningFactPickResponseFactOneReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod
         .int()
@@ -422,7 +420,7 @@ export const GetReturningFactPickResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
     zod.null(),
@@ -466,18 +464,17 @@ export const GetFactResponse = zod
         "The five counted reactions' counts. The 👎 count is never sent.",
       ),
     reactionTotal: zod.int().min(getFactResponseOneReactionTotalMin),
-    viewerReaction: zod
-      .union([
-        zod.literal("like"),
-        zod.literal("fire"),
-        zod.literal("laugh"),
-        zod.literal("love"),
-        zod.literal("mindblown"),
-        zod.literal("dislike"),
-        zod.literal(null),
-      ])
-      .nullable()
-      .describe("The caller's own reaction, or null."),
+    viewerReactions: zod
+      .array(
+        zod
+          .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+          .describe(
+            "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+          ),
+      )
+      .describe(
+        "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+      ),
     commentCount: zod.int(),
     shareCount: zod.int().min(getFactResponseOneShareCountMin),
     hashtags: zod.array(zod.string()),
@@ -495,7 +492,7 @@ export const GetFactResponse = zod
       .min(1)
       .optional()
       .describe(
-        "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+        "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
       ),
   })
   .and(
@@ -610,18 +607,17 @@ export const ListRelatedFactsResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(listRelatedFactsResponseFactsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod.int().min(listRelatedFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
@@ -639,7 +635,7 @@ export const ListRelatedFactsResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
   ),
@@ -736,18 +732,17 @@ export const ListCommentsResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(listCommentsResponseCommentsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       status: zod
         .enum(["published", "held"])
         .optional()
@@ -824,18 +819,17 @@ export const AddCommentResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(addCommentResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
   status: zod
     .enum(["published", "held"])
     .optional()
@@ -981,18 +975,17 @@ export const GetMyProfileResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(getMyProfileResponseLikedFactsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod
         .int()
@@ -1012,7 +1005,7 @@ export const GetMyProfileResponse = zod.object({
         .min(1)
         .optional()
         .describe(
-          "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+          "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
         ),
     }),
   ),
@@ -1222,18 +1215,24 @@ export const ListMySubmissionsResponse = zod.object({
               reactionTotal: zod
                 .int()
                 .min(listMySubmissionsResponseItemsItemFactOneReactionTotalMin),
-              viewerReaction: zod
-                .union([
-                  zod.literal("like"),
-                  zod.literal("fire"),
-                  zod.literal("laugh"),
-                  zod.literal("love"),
-                  zod.literal("mindblown"),
-                  zod.literal("dislike"),
-                  zod.literal(null),
-                ])
-                .nullable()
-                .describe("The caller's own reaction, or null."),
+              viewerReactions: zod
+                .array(
+                  zod
+                    .enum([
+                      "like",
+                      "fire",
+                      "laugh",
+                      "love",
+                      "mindblown",
+                      "dislike",
+                    ])
+                    .describe(
+                      "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+                    ),
+                )
+                .describe(
+                  "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+                ),
               commentCount: zod.int(),
               shareCount: zod
                 .int()
@@ -1253,7 +1252,7 @@ export const ListMySubmissionsResponse = zod.object({
                 .min(1)
                 .optional()
                 .describe(
-                  "The fact's real rank, never its position in a response: one plus the number of public\nfacts strictly ahead of it, so equal facts share a number. On a fact's own page, by\nWilson. In GET /facts, on `top` (by Wilson, the same number) and `trending` (by decayed\nheat, then Wilson), counted over the unfiltered catalogue; absent on other orders.\n",
+                  "The fact's real rank, never its position in a response: its place in the tab's\ncomplete order over the unfiltered public catalogue, so no two facts share a number.\nEqual keys go older first (created_at), then lower id. On a fact's own page, its\nG.O.A.T number. In GET /facts, on `top` (by Wilson, the same number) and `trending`\n(by decayed heat, then Wilson); absent on other orders.\n",
                 ),
             }),
             zod.null(),
@@ -1428,18 +1427,17 @@ export const CreateMemeResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(createMemeResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
 });
 
 /**
@@ -1488,18 +1486,17 @@ export const GetMemeBySlugResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(getMemeBySlugResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
 });
 
 /**
@@ -1565,24 +1562,23 @@ export const ListFactMemesResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(listFactMemesResponseMemesItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
     }),
   ),
 });
 
 /**
- * @summary Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
  */
 export const SetReactionParams = zod.object({
   targetType: zod.enum(["fact", "meme", "overhype", "comment"]),
@@ -1591,17 +1587,15 @@ export const SetReactionParams = zod.object({
 
 export const SetReactionBody = zod.object({
   reaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The reaction to hold, or null to clear it."),
+    .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+    .describe(
+      "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+    ),
+  on: zod
+    .boolean()
+    .describe(
+      "Turn the reaction on or off. Turning on 👎 removes the five; turning on any of the five removes 👎. Repeating a request changes nothing.",
+    ),
 });
 
 export const setReactionResponseReactionCountsLikeMin = 0;
@@ -1629,16 +1623,15 @@ export const SetReactionResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(setReactionResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
 });

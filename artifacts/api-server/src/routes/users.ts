@@ -20,10 +20,10 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import {
   factsTable, hashtagsTable, factHashtagsTable,
-  reactionsTable, COUNTED_REACTIONS, searchHistoryTable, usersTable, emailVerificationTokensTable,
+  reactionsTable, searchHistoryTable, usersTable, emailVerificationTokensTable,
   userGenerationCostsTable, uploadImageMetadataTable,
 } from "@workspace/db/schema";
-import { getViewerReactions, reactionFields } from "../lib/reactions";
+import { getViewerReactions, holdsCounted, reactionFields } from "../lib/reactions";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { GetMySubmissionCountsQueryParams, ListMySubmissionsQueryParams, RecordSearchBody } from "@workspace/api-zod";
@@ -122,7 +122,7 @@ router.get("/users/me", async (req: Request, res: Response) => {
     .where(and(
       eq(reactionsTable.userId, userId),
       eq(reactionsTable.targetType, "fact"),
-      inArray(reactionsTable.reactionType, [...COUNTED_REACTIONS]),
+      holdsCounted(),
     ));
   const likedIds = likedRatings.map((r) => r.factId);
   const likedFacts = likedIds.length ? await db.select().from(factsTable).where(and(inArray(factsTable.id, likedIds), factPublic())).limit(50) : [];

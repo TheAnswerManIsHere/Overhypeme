@@ -416,7 +416,7 @@ describe("the account deletion state machine (T3)", () => {
     const saved = await createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey: memeSource }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
     const othersMeme = await createMemeRecord({ userId: other, factId, imageSource: { type: "upload", uploadKey: await photos.seed(other) }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
     const othersMemeId = await memeIdOf(othersMeme.permalinkSlug);
-    await db.insert(reactionsTable).values({ userId, targetType: "meme", targetId: othersMemeId, reactionType: "love" });
+    await db.insert(reactionsTable).values({ userId, targetType: "meme", targetId: othersMemeId, reactionTypes: ["love"] });
     await db.update(memesTable).set({ reactionTotal: 1 }).where(eq(memesTable.id, othersMemeId));
     const ownFact = await insertLiveFact({ text: `${PREFIX}{NAME} submitted`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}submitted`, submittedById: userId }, buildPlaceholderGag());
     factIds.push(ownFact!.id);
