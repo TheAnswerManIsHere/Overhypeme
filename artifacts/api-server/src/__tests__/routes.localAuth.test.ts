@@ -279,7 +279,14 @@ describe("sign-up return destination (Issue #1203)", () => {
     });
     return raw;
   }
-  const verify = (raw: string) => request(makeApp()).get("/auth/verify-email").query({ token: raw });
+  // Followed signed in to the account, as its own holder does (Issue #1714:
+  // a new address is verified only for someone signed in to the account).
+  const verify = async (raw: string) => {
+    const [t] = await db.select({ userId: emailVerificationTokensTable.userId }).from(emailVerificationTokensTable)
+      .where(eq(emailVerificationTokensTable.tokenHash, createHash("sha256").update(raw).digest("hex")));
+    const req = request(makeApp()).get("/auth/verify-email").query({ token: raw });
+    return t ? req.set("Authorization", `Bearer ${await bearerForUser(t.userId)}`) : req;
+  };
 
   it("stores the page at registration, hands it back once on verification, then clears it", async () => {
     const id = await register("/fact/42?name=Alex#top");
@@ -505,7 +512,10 @@ describe("POST /auth/forgot-password", () => {
 describe("POST /auth/forgot-password — an account with no password yet (#800)", () => {
   it("sends a reset link, and the link sets a first password that signs in", async () => {
     const email = uniqueEmail();
-    const [user] = await db.insert(usersTable).values({ email, googleLinked: true }).returning({ id: usersTable.id });
+    // A Google account's address is verified (S7); a reset of an address never
+    // verified ends the identities its holder connected (Issue #1714,
+    // unprovenSignUp.test.ts).
+    const [user] = await db.insert(usersTable).values({ email, googleLinked: true, emailVerifiedAt: new Date() }).returning({ id: usersTable.id });
     const app = makeApp();
     const res = await request(app).post("/auth/forgot-password").set("CF-Connecting-IP", "198.51.100.80").send({ email });
     assert.equal(res.status, 200);
@@ -649,7 +659,7 @@ describe("GET /auth/verify-email", () => {
     assert.match(res.body.error, /invalid or has expired/);
   });
 
-  it("happy path: marks the user as verified", async () => {
+  it("happy path: marks the user as verified, followed signed in to the account (Issue #1714)", async () => {
     const { id } = await createUserWithPassword();
     const rawToken = randomUUID().replace(/-/g, "");
     const tokenHash = createHash("sha256").update(rawToken).digest("hex");
@@ -661,6 +671,7 @@ describe("GET /auth/verify-email", () => {
 
     const res = await request(makeApp())
       .get("/auth/verify-email")
+      .set("Authorization", `Bearer ${await bearerForUser(id)}`)
       .query({ token: rawToken });
     assert.equal(res.status, 200);
     assert.equal(res.body.success, true);

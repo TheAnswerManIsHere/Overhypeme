@@ -249,18 +249,17 @@ export const ListFactsResponse = zod.object({
           "The five counted reactions' counts. The 👎 count is never sent.",
         ),
       reactionTotal: zod.int().min(listFactsResponseFactsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod.int().min(listFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
@@ -434,18 +433,17 @@ export const GetReturningFactPickResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(getReturningFactPickResponseFactOneReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod
         .int()
@@ -509,18 +507,17 @@ export const GetFactResponse = zod
         "The five counted reactions' counts. The 👎 count is never sent.",
       ),
     reactionTotal: zod.int().min(getFactResponseOneReactionTotalMin),
-    viewerReaction: zod
-      .union([
-        zod.literal("like"),
-        zod.literal("fire"),
-        zod.literal("laugh"),
-        zod.literal("love"),
-        zod.literal("mindblown"),
-        zod.literal("dislike"),
-        zod.literal(null),
-      ])
-      .nullable()
-      .describe("The caller's own reaction, or null."),
+    viewerReactions: zod
+      .array(
+        zod
+          .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+          .describe(
+            "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+          ),
+      )
+      .describe(
+        "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+      ),
     commentCount: zod.int(),
     shareCount: zod.int().min(getFactResponseOneShareCountMin),
     hashtags: zod.array(zod.string()),
@@ -653,18 +650,17 @@ export const ListRelatedFactsResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(listRelatedFactsResponseFactsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod.int().min(listRelatedFactsResponseFactsItemShareCountMin),
       hashtags: zod.array(zod.string()),
@@ -779,18 +775,17 @@ export const ListCommentsResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(listCommentsResponseCommentsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       status: zod
         .enum(["published", "held"])
         .optional()
@@ -867,18 +862,17 @@ export const AddCommentResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(addCommentResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
   status: zod
     .enum(["published", "held"])
     .optional()
@@ -1024,18 +1018,17 @@ export const GetMyProfileResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(getMyProfileResponseLikedFactsItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
       commentCount: zod.int(),
       shareCount: zod
         .int()
@@ -1265,18 +1258,24 @@ export const ListMySubmissionsResponse = zod.object({
               reactionTotal: zod
                 .int()
                 .min(listMySubmissionsResponseItemsItemFactOneReactionTotalMin),
-              viewerReaction: zod
-                .union([
-                  zod.literal("like"),
-                  zod.literal("fire"),
-                  zod.literal("laugh"),
-                  zod.literal("love"),
-                  zod.literal("mindblown"),
-                  zod.literal("dislike"),
-                  zod.literal(null),
-                ])
-                .nullable()
-                .describe("The caller's own reaction, or null."),
+              viewerReactions: zod
+                .array(
+                  zod
+                    .enum([
+                      "like",
+                      "fire",
+                      "laugh",
+                      "love",
+                      "mindblown",
+                      "dislike",
+                    ])
+                    .describe(
+                      "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+                    ),
+                )
+                .describe(
+                  "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+                ),
               commentCount: zod.int(),
               shareCount: zod
                 .int()
@@ -1471,18 +1470,17 @@ export const CreateMemeResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(createMemeResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
 });
 
 /**
@@ -1531,18 +1529,17 @@ export const GetMemeBySlugResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(getMemeBySlugResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
 });
 
 /**
@@ -1608,24 +1605,23 @@ export const ListFactMemesResponse = zod.object({
       reactionTotal: zod
         .int()
         .min(listFactMemesResponseMemesItemReactionTotalMin),
-      viewerReaction: zod
-        .union([
-          zod.literal("like"),
-          zod.literal("fire"),
-          zod.literal("laugh"),
-          zod.literal("love"),
-          zod.literal("mindblown"),
-          zod.literal("dislike"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("The caller's own reaction, or null."),
+      viewerReactions: zod
+        .array(
+          zod
+            .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+            .describe(
+              "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+            ),
+        )
+        .describe(
+          "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+        ),
     }),
   ),
 });
 
 /**
- * @summary Set, switch or clear the caller's one reaction on a fact, meme, Overhype or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
  */
 export const SetReactionParams = zod.object({
   targetType: zod.enum(["fact", "meme", "overhype", "comment"]),
@@ -1634,17 +1630,15 @@ export const SetReactionParams = zod.object({
 
 export const SetReactionBody = zod.object({
   reaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The reaction to hold, or null to clear it."),
+    .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+    .describe(
+      "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+    ),
+  on: zod
+    .boolean()
+    .describe(
+      "Turn the reaction on or off. Turning on 👎 removes the five; turning on any of the five removes 👎. Repeating a request changes nothing.",
+    ),
 });
 
 export const setReactionResponseReactionCountsLikeMin = 0;
@@ -1672,16 +1666,15 @@ export const SetReactionResponse = zod.object({
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
   reactionTotal: zod.int().min(setReactionResponseReactionTotalMin),
-  viewerReaction: zod
-    .union([
-      zod.literal("like"),
-      zod.literal("fire"),
-      zod.literal("laugh"),
-      zod.literal("love"),
-      zod.literal("mindblown"),
-      zod.literal("dislike"),
-      zod.literal(null),
-    ])
-    .nullable()
-    .describe("The caller's own reaction, or null."),
+  viewerReactions: zod
+    .array(
+      zod
+        .enum(["like", "fire", "laugh", "love", "mindblown", "dislike"])
+        .describe(
+          "👍 like, 🔥 fire, 😂 laugh, ❤️ love, 🤯 mindblown, and the small uncounted 👎 dislike.",
+        ),
+    )
+    .describe(
+      "The caller's own reactions on the item, in the row's order; empty when signed out or none. Any of the five may be held together; 👎 is held alone.",
+    ),
 });

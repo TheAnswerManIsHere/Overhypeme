@@ -34,7 +34,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   const o = access.overhype;
   if (o.someone) setNoIndex(res);
   const isOwner = req.user?.id === o.ownerId;
-  const viewerReaction = (await getViewerReactions(req.user?.id, "overhype", [o.id])).get(o.id);
+  const viewerSet = (await getViewerReactions(req.user?.id, "overhype", [o.id])).get(o.id);
   res.json({
     // The reaction row's target id (PUT /reactions/overhype/:id).
     id: o.id,
@@ -54,7 +54,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     createdAt: o.createdAt.toISOString(),
     // The page tells search engines not to index it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
     noIndex: o.someone,
-    ...reactionFields(o.reactionCounts, viewerReaction),
+    ...reactionFields(o.reactionCounts, viewerSet),
     isOwner,
     // The owner's own controls, from the same rules the switch enforces.
     ...(isOwner ? {

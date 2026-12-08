@@ -5,7 +5,7 @@ import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
-import type { ReactionCounts, ViewerReaction } from "@workspace/api-client-react";
+import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { FactCard } from "@/components/facts/FactCard";
 import { FactComments } from "@/components/facts/FactComments";
 import { FactExamples } from "@/components/facts/FactExamples";
@@ -51,7 +51,7 @@ type MemeItem = {
   uploadFileSizeBytes: number | null;
   reactionCounts: ReactionCounts;
   reactionTotal: number;
-  viewerReaction: ViewerReaction;
+  viewerReactions: ViewerReactions;
 };
 
 const MEME_ASPECT_CLASS: Record<string, string> = {
@@ -474,11 +474,10 @@ export default function FactDetail() {
                       />
                       <div className="w-full flex items-center px-1 py-1">
                         <ReactionRow
-                          compact
                           targetType="meme"
                           targetId={meme.id}
                           initialCounts={meme.reactionCounts}
-                          initialViewerReaction={meme.viewerReaction}
+                          initialViewerReactions={meme.viewerReactions}
                           stopPropagation
                         />
                       </div>

@@ -644,7 +644,7 @@ test.describe("keyboard journeys: submitting and answering", () => {
     await home.prepare!(page);
     // After the shared stubs, so this one answers: the later route wins.
     await page.route(/\/api\/facts\/501\/comments/, (r) => r.fulfill({ json: {
-      comments: [{ id: 77, text: "This one is legendary.", authorName: "Sam", authorHandle: null, authorImage: null, authorId: "someone-else", createdAt: "2026-12-01T10:00:00Z", reactionCounts: {}, viewerReaction: null }],
+      comments: [{ id: 77, text: "This one is legendary.", authorName: "Sam", authorHandle: null, authorImage: null, authorId: "someone-else", createdAt: "2026-12-01T10:00:00Z", reactionCounts: {}, viewerReactions: [] }],
       total: 1,
     } }));
     await page.goto(home.url);

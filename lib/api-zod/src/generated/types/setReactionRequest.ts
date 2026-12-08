@@ -5,12 +5,10 @@
  * API specification for Overhype.me
  * OpenAPI spec version: 0.1.0
  */
-import type { SetReactionRequestReaction } from "./setReactionRequestReaction";
+import type { ReactionType } from "./reactionType";
 
 export interface SetReactionRequest {
-  /**
-   * The reaction to hold, or null to clear it.
-   * @nullable
-   */
-  reaction: SetReactionRequestReaction;
+  reaction: ReactionType;
+  /** Turn the reaction on or off. Turning on 👎 removes the five; turning on any of the five removes 👎. Repeating a request changes nothing. */
+  on: boolean;
 }

@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row on a fact, meme, Overhype or comment (launch Phase 6, increment 4): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, one switchable reaction per person, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. A compact form (the total behind one button that opens the row) sits on gallery cards.
+ * @purpose The reaction row on a fact, meme, Overhype or comment (launch Phase 6, increment 4; several per person since Issue #1625): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, each a switch the member turns on or off, any of the five together and 👎 alone, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. The same full row sits on every item, gallery cards and comments included.
  * @subsystem community
  */
 import { useEffect, useState } from "react";
@@ -10,18 +10,17 @@ import {
   type ReactionCounts,
   type ReactionState,
   type ReactionTargetType,
-  type ViewerReaction,
+  type ReactionType,
 } from "@workspace/api-client-react";
 import { useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { pictureKeys } from "@/components/ai-picture/pictureApi";
 import { LIKED_LIST_KEY } from "@/components/library/likedKey";
 import { cn } from "@/lib/utils";
 import { accountHrefFrom } from "@/lib/account-entry";
 
-type Reaction = NonNullable<ViewerReaction>;
+type Reaction = ReactionType;
 type Counted = keyof ReactionCounts;
 
 /** The five counted reactions, in the row's order. */
@@ -33,24 +32,35 @@ const COUNTED: ReadonlyArray<{ key: Counted; emoji: string; label: string }> = [
   { key: "mindblown", emoji: "🤯", label: "Mind blown" },
 ];
 const DISLIKE = { key: "dislike" as const, emoji: "👎", label: "Not for me" };
-const ALL: ReadonlyArray<{ key: Reaction; emoji: string; label: string }> = [...COUNTED, DISLIKE];
+const ORDER: ReadonlyArray<Reaction> = [...COUNTED.map((r) => r.key), DISLIKE.key];
 
 export const EMPTY_COUNTS: ReactionCounts = { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 };
 
-const isCounted = (r: ViewerReaction | undefined): r is Counted => !!r && r !== "dislike";
-
 /**
- * The counts after the viewer moves from `prev` to `next` (either may be null):
- * a switch moves one count rather than adding one, and 👎 is never counted.
+ * The set after turning `r` on or off — the server's rule (lib/reactions.ts,
+ * nextSet): any of the five together; turning on 👎 leaves only 👎, and turning
+ * on any of the five removes 👎.
  */
-export function applyReaction(counts: ReactionCounts, prev: ViewerReaction, next: ViewerReaction): ReactionCounts {
-  const out = { ...counts };
-  if (isCounted(prev)) out[prev] = Math.max(0, out[prev] - 1);
-  if (isCounted(next)) out[next] = out[next] + 1;
-  return out;
+export function nextSet(current: readonly Reaction[], r: Reaction, on: boolean): Reaction[] {
+  if (!on) return current.filter((x) => x !== r);
+  if (r === "dislike") return ["dislike"];
+  const held = new Set<Reaction>([...current.filter((x) => x !== "dislike"), r]);
+  return ORDER.filter((x) => held.has(x));
 }
 
-const totalOf = (c: ReactionCounts) => COUNTED.reduce((s, r) => s + (c[r.key] ?? 0), 0);
+/**
+ * The counts after the viewer's set moves from `prev` to `next`: each counted
+ * reaction leaving the set loses one, each joining gains one; 👎 is never counted.
+ */
+export function applyReactions(counts: ReactionCounts, prev: readonly Reaction[], next: readonly Reaction[]): ReactionCounts {
+  const out = { ...counts };
+  for (const { key } of COUNTED) {
+    const was = prev.includes(key), is = next.includes(key);
+    if (was && !is) out[key] = Math.max(0, out[key] - 1);
+    if (is && !was) out[key] = out[key] + 1;
+  }
+  return out;
+}
 
 /** One write in flight per item, across every copy of its row on screen. */
 const reactionKey = (targetType: ReactionTargetType, targetId: number) => ["setReaction", targetType, targetId] as const;
@@ -84,11 +94,9 @@ interface Props {
   targetType: ReactionTargetType;
   targetId: number;
   initialCounts: ReactionCounts;
-  initialViewerReaction: ViewerReaction;
+  initialViewerReactions: readonly Reaction[];
   /** Stop click propagation, so the row can sit inside a clickable card or link. */
   stopPropagation?: boolean;
-  /** One button showing the total, which opens the row; for gallery cards. */
-  compact?: boolean;
   size?: "sm" | "md";
   className?: string;
 }
@@ -97,9 +105,8 @@ export function ReactionRow({
   targetType,
   targetId,
   initialCounts,
-  initialViewerReaction,
+  initialViewerReactions,
   stopPropagation,
-  compact,
   size = "sm",
   className,
 }: Props) {
@@ -115,41 +122,40 @@ export function ReactionRow({
   // A save for this item is in flight, from this row or another copy of it.
   const pending = useIsMutating({ mutationKey: reactionKey(targetType, targetId) }) > 0;
   const [counts, setCounts] = useState<ReactionCounts>(initialCounts);
-  const [mine, setMine] = useState<ViewerReaction>(initialViewerReaction);
-  const [open, setOpen] = useState(false);
+  const [mine, setMine] = useState<Reaction[]>([...initialViewerReactions]);
 
-  // A different item (or a refetch of this one) resets the row. Counts arrive
-  // as a fresh object each render, so the effect reads their five values.
+  // A different item (or a refetch of this one) resets the row. Counts and the
+  // set arrive as fresh objects each render, so the effect reads their values.
   const { like, fire, laugh, love, mindblown } = initialCounts;
+  const initialKey = initialViewerReactions.join(",");
   useEffect(() => {
     setCounts({ like, fire, laugh, love, mindblown });
-    setMine(initialViewerReaction);
-  }, [targetType, targetId, like, fire, laugh, love, mindblown, initialViewerReaction]);
+    setMine(initialKey.split(",").filter(Boolean) as Reaction[]);
+  }, [targetType, targetId, like, fire, laugh, love, mindblown, initialKey]);
 
   const stop = (e: React.MouseEvent) => {
     e.preventDefault();
     if (stopPropagation) e.stopPropagation();
   };
 
-  const choose = (e: React.MouseEvent, r: Reaction) => {
+  const toggle = (e: React.MouseEvent, r: Reaction) => {
     stop(e);
-    // One save at a time: a second choice could overtake the first and leave
-    // the row showing one reaction while the other is the one stored.
+    // One save at a time: a second tap could overtake the first and leave the
+    // row showing a set other than the one stored.
     if (pending) return;
     askBeforeSignedIn(accountHrefFrom(window.location.pathname), () => {
       const prevCounts = counts;
       const prev = mine;
-      // Tapping your own reaction clears it.
-      const next: ViewerReaction = prev === r ? null : r;
+      const on = !prev.includes(r);
+      const next = nextSet(prev, r, on);
       setMine(next);
-      setCounts(applyReaction(prevCounts, prev, next));
-      setOpen(false);
+      setCounts(applyReactions(prevCounts, prev, next));
       mutation.mutate(
-        { targetType, targetId, data: { reaction: next } },
+        { targetType, targetId, data: { reaction: r, on } },
         {
           onSuccess: (res) => {
             setCounts(res.reactionCounts);
-            setMine(res.viewerReaction);
+            setMine([...res.viewerReactions]);
           },
           onError: () => {
             setCounts(prevCounts);
@@ -164,84 +170,61 @@ export function ReactionRow({
   const text = size === "sm" ? "text-xs" : "text-sm";
   const chip = size === "sm" ? "h-7 px-2" : "h-8 px-2.5";
 
-  const row = (
-    <div className={cn("flex flex-wrap items-center gap-1", !compact && className)} role="group" aria-label="Reactions">
-      {COUNTED.map(({ key, emoji, label }) => {
-        const active = mine === key;
-        const n = counts[key] ?? 0;
-        return (
-          <button
-            key={key}
-            type="button"
-            onClick={(e) => choose(e, key)}
-            aria-pressed={active}
-            aria-disabled={pending || undefined}
-            aria-label={`${label}${n ? `, ${n}` : ""}${active ? " (your reaction)" : ""}`}
-            title={label}
-            data-testid={`reaction-${key}`}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border transition-colors font-semibold",
-              chip,
-              text,
-              active
-                ? "border-primary bg-primary/[0.14] text-primary"
-                : "border-border/80 bg-secondary text-muted-foreground hover:text-foreground hover:border-primary/40",
-            )}
-          >
-            <span aria-hidden="true">{emoji}</span>
-            {n > 0 && <span>{n}</span>}
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        onClick={(e) => choose(e, DISLIKE.key)}
-        aria-pressed={mine === "dislike"}
-        aria-disabled={pending || undefined}
-        aria-label={`${DISLIKE.label}${mine === "dislike" ? " (your reaction)" : ""}`}
-        title={DISLIKE.label}
-        data-testid="reaction-dislike"
-        className={cn(
-          "inline-flex items-center justify-center rounded-full transition-opacity",
-          size === "sm" ? "h-6 w-6 text-[11px]" : "h-7 w-7 text-xs",
-          mine === "dislike" ? "opacity-100 ring-1 ring-primary" : "opacity-50 hover:opacity-80",
-        )}
-      >
-        <span aria-hidden="true">{DISLIKE.emoji}</span>
-      </button>
-    </div>
-  );
+  const dislikeOn = mine.includes("dislike");
 
-  if (!compact) return <PausedWhenReadOnly>{row}</PausedWhenReadOnly>;
-
-  const total = totalOf(counts);
-  const shown = ALL.find((r) => r.key === mine)?.emoji ?? "👍";
   return (
     <PausedWhenReadOnly>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            // Only stop the event: cancelling it would also cancel the
-            // trigger's own toggle, and the picker would never open.
-            onClick={(e) => { if (stopPropagation) e.stopPropagation(); }}
-            aria-label={`Reactions${total ? `, ${total}` : ""}`}
-            data-testid="reaction-open"
-            className={cn(
-              "inline-flex items-center gap-1.5 font-semibold transition-colors",
-              text,
-              mine ? "text-primary" : "text-muted-foreground hover:text-primary",
-              className,
-            )}
-          >
-            <span aria-hidden="true">{shown}</span>
-            <span>{total}</span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-2" onClick={(e) => stopPropagation && e.stopPropagation()}>
-          {row}
-        </PopoverContent>
-      </Popover>
+      <div
+        className={cn("flex flex-wrap items-center gap-1", className)}
+        role="group"
+        aria-label="Reactions"
+        // A tap in the gaps between chips never reaches the card or link around the row.
+        onClick={(e) => { if (stopPropagation) { e.preventDefault(); e.stopPropagation(); } }}
+      >
+        {COUNTED.map(({ key, emoji, label }) => {
+          const active = mine.includes(key);
+          const n = counts[key] ?? 0;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={(e) => toggle(e, key)}
+              aria-pressed={active}
+              aria-disabled={pending || undefined}
+              aria-label={`${label}${n ? `, ${n}` : ""}${active ? " (one of your reactions)" : ""}`}
+              title={label}
+              data-testid={`reaction-${key}`}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border transition-colors font-semibold",
+                chip,
+                text,
+                active
+                  ? "border-primary bg-primary/[0.14] text-primary"
+                  : "border-border/80 bg-secondary text-muted-foreground hover:text-foreground hover:border-primary/40",
+              )}
+            >
+              <span aria-hidden="true">{emoji}</span>
+              {n > 0 && <span>{n}</span>}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={(e) => toggle(e, DISLIKE.key)}
+          aria-pressed={dislikeOn}
+          aria-disabled={pending || undefined}
+          aria-label={`${DISLIKE.label}${dislikeOn ? " (one of your reactions)" : ""}`}
+          title={DISLIKE.label}
+          data-testid="reaction-dislike"
+          className={cn(
+            "inline-flex items-center justify-center rounded-full transition-opacity",
+            size === "sm" ? "h-6 w-6 text-[11px]" : "h-7 w-7 text-xs",
+            dislikeOn ? "opacity-100 ring-1 ring-primary" : "opacity-50 hover:opacity-80",
+          )}
+        >
+          <span aria-hidden="true">{DISLIKE.emoji}</span>
+        </button>
+      </div>
     </PausedWhenReadOnly>
   );
 }

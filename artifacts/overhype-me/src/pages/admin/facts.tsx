@@ -103,7 +103,7 @@ function FactListRow({ fact, onOpen, selected, onSelect }: { fact: FactRow; onOp
                 Unpublished changes
               </span>
             )}
-            <span className="font-mono">↑{fact.upvotes} ↓{fact.downvotes}</span>
+            <span className="font-mono" title="People reacting with any of the five, and people who chose 👎">↑{fact.upvotes} ↓{fact.downvotes}</span>
             <span className="font-mono">W {(fact.wilsonScore ?? 0).toFixed(3)}</span>
             <span
               data-testid={`fact-row-${fact.id}-heat`}

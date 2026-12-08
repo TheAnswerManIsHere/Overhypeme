@@ -240,6 +240,7 @@ await db.insert(t.memesTable).values(meme("StockSlug001", { imageSource: { type:
 const [quarantined] = await db.insert(t.memesTable).values(meme("QuarantSlug1", { status: "quarantined", quarantineReason: S.quarantineReason })).returning({ id: t.memesTable.id });
 await db.insert(t.quarantinedMemesTable).values({ memeId: quarantined!.id, userId, evidenceObjectPath: S.quarantineEvidence, source: "arachnid" });
 await db.insert(t.ncmecReportsTable).values({ matchSource: "arachnid", evidenceUri: S.ncmecEvidence, userId });
+// As a database before 0223 held them: the single reaction_type, which the load converts.
 await db.insert(t.reactionsTable).values([
   { userId, targetType: "meme", targetId: legacyMeme!.id, reactionType: "love" },
   { userId, targetType: "meme", targetId: quarantined!.id, reactionType: "love" },

@@ -93,7 +93,7 @@ describe("a held comment says why it waits", () => {
 });
 
 describe("own comments", () => {
-  const base = { factId: 7, authorName: "x", authorImage: null, createdAt: new Date().toISOString(), reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReaction: null };
+  const base = { factId: 7, authorName: "x", authorImage: null, createdAt: new Date().toISOString(), reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReactions: [] };
 
   it("shows my waiting comment marked, without a heart, and Delete only on mine", () => {
     listed = [
