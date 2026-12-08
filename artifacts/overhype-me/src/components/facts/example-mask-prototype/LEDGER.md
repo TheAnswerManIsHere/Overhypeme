@@ -3,4 +3,14 @@
 One line per shortcut taken while this feature is in prototype phase. At the
 flip to production this list is the scope of the hardening PR.
 
-- (none yet)
+- The cut-out is composited in the visitor's browser on every page view (image decode, canvas, JPEG re-encode); nothing caches it across pages, and a slow phone pays for each example.
+- While the cut-out draws, the example is held hidden; a picture that fails to draw shows untouched, silently.
+- The "no oval yet" tag and the switch show to every visitor, signed in or out (prototype only).
+- The build label beside the switch reads the Sentry release name, which is "dev" on a build without a commit.
+- The admin route takes the attempt id as a 32-bit id from the path, while attempts are bigserial.
+- The placement's JSON is validated by the API on write only; nothing in the database checks its shape.
+- The editor has no undo, no keyboard placement, no rotation, and its handles are sized for a mouse; on a phone they are small.
+- The label is one line, sized to fit its box; a long name shrinks it rather than wrapping.
+- The admin editor's preview always says "YOUR FACE HERE"; a visitor's name is not previewed.
+- An oval is not required to approve a gag; a published example without one shows untouched.
+- Only the male example has a placement; the female and pet examples have none.

@@ -18,7 +18,7 @@ import { AlertCircle, Flame } from "lucide-react";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
-import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
+import { useAskBefore, useIdentityGate, useRenderIdentity, useSuppliedName } from "@/hooks/use-identity-gate";
 
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
@@ -183,6 +183,7 @@ export default function FactDetail() {
 
   // What the fact renders with: the fallback in a tab that closed the sheet (#1557).
   const { name, pronouns } = useRenderIdentity();
+  const suppliedName = useSuppliedName();
 
   // Meme builder open state is derived from URL (/facts/:id/meme)
   // so that mobile browsers reloading the tab re-open the builder automatically.
@@ -366,6 +367,7 @@ export default function FactDetail() {
           signedIn={isAuthenticated}
           name={name}
           pronouns={pronouns}
+          suppliedName={suppliedName}
         />
 
         {/* Ad slot — hidden for premium users */}

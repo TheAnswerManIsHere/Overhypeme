@@ -241,8 +241,8 @@ describe("the hero card's picture (Issue #1673)", () => {
 
     const pictures = await heroPictures([first.factId, none.factId], null);
     assert.deepEqual(pictures, [
-      { factId: first.factId, imageUrl: exampleImagePath(firstEx), source: "example", shape: "landscape" },
-      { factId: none.factId, imageUrl: null, source: null, shape: null },
+      { factId: first.factId, imageUrl: exampleImagePath(firstEx), source: "example", shape: "landscape", faceMask: null },
+      { factId: none.factId, imageUrl: null, source: null, shape: null, faceMask: null },
     ]);
   });
 
