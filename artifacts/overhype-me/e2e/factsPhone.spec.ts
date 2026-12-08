@@ -53,8 +53,8 @@ async function expectFirstCardWhole(page: Page) {
 
 type Shape = "portrait" | "square" | "landscape";
 /**
- * The picture each fact gets: the first the member's own, the second an
- * example, the rest none; each own or example picture in the shape `shapes`
+ * The picture each fact gets: the first the member's own, the second (and any
+ * other `shapes` names) an example, the rest none; each own or example picture in the shape `shapes`
  * names (portrait otherwise), answered after `delayMs` and once `gate` opens.
  */
 async function stubHeroPictures(page: Page, opts: { shapes?: Record<number, Shape>; delayMs?: number; gate?: Promise<void> } = {}) {
@@ -65,7 +65,7 @@ async function stubHeroPictures(page: Page, opts: { shapes?: Record<number, Shap
     return json(route, { pictures: ids.map((id) => ({
       factId: id,
       ...(id === 9100 ? { imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: opts.shapes?.[id] ?? "portrait" }
-        : id === 9101 ? { imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape: opts.shapes?.[id] ?? "portrait" }
+        : id === 9101 || opts.shapes?.[id] ? { imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape: opts.shapes?.[id] ?? "portrait" }
         : { imageUrl: null, source: null, shape: null }),
     })) });
   });
@@ -408,6 +408,29 @@ test.describe("The seen list in this browser (Issue #1616, increment 3)", () => 
 
     await page.goto("/facts/9105");
     await expect.poll(() => seen(page)).toContain(9105);
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ hasTouch: true, isMobile: true });
+  test("a card whose late landscape picture moves it into the other layout still counts as seen once it is shown", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await seedIdentity(page, "Raena", "she/her");
+    let open!: () => void;
+    const gate = new Promise<void>((r) => { open = r; });
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page, { shapes: { 9104: "landscape" }, gate });
+    await page.goto("/goat");
+    const card = page.locator('[data-testid="hero-fact-card"][data-fact-id="9104"]');
+    await expect(card).toHaveAttribute("data-picture-side", "right"); // mounted below the fold, before its picture
+    open();
+    await expect(card).toHaveAttribute("data-picture-side", "bottom"); // the layout replaced its text
+    expect(await seen(page)).not.toContain(9104);
+    for (let i = 0; i < 4; i++) {
+      await swipe(page, 700, 560);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(String(9101 + i));
+    }
+    await expect.poll(() => seen(page)).toContain(9104);
+  });
   });
 });
 
