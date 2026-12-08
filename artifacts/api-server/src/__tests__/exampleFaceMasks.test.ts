@@ -109,14 +109,24 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
 
   it("publishing a draft example keeps the placement; a newly drawn picture starts without one", async () => {
     const { factId, gagId } = await gagFact();
-    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "pending");
+    // A draft change to the gag, with its draft example set (a pending example needs pending content).
+    const draft = scene("{NAME} poses again.");
+    await db.update(factGagsTable).set({ pendingContent: draft as never }).where(eq(factGagsTable.id, gagId));
+    const ids = await giveExampleSet(factId, gagId, draft, "pending");
     const admin = buildTestApp({ kind: "authenticated", userId: await user(true) }, exampleFaceMasksRouter);
     assert.equal((await request(admin).put(path(ids.male)).send(MASK)).status, 200);
 
-    await db.update(factGagExamplesTable).set({ stage: "approved" }).where(and(eq(factGagExamplesTable.gagId, gagId), eq(factGagExamplesTable.attemptId, ids.male)));
-    assert.deepEqual((await request(admin).get(path(ids.male))).body, { faceMask: MASK });
+    // Publishing, as lib/gags/publish.ts does it: the approved set goes, the draft set becomes approved, in one transaction.
+    await db.transaction(async (tx) => {
+      await tx.delete(factGagExamplesTable).where(and(eq(factGagExamplesTable.gagId, gagId), eq(factGagExamplesTable.stage, "approved")));
+      await tx.update(factGagExamplesTable).set({ stage: "approved" }).where(and(eq(factGagExamplesTable.gagId, gagId), eq(factGagExamplesTable.stage, "pending")));
+      await tx.update(factGagsTable).set({ approvedContent: draft as never, pendingContent: null }).where(eq(factGagsTable.id, gagId));
+    });
+    assert.deepEqual((await request(admin).get(path(ids.male)).then((r) => r.body)), { faceMask: MASK });
 
-    const redrawn = await insertExampleRender(factId, gagId, scene("{NAME} poses."), "male");
+    // The next draft draws a new picture: it starts with no placement.
+    await db.update(factGagsTable).set({ pendingContent: scene("{NAME} poses a third time.") as never }).where(eq(factGagsTable.id, gagId));
+    const redrawn = await insertExampleRender(factId, gagId, scene("{NAME} poses a third time."), "male");
     await db.insert(factGagExamplesTable).values({ gagId, subjectKind: "male", stage: "pending", attemptId: redrawn });
     assert.deepEqual((await request(admin).get(path(redrawn))).body, { faceMask: null });
   });
