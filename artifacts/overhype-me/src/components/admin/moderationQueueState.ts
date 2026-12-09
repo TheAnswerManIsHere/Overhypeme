@@ -99,3 +99,30 @@ export function stageToWizardStep(stage: ReviewWorkflowStage): WizardStep | null
       return null;
   }
 }
+
+/**
+ * Whether the review modal's step header may open a step, for a review at
+ * `stage`. A step opens only when it has a screen at this stage — the same
+ * rule the Back and Continue buttons follow: Triage always; Reading only while
+ * the stage is reading (once the note is approved it has no screen); Gags and
+ * renders at the gags and test_renders stages; Approved Renders only at
+ * test_renders, and not while a gag has unsaved edits (approval uses what is
+ * saved). Terminal stages open nothing.
+ */
+export function canOpenWizardStep(
+  target: WizardStep,
+  stage: ReviewWorkflowStage,
+  opts: { gagsUnsaved: boolean },
+): boolean {
+  if (stageToWizardStep(stage) === null) return false;
+  switch (target) {
+    case "triage":
+      return true;
+    case "reading":
+      return stage === "reading";
+    case "concept":
+      return stage === "gags" || stage === "test_renders";
+    case "render":
+      return stage === "test_renders" && !opts.gagsUnsaved;
+  }
+}
