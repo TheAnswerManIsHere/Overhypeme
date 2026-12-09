@@ -726,6 +726,46 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
   });
 });
 
+// Issue #1751: on a tablet the list is a centred column with wide margins
+// beside it, and a finger swipe there was the browser's own scroll, coasting
+// on its momentum before the idle snap pulled it back.
+test.describe("The Facts page on a tablet, a finger on the glass (Issue #1751)", () => {
+  test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
+
+  test("a swipe beside the column moves exactly one card, with no coast past it, as a swipe on the column does", async ({ page }) => {
+    await seedIdentity(page, "Raena", "she/her");
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await page.goto("/goat");
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    const col = (await page.getByTestId("hero-fact-list").boundingBox())!;
+    expect(col.x).toBeGreaterThan(100); // a margin wide enough to swipe in
+    const swipeAt = async (x: number) => {
+      const cdp = await page.context().newCDPSession(page);
+      const p = (y: number) => [{ x, y, id: 1 }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: p(650) });
+      for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: p(650 - (250 * i) / 6) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    };
+    await swipeAt(col.x + col.width / 2);
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9100");
+    for (const [x, next] of [[col.x / 2, "9101"], [col.x + col.width + (1180 - col.x - col.width) / 2, "9102"]] as const) {
+      // The farthest the page goes, frame by frame, until it rests.
+      const furthest = page.evaluate(() => new Promise<number>((done) => {
+        let max = scrollY;
+        const t0 = performance.now();
+        const tick = () => { max = Math.max(max, scrollY); if (performance.now() - t0 < 1500) requestAnimationFrame(tick); else done(max); };
+        requestAnimationFrame(tick);
+      }));
+      await swipeAt(x);
+      const max = await furthest;
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(next);
+      expect(max).toBeLessThanOrEqual(await page.evaluate(() => scrollY) + 1);
+    }
+  });
+});
+
 test.describe("The Facts page on a short screen: a phone held sideways (Issue #1738)", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: SIDEWAYS });
 
