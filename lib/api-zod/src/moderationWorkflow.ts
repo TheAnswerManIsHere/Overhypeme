@@ -76,9 +76,14 @@ export function canProvisionallyApprove(stage: ReviewWorkflowStage, status: stri
   return status === "pending" && stage === "triage";
 }
 
-/** Run the reading again: while the review waits at the Reading step. */
+/**
+ * Run the reading again: at any unresolved stage past triage (Issue #1764).
+ * Past Reading a finished run only stores its draft and research; the reading
+ * job queues gag ideas only while the stage is reading, and nothing applies the
+ * draft until the moderator adopts it.
+ */
 export function canRetryReading(stage: ReviewWorkflowStage, status: string): boolean {
-  return status === "pending" && stage === "reading";
+  return status === "pending" && (PREPARING_STAGE_VALUES as readonly ReviewWorkflowStage[]).includes(stage);
 }
 
 /** Approve the humor note: Reading → Gags. */

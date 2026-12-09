@@ -78,6 +78,17 @@ export async function latestReading(factId: number, executor: Executor = db) {
   return row ?? null;
 }
 
+/** The fact's most recent successful run, or null when none succeeded. */
+export async function latestOkReading(factId: number, executor: Executor = db) {
+  const [row] = await executor
+    .select()
+    .from(factReadingsTable)
+    .where(and(eq(factReadingsTable.factId, factId), eq(factReadingsTable.status, "ok")))
+    .orderBy(desc(factReadingsTable.id))
+    .limit(1);
+  return row ?? null;
+}
+
 function toView(row: typeof factReadingsTable.$inferSelect): FactReadingView {
   return {
     id: row.id,
@@ -90,18 +101,28 @@ function toView(row: typeof factReadingsTable.$inferSelect): FactReadingView {
   };
 }
 
-/** What the Reading step shows: the fact's latest run and its approved note, from rows the caller read. */
+/**
+ * What the Reading step shows: the fact's latest run and its approved note, from
+ * rows the caller read. Given `lastOk` (the most recent successful run, or
+ * null), the view carries it too; the latest run stands in when it is ok.
+ */
 export function readingView(
   latest: typeof factReadingsTable.$inferSelect | null,
   fact: { humorNote: string | null; humorNoteReadingId: number | null; humorNoteApprovedBy: string | null; humorNoteApprovedAt: Date | null },
+  lastOk?: typeof factReadingsTable.$inferSelect | null,
 ): ReviewReadingView {
   const text = fact.humorNote?.trim();
-  return {
+  const view: ReviewReadingView = {
     latest: latest ? toView(latest) : null,
     approved: text
       ? { text, readingId: fact.humorNoteReadingId, approvedBy: fact.humorNoteApprovedBy, approvedAt: (fact.humorNoteApprovedAt ?? new Date(0)).toISOString() }
       : null,
   };
+  if (lastOk !== undefined) {
+    const ok = latest?.status === "ok" ? latest : lastOk;
+    view.lastOk = ok ? toView(ok) : null;
+  }
+  return view;
 }
 
 // ─── The model call ─────────────────────────────────────────────────────────

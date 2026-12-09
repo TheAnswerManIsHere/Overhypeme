@@ -71,7 +71,26 @@ export interface ReviewReadingView {
   latest: FactReadingView | null;
   /** The approved note and the run it was written from; null until approved. */
   approved: { text: string; readingId: number | null; approvedBy: string | null; approvedAt: string } | null;
+  /**
+   * The fact's most recent successful run: the latest when it is ok, an earlier
+   * one while a newer run is pending or failed, null when none succeeded. The
+   * review window sends it so a re-run never hides the last draft and research
+   * (Issue #1764); views that do not need it leave it out.
+   */
+  lastOk?: FactReadingView | null;
 }
+
+/**
+ * A moderator's save of the approved humor note from the review window. With
+ * `readingId` it adopts that reading's draft ("Use this note", Issue #1764):
+ * the server refuses unless it is the fact's latest run and finished, and
+ * records it as the note's source. Without it (the Edit link) the note's
+ * source is left as it was.
+ */
+export const reviewHumorNoteSaveSchema = z.object({
+  text: z.string().trim().min(1, "The humor note is empty").max(HUMOR_NOTE_MAX_CHARS, `The humor note is over ${HUMOR_NOTE_MAX_CHARS} characters`),
+  readingId: z.number().int().positive().optional(),
+}).strict();
 
 /** Approve the reading: the note as the moderator leaves it (edited or not). */
 export const approveReadingSchema = z.object({
