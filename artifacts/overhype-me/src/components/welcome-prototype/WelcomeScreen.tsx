@@ -13,6 +13,7 @@ import { PronounEditor } from "@/components/ui/PronounEditor";
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { FALLBACK_NAME } from "@/lib/identity";
 import { trackPersonaliseOnce } from "@/lib/analytics";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { pronounsReady, suggestPronouns } from "./welcomeIdentity";
 
@@ -141,6 +142,9 @@ export function WelcomeScreen() {
         >
           Just look around
         </button>
+
+        {/* The legal pages are reachable from every page (launch Phase 14). */}
+        <LegalLinks className="mt-10 text-xs text-muted-foreground" />
       </div>
     </main>
   );
