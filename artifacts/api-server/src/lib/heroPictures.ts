@@ -49,7 +49,7 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
 export async function heroPictures(factIds: number[], userId: string | null): Promise<HeroPicture[]> {
   const own = userId ? await ownHeroPictures(userId, factIds) : new Map<number, Picture>();
   const examples = await offeredExamplePictures(factIds.filter((id) => !own.has(id)));
-  // Where a moderator placed the face cut-out on each example (prototype, Issue #1733).
+  // Where a moderator placed the face cut-out on each example (Issue #1733).
   const masks = await loadFaceMasks([...examples.values()].map((e) => e.attemptId));
   return factIds.map((factId): HeroPicture => {
     const mine = own.get(factId);

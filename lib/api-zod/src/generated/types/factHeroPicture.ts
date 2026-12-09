@@ -20,6 +20,6 @@ export interface FactHeroPicture {
   source: FactHeroPictureSource;
   /** @nullable */
   shape: FactHeroPictureShape;
-  /** For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue */
+  /** For a gag example, where a moderator placed the "your face here" cut-out (Issue */
   faceMask?: ExampleFaceMask | null;
 }

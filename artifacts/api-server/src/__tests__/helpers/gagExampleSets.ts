@@ -6,10 +6,13 @@
  * the Phase 7 amendment (plan PLAN_PHASE7_AI_PICTURE_FLOW.md) the go-live rule
  * also asks a new or changed gag for a reviewed description of its content, so
  * `giveExampleSet` records one too (`giveReviewedDescription`); a test of that
- * rule removes it or calls `insertExampleRender` alone.
+ * rule removes it or calls `insertExampleRender` alone. Since the face
+ * cut-out hardening (Issue #1733, plan PLAN_EXAMPLE_MASK_HARDENING.md) a gag's
+ * male example also needs a face cut-out placement, so `giveExampleSet` places
+ * one (`givePlacement`); a test of that rule passes `{ placement: false }`.
  */
 import { randomUUID } from "node:crypto";
-import { db, factGagDescriptionsTable, factGagExamplesTable } from "@workspace/db";
+import { db, exampleFaceMasksTable, factGagDescriptionsTable, factGagExamplesTable } from "@workspace/db";
 import { gagContentFingerprint } from "../../lib/gags/descriptions";
 import { imagePromptAttemptsTable } from "@workspace/db/schema";
 import { GAG_EXAMPLE_KINDS, SCENARIO_FOR_KIND, buildPlaceholderFactEnrichment, type GagExampleKind } from "@workspace/api-zod";
@@ -51,6 +54,7 @@ export async function giveExampleSet(
   content: unknown,
   stage: "approved" | "pending",
   executor: Executor = db,
+  opts: { placement?: boolean } = {},
 ): Promise<Record<GagExampleKind, number>> {
   const out = {} as Record<GagExampleKind, number>;
   for (const kind of GAG_EXAMPLE_KINDS) {
@@ -58,7 +62,14 @@ export async function giveExampleSet(
     await executor.insert(factGagExamplesTable).values({ gagId, subjectKind: kind, stage, attemptId: out[kind] });
   }
   await giveReviewedDescription(gagId, content, executor);
+  if (opts.placement !== false) await givePlacement(out.male, executor);
   return out;
+}
+
+/** A valid face cut-out placement on one example picture, as a moderator's Save leaves it. */
+export const TEST_PLACEMENT = { oval: { x: 0.4, y: 0.2, w: 0.2, h: 0.3 }, label: { x: 0.3, y: 0.62, w: 0.4, h: 0.07 }, bend: null, rotation: null, tip: null };
+export async function givePlacement(attemptId: number, executor: Executor = db): Promise<void> {
+  await executor.insert(exampleFaceMasksTable).values({ attemptId, mask: TEST_PLACEMENT }).onConflictDoNothing();
 }
 
 /** A reviewed description of `content` on the gag (no reviewer), as a moderator's approval leaves it. */

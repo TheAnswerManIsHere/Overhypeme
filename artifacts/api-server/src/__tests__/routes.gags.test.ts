@@ -17,6 +17,7 @@
  *     start no render; a render is drawn only when an admin asks for it,
  *     male alone included (Issue #1282, plan PLAN_RENDERS_MANUAL.md).
  */
+import { givePlacement } from "./helpers/gagExampleSets.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -112,6 +113,8 @@ async function render(factId: number, gagId: number, content: VisualPromptStrate
     generatedImageObjectPath: opts.unfinished || opts.failed ? null : `/objects/ai-bg-v2/${factId}/${randomUUID()}.png`,
     error: opts.failed ? "vendor failed" : null,
   }).returning({ id: imagePromptAttemptsTable.id });
+  // A finished male render gets the face cut-out a moderator places on it (Issue #1733: the go-live rule asks for one).
+  if (kind === "male" && !opts.unfinished && !opts.failed) await givePlacement(row!.id);
   return row!.id;
 }
 

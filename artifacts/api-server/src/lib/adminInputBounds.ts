@@ -69,14 +69,16 @@ const PG_INT_MAX = 2_147_483_647;
 
 /**
  * A whole number written as a path or query string: plain decimal digits only
- * (at most 15, so every reader gets the same safe integer), then the range.
+ * (at most 16, the length of `Number.MAX_SAFE_INTEGER`: every value up to it
+ * reads exactly, and any value of 2^53 or more stays at least 2^53 when read,
+ * so the range refuses it), then the range.
  * `Number()` alone would accept `1e3`, `0x10`, `" 5"` or `""`, which the
  * handlers' `parseInt(s, 10)` reads differently, so a value inside the bound
  * could reach the handler as one outside it (PR #1698 round 2). On a run of
  * digits `Number(s) === parseInt(s, 10)`, so every handler reads what this checked.
  */
 function digitsBetween(min: number, max: number) {
-  return z.string().max(15).regex(/^\d+$/).pipe(z.coerce.number<string>().int().min(min).max(max));
+  return z.string().max(16).regex(/^\d+$/).pipe(z.coerce.number<string>().int().min(min).max(max));
 }
 
 /** A positive Postgres integer id, as a path or query string. */
@@ -85,6 +87,8 @@ export const intId = digitsBetween(1, PG_INT_MAX);
 export const posInt = z.number().int().min(1).max(PG_INT_MAX);
 /** A positive id held as a JavaScript safe integer (bigserial columns). */
 export const bigId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+/** A positive bigserial id held as a JavaScript safe integer, as a path or query string. */
+export const bigPathId = digitsBetween(1, Number.MAX_SAFE_INTEGER);
 /** A text id (user ids, slugs, uuids, Stripe ids). */
 export const textId = z.string().min(1).max(128);
 /** A whole number from a query string, between `min` and `max`. */

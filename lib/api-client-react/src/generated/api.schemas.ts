@@ -273,7 +273,7 @@ export interface OverhypeExample {
   description: string | null;
   /** The public, cacheable address of the gag's approved male example. */
   imageUrl: string;
-  /** Where a moderator placed the "your face here" cut-out on this example (prototype, Issue */
+  /** Where a moderator placed the "your face here" cut-out on this example (Issue */
   faceMask?: ExampleFaceMask | null;
 }
 
@@ -377,7 +377,7 @@ export interface FactHeroPicture {
   source: FactHeroPictureSource;
   /** @nullable */
   shape: FactHeroPictureShape;
-  /** For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue */
+  /** For a gag example, where a moderator placed the "your face here" cut-out (Issue */
   faceMask?: ExampleFaceMask | null;
 }
 

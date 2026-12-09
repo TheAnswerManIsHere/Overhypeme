@@ -1,8 +1,8 @@
 /**
- * @purpose Where a moderator placed the "your face here" cut-out on one example picture: the oval's box, the label's box and the arrow's bend, relative to the picture (prototype, Issue #1733; migration 0226).
+ * @purpose Where a moderator placed the "your face here" cut-out on one example picture: the oval's box, the label's box and the arrow's bend, relative to the picture (Issue #1733; migration 0226).
  * @subsystem public-site
  *
- * Plan docs/plans/PLAN_EXAMPLE_MASK.md (prototype phase). Keyed by the render
+ * Plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md. Keyed by the render
  * attempt, so the placement belongs to the picture. `mask` is validated by the
  * API on write (`exampleFaceMaskSchema` in @workspace/api-zod).
  */

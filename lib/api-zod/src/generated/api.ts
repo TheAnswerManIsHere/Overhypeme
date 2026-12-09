@@ -385,7 +385,7 @@ export const GetFactHeroPicturesResponse = zod.object({
         ])
         .optional()
         .describe(
-          'For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue',
+          'For a gag example, where a moderator placed the "your face here" cut-out (Issue',
         ),
     }),
   ),
@@ -666,7 +666,7 @@ export const GetFactResponse = zod
               ])
               .optional()
               .describe(
-                'Where a moderator placed the "your face here" cut-out on this example (prototype, Issue',
+                'Where a moderator placed the "your face here" cut-out on this example (Issue',
               ),
           }),
         )

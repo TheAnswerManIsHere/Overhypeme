@@ -1,8 +1,8 @@
 /**
- * @purpose The face cut-out placement a moderator saves on an example picture (prototype, Issue #1733): the oval's box and turn, the label's box, and the arrow's bend and tip, each box and point relative to the picture (0..1).
+ * @purpose The face cut-out placement a moderator saves on an example picture (Issue #1733): the oval's box and turn, the label's box, and the arrow's bend and tip, each box and point relative to the picture (0..1).
  * @subsystem public-site
  *
- * Plan docs/plans/PLAN_EXAMPLE_MASK.md. The same shape is what the public reads
+ * Plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md. The same shape is what the public reads
  * return as `faceMask` (openapi ExampleFaceMask).
  */
 import { z } from "zod";

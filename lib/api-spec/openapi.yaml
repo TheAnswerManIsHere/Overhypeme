@@ -1338,7 +1338,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ExampleFaceMask"
           nullable: true
-          description: Where a moderator placed the "your face here" cut-out on this example (prototype, Issue #1733); null while none is placed.
+          description: Where a moderator placed the "your face here" cut-out on this example (Issue #1733); null while none is placed.
 
     ExampleFaceMask:
       type: object
@@ -1492,7 +1492,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ExampleFaceMask"
           nullable: true
-          description: For a gag example, where a moderator placed the "your face here" cut-out (prototype, Issue #1733); null otherwise.
+          description: For a gag example, where a moderator placed the "your face here" cut-out (Issue #1733); null otherwise.
 
     FactHeroPicturesResponse:
       type: object

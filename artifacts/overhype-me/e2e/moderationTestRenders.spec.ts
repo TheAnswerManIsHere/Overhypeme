@@ -9,6 +9,10 @@
  * review-wide render grid, its scenario checkboxes and the "How the AI read
  * this fact" panel stay gone.
  *
+ * Approved Renders' face cut-out (Issue #1733; plan
+ * PLAN_EXAMPLE_MASK_HARDENING.md): a gag whose hero render has no cut-out
+ * locks Approve for production, and Save in the editor there unlocks it.
+ *
  * The review and its gags are stubbed: what the server does with the approval
  * (the per-gag gate, the hashtags) is tested against the real database in the
  * api-server suites.
@@ -294,5 +298,39 @@ test.describe("Admin · moderation · Gags and renders", () => {
     await expect(page.getByTestId("gags-step-hint")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Advanced Options/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Reject", exact: true }), "Reject is on the Gags step too").toBeVisible();
+  });
+
+  test("Approved Renders: a hero render without its face cut-out locks Approve, and Save there unlocks it (Issue #1733)", async ({ page }) => {
+    const reason = "Gag 1 needs its face cut-out placed on the male render.";
+    const server = await stubReview(page, "test_renders", { ok: false, reason });
+    const hero = { attemptId: 11, imageUrl: "/api/admin/e2e-pictures/11.svg" };
+    server.view.gags[0]!.pendingExamples.male = hero;
+    server.view.gags[0]!.roles.male.approvedNext = hero;
+    await page.route(/\/api\/admin\/e2e-pictures\/\d+\.svg$/, (route: Route) => route.fulfill({ status: 200, contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"><rect width="800" height="1200" fill="#3a6"/></svg>' }));
+    const saves: unknown[] = [];
+    await page.route(/\/api\/admin\/example-face-masks\/11$/, (route: Route) => {
+      if (route.request().method() === "PUT") {
+        saves.push(route.request().postDataJSON());
+        server.view.draftReady = { ok: true, reason: null };
+        return route.fulfill({ json: { faceMask: route.request().postDataJSON() } });
+      }
+      return route.fulfill({ json: { faceMask: null } });
+    });
+
+    await page.goto("/admin/moderation");
+    await page.getByText(`"${TEXT}"`, { exact: true }).first().click();
+    await page.getByTestId("continue-approved-renders").click();
+    const approve = page.getByTestId("approve-for-production");
+    await expect(approve).toBeDisabled();
+    await expect(page.getByText(`Approve is locked: ${reason}`)).toBeVisible();
+
+    const editor = page.getByTestId("face-mask-editor");
+    await expect(editor).toHaveAttribute("data-attempt-id", "11");
+    await expect(editor.getByTestId("face-mask-status")).toContainText("cannot go live until one is saved");
+    await editor.getByTestId("face-mask-save").click();
+    await expect.poll(() => saves.length, { message: "the placement is saved" }).toBe(1);
+    await expect(approve, "Save reloads the readiness and unlocks Approve").toBeEnabled();
+    await expect(page.getByText(/Approve is locked/)).toHaveCount(0);
   });
 });

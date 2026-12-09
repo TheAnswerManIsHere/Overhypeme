@@ -19,6 +19,13 @@
  * render input (`sameRenderedGag`), not assumed from the write path.
  * Grandfathering (Q11) does not exempt a gag here: it only keeps a gag
  * offered; going live again needs a full set (plan, *Questions for David*).
+ *
+ * Each gag's male example (its hero render, the one the public sees) also
+ * needs a valid face cut-out placement (Issue #1733; plan
+ * docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md, David's Q12: 1, 2026-12-09).
+ * Inside a transaction the placements are read FOR SHARE, so a Clear racing
+ * a publish waits for its commit. Clearing a live fact's placement stays
+ * allowed; the fact is held to the rule when it next goes live.
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, factGagsTable, imagePromptAttemptsTable, type FactGag } from "@workspace/db";
@@ -27,6 +34,7 @@ import { examplesFor, loadExamples, type GagExamples } from "./examples";
 import { sameRenderedGag } from "./gagStore";
 import { missingDescriptionsForPublish } from "./descriptions";
 import { ordinalsOf } from "./ordinals";
+import { loadFaceMasks } from "../exampleFaceMasks";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
@@ -48,6 +56,8 @@ export interface GagGoLiveGap {
    * *Coverage is kept at publication*; lib/gags/descriptions.ts).
    */
   needsDescription?: boolean;
+  /** Its male example has no face cut-out placed (Issue #1733). */
+  needsFaceMask?: boolean;
 }
 
 export interface GoLiveCheck {
@@ -95,6 +105,10 @@ export async function checkGoLive(factId: number, set: GagSet, executor: Executo
     ? new Set((await missingDescriptionsForPublish(members.map((m) => m.gag), executor)).map((m) => m.gagId))
     : new Set<number>();
 
+  // The hero render of each gag in the set needs its face cut-out placed.
+  const heroIds = members.map((m) => m.inSet.examples.male?.attemptId).filter((id): id is number => id != null);
+  const placed = await loadFaceMasks(heroIds, executor);
+
   const ordinals = ordinalsOf(gags);
   const gaps: GagGoLiveGap[] = [];
   for (const { gag, inSet } of members) {
@@ -109,8 +123,15 @@ export async function checkGoLive(factId: number, set: GagSet, executor: Executo
       if (drew == null || !sameRenderedGag(drew, inSet.content)) outdated.push(kind);
     }
     const needsDescription = undescribed.has(gag.id);
-    if (missing.length || outdated.length || needsDescription) {
-      gaps.push({ slot: gag.slot, ordinal: ordinals.get(gag.id)!, missing, outdated, ...(needsDescription ? { needsDescription: true } : {}) });
+    const hero = inSet.examples.male;
+    // A gag with no male render is already held back by `missing`.
+    const needsFaceMask = hero != null && !placed.has(hero.attemptId);
+    if (missing.length || outdated.length || needsDescription || needsFaceMask) {
+      gaps.push({
+        slot: gag.slot, ordinal: ordinals.get(gag.id)!, missing, outdated,
+        ...(needsDescription ? { needsDescription: true } : {}),
+        ...(needsFaceMask ? { needsFaceMask: true } : {}),
+      });
     }
   }
   const gagCount = members.length;
@@ -125,6 +146,7 @@ export function describeGoLive(check: GoLiveCheck): string {
     if (g.missing.length) words.push(`needs ${joinWithAnd(g.missing)} render${g.missing.length > 1 ? "s" : ""} approved`);
     if (g.outdated.length) words.push(`has ${joinWithAnd(g.outdated)} render${g.outdated.length > 1 ? "s" : ""} of an older version of it; approve new ones`);
     if (g.needsDescription) words.push("needs its description reviewed");
+    if (g.needsFaceMask) words.push("needs its face cut-out placed on the male render");
     return `${gagName(g.ordinal)} ${words.join(" and ")}.`;
   });
   return parts.join(" ") || "Every visual gag needs its male render approved.";

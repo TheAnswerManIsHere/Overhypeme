@@ -1,8 +1,8 @@
 /**
- * @purpose The admin routes for an example picture's face cut-out placement (prototype, Issue #1733): read it, save it, clear it.
+ * @purpose The admin routes for an example picture's face cut-out placement (Issue #1733): read it, save it, clear it.
  * @subsystem public-site
  *
- * Plan docs/plans/PLAN_EXAMPLE_MASK.md. Admin only. The picture must be a gag
+ * Plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md. Admin only. The picture must be a gag
  * example (any stage); the placement belongs to the picture (migration 0226).
  *
  *   GET    /api/admin/example-face-masks/:attemptId   the placement, or null
@@ -15,12 +15,13 @@ import { z } from "zod";
 import { db, factGagExamplesTable } from "@workspace/db";
 import { exampleFaceMaskSchema } from "@workspace/api-zod";
 import { requireAdmin } from "./admin";
-import { bounded, intId } from "../lib/adminInputBounds";
+import { bigPathId, bounded } from "../lib/adminInputBounds";
 import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { clearFaceMask, loadFaceMasks, saveFaceMask } from "../lib/exampleFaceMasks";
 
 const router: IRouter = Router();
-const params = z.strictObject({ attemptId: intId });
+/** Attempts are bigserial: any id a JavaScript number holds exactly. */
+const params = z.strictObject({ attemptId: bigPathId });
 
 /** The attempt id when it names a gag example, else null after answering 404. */
 async function exampleAttempt(req: Request, res: Response): Promise<number | null> {

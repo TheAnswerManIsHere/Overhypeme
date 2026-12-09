@@ -1,5 +1,5 @@
 /**
- * @purpose Draws the carnival cut-out onto a canvas over an example picture (prototype, Issue #1733): a dark hole with a stencilled rim where the moderator put the oval, the "{Subj} face here" label fitted to its box (the subject word in orange), and a thick cartoon arrow from the label into the hole.
+ * @purpose Draws the carnival cut-out onto a canvas over an example picture (Issue #1733): a dark hole with a stencilled rim where the moderator put the oval, the "{Subj} face here" label fitted to its box (the subject word in orange), and a thick cartoon arrow from the label into the hole.
  * @subsystem public-site
  */
 import type { ExampleFaceMask } from "@workspace/api-client-react";

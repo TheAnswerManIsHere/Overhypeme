@@ -45,7 +45,7 @@ import {
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { AiPausedError } from "../lib/costLedger/pause.js";
 import { withCast } from "./helpers/gagCast.js";
-import { giveExampleSet, insertExampleRender } from "./helpers/gagExampleSets.js";
+import { giveExampleSet, insertExampleRender, givePlacement } from "./helpers/gagExampleSets.js";
 import { approveGagRender } from "../lib/gags/gagStore.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
@@ -414,7 +414,9 @@ describe("coverage at publication", () => {
     const { factId, gagId, content: A } = await liveFact(`{NAME} throws the grenade ${randomUUID()}.`);
     // Picks through the real approval path, which copies the published content into the draft.
     for (const kind of ["male", "female", "pet"] as const) {
-      await approveGagRender(factId, gagId, await insertExampleRender(factId, gagId, A, kind), { adminId, reviewId: null });
+      const attemptId = await insertExampleRender(factId, gagId, A, kind);
+      if (kind === "male") await givePlacement(attemptId);
+      await approveGagRender(factId, gagId, attemptId, { adminId, reviewId: null });
     }
     const gag = (await db.select().from(factGagsTable).where(eq(factGagsTable.id, gagId)))[0]!;
     assert.notEqual(gag.pendingContent, null, "the picks opened a draft");

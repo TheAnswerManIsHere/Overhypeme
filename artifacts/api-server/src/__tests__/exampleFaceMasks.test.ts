@@ -1,5 +1,5 @@
 /**
- * @purpose An example picture's face cut-out placement (prototype, Issue #1733; plan PLAN_EXAMPLE_MASK.md, ci lane): only an admin saves, reads or clears it; only a gag example takes one; a bad shape is refused; it belongs to the picture, so publishing a draft example keeps it and a newly drawn picture starts without one; and it reaches both public reads, the hero pictures and the fact page's examples.
+ * @purpose An example picture's face cut-out placement (Issue #1733; plan PLAN_EXAMPLE_MASK_HARDENING.md): only an admin saves, reads or clears it; only a gag example takes one; a bad shape is refused; it belongs to the picture, so publishing a draft example keeps it and a newly drawn picture starts without one; it reaches both public reads, the hero pictures and the fact page's examples; a stored placement is checked when read, a bad one left out (that example only) and never rewritten, version 1 and 2 ones passing unchanged; the admin routes take every attempt id up to Number.MAX_SAFE_INTEGER; and a fact cannot go live (Publish changes, Reactivate, the moderation readiness) while a gag's hero render has no placement, a Clear racing the check waiting for it.
  * @subsystem public-site
  */
 import { describe, it, before, after } from "node:test";
@@ -17,7 +17,11 @@ import exampleFaceMasksRouter from "../routes/exampleFaceMasks.js";
 import factsRouter from "../routes/facts.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { withCast } from "./helpers/gagCast.js";
-import { giveExampleSet, insertExampleRender } from "./helpers/gagExampleSets.js";
+import { giveExampleSet, givePlacement, insertExampleRender } from "./helpers/gagExampleSets.js";
+import { clearFaceMask, loadFaceMasks } from "../lib/exampleFaceMasks.js";
+import { checkGoLive, describeGoLive } from "../lib/gags/goLive.js";
+import { deactivateFact, publishFactChanges, reactivateFact } from "../lib/factLifecycle.js";
+import { buildFactGagsView } from "../lib/gags/gagView.js";
 
 const PREFIX = "t-facemask-";
 const factIds: number[] = [];
@@ -47,6 +51,8 @@ async function cleanup(): Promise<void> {
     await db.delete(exampleFaceMasksTable).where(inArray(exampleFaceMasksTable.attemptId, attempts));
     await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
     const gags = db.select({ id: factGagsTable.id }).from(factGagsTable).where(inArray(factGagsTable.factId, factIds));
+    // A gag published by the go-live tests is approved, and the database refuses an approved gag left without its male example; removing the gag first lifts that.
+    await db.update(factGagsTable).set({ removedAt: new Date() }).where(inArray(factGagsTable.factId, factIds));
     await db.delete(factGagExamplesTable).where(inArray(factGagExamplesTable.gagId, gags));
     await db.delete(factGagDescriptionsTable).where(inArray(factGagDescriptionsTable.gagId, gags));
     await db.delete(factGagsTable).where(inArray(factGagsTable.factId, factIds));
@@ -64,7 +70,7 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
 
   it("an admin saves, reads and clears it; a member and a visitor are refused", async () => {
     const { factId, gagId } = await gagFact();
-    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved");
+    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved", db, { placement: false });
     const admin = buildTestApp({ kind: "authenticated", userId: await user(true) }, exampleFaceMasksRouter);
     const member = buildTestApp({ kind: "authenticated", userId: await user(false) }, exampleFaceMasksRouter);
     const visitor = buildTestApp({ kind: "unauthenticated" }, exampleFaceMasksRouter);
@@ -94,7 +100,7 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
 
   it("a picture that is not a gag example is 404, and a bad shape is 400", async () => {
     const { factId, gagId } = await gagFact();
-    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved");
+    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved", db, { placement: false });
     const loose = await insertExampleRender(factId, gagId, scene("{NAME} poses."), "male");
     const admin = buildTestApp({ kind: "authenticated", userId: await user(true) }, exampleFaceMasksRouter);
 
@@ -141,7 +147,7 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
     const { factId, gagId } = await gagFact();
     const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved");
     const bare = await gagFact();
-    await giveExampleSet(bare.factId, bare.gagId, scene("{NAME} poses."), "approved");
+    await giveExampleSet(bare.factId, bare.gagId, scene("{NAME} poses."), "approved", db, { placement: false });
     const admin = buildTestApp({ kind: "authenticated", userId: await user(true) }, exampleFaceMasksRouter);
     assert.equal((await request(admin).put(path(ids.male)).send(MASK)).status, 200);
 
@@ -154,5 +160,126 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
     const detail = await request(visitor).get(`/api/facts/${factId}`);
     assert.equal(detail.status, 200, JSON.stringify(detail.body).slice(0, 300));
     assert.deepEqual(detail.body.overhypeExamples.map((e: { faceMask: unknown }) => e.faceMask), [MASK]);
+  });
+});
+
+describe("the cut-out hardened for production (Issue #1733)", () => {
+  before(cleanup);
+  after(cleanup);
+
+  it("checks a stored placement when read: a bad one is left out and kept as stored, version 1 and 2 ones pass unchanged", async () => {
+    const a = await gagFact(), b = await gagFact(), c = await gagFact();
+    const idsA = await giveExampleSet(a.factId, a.gagId, scene("{NAME} poses."), "approved", db, { placement: false });
+    const idsB = await giveExampleSet(b.factId, b.gagId, scene("{NAME} poses."), "approved", db, { placement: false });
+    const idsC = await giveExampleSet(c.factId, c.gagId, scene("{NAME} poses."), "approved", db, { placement: false });
+    const broken = { oval: { x: 2, y: 0.1, w: 0.3, h: 0.3 }, label: null, bend: null };
+    const v1 = { oval: { x: 0.4, y: 0.1, w: 0.15, h: 0.3 }, label: null, bend: null };
+    const v2 = { ...MASK, rotation: 20, tip: -45 };
+    await db.insert(exampleFaceMasksTable).values([
+      { attemptId: idsA.male, mask: broken as never },
+      { attemptId: idsB.male, mask: v1 },
+      { attemptId: idsC.male, mask: v2 as never },
+    ]);
+    const got = await loadFaceMasks([idsA.male, idsB.male, idsC.male]);
+    assert.equal(got.has(idsA.male), false, "the bad row is left out");
+    assert.deepEqual(got.get(idsB.male), v1);
+    assert.deepEqual(got.get(idsC.male), v2);
+    // Never rewritten: the bad row is still there as stored.
+    const [row] = await db.select().from(exampleFaceMasksTable).where(eq(exampleFaceMasksTable.attemptId, idsA.male));
+    assert.deepEqual(row?.mask, broken);
+    // The public answers still list every example; only the bad one loses its cut-out.
+    const visitor = buildTestApp({ kind: "unauthenticated" }, factsRouter);
+    const hero = await request(visitor).get(`/api/facts/hero-pictures?ids=${a.factId},${b.factId},${c.factId}`);
+    assert.equal(hero.status, 200, JSON.stringify(hero.body));
+    const pictures = (hero.body.pictures ?? hero.body) as { factId: number; source: string; faceMask: unknown }[];
+    assert.deepEqual(pictures.map((p) => [p.factId, p.source, p.faceMask]), [[a.factId, "example", null], [b.factId, "example", v1], [c.factId, "example", v2]]);
+    // The admin sees it as unplaced, so a moderator places it again.
+    const admin = buildTestApp({ kind: "authenticated", userId: await user(true) }, exampleFaceMasksRouter);
+    assert.deepEqual((await request(admin).get(path(idsA.male))).body, { faceMask: null });
+  });
+
+  it("takes every attempt id up to Number.MAX_SAFE_INTEGER, through GET, PUT and DELETE, and refuses one past it", async () => {
+    const admin = buildTestApp({ kind: "authenticated", userId: await user(true) }, exampleFaceMasksRouter);
+    const top = Number.MAX_SAFE_INTEGER;
+    assert.equal(String(top).length, 16);
+    // In range: reaches the handler, which finds no such gag example.
+    assert.equal((await request(admin).get(path(top))).status, 404);
+    assert.equal((await request(admin).put(path(top)).send(MASK)).status, 404);
+    assert.equal((await request(admin).delete(path(top))).status, 404);
+    assert.equal((await request(admin).get(path(2 ** 31))).status, 404, "above the 32-bit range");
+    // Past it, or not a plain run of digits: refused before the handler.
+    for (const bad of ["9007199254740992", "9999999999999999", "99999999999999999", "1e3", "0x10"]) {
+      for (const method of ["get", "put", "delete"] as const) {
+        const res = await request(admin)[method](`/api/admin/example-face-masks/${bad}`).send(method === "put" ? MASK : undefined);
+        assert.equal(res.status, 400, `${method} ${bad} → ${res.status}`);
+      }
+    }
+  });
+
+  it("holds a fact back from going live while a gag's hero render has no cut-out: the published set, the draft's own pick, the words", async () => {
+    const { factId, gagId } = await gagFact();
+    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved", db, { placement: false });
+    const published = await checkGoLive(factId, "published");
+    assert.equal(published.ok, false);
+    assert.deepEqual(published.gaps.map((g) => [g.missing, g.outdated, g.needsFaceMask]), [[[], [], true]]);
+    assert.equal(describeGoLive(published), "Gag 1 needs its face cut-out placed on the male render.");
+    // A placement on a female or pet render does not count: it is the hero render's.
+    await givePlacement(ids.female);
+    assert.equal((await checkGoLive(factId, "published")).ok, false);
+    await givePlacement(ids.male);
+    assert.equal((await checkGoLive(factId, "published")).ok, true);
+
+    // A draft change: its own pick is what is checked, not the published one.
+    const draft = scene("{NAME} poses anew.");
+    await db.update(factGagsTable).set({ pendingContent: draft as never }).where(eq(factGagsTable.id, gagId));
+    const pending = await giveExampleSet(factId, gagId, draft, "pending", db, { placement: false });
+    const d = await checkGoLive(factId, "draft");
+    assert.equal(d.ok, false);
+    assert.equal(d.gaps[0]?.needsFaceMask, true);
+    await givePlacement(pending.male);
+    assert.equal((await checkGoLive(factId, "draft")).ok, true);
+  });
+
+  it("Publish changes, Reactivate and the moderation readiness all follow the rule, and a Clear makes it refuse again", async () => {
+    const adminId = await user(true);
+    const { factId, gagId } = await gagFact();
+    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved");
+    const draft = scene("{NAME} poses for the draft.");
+    await db.update(factGagsTable).set({ pendingContent: draft as never }).where(eq(factGagsTable.id, gagId));
+    const pending = await giveExampleSet(factId, gagId, draft, "pending", db, { placement: false });
+
+    // The moderation readiness (what Approve for production and the batch list read).
+    const view = await buildFactGagsView(factId);
+    assert.deepEqual(view?.draftReady, { ok: false, reason: "Gag 1 needs its face cut-out placed on the male render." });
+    // Publish changes.
+    const refused = await publishFactChanges(factId, adminId);
+    assert.equal(refused.kind, "go_live");
+    await givePlacement(pending.male);
+    assert.equal((await buildFactGagsView(factId))?.draftReady.ok, true);
+    assert.notEqual((await publishFactChanges(factId, adminId)).kind, "go_live");
+
+    // Reactivate: a live fact's cut-out can be cleared; it is held to the rule when it next goes live.
+    assert.equal(await clearFaceMask(pending.male), true);
+    assert.notEqual((await deactivateFact(factId, adminId)).kind, "go_live");
+    const r = await reactivateFact(factId, adminId);
+    assert.equal(r.kind, "go_live");
+    await givePlacement(pending.male);
+    assert.notEqual((await reactivateFact(factId, adminId)).kind, "go_live");
+    void ids;
+  });
+
+  it("a Clear racing the check waits for the check's transaction to commit", async () => {
+    const { factId, gagId } = await gagFact();
+    const ids = await giveExampleSet(factId, gagId, scene("{NAME} poses."), "approved");
+    let cleared = false;
+    let clearing: Promise<boolean> | null = null;
+    await db.transaction(async (tx) => {
+      assert.equal((await checkGoLive(factId, "published", tx)).ok, true);
+      clearing = clearFaceMask(ids.male).then((v) => { cleared = true; return v; });
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(cleared, false, "the Clear waits while the check's transaction is open");
+    });
+    assert.equal(await clearing!, true);
+    assert.equal(cleared, true);
   });
 });
