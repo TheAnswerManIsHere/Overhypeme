@@ -144,7 +144,7 @@ export function WelcomeScreen() {
         </button>
 
         {/* The legal pages are reachable from every page (launch Phase 14). */}
-        <LegalLinks className="mt-10 text-xs text-muted-foreground" />
+        <LegalLinks className="mt-10 text-xs text-muted-foreground [&_a]:scroll-mb-28" />
       </div>
     </main>
   );

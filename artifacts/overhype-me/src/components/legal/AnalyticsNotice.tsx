@@ -34,7 +34,7 @@ export function AnalyticsNotice({ strip = false }: { strip?: boolean } = {}) {
       aria-label="How this site measures visits"
       data-testid="analytics-notice"
       className={strip
-        ? "fixed z-30 inset-x-0 bottom-0 flex items-center gap-3 border-t border-border bg-card/95 px-4 py-2 text-[11px] leading-snug text-muted-foreground backdrop-blur"
+        ? "fixed z-30 inset-x-0 bottom-0 flex items-center gap-3 border-t border-border bg-card/95 pl-4 pr-4 md:pr-20 py-2 text-[11px] leading-snug text-muted-foreground backdrop-blur"
         : "fixed z-30 left-3 right-3 bottom-20 md:bottom-4 md:left-auto md:right-4 md:max-w-sm bg-card border border-border shadow-lg p-4 text-sm text-muted-foreground"}
     >
       <p className={strip ? "flex-1" : undefined}>
@@ -47,7 +47,7 @@ export function AnalyticsNotice({ strip = false }: { strip?: boolean } = {}) {
         type="button"
         onClick={dismiss}
         className={strip
-          ? "shrink-0 px-3 py-1.5 bg-primary text-primary-foreground font-semibold uppercase tracking-wide text-[11px]"
+          ? "shrink-0 min-h-[32px] min-w-[44px] px-3 py-1.5 bg-primary text-primary-foreground font-semibold uppercase tracking-wide text-[11px]"
           : "mt-3 px-4 py-2 bg-primary text-primary-foreground font-semibold uppercase tracking-wide text-xs"}
       >
         Got it
